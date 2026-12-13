@@ -3,8 +3,8 @@ import type * as Preset from '@docusaurus/preset-classic';
 import { codeTheme } from './src/codeTheme';
 
 const REPOSITORY = 'https://github.com/duckdock-ai/duckdock';
-const LANDING = process.env.DUCKDOCK_LANDING_URL ?? 'https://duckdock-ai.github.io/duckdock/';
-const DOCS_URL = process.env.DUCKDOCK_DOCS_URL ?? 'https://duckdock-ai.github.io';
+const LANDING = process.env.DUCKDOCK_LANDING_URL ?? 'https://duckdock.ai/';
+const DOCS_URL = process.env.DUCKDOCK_DOCS_URL ?? 'https://docs.duckdock.ai';
 const DOCS_BASE = process.env.DUCKDOCK_DOCS_BASE ?? '/';
 const PAPER = '#FBF8F3';
 const MARK_SIZE = 28;
