@@ -182,7 +182,7 @@
 .project-named .page-icon:has(> .page-icon-btn.none) { position: relative; inset: auto; }
 .screen-fallen { margin: auto; max-width: 480px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-2); padding: var(--spacing-6); }
 .screen-fallen code { font-size: 12px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
-.boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-3); background: var(--color-background-body); animation: boot-in 240ms ease both; }
+.boot { position: fixed; inset: var(--title-strip) 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-3); background: var(--color-background-body); animation: boot-in 240ms ease both; }
 .boot-mark { margin-bottom: var(--spacing-1); }
 .boot-title { margin: 0; font-family: var(--font-family-heading); font-size: 28px; line-height: 1; font-weight: 700; letter-spacing: -0.035em; color: var(--color-text-primary); }
 .boot-bar { position: relative; width: 120px; height: 2px; margin-top: var(--spacing-2); border-radius: 999px; background: var(--color-border); overflow: hidden; }
@@ -203,9 +203,9 @@
 }
 @media (prefers-reduced-motion: reduce) { .panel-tab { transition: none; } }
 
-.desktop-probe { display: none; background: var(--chrome); color: var(--color-text-primary); }
-:root[data-desktop] :is(.rail, .panel-bar) { -webkit-app-region: drag; }
-:root[data-desktop] :is(.rail, .panel-bar) :is(button, a, input, select, textarea, [role='tab'], [role='button'], [tabindex]) { -webkit-app-region: no-drag; }
-:root[data-desktop='mac']:not([data-desktop-full]) .rail { width: 84px; padding-top: var(--desktop-inset); }
-:root:is([data-desktop='win'], [data-desktop='linux']) .panel-bar { padding-inline-end: var(--desktop-inset); }
-:root:is([data-desktop='win'], [data-desktop='linux']) .shell.only-chat > .chat-col > .chat-head { margin-inline-end: var(--desktop-inset); }
+.title-strip { position: fixed; inset: 0 0 auto; z-index: 1100; height: var(--title-strip); display: flex; align-items: center; gap: 8px; padding-inline: 14px var(--desktop-inset); background: var(--color-background-body); color: var(--color-text-primary); user-select: none; -webkit-app-region: drag; }
+:root:not([data-title-strip]) .title-strip { display: none; }
+:root[data-desktop='mac'] .title-strip { padding-inline: var(--desktop-inset) 14px; }
+.title-strip-mark { flex: none; }
+.title-strip-name { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: -0.005em; color: var(--color-text-secondary); }
+:root[data-title-strip] #root { box-sizing: border-box; padding-top: var(--title-strip); }

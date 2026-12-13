@@ -1,22 +1,23 @@
 import { BrowserWindow, app, nativeTheme, shell, type BrowserWindowConstructorOptions } from 'electron';
 import { join } from 'node:path';
-import { CHANNELS, OVERLAY_HEIGHT, desktopPlatform, titleBarOf, type TitleBar, type TitleBarColors } from './bridge.js';
+import { CHANNELS, TITLE_STRIP_HEIGHT, desktopPlatform, titleBarOf, type TitleBar, type TitleBarColors } from './bridge.js';
 
 const WINDOW_WIDTH = 1440;
 const WINDOW_HEIGHT = 900;
 const MIN_WIDTH = 960;
 const MIN_HEIGHT = 600;
-const MAC_TRAFFIC_LIGHTS = { x: 16, y: 16 };
+const MAC_LIGHT_SIZE = 14;
+const MAC_TRAFFIC_LIGHTS = { x: (TITLE_STRIP_HEIGHT - MAC_LIGHT_SIZE) / 2, y: (TITLE_STRIP_HEIGHT - MAC_LIGHT_SIZE) / 2 };
 const LIGHT_BAR: TitleBarColors = { color: '#f1f1f1', symbolColor: '#000000' };
-const DARK_BAR: TitleBarColors = { color: '#242424', symbolColor: '#fafafa' };
+const DARK_BAR: TitleBarColors = { color: '#141414', symbolColor: '#fafafa' };
 
 function titleBarOptions(): BrowserWindowConstructorOptions {
   if (process.platform === 'darwin') return { titleBarStyle: 'hidden', trafficLightPosition: MAC_TRAFFIC_LIGHTS };
-  return { titleBarStyle: 'hidden', titleBarOverlay: { ...(nativeTheme.shouldUseDarkColors ? DARK_BAR : LIGHT_BAR), height: OVERLAY_HEIGHT } };
+  return { titleBarStyle: 'hidden', titleBarOverlay: { ...(nativeTheme.shouldUseDarkColors ? DARK_BAR : LIGHT_BAR), height: TITLE_STRIP_HEIGHT } };
 }
 
 export function paintTitleBar(window: BrowserWindow, colors: TitleBarColors) {
-  if (process.platform !== 'darwin') window.setTitleBarOverlay({ ...colors, height: OVERLAY_HEIGHT });
+  if (process.platform !== 'darwin') window.setTitleBarOverlay({ ...colors, height: TITLE_STRIP_HEIGHT });
 }
 
 export const titleBarNow = (window: BrowserWindow): TitleBar => titleBarOf(desktopPlatform(process.platform), window.isFullScreen());
