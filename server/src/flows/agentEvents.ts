@@ -1,0 +1,100 @@
+import { readJson } from '../platform/stored.js';
+import { saveFile } from '../platform/files.js';
+import { type AgentEventHandlers, type AgentEventOf } from '../agents/adapters/types.js';
+import { addEvent, setEventDetail, setRunContext, getTask, setTask, type Agent } from '../db.js';
+import { markFailed, markLimited } from '../agents/connections.js';
+import { failureOf } from '../agents/providers.shared.js';
+import { noteLimit } from '../agents/usage.js';
+import { setTaskPulse } from '../agents/pulse.js';
+import type { Pulse } from '../agents/pulse.shared.js';
+import { m } from '../platform/i18n.js';
+import { AgentRun, Started, agentSessions } from './agentRun.js';
+
+const ACTIVITY_CHARS = 80;
+const INPUT_VALUE_CHARS = 4000;
+function shownPulse(run: AgentRun, pulse: Pulse): Pulse {
+  if (!run.part) return pulse;
+  run.part.pulses.set(run.state.runId, pulse);
+  const all = [...run.part.pulses.values()];
+  const sum = (of: (p: Pulse) => number) => all.reduce((n, p) => n + of(p), 0);
+  return { started: Math.min(...all.map((p) => p.started)), tokens: sum((p) => p.tokens), input: sum((p) => p.input), thinking: all.find((p) => p.thinking !== null)?.thinking ?? null, thought: Math.max(...all.map((p) => p.thought)) };
+}
+function keepSession(taskId: string, started: Started) {
+  const now = getTask(taskId);
+  if (!now || !started.session) return;
+  setTask(taskId, { sessions: JSON.stringify({ ...readJson(now.sessions, agentSessions, {}), [started.sessionKey]: started.session }) }, false);
+}
+
+interface Live { run: AgentRun; started: Started }
+const beat = () => ({ heartbeat: Date.now() });
+const doing = (run: AgentRun, text: string) => (run.part ? `${run.at.stage.name}: ${text}` : text).slice(0, ACTIVITY_CHARS);
+
+export const onAgentEvent: AgentEventHandlers<Live> = {
+  started: (ev, { run, started }) => {
+    started.session = { id: ev.sessionId };
+    keepSession(run.task.id, started);
+    setTask(run.task.id, { ...beat(), session_id: ev.sessionId, activity: doing(run, m().thinking) }, false);
+  },
+  message: (ev, { run, started }) => {
+    run.lastMessage = ev.text;
+    addEvent(run.task.id, 'agent', started.agent.name, ev.text, { runId: run.state.runId });
+    setTask(run.task.id, { ...beat(), activity: doing(run, m().thinking) }, false);
+  },
+  tool_call: (ev, { run, started }) => { setTask(run.task.id, { ...beat(), activity: doing(run, toolCalled(run, started.agent, ev)) }, false); },
+  tool_result: (ev, { run, started }) => {
+    toolAnswered(run, started.agent, ev);
+    setTask(run.task.id, beat(), false);
+  },
+  usage: (ev, { run }) => {
+    const now = getTask(run.task.id);
+    setTask(run.task.id, { ...beat(), turns: (now?.turns ?? 0) + ev.turns }, false);
+  },
+  pulse: (ev, { run }) => {
+    run.pulse = ev.pulse;
+    setTaskPulse(run.task.id, shownPulse(run, ev.pulse));
+    setTask(run.task.id, beat(), false);
+  },
+  context: (ev, { run }) => { setRunContext(run.state.runId, JSON.stringify(ev.measured)); },
+  compacted: (ev, { run }) => { addEvent(run.task.id, 'system', 'dock', m().compacted(ev.before, ev.after), { runId: run.state.runId }); },
+  limited: (ev, { run, started }) => {
+    run.limited = true;
+    if (ev.until) markLimited(started.connectionId, ev.until); else run.limitNoted = noteLimit(started.connectionId);
+  },
+  finished: (ev, { run, started }) => {
+    run.ok = ev.ok;
+    run.error = ev.error ?? '';
+    if (ev.outOfTurns) run.outOfTurns = started.agent.max_turns;
+    if (!ev.ok && failureOf(run.error) === 'rate_limit') { run.limited = true; run.limitNoted = noteLimit(started.connectionId); }
+    const failed = ev.ok ? null : markFailed(started.connectionId, run.error);
+    if (failed) run.refused = m().connectionFailed(failed.name, failed.detail);
+  },
+};
+
+function toolCalled(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_call'>): string {
+  const { task, state: { runId }, worktree } = run;
+  run.called += 1;
+  const line = `${ev.name} ${ev.summary.replaceAll(worktree + '/', '')}`.trim();
+  const detail = { tool: ev.name, input: shortInput(ev.input, worktree) };
+  run.lastCall = { id: addEvent(task.id, 'tool', agent.name, line, { runId, detail: JSON.stringify(detail) }).id, detail };
+  if (ev.id) run.calls.set(ev.id, run.lastCall);
+  return line;
+}
+
+function toolAnswered(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_result'>) {
+  const call = ev.id ? run.calls.get(ev.id) : run.lastCall;
+  if (call) {
+    const images = (ev.images ?? []).slice(0, 2).flatMap((p) => { try { return [saveFile(p.type, p.data)]; } catch { return []; } });
+    setEventDetail(call.id, JSON.stringify({ ...call.detail, ok: ev.ok, output: ev.output ?? ev.text, images }));
+    if (ev.id) run.calls.delete(ev.id);
+  }
+  if (!ev.ok) addEvent(run.task.id, 'tool_error', agent.name, ev.text, { runId: run.state.runId });
+}
+
+function shortInput(input: unknown, worktree: string): unknown {
+  if (!input || typeof input !== 'object') return input ?? null;
+  return Object.fromEntries(Object.entries(input as Record<string, unknown>).map(([k, v]) => {
+    const text = typeof v === 'string' ? v : JSON.stringify(v) ?? '';
+    const cut = text.replaceAll(worktree + '/', '').slice(0, INPUT_VALUE_CHARS);
+    return [k, typeof v === 'string' || text.length > INPUT_VALUE_CHARS ? cut : v];
+  }));
+}

@@ -1,0 +1,55 @@
+import type { Hono } from 'hono';
+import { notices } from '../people/attention.js';
+import { personKey } from '../people/notifySettings.js';
+import { notifySave, notifySettings, notifyTest } from '../notify/notifyCommands.js';
+import { digestSend, digestToday } from '../notify/digest.js';
+import { reportWeek } from '../notify/week.js';
+import { chatBusy, chatQueue } from '../chat/chat.js';
+import { chatQuestion } from '../chat/chatQuestions.js';
+import { conversationRemember } from '../chat/remember.js';
+import { personNoteAdd, personNoteRemove, personNotesList } from '../chat/personNotes.js';
+import { chatRestore, chatRewind, conversationFork } from '../chat/branch.js';
+import { asidesOf, chatAside, chatAsideDismiss } from '../chat/aside.js';
+import { contextOf } from '../chat/context.js';
+import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatSend, chatStop, chatUnqueue, conversationDelete, conversationOpen, conversationUpdate, noticeRead } from '../chat/chatCommands.js';
+import { CommandError, personOf, run } from '../platform/command.js';
+import { currentConversation, listChat, listConversations } from '../db.js';
+import { HTTP, body, command, type Env } from '../platform/http.js';
+
+export function chatRoutes(app: Hono<Env>): void {
+  app.get('/api/projects/:id/chat', (c) => c.json({ messages: listChat(c.req.param('id')), busy: chatBusy(c.req.param('id')), question: chatQuestion(c.req.param('id')), queued: chatQueue(c.req.param('id')), rewound: currentConversation(c.req.param('id')).rewound > 0, conversation: currentConversation(c.req.param('id')).id, asides: asidesOf(c.req.param('id')) }));
+  app.post('/api/projects/:id/chat/aside', async (c) => command(c, chatAside, { ...(await body(c)), project_id: c.req.param('id') }));
+  app.delete('/api/projects/:id/chat/aside/:aid', (c) => command(c, chatAsideDismiss, { project_id: c.req.param('id'), id: c.req.param('aid') }));
+  app.post('/api/projects/:id/chat/compact', (c) => command(c, chatCompact, { project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/chat/rewind', async (c) => command(c, chatRewind, { ...(await body(c)), project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/chat/restore', (c) => command(c, chatRestore, { project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/chat/fork', async (c) => command(c, conversationFork, { ...(await body(c)), project_id: c.req.param('id') }));
+  app.delete('/api/projects/:id/chat/queue/:qid', (c) => command(c, chatUnqueue, { project_id: c.req.param('id'), id: c.req.param('qid') }));
+  app.post('/api/projects/:id/chat', async (c) => command(c, chatSend, { ...(await body(c)), project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/chat/answer', async (c) => command(c, chatAnswer, { ...(await body(c)), project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/chat/dismiss', async (c) => command(c, chatDismiss, { ...(await body(c)), project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/chat/decide', async (c) => {
+    try { return c.json(await run(chatDecide, { ...(await body(c)), project_id: c.req.param('id') }, c.get('actor'))); }
+    catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, e instanceof CommandError && e.code === 'conflict' ? HTTP.conflict : HTTP.invalid); }
+  });
+  app.post('/api/projects/:id/chat/stop', (c) => command(c, chatStop, { project_id: c.req.param('id') }));
+  app.delete('/api/projects/:id/chat', (c) => command(c, chatClear, { project_id: c.req.param('id') }));
+
+  app.get('/api/projects/:id/conversations', (c) => c.json({ current: currentConversation(c.req.param('id')).id, busy: chatBusy(c.req.param('id')), list: listConversations(c.req.param('id'), c.req.query('q') ?? '').map(({ session_id: _s, ...x }) => ({ ...x, context: contextOf({ ...x, session_id: _s }) })) }));
+  app.post('/api/projects/:id/conversations/:cid/open', (c) => command(c, conversationOpen, { project_id: c.req.param('id'), id: c.req.param('cid') }));
+  app.post('/api/conversations/:cid/remember', (c) => command(c, conversationRemember, { id: c.req.param('cid') }));
+  app.get('/api/person/notes', (c) => command(c, personNotesList, {}));
+  app.post('/api/person/notes', async (c) => command(c, personNoteAdd, await body(c)));
+  app.delete('/api/person/notes', async (c) => command(c, personNoteRemove, await body(c)));
+  app.patch('/api/conversations/:cid', async (c) => command(c, conversationUpdate, { ...(await body(c)), id: c.req.param('cid') }));
+  app.delete('/api/conversations/:cid', (c) => command(c, conversationDelete, { id: c.req.param('cid') }));
+
+  app.get('/api/person/notify', (c) => command(c, notifySettings, {}));
+  app.patch('/api/person/notify', async (c) => command(c, notifySave, await body(c)));
+  app.post('/api/person/notify/test', (c) => command(c, notifyTest, {}));
+  app.get('/api/digest', (c) => command(c, digestToday, {}));
+  app.post('/api/digest/send', (c) => command(c, digestSend, {}));
+  app.get('/api/projects/:id/week', (c) => command(c, reportWeek, { project_id: c.req.param('id'), weeks_ago: c.req.query('weeks_ago') ?? 0 }));
+  app.get('/api/notices', (c) => c.json(notices(personKey(personOf(c.get('actor'))))));
+  app.post('/api/notices/read', async (c) => command(c, noticeRead, await body(c)));
+}

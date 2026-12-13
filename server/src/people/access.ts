@@ -1,0 +1,97 @@
+import { licenseActivate, licenseRemove, licenseShow } from '../settings/licenseCommands.js';
+import type { Hono, MiddlewareHandler } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { CommandError, allows, mayManage, run, type Effect } from '../platform/command.js';
+import { HTTP, OPERATOR_MCP_PATH, body, command, connectWith, refusal, type Ctx, type Env } from '../platform/http.js';
+import { getLanguage, m } from '../platform/i18n.js';
+import { SESSION_SECONDS, hasAccessKey, identify, joinByInvite, localKey, mode, ownerInvite, ACTIVITY, peopleAccessKey, peopleApprove, peopleInvite, peopleInviteRevoke, peopleList, peopleMode, peopleRemove, peopleRename, peopleRoles, peopleSignOutEverywhere, peopleUpdate, setActivity, setWhereabouts, signOut, waits } from './people.ee.js';
+const MAX_WHERE_CHARS = 64;
+import { z } from 'zod';
+
+const SESSION_COOKIE = 'duckdock_session';
+const LOCAL_HEADER = 'x-duckdock-local';
+const OPEN = ['/api/session', '/api/join', '/api/logout'];
+const MACHINE_AREAS = ['fs', 'machine', 'auth', 'operator-access', 'logs', 'commands'];
+const SETUP_AREAS = ['agents', 'connections', 'settings', 'config', 'backup', 'tool-servers', 'templates', 'pipelines', 'people'];
+const PROJECTS = 'projects';
+const OWN_AREA = 'me';
+const READS = ['GET', 'HEAD', 'OPTIONS'];
+
+export function needs(method: string, path: string): Effect | 'manage' {
+  const [, , area = '', , sub] = path.split('/');
+  if (MACHINE_AREAS.includes(area)) return 'manage';
+  if (READS.includes(method) || area === OWN_AREA) return 'read';
+  if (SETUP_AREAS.includes(area) || (area === PROJECTS && !sub)) return 'manage';
+  return method === 'DELETE' ? 'destructive' : 'write';
+}
+
+const who = (c: Ctx) => identify({ localKey: c.req.header(LOCAL_HEADER), session: getCookie(c, SESSION_COOKIE) });
+
+export const gate: MiddlewareHandler<Env> = async (c, next) => {
+  const actor = who(c);
+  if (OPEN.includes(c.req.path)) return next();
+  if (!actor) return c.json({ error: m().needSignIn }, HTTP.unauthorized);
+  const need = needs(c.req.method, c.req.path);
+  if (need === 'manage' ? !mayManage(actor) : !allows(actor, need)) return c.json({ error: m().roleForbids }, HTTP.forbidden);
+  c.set('actor', actor);
+  return next();
+};
+
+function keep(c: Ctx, session: string) {
+  setCookie(c, SESSION_COOKIE, session, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_SECONDS, secure: c.req.header('x-forwarded-proto') === 'https' });
+}
+
+function ownAccess(c: Ctx, key: string, issued: boolean) {
+  const url = `${new URL(c.req.url).origin}${OPERATOR_MCP_PATH}`;
+  return c.json({ key, command: key ? connectWith(url, key) : '', issued });
+}
+
+export function peopleRoutes(app: Hono<Env>) {
+  app.get('/api/session', (c) => {
+    const actor = who(c);
+    const person = actor?.kind === 'operator' ? actor.person ?? null : null;
+    return c.json({ mode: mode(), signed_in: actor !== null, waiting: actor === null && waits(getCookie(c, SESSION_COOKIE)), person, manage: actor !== null && mayManage(actor), language: getLanguage() });
+  });
+  app.post('/api/join', async (c) => {
+    try { const { person, session } = joinByInvite(await c.req.json()); keep(c, session); return c.json({ id: person.id, name: person.name }); }
+    catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
+  });
+  app.post('/api/logout', (c) => { signOut(getCookie(c, SESSION_COOKIE)); deleteCookie(c, SESSION_COOKIE, { path: '/' }); return c.json({ ok: true }); });
+
+  app.patch('/api/me', async (c) => command(c, peopleRename, await c.req.json()));
+  app.post('/api/me/sign-out-everywhere', (c) => {
+    try { keep(c, run(peopleSignOutEverywhere, {}, c.get('actor')).session); return c.json({ ok: true }); }
+    catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
+  });
+  app.get('/api/me/access-key', (c) => ownAccess(c, '', hasAccessKey(c.get('actor'))));
+  app.post('/api/me/access-key', (c) => {
+    try { return ownAccess(c, run(peopleAccessKey, {}, c.get('actor')).key, true); } catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
+  });
+  app.post('/api/me/presence', async (c) => {
+    const given = z.object({ state: z.enum(ACTIVITY).optional(), where: z.object({ project_id: z.string().max(MAX_WHERE_CHARS), view: z.string().max(MAX_WHERE_CHARS), task: z.string().max(MAX_WHERE_CHARS).nullable() }).optional() }).safeParse(await c.req.json());
+    const actor = c.get('actor');
+    if (given.success && actor.kind === 'operator' && actor.person) {
+      if (given.data.state) setActivity(actor.person.id, given.data.state);
+      if (given.data.where) setWhereabouts(actor.person.id, given.data.where);
+    }
+    return c.json({ ok: true });
+  });
+  app.get('/api/people', (c) => command(c, peopleList, {}));
+  app.get('/api/license', (c) => command(c, licenseShow, {}));
+  app.post('/api/license', async (c) => command(c, licenseActivate, await c.req.json()));
+  app.delete('/api/license', (c) => command(c, licenseRemove, {}));
+  app.post('/api/people/invites', async (c) => command(c, peopleInvite, await c.req.json()));
+  app.delete('/api/people/invites/:id', (c) => command(c, peopleInviteRevoke, { id: c.req.param('id') }));
+  app.post('/api/people/:id/approve', (c) => command(c, peopleApprove, { id: c.req.param('id') }));
+  app.put('/api/people/roles', async (c) => command(c, peopleRoles, await c.req.json()));
+  app.post('/api/people/mode', async (c) => {
+    try {
+      const out = run(peopleMode, await c.req.json(), c.get('actor'));
+      if (out.session) keep(c, out.session);
+      return c.json({ mode: out.mode });
+    } catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
+  });
+  app.post('/api/people/owner-link', (c) => (c.req.header(LOCAL_HEADER) === localKey() ? c.json({ token: ownerInvite() }) : c.json({ error: m().needManage }, HTTP.forbidden)));
+  app.patch('/api/people/:id', async (c) => command(c, peopleUpdate, { ...(await body(c)), id: c.req.param('id') }));
+  app.delete('/api/people/:id', (c) => command(c, peopleRemove, { id: c.req.param('id') }));
+}

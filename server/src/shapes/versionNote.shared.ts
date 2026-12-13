@@ -1,0 +1,2 @@
+export const MAX_VERSION_NAME_CHARS = 128;
+export const MAX_VERSION_ABOUT_CHARS = 1000;

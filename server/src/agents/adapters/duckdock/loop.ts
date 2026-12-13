@@ -1,0 +1,216 @@
+import { z } from 'zod';
+import type { Effort } from '../../../platform/effort.shared.js';
+import { m } from '../../../platform/i18n.js';
+import { RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AgentEvent, type AgentEventOf, type GuardVerdict } from '../types.js';
+import { noticeDue } from '../turnsNotice.js';
+import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS } from './compaction.js';
+import { turnMeter } from './meter.js';
+import { openSession, type SessionStore } from './sessionStore.js';
+import { callsOf, ModelLimited, type Answer, type JsonObjectSchema, type Message, type ModelLimits, type ModelPort, type Part, type Picture, type ToolDecl } from './transcript.js';
+
+export const TOOL_ERROR_CHARS = 2048;
+export const MAX_LENGTH_CUTS = 3;
+export const CONTINUE_AFTER_CUT = 'Your last answer was cut off by the output limit. Continue from where it stopped, and break the remaining work into smaller pieces.';
+export const STOPPED_TOOL = 'The run was stopped before this tool ran.';
+
+export interface ToolAnswer { text: string; isError?: boolean; pictures?: Picture[] }
+export interface LoopTool {
+  name: string;
+  guardName?: string;
+  description: string;
+  inputSchema: JsonObjectSchema;
+  input: z.ZodType<Record<string, unknown>>;
+  parallel: boolean;
+  run(input: Record<string, unknown>, signal: AbortSignal): ToolAnswer | Promise<ToolAnswer>;
+}
+
+export interface LoopSpec {
+  port: ModelPort;
+  model: string;
+  effort?: Effort | undefined;
+  system: string;
+  tools: LoopTool[];
+  prompt: Part[];
+  maxTurns: number;
+  signal: AbortSignal;
+  guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
+  store: SessionStore;
+  sessionId: string | null;
+  fork: boolean;
+  taskId: string | null;
+}
+
+type Finished = AgentEventOf<'finished'>;
+type ToolResult = Extract<Part, { type: 'tool_result' }>;
+type ToolCall = Extract<Part, { type: 'tool_call' }>;
+interface Run {
+  spec: LoopSpec;
+  id: string;
+  system: string;
+  context: Message[];
+  tools: Map<string, LoopTool>;
+  decls: ToolDecl[];
+  turns: number;
+  noticed: boolean;
+  cuts: number;
+  meter: ReturnType<typeof turnMeter>;
+  limits: ModelLimits;
+  lastInput: number;
+  overflows: number;
+}
+
+const failure = (id: string, text: string): ToolResult => ({ type: 'tool_result', id, text: text.slice(0, TOOL_ERROR_CHARS), isError: true, pictures: [] });
+const stopped = (): Finished => ({ type: 'finished', ok: false, error: m().runStopped });
+const failed = (error: string): Finished => ({ type: 'finished', ok: false, error });
+
+function remember(run: Run, message: Message) {
+  run.context.push(message);
+  run.spec.store.append(run.id, { kind: 'message', message });
+}
+
+async function callTool(run: Run, call: ToolCall): Promise<ToolResult> {
+  const { signal, guard } = run.spec;
+  const tool = run.tools.get(call.name);
+  if (!tool) return failure(call.id, `No tool named "${call.name}" is available. Use one of: ${[...run.tools.keys()].join(', ')}.`);
+  if (signal.aborted) return failure(call.id, STOPPED_TOOL);
+  const parsed = tool.input.safeParse(call.input);
+  if (!parsed.success) return failure(call.id, `Invalid arguments for tool "${call.name}":\n${z.prettifyError(parsed.error)}\nArguments provided: ${JSON.stringify(call.input)}\nFix the arguments and call the tool again.`);
+  const verdict = await guard(tool.guardName ?? call.name, parsed.data, true);
+  if (!verdict.allow) return failure(call.id, verdict.reason ?? m().deniedByPolicy);
+  try {
+    const answer = await tool.run(parsed.data, signal);
+    return { type: 'tool_result', id: call.id, text: answer.text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
+  } catch (error) {
+    return failure(call.id, error instanceof Error ? error.message : String(error));
+  }
+}
+
+const resultEvent = (r: ToolResult): AgentEvent => ({ type: 'tool_result', ok: !r.isError, text: r.text.slice(0, RESULT_TEXT_CHARS), id: r.id, output: r.text.slice(0, RESULT_OUTPUT_CHARS), images: r.pictures });
+
+async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEvent, ToolResult[]> {
+  if (calls.every((c) => run.tools.get(c.name)?.parallel === true)) {
+    const all = await Promise.all(calls.map((c) => callTool(run, c)));
+    for (const r of all) yield resultEvent(r);
+    return all;
+  }
+  const results: ToolResult[] = [];
+  for (const call of calls) {
+    const r = await callTool(run, call);
+    yield resultEvent(r);
+    results.push(r);
+  }
+  return results;
+}
+
+async function* compactNow(run: Run): AsyncGenerator<AgentEvent, boolean> {
+  const { port, model, signal } = run.spec;
+  const work = compact({ port, model, signal, output: run.limits.output, context: run.context, inputTokens: run.lastInput, window: run.limits.window });
+  let step = await work.next();
+  while (!step.done) {
+    if (run.meter.take(step.value)) yield { type: 'pulse', pulse: run.meter.pulse() };
+    step = await work.next();
+  }
+  const done = step.value;
+  if (!done) return false;
+  run.context = done.context;
+  run.lastInput = done.after;
+  run.spec.store.append(run.id, { kind: 'compaction', messages: done.context, before: done.before, after: done.after });
+  yield { type: 'compacted', before: done.before, after: done.after };
+  return true;
+}
+
+async function* ask(run: Run): AsyncGenerator<AgentEvent, Answer> {
+  const { port, model, effort, signal } = run.spec;
+  let answer: Answer | null = null;
+  for await (const ev of port.turn({ model, effort, signal, system: run.system, tools: run.decls, messages: run.context }, run.limits.output)) {
+    if (ev.kind === 'answer') answer = ev.answer;
+    if (run.meter.take(ev)) yield { type: 'pulse', pulse: run.meter.pulse() };
+  }
+  if (!answer) throw new Error(m().sessionNoResult);
+  return answer;
+}
+
+function* told(message: Message): Generator<AgentEvent> {
+  for (const part of message.parts) {
+    if (part.type === 'text' && part.text.trim()) yield { type: 'message', text: part.text };
+    else if (part.type === 'tool_call') yield { type: 'tool_call', name: part.name, summary: summarize(part.input), id: part.id, input: part.input };
+  }
+}
+
+async function* settle(run: Run, answer: Answer): AsyncGenerator<AgentEvent, Finished | null> {
+  switch (answer.stop) {
+    case 'refusal': return failed(m().modelRefused(answer.refusal));
+    case 'done': return { type: 'finished', ok: true };
+    case 'length': {
+      if (run.cuts >= MAX_LENGTH_CUTS) return failed(m().answerCut);
+      run.cuts += 1;
+      remember(run, { role: 'user', parts: [{ type: 'text', text: CONTINUE_AFTER_CUT }] });
+      return null;
+    }
+    case 'tools': {
+      run.cuts = 0;
+      const parts: Part[] = yield* callTools(run, callsOf(answer.message));
+      if (noticeDue(run.turns, run.spec.maxTurns, run.noticed)) {
+        run.noticed = true;
+        parts.push({ type: 'text', text: m().turnsNotice(run.turns, run.spec.maxTurns) });
+      }
+      remember(run, { role: 'user', parts });
+      return null;
+    }
+    default: { const unknown: never = answer.stop; return unknown; }
+  }
+}
+
+async function* overflowed(run: Run, error: unknown): AsyncGenerator<AgentEvent, Finished | null> {
+  if (!isOverflow(error) || run.overflows >= MAX_OVERFLOW_COMPACTIONS || run.spec.signal.aborted) return yield* modelFailed(run, error);
+  run.overflows += 1;
+  run.turns -= 1;
+  try { return (yield* compactNow(run)) ? null : yield* modelFailed(run, error); }
+  catch (failure) { return yield* modelFailed(run, failure); }
+}
+
+function* modelFailed(run: Run, error: unknown): Generator<AgentEvent, Finished> {
+  if (run.spec.signal.aborted) return stopped();
+  if (error instanceof ModelLimited) yield { type: 'limited', until: error.until };
+  return failed(error instanceof Error ? error.message : String(error));
+}
+
+const withoutCalls = (message: Message): Message => ({ ...message, parts: message.parts.filter((p) => p.type !== 'tool_call') });
+
+async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
+  if (run.spec.signal.aborted) return stopped();
+  if (run.turns >= run.spec.maxTurns) return { type: 'finished', ok: false, error: m().turnsOut(run.spec.maxTurns), outOfTurns: true };
+  run.turns += 1;
+  let answer: Answer;
+  try {
+    if (compactionDue(run.lastInput, run.limits.window)) yield* compactNow(run);
+    answer = yield* ask(run);
+  } catch (error) { return yield* overflowed(run, error); }
+  run.lastInput = answer.usage.input;
+  const message = answer.stop === 'length' ? withoutCalls(answer.message) : answer.message;
+  remember(run, message);
+  yield* told(message);
+  return yield* settle(run, answer);
+}
+
+export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
+  const opened = openSession(spec.store, { sessionId: spec.sessionId, fork: spec.fork, taskId: spec.taskId, system: spec.system });
+  if (!opened) { yield failed(m().sessionLost); return; }
+  yield { type: 'started', sessionId: opened.id };
+  const run: Run = {
+    spec, id: opened.id, system: opened.system, context: opened.context,
+    tools: new Map(spec.tools.map((t) => [t.name, t])), decls: spec.tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits: { window: null, output: 0 }, lastInput: 0, overflows: 0,
+  };
+  yield { type: 'pulse', pulse: run.meter.pulse() };
+  remember(run, { role: 'user', parts: spec.prompt });
+  let end: Finished | null = null;
+  try {
+    run.limits = await spec.port.limits(spec.model);
+    while (!end) end = yield* step(run);
+  } catch (error) {
+    end = yield* modelFailed(run, error);
+  }
+  yield { type: 'usage', turns: run.turns };
+  yield end;
+}

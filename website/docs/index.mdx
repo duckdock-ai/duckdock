@@ -1,0 +1,80 @@
+---
+slug: /
+title: DuckDock documentation
+sidebar_label: Introduction
+description: DuckDock is a self-hosted control room for AI coding agents. Tasks run through your pipeline in their own worktrees, agents use project knowledge, and you approve what lands.
+hide_title: true
+hide_table_of_contents: true
+---
+
+<Hero>
+  DuckDock is a control room for AI coding agents. Tasks run through your pipeline, each in its own git worktree;
+  agents use your project's knowledge; and nothing lands in your code until you approve it. It runs on your own
+  machine, as a desktop app or a service, with Claude Code, Codex, API keys or a local model.
+</Hero>
+
+## How work goes
+
+Every piece of work is a task, and every task follows a pipeline of steps. In the interface a step is called a
+duck. The pipeline a new project comes with:
+
+<Route label="The Regular task pipeline">
+  <Step by="agent" name="Build" kind="work" />
+  <Step by="DuckDock" name="Project check" kind="check" />
+  <Step by="agent" name="Code review" kind="review" />
+  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="DuckDock" name="Merge" kind="merge" />
+</Route>
+
+1. You ask the lead agent in the chat, or create a task on the board.
+2. A worker agent builds in a working copy of its own. The project's check command runs.
+3. A reviewing agent reads the change and either passes it or sends it back; the rounds are limited.
+4. The task waits for you. You read the report and the diff, then accept or send it back.
+5. DuckDock merges the accepted work into the base branch. An agent cannot merge.
+
+## Start here
+
+<Cards>
+  <Card to="/getting-started/install/" kicker="Getting started" title="Install" tone="orange">
+    The desktop app for macOS, Windows and Linux, or one command on macOS and Linux.
+  </Card>
+  <Card to="/getting-started/introduction/" kicker="Getting started" title="The introduction" tone="orange">
+    Connect a model, add a project and start the first work in a couple of minutes.
+  </Card>
+  <Card to="/getting-started/ask-the-agent/" kicker="Getting started" title="Set it up by talking" tone="orange">
+    You do not have to learn DuckDock first: tell the lead agent what you want and watch it being done.
+  </Card>
+  <Card to="/concepts/pipelines/" kicker="Concepts" title="Pipelines" tone="mint">
+    How a task moves through steps by their outcomes, and what a pipeline must prove before it is published.
+  </Card>
+  <Card to="/concepts/step-types/" kicker="Concepts" title="Step types" tone="mint">
+    Every step a pipeline can hold: agents, checks, git, services, branches by data, other pipelines, people.
+  </Card>
+  <Card to="/guides/pull-request-and-ci/" kicker="Guides" title="Pull request and CI checks" tone="sky">
+    A pipeline that opens a pull request and waits for the checks of your hosting before a person decides.
+  </Card>
+  <Card to="/guides/write-a-plugin/" kicker="Guides" title="Write a plugin" tone="peach">
+    Add a step type, a service or a command through the same contract the built-in parts use.
+  </Card>
+  <Card to="/reference/troubleshooting/" kicker="Reference" title="Troubleshooting" tone="sky">
+    What to do when DuckDock does not start, a connection fails or a task waits.
+  </Card>
+</Cards>
+
+## What you get
+
+- **A lead agent in a chat.** It reads the repository, creates tasks, chooses a pipeline for each, sets
+  DuckDock up when you ask and reports back. It never writes code itself: it has no file writes and no shell.
+- **A task board.** Every task has its own branch and working copy, a feed of what the agent did, the diff, the
+  checks and the cost.
+- **Pipelines you draw.** Steps for agents, checks, git, pull requests and CI, services such as GitHub, Slack
+  or Jira, branches by data, other pipelines, and people. Every field takes values of the task and of earlier
+  steps.
+- **Project knowledge.** The plan, decisions and notes of the project. Agents are given them before a task and
+  search them while they work; what an agent learns goes back in with the task, after you accept it.
+- **Skills and plugins.** Instructions agents load when they fit, and code that adds step types, services and
+  commands.
+- **Your model.** Claude Code or Codex signed in on this machine, API keys, OpenRouter, or a local model server
+  (Ollama, LM Studio).
+- **Guard rails.** Agents' shells run in a sandbox of the operating system; reviews cannot write; merging is
+  DuckDock's, at a step you placed.

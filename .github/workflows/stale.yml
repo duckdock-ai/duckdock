@@ -1,0 +1,48 @@
+name: stale pull requests
+
+on:
+  schedule:
+    - cron: '17 9 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only list what would be marked or closed.
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: stale
+  cancel-in-progress: false
+
+jobs:
+  waiting-for-author:
+    name: Close pull requests that wait on their author
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Mark after 30 quiet days, close 14 days later
+        uses: actions/stale@1e223db275d687790206a7acac4d1a11bd6fe629
+        with:
+          days-before-issue-stale: -1
+          days-before-issue-close: -1
+          any-of-pr-labels: waiting-for-author,stale
+          days-before-pr-stale: 30
+          days-before-pr-close: 14
+          stale-pr-label: stale
+          operations-per-run: 200
+          ascending: true
+          debug-only: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+          stale-pr-message: >-
+            This pull request has waited 30 days for changes from its author.
+            It will be closed in 14 days unless something happens here: push
+            the requested changes or reply to the review. A closed pull request
+            can be reopened at any time, so nothing is lost.
+          close-pr-message: >-
+            Closed because the requested changes did not arrive. The branch is
+            kept: reopen this pull request, or open a new one, when you pick
+            the work up again. Thank you for the contribution.

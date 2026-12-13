@@ -1,0 +1,43 @@
+import { taskReport, type Task, type TaskReport } from '../db.js';
+import { members, mode } from './people.ee.js';
+
+export const WAIT_KINDS = ['stopped', 'question', 'held', 'accept'] as const;
+export type WaitKind = (typeof WAIT_KINDS)[number];
+type Audience = 'author' | 'managers';
+interface WaitRule { kind: WaitKind; when: (task: Task, report: TaskReport) => boolean; to: Audience[] }
+
+const WAITS: WaitRule[] = [
+  { kind: 'stopped', when: (task) => task.status === 'blocked', to: ['author', 'managers'] },
+  { kind: 'question', when: (task, report) => task.status === 'review' && report.held?.question === true, to: ['author'] },
+  { kind: 'held', when: (task, report) => task.status === 'review' && !!report.held, to: ['author', 'managers'] },
+  { kind: 'accept', when: (task) => task.status === 'review', to: ['author'] },
+];
+
+export interface Waiting {
+  kind: WaitKind;
+  people: string[];
+}
+
+export function addressees(task: Pick<Task, 'author'>, to: Audience[]): string[] {
+  if (mode() === 'local') return [];
+  const all = members();
+  const author = all.find((p) => p.id === task.author);
+  if (!author) return [];
+  const ids = new Set<string>();
+  if (to.includes('author')) ids.add(author.id);
+  if (to.includes('managers')) for (const p of all) if (p.manage) ids.add(p.id);
+  return [...ids];
+}
+
+export function waitingOf(task: Task): Waiting | null {
+  if (task.status !== 'review' && task.status !== 'blocked') return null;
+  const report = taskReport(task);
+  const rule = WAITS.find((w) => w.when(task, report));
+  return rule ? { kind: rule.kind, people: addressees(task, rule.to) } : null;
+}
+
+export const authorOnly = (task: Pick<Task, 'author'>): string[] => addressees(task, ['author']);
+export function authorName(task: Pick<Task, 'author'>): string {
+  const people = members();
+  return task.author && people.length > 1 ? people.find((p) => p.id === task.author)?.name ?? '' : '';
+}

@@ -1,0 +1,100 @@
+# Changelog
+
+What changed for the people who use DuckDock, newest first. Each version has a tag `vX.Y.Z`; how a
+version is cut is in `RELEASING.md`.
+
+## Unreleased
+
+## 0.1.0 — 2026-12-13
+
+DuckDock is an experimental harness for AI coding agents, built on a different approach. Instead of
+sitting in a chat session with an agent, you hand it a task. Each task gets its own copy of your code
+and goes through a route of steps you set up: the agent writes the code, your project's checks run,
+another agent reviews, and you decide. Nothing reaches your code until you accept it.
+
+This is the first public version. Expect rough edges and changes between versions.
+
+### What's in it
+
+- **A task board.** Every task runs in its own git worktree and branch. For each task you see what the
+  agent did, the diff, the checks, the cost and a report.
+- **Pipelines of ducks.** The steps a task goes through: work, the project check, review by an agent, a
+  person's decision, merge, pull request, CI checks and more. Your first project comes with one
+  pipeline, "Regular task". You can draw your own on the canvas or ask the lead agent to build one.
+- **A lead agent in the chat.** It reads your project, creates tasks, chooses a pipeline and reports
+  back. It can't write files or run commands itself.
+- **Project knowledge.** Pages that agents read before a task and search while they work. When a task
+  teaches something new, it comes back to you as a proposal to accept.
+- **Skills** that agents load when they fit, with lessons written back into them after a task. Every
+  change is kept in a journal and can be rolled back.
+- **Schedules, plugins and connections:** schedules that start tasks on their own, connections to
+  GitHub, GitLab, trackers and chats, and tool servers over MCP.
+- **Notifications, a daily digest and a weekly review.** Choose what reaches you and where (the bell,
+  a desktop notification or a chat), set quiet hours, get a summary of the day, and see how the week
+  went: what was done, what got stuck, returns and their reasons, and tokens by role.
+- **Your own code host access.** Give DuckDock access to the repositories you choose on GitHub's own
+  page (the DuckDock AI app), or connect GitLab with a code. Each person on a team connects their own
+  account, and tasks push and open pull requests as their author.
+- **A canvas like a workflow editor.** Group steps, pin a step's output, and try a pipeline on a sample
+  task before it runs for real.
+- **The harness improves itself.** It collects signals from its own runs and proposes changes with
+  evidence, which you accept or drop.
+- **Safety.** Task agents run their shell in an operating-system sandbox. They write only to their own
+  copy and reach only the addresses the project allows. Reviewing steps can't write, and merging is up
+  to you.
+
+### Install
+
+Download the file for your system from the assets below. The builds are not signed with a paid
+certificate yet, so the system asks for confirmation the first time you open DuckDock.
+
+**macOS (Apple Silicon)**: `DuckDock-macOS-arm64.dmg`
+
+1. Open the `.dmg` and drag DuckDock into Applications.
+2. Open DuckDock. macOS says it can't check the app for malicious software. Press **Done**.
+3. Open **System Settings → Privacy & Security**, scroll down to the note about DuckDock and press
+   **Open Anyway**. Confirm with your password or Touch ID.
+4. From then on DuckDock opens normally.
+
+There is no build for Intel Macs in this version.
+
+**Windows**: `DuckDock-Windows-Setup.exe`
+
+1. Run the installer.
+2. If SmartScreen says "Windows protected your PC", press **More info**, then **Run anyway**.
+3. DuckDock installs for your user and starts.
+
+**Linux**: `DuckDock-Linux.AppImage`
+
+1. Make the file executable: `chmod +x DuckDock-Linux.AppImage`
+2. Run it: `./DuckDock-Linux.AppImage`
+
+On Ubuntu 22.04 and later, AppImages need FUSE 2: `sudo apt install libfuse2` (on 24.04 the package is
+called `libfuse2t64`).
+
+**Command line (macOS and Linux)**: to run DuckDock as a server instead of the desktop app, use
+`install.sh` and then `duckdock setup`. The steps are in the README.
+
+### Connect a model
+
+DuckDock doesn't include a model. Agents use the one you connect. On first start, the introduction
+shows what it found on your machine and checks the connection with one short request. You can
+connect:
+
+- **Claude Code** or **Codex**, if it's already signed in on this machine
+- an **API key** from Anthropic or OpenAI
+- **OpenRouter**
+- a local model server: **Ollama** or **LM Studio**
+- your own server with an Anthropic-compatible API
+
+Next, add a project: a folder on your machine, one of your GitHub repositories, or any git address.
+
+### Known limits
+
+- **Unsigned builds.** Each system asks for confirmation the first time, as described above.
+- **No automatic updates yet.** The app reports updates as not configured. To update, download the
+  next version from the releases page.
+- **macOS:** Apple Silicon only.
+- **GitLab** gives access to every project you can reach; to limit it to chosen projects, use a
+  project access token.
+- **Your data is local.** DuckDock keeps it on your machine. There is no cloud version yet.

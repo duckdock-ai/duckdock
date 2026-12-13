@@ -1,0 +1,109 @@
+import { spentOf, tokensCount } from '../platform/PulseNote';
+import { byHuman } from '../../../server/src/shapes/performers.shared';
+import { useEffect, useState } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Text } from '@astryxdesign/core/Text';
+import { api, elapsed, mainWay, stepType, taskRoute, type State, type Task } from '../platform/api';
+import { useT, type Dict } from '../platform/i18n';
+import { useNow } from '../platform/clock';
+import { showPipeline } from '../platform/route';
+
+interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; part_of?: string | null; started: number; ended: number | null; tokens_in: number; tokens_out: number }
+interface Run { id: string; flow_id: string; flow_name: string; status: string; source: string; started: number; ended: number | null; steps: RunStep[] }
+
+const STATE_VARIANT = { done: 'green', held: 'purple', failed: 'red', stopped: 'neutral', running: 'blue' } as const;
+const variantOf = (status: string) => (status in STATE_VARIANT ? STATE_VARIANT[status as keyof typeof STATE_VARIANT] : 'neutral');
+
+const doneBy = (t: Dict, step: RunStep) => (stepType(step.kind)?.group ? t.steps.kinds[step.kind]?.label ?? step.kind : t.steps.performers[step.performer] ?? step.performer);
+
+function shown(output: string): string {
+  try { return JSON.stringify(JSON.parse(output), null, 2); } catch { return output; }
+}
+
+function useRuns(task: Task): Run[] | null {
+  const [runs, setRuns] = useState<Run[] | null>(null);
+  useEffect(() => { api<Run[]>(`/tasks/${task.id}/runs`).then(setRuns).catch(() => setRuns([])); }, [task.id, task.updated, task.status, task.stage_id]);
+  return runs;
+}
+
+const HUMAN = 'human';
+export function RunStrip({ task, state, onOpen }: { task: Task; state: State; onOpen: () => void }) {
+  const t = useT();
+  const runs = useRuns(task);
+  const { pipeline } = taskRoute(task, state);
+  if (!pipeline || !runs) return null;
+  const now = Math.max(task.heartbeat ?? 0, task.updated);
+  const run = runs[0];
+  const way = mainWay(pipeline);
+  if (!way.length) return null;
+  const spent = run ? run.steps.reduce((sum, s) => sum + spentOf(s), 0) : 0;
+  return (
+    <button type="button" className="run-strip" onClick={onOpen} aria-label={t.task.stripOpen}>
+      <ol>
+        {way.map((stage, i) => {
+          const passes = run?.steps.filter((s) => s.node_id === stage.id) ?? [];
+          const last = passes.at(-1);
+          const reached = way.slice(i + 1).some((later) => run?.steps.some((s) => s.node_id === later.id));
+          const status = last ? (last.status === 'running' && last.performer === HUMAN ? 'held' : last.status) : reached ? 'skipped' : 'pending';
+          return (
+            <li key={stage.id} className={status} title={[stage.name, t.task.stepStates[status] ?? (status === 'skipped' ? t.task.stepSkipped : t.task.stepPending), last ? elapsed(last.started, last.ended ?? now, t) : ''].filter(Boolean).join(' · ')}>
+              <span className="run-dot" aria-hidden="true" />
+              <span className="run-strip-name">{stage.name}</span>
+              {passes.length > 1 && <span className="run-strip-times">×{passes.length}</span>}
+            </li>
+          );
+        })}
+      </ol>
+      {run && <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(run.started, run.ended ?? now, t)}{spent > 0 ? ` · ${tokensCount(t, spent)}` : ''}</Text>}
+    </button>
+  );
+}
+
+const CLOCK_TICK_MS = 5000;
+export function RunView({ task, notify }: { task: Task; notify: (m: string) => void }) {
+  const t = useT();
+  const now = Math.max(useNow(CLOCK_TICK_MS), task.heartbeat ?? 0);
+  const runs = useRuns(task);
+  if (!runs) return <div className="runs"><Text color="secondary">{t.common.loading}</Text></div>;
+  if (!runs.length) return <div className="runs"><Text color="secondary">{t.task.runEmpty}</Text></div>;
+  const when = (at: number) => new Date(at).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="runs">
+      {runs.map((run, i) => (
+        <section key={run.id} className="run">
+          <header className="run-head">
+            <Text weight="semibold">{t.task.runTitle(runs.length - i, when(run.started))}</Text>
+            {run.flow_name && <Text type="supporting" color="secondary" maxLines={1}>{run.flow_name}</Text>}
+            <span className="spacer" />
+            <Text type="supporting" color="secondary">{t.task.runStates[run.status] ?? run.status}</Text>
+            {run.flow_id && <Button variant="ghost" size="sm" label={t.canvas.showOnCanvas} onClick={() => showPipeline(run.flow_id, run.id)} />}
+          </header>
+          {run.steps.map((step) => {
+            const empty = !step.input && !step.output && !step.note;
+            return (
+              <details key={step.id} className={step.part_of ? 'run-step part' : 'run-step'} open={step.status === 'held' || step.status === 'failed'}>
+                <summary>
+                  <Text color="secondary" hasTabularNumbers>{step.seq}</Text>
+                  <span className="run-step-name" title={step.name}>{step.name}</span>
+                  <Text type="supporting" color="secondary">{doneBy(t, step)}</Text>
+                  <span className="spacer" />
+                  {spentOf(step) > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, spentOf(step))}</Text>}
+                  <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(step.started, step.ended ?? now, t)}</Text>
+                  <Badge variant={variantOf(step.status)} label={step.status === 'done' && step.outcome ? t.steps.outcomes[step.outcome] ?? step.outcome : t.task.stepStates[step.status] ?? step.status} />
+                </summary>
+                <div className="run-step-body">
+                  {empty && <Text type="supporting" color="secondary">{t.task.stepNothing}</Text>}
+                  {i === 0 && task.status !== 'running' && !byHuman(step) && !step.part_of && <div className="row"><Button variant="ghost" size="sm" label={t.task.runFrom} onClick={() => { api(`/tasks/${task.id}/run-from`, 'POST', { step: step.node_id }).catch((e: Error) => notify(e.message)); }} /></div>}
+                  {step.input && <><Text type="label" color="secondary">{t.task.stepIn}</Text><pre>{step.input}</pre></>}
+                  {step.note && <><Text type="label" color="secondary">{t.task.stepNote}</Text><pre>{step.note}</pre></>}
+                  {step.output && <><Text type="label" color="secondary">{t.task.stepOut}</Text><pre>{shown(step.output)}</pre></>}
+                </div>
+              </details>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,189 @@
+import { doubtAsk } from './doubt.js';
+import { getTask, RUN_KIND, finishedRunsSince } from '../db.js';
+import { proseFindings } from '../platform/prose.js';
+import { z } from 'zod';
+import { processList, processLog, processPoll, processStart, processStop } from '../processes/processes.js';
+import { linkedTools } from '../projects/linked.js';
+import { agentActor, run as execute, type Command } from '../platform/command.js';
+import { skillTools } from '../knowledge/skillTools.js';
+import { serviceConnections, serviceRequest } from '../services/serviceCommands.js';
+import { m } from '../platform/i18n.js';
+import { checkedValues } from '../platform/fieldCheck.js';
+import type { StoredFile } from '../platform/fields.shared.js';
+import { modelCheck, modelConfirm, projectCodeAbout, taskPlan } from '../models/modelCommands.js';
+import type { DockTool, RunRole, ToolContext } from '../knowledge/memory.js';
+
+export const VERDICTS = ['pass', 'changes'] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+export type Severity = 'blocker' | 'major' | 'minor';
+export interface Finding { file: string; line: number | null; severity: Severity; text: string }
+export interface RunOutcome {
+  review: { verdict: Verdict; summary: string; findings: Finding[] } | null;
+  result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown> } | null;
+  files: StoredFile[];
+  question: string;
+  blocked: Blocked | null;
+  proposed: number;
+  loaded: string[];
+  saved: string[];
+}
+export const emptyOutcome = (): RunOutcome => ({ review: null, result: null, files: [], question: '', blocked: null, proposed: 0, loaded: [], saved: [] });
+export const BLOCK = { task: 'task', access: 'access', later: 'later' } as const;
+export type Blocked = { kind: typeof BLOCK.task; text: string; task: string } | { kind: typeof BLOCK.access; text: string } | { kind: typeof BLOCK.later; text: string; minutes: number };
+
+export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const submitReview: DockTool = {
+  name: 'submit_review',
+  roles: ['review'],
+  description: 'Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      verdict: { type: 'string', enum: [...VERDICTS] },
+      summary: { type: 'string', description: 'Two or three sentences: what was checked and the overall state' },
+      findings: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { file: { type: 'string' }, line: { type: 'number' }, severity: { type: 'string', enum: ['blocker', 'major', 'minor'] }, text: { type: 'string' } },
+          required: ['file', 'severity', 'text'],
+        },
+      },
+    },
+    required: ['verdict', 'summary'],
+  },
+  run: (args, ctx) => {
+    const verdict = args.verdict === 'pass' ? 'pass' : args.verdict === 'changes' ? 'changes' : null;
+    if (!verdict) return 'verdict must be "pass" or "changes"';
+    if (!str(args.summary)) return 'summary is required';
+    const findings: Finding[] = (Array.isArray(args.findings) ? args.findings : []).flatMap((f) => {
+      const item = (f ?? {}) as Record<string, unknown>;
+      if (!str(item.text)) return [];
+      const severity: Severity = item.severity === 'blocker' || item.severity === 'minor' ? item.severity : 'major';
+      return [{ file: str(item.file), line: typeof item.line === 'number' ? item.line : null, severity, text: str(item.text) }];
+    });
+    if (verdict === 'changes' && !findings.length) return 'A "changes" verdict needs at least one finding that says what to fix.';
+    ctx.outcome.review = { verdict, summary: str(args.summary), findings };
+    return verdict === 'pass' ? 'Recorded: pass. Finish your answer.' : `Recorded: changes, ${findings.length} finding(s). Finish your answer.`;
+  },
+};
+
+const MARKS = ['unfinished', 'also_changed', 'unverified'] as const;
+function contractRefusal(args: Record<string, unknown>, ctx: ToolContext): string {
+  if (ctx.contract?.marks) {
+    const missing = MARKS.filter((mark) => typeof args[mark] !== 'string' || !args[mark].trim());
+    if (missing.length) return `This step needs every mark of the report answered, with "nothing" when there is nothing: ${missing.join(', ')} missing. Call report_result again with them.`;
+  }
+  const task = ctx.taskId ? getTask(ctx.taskId) : undefined;
+  if (ctx.contract?.doubt && task && finishedRunsSince(task.id, RUN_KIND.doubt, task.run_started ?? 0) === 0) return 'This step asks for a doubter before the report: call ask_doubter with your claim, settle every remark, then call report_result again.';
+  return '';
+}
+
+const reportResult: DockTool = {
+  name: 'report_result',
+  roles: ['work'],
+  description: 'Report what you did when the work is finished. The summary is what the reviewer and the operator read first. List the checks you actually ran (tests, type check, build) and whether each passed; DuckDock runs the project check itself afterwards, so report honestly.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      summary: { type: 'string', description: 'What changed and why, in a few sentences' },
+      checks: { type: 'array', items: { type: 'object', properties: { command: { type: 'string' }, passed: { type: 'boolean' } }, required: ['command', 'passed'] } },
+      criteria: { type: 'array', description: 'One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly; an unmet criterion with a reason is worth more than a claim nobody can check.', items: { type: 'object', properties: { text: { type: 'string', description: 'The criterion, as given' }, met: { type: 'boolean' }, evidence: { type: 'string' } }, required: ['text', 'met'] } },
+      unfinished: { type: 'string', description: 'Only when you could not finish: where you stopped, what is already done, and what is needed to go on. Whoever picks the task up next starts from this.' },
+      also_changed: { type: 'string', description: 'What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised by it. Leave out when nothing.' },
+      unverified: { type: 'string', description: 'What you state but could not check yourself (no test for it, could not run it, guessed from the code). Leave out when you checked everything.' },
+      data: { type: 'object', description: 'Only when your brief asks this step to return data: an object with exactly the fields it names. A file field takes the id attach_file answered.' },
+    },
+    required: ['summary'],
+  },
+  run: (args, ctx) => {
+    if (!str(args.summary)) return 'summary is required';
+    const refused = contractRefusal(args, ctx);
+    if (refused) return refused;
+    let data: Record<string, unknown> | undefined;
+    try { data = ctx.output ? checkedValues(ctx.output, isRecord(args.data) ? args.data : {}) : undefined; }
+    catch (e) { return `The data does not fit what this step must return: ${e instanceof Error ? e.message : String(e)}. Call report_result again with the data fixed.`; }
+    const checks = (Array.isArray(args.checks) ? args.checks : []).flatMap((c) => {
+      const item = (c ?? {}) as Record<string, unknown>;
+      return str(item.command) ? [{ command: str(item.command), passed: item.passed === true }] : [];
+    });
+    const criteria = (Array.isArray(args.criteria) ? args.criteria : []).flatMap((c) => {
+      const item = (c ?? {}) as Record<string, unknown>;
+      return str(item.text) ? [{ text: str(item.text), met: item.met === true, evidence: str(item.evidence) }] : [];
+    });
+    ctx.outcome.result = { summary: str(args.summary), checks, criteria, unfinished: str(args.unfinished), ...(str(args.also_changed) ? { alsoChanged: str(args.also_changed) } : {}), ...(str(args.unverified) ? { unverified: str(args.unverified) } : {}), ...(data ? { data } : {}) };
+    const found = proseFindings([args.summary, args.unfinished, args.also_changed, args.unverified].filter((one) => typeof one === 'string').join('\n'));
+    return found.length ? m().proseFound(found.map((one) => `${one.rule} «${one.excerpt}»`).join('; ')) : 'Recorded. Finish your answer.';
+  },
+};
+
+
+const askOperator: DockTool = {
+  name: 'ask_operator',
+  roles: ['work', 'review'],
+  description: 'Ask the operator what only they can decide (a missing requirement, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code or the project memory can tell you.',
+  inputSchema: { type: 'object', properties: { question: { type: 'string', description: 'The question, with the options you see and the one you recommend' } }, required: ['question'] },
+  run: (args, ctx) => {
+    if (!str(args.question)) return 'question is required';
+    ctx.outcome.question = str(args.question);
+    return 'The operator will see the question. End your turn now.';
+  },
+};
+
+
+
+const told = async (work: () => unknown): Promise<string> => { try { return JSON.stringify(await work()); } catch (e) { return e instanceof Error ? e.message : String(e); } };
+export type SlowTool = Omit<DockTool, 'run'> & { run(args: Record<string, unknown>, ctx: ToolContext): Promise<string> };
+const WORK_ONLY: RunRole[] = ['work'];
+export function commandTool<I>(name: string, command: Command<I, unknown>, more: { fixed?: { [K in keyof I]?: (ctx: ToolContext) => I[K] }; advice?: string; roles?: RunRole[] } = {}): SlowTool {
+  const asked = z.toJSONSchema(command.input, { io: 'input' });
+  const fixed = Object.entries<((ctx: ToolContext) => unknown) | undefined>(more.fixed ?? {});
+  const given = fixed.map(([key]) => key);
+  const properties = Object.fromEntries(Object.entries(asked.properties ?? {}).filter(([key]) => !given.includes(key)));
+  return {
+    name,
+    ...(more.roles ? { roles: more.roles } : {}),
+    description: [command.description, more.advice].filter(Boolean).join(' '),
+    inputSchema: { type: 'object', properties, required: (asked.required ?? []).filter((key) => !given.includes(key)) },
+    run: (args, ctx) => told(() => execute(command, { ...args, ...Object.fromEntries(fixed.map(([key, from]) => [key, from?.(ctx)])) }, agentActor(ctx))),
+  };
+}
+export const ownTask = { task_id: (ctx: ToolContext) => ctx.taskId ?? '' };
+export const processTools: SlowTool[] = [
+  commandTool('start_process', processStart, { fixed: ownTask, advice: 'The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up.' }),
+  commandTool('list_processes', processList, { fixed: ownTask }),
+  commandTool('process_poll', processPoll),
+  commandTool('process_log', processLog),
+  commandTool('stop_process', processStop),
+];
+export const modelTools: SlowTool[] = [
+  commandTool('model_check', modelCheck, { fixed: ownTask, advice: 'Run it while you write a model and after every change to code a model describes.' }),
+  commandTool('model_confirm', modelConfirm, { fixed: ownTask, roles: WORK_ONLY }),
+  commandTool('ask_doubter', doubtAsk, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it after the change is made and the checks ran, before report_result, when the step or a skill asks for doubt or a quiet mistake here would be expensive.' }),
+  commandTool('code_graph', projectCodeAbout, { fixed: { project_id: (ctx) => ctx.projectId }, advice: 'Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.' }),
+  commandTool('plan_change', taskPlan, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.' }),
+];
+export const serviceTools: SlowTool[] = [commandTool('list_services', serviceConnections, { roles: WORK_ONLY }), commandTool('service_request', serviceRequest, { roles: WORK_ONLY })];
+const added: (DockTool | SlowTool)[] = [];
+export const addRunTools = (...tools: (DockTool | SlowTool)[]) => { added.push(...tools); };
+export const runTools = (): (DockTool | SlowTool)[] => [submitReview, reportResult, askOperator, ...skillTools, ...linkedTools, ...added];
+
+export function formatResult(result: NonNullable<RunOutcome['result']>): string {
+  const mark = (ok: boolean) => (ok ? '✓' : '✗');
+  return [
+    result.summary,
+    ...result.checks.map((c) => `- ${mark(c.passed)} \`${c.command}\``),
+    ...result.criteria.map((c) => `- ${mark(c.met)} ${c.text}${c.evidence ? ` — ${c.evidence}` : ''}`),
+    ...(result.unfinished ? ['', result.unfinished] : []),
+    ...(result.alsoChanged ? ['', `${m().alsoChangedTitle}: ${result.alsoChanged}`] : []),
+    ...(result.unverified ? ['', `${m().unverifiedTitle}: ${result.unverified}`] : []),
+  ].join('\n');
+}
+
+export function formatReview(review: NonNullable<RunOutcome['review']>): string {
+  const lines = review.findings.map((f) => `- **${f.severity}** \`${f.file}${f.line ? `:${f.line}` : ''}\` — ${f.text}`);
+  return [review.summary, ...(lines.length ? ['', ...lines] : [])].join('\n');
+}

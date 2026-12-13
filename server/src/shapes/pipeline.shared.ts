@@ -1,0 +1,55 @@
+import type { OnFail } from './outcomes.shared.js';
+
+export type StageKind = string;
+export interface LayoutPoint { x: number; y: number }
+export const NOTE_COLORS = ['yellow', 'orange', 'red', 'green', 'blue', 'purple', 'gray'] as const;
+export type NoteColor = (typeof NOTE_COLORS)[number];
+export const MAX_CANVAS_NOTE_CHARS = 4000;
+export interface CanvasNote { x: number; y: number; w: number; h: number; text: string; color: NoteColor }
+export interface StepGroup { name: string; description?: string; steps: string[] }
+export interface PipelineLayout { steps: Record<string, LayoutPoint>; bends: Record<string, number[]>; notes?: Record<string, CanvasNote>; groups?: Record<string, StepGroup> }
+export interface Stage { id: string; name: string; agent_id: string; kind: StageKind; note?: string; note_shown?: boolean; skills?: string[]; status?: string; settings?: Record<string, string>; policy?: StepPolicy; limits?: StepLimits; members?: Stage[] }
+export const MAX_STEP_NAME_CHARS = 60;
+export const MAX_STEP_NOTE_CHARS = 200;
+export const MAX_TRIES = 5;
+export const MAX_WAIT_SECONDS = 3600;
+export const MAX_STEP_MINUTES = 1440;
+export interface StepLimits {
+   files?: 'read';
+   network?: 'local';
+   browser?: 'off';
+   tools?: string[];
+}
+export interface StepPolicy {
+   tries?: number;
+   wait_seconds?: number;
+   timeout_minutes?: number;
+   on_fail?: OnFail;
+   answer_hours?: number;
+   alone?: boolean;
+   off?: boolean;
+}
+export const START = '$start';
+export const END = '$end';
+export const PASS = 'pass';
+
+export interface TaskReport {
+  work?: { by: string; ts: number; summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string };
+  review?: { by: string; ts: number; verdict: string; summary: string; findings: number };
+  held?: { ts: number; text: string; question?: boolean } | null;
+}
+const stored = (text: string | undefined, empty: string): unknown => { try { return JSON.parse(text || empty); } catch { return undefined; } };
+export function taskReport(task: { report?: string }): TaskReport {
+  const v = stored(task.report, '{}');
+  return v && typeof v === 'object' ? v as TaskReport : {};
+}
+export interface Criterion { text: string; done: boolean }
+export function taskCriteria(task: { criteria?: string }): Criterion[] {
+  const v = stored(task.criteria, '[]');
+  return Array.isArray(v) ? v.flatMap((x: unknown) => (x && typeof x === 'object' && 'text' in x && typeof x.text === 'string' ? [{ text: x.text, done: 'done' in x && x.done === true }] : [])) : [];
+}
+export function taskNeeds(task: { needs?: string }): string[] {
+  const v = stored(task.needs, '[]');
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+export const JOINS = ['all', 'any'] as const;

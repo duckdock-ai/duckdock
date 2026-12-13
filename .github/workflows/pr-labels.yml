@@ -1,0 +1,48 @@
+name: pull request labels
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  type:
+    name: Label by the type in the title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Give the pull request the release-notes label of its type
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          type="$(printf '%s' "$TITLE" | sed -nE 's/^([a-z]+)(\([^)]*\))?!?: .*/\1/p')"
+          case "$type" in
+            feat) wanted=feature ;;
+            fix) wanted=fix ;;
+            docs) wanted=docs ;;
+            *) wanted='' ;;
+          esac
+          current="$(gh api "repos/$GH_REPO/issues/$PR/labels" --jq '.[].name')"
+          for label in feature fix docs; do
+            has=false
+            if printf '%s\n' "$current" | grep -qx "$label"; then has=true; fi
+            if [ "$label" = "$wanted" ] && [ "$has" = false ]; then
+              gh api --method POST "repos/$GH_REPO/issues/$PR/labels" -f "labels[]=$label" > /dev/null
+              echo "added $label"
+            elif [ "$label" != "$wanted" ] && [ "$has" = true ]; then
+              gh api --method DELETE "repos/$GH_REPO/issues/$PR/labels/$label" > /dev/null
+              echo "removed $label"
+            fi
+          done
+          echo "type: ${type:-none}, label: ${wanted:-none}"

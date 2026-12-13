@@ -1,0 +1,26 @@
+.agents { --agents-gutter: 56px; flex: 1; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); }
+.agents > * { min-height: 0; overflow-y: auto; padding: var(--spacing-4); }
+.agents-card { padding-inline-start: var(--agents-gutter); }
+.agents-list { padding-top: var(--spacing-4); border-inline-end: var(--border-width) solid var(--color-border); }
+.agents-card > * { max-width: 720px; }
+.agents-card > .form-body { padding-top: 0; }
+.agents-name { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.agent-head { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.agent-rules { display: flex; flex-direction: column; gap: var(--spacing-1); min-width: 0; }
+.agent-head .page-title { width: 100%; }
+.agent-facts { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
+.agent-fact { display: inline-flex; align-items: center; gap: var(--spacing-2); max-width: 100%; min-height: 26px; padding: 0 var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: none; color: var(--color-text-secondary); font: inherit; font-size: var(--font-size-sm, 0.8125rem); }
+.agent-fact > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.agent-fact { cursor: pointer; }
+button.agent-fact:hover { border-color: var(--color-border-emphasized); color: var(--color-text-primary); }
+button.agent-fact:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.agent-fact.busy { color: var(--color-text-primary); }
+.agent-fact.unplaced { color: var(--color-text-warning); }
+.agent-fact-flow { flex: none; color: var(--color-text-primary); font-weight: 500; }
+@container panel (max-width: 860px) { .agents { --agents-gutter: var(--spacing-4); grid-template-columns: 200px minmax(0, 1fr); } }
+@container panel (max-width: 640px) {
+  .agents { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; }
+  .agents > * { min-height: auto; overflow: visible; }
+  .agents-list { border-inline-end: none; border-bottom: var(--border-width) solid var(--color-border); }
+}
+.agents-list > button { flex-direction: row; align-items: center; gap: var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); }

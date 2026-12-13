@@ -1,0 +1,28 @@
+name: landing
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landing
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    name: Rebuild the landing site
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      LANDING_DEPLOY_HOOK: ${{ secrets.LANDING_DEPLOY_HOOK }}
+    steps:
+      - name: Skip when no landing hook is configured
+        if: env.LANDING_DEPLOY_HOOK == ''
+        run: echo "::notice title=Landing not rebuilt::the LANDING_DEPLOY_HOOK secret is not set"
+      - name: Call the landing deploy hook
+        if: env.LANDING_DEPLOY_HOOK != ''
+        run: curl --fail --silent --show-error --retry 3 --retry-all-errors -X POST "$LANDING_DEPLOY_HOOK" > /dev/null

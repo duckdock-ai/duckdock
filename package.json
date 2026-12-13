@@ -1,0 +1,50 @@
+{
+  "name": "duckdock",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "repository": "github:duckdock-ai/duckdock",
+  "scripts": {
+    "dev": "bun run --filter '*' dev",
+    "typecheck": "bun run --filter '*' typecheck",
+    "start": "bun run --filter @duckdock/web build && bun run --filter '*' start",
+    "lint": "bun scripts/lint-gate.mjs",
+    "test": "bun test --cwd server",
+    "check": "bun run typecheck && bun run lint && bun run dup && bun run layers && bun run versions && bun run secrets && bun run docs && bun run migrations --check && bun run schema && bun run prove:quick && bun run test",
+    "schema": "bun server/src/db/proveSchema.ts",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "duckdock": "bun cli/bin/duckdock.mjs",
+    "desktop:dev": "bun run --filter @duckdock/desktop dev",
+    "desktop:build": "bun run --filter @duckdock/desktop build",
+    "dup": "bun scripts/dup-gate.mjs",
+    "layers": "bun scripts/layers.mjs",
+    "migrations": "bun scripts/migrations.ts",
+    "versions": "bun scripts/version.ts check",
+    "secrets": "bun scripts/staged-guard.mjs --tracked",
+    "docs": "bun scripts/docs-drift.ts",
+    "prove": "bun scripts/prove.mjs",
+    "prove:quick": "bun scripts/prove.mjs 2",
+    "eval:search": "bun scripts/search-eval.mjs",
+    "eval:battery": "bun evals/src/orchestrator.ts",
+    "eval:report": "bun evals/src/report.ts",
+    "eval:graders": "bun evals/src/graders.ts"
+  },
+  "devDependencies": {
+    "jscpd": "^5.4.3",
+    "oxlint": "^1.97.0"
+  },
+  "workspaces": [
+    "server",
+    "web",
+    "cli",
+    "desktop",
+    "evals"
+  ],
+  "packageManager": "bun@1.3.10",
+  "engines": {
+    "bun": ">=1.3"
+  },
+  "overrides": {
+    "@types/node": "26.6.11"
+  }
+}

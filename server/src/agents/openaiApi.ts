@@ -1,0 +1,26 @@
+import OpenAI from 'openai';
+import { open } from './connections.js';
+import { sdkApi, type Reached } from './sdkApi.js';
+import { openaiTurn } from './openaiTurn.js';
+import { limitedTurn } from './adapters/duckdock/transcript.js';
+import { DEFAULT_OUTPUT_TOKENS } from './anthropicTurn.js';
+
+const NOT_CHAT_PREFIXES = ['babbage', 'davinci', 'computer-use', 'dall-e', 'text-embedding', 'tts', 'whisper', 'omni-moderation', 'sora'];
+const NOT_CHAT_PARTS = ['-image', '-transcribe', '-diarize', '-tts', '-realtime'];
+export const chatModel = (id: string) => !NOT_CHAT_PREFIXES.some((prefix) => id.startsWith(prefix)) && !NOT_CHAT_PARTS.some((part) => id.includes(part)) && !(id.startsWith('gpt-') && id.includes('instruct'));
+
+const clientOf = (connection: Reached): OpenAI | null => (connection.auth === 'api_key' && connection.secret ? new OpenAI({ apiKey: open(connection.secret) }) : null);
+
+export const openaiApi = sdkApi<OpenAI>({
+  clientOf,
+  listed: async (client) => {
+    const ids: string[] = [];
+    for await (const model of client.models.list()) if (chatModel(model.id)) ids.push(model.id);
+    return ids.sort().map((id) => ({ id, name: id }));
+  },
+  ask: async (client, { system, prompt }, model) => {
+    const response = await client.responses.create({ model, instructions: system, input: prompt, store: false });
+    return { text: response.output_text.trim(), spent: { tokens_in: response.usage?.input_tokens ?? 0, tokens_out: response.usage?.output_tokens ?? 0 } };
+  },
+  port: (client) => ({ limits: async () => ({ window: null, output: DEFAULT_OUTPUT_TOKENS }), turn: (request, output) => limitedTurn(() => openaiTurn(client, request, output)) }),
+});

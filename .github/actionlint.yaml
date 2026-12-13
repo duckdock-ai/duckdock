@@ -1,0 +1,5 @@
+config-variables:
+  - DOCS_BASE
+  - DOCS_DEPLOY
+  - DOCS_URL
+  - LANDING_URL

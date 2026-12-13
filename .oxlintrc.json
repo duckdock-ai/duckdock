@@ -1,0 +1,234 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "react",
+    "import"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-non-null-assertion": "error",
+    "eslint/complexity": [
+      "error",
+      {
+        "max": 20
+      }
+    ],
+    "eslint/max-lines-per-function": [
+      "error",
+      {
+        "max": 120,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/max-depth": [
+      "error",
+      {
+        "max": 4
+      }
+    ],
+    "eslint/max-params": [
+      "error",
+      {
+        "max": 5
+      }
+    ],
+    "eslint/no-console": "off",
+    "react/react-in-jsx-scope": "off",
+    "eslint/no-magic-numbers": [
+      "error",
+      {
+        "ignore": [
+          -1,
+          0,
+          1,
+          2
+        ],
+        "ignoreArrayIndexes": true,
+        "ignoreDefaultValues": true,
+        "ignoreEnums": true,
+        "ignoreNumericLiteralTypes": true,
+        "ignoreReadonlyClassProperties": true,
+        "ignoreTypeIndexes": true,
+        "detectObjects": false
+      }
+    ]
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "server/src/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "object": "JSON",
+            "property": "parse",
+            "message": "Read JSON through readJson or parseJson in server/src/platform/stored.ts, with a schema."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/src/*/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../routes/*",
+                  "../index.js"
+                ],
+                "message": "Only the entry knows the HTTP routes; an area never imports them."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/src/platform/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../admin/**",
+                  "../agents/**",
+                  "../chat/**",
+                  "../db/**",
+                  "../fields/**",
+                  "../flows/**",
+                  "../improve/**",
+                  "../notify/**",
+                  "../knowledge/**",
+                  "../models/**",
+                  "../people/**",
+                  "../plugins/**",
+                  "../processes/**",
+                  "../projects/**",
+                  "../proofs/**",
+                  "../routes/**",
+                  "../services/**",
+                  "../settings/**",
+                  "../shapes/**",
+                  "../tasks/**",
+                  "../db.js",
+                  "!../*/*.shared.js"
+                ],
+                "message": "The foundation does not know the areas built on it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/src/db/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../admin/**",
+                  "../agents/**",
+                  "../chat/**",
+                  "../fields/**",
+                  "../flows/**",
+                  "../improve/**",
+                  "../notify/**",
+                  "../knowledge/**",
+                  "../models/**",
+                  "../people/**",
+                  "../plugins/**",
+                  "../processes/**",
+                  "../projects/**",
+                  "../proofs/**",
+                  "../routes/**",
+                  "../services/**",
+                  "../settings/**",
+                  "../tasks/**",
+                  "!../*/*.shared.js"
+                ],
+                "message": "Storage does not know the areas above it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/src/**/*.shared.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**",
+                  "!**/*.shared.js"
+                ],
+                "message": "A module shared with the interface imports only other shared modules."
+              }
+            ]
+          }
+        ],
+        "eslint/no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": [
+        "web/src/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/server/src/**",
+                  "!**/server/src/**/*.shared"
+                ],
+                "message": "The interface takes from the server only the modules named *.shared."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "server/src/platform/stored.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": "off"
+      }
+    }
+  ]
+}

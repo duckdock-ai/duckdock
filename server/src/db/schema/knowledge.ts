@@ -1,0 +1,127 @@
+import { type AnySQLiteColumn, blob, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { tasks } from './tasks.js';
+import { projectId } from './projects.js';
+
+export const MEMORY_KINDS = ['plan', 'decision', 'note', 'area', 'diagram'] as const;
+export type MemoryKind = (typeof MEMORY_KINDS)[number];
+export type MemoryStatus = 'active' | 'obsolete';
+export type MemoryOrigin = 'person' | 'lead' | 'agent' | 'review' | 'dock';
+export type ProposalStatus = 'open' | 'accepted' | 'rejected';
+
+export const skillUsage = sqliteTable('skill_usage', {
+    skill: text().primaryKey(),
+    loaded: integer().notNull(),
+    last_loaded: integer(),
+    changed: integer().notNull(),
+    last_changed: integer(),
+});
+
+export const skillChanges = sqliteTable('skill_changes', {
+    id: integer().primaryKey({ autoIncrement: true }),
+    skill: text().notNull(),
+    op: text().notNull(),
+    actor: text().notNull(),
+    task_id: text(),
+    project_id: text(),
+    why: text().notNull(),
+    before: text(),
+    after: text().notNull(),
+    created: integer().notNull(),
+    undone: integer(),
+    file: text().notNull().default('SKILL.md'),
+});
+
+export const statecharts = sqliteTable('statecharts', {
+    id: text().primaryKey(),
+    project_id: text().notNull(),
+    task_id: text(),
+    path: text().notNull(),
+    title: text().notNull(),
+    passed: integer().notNull(),
+    checked: integer().notNull(),
+    chart: text().notNull(),
+    output: text().notNull(),
+});
+
+export const memory = sqliteTable('memory', {
+    id: text().primaryKey(),
+    project_id: projectId(),
+    kind: text().$type<MemoryKind>().notNull(),
+    title: text().notNull(),
+    body: text().notNull().default(''),
+    author: text().notNull().default(''),
+    task_id: text(),
+    created: integer().notNull(),
+    updated: integer().notNull(),
+    version: integer().notNull().default(1),
+    status: text().$type<MemoryStatus>().notNull().default('active'),
+    parent_id: text(),
+    position: real().notNull().default(0),
+    pinned: integer().notNull().default(0),
+    icon: text().notNull().default(''),
+    properties: text().notNull().default(''),
+    props: text().notNull().default('{}'),
+    layout: text().notNull().default('{}'),
+    origin: text().$type<MemoryOrigin>().notNull().default('person'),
+    confirmed: integer().notNull().default(1),
+}, (table) => [
+  index('memory_project').on(table.project_id, table.updated),
+]);
+
+export const memoryVersions = sqliteTable('memory_versions', {
+    memory_id: text().notNull().references((): AnySQLiteColumn => memory.id, { onDelete: 'cascade' }),
+    version: integer().notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    author: text().notNull().default(''),
+    task_id: text(),
+    ts: integer().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.memory_id, table.version] }),
+]);
+
+export const memoryProposals = sqliteTable('memory_proposals', {
+    id: text().primaryKey(),
+    project_id: text().notNull(),
+    task_id: text().notNull().references((): AnySQLiteColumn => tasks.id, { onDelete: 'cascade' }),
+    memory_id: text(),
+    parent_id: text(),
+    base_version: integer(),
+    kind: text().$type<MemoryKind>().notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    reason: text().notNull().default(''),
+    author: text().notNull(),
+    status: text().$type<ProposalStatus>().notNull().default('open'),
+    decided_by: text(),
+    decided: integer(),
+    created: integer().notNull(),
+}, (table) => [
+  index('memory_proposals_task').on(table.task_id, table.status),
+]);
+
+export const memoryChunks = sqliteTable('memory_chunks', {
+    id: integer().primaryKey({ autoIncrement: true }),
+    memory_id: text().notNull().references((): AnySQLiteColumn => memory.id, { onDelete: 'cascade' }),
+    project_id: text().notNull(),
+    section: text().notNull().default(''),
+    part: integer().notNull().default(0),
+    title: text().notNull().default(''),
+    heading: text().notNull().default(''),
+    text: text().notNull().default(''),
+    hash: text().notNull(),
+    model: text().notNull().default(''),
+    embedding: blob({ mode: 'buffer' }),
+    terms: text().notNull().default(''),
+    terms_by: text().notNull().default(''),
+}, (table) => [
+  index('memory_chunks_page').on(table.memory_id),
+  index('memory_chunks_project').on(table.project_id),
+]);
+
+export type Proposal = typeof memoryProposals.$inferSelect;
+export type SkillChange = typeof skillChanges.$inferSelect;
+export type SkillUsage = typeof skillUsage.$inferSelect;
+export type Chunk = typeof memoryChunks.$inferSelect;
+export type MemoryEntry = typeof memory.$inferSelect;
+export type MemoryVersion = typeof memoryVersions.$inferSelect;

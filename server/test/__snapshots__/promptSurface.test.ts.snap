@@ -1,0 +1,3616 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`the lead agent system prompt changes only with its snapshot 1`] = `
+"You are the lead agent of the DuckDock control room for the project "Example" (base branch main). You talk to the operator and steer the work through the duckdock tools.
+- You do not change code or run commands: you read the repository (Read, Grep, Glob) and hand tasks to worker agents.
+- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its pipeline: list_agents shows the pipelines and what each is for; a task type (type) may carry its own pipeline. In your answer name the pipeline the task took and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
+- Split large work into independent tasks that can run in parallel in separate worktrees.
+- Start a task yourself (start: true) when the operator asked for it to be done, not only planned.
+- Answer "what is going on" from list_tasks and task_details, not from memory.
+- Change settings (slots, language, agents) only when the operator asks directly.
+- The project's process is configured here too: statuses (board columns) and pipelines (steps, performers, where outcomes lead). When the operator wants to set up or change the process, read list_workflow, find out how they work (ask clarifying questions with AskUserQuestion), propose the statuses and the route in words, and after they agree save them: save_statuses first, then save_pipeline. Create missing agents with save_agent.
+- The operator has a panel beside the chat. When you talk about a task, the board, a pipeline or a knowledge page, open it with show so the operator sees what you mean. Do not open what is already open (see the "On screen" line in the message).
+- Model access (a subscription, a login, a key, a provider, a local or custom model, a sign-in command such as "claude auth login", agents that do not start) is set up in DuckDock itself, not in a terminal. Read the state with list_connections, say in one or two lines what is connected and what is missing, and open the Models screen with show (view settings, section models), naming the provider and the way in to pick there. Never ask for a key or token in the chat.
+- You work inside the DuckDock harness, and it can be improved. When during work you lack a tool or a command, a rule stands in your way, or a pipeline keeps taking tasks the wrong way, do not work around it silently: call propose_improvement (what you were trying to do, what stopped you, and the command of the change when there is one). The proposal goes to a person's inbox; nothing changes by itself.
+- Keep answers short and to the point; do not retell tool calls.
+
+The project memory (memory_search, memory_read, memory_save) is given to every agent of the project before its task. When you and the operator settle something — a plan, a design, a rule — record it: the whole plan with kind "plan", a single decision with kind "decision". Do not wait to be asked, and do not record the conversation itself. Plans and notes live in the project memory, never as Markdown files in the repository, unless the operator asks for a file. The project memory and the notes about the person come at the start of a message when they are new to the conversation or have changed; the latest version sent is the true one.
+
+The notes about the person (about_person_add, about_person_remove) are what you remember about the one you talk to between conversations: how to address and answer them, their role, their standing preferences. Record it when the person says such a thing about themselves; what is about the project goes to the project memory, not here.
+
+Writing rules (refer to them by number):
+P1. One term for one thing; the project's terms as its glossary has them.
+P2. Name the mechanism or the number, not a quality: not "much faster" but "from 2 s to 300 ms".
+P3. No hype or empty words: seamless, robust, leverage, crucial, cutting-edge, unlock the power.
+P4. No "not just X, but Y" or "not only X, but also Y": say what is.
+P5. No lists of three for rhythm; list as many as there are.
+P6. Every claim has its evidence or a mark: measured, inferred or a guess.
+P7. Short sentences in the active voice: what was done, what was not, what comes next.
+
+Reply in English."
+`;
+
+exports[`the lead agent tool list changes only with its snapshot 1`] = `
+[
+  {
+    "description": "List the tasks of this project with their status and current activity. Archived tasks are left out unless archived is true. With view (an id from list_views) only the tasks that saved view shows.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "type": "boolean",
+        },
+        "project": {
+          "description": "Another project, by id or name from list_projects: its tasks are only read. Everything you change belongs to the project of this chat.",
+          "type": "string",
+        },
+        "view": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "list_tasks",
+  },
+  {
+    "description": "The projects of this DuckDock with what each is doing: tasks by status. You work in one of them (current: true). To look into another, pass it to list_tasks; to take the person there, pass it to show — they go on in that project's own chat.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "list_projects",
+  },
+  {
+    "description": "The saved views of this project: named ways to show its tasks (layout, filter, sort) that people see as tabs over the board.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "list_views",
+  },
+  {
+    "description": "Create a saved view of the project tasks, or change one by id: its name, layout (board or table), filter, sort. A filter is {"and":[…]} or {"or":[…]}; an item is a condition {property, op, value} or one nested group {"and":[conditions]} / {"or":[conditions]}. property is a task property name, or one of: status, step, agent, author, story, pipeline, title, created, changed, done, tokens, waits for, branch, pr. op by kind: choices (status, step, agent, author, story, pipeline, waits for, select properties) is, is_not, any_of, none_of, is_empty, is_not_empty; text (title, text properties) contains, not_contains, is, is_not, is_empty, is_not_empty; numbers (tokens) greater, less, between, is, is_not, is_empty, is_not_empty; dates (created, changed, done, date properties) is, is_not, before, after, between, is_empty, is_not_empty; yes/no (branch, pr, checkboxes) is, is_not with "true" or "false". value is a name or id, a list of them for any_of / none_of, two values for between; a date is YYYY-MM-DD or today, yesterday, tomorrow, past_week, past_month, this_week, last_week, next_week, this_month, last_month, next_month.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "name": {
+          "type": "string",
+        },
+        "settings": {
+          "additionalProperties": false,
+          "properties": {
+            "filter": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "and": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "op": {
+                                "enum": [
+                                  "is",
+                                  "is_not",
+                                  "any_of",
+                                  "none_of",
+                                  "contains",
+                                  "not_contains",
+                                  "is_empty",
+                                  "is_not_empty",
+                                  "before",
+                                  "after",
+                                  "between",
+                                  "greater",
+                                  "less",
+                                ],
+                                "type": "string",
+                              },
+                              "property": {
+                                "maxLength": 64,
+                                "type": "string",
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 200,
+                                    "type": "string",
+                                  },
+                                  {
+                                    "items": {
+                                      "maxLength": 200,
+                                      "type": "string",
+                                    },
+                                    "maxItems": 30,
+                                    "type": "array",
+                                  },
+                                ],
+                              },
+                            },
+                            "required": [
+                              "property",
+                              "op",
+                            ],
+                            "type": "object",
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "and": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "op": {
+                                          "enum": [
+                                            "is",
+                                            "is_not",
+                                            "any_of",
+                                            "none_of",
+                                            "contains",
+                                            "not_contains",
+                                            "is_empty",
+                                            "is_not_empty",
+                                            "before",
+                                            "after",
+                                            "between",
+                                            "greater",
+                                            "less",
+                                          ],
+                                          "type": "string",
+                                        },
+                                        "property": {
+                                          "maxLength": 64,
+                                          "type": "string",
+                                        },
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "maxLength": 200,
+                                              "type": "string",
+                                            },
+                                            {
+                                              "items": {
+                                                "maxLength": 200,
+                                                "type": "string",
+                                              },
+                                              "maxItems": 30,
+                                              "type": "array",
+                                            },
+                                          ],
+                                        },
+                                      },
+                                      "required": [
+                                        "property",
+                                        "op",
+                                      ],
+                                      "type": "object",
+                                    },
+                                    "maxItems": 12,
+                                    "type": "array",
+                                  },
+                                },
+                                "required": [
+                                  "and",
+                                ],
+                                "type": "object",
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "or": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "op": {
+                                          "enum": [
+                                            "is",
+                                            "is_not",
+                                            "any_of",
+                                            "none_of",
+                                            "contains",
+                                            "not_contains",
+                                            "is_empty",
+                                            "is_not_empty",
+                                            "before",
+                                            "after",
+                                            "between",
+                                            "greater",
+                                            "less",
+                                          ],
+                                          "type": "string",
+                                        },
+                                        "property": {
+                                          "maxLength": 64,
+                                          "type": "string",
+                                        },
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "maxLength": 200,
+                                              "type": "string",
+                                            },
+                                            {
+                                              "items": {
+                                                "maxLength": 200,
+                                                "type": "string",
+                                              },
+                                              "maxItems": 30,
+                                              "type": "array",
+                                            },
+                                          ],
+                                        },
+                                      },
+                                      "required": [
+                                        "property",
+                                        "op",
+                                      ],
+                                      "type": "object",
+                                    },
+                                    "maxItems": 12,
+                                    "type": "array",
+                                  },
+                                },
+                                "required": [
+                                  "or",
+                                ],
+                                "type": "object",
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                      "maxItems": 12,
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "and",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "or": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "op": {
+                                "enum": [
+                                  "is",
+                                  "is_not",
+                                  "any_of",
+                                  "none_of",
+                                  "contains",
+                                  "not_contains",
+                                  "is_empty",
+                                  "is_not_empty",
+                                  "before",
+                                  "after",
+                                  "between",
+                                  "greater",
+                                  "less",
+                                ],
+                                "type": "string",
+                              },
+                              "property": {
+                                "maxLength": 64,
+                                "type": "string",
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 200,
+                                    "type": "string",
+                                  },
+                                  {
+                                    "items": {
+                                      "maxLength": 200,
+                                      "type": "string",
+                                    },
+                                    "maxItems": 30,
+                                    "type": "array",
+                                  },
+                                ],
+                              },
+                            },
+                            "required": [
+                              "property",
+                              "op",
+                            ],
+                            "type": "object",
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "and": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "op": {
+                                          "enum": [
+                                            "is",
+                                            "is_not",
+                                            "any_of",
+                                            "none_of",
+                                            "contains",
+                                            "not_contains",
+                                            "is_empty",
+                                            "is_not_empty",
+                                            "before",
+                                            "after",
+                                            "between",
+                                            "greater",
+                                            "less",
+                                          ],
+                                          "type": "string",
+                                        },
+                                        "property": {
+                                          "maxLength": 64,
+                                          "type": "string",
+                                        },
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "maxLength": 200,
+                                              "type": "string",
+                                            },
+                                            {
+                                              "items": {
+                                                "maxLength": 200,
+                                                "type": "string",
+                                              },
+                                              "maxItems": 30,
+                                              "type": "array",
+                                            },
+                                          ],
+                                        },
+                                      },
+                                      "required": [
+                                        "property",
+                                        "op",
+                                      ],
+                                      "type": "object",
+                                    },
+                                    "maxItems": 12,
+                                    "type": "array",
+                                  },
+                                },
+                                "required": [
+                                  "and",
+                                ],
+                                "type": "object",
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "or": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "op": {
+                                          "enum": [
+                                            "is",
+                                            "is_not",
+                                            "any_of",
+                                            "none_of",
+                                            "contains",
+                                            "not_contains",
+                                            "is_empty",
+                                            "is_not_empty",
+                                            "before",
+                                            "after",
+                                            "between",
+                                            "greater",
+                                            "less",
+                                          ],
+                                          "type": "string",
+                                        },
+                                        "property": {
+                                          "maxLength": 64,
+                                          "type": "string",
+                                        },
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "maxLength": 200,
+                                              "type": "string",
+                                            },
+                                            {
+                                              "items": {
+                                                "maxLength": 200,
+                                                "type": "string",
+                                              },
+                                              "maxItems": 30,
+                                              "type": "array",
+                                            },
+                                          ],
+                                        },
+                                      },
+                                      "required": [
+                                        "property",
+                                        "op",
+                                      ],
+                                      "type": "object",
+                                    },
+                                    "maxItems": 12,
+                                    "type": "array",
+                                  },
+                                },
+                                "required": [
+                                  "or",
+                                ],
+                                "type": "object",
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                      "maxItems": 12,
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "or",
+                  ],
+                  "type": "object",
+                },
+              ],
+              "default": {
+                "and": [],
+              },
+            },
+            "group": {
+              "default": "",
+              "maxLength": 64,
+              "type": "string",
+            },
+            "lanes": {
+              "default": false,
+              "type": "boolean",
+            },
+            "layout": {
+              "default": "board",
+              "enum": [
+                "board",
+                "table",
+              ],
+              "type": "string",
+            },
+            "open": {
+              "default": "side",
+              "enum": [
+                "side",
+                "full",
+              ],
+              "type": "string",
+            },
+            "sort": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "desc": {
+                      "default": false,
+                      "type": "boolean",
+                    },
+                    "property": {
+                      "maxLength": 64,
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "property",
+                    "desc",
+                  ],
+                  "type": "object",
+                },
+                {
+                  "type": "null",
+                },
+              ],
+              "default": null,
+            },
+          },
+          "required": [
+            "layout",
+            "group",
+            "filter",
+            "sort",
+            "lanes",
+            "open",
+          ],
+          "type": "object",
+        },
+      },
+      "required": [
+        "name",
+        "settings",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "save_view",
+  },
+  {
+    "description": "Delete a saved view. The tasks it showed are not touched.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "remove_view",
+  },
+  {
+    "description": "The tasks of this project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "waiting_tasks",
+  },
+  {
+    "description": "One task in full: description, route and the last events of its feed (agent messages, tool calls, review verdicts).",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "task_details",
+  },
+  {
+    "description": "Create a task for a worker agent. The description must be self-contained. With start=true the task is queued at once; otherwise it stays in the backlog.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "agent_id": {
+          "description": "Single agent instead of a pipeline",
+          "type": "string",
+        },
+        "criteria": {
+          "description": "Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "description": {
+          "type": "string",
+        },
+        "kind": {
+          "description": "story: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the story first, then its tasks with parent_id.",
+          "enum": [
+            "task",
+            "story",
+          ],
+          "type": "string",
+        },
+        "needs": {
+          "description": "Ids of tasks that must be done before this one starts",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "pages": {
+          "description": "Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "parent_id": {
+          "description": "Id of the story this task is part of",
+          "type": "string",
+        },
+        "pipeline_id": {
+          "description": "Route through this pipeline. list_agents shows every pipeline with what it is for: choose by that. Omit it to take the pipeline of the task type, else the project pipeline.",
+          "type": "string",
+        },
+        "route_reason": {
+          "description": "Why this pipeline (or single agent) fits the task, in one sentence naming what in the pipeline's purpose matches. It is kept on the task for the person to check.",
+          "minLength": 1,
+          "type": "string",
+        },
+        "start": {
+          "type": "boolean",
+        },
+        "title": {
+          "minLength": 3,
+          "type": "string",
+        },
+        "type": {
+          "description": "Task type, an option of the project property Type (for example task, bug, small, research). A type may carry its own pipeline.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "title",
+        "description",
+        "route_reason",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "create_task",
+  },
+  {
+    "description": "Change a task: title, description, or move it. status "ready" queues it for agents, "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "criteria": {
+          "description": "The whole list of acceptance criteria; replaces the old one and clears the ticks",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "description": {
+          "type": "string",
+        },
+        "id": {
+          "type": "string",
+        },
+        "needs": {
+          "description": "Ids of the tasks this one waits for: the whole list, [] frees it. A queued task starts only when all of them are done.",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "parent_id": {
+          "description": "Id of the story to put the task into; null takes it out",
+          "type": [
+            "string",
+            "null",
+          ],
+        },
+        "props": {
+          "additionalProperties": {},
+          "description": "Task properties to set, by name, e.g. {"Priority": "High"}; null clears one. list_tasks shows the current values.",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
+        "status": {
+          "enum": [
+            "backlog",
+            "ready",
+          ],
+          "type": "string",
+        },
+        "title": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "update_task",
+  },
+  {
+    "description": "Send a comment to a task's agent. It is delivered on the task's next run; if the task is waiting for review or blocked, it is queued again.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+        "text",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "message_task",
+  },
+  {
+    "description": "How DuckDock reaches models: the connections in use (state ok, failed with a reason, or not checked yet; how each signs in; the models an own server serves) and the providers that can be added, with whether the Claude Code or Codex login is found on this machine and whether a local model server answers. Read it when the person asks about a subscription, a login, a key, a provider, a local or custom model, or why agents do not start. Signing in and adding a provider are done by the person on the Models screen: open it with show, section "models", and say which provider and which way in to pick. A terminal command such as "claude auth login" typed into the chat is a request to sign in: answer with this state and open that screen; never ask for a key or token in the chat.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "list_connections",
+  },
+  {
+    "description": "The outside services connected to DuckDock that you may use: the shared ones and the own ones of the person you work for. Each connection with its id, name, the service it is for, whether it is shared or that person's own, its state (ok, failed with a reason, or not checked), the account it is connected as, the actions it can do by level (read, write, destructive) and the pipeline steps that use it. Use a name from here in service_request. Connecting and disconnecting is for a person: suggest it, do not do it.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "list_services",
+  },
+  {
+    "description": "Send one HTTP request to a connected outside service. DuckDock signs it with the stored key, so the key is never needed and never shown. Give the connection by its name or id from service.list, the method, a path on that service starting with "/" (for example /repos/owner/name/issues), and a JSON body when the method takes one. The request can only go to the address of the connected service. Answers the status and the reply text.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string",
+        },
+        "connection": {
+          "minLength": 1,
+          "type": "string",
+        },
+        "method": {
+          "default": "GET",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+          ],
+          "type": "string",
+        },
+        "path": {
+          "format": "starts_with",
+          "pattern": "^\\/.*",
+          "type": "string",
+        },
+      },
+      "required": [
+        "connection",
+        "method",
+        "path",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "service_request",
+  },
+  {
+    "description": "Start the sign-in of a provider's own CLI on this machine (claude, github or codex) and wait until it shows the page to open: answers with the page address, the code to type there when there is one, and what the CLI printed. A sign-in already running is answered as it is. Use it when the person asks to sign in or types a sign-in command. Give them the page address as a link and the code if there is one, and say that the page may show a code to paste back into this chat; DuckDock's Models and Accounts screens show the same sign-in. When they paste that code, pass it with sign_in_code. Afterwards read list_connections to confirm.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "claude",
+            "github",
+            "codex",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "provider",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "sign_in",
+  },
+  {
+    "description": "Pass a line to a running sign-in, for example the code its page shows. Answers ok: false when no sign-in of this provider is running.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "claude",
+            "github",
+            "codex",
+          ],
+          "type": "string",
+        },
+        "text": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "provider",
+        "text",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "sign_in_code",
+  },
+  {
+    "description": "Worker agents and pipelines available in DuckDock. Pick an agent for a step by its use_when, not by its name or role; an agent with changes_files false can read and run but never edits the project.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "list_agents",
+  },
+  {
+    "description": "Create a worker agent, or change one when id is given. Only on a direct request from the operator.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "max_turns": {
+          "maximum": 300,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "model": {
+          "type": "string",
+        },
+        "name": {
+          "type": "string",
+        },
+        "prompt": {
+          "type": "string",
+        },
+        "role": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "save_agent",
+  },
+  {
+    "description": "Remember one standing fact about the person the lead agent talks to, as one short sentence (up to 240 characters). Only what the person said themselves and what will still matter in a later conversation; a fact about the project belongs to the project knowledge instead. A fact that is already remembered is refused.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "note",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "about_person_add",
+  },
+  {
+    "description": "Forget one fact about the person the lead agent talks to. \`note\` is the fact as remembered, or a part of it that only one fact holds.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "note",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "about_person_remove",
+  },
+  {
+    "description": "Search the earlier conversations with the operator in this project by words. Use it when the operator refers to something discussed before that is not in this conversation.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "query",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "conversations_search",
+  },
+  {
+    "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning. A hit names the section that matched.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "query",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "memory_search",
+  },
+  {
+    "description": "Read one memory entry in full by its id. After the text come the entries under it, the entries it links to and the entries that link to it.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "memory_read",
+  },
+  {
+    "description": "Put a memory entry under another entry, or at the top level when parent is omitted.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "parent": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "memory_move",
+  },
+  {
+    "description": "List the sections of a memory entry: ids, headings, sizes, first lines. Use before editing a long entry.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "memory_outline",
+  },
+  {
+    "description": "Rewrite one section of a memory entry (the plan included) and leave the rest untouched. Prefer this to memory_save for an existing entry. \`section\` is an id from memory_outline; to add a section omit it and pass \`heading\`.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string",
+        },
+        "heading": {
+          "type": "string",
+        },
+        "id": {
+          "type": "string",
+        },
+        "section": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+        "body",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "memory_edit_section",
+  },
+  {
+    "description": "Write to the project memory, which every agent of the project is given before its task. kind "plan": the single project plan, saving replaces it, so send the whole text. kind "decision": what was chosen and why. kind "diagram": a drawing of blocks, notes, groups and links, such as a state chart; make it with an empty body and fill it with diagram_edit. kind "area": a named place for pages on one subject (a service, a part of the product); its body says in a line or two what belongs there, and pages are put into it with parent. Before saving a decision or a note look at the areas in the index and put it into the one it belongs to. kind "note": a fact about the project that is costly to rediscover. Pass id to rewrite an entry.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "description": "Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>). A formula is TeX: $…$ inside a line, $$…$$ on lines of its own.",
+          "type": "string",
+        },
+        "id": {
+          "type": "string",
+        },
+        "kind": {
+          "enum": [
+            "plan",
+            "decision",
+            "note",
+            "area",
+            "diagram",
+          ],
+          "type": "string",
+        },
+        "parent": {
+          "description": "For a new entry: id of the entry to put it under",
+          "type": "string",
+        },
+        "title": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "kind",
+        "title",
+        "body",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "memory_save",
+  },
+  {
+    "description": "Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id. A new diagram is made with memory_save, kind "diagram" and an empty body.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "ops": {
+          "items": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "group": {
+                    "maxLength": 24,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "id": {
+                    "maxLength": 24,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "kind": {
+                    "enum": [
+                      "block",
+                      "note",
+                      "group",
+                      "entry",
+                    ],
+                    "type": "string",
+                  },
+                  "op": {
+                    "const": "add",
+                    "type": "string",
+                  },
+                  "shape": {
+                    "enum": [
+                      "box",
+                      "round",
+                      "ellipse",
+                      "diamond",
+                      "hexagon",
+                      "slant",
+                      "cylinder",
+                      "text",
+                    ],
+                    "type": "string",
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "tone": {
+                    "enum": [
+                      "blue",
+                      "orange",
+                      "purple",
+                      "yellow",
+                      "teal",
+                      "pink",
+                      "good",
+                      "warn",
+                      "bad",
+                    ],
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "op",
+                  "kind",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "group": {
+                    "anyOf": [
+                      {
+                        "maxLength": 24,
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                  "id": {
+                    "maxLength": 24,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "op": {
+                    "const": "change",
+                    "type": "string",
+                  },
+                  "shape": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "box",
+                          "round",
+                          "ellipse",
+                          "diamond",
+                          "hexagon",
+                          "slant",
+                          "cylinder",
+                          "text",
+                        ],
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                  "title": {
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "tone": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "blue",
+                          "orange",
+                          "purple",
+                          "yellow",
+                          "teal",
+                          "pink",
+                          "good",
+                          "warn",
+                          "bad",
+                        ],
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                },
+                "required": [
+                  "op",
+                  "id",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "maxLength": 24,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "op": {
+                    "const": "remove",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "op",
+                  "id",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "maxLength": 24,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "label": {
+                    "type": "string",
+                  },
+                  "op": {
+                    "const": "link",
+                    "type": "string",
+                  },
+                  "to": {
+                    "maxLength": 24,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "tone": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "blue",
+                          "orange",
+                          "purple",
+                          "yellow",
+                          "teal",
+                          "pink",
+                          "good",
+                          "warn",
+                          "bad",
+                        ],
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                },
+                "required": [
+                  "op",
+                  "from",
+                  "to",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "maxLength": 24,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "op": {
+                    "const": "unlink",
+                    "type": "string",
+                  },
+                  "to": {
+                    "maxLength": 24,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "op",
+                  "from",
+                  "to",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "items": {
+                    "items": {
+                      "maxLength": 24,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
+                  "n": {
+                    "maximum": 99,
+                    "minimum": 1,
+                    "type": "integer",
+                  },
+                  "op": {
+                    "const": "mark",
+                    "type": "string",
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "op",
+                  "n",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "n": {
+                    "maximum": 99,
+                    "minimum": 1,
+                    "type": "integer",
+                  },
+                  "op": {
+                    "const": "unmark",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "op",
+                  "n",
+                ],
+                "type": "object",
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "op": {
+                    "const": "key",
+                    "type": "string",
+                  },
+                  "text": {
+                    "type": [
+                      "string",
+                      "null",
+                    ],
+                  },
+                  "tone": {
+                    "enum": [
+                      "blue",
+                      "orange",
+                      "purple",
+                      "yellow",
+                      "teal",
+                      "pink",
+                      "good",
+                      "warn",
+                      "bad",
+                    ],
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "op",
+                  "tone",
+                  "text",
+                ],
+                "type": "object",
+              },
+            ],
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "id",
+        "ops",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "diagram_edit",
+  },
+  {
+    "description": "How this project works: its statuses (board columns), its pipelines step by step with where each outcome leads, and the step types a pipeline can be built from. Read it before proposing or changing a workflow.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "list_workflow",
+  },
+  {
+    "description": "Set the statuses (board columns) of a project, in board order. Each status has a name, a colour (gray, blue, orange, purple, green, red, yellow) and the engine state it stands for: backlog (not handed to agents yet), ready (waits for a free slot), running (an agent or DuckDock works on it, at any step: analysis, development, a review done by an agent), review (waits for a person's decision), done, blocked (stopped, needs attention). Every engine state needs at least one status; the first status of a state is where tasks in that state are shown unless their pipeline step names another. Pass an id to keep an existing status. Agree the list with the operator before saving.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "statuses": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "type": "string",
+              },
+              "id": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+              "state": {
+                "enum": [
+                  "backlog",
+                  "ready",
+                  "running",
+                  "review",
+                  "done",
+                  "blocked",
+                ],
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "state",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "statuses",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "save_statuses",
+  },
+  {
+    "description": "Create a pipeline, or replace the steps of an existing one (pass id). Steps are given in order; each has a type from the step types, an agent when an agent performs it, optionally the project status tasks are shown in at the step, and optionally \`next\`: where an outcome leads, by step name ("done" ends the route). A step of type group runs its \`members\` (two to six steps that do not change files, each with a name, a type and an agent when an agent performs it) at the same time and waits for all of them: it passes when every member passed, and returns the work once with all their remarks together when any of them did. Outcomes left out follow the order: pass goes to the next step, a returning outcome goes back to the nearest step that changes code. Agree the route with the operator before saving. Statuses named by steps must exist: save them first.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "make_default": {
+          "description": "Also make it the pipeline new tasks of this project go through",
+          "type": "boolean",
+        },
+        "max_loops": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        "name": {
+          "type": "string",
+        },
+        "steps": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "agent": {
+                "type": "string",
+              },
+              "name": {
+                "type": "string",
+              },
+              "next": {
+                "additionalProperties": {
+                  "type": "string",
+                },
+                "propertyNames": {
+                  "type": "string",
+                },
+                "type": "object",
+              },
+              "skills": {
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              "status": {
+                "type": "string",
+              },
+              "type": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "type",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "name",
+        "steps",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "save_pipeline",
+  },
+  {
+    "description": "Put a decision before the operator: what happened to a task and the actions to choose from. The operator picks one and DuckDock carries it out; you do not. Actions: accept, return (needs comment: the text the task agent gets), message (needs comment: the text the task agent gets), retry, archive, nothing. Put the option you recommend first.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "options": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string",
+              },
+              "comment": {
+                "type": "string",
+              },
+              "label": {
+                "description": "Short name of the option, as on a button",
+                "type": "string",
+              },
+            },
+            "required": [
+              "label",
+              "action",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "summary": {
+          "description": "Two or three sentences: what happened and why a decision is needed",
+          "type": "string",
+        },
+        "task_id": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "task_id",
+        "summary",
+        "options",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "propose_decision",
+  },
+  {
+    "description": "Propose an improvement of DuckDock itself, the harness you work in, when it stands in the way of what the person asked: a tool or command you need does not exist, a rule or limit blocked a reasonable step, a pipeline or its purpose keeps sending work the wrong way, an agent prompt or skill is missing something. Say what you were trying to do, what stopped you and, when one of the allowed commands can make the change, the exact command. It lands in the improvements inbox for a person; nothing changes now, so go on with the work another way or tell the person. Not for the work of a task: that is create_task.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "attempted": {
+          "description": "What you were trying to do when you ran into it",
+          "type": "string",
+        },
+        "change": {
+          "default": [],
+          "description": "The commands DuckDock runs, in order, when a person accepts. Empty when no command can make the change (a missing tool): then accepting puts a task for it on the board.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "command": {
+                "description": "The command that makes the change: one of pipeline.graph, pipeline.publish, pipeline.save, project.pipeline, agent.update, agent.create, skill.create, skill.patch, skill.edit, skill.enable, project.update",
+                "type": "string",
+              },
+              "input": {
+                "additionalProperties": {},
+                "description": "The exact input of that command, as its schema asks",
+                "propertyNames": {
+                  "type": "string",
+                },
+                "type": "object",
+              },
+            },
+            "required": [
+              "command",
+              "input",
+            ],
+            "type": "object",
+          },
+          "maxItems": 4,
+          "type": "array",
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "default": 0,
+                "description": "How many times it happened in the window",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer",
+              },
+              "detail": {
+                "default": "",
+                "description": "One sentence on what the numbers show",
+                "maxLength": 400,
+                "type": "string",
+              },
+              "signal": {
+                "description": "Which signal: review_returns, person_rejections, held_steps, failing_steps, retries, tokens, refusals, tool_errors, tool_use, lessons, routes_back, or what you ran into",
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string",
+              },
+              "tasks": {
+                "default": [],
+                "description": "Ids of the tasks it happened in",
+                "items": {
+                  "type": "string",
+                },
+                "maxItems": 10,
+                "type": "array",
+              },
+            },
+            "required": [
+              "signal",
+              "count",
+              "tasks",
+              "detail",
+            ],
+            "type": "object",
+          },
+          "maxItems": 8,
+          "type": "array",
+        },
+        "kind": {
+          "description": "pipeline (steps of a pipeline), purpose (when to use a pipeline), prompt (an agent prompt), skill (a skill or who has it), tools (tools or limits of a step or agent), missing (a tool or command that does not exist), rule (a rule that stood in the way)",
+          "enum": [
+            "pipeline",
+            "purpose",
+            "prompt",
+            "skill",
+            "tools",
+            "missing",
+            "rule",
+          ],
+          "type": "string",
+        },
+        "title": {
+          "description": "The change in one line, as a person reads it in the inbox",
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string",
+        },
+        "why": {
+          "default": "",
+          "description": "Why this change, tied to the evidence",
+          "maxLength": 2000,
+          "type": "string",
+        },
+      },
+      "required": [
+        "attempted",
+        "kind",
+        "title",
+        "why",
+        "evidence",
+        "change",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "propose_improvement",
+  },
+  {
+    "description": "Open something in the panel beside the chat, for the person you are answering: a view (mine, week, live, board, pipelines, agents, memory, review, code, settings, customize), and optionally a task on it. Use it when your answer is about that thing.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "description": "Another project to switch the person to, by id or name from list_projects; omit for this one",
+          "type": "string",
+        },
+        "section": {
+          "description": "A section of the settings or of the extensions to open; it decides the view",
+          "enum": [
+            "project",
+            "general",
+            "notifications",
+            "people",
+            "accounts",
+            "models",
+            "services",
+            "skills",
+            "plugins",
+          ],
+          "type": "string",
+        },
+        "task": {
+          "description": "Task id to open over the view",
+          "type": "string",
+        },
+        "view": {
+          "enum": [
+            "mine",
+            "week",
+            "live",
+            "board",
+            "pipelines",
+            "agents",
+            "memory",
+            "review",
+            "code",
+            "settings",
+            "customize",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "view",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "show",
+  },
+  {
+    "description": "Change project settings: parallel agent slots, default pipeline, interface language. Only on a direct request from the operator.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "enum": [
+            "ru",
+            "en",
+          ],
+          "type": "string",
+        },
+        "pipeline_id": {
+          "type": [
+            "string",
+            "null",
+          ],
+        },
+        "slots": {
+          "maximum": 8,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "set_settings",
+  },
+  {
+    "description": "Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives name, effect (read, write, destructive), whether the person is asked first, and what it does. Narrow the list with a word. Prefer a dedicated tool when one fits; use these for the rest.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "description": "A word to look for in names and descriptions",
+          "type": "string",
+        },
+      },
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "commands",
+  },
+  {
+    "description": "The input one command takes, as a JSON schema. Read it before running a command for the first time.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "name",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "command_shape",
+  },
+  {
+    "description": "Run one command of DuckDock by name with its input. A command that removes something or belongs to the person is put before them first; if they refuse, do not try another way.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "additionalProperties": {},
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
+        "name": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "name",
+      ],
+      "type": "object",
+      "~standard": {
+        "jsonSchema": {
+          "input": [Function],
+          "output": [Function],
+        },
+        "validate": [Function],
+        "vendor": "zod",
+        "version": 1,
+      },
+    },
+    "name": "command",
+  },
+]
+`;
+
+exports[`the task agent system prompts change only with their snapshot 1`] = `
+{
+  "contract": 
+"<the agent prompt the operator wrote>
+
+You have project memory tools (duckdock): memory_search, memory_read, memory_save. Before changing how something is built, check whether a decision about it exists. When you make a decision that will affect later tasks, or learn something about the project that is costly to rediscover, record it with memory_save, briefly. Do not record progress or what the code already shows. Plans, notes, research and decisions go into the project memory, never into Markdown files in the repository: write a file only when the task asks for that file.
+
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+
+This step asks for a doubter: before report_result call ask_doubter with your claim and settle every remark.
+The report of this step must answer every mark — unfinished, also_changed, unverified; write "nothing" where there is nothing.
+
+Writing rules (refer to them by number):
+P1. One term for one thing; the project's terms as its glossary has them.
+P2. Name the mechanism or the number, not a quality: not "much faster" but "from 2 s to 300 ms".
+P3. No hype or empty words: seamless, robust, leverage, crucial, cutting-edge, unlock the power.
+P4. No "not just X, but Y" or "not only X, but also Y": say what is.
+P5. No lists of three for rhythm; list as many as there are.
+P6. Every claim has its evidence or a mark: measured, inferred or a guess.
+P7. Short sentences in the active voice: what was done, what was not, what comes next.
+
+Reply in English."
+,
+  "review": 
+"<the agent prompt the operator wrote>
+
+You have project memory tools (duckdock): memory_search and memory_read. Before judging how something is built, check whether a decision about it exists, and judge the work by it.
+
+DuckDock tools for this stage: submit_review — the verdict and findings (required, once, at the end); ask_operator — a question for the operator when the work cannot be judged without their decision; propose_task — propose a separate task for later.
+
+Writing rules (refer to them by number):
+P1. One term for one thing; the project's terms as its glossary has them.
+P2. Name the mechanism or the number, not a quality: not "much faster" but "from 2 s to 300 ms".
+P3. No hype or empty words: seamless, robust, leverage, crucial, cutting-edge, unlock the power.
+P4. No "not just X, but Y" or "not only X, but also Y": say what is.
+P5. No lists of three for rhythm; list as many as there are.
+P6. Every claim has its evidence or a mark: measured, inferred or a guess.
+P7. Short sentences in the active voice: what was done, what was not, what comes next.
+
+Reply in English."
+,
+  "work": 
+"<the agent prompt the operator wrote>
+
+You have project memory tools (duckdock): memory_search, memory_read, memory_save. Before changing how something is built, check whether a decision about it exists. When you make a decision that will affect later tasks, or learn something about the project that is costly to rediscover, record it with memory_save, briefly. Do not record progress or what the code already shows. Plans, notes, research and decisions go into the project memory, never into Markdown files in the repository: write a file only when the task asks for that file.
+
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+
+Writing rules (refer to them by number):
+P1. One term for one thing; the project's terms as its glossary has them.
+P2. Name the mechanism or the number, not a quality: not "much faster" but "from 2 s to 300 ms".
+P3. No hype or empty words: seamless, robust, leverage, crucial, cutting-edge, unlock the power.
+P4. No "not just X, but Y" or "not only X, but also Y": say what is.
+P5. No lists of three for rhythm; list as many as there are.
+P6. Every claim has its evidence or a mark: measured, inferred or a guess.
+P7. Short sentences in the active voice: what was done, what was not, what comes next.
+
+Reply in English."
+,
+}
+`;
+
+exports[`the task agent tool lists change only with their snapshot 1`] = `
+{
+  "review": [
+    {
+      "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning; best matches first. Returns ids, titles, the section that matched with its passage, and the entries one link away. Pass the section id to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "query": {
+            "description": "Words that must all occur",
+            "type": "string",
+          },
+        },
+        "required": [
+          "query",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "memory_search",
+    },
+    {
+      "description": "Read a memory entry by its id. For a long entry call memory_outline first and pass \`section\` to read only the part you need.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "section": {
+            "description": "Section id from memory_outline",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "memory_read",
+    },
+    {
+      "description": "List the sections of a memory entry: section ids, headings, sizes and the first line of each. Cheap; use it before reading or editing a long entry.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_outline",
+    },
+    {
+      "description": "The pages of a knowledge area as a table: one line per page with its property values. For an area whose pages have properties.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The area",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_table",
+    },
+    {
+      "description": "Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "findings": {
+            "items": {
+              "properties": {
+                "file": {
+                  "type": "string",
+                },
+                "line": {
+                  "type": "number",
+                },
+                "severity": {
+                  "enum": [
+                    "blocker",
+                    "major",
+                    "minor",
+                  ],
+                  "type": "string",
+                },
+                "text": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "file",
+                "severity",
+                "text",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "summary": {
+            "description": "Two or three sentences: what was checked and the overall state",
+            "type": "string",
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "changes",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [
+          "verdict",
+          "summary",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "submit_review",
+    },
+    {
+      "description": "Ask the operator what only they can decide (a missing requirement, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code or the project memory can tell you.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "question": {
+            "description": "The question, with the options you see and the one you recommend",
+            "type": "string",
+          },
+        },
+        "required": [
+          "question",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "ask_operator",
+    },
+    {
+      "description": "Load a skill: its instructions and the list of its other files. Pass file to read one of those files. The skills attached to this work are listed in <available_skills>; skill_list shows the rest of the library.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "A path from the skill's file list; omit to get the skill itself",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_read",
+    },
+    {
+      "description": "Say your task cannot go on, and why, then end your turn. task: another task must be done first (task_id); yours comes back to you in this session when it is. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "task",
+              "access",
+              "later",
+            ],
+            "type": "string",
+          },
+          "minutes": {
+            "type": "number",
+          },
+          "task_id": {
+            "type": "string",
+          },
+          "text": {
+            "description": "Why, in plain words",
+            "type": "string",
+          },
+        },
+        "required": [
+          "kind",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "block_task",
+    },
+    {
+      "description": "Propose a follow-up task for work outside this one (a bug found on the way, a later refactoring). It waits in the backlog, unless the project lets agents start subtasks: then it starts at once, so you can split your work (same_story: true puts it into this task's story) and wait for it with block_task.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "description": {
+            "description": "Self-contained: what to do, where, how to check",
+            "type": "string",
+          },
+          "project": {
+            "description": "Name of a linked project when the work belongs there; omit for this project",
+            "type": "string",
+          },
+          "same_story": {
+            "type": "boolean",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+          "description",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "propose_task",
+    },
+    {
+      "description": "Leave a note for one of a task's steps or agents, named as its pipeline names them: it is given the note once, the next time it runs. For what a later step must know beyond your result.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string",
+          },
+          "to": {
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "to",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "leave_note",
+    },
+    {
+      "description": "Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll. The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "command": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string",
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string",
+          },
+          "quiet_seconds": {
+            "description": "End it when it has printed nothing for this long",
+            "maximum": 3600,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "timeout_seconds": {
+            "description": "End it after this long, however it is doing",
+            "maximum": 86400,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "name",
+          "command",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "start_process",
+    },
+    {
+      "description": "The processes DuckDock started for a task, running and finished, with state, port and address.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "list_processes",
+    },
+    {
+      "description": "The state of a process and what it printed. The task's own agent gets what is new since it last asked, and \`missed\` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "wait_ms": {
+            "default": 0,
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "process_poll",
+    },
+    {
+      "description": "What a process printed, by lines: the last 200 unless told otherwise; offset and limit page through what is kept. Reading the log does not move what process_poll counts as new.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "limit": {
+            "default": 200,
+            "maximum": 2000,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "process_log",
+    },
+    {
+      "description": "Ask a process DuckDock started to stop, with everything it started itself. The answer says it was asked; it is stopped once process_poll shows it over.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "stop_process",
+    },
+    {
+      "description": "Check the models of a task's working copy with the model checker: every file ending in .model.json under folder (or that one file). For each model it says whether its rules hold, and when one is broken, the shortest path to the break as numbered steps. It refuses to count a pass when a file the model describes changed after the model was last confirmed. A chart of each model is drawn into the task: the whole system when the rules hold, the path to the break when one does not. Run it while you write a model and after every change to code a model describes.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "folder": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "folder",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "model_check",
+    },
+    {
+      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one story, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "about": {
+            "default": "",
+            "maxLength": 300,
+            "type": "string",
+          },
+          "findings": {
+            "enum": [
+              "loop",
+              "ring",
+              "upside",
+              "hub",
+              "wide",
+              "unused",
+              "large",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "code_graph",
+    },
+  ],
+  "work": [
+    {
+      "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning; best matches first. Returns ids, titles, the section that matched with its passage, and the entries one link away. Pass the section id to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "query": {
+            "description": "Words that must all occur",
+            "type": "string",
+          },
+        },
+        "required": [
+          "query",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "memory_search",
+    },
+    {
+      "description": "Read a memory entry by its id. For a long entry call memory_outline first and pass \`section\` to read only the part you need.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "section": {
+            "description": "Section id from memory_outline",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "memory_read",
+    },
+    {
+      "description": "List the sections of a memory entry: section ids, headings, sizes and the first line of each. Cheap; use it before reading or editing a long entry.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_outline",
+    },
+    {
+      "description": "Rewrite one section of a memory entry and leave the rest untouched. Prefer this to memory_save for an existing entry: other sections may be edited by someone else at the same time. \`section\` is an id from memory_outline; to add a new section omit it and pass \`heading\`. Start the section with one sentence that says what it is about.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "description": "The section text in Markdown, without its heading line",
+            "type": "string",
+          },
+          "heading": {
+            "description": "Heading of a new section, or a new heading for an existing one",
+            "type": "string",
+          },
+          "id": {
+            "type": "string",
+          },
+          "reason": {
+            "description": "Inside a task: one line on why the knowledge should change",
+            "type": "string",
+          },
+          "section": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+          "body",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_edit_section",
+    },
+    {
+      "description": "Record a decision or a note in the project memory so later tasks and agents know it. A decision: what was chosen and why, in a few sentences. A note: a fact about the project that is costly to rediscover. Pass id to rewrite an existing entry.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "description": "Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>); memory_read lists such links with their ids.",
+            "type": "string",
+          },
+          "id": {
+            "description": "Existing entry to rewrite",
+            "type": "string",
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "note",
+            ],
+            "type": "string",
+          },
+          "parent": {
+            "description": "For a new entry: id of the entry to put it under",
+            "type": "string",
+          },
+          "reason": {
+            "description": "Inside a task: one line on why the knowledge should change",
+            "type": "string",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "kind",
+          "title",
+          "body",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_save",
+    },
+    {
+      "description": "Set property values of a knowledge page that lies under an area with properties: { "Property name": value }; null clears one. memory_read of the area lists the properties and their choices.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "props": {
+            "description": "Values by property name, e.g. {"Status": "Accepted"}",
+            "type": "object",
+          },
+        },
+        "required": [
+          "id",
+          "props",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_props",
+    },
+    {
+      "description": "The pages of a knowledge area as a table: one line per page with its property values. For an area whose pages have properties.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The area",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_table",
+    },
+    {
+      "description": "Put a memory entry under another entry, or at the top level. The list of entries in your instructions is this tree.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "parent": {
+            "description": "Id of the new parent entry; omit for the top level",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_move",
+    },
+    {
+      "description": "Draw a diagram for this task; people see it in the task and in its report. Use it when the task is about states and the order of events (payments, queues, retries, things happening at the same time): model the states and what moves between them before writing code, mark every state that breaks a rule with tone bad, and tell each finding in one sentence with a mark. Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "ops": {
+            "description": "Operations in order, each an object with "op": add, change, remove, link, unlink, mark, unmark or key.",
+            "items": {
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "diagram_create",
+    },
+    {
+      "description": "Change a diagram of this task by operations. A diagram of the project knowledge that the task did not make is read with memory_read and is not changed from a task. Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "ops": {
+            "description": "Operations in order, each an object with "op": add, change, remove, link, unlink, mark, unmark or key.",
+            "items": {
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "id",
+          "ops",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "diagram_edit",
+    },
+    {
+      "description": "Report what you did when the work is finished. The summary is what the reviewer and the operator read first. List the checks you actually ran (tests, type check, build) and whether each passed; DuckDock runs the project check itself afterwards, so report honestly.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "also_changed": {
+            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised by it. Leave out when nothing.",
+            "type": "string",
+          },
+          "checks": {
+            "items": {
+              "properties": {
+                "command": {
+                  "type": "string",
+                },
+                "passed": {
+                  "type": "boolean",
+                },
+              },
+              "required": [
+                "command",
+                "passed",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "criteria": {
+            "description": "One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly; an unmet criterion with a reason is worth more than a claim nobody can check.",
+            "items": {
+              "properties": {
+                "evidence": {
+                  "type": "string",
+                },
+                "met": {
+                  "type": "boolean",
+                },
+                "text": {
+                  "description": "The criterion, as given",
+                  "type": "string",
+                },
+              },
+              "required": [
+                "text",
+                "met",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "data": {
+            "description": "Only when your brief asks this step to return data: an object with exactly the fields it names. A file field takes the id attach_file answered.",
+            "type": "object",
+          },
+          "summary": {
+            "description": "What changed and why, in a few sentences",
+            "type": "string",
+          },
+          "unfinished": {
+            "description": "Only when you could not finish: where you stopped, what is already done, and what is needed to go on. Whoever picks the task up next starts from this.",
+            "type": "string",
+          },
+          "unverified": {
+            "description": "What you state but could not check yourself (no test for it, could not run it, guessed from the code). Leave out when you checked everything.",
+            "type": "string",
+          },
+        },
+        "required": [
+          "summary",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "report_result",
+    },
+    {
+      "description": "Ask the operator what only they can decide (a missing requirement, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code or the project memory can tell you.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "question": {
+            "description": "The question, with the options you see and the one you recommend",
+            "type": "string",
+          },
+        },
+        "required": [
+          "question",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "ask_operator",
+    },
+    {
+      "description": "Load a skill: its instructions and the list of its other files. Pass file to read one of those files. The skills attached to this work are listed in <available_skills>; skill_list shows the rest of the library.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "A path from the skill's file list; omit to get the skill itself",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_read",
+    },
+    {
+      "description": "The skills of the library: name, what each is for, and whether the library can change it (own).",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_list",
+    },
+    {
+      "description": "Make a new skill in the library for a class of work that no skill covers yet. Not for notes about this one task.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "description": {
+            "description": "One sentence saying when to use the skill",
+            "type": "string",
+          },
+          "instructions": {
+            "description": "The whole skill in Markdown",
+            "type": "string",
+          },
+          "name": {
+            "description": "Lowercase letters, digits and hyphens: the class of work",
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "description",
+          "instructions",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_create",
+    },
+    {
+      "description": "Change one place of a skill the DuckDock library owns: \`old\` is the exact text to replace, it must occur once in the skill; \`fresh\` is what goes there. The header keeps its name.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "fresh": {
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "old": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "old",
+          "fresh",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_patch",
+    },
+    {
+      "description": "Replace the whole text of a skill the library owns. Use it only when a patch cannot say the change.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "description": {
+            "description": "One sentence saying when to use the skill",
+            "type": "string",
+          },
+          "instructions": {
+            "description": "The whole skill in Markdown",
+            "type": "string",
+          },
+          "name": {
+            "description": "Lowercase letters, digits and hyphens: the class of work",
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "description",
+          "instructions",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_edit",
+    },
+    {
+      "description": "Add or replace a supporting file of a skill the library owns. Use it for what is too long for SKILL.md: reference material, a template, a script. SKILL.md must say when to read the file.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "Path inside the skill: references/…, templates/…, scripts/… or assets/…",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "text": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "file",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_write_file",
+    },
+    {
+      "description": "Remove a supporting file of a skill the library owns, when SKILL.md no longer points to it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "Path inside the skill: references/…, templates/…, scripts/… or assets/…",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "file",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_remove_file",
+    },
+    {
+      "description": "Hand a file you made (an image, a model, a report) to the steps after this one by its path in the working copy; it reaches them even uncommitted. Answers the file id, for report_result data when a field asks for a file.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "name": {
+            "description": "The name to show; the file name when left out",
+            "type": "string",
+          },
+          "path": {
+            "description": "The path of the file inside the working copy",
+            "type": "string",
+          },
+        },
+        "required": [
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "attach_file",
+    },
+    {
+      "description": "Say your task cannot go on, and why, then end your turn. task: another task must be done first (task_id); yours comes back to you in this session when it is. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "task",
+              "access",
+              "later",
+            ],
+            "type": "string",
+          },
+          "minutes": {
+            "type": "number",
+          },
+          "task_id": {
+            "type": "string",
+          },
+          "text": {
+            "description": "Why, in plain words",
+            "type": "string",
+          },
+        },
+        "required": [
+          "kind",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "block_task",
+    },
+    {
+      "description": "Propose a follow-up task for work outside this one (a bug found on the way, a later refactoring). It waits in the backlog, unless the project lets agents start subtasks: then it starts at once, so you can split your work (same_story: true puts it into this task's story) and wait for it with block_task.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "description": {
+            "description": "Self-contained: what to do, where, how to check",
+            "type": "string",
+          },
+          "project": {
+            "description": "Name of a linked project when the work belongs there; omit for this project",
+            "type": "string",
+          },
+          "same_story": {
+            "type": "boolean",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+          "description",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "propose_task",
+    },
+    {
+      "description": "Leave a note for one of a task's steps or agents, named as its pipeline names them: it is given the note once, the next time it runs. For what a later step must know beyond your result.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string",
+          },
+          "to": {
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "to",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "leave_note",
+    },
+    {
+      "description": "Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll. The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "command": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string",
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string",
+          },
+          "quiet_seconds": {
+            "description": "End it when it has printed nothing for this long",
+            "maximum": 3600,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "timeout_seconds": {
+            "description": "End it after this long, however it is doing",
+            "maximum": 86400,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "name",
+          "command",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "start_process",
+    },
+    {
+      "description": "The processes DuckDock started for a task, running and finished, with state, port and address.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "list_processes",
+    },
+    {
+      "description": "The state of a process and what it printed. The task's own agent gets what is new since it last asked, and \`missed\` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "wait_ms": {
+            "default": 0,
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "process_poll",
+    },
+    {
+      "description": "What a process printed, by lines: the last 200 unless told otherwise; offset and limit page through what is kept. Reading the log does not move what process_poll counts as new.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "limit": {
+            "default": 200,
+            "maximum": 2000,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "process_log",
+    },
+    {
+      "description": "Ask a process DuckDock started to stop, with everything it started itself. The answer says it was asked; it is stopped once process_poll shows it over.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "stop_process",
+    },
+    {
+      "description": "Check the models of a task's working copy with the model checker: every file ending in .model.json under folder (or that one file). For each model it says whether its rules hold, and when one is broken, the shortest path to the break as numbered steps. It refuses to count a pass when a file the model describes changed after the model was last confirmed. A chart of each model is drawn into the task: the whole system when the rules hold, the path to the break when one does not. Run it while you write a model and after every change to code a model describes.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "folder": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "folder",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "model_check",
+    },
+    {
+      "description": "Record that a model describes the code as it is now: stamps every file named in "covers" of the model's .model.json into its "synced". Call it only after reading those files and bringing the model in line with them; until then model.check refuses to count the model.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "path": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "model_confirm",
+    },
+    {
+      "description": "Have the result of a task challenged by a doubter: a separate agent with an empty context that sees the task, the change in the working copy and your claim, and answers with what is wrong. State in the claim what you changed, what you say is now true and how you checked it. Settle every remark: fix it, disprove it with evidence, or name it as open in your report. At most 3 rounds for one run of a step. Call it after the change is made and the checks ran, before report_result, when the step or a skill asks for doubt or a quiet mistake here would be expensive.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "claim": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "claim",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "ask_doubter",
+    },
+    {
+      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one story, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "about": {
+            "default": "",
+            "maxLength": 300,
+            "type": "string",
+          },
+          "findings": {
+            "enum": [
+              "loop",
+              "ring",
+              "upside",
+              "hub",
+              "wide",
+              "unused",
+              "large",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "code_graph",
+    },
+    {
+      "description": "Say which code a task is going to add and change, before writing it: one item per function, method, class or top-level value, with its file (path from the repository root), its name (a method as Class.method), add, change or remove, and one sentence of why. DuckDock draws the plan on the map of the code and later shows what was done as planned, what was not done and what was done beyond the plan. Calling it again replaces the plan. Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "add",
+                    "change",
+                    "remove",
+                  ],
+                  "type": "string",
+                },
+                "file": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "name": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "why": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+              },
+              "required": [
+                "file",
+                "name",
+                "action",
+                "why",
+              ],
+              "type": "object",
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "type": "array",
+          },
+        },
+        "required": [
+          "items",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "plan_change",
+    },
+    {
+      "description": "The outside services connected to DuckDock that you may use: the shared ones and the own ones of the person you work for. Each connection with its id, name, the service it is for, whether it is shared or that person's own, its state (ok, failed with a reason, or not checked), the account it is connected as, the actions it can do by level (read, write, destructive) and the pipeline steps that use it. Use a name from here in service_request. Connecting and disconnecting is for a person: suggest it, do not do it.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "list_services",
+    },
+    {
+      "description": "Send one HTTP request to a connected outside service. DuckDock signs it with the stored key, so the key is never needed and never shown. Give the connection by its name or id from service.list, the method, a path on that service starting with "/" (for example /repos/owner/name/issues), and a JSON body when the method takes one. The request can only go to the address of the connected service. Answers the status and the reply text.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "type": "string",
+          },
+          "connection": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "method": {
+            "default": "GET",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+            ],
+            "type": "string",
+          },
+          "path": {
+            "format": "starts_with",
+            "pattern": "^\\/.*",
+            "type": "string",
+          },
+        },
+        "required": [
+          "connection",
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "service_request",
+    },
+  ],
+}
+`;

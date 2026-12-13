@@ -1,0 +1,536 @@
+import { TaskWatchers } from '../settings/People.ee';
+import { cameTo, followedLink, leftTasks, TaskTrail } from './TaskTrail';
+import { PluginGuard, useSlot } from '../platform/slots';
+import { BranchFact } from './BranchFact';
+import { AddLine } from './AddLine';
+import { TaskSpend } from '../projects/Spend';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { FileScopeProvider } from '../platform/FileRef';
+import { ChangesButton, Review } from '../projects/Review';
+import { CallLinks, StartValues } from './StartValues';
+import { TaskComments } from './TaskComments';
+import { formOf } from '../flows/StartFormEditor';
+import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
+import { TaskMenu, type Act } from './taskActions';
+import { hold, useSending } from '../platform/held';
+import { Said } from '../platform/Said';
+import { PulseNote, tokensText, spentOf, tokensCount } from '../platform/PulseNote';
+import { TaskKnowledge } from './TaskKnowledge';
+import { TaskDiagrams } from './TaskDiagrams';
+import { neighbour } from './shownTasks';
+import { NavIcon } from '../platform/icons';
+import { RunStrip, RunView } from './RunView';
+import { useMergeState, useTaskFact } from './MergeNote';
+import { heldBy, ReleaseTasks } from './Release';
+import { usePageMentions } from './pageMentions';
+import { TaskLinks } from './TaskLinks';
+import { AcceptNotes, PullLink, useAcceptLabel } from './Acceptance';
+import { ask } from '../platform/confirm';
+import { PropField, schemaOf, valuesOf } from '../platform/props';
+import { SkillPicker, parseSkills } from '../platform/SkillPicker';
+import { PagePicker } from '../platform/PagePicker';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { StatusMark } from '../platform/StatusMark';
+import { ChatComposer, ChatLayout, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat';
+import { Markdown } from '@astryxdesign/core/Markdown';
+import { MARKDOWN_PARTS } from '../platform/Formula';
+import { TaskReport } from './TaskReport';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
+import { Text } from '@astryxdesign/core/Text';
+import { api, tellTask, criteriaOf, isStory, reportOf, needsOf, storyProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
+import { useT, type Dict } from '../platform/i18n';
+import { PickField, type Choice } from '../platform/PickList';
+import { MiniRoute } from '../flows/MiniRoute';
+import { Blob, lookOf } from '../agents/Blob';
+import { showTask } from '../platform/route';
+import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
+import { Resizer } from '../platform/Resizer';
+
+interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
+
+const ACCOUNT_AT: readonly string[] = ['review', 'blocked', 'done'];
+export function Account({ task }: { task: Task }) {
+  const t = useT();
+  const { work, review, held } = reportOf(task);
+  if (!ACCOUNT_AT.includes(task.status) || (!work && !review && !held)) return null;
+  const waits = task.status !== 'done' && held;
+  return (
+    <section className={`account${task.status === 'blocked' ? ' stopped' : ''}`} aria-label={t.task.account}>
+      {waits && <div className="account-part"><Text type="label">{task.status === 'blocked' ? t.task.accountStopped : t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown></div>}
+      {work && (
+        <div className="account-part">
+          <Text type="label">{t.task.accountWork(work.by)}</Text>
+          <Markdown density="compact" components={MARKDOWN_PARTS}>{work.summary}</Markdown>
+          {work.unfinished && <div className="account-left"><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{work.unfinished}</Markdown></div>}
+          {work.checks.length > 0 && <ul className="account-list">{work.checks.map((c, i) => <li key={i} className={c.passed ? 'ok' : 'bad'}><span aria-hidden="true">{c.passed ? '✓' : '✗'}</span><code>{c.command}</code></li>)}</ul>}
+        </div>
+      )}
+      {review && <div className="account-part"><Text type="label">{t.task.accountReview(review.by, review.verdict === 'pass', review.findings)}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{review.summary}</Markdown></div>}
+      {(task.loops > 0 || spentOf(task) > 0) && <Text type="supporting" color="secondary" hasTabularNumbers>{t.task.accountSpent(task.loops, tokensCount(t, spentOf(task)))}</Text>}
+    </section>
+  );
+}
+
+function Criteria({ task, onChange }: { task: Task; onChange: (criteria: { text: string; done: boolean }[]) => void }) {
+  const t = useT();
+  const list = criteriaOf(task);
+  const said = reportOf(task).work?.criteria ?? [];
+  const claim = (text: string) => said.find((c) => c.text.trim().toLowerCase() === text.trim().toLowerCase());
+  return (
+    <div className="criteria">
+      {list.map((c, i) => (
+        <label key={i} className={`criterion${c.done ? ' done' : ''}`}>
+          <input type="checkbox" checked={c.done} onChange={() => onChange(list.map((x, at) => (at === i ? { ...x, done: !x.done } : x)))} />
+          <span>{c.text}{claim(c.text) && <small className={`claim${claim(c.text)?.met ? ' met' : ' unmet'}`}>{t.task.claim(claim(c.text)?.met === true)}{claim(c.text)?.evidence ? ` — ${claim(c.text)?.evidence}` : ''}</small>}</span>
+          <button type="button" className="need-remove" aria-label={t.task.criterionRemove} onClick={(e) => { e.preventDefault(); onChange(list.filter((_, at) => at !== i)); }}>×</button>
+        </label>
+      ))}
+      {!list.length && <Text type="supporting" color="secondary">{t.task.criteriaNone}</Text>}
+      <AddLine label={t.task.criterionAdd} hint={t.task.criterionHint} onAdd={(text) => onChange([...list, { text, done: false }])} />
+    </div>
+  );
+}
+
+function StoryTasks({ story, state, onAdd }: { story: Task; state: State; onAdd: (title: string) => void }) {
+  const t = useT();
+  const { tasks, done } = storyProgress(story, state.tasks);
+  return (
+    <div className="criteria">
+      {tasks.length > 0 && <Text type="supporting" color="secondary">{t.task.storyDone(done, tasks.length)}</Text>}
+      <TaskLinks tasks={tasks} />
+      <AddLine label={t.task.storyAdd} hint={t.task.storyAddHint} onAdd={onAdd} />
+    </div>
+  );
+}
+
+function Needs({ task, state, onChange }: { task: Task; state: State; onChange: (needs: string[]) => void }) {
+  const t = useT();
+  const needs = needsOf(task);
+  const others = state.tasks.filter((x) => x.id !== task.id && !x.archived);
+  const after = others.filter((x) => needsOf(x).includes(task.id));
+  const projectOf = (x: Task) => (x.project_id === task.project_id ? '' : state.projects.find((p) => p.id === x.project_id)?.name ?? '');
+  const link = (x: Task) => <button type="button" className="link" onClick={() => showTask(x.project_id, x.id)}>{projectOf(x) && <span className="need-project">{projectOf(x)}</span>}{x.title}</button>;
+  return (
+    <div className="needs">
+      {needs.map((id) => {
+        const other = state.tasks.find((x) => x.id === id);
+        return (
+          <span key={id} className={`need${!other || other.status === 'done' ? ' met' : ''}`}>
+            {other ? <><StatusMark status={other.status} label={t.status[other.status].title} />{link(other)}</> : <Text type="supporting" color="secondary">{t.task.needDone}</Text>}
+            <button type="button" className="need-remove" aria-label={t.task.needRemove} onClick={() => onChange(needs.filter((x) => x !== id))}>×</button>
+          </span>
+        );
+      })}
+      <PickField
+        adds label={t.task.needAdd} hint={t.task.needHint} placeholder={`+ ${t.task.needAdd}`} value=""
+        options={others.filter((x) => !needs.includes(x.id) && x.status !== 'done' && !isStory(x)).sort((a, b) => projectOf(a).localeCompare(projectOf(b))).map((x) => ({ value: x.id, label: x.title, hint: [...new Set([projectOf(x), t.status[x.status].title, taskRoute(x, state).stage?.name ?? ''])].filter(Boolean).join(' · '), mark: <StatusMark status={x.status} label={t.status[x.status].title} /> }))}
+        onPick={(v) => onChange([...needs, v])}
+      />
+      {after.length > 0 && <span className="needs-after"><Text type="supporting" color="secondary">{t.task.neededBy}</Text>{after.map((x) => <Fragment key={x.id}>{link(x)}</Fragment>)}</span>}
+    </div>
+  );
+}
+
+const NO_STORY = '-';
+const ROUTE_BLOB = 28;
+
+const WIDE_KEY = 'duckdock.task.wide';
+const RAIL_KEY = 'duckdock.task.props';
+const ON = 'on';
+const OFF = 'off';
+const OVERVIEW = 'overview';
+const DRAWER_WIDTH = 860;
+const inDialog = (el: EventTarget | null) => el instanceof Element && el.closest('dialog, [role="dialog"]') !== null;
+const typingIn = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+
+interface Shape { wide: boolean; onWide: (on: boolean) => void; rail: boolean; onRail: (on: boolean) => void }
+function PanelControls({ task, wide, onWide, rail, onRail, onOpen, onClose, notify }: Pick<Props, 'task' | 'onOpen' | 'onClose' | 'notify'> & Shape) {
+  const t = useT();
+  const step = (by: 1 | -1) => { const next = neighbour(task.id, by); if (next) { leftTasks(); onOpen(next); } };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (inDialog(e.target)) return;
+      if (e.key === 'Escape' && !typingIn(e.target)) onClose();
+      else if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+      else if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+  return (
+    <>
+      <button type="button" className="icon-btn tip start" aria-label={t.task.panelClose} onClick={onClose}><NavIcon name="collapse" /></button>
+      <button type="button" className="icon-btn tip start" aria-pressed={wide} aria-label={wide ? t.task.panelNarrow : t.task.panelWide} onClick={() => onWide(!wide)}><NavIcon name="expand" /></button>
+      <span className="task-bar-rule" />
+      <button type="button" className="icon-btn tip start" aria-label={t.task.panelPrev} onClick={() => step(-1)}><NavIcon name="up" /></button>
+      <button type="button" className="icon-btn tip start" aria-label={t.task.panelNext} onClick={() => step(1)}><NavIcon name="down" /></button>
+      <span className="spacer" />
+      <button type="button" className="icon-btn tip" aria-pressed={rail} aria-label={rail ? t.task.propsHide : t.task.propsShow} onClick={() => onRail(!rail)}><NavIcon name="rail" /></button>
+      <button type="button" className="icon-btn tip" aria-label={t.memory.copyLink} onClick={() => { void navigator.clipboard.writeText(window.location.href).then(() => notify(t.memory.linkCopied)); }}><NavIcon name="link" /></button>
+    </>
+  );
+}
+
+
+function useTaskEvents(taskId: string) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [events, setEvents] = useState<TaskEvent[]>([]);
+  useEffect(() => {
+    api<TaskEvent[]>(`/tasks/${taskId}/events`).then((list) => { setEvents(list); setLoaded(true); }).catch(() => setFailed(true));
+    return onTaskEvent((e) => {
+      if (e.task_id === taskId) setEvents((list) => (list.some((x) => x.id === e.id) ? list : [...list, e]));
+    });
+  }, [taskId]);
+  return { events, loaded, failed };
+}
+
+function useShots(task: Task): Artifact[] {
+  const [shots, setShots] = useState<Artifact[]>([]);
+  useEffect(() => {
+    api<Artifact[]>(`/tasks/${task.id}/artifacts`).then(setShots).catch(() => {});
+  }, [task.id, task.status, task.heartbeat]);
+  return shots;
+}
+
+function TaskTitle({ task, editable, act }: { task: Task; editable: boolean; act: Act }) {
+  const t = useT();
+  return (
+    <div
+      className="task-title" role="textbox" aria-label={t.common.name} aria-multiline="false" spellCheck={false}
+      contentEditable={editable ? 'plaintext-only' : false} suppressContentEditableWarning
+      onBlur={(e) => { const next = (e.currentTarget.textContent ?? '').replace(/\s+/g, ' ').trim(); if (!next) e.currentTarget.textContent = task.title; else if (next !== task.title) act(api(`/tasks/${task.id}`, 'PATCH', { title: next })); }}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+    >{task.title}</div>
+  );
+}
+
+function routeChoices(state: State, project: Project, t: Dict): Choice[] {
+  return [
+    ...state.pipelines.map((p) => ({ value: `p:${p.id}`, label: p.name, icon: 'pipelines' as const, group: t.task.pickPipelines, hint: [t.pipelines.stageCount(p.stages.length), project.pipeline_id === p.id ? t.pipelines.defaultIn(project.name) : ''].filter(Boolean).join(' · '), body: <MiniRoute flow={p} agents={state.agents} /> })),
+    ...state.agents.map((a) => ({ value: `a:${a.id}`, label: a.name, group: t.task.pickAgents, hint: [a.role, a.runtime].filter(Boolean).join(' · '), mark: <Blob look={lookOf(a)} size={ROUTE_BLOB} /> })),
+  ];
+}
+
+function WorkProps({ task, project, state, act }: Pick<Props, 'task' | 'project' | 'state'> & { act: Act }) {
+  const t = useT();
+  return (
+    <>
+      <div className="prop"><dt>{t.task.propRoute}</dt>
+      <dd>
+        <PickField
+          label={t.task.propRoute} hint={t.task.routeHint} placeholder={t.task.propRoute} disabled={task.status === 'running'} value={routeValue(task)}
+          options={routeChoices(state, project, t)} onPick={(v) => act(api(`/tasks/${task.id}`, 'PATCH', routeBody(v)))}
+        />
+      </dd></div>
+      <div className="prop"><dt>{t.task.propNeeds}</dt>
+      <dd><Needs task={task} state={state} onChange={(needs) => act(api(`/tasks/${task.id}`, 'PATCH', { needs }))} /></dd></div>
+      <div className="prop"><dt>{t.skills.title}</dt>
+      <dd><SkillPicker label={t.skills.title} isLabelHidden hint={t.skills.taskHint} value={parseSkills(task.skills)} onChange={(names) => act(api(`/tasks/${task.id}`, 'PATCH', { skills: names }))} /></dd></div>
+      <div className="prop"><dt>{t.taskPages.title}</dt>
+      <dd><PagePicker projectId={task.project_id} isLabelHidden value={parseSkills(task.pages)} onChange={(pages) => act(api(`/tasks/${task.id}`, 'PATCH', { pages }))} /></dd></div>
+      <div className="prop"><dt>{t.task.propStory}</dt>
+      <dd>
+        <PickField
+          label={t.task.propStory} hint={t.task.storyHint} placeholder={t.task.noStory} value={task.parent_id ?? NO_STORY}
+          options={[{ value: NO_STORY, label: t.task.noStory }, ...state.tasks.filter((x) => x.project_id === task.project_id && isStory(x)).map((x) => { const progress = storyProgress(x, state.tasks); return { value: x.id, label: x.title, hint: t.task.storyDone(progress.done, progress.tasks.length), mark: <StatusMark status={x.status} label={t.status[x.status].title} /> }; })]}
+          onPick={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { parent_id: v === NO_STORY ? null : v }))}
+        />
+      </dd></div>
+    </>
+  );
+}
+
+function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | 'project' | 'state' | 'notify'> & { act: Act }) {
+  const t = useT();
+  const inRelease = task.release_id ? state.tasks.find((x) => x.id === task.release_id) : undefined;
+  return (
+    <dl className="props">
+      {!isStory(task) && <WorkProps task={task} project={project} state={state} act={act} />}
+      {schemaOf(project).map((p) => (
+        <div className="prop" key={p.id}><dt>{p.name}</dt><dd><PropField prop={p} value={valuesOf(task)[p.id]} empty={t.table.empty} onChange={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { props: { [p.id]: v } }))} />{task.fields_damaged?.includes(p.id) && <Text type="supporting" color="secondary">{t.task.fieldDamaged}</Text>}</dd></div>
+      ))}
+      {(task.fields_off ?? []).map((field) => (
+        <div className="prop prop-off" key={field.key}><dt>{field.key}</dt><dd><Text color="secondary">{field.value}</Text><Text type="supporting" color="secondary">{t.task.fieldOff(field.key.split('.')[0] ?? field.key)}</Text></dd></div>
+      ))}
+      {task.branch && <div className="prop"><dt>{t.task.propBranch}</dt><dd><BranchFact task={task} project={project} notify={notify} /></dd></div>}
+      {task.pull && <div className="prop"><dt>{t.task.propPull}</dt><dd><PullLink pull={task.pull} /></dd></div>}
+      {inRelease && <div className="prop"><dt>{t.release.prop}</dt><dd><button type="button" className="link" onClick={() => showTask(inRelease.project_id, inRelease.id)}>{inRelease.title}</button></dd></div>}
+      {(spentOf(task) > 0 || task.loops > 0) && (
+        <div className="prop"><dt>{t.task.propCost}</dt><dd><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text><TaskSpend task={task} /></dd></div>
+      )}
+    </dl>
+  );
+}
+
+function Overview({ task, state, editable, act, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { editable: boolean; act: Act }) {
+  const t = useT();
+  return (
+    <div className="task-overview">
+      <TaskDescription task={task} editable={editable} notify={notify} />
+      <StartValues task={task} state={state} />
+      <CallLinks task={task} state={state} />
+      {heldBy(task, state.tasks).length > 0 && <section><h3>{t.release.holds(heldBy(task, state.tasks).length)}</h3><ReleaseTasks release={task} tasks={state.tasks} /></section>}
+      {isStory(task) && <section><h3>{t.task.propTasks}</h3><StoryTasks story={task} state={state} onAdd={(title) => act(api('/tasks', 'POST', { project_id: task.project_id, title, parent_id: task.id }))} /></section>}
+      <section><h3>{t.task.propCriteria}</h3><Criteria task={task} onChange={(criteria) => act(api(`/tasks/${task.id}`, 'PATCH', { criteria }))} /></section>
+    </div>
+  );
+}
+
+function TaskDescription({ task, editable, notify }: Pick<Props, 'task' | 'notify'> & { editable: boolean }) {
+  const [description, setDescription] = useState(task.description);
+  const mentions = usePageMentions(task.project_id);
+  if (editable) return <KnowledgeEditor compact flat mentions={mentions} value={description} onChange={(next) => { setDescription(next); api(`/tasks/${task.id}`, 'PATCH', { description: next }).catch((e) => notify(e.message)); }} />;
+  return task.description ? <div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{task.description}</Markdown></div> : null;
+}
+
+function StartBar({ task, busy, act }: Pick<Props, 'task'> & { busy: boolean; act: Act }) {
+  const t = useT();
+  const queued = task.status === 'ready';
+  const waits = queued && !!task.wake && !!task.activity;
+  const move = (status: 'ready' | 'backlog') => act(api(`/tasks/${task.id}`, 'PATCH', { status }));
+  return (
+    <div className="review-bar start-bar">
+      <div className="review-bar-text">
+        <Text weight="medium">{waits ? t.task.waitsPrompt : queued ? t.task.queuedPrompt : t.task.startPrompt}</Text>
+        <Text type="supporting" color="secondary">{waits ? task.activity : queued ? t.task.queuedHow : t.task.startHow}</Text>
+      </div>
+      {queued
+        ? <Button size="sm" label={t.task.quickUnqueue} isDisabled={busy} onClick={() => move('backlog')} />
+        : <Button variant="primary" size="sm" label={t.task.quickStart} isDisabled={busy} onClick={() => move('ready')} />}
+    </div>
+  );
+}
+
+function ReviewBar({ task, state, busy, act, onReview }: Pick<Props, 'task' | 'state'> & { busy: boolean; act: Act; onReview: () => void }) {
+  const t = useT();
+  const merge = useMergeState(task);
+  const sending = useSending(busy);
+  const label = useAcceptLabel(task, sending);
+  const form = decisionFormOf(task, state);
+  const [values, setValues] = useState<FieldValues | null>(null);
+  const answers = values ?? startingValues(fieldsOf(form, t.lang));
+  const missing = form ? missingOf(fieldsOf(form, t.lang), answers) : undefined;
+  const approve = () => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', form ? { values: answers } : undefined)));
+  return (
+    <div className="review-bar-box">
+    <div className="review-bar">
+      <div className="review-bar-text" title={t.task.reviewHow}>
+        <Text weight="medium">{t.task.reviewPrompt}</Text>
+        <AcceptNotes task={task} merge={merge} />
+      </div>
+      <div className="row wrap">
+        {task.worktree && <ChangesButton source={{ projectId: task.project_id, copy: task.id }} stamp={`${task.updated}`} onOpen={onReview} />}
+        <Button variant="primary" size="sm" label={label} isDisabled={busy || !!missing} onClick={approve} />
+      </div>
+    </div>
+    {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
+    </div>
+  );
+}
+
+function decisionFormOf(task: Task, state: State): Record<string, unknown> | null {
+  const stages = (task.version_id ? state.flows?.[task.version_id]?.stages : undefined) ?? state.pipelines.find((p) => p.id === task.pipeline_id)?.stages ?? [];
+  return formOf(stages.find((s) => s.id === task.stage_id)?.settings?.form ?? '');
+}
+
+interface Merged { merged: boolean; undone: boolean }
+function AcceptedBar({ task, project, busy, act }: Pick<Props, 'task' | 'project'> & { busy: boolean; act: Act }) {
+  const t = useT();
+  const state = useTaskFact<Merged>(task, 'done', 'merged', busy);
+  if (!state?.merged) return null;
+  const undo = async () => { if (await ask(t.task.undoConfirm(project.base_branch), t.task.undo)) act(api(`/tasks/${task.id}/undo`, 'POST')); };
+  return (
+    <div className="review-bar accepted-bar">
+      <div className="review-bar-text">
+        <Text weight="medium">{state.undone ? t.task.undoneTitle(project.base_branch) : t.task.mergedTitle(project.base_branch)}</Text>
+        <Text type="supporting" color="secondary">{state.undone ? t.task.undoneHow : t.task.mergedHow}</Text>
+      </div>
+      {!state.undone && <Button size="sm" label={t.task.undo} isDisabled={busy} onClick={() => { void undo(); }} />}
+    </div>
+  );
+}
+
+function StateBar({ task, project, state, busy, act, onReview }: Pick<Props, 'task' | 'project' | 'state'> & { busy: boolean; act: Act; onReview: () => void }) {
+  if (task.status === 'review') return <ReviewBar task={task} state={state} busy={busy} act={act} onReview={onReview} />;
+  if (task.status === 'done') return <AcceptedBar task={task} project={project} busy={busy} act={act} />;
+  if (task.kind !== 'story' && (task.status === 'backlog' || task.status === 'ready')) return <StartBar task={task} busy={busy} act={act} />;
+  return null;
+}
+
+const TASK_TAB_SLOT = 'task:tab';
+const pluginTab = (plugin: string) => `plugin:${plugin}`;
+
+function PluginTabBody({ tab, task, project }: Pick<Props, 'task' | 'project'> & { tab: string }) {
+  const entry = useSlot(TASK_TAB_SLOT).find((one) => pluginTab(one.plugin) === tab);
+  if (!entry) return null;
+  const Shown = entry.component;
+  return <PluginGuard plugin={entry.plugin}><Shown task={task} project={project} /></PluginGuard>;
+}
+
+function TaskTabs({ tab, onTab, proposed, shots }: { tab: string; onTab: (tab: string) => void; proposed: number; shots: number }) {
+  const t = useT();
+  const extra = useSlot(TASK_TAB_SLOT);
+  return (
+    <TabList value={tab} onChange={onTab} hasDivider>
+      <Tab value={OVERVIEW} label={t.task.tabOverview} />
+      <Tab value="chat" label={t.task.tabChat} />
+      <Tab value="report" label={t.report.tab} />
+      <Tab value="diff" label={t.task.tabDiff} />
+      <Tab value="run" label={t.task.tabRun} />
+      <Tab value="diagrams" label={t.diagram.tab} />
+      {(proposed > 0 || tab === 'knowledge') && <Tab value="knowledge" label={t.proposals.tab(proposed)} />}
+      {shots > 0 && <Tab value="shots" label={t.task.tabShots(shots)} />}
+      {extra.map((entry) => <Tab key={entry.plugin} value={pluginTab(entry.plugin)} label={entry.options.label ?? entry.plugin} />)}
+    </TabList>
+  );
+}
+
+function ShotsTab({ task, shots }: { task: Task; shots: Artifact[] }) {
+  const t = useT();
+  return (
+    <div className="shots">
+      {!shots.length && <Text color="secondary">{t.task.noShots}</Text>}
+      {shots.map((s) => {
+        const src = `/api/tasks/${task.id}/artifacts/${encodeURIComponent(s.name)}`;
+        return (
+          <a key={s.name} href={src} target="_blank" rel="noreferrer">
+            <img src={src} alt={s.name} loading="lazy" />
+            <Text type="supporting" color="secondary">{s.name} · {new Date(s.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' })}</Text>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+function DiffTab({ task, project, notify }: { task: Task; project: Project; notify: (m: string) => void }) {
+  const t = useT();
+  const source = useMemo(() => ({ projectId: task.project_id, copy: task.id }), [task.project_id, task.id]);
+  if (!task.worktree) return <div className="diff"><Text color="secondary">{t.code.noCopy}</Text></div>;
+  return <Review source={source} base={project.base_branch} stamp={`${task.updated}`} owner={task} notify={notify} />;
+}
+
+function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<typeof useTaskEvents>; act: Act; onStop: () => void }) {
+  const t = useT();
+  const inReview = task.status === 'review';
+  const running = task.status === 'running';
+  const send = (text: string) => {
+    const body = text.trim();
+    if (!body) return;
+    act(tellTask(task, body));
+  };
+  return (
+    <div className="chat">
+      <ChatLayout
+        density="compact"
+        composer={
+          <ChatComposer
+            density="compact"
+            onSubmit={send}
+            isStopShown={running}
+            onStop={onStop}
+            placeholder={inReview ? t.task.placeholderReview : running ? t.task.placeholderRunning : t.task.placeholderIdle}
+          />
+        }
+      >
+        <ChatMessageList density="compact" align="top">
+          {feed.events.map((e) => <Message key={e.id} e={e} />)}
+          {running && (
+            <div className="tool-line working">
+              <StatusDot variant="warning" isPulsing label={t.common.working} />
+              <code>{task.activity || t.common.workingNow}</code>
+              <PulseNote pulse={task.pulse} />
+            </div>
+          )}
+          {feed.loaded && !feed.events.length && !running && <ChatSystemMessage>{t.task.emptyChat}</ChatSystemMessage>}
+          {feed.failed && <ChatSystemMessage>{t.task.feedFailed}</ChatSystemMessage>}
+        </ChatMessageList>
+      </ChatLayout>
+    </div>
+  );
+}
+
+function TabBody({ task, project, tab, onTab, shots, proposed, notify }: Pick<Props, 'task' | 'project' | 'notify'> & { tab: string; onTab: (tab: string) => void; shots: Artifact[]; proposed: number }) {
+  if (tab.startsWith('plugin:')) return <PluginTabBody tab={tab} task={task} project={project} />;
+  if (tab === 'shots') return <ShotsTab task={task} shots={shots} />;
+  if (tab === 'report') return <TaskReport taskId={task.id} projectId={project.id} stamp={`${task.updated}:${task.status}`} onDiff={() => onTab('diff')} onShots={() => onTab('shots')} notify={notify} />;
+  if (tab === 'run') return <RunView task={task} notify={notify} />;
+  if (tab === 'diagrams') return <TaskDiagrams taskId={task.id} projectId={project.id} stamp={`${task.updated}`} editable notify={notify} />;
+  if (tab === 'knowledge') return <TaskKnowledge taskId={task.id} stamp={`${task.updated}:${proposed}`} projectId={project.id} notify={notify} />;
+  return <DiffTab task={task} project={project} notify={notify} />;
+}
+
+const stepNamesOf = (task: Task, state: State) => state.pipelines.find((p) => p.id === task.pipeline_id)?.stages.map((stage) => stage.name);
+
+export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, onClose, notify }: Props) {
+  const [wide, setWide] = useState(localStorage.getItem(WIDE_KEY) === 'on');
+  const widen = (on: boolean) => { localStorage.setItem(WIDE_KEY, on ? ON : OFF); setWide(on); };
+  const [rail, setRail] = useState(localStorage.getItem(RAIL_KEY) !== OFF);
+  const showRail = (on: boolean) => { localStorage.setItem(RAIL_KEY, on ? ON : OFF); setRail(on); };
+  const t = useT();
+  const running = task.status === 'running';
+  const story = isStory(task);
+  const [picked, setTab] = useState(running ? 'chat' : OVERVIEW);
+  const tab = story ? OVERVIEW : picked;
+  const proposed = (state.proposals ?? []).filter((p) => p.task_id === task.id).length;
+  const [busy, setBusy] = useState(false);
+  const editable = !task.session_id && !running;
+  const feed = useTaskEvents(task.id);
+  const shots = useShots(task);
+  const act: Act = (p) => { setBusy(true); p.catch((e) => notify(e.message)).finally(() => setBusy(false)); };
+  const stop = () => act(api(`/tasks/${task.id}/stop`, 'POST'));
+  const [before] = useState(() => cameTo(task.id));
+  const [leaving, setLeaving] = useState(false);
+  const gone = () => { leftTasks(); onClose(); };
+  const close = () => { if (leaving || window.matchMedia('(prefers-reduced-motion: reduce)').matches) gone(); else setLeaving(true); };
+  const scope = useMemo(() => ({ projectId: task.project_id, copy: task.worktree ? task.id : '' }), [task.project_id, task.worktree, task.id]);
+
+  return (
+    <FileScopeProvider value={scope}>
+    <aside onPointerDownCapture={followedLink} onKeyDownCapture={followedLink} className={`panel task-drawer${wide ? ' wide' : ''}${rail ? '' : ' no-rail'}${arriving ? ' arriving' : ''}${leaving ? ' leaving' : ''}`} data-tab={tab} aria-label={t.task.aria} onAnimationEnd={(e) => { if (e.target !== e.currentTarget) return; if (leaving) gone(); else onArrived(); }}>
+      <Resizer name="task" edge="start" initial={DRAWER_WIDTH} min={420} max={1600} />
+      <div className="task-head">
+        <div className="task-bar">
+          <PanelControls task={task} wide={wide} onWide={widen} rail={rail} onRail={showRail} onOpen={onOpen} onClose={close} notify={notify} />
+          <span className="task-state"><StatusMark status={task.status} label={t.status[task.status].title} />{t.status[task.status].title}</span>
+          <TaskWatchers taskId={task.id} />
+          {running && <Button size="sm" label={t.task.stopAgent} isDisabled={busy} onClick={stop} />}
+          <TaskMenu task={task} act={act} onGone={close} notify={notify} steps={stepNamesOf(task, state)} />
+        </div>
+        <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
+        <TaskTitle task={task} editable={editable} act={act} />
+        <StateBar task={task} project={project} state={state} busy={busy} act={act} onReview={() => setTab('diff')} />
+        {!story && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
+        {!story && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
+      </div>
+      <div className="task-body">
+        <div className="task-col">
+          {tab === OVERVIEW && <Account task={task} />}
+          {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} act={act} notify={notify} />}
+          {tab === OVERVIEW && !story && <TaskComments task={task} events={feed.events} act={act} />}
+          {tab === 'chat' && <TaskChat task={task} feed={feed} act={act} onStop={stop} />}
+          {tab !== OVERVIEW && tab !== 'chat' && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
+        </div>
+        {rail && <section className="task-rail" aria-label={t.task.props}><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
+      </div>
+    </aside>
+    </FileScopeProvider>
+  );
+}
+
+const NOTE = 'note';
+const noteTarget = (detail: string | null | undefined) => { try { const read: unknown = JSON.parse(detail || '{}'); return typeof read === 'object' && read !== null && 'to' in read && typeof read.to === 'string' ? read.to : ''; } catch { return ''; } };
+function Message({ e }: { e: TaskEvent }) {
+  const t = useT();
+  const time = new Date(e.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
+  if (e.kind === 'tool') return <div className="tool-line"><code>{e.text}</code></div>;
+  if (e.kind === 'tool_error') return <div className="tool-line error"><code>{e.text}</code></div>;
+  if (e.kind === 'guardrail') return <div className="guard-line"><Badge variant="warning" label="Guardrail" /> <Text>{e.text}</Text></div>;
+  if (e.kind === NOTE) return <div className="guard-line"><Badge variant="info" label={t.task.noteTo(e.actor, noteTarget(e.detail))} /> <Text>{e.text}</Text></div>;
+  if (e.kind === 'system') return <ChatSystemMessage>{e.text} · {time}</ChatSystemMessage>;
+  return <Said event={e} time={time} />;
+}
+

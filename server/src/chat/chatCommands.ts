@@ -1,0 +1,118 @@
+import { z } from 'zod';
+import { markRead } from '../people/attention.js';
+import { compactChat, sendChat, stopChat, unqueueChat } from './chat.js';
+import { answerChat, chatQuestion, dismissQuestion } from './chatQuestions.js';
+import { looking } from './chatLooking.js';
+import { askAside, asideIn } from './aside.js';
+import { CommandError, define, forbiddenText, isPerson, LEAD_MODES } from '../platform/command.js';
+import { clearChat, currentConversation, deleteConversation, getConversation, openConversation, updateConversation } from '../db.js';
+import { decide } from '../tasks/decisions.js';
+import { m } from '../platform/i18n.js';
+
+
+const MAX_CONVERSATION_TITLE_CHARS = 120;
+
+function refusing<T>(code: 'invalid' | 'conflict', work: () => T): T {
+  try { return work(); }
+  catch (e) { throw new CommandError(code, e instanceof Error ? e.message : String(e)); }
+}
+
+const MAX_TRYING = 4;
+
+export const chatSend = define({
+  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off.',
+  input: z.object({ project_id: z.string(), text: z.string().trim().default(''), images: z.unknown().optional(), looking: looking.optional().catch(undefined), trying: z.array(z.string()).max(MAX_TRYING).default([]) }),
+  run: (input, actor) => {
+    const sender = actor.kind === 'operator' ? actor.person : undefined;
+    const aside = asideIn(input.text);
+    if (aside) { askAside(input.project_id, aside, sender); return; }
+    refusing('invalid', () => sendChat(input.project_id, input.text, { images: input.images, sender, looking: input.looking, trying: input.trying }));
+  },
+});
+
+export const chatUnqueue = define({
+  name: 'chat.unqueue', lead: 'never', effect: 'write', description: 'Take back a message that waits for the lead agent to reach it, before it is delivered. Answers with its text.',
+  input: z.object({ project_id: z.string(), id: z.string() }),
+  run: (input) => {
+    const text = unqueueChat(input.project_id, input.id);
+    if (text === undefined) throw new CommandError('conflict', m().alreadyDelivered);
+    return { text };
+  },
+});
+
+export const chatCompact = define({
+  name: 'chat.compact', lead: 'never', effect: 'write', description: 'Compact the open conversation now: the lead agent replaces its earlier messages with a short account of them and frees room in its context. The chat keeps every message; only what the agent holds word for word changes.',
+  input: z.object({ project_id: z.string() }),
+  run: (input, actor) => { refusing('conflict', () => compactChat(input.project_id, actor.kind === 'operator' ? actor.person : undefined)); },
+});
+
+export const chatAnswer = define({
+  name: 'chat.answer', lead: 'never', effect: 'write', description: 'Answer the questions the lead agent asked with choices: the text of each question to the chosen label or to your own words. A question left without an answer is passed to the agent as skipped.',
+  input: z.object({ project_id: z.string(), id: z.string(), answers: z.record(z.string(), z.unknown()).optional() }),
+  run: (input) => {
+    if (chatQuestion(input.project_id)?.id !== input.id) throw new CommandError('conflict', m().questionClosed);
+    refusing('conflict', () => answerChat(input.project_id, input.id, input.answers));
+  },
+});
+
+export const chatDismiss = define({
+  name: 'chat.dismiss_question', lead: 'never', effect: 'write', description: 'Put aside the questions the lead agent asked, without answering: the agent goes on by its own judgement and says what it assumed.',
+  input: z.object({ project_id: z.string(), id: z.string() }),
+  run: (input) => { refusing('conflict', () => dismissQuestion(input.project_id, input.id)); },
+});
+
+export const chatDecide = define({
+  name: 'chat.decide', lead: 'never', effect: 'write', description: 'Pick an option of a proposal the lead agent made in the chat. A proposal is decided once.',
+  input: z.object({ project_id: z.string(), message_id: z.coerce.number().int(), option: z.coerce.number().int() }),
+  run: (input, actor) => decide(input.project_id, input.message_id, input.option, actor),
+});
+
+export const chatStop = define({
+  name: 'chat.stop', lead: 'never', effect: 'write', description: 'Stop the answer the lead agent of a project is writing, and drop the messages waiting for their turn.',
+  input: z.object({ project_id: z.string() }),
+  run: (input) => { stopChat(input.project_id); },
+});
+
+export const chatClear = define({
+  name: 'chat.clear', lead: 'never', effect: 'write', description: 'Start a new conversation with the lead agent of a project. The earlier one stays in the list of conversations.',
+  input: z.object({ project_id: z.string() }),
+  run: (input) => { stopChat(input.project_id); clearChat(input.project_id); },
+});
+
+export const conversationOpen = define({
+  name: 'conversation.open', effect: 'write', description: 'Open an earlier conversation of a project in its chat.',
+  input: z.object({ project_id: z.string(), id: z.string() }),
+  run: (input) => {
+    stopChat(input.project_id);
+    if (getConversation(input.id)?.project_id !== input.project_id) throw new CommandError('not_found', m().conversationMissing);
+    return openConversation(input.project_id, input.id);
+  },
+});
+
+export const conversationUpdate = define({
+  name: 'conversation.update', effect: 'write', description: 'Rename a conversation, put it into the archive and take it back, or set how much the lead agent may do in it (mode): read — only look, ask — ask the person before every change, auto — work on its own and ask only before what removes something or belongs to the person.',
+  input: z.object({ id: z.string(), mode: z.enum(LEAD_MODES).optional(), title: z.string().transform((s) => s.trim().slice(0, MAX_CONVERSATION_TITLE_CHARS)).optional(), archived: z.boolean().optional() }),
+  run: (input, actor) => {
+    if (input.mode !== undefined && !isPerson(actor)) throw new CommandError('forbidden', forbiddenText());
+    updateConversation(input.id, { ...(input.title === undefined ? {} : { title: input.title }), ...(input.archived === undefined ? {} : { archived: input.archived ? 1 : 0 }), ...(input.mode === undefined ? {} : { mode: input.mode }) });
+  },
+});
+
+export const conversationDelete = define({
+  name: 'conversation.delete', effect: 'destructive', description: 'Delete a conversation with all its messages. This cannot be undone.',
+  input: z.object({ id: z.string() }),
+  run: (input) => {
+    const conversation = getConversation(input.id);
+    if (conversation && currentConversation(conversation.project_id).id === conversation.id) stopChat(conversation.project_id);
+    deleteConversation(input.id);
+  },
+});
+
+export const noticeRead = define({
+  name: 'notice.read', effect: 'write', description: 'Mark notices as read: the given ones, or every notice of a project, or all of them.',
+  input: z.object({
+    ids: z.array(z.unknown()).transform((ids) => ids.filter((x): x is number => Number.isInteger(x))).nullable().catch(null),
+    project_id: z.string().nullable().catch(null),
+  }),
+  run: (input) => { markRead(input.ids, input.project_id); },
+});

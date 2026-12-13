@@ -1,0 +1,137 @@
+import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { projectId } from './projects.js';
+
+export const STATUSES = ['backlog', 'ready', 'running', 'review', 'done', 'blocked'] as const;
+export type Status = (typeof STATUSES)[number];
+export const PROCESS_STATES = ['running', 'stopping', 'ended'] as const;
+export type ProcessState = (typeof PROCESS_STATES)[number];
+export const END_REASONS = ['exit', 'signal', 'stopped', 'task-over', 'timeout', 'quiet', 'lost'] as const;
+export type EndReason = (typeof END_REASONS)[number];
+export const RUN_KIND = { work: 'work', review: 'review', learning: 'learning', improvement: 'improvement', lead: 'lead', memory: 'memory', doubt: 'doubt', aside: 'aside', digest: 'digest' } as const;
+export type RunKind = typeof RUN_KIND[keyof typeof RUN_KIND];
+export const TASK_KINDS = ['task', 'story'] as const;
+export type TaskKind = (typeof TASK_KINDS)[number];
+
+export const tasks = sqliteTable('tasks', {
+    id: text().primaryKey(),
+    project_id: projectId(),
+    title: text().notNull(),
+    description: text().notNull().default(''),
+    status: text().$type<Status>().notNull().default('backlog'),
+    agent_id: text(),
+    branch: text(),
+    worktree: text(),
+    session_id: text(),
+    pending_input: text().notNull().default(''),
+    activity: text().notNull().default(''),
+    turns: integer().notNull().default(0),
+    run_started: integer(),
+    heartbeat: integer(),
+    created: integer().notNull(),
+    updated: integer().notNull(),
+    pipeline_id: text(),
+    stage_id: text(),
+    loops: integer().notNull().default(0),
+    sessions: text().notNull().default('{}'),
+    tokens_in: integer().notNull().default(0),
+    tokens_out: integer().notNull().default(0),
+    skills: text().notNull().default('[]'),
+    pages: text().notNull().default('[]'),
+    kind: text().$type<TaskKind>().notNull().default('task'),
+    parent_id: text().references((): AnySQLiteColumn => tasks.id, { onDelete: 'set null' }),
+    criteria: text().notNull().default('[]'),
+    report: text().notNull().default('{}'),
+    run_id: text(),
+    needs: text().notNull().default('[]'),
+    props: text().notNull().default('{}'),
+    archived: integer(),
+    author: text().notNull().default(''),
+    wake: integer(),
+    release_id: text().references((): AnySQLiteColumn => tasks.id, { onDelete: 'set null' }),
+    named_status: text().notNull().default(''),
+    delivered: text().notNull().default(''),
+    inputs: text().notNull().default('{}'),
+    called_by: text(),
+});
+
+export const taskExt = sqliteTable('task_ext', {
+    task_id: text().notNull().references((): AnySQLiteColumn => tasks.id, { onDelete: 'cascade' }),
+    plugin_id: text().notNull(),
+    key: text().notNull(),
+    value: text().notNull(),
+    v: integer().notNull(),
+    updated: integer().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.task_id, table.plugin_id, table.key] }),
+  index('task_ext_plugin').on(table.plugin_id, table.key),
+]);
+
+export const runs = sqliteTable('runs', {
+    id: text().primaryKey(),
+    task_id: text().notNull(),
+    agent_name: text().notNull(),
+    runtime: text().notNull(),
+    status: text().notNull(),
+    started: integer().notNull(),
+    ended: integer(),
+    tokens_in: integer().notNull().default(0),
+    tokens_out: integer().notNull().default(0),
+    connection_id: text(),
+    reviewable: integer().notNull().default(0),
+    kind: text().$type<RunKind>().notNull().default('work'),
+    project_id: text().notNull().default(''),
+    person_id: text().notNull().default(''),
+    cache_read: integer().notNull().default(0),
+    cache_write: integer().notNull().default(0),
+    context: text().notNull().default(''),
+}, (table) => [
+  index('runs_project').on(table.project_id, table.started),
+]);
+
+export const events = sqliteTable('events', {
+    id: integer().primaryKey({ autoIncrement: true }),
+    task_id: text().notNull().references((): AnySQLiteColumn => tasks.id, { onDelete: 'cascade' }),
+    run_id: text(),
+    ts: integer().notNull(),
+    kind: text().notNull(),
+    actor: text().notNull(),
+    text: text().notNull(),
+    detail: text().notNull().default(''),
+}, (table) => [
+  index('events_task').on(table.task_id, table.id),
+]);
+
+export const taskPlans = sqliteTable('task_plans', {
+    task_id: text().primaryKey().references((): AnySQLiteColumn => tasks.id, { onDelete: 'cascade' }),
+    items: text().notNull(),
+    updated: integer().notNull(),
+});
+
+export const processes = sqliteTable('processes', {
+    id: text().primaryKey(),
+    project_id: text().notNull(),
+    task_id: text(),
+    name: text().notNull(),
+    command: text().notNull(),
+    cwd: text().notNull(),
+    port: integer(),
+    pid: integer(),
+    pgid: integer(),
+    state: text().$type<ProcessState>().notNull(),
+    exit_code: integer(),
+    started: integer().notNull(),
+    ended: integer(),
+    birth: text(),
+    reason: text().$type<EndReason>(),
+    exit_signal: text(),
+    timeout_ms: integer(),
+    quiet_ms: integer(),
+}, (table) => [
+  index('processes_task').on(table.task_id, table.state),
+]);
+
+export type Task = typeof tasks.$inferSelect;
+export type TaskEvent = typeof events.$inferSelect;
+
+export type TaskProcess = typeof processes.$inferSelect;
+export type TaskExtRow = typeof taskExt.$inferSelect;

@@ -1,0 +1,129 @@
+---
+title: Agents and connections
+description: The lead agent, task agents, and the connections to model providers they run on.
+---
+
+# Agents and connections
+
+DuckDock has two kinds of agent. The **lead agent** talks to you in the chat and manages the work. **Task
+agents** perform the steps of a pipeline. Both run on a **connection**: a signed-in account, a key or your own
+model server.
+
+## The lead agent
+
+The lead agent reads the repository, creates tasks, chooses a pipeline for each and reports back. It never
+writes code: it has no file writes and no shell, so any work becomes a task.
+
+It works through the same named commands as the interface. Every command has a rule for the lead agent:
+
+| Rule | Meaning |
+|---|---|
+| free | The agent runs it. |
+| ask | The agent runs it after a person confirms. Destructive commands are *ask* by default. |
+| never | Closed to the agent: commands that carry or return secrets, and the chat itself. |
+
+Decisions that belong to a person (acceptance, people and roles, the settings of DuckDock itself) go through a
+question in the chat and run on behalf of that person after consent. Without a person at the screen such
+commands are not run.
+
+### Conversation mode
+
+A conversation with the lead agent has a mode, and only a person changes it:
+
+| Mode | What a command that changes data does |
+|---|---|
+| Look only | It is rejected. |
+| Ask me | It waits for your answer: once, until the conversation ends, or do not allow. |
+| Auto | It follows the rules above. This is the default. |
+
+## Task agents
+
+An agent is a named worker with instructions, a model and a turn limit. A pipeline step names the agent that
+performs it.
+
+| Field | What it is |
+|---|---|
+| `about` | One or two sentences on what work to give it. The lead agent chooses a worker by this, not by name. |
+| `read_only` | Forbids the agent to change project files on any step. The run gets the same limits as a review step. |
+| `role` | A free caption for lists. It changes nothing. |
+| `max_turns` | The turn limit of the agent. |
+
+A new project comes with two agents for its default pipeline: a coder (80 turns) and a reviewer (40 turns,
+read only). Create more under *Agents*, or ask the lead agent. Each agent also has its model, its effort, its
+skills, whether it may use a browser, and optionally a connection of its own.
+
+### The turn limit is a budget
+
+The turn limit is the budget of a step, not a failure. When it is used up, the step goes on hold with a clear
+text, the tries of the step policy are not spent, the session is kept, and a repeated start continues from the
+same place. Near the end of the budget the agent once gets a note: record what is done and continue.
+
+### Agents do not talk to each other
+
+Agents exchange work through tasks and project knowledge, never directly.
+
+## Connections
+
+A connection is a record that points to a model provider and a way to sign in.
+
+| Way | What it is |
+|---|---|
+| `local` | The sign-in the provider's own program keeps on this machine, including a subscription. |
+| `token` | A token. |
+| `api_key` | An API key. |
+| `endpoint` | Your own address with a list of models and an optional key. |
+
+The providers DuckDock describes out of the box:
+
+| Provider | Ways to sign in |
+|---|---|
+| Claude | `local`, `token`, `api_key` |
+| ChatGPT · OpenAI | `local`, `api_key` |
+| OpenRouter, DeepSeek, Z.ai · GLM, Moonshot · Kimi | `endpoint` |
+| Ollama, LM Studio | `endpoint`, on this machine |
+
+Connections are made in the [introduction](../getting-started/introduction.md#2-connect-a-model) or under
+*Models*.
+
+### Runtimes
+
+A connection runs on one of three runtimes:
+
+| Runtime | What it is | Used for |
+|---|---|---|
+| Claude Code | The Claude Code program through the Agent SDK. It ships with DuckDock. | A Claude sign-in or subscription, Claude keys and tokens, and every Anthropic-compatible address (OpenRouter, DeepSeek, Z.ai, Moonshot, Ollama, LM Studio). |
+| Codex | The Codex program on this machine. | A ChatGPT sign-in or an OpenAI key. |
+| DuckDock | DuckDock's own agent loop, talking to the provider's official SDK directly. | An API key or your own address, as an alternative to the two programs. A subscription sign-in stays with its own program. |
+
+Every connection lists the runtimes it can serve, and an agent picks among them. All three get the same
+DuckDock tools, the same guard on every tool call and the same sandbox for the shell.
+
+### A connection counts only after a real answer
+
+A found sign-in or an answering local server is only offered. A connection counts as working only after a real
+answer of the model to a short request. When the check fails, the reason is reduced to one word the screen uses
+to name the state and say what to do.
+
+Keys are not accepted in the chat. The lead agent reads the connections and opens the *Models* screen.
+
+### A second account
+
+A connection flagged as having its own account gets its own settings folder under `accounts/` in the data
+folder. Sign-in, state and runs go with it, and the sign-in on the machine is not touched. When the connection
+is removed, the account signs out and the folder is removed.
+
+### Usage and limits
+
+For a subscription, DuckDock reads the plan usage through a runtime session: the *5 hours* and *week* windows
+with the percentage used and the reset time. A failed read is shown as *could not find out*, not as a
+connection error.
+
+An agent without its own connection moves to the next working one if the first did not pass the check or ran
+out of budget. What happens when a provider stops accepting requests is described in
+[What happens at a provider limit](../guides/provider-limits.md).
+
+## An outside agent
+
+An agent that runs outside DuckDock connects to it over MCP at `/mcp/operator` on the server. *Settings* shows
+the address and the key. It gets tools for projects, tasks, agents, pipelines and knowledge, each limited by
+what its key allows.

@@ -1,0 +1,438 @@
+import { StatusLine, WorkingDucks } from './StatusLine';
+import '../tasks/Release';
+import '../flows/Triggers';
+import { showTheme } from '../platform/theme';
+import { PluginPage } from '../plugins/PluginPage';
+import { PluginSlot } from '../platform/slots';
+import { isPluginView, overriding, partOf, partView, pluginView, railItems, tabOf, viewTitle } from '../platform/pluginViews';
+import type { PageProps } from '../plugins/registry';
+import { PluginActionsProvider } from '../tasks/taskActions';
+import { tabTag, type NavItem } from '../../../server/src/plugins/ui.shared';
+import { exposePluginSdk } from '../plugins/sdk';
+import '../plugins/parts';
+import { usePluginUi } from '../plugins/usePluginUi';
+import { BootScreen } from './BootScreen';
+import { ScreenGuard } from './ScreenGuard';
+import { HeldAction } from '../platform/held';
+import { ThemeButton } from './ThemeButton';
+import { CHARTS_CHANGED } from '../review/charts';
+import { ReviewPage } from '../review/ReviewPage';
+import { WeekPage } from '../projects/WeekPage';
+import { GettingStarted } from './GettingStarted';
+import { FirstRun } from './FirstRun';
+import { INTRO_AGAIN } from '../platform/SetupChecklist';
+import type { Leave } from './FirstRunFinish';
+import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { AgentPointer, pointAt } from '../platform/AgentPointer';
+import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
+import { EnvironmentMarks } from '../projects/Environments';
+import { FlowList } from '../flows/FlowList';
+import { Agents } from '../agents/Agents';
+import { flowEdited } from '../flows/agentEdits';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { api, emitChat, emitTaskEvent, setProducts, setServices, setStepTypes, type Notice, type Pipeline, type PluginShown, type Project, type State, type StreamedEntities, type Task, type TaskAction } from '../platform/api';
+import { Board } from '../tasks/Board';
+import { ChatColumn } from '../chat/ChatColumn';
+import { LiveFeed } from './Live';
+import { Mine, waitingOnMe } from './Mine';
+import { isIconName, NavIcon, type IconName } from '../platform/icons';
+import { Text } from '@astryxdesign/core/Text';
+import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
+import { emitPeople, Entrance, MeContext, Presence, useOwnPresence, useOwnWhereabouts, useSession, useWaitingPeople, type Session } from '../settings/People.ee';
+import { INDEX_CHANGED } from '../knowledge/SearchIndex';
+import { MemoryPage } from '../knowledge/Memory';
+import { showTask, useRoute, type Modal, type Route, type Section, type View } from '../platform/route';
+import { PANEL_VIEWS } from '../../../server/src/platform/screens.shared';
+import { PanelBar, ProjectSwitch, useFollow, useLayout, useTabs, type Layout } from './Shell';
+import { sectionView, type PanelView } from '../../../server/src/platform/screens.shared';
+import { deliver, received, type Shown, type StreamHandlers } from '../../../server/src/platform/stream.shared';
+import { screenHeld } from '../platform/unsaved';
+import { personBusy, personTouched } from '../platform/attention';
+import { dictionaries, I18nProvider, useT, type Dict, type Language } from '../platform/i18n';
+import { useNow } from '../platform/clock';
+import { ProjectDialog } from '../projects/Modals';
+import { hostsView } from '../settings/HostOffer';
+import { PipelineEditor } from '../flows/PipelineEditor';
+import { CustomizePage, SettingsPage } from '../settings/Settings';
+import { ConfirmHost } from '../platform/confirm';
+import { TaskPanel } from '../tasks/TaskPanel';
+
+
+const TOAST_MS = 7000;
+const CLOCK_TICK_MS = 5000;
+const SHOW = 'duckdock-show';
+const POINTED = 'duckdock-pointed';
+function pointAtFlow(flow: Pipeline) {
+  const first = flow.stages[0];
+  if (first) window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail: { project_id: '', person: null, kind: 'step', id: first.id, act: 'changes', item: flow.id } }));
+}
+const HOME: Partial<Record<PointKind, Pick<Shown, 'view' | 'section'>>> = { task: { view: 'board' }, agent: { view: 'agents' }, step: { view: 'pipelines' }, setting: { view: 'settings', section: 'project' } };
+const announces = (name: string) => () => window.dispatchEvent(new Event(name));
+function streamHandlers(setState: (change: (s: State | null) => State | null) => void, load: () => void): StreamHandlers<StreamedEntities> {
+  return {
+    state: load,
+    task: ({ task }) => setState((s) => s && { ...s, tasks: [...s.tasks.filter((t) => t.id !== task.id), task] }),
+    task_deleted: ({ id }) => setState((s) => s && { ...s, tasks: s.tasks.filter((t) => t.id !== id) }),
+    event: ({ event }) => emitTaskEvent(event),
+    auth: announces('duckdock-auth'),
+    memory: (detail) => window.dispatchEvent(new CustomEvent('duckdock-memory', { detail })),
+    knowledge_index: announces(INDEX_CHANGED),
+    charts: announces(CHARTS_CHANGED),
+    notice: ({ notice }) => window.dispatchEvent(new CustomEvent('duckdock-notice', { detail: notice })),
+    notices: announces('duckdock-notices'),
+    people: emitPeople,
+    show: (detail) => window.dispatchEvent(new CustomEvent<Shown>(SHOW, { detail })),
+    point: (detail) => window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail })),
+    conversations: announces('duckdock-conversations'),
+    chat: emitChat, chat_update: emitChat, chat_busy: emitChat, chat_queue: emitChat, chat_aside: emitChat, chat_cleared: emitChat, chat_draft: emitChat, chat_question: emitChat,
+    flow_edit: (edit) => { flowEdited(edit); pointAtFlow(edit.pipeline); load(); },
+  };
+}
+type Go = (change: Partial<Route>, replace?: boolean) => void;
+type Notify = (text: string, act?: () => void) => void;
+const RAIL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'customize'] as const;
+const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, code: t.code.tab, customize: t.app.tabCustomize });
+const LANGUAGE_KEY = 'duckdock-language';
+function rememberedLanguage(): Language {
+  const kept = localStorage.getItem(LANGUAGE_KEY);
+  if (kept === 'en' || kept === 'ru') return kept;
+  return navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en';
+}
+function useServerTheme(state: State | null) {
+  const theme = state?.theme;
+  useEffect(() => { if (theme) showTheme(theme); }, [theme]);
+}
+const languageOf = (state: State | null): Language => (state ? (state.language === 'en' ? 'en' : 'ru') : rememberedLanguage());
+
+function useToast() {
+  const [toast, setToast] = useState<{ text: string; act?: () => void } | null>(null);
+  const notify: Notify = useCallback((text, act) => { setToast({ text, act }); setTimeout(() => setToast(null), TOAST_MS); }, []);
+  return { toast, notify, dismiss: () => setToast(null) };
+}
+
+const NO_PLUGINS: PluginShown[] = [];
+function usePlugins(plugins: PluginShown[], notify: Notify) {
+  useEffect(() => { exposePluginSdk(notify); }, [notify]);
+  usePluginUi(plugins);
+}
+
+function useServerState(signedIn: boolean, notify: Notify, reloadSession: () => void) {
+  const [state, setState] = useState<State | null>(null);
+  const [online, setOnline] = useState(true);
+  const load = useCallback(() => api<State>('/state').then(setState).catch((e) => notify(e.message)), [notify]);
+  if (state) setStepTypes(state.step_types ?? []);
+  if (state) setServices(state.services ?? []);
+  if (state) setProducts(state.products ?? []);
+
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    void load();
+    const es = new EventSource('/api/stream');
+    const handlers = streamHandlers(setState, () => void load());
+    es.onmessage = (m) => {
+      const event = received<StreamedEntities>(JSON.parse(m.data));
+      if (event) deliver(handlers, event);
+    };
+    es.onopen = () => { setOnline(true); void load(); window.dispatchEvent(new Event('duckdock-online')); };
+    es.onerror = () => { setOnline(false); reloadSession(); };
+    return () => es.close();
+  }, [load, signedIn, reloadSession]);
+  return { state, load, online };
+}
+
+const WORK_AREA = '.work-area';
+const DRAWER_SHOWN = '';
+
+function usePanelLayout(openTask: string | null) {
+  const [layout, setLayout] = useLayout();
+  const withPanel = () => { if (layout === 'chat') setLayout('split'); };
+  const onTaskOpened = useEffectEvent(withPanel);
+  useEffect(() => { if (openTask) onTaskOpened(); }, [openTask]);
+  return { layout, setLayout, withPanel };
+}
+
+function useAgentShows(me: string | null, language: Language, open: (shown: Shown) => void, notify: Notify): [boolean, (on: boolean) => void] {
+  const [follow, setFollow] = useFollow();
+  const onShow = useEffectEvent((shown: Shown) => {
+    if (shown.person && shown.person !== me) return;
+    const words = dictionaries[language];
+    if (follow && !screenHeld() && !personBusy(WORK_AREA)) pointAt({ kind: shown.task ? 'task' : 'view', id: shown.task ?? shown.view, act: 'opens', shownFirst: true, go: () => open(shown), ...(shown.task ? {} : { text: words.pointer.opens(words.chat.agent, viewLabels(words)[shown.view]) }) });
+    else notify(words.app.agentShows(viewLabels(words)[shown.view]), () => open(shown));
+  });
+  const onPoint = useEffectEvent((at: Pointed) => {
+    if ((at.person && at.person !== me) || !follow || screenHeld() || personBusy(WORK_AREA)) return;
+    const home = HOME[at.kind];
+    pointAt({ kind: at.kind, id: at.id, act: at.act, ...(home ? { go: () => open({ project_id: at.project_id, person: at.person, task: null, ...home, ...(at.item ? { item: at.item } : {}) }) } : {}) });
+  });
+  useEffect(() => {
+    const shows = (e: Event) => onShow((e as CustomEvent<Shown>).detail);
+    const points = (e: Event) => onPoint((e as CustomEvent<Pointed>).detail);
+    window.addEventListener(SHOW, shows);
+    window.addEventListener(POINTED, points);
+    return () => { window.removeEventListener(SHOW, shows); window.removeEventListener(POINTED, points); };
+  }, []);
+  return [follow, setFollow];
+}
+
+function useIntro(state: State | null, project: Project | undefined, go: Go, setLayout: (next: Layout) => void) {
+  const [left, setLeft] = useState(false);
+  const [lit, setLit] = useState<View | null>(null);
+  const again = useCallback(() => setLeft(false), []);
+  useEffect(() => { window.addEventListener(INTRO_AGAIN, again); return () => window.removeEventListener(INTRO_AGAIN, again); }, [again]);
+  const open = !!state && !left && (!project || !state.setup_later);
+  const leave = (how: Leave) => { setLeft(true); if (how.chat) setLayout('split'); go({ view: how.view, task: how.task ?? null }); };
+  const fromRail = <T,>(act: (value: T) => void) => (value: T) => { setLeft(true); setLit(null); act(value); };
+  const stage = (shell: ReactNode, intro: ReactNode) => (open ? intro : shell);
+  return { lit: open ? lit : null, setLit, leave, fromRail, again, stage };
+}
+
+function useProject(state: State | null, route: Route, go: Go): { project: Project | undefined; tasks: Task[] } {
+  const projectId = route.project ?? localStorage.getItem('duckdock.project');
+  const project = state ? state.projects.find((p) => p.id === projectId) ?? state.projects[0] : undefined;
+  const currentId = project?.id;
+  useEffect(() => { if (currentId && route.project !== currentId) go({ project: currentId }, true); }, [currentId, route.project, go]);
+  return { project, tasks: state && project ? state.tasks.filter((t) => t.project_id === project.id) : [] };
+}
+
+const whereOf = (route: Route) => (route.project ? { project_id: route.project, view: route.view, task: route.task ?? null } : null);
+const runningBy = (tasks: Task[]): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  for (const one of tasks) if (one.status === 'running' && one.author) counts[one.author] = (counts[one.author] ?? 0) + 1;
+  return counts;
+};
+
+function usePerson(session: Session | null, where: { project_id: string; view: string; task: string | null } | null) {
+  useOwnPresence(!!session?.person);
+  useOwnWhereabouts(!!session?.person, where);
+  const waitingPeople = useWaitingPeople(session?.manage === true && session.signed_in);
+  return { me: session?.person?.id ?? null, signedIn: session?.signed_in === true, waitingPeople };
+}
+
+const NO_ACTIONS: TaskAction[] = [];
+const actionsOf = (state: State): TaskAction[] => state.task_actions ?? NO_ACTIONS;
+
+export function App() {
+  const [route, go] = useRoute();
+  const { view, modal, task: openTask } = route;
+  const { toast, notify, dismiss } = useToast();
+  const [session, reloadSession] = useSession();
+  const { me, signedIn, waitingPeople } = usePerson(session, whereOf(route));
+  const { state, load, online } = useServerState(signedIn, notify, reloadSession);
+  const now = useNow(CLOCK_TICK_MS, signedIn);
+  const language = languageOf(state);
+  useServerTheme(state);
+  const loaded = state !== null;
+  useEffect(() => { if (loaded) localStorage.setItem(LANGUAGE_KEY, language); }, [loaded, language]);
+  const t = dictionaries[language];
+  const { project, tasks } = useProject(state, route, go);
+  const setModal = (next: Modal) => go({ modal: next });
+  const { layout, setLayout, withPanel } = usePanelLayout(openTask);
+  const setView = (next: View) => { withPanel(); go({ view: next, task: null }); };
+  const openSettings = (section: Section) => { withPanel(); go({ view: sectionView(section), section, task: null }); };
+  const [tabs, closeTab] = useTabs(project?.id, view);
+  const openNotice = (notice: Notice) => (notice.task_id ? showTask(notice.project_id, notice.task_id) : go({ ...(notice.project_id ? { project: notice.project_id } : {}), view: notice.kind === 'budget' ? 'week' : 'mine', task: null }));
+  const notices = useNotices(me, openNotice, (n) => `${t.notices.kinds[n.kind] ?? n.kind}: ${n.title}`);
+  useTabSignal(unreadOf(notices).length);
+  usePlugins(state?.plugins ?? NO_PLUGINS, notify);
+  const intro = useIntro(state, project, go, setLayout);
+  const [follow, setFollow] = useAgentShows(me, language, (shown) => { withPanel(); go({ ...(shown.project_id ? { project: shown.project_id } : {}), view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) }); }, notify);
+
+  if (session && !session.signed_in) return <Entrance session={session} onIn={() => { reloadSession(); void load(); }} />;
+  if (!state || !session) return <I18nProvider language={language}><BootScreen /></I18nProvider>;
+
+  const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); go({ project: id, task: null, modal: null }); };
+  const side = project ? layout : null;
+  const chatOnly = side === 'chat';
+  const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
+  const introView = <FirstRun state={state} project={project} onLight={intro.setLit} onCreated={selectProject} onLeave={intro.leave} notify={notify} />;
+  const fromRail = intro.fromRail;
+
+  return (
+    <I18nProvider language={language}>
+      <PluginActionsProvider value={actionsOf(state)}>
+      <MeContext.Provider value={me}>
+      <ConfirmHost />
+      <div className="app">
+        {!online && <div className="offline" role="alert">{t.app.offline(<code>duckdock server start</code>)}</div>}
+
+        <div className="frame">
+        <Rail
+          state={state} project={project} view={view} lit={intro.lit} counts={{ live: tasks.filter((x) => x.status === 'running').length, mine: waitingOnMe(tasks, me) }} layout={side} onLayout={setLayout}
+          notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={fromRail(openSettings)}
+          onView={fromRail((id: View) => (id === 'customize' ? openSettings('services') : setView(id)))}
+        />
+        {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
+        {project && side && side !== 'panel' && <ChatColumn project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} now={now} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
+        {!chatOnly && (
+          <Panel state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} now={now} notify={notify}>
+            <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
+              <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} now={now} notify={notify} onSession={() => { reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
+            </ScreenGuard>
+          </Panel>
+        )}
+        </div>, introView)}
+        </div>
+
+        {modal === 'project' && <ProjectDialog connections={state.service_connections} hosts={hostsView(state.service_connections, notify)} onClose={() => setModal(null)} onCreated={selectProject} />}
+        <AgentPointer />
+        <HeldAction />
+        <PluginSlot name="overlay" />
+        {toast && <button className="toast" onClick={() => { toast.act?.(); dismiss(); }}>{toast.text}</button>}
+      </div>
+      </MeContext.Provider>
+      </PluginActionsProvider>
+    </I18nProvider>
+  );
+}
+
+interface PanelProps {
+  state: State; project: Project | undefined; layout: Layout | null; onLayout: (next: Layout) => void;
+  tabs: View[]; view: View; onPick: (view: View) => void; onClose: (view: View) => void; follow: boolean; onFollow: (on: boolean) => void;
+  now: number; notify: Notify; children: ReactNode;
+}
+function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, follow, onFollow, now, notify, children }: PanelProps) {
+  const t = useT();
+  const labels = viewLabels(t);
+  const label = (v: View) => (isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : labels[v]);
+  const iconOf = (v: View): IconName | undefined => { const icon = isPluginView(v) ? tabOf(state.plugins ?? [], v)?.tab.icon : v; return isIconName(icon) ? icon : undefined; };
+  return (
+    <div className="shell-main">
+      {project && layout && (
+        <PanelBar follow={follow} onFollow={onFollow} layout={layout} onLayout={onLayout} tabs={tabs} view={view} label={label} iconOf={iconOf} onPick={onPick} onClose={onClose}>
+          <PluginSlot name="header-right" />
+          {layout === 'panel' && <EnvironmentMarks state={state} project={project} now={now} notify={notify} />}
+          <Presence running={runningBy(state.tasks)} viewName={(v) => { const known = PANEL_VIEWS.find((one) => one === v); return known ? labels[known] : isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : v; }} />
+        </PanelBar>
+      )}
+      <div className="panel-body work-area" onPointerDownCapture={personTouched} onKeyDownCapture={personTouched} onWheelCapture={personTouched}><PluginSlot name={`${view}:top`} />{children}<PluginSlot name={`${view}:bottom`} /></div>
+    </div>
+  );
+}
+
+type RailCounts = Partial<Record<PanelView, number>>;
+
+function RailButton({ item, plugins, view, lit, counts, labels, onView }: { item: NavItem; plugins: PluginShown[]; view: View; lit: View | null; counts: RailCounts; labels: Record<PanelView, string>; onView: (view: View) => void }) {
+  const t = useT();
+  const built = RAIL_VIEWS.find((one) => one === item.view) ?? partView(item.view);
+  if (built) {
+    return (
+      <button className={`${view === built ? 'active' : ''}${lit === built ? ' lit' : ''}`} aria-current={view === built ? 'page' : undefined} aria-label={labels[built]} onClick={() => onView(built)}>
+        <NavIcon name={built} />{!!counts[built] && <span className="bell-count">{counts[built]}</span>}
+      </button>
+    );
+  }
+  const shown = pluginView(item.view);
+  const title = viewTitle(plugins, shown, t.lang);
+  const tab = tabOf(plugins, shown)?.tab;
+  const icon = tab?.icon;
+  const tag = tab ? tabTag(tab, t.lang) : '';
+  const label = tag ? `${title} · ${tag}` : title;
+  return (
+    <button className={view === shown ? 'active' : ''} aria-current={view === shown ? 'page' : undefined} aria-label={label} title={label} onClick={() => onView(shown)}>
+      {isIconName(icon) ? <NavIcon name={icon} /> : <span className="rail-letter" aria-hidden="true">{title.slice(0, 1).toUpperCase()}</span>}
+      {tag && <span className="rail-tag" aria-hidden="true">{tag}</span>}
+    </button>
+  );
+}
+
+interface RailProps {
+  state: State; project: Project | undefined; view: View; lit: View | null; counts: RailCounts;
+   layout: Layout | null; onLayout: (next: Layout) => void;
+  notices: Notice[]; waitingPeople: number;
+  onView: (view: View) => void; onSettings: (section: Section) => void; onNotice: (notice: Notice) => void; onProject: (id: string) => void; onAddProject: () => void;
+}
+function Rail({ state, project, view, lit, counts, layout, onLayout, notices, waitingPeople, onView, onSettings, onNotice, onProject, onAddProject }: RailProps) {
+  const t = useT();
+  const labels = viewLabels(t);
+  const brokenConnection = state.connections.some((c) => c.checked && !c.ok);
+  return (
+    <nav className="rail" aria-label={t.app.navAria}>
+      {project && <ProjectSwitch state={state} project={project} onSelect={onProject} onAdd={onAddProject} />}
+      {railItems(RAIL_VIEWS, state.plugins ?? []).map((item) => <RailButton key={item.view} item={item} plugins={state.plugins ?? []} view={view} lit={lit} counts={counts} labels={labels} onView={onView} />)}
+      <PluginSlot name="rail" />
+      <span className="spacer" />
+      {layout && (
+        <button className={layout !== 'panel' ? 'active' : ''} aria-pressed={layout !== 'panel'} aria-label={t.chat.tab} onClick={() => onLayout(layout === 'split' ? 'panel' : 'split')}><NavIcon name="chat" /></button>
+      )}
+      <ThemeButton />
+      <NoticeBell notices={notices} state={state} onOpen={onNotice} />
+      <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : 'project')}>
+        <NavIcon name="settings" />{brokenConnection && <span className="rail-flag"><StatusDot variant="error" label={t.connections.failed} /></span>}
+        {!brokenConnection && waitingPeople > 0 && <span className="bell-count">{waitingPeople}</span>}
+      </button>
+    </nav>
+  );
+}
+
+const OF_PROJECT: View[] = ['memory', 'review', 'week'];
+function ProjectScreen({ project, tasks, route, go, notify }: { project: Project; tasks: Task[]; route: Route; go: Go; notify: Notify }) {
+  const { view } = route;
+  if (view === 'week') return <WeekPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
+  if (view === 'memory') return <MemoryPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
+  return <ReviewPage key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
+}
+
+interface ScreenProps {
+  state: State; project: Project | undefined; tasks: Task[]; route: Route; go: Go; session: Session; now: number; notify: Notify;
+   onSession: () => void; onView: (view: View) => void; onAsk: () => void; onAddProject: () => void; intro: ReactNode; onIntro: () => void;
+}
+function pluginScreen(plugins: PluginShown[], view: View, page: PageProps, gone: string): ReactNode {
+  const part = partView(view);
+  const owner = overriding(plugins, view) ?? (part ? partOf(plugins, part) : isPluginView(view) ? tabOf(plugins, view)?.plugin : undefined);
+  if (owner) return <PluginPage key={`${owner}:${page.project?.id ?? ''}`} plugin={owner} page={page} />;
+  return part || isPluginView(view) ? <div className="plugin-page-note"><Text color="secondary">{gone}</Text></div> : null;
+}
+
+function Screen({ state, project, tasks, route, go, session, now, notify, onSession, onView, onAsk, onAddProject, intro, onIntro }: ScreenProps) {
+  const { view } = route;
+  const t = useT();
+  const language = languageOf(state);
+  const selectLanguage = (v: string | null) => {
+    if (v && v !== language) api('/settings', 'PATCH', { language: v }).catch((e) => notify(e.message));
+  };
+  const plugged = pluginScreen(state.plugins ?? [], view, { state, project, tasks, file: route.file, onFile: (file) => go({ file }, true), copy: route.copy, onCopy: (copy) => go({ copy, file: null }, true), notify }, t.plugins.viewGone);
+  if (plugged) return plugged;
+  const own = project && <ProjectScreen project={project} tasks={tasks} route={route} go={go} notify={notify} />;
+  if (own && OF_PROJECT.includes(view)) return own;
+  if (view === 'customize') return <CustomizePage state={state} project={project} section={route.section} onSection={(section) => go({ section })} notify={notify} />;
+  if (view === 'settings') {
+    return (
+      <SettingsPage
+        state={state} project={project} section={route.section} language={language}
+        session={session} onSession={onSession}
+        onSection={(section) => go({ section })} onProject={(id) => { localStorage.setItem('duckdock.project', id); go({ project: id, section: 'project', task: null }); }} onLanguage={selectLanguage} onClose={() => onView('mine')} notify={notify}
+      />
+    );
+  }
+  if (view === 'live' && project) return <LiveFeed running={tasks.filter((t) => t.status === 'running')} tasks={tasks} onMine={() => go({ view: 'mine' })} onBoard={() => go({ view: 'board' })} slots={project.slots} state={state} onOpen={(id) => go({ view: 'board', task: id })} notify={notify} />;
+  const askLead = project ? (text: string) => { onAsk(); api(`/projects/${project.id}/chat`, 'POST', { text }).catch((e: Error) => notify(e.message)); } : undefined;
+  if (view === 'agents') return <Agents state={state} tasks={tasks} projectId={project?.id} onAsk={askLead} picked={route.item} onPick={(id) => go({ item: id })} onOpenTask={(id) => go({ view: 'board', task: id })} onOpenFlow={(flow, from) => go({ view: 'pipelines', item: flow, back: from, task: null })} notify={notify} />;
+  if (view === 'pipelines' && !route.item) return <FlowList onAsk={askLead} state={state} project={project} onOpen={(id) => go({ item: id })} />;
+  if (view === 'pipelines') return <PipelineEditor key={route.item ?? ''} state={state} project={project} flow={route.item} run={route.run} onRun={(run) => go({ run })} back={route.back} onClose={() => (route.back ? window.history.back() : go({ item: null, run: null }))} notify={notify} />;
+  const setup = <GettingStarted stamp={setupStamp(state)} onAddProject={onAddProject} onSettings={(section) => go({ view: sectionView(section), section })} onKnowledge={() => go({ view: 'memory' })} onIntro={onIntro} notify={notify} />;
+  if (project) return <Work before={setup} board={view === 'board'} project={project} tasks={tasks} state={state} now={now} openTask={route.task} me={session.person?.id ?? null} onOpen={(id) => go({ task: id })} notify={notify} />;
+  return (
+    <div className="setup-page">{intro}</div>
+  );
+}
+
+const setupStamp = (state: State) => `${state.projects.length}:${state.connections.map((c) => `${c.id}${c.ok}`).join()}`;
+
+interface WorkProps {
+   before: ReactNode; board: boolean; project: Project; tasks: Task[]; state: State; now: number; openTask: string | null; me: string | null;
+  onOpen: (id: string | null) => void; notify: Notify;
+}
+function Work({ before, board, project, tasks, state, now, openTask, me, onOpen, notify }: WorkProps) {
+  const task = state.tasks.find((t) => t.id === openTask);
+  const [drawerCameWith, setDrawerCameWith] = useState<string | null>(null);
+  if (!task && drawerCameWith !== null) setDrawerCameWith(null);
+  if (task && drawerCameWith === null) setDrawerCameWith(task.id);
+  return (
+    <div className="work">
+      {board
+        ? <Board project={project} tasks={tasks} state={state} now={now} openTask={openTask} onOpen={onOpen} notify={notify} />
+        : <Mine before={before} projectId={project.id} tasks={tasks.filter((x) => !x.archived)} state={state} now={now} openTask={openTask} me={me} onOpen={onOpen} notify={notify} />}
+      {task && <TaskPanel key={task.id} task={task} project={project} state={state} arriving={drawerCameWith === task.id} onArrived={() => setDrawerCameWith(DRAWER_SHOWN)} onOpen={onOpen} onClose={() => onOpen(null)} notify={notify} />}
+    </div>
+  );
+}

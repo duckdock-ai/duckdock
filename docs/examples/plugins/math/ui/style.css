@@ -1,0 +1,9 @@
+.math-page { max-width: 720px; margin: 0 auto; padding: var(--spacing-6); display: flex; flex-direction: column; gap: var(--spacing-4); }
+.math-page h1 { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
+.math-row { display: flex; gap: var(--spacing-2); align-items: flex-end; }
+.math-row > :first-child { flex: 1; }
+.math-list { display: flex; flex-direction: column; margin: 0; padding: var(--spacing-1) var(--spacing-4); list-style: none; border-radius: 20px; background: color-mix(in srgb, var(--color-text-primary) 4%, transparent); }
+.math-list li { display: flex; justify-content: space-between; gap: var(--spacing-4); padding: var(--spacing-3) 0; font-family: var(--font-family-code, ui-monospace, monospace); font-size: 13px; }
+.math-list li + li { border-top: var(--border-width) solid var(--color-border); }
+.math-list b { font-weight: 600; }
+.math-status { font-size: 12px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }

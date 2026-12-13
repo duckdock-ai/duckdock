@@ -1,0 +1,14 @@
+export const TASK_PROJECT = 'task.project';
+export const TASK_VALUES = ['task.id', 'task.title', 'task.description', 'task.branch', TASK_PROJECT, 'report', 'previous'] as const;
+export const STEP_VALUE = 'step';
+export const INPUT_VALUE = 'task.inputs';
+export const PROP_VALUE = 'task.props';
+export const inputPlace = (id: string): string => placeOf(`${INPUT_VALUE}.${id}`);
+export const propPlace = (id: string): string => placeOf(`${PROP_VALUE}.${id}`);
+export const placeOf = (id: string): string => `{{${id}}}`;
+export const stepPlace = (name: string, path?: string): string => placeOf([STEP_VALUE, name, ...(path ? [path] : [])].join('.'));
+export interface AnswerField { path: string; sample: string }
+export interface StepAnswer { name: string; fields: AnswerField[] }
+export const EVENT_VALUE = 'event';
+export const eventPlace = (path: string): string => placeOf(`${EVENT_VALUE}.${path}`);
+

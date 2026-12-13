@@ -1,0 +1,34 @@
+.filter-chip { display: inline-flex; align-items: stretch; max-width: 360px; height: 28px; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-overlay-hover); color: var(--color-text-primary); font-size: 13px; overflow: hidden; }
+.filter-chip:hover { border-color: var(--color-border-emphasized); }
+.filter-chip.excluding { border-style: dashed; }
+.filter-chip-part { display: inline-flex; align-items: center; min-width: 0; padding: 0 7px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; }
+.filter-chip-part + .filter-chip-part { border-inline-start: var(--border-width) solid var(--color-border); }
+button.filter-chip-part { cursor: pointer; }
+button.filter-chip-part:hover { background: var(--color-overlay-pressed); }
+button.filter-chip-part:focus-visible, .filter-chip-input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.filter-chip-name { flex: none; color: var(--color-text-secondary); padding-inline-start: 10px; }
+.filter-chip-op { flex: none; color: var(--color-text-secondary); }
+.filter-chip.excluding .filter-chip-op { color: var(--color-text-error); }
+.filter-chip-value { display: block; line-height: 26px; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.filter-chip-input { width: auto; min-width: 6ch; max-width: 180px; outline: 0; }
+.filter-chip-input::placeholder { color: var(--color-text-secondary); }
+.filter-chip-close { flex: none; padding: 0 6px; color: var(--color-text-secondary); }
+.filter-chip-close svg { width: 14px; height: 14px; }
+.filter-check { color: var(--color-accent); }
+.filter-date { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-2); padding: var(--spacing-2) var(--spacing-3); border-bottom: var(--border-width) solid var(--color-border); }
+.filter-date .prop-input { width: auto; }
+.filter-hidden { display: inline-flex; align-items: center; gap: var(--spacing-1); }
+.filter-all-hidden { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-3); padding: var(--spacing-8) var(--spacing-5); }
+
+.filter-editor { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3) 0 var(--spacing-4); }
+.filter-line { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: var(--spacing-2); }
+.filter-joint { padding-top: 6px; }
+.filter-row { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(110px, .8fr) minmax(160px, 1.6fr) auto; align-items: center; gap: var(--spacing-2); min-width: 0; }
+.filter-row-remove { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-element); background: none; color: var(--color-text-secondary); cursor: pointer; }
+.filter-row-remove:hover { background: var(--color-overlay-hover); color: var(--color-text-primary); }
+.filter-row-remove svg { width: 14px; height: 14px; }
+.filter-pair { display: flex; gap: var(--spacing-2); min-width: 0; }
+.filter-pair > * { flex: 1 1 0; min-width: 0; }
+.filter-group { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-muted); }
+.filter-editor-adds { display: flex; align-items: center; gap: var(--spacing-1); }
+.filter-editor-adds > .spacer { flex: 1; }

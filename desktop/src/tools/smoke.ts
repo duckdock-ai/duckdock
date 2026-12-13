@@ -1,0 +1,132 @@
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DESKTOP, run } from './steps.js';
+
+const STAGE = join(DESKTOP, 'out');
+const RELEASE = join(DESKTOP, 'release');
+const PRODUCT = 'DuckDock';
+const SERVER_EXECUTABLE = process.platform === 'win32' ? 'duckdock-server.exe' : 'duckdock-server';
+const PACKAGES: Record<string, RegExp[]> = {
+  darwin: [/\.dmg$/, /\.zip$/],
+  win32: [/-Setup\.exe$/],
+  linux: [/\.AppImage$/],
+};
+const FEED_FILES: Record<string, string> = { darwin: 'latest-mac.yml', win32: 'latest.yml', linux: 'latest-linux.yml' };
+const HEALTH_PATH = '/healthz';
+const PAGE_MARK = '<div id="root">';
+const READY_WAIT_MS = 60_000;
+const READY_POLL_MS = 500;
+const LOOPBACK = '127.0.0.1';
+const EXECUTABLE_MODE = 0o755;
+const feedFiles = process.argv.includes('--feed-files');
+const installed = process.argv.includes('--installed');
+
+interface Resources { server: string; web: string }
+
+function refuse(message: string): never {
+  console.error(`desktop smoke: ${message}`);
+  process.exit(1);
+}
+
+function freePort(): number {
+  const probe = Bun.serve({ hostname: LOOPBACK, port: 0, fetch: () => new Response() });
+  const { port } = probe;
+  void probe.stop(true);
+  if (port === undefined) refuse('the system gave no loopback port');
+  return port;
+}
+
+function packageMatching(pattern: RegExp): string {
+  const file = (existsSync(RELEASE) ? readdirSync(RELEASE) : []).find((name) => pattern.test(name));
+  if (!file) refuse(`no package matching ${pattern} in ${RELEASE}`);
+  return join(RELEASE, file);
+}
+
+function checkPackages() {
+  const made = existsSync(RELEASE) ? readdirSync(RELEASE) : [];
+  for (const pattern of PACKAGES[process.platform] ?? []) if (!made.some((file) => pattern.test(file))) refuse(`no package matching ${pattern} in ${RELEASE}: ${made.join(', ')}`);
+  const feed = FEED_FILES[process.platform];
+  if (feedFiles && feed && !made.includes(feed)) refuse(`no update description ${feed} in ${RELEASE}`);
+  console.log(`desktop smoke: packages ${made.join(', ')}`);
+}
+
+const resourcesIn = (folder: string): Resources => ({ server: join(folder, 'server'), web: join(folder, 'web') });
+
+async function installMac(place: string): Promise<Resources> {
+  const mount = join(place, 'volume');
+  const applications = join(place, 'Applications');
+  mkdirSync(mount);
+  mkdirSync(applications);
+  await run('hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', mount, packageMatching(/\.dmg$/)], place);
+  try { await run('ditto', [join(mount, `${PRODUCT}.app`), join(applications, `${PRODUCT}.app`)], place); }
+  finally { await run('hdiutil', ['detach', mount], place); }
+  return resourcesIn(join(applications, `${PRODUCT}.app`, 'Contents', 'Resources'));
+}
+
+async function installWindows(): Promise<Resources> {
+  await run(packageMatching(/-Setup\.exe$/), ['/S'], RELEASE);
+  const programs = join(process.env.LOCALAPPDATA ?? '', 'Programs');
+  const folders = existsSync(programs) ? readdirSync(programs) : [];
+  const folder = folders.find((name) => existsSync(join(programs, name, 'resources', 'server', SERVER_EXECUTABLE)));
+  if (!folder) refuse(`the installer left no ${SERVER_EXECUTABLE} under ${programs}: ${folders.join(', ')}`);
+  return resourcesIn(join(programs, folder, 'resources'));
+}
+
+async function installLinux(place: string): Promise<Resources> {
+  const image = join(place, `${PRODUCT}.AppImage`);
+  copyFileSync(packageMatching(/\.AppImage$/), image);
+  chmodSync(image, EXECUTABLE_MODE);
+  await run(image, ['--appimage-extract'], place);
+  return resourcesIn(join(place, 'squashfs-root', 'resources'));
+}
+
+function install(place: string): Promise<Resources> {
+  if (process.platform === 'darwin') return installMac(place);
+  if (process.platform === 'win32') return installWindows();
+  if (process.platform === 'linux') return installLinux(place);
+  refuse(`no install check for ${process.platform}`);
+}
+
+async function text(url: string): Promise<string | undefined> {
+  try {
+    const answer = await fetch(url);
+    return answer.ok ? await answer.text() : undefined;
+  } catch { return undefined; }
+}
+
+async function checkServer(resources: Resources, label: string) {
+  const executable = join(resources.server, SERVER_EXECUTABLE);
+  if (!existsSync(executable)) refuse(`no server executable at ${executable}`);
+  const home = mkdtempSync(join(tmpdir(), 'duckdock-smoke-home-'));
+  const port = freePort();
+  const server = Bun.spawn([executable], {
+    cwd: resources.server,
+    stdin: 'pipe',
+    stdout: 'inherit',
+    stderr: 'inherit',
+    env: { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port), DUCKDOCK_WEB_DIST: resources.web, DUCKDOCK_SERVER_FILES: resources.server },
+  });
+  const base = `http://${LOOPBACK}:${port}`;
+  const deadline = Date.now() + READY_WAIT_MS;
+  let healthy = false;
+  while (!healthy && server.exitCode === null && Date.now() < deadline) {
+    healthy = (await text(`${base}${HEALTH_PATH}`)) !== undefined;
+    if (!healthy) await Bun.sleep(READY_POLL_MS);
+  }
+  const page = healthy ? await text(`${base}/`) : undefined;
+  server.kill();
+  await server.exited;
+  rmSync(home, { recursive: true, force: true });
+  if (!healthy) refuse(`the ${label} server did not answer ${HEALTH_PATH} within ${READY_WAIT_MS} ms`);
+  if (!page?.includes(PAGE_MARK)) refuse(`the ${label} server answered ${HEALTH_PATH} but did not serve the interface page`);
+  console.log(`desktop smoke: the ${label} server answers ${HEALTH_PATH} and serves the interface`);
+}
+
+checkPackages();
+await checkServer(resourcesIn(STAGE), 'packaged');
+if (installed) {
+  const place = mkdtempSync(join(tmpdir(), 'duckdock-smoke-install-'));
+  try { await checkServer(await install(place), 'installed'); }
+  finally { rmSync(place, { recursive: true, force: true }); }
+}

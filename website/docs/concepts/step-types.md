@@ -1,0 +1,392 @@
+---
+title: Step types
+description: Every step type a DuckDock pipeline can contain. Who performs it, what it does, its settings and its outcomes.
+---
+
+# Step types
+
+A step type says who performs the step and with which outcomes it can end. The built-in types are listed
+here; a [plugin](../guides/write-a-plugin.md) can add more through the same registry.
+
+## At a glance
+
+| Type | Performer | What it does | Outcomes |
+|---|---|---|---|
+| [`work`](#work) | agent | Changes code in the task's working copy. | `pass` |
+| [`review`](#review) | agent, read only | Reads the change and gives a verdict. | `pass`, `changes` |
+| [`knowledge`](#knowledge) | agent, read only | Compares the project knowledge with what was done. | `pass` |
+| [`group`](#group) | agents, read only | Runs several read-only steps at the same time. | `pass`, `changes` |
+| [`check`](#check) | DuckDock | Runs the project's check command. | `pass`, `fail` |
+| [`command`](#command) | DuckDock | Runs the command from the step settings. | `pass`, `fail` |
+| [`model`](#model) | DuckDock | Checks behaviour models by walking every state. | `pass`, `fail` |
+| [`merge`](#merge) | DuckDock | Merges the task into the base branch. | `pass`, `conflict`, `fail` |
+| [`push`](#push) | DuckDock | Pushes the base branch to a remote. | `pass` |
+| [`pull`](#pull) | DuckDock | Pushes the task branch and opens a pull request. | `pass` |
+| [`checks`](#checks) | DuckDock | Waits for the checks of the pull request. | `pass`, `fail` |
+| [`environment`](#environment) | DuckDock | Refreshes the project's environments. | `pass`, `fail` |
+| [`service`](#service) | DuckDock | Does a ready action in a connected service. | `pass`, `fail` |
+| [`request`](#request) | DuckDock | Sends a signed request to a connected service. | `pass` |
+| [`own`](#own) | DuckDock | Runs one DuckDock command, as a button or a form would. | `pass` |
+| [`wait`](#wait) | DuckDock | Holds the task for some minutes or until a time. | `pass` |
+| [`condition`](#condition) | DuckDock | Compares values and goes on by yes or no. | `pass`, `no` |
+| [`switch`](#switch) | DuckDock | Takes the first branch whose checks fit. | one per branch, `else` |
+| [`call`](#call) | DuckDock | Runs another pipeline as a child task and waits for it. | `pass`, `fail` |
+| [`each`](#each) | DuckDock | Runs another pipeline once per item of a list. | `pass`, `fail` |
+| [`branches`](#branches) | DuckDock | Runs several pipelines at once and waits for all or the first. | `pass`, `fail` |
+| [`human`](#human) | person | Waits for your decision. | `pass`, `changes` |
+
+### Where an outcome leads
+
+In a pipeline drawn as a simple chain, each outcome has a default direction. On the canvas you can draw the
+line anywhere.
+
+| Outcome | Default direction | Counts as |
+|---|---|---|
+| `pass` | The next step. | |
+| `changes` from `review` or `group` | The author: the last step before it where an agent changed files. | A rework round. |
+| `changes` from `human` | The first step of the pipeline. | |
+| `fail` | The author. | A rework round and a failure. |
+| `conflict` | The author. | A rework round. |
+
+### Words used below
+
+- **Proves** means the step counts as proof of the work. A pipeline cannot be published when a step that
+  **needs proof** (`review`, `human`, `merge`) can be reached from code changes without a proving step in
+  between.
+- **Timed** means the step's policy can set a time limit per try.
+- **Together** means the step can stand inside a `group`.
+
+## Steps an agent performs
+
+### `work` {#work}
+
+The agent changes code in the task's working copy. It is the only built-in type where an agent writes files,
+which makes its agent the *author* that rework returns to.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `output` | none | Data the agent must hand over at the end of the step, as named fields; later steps take it through *Insert value*. |
+| `doubt` | `off` | The doubter check: the agent cannot hand in until a separate agent with an empty context has challenged the change and every remark is settled. See [Doubt before handing over](./review-and-acceptance.md#doubt-before-handing-over). |
+| `marks` | `off` | Report marks: the report must answer what is not done, what changed on the way and what is not checked, with "nothing" when there is none. |
+
+- **Outcomes:** `pass`.
+- **Timed.**
+- When the work ends, DuckDock looks at the lines the task added relative to the base branch. On a comment in
+  the code it returns the work to the same worker with the list of places, up to two times, then stops the task
+  for a person.
+
+### `review` {#review}
+
+The agent only reads and gives a verdict: done, or remarks. The write tool is rejected by a rule, and writing
+from the shell is closed by isolation.
+
+- **Outcomes:** `pass`; `changes` returns the work to the author as a rework round.
+- **Timed. Needs proof. Together.**
+
+### `knowledge` {#knowledge}
+
+The agent reads the task's changes and proposes changes to the project knowledge: fix what went out of date,
+record a new decision. It does not touch files. The proposals become knowledge when the task is accepted. See
+[Knowledge](./knowledge.md#knowledge-travels-with-the-task).
+
+- **Outcomes:** `pass`.
+- **Timed. Together.**
+
+### `group` {#group}
+
+Two to six steps that run at the same time in the one working copy of the task. Only steps marked *together*
+go inside. The group waits for all of them and gives one outcome. See
+[Steps together](./pipelines.md#steps-together).
+
+- **Outcomes:** `pass`; `changes` when at least one member returned the work.
+- The retry policy does not apply to a group or to its members.
+
+## Steps DuckDock performs
+
+### `check` {#check}
+
+DuckDock runs the check command from the project settings in the task's working copy.
+
+- **Outcomes:** `pass`; `fail` returns the task to the author with the output of the command.
+- **Timed. Proves. Together.** Without a time limit in the policy, the command has ten minutes.
+- After the check has failed more than twice on a task, the task stops and waits for a person instead of
+  going back again.
+- In a project without a check command the step is skipped, and the pipeline's drawing leaves it out.
+
+A pipeline saved as a list of agent steps gets this step after every step where an agent changes files.
+
+### `command` {#command}
+
+DuckDock runs your command in the task's working copy. Exit code 0 goes on; anything else returns the task to
+its author with the output.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `command` | yes | The command to run, for example `bun test`. |
+
+- **Outcomes:** `pass`, `fail`.
+- **Timed. Proves. Together.**
+
+### `model` {#model}
+
+DuckDock checks the behaviour models in a folder of the repository (TLA+ specifications described by
+`*.model.json` files) by walking every state.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `folder` | yes | A path in the repository; every `.model.json` file in it is checked. |
+
+- **Outcomes:** `pass` when the rules hold; `fail` returns the task to its author with the shortest path to the
+  break, when a rule is broken or when code under a model changed without the model being confirmed.
+- **Timed. Proves. Together.**
+- The checker needs Java 11 or newer. Without the tool the step does not fail: it waits for a person with an
+  explanation of what is missing. The step's panel offers to install the checker into DuckDock's own
+  folder, verified against a checksum.
+
+### `merge` {#merge}
+
+DuckDock merges the task's branch into the chosen branch, without switching your own working copy. By default
+it first brings the target into the task's branch and repeats the project check. A project's tasks merge one
+at a time, in order.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `into` | the base branch | The branch the work goes into. |
+| `merge_method` | `merge` | `merge` (a merge commit), `squash` (one commit with all the work), `rebase` (the task's commits one by one on top) or `fast-forward` (only when the target has not moved on). |
+| `merge_title`, `merge_body` | `Merge <branch>: <task>` | The commit title and text; [values](./expressions.md) can be inserted, such as `{{report}}`. |
+| `merge_sync` | `on` | Bring the target in and run the project check first, so what is merged was checked. |
+| `merge_cleanup` | `off` | Remove the task's working copy and branch afterwards, only when nothing unsaved is left in it. |
+
+- **Outcomes:** `pass`; `conflict` returns the task to its author; `fail` returns it when the check no longer
+  passes after the target was brought in.
+- **Needs proof.**
+- If your own checkout stands on the target and has changes that overlap, git refuses and the step waits for
+  you with the reason; your changes are not touched.
+- The result (target, method, commits, files) shows under the task's branch and is what `task.undo` reverses.
+
+### `push` {#push}
+
+DuckDock runs `git push` of the base branch.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `remote` | no | Name of the remote. Empty means `origin`. |
+
+- **Outcomes:** `pass`. If the push fails, the task waits for you.
+
+### `pull` {#pull}
+
+DuckDock pushes the task branch and opens a pull request through the `gh` program. If one is already open, the
+branch is only updated.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `remote` | no | Name of the remote. Empty means `origin`. |
+| `into` | no | The branch the request targets. Empty means the base branch. |
+| `pull_title` | no | The title; values can be inserted. Empty means the task's title. |
+| `pull_body` | no | The description. Empty means the task's description; `{{report}}` fits well. |
+| `pull_draft` | no | `on` opens the request as a draft. |
+
+- **Outcomes:** `pass`. If `gh` is not found, the push fails or the request cannot be opened, the task waits
+  for you.
+
+### `checks` {#checks}
+
+DuckDock reads the checks of the task's pull request.
+
+- **Outcomes:** `pass` when every check has passed or was skipped; `fail` returns the task to the worker with
+  the list of failed checks and their links.
+- **Timed. Proves.**
+- While any check is running the task is parked without a slot and read again half a minute later. Past the
+  step's time limit, an hour unless set, it waits for a person.
+
+Both hosting steps are shown at work in
+[A pipeline through a pull request and CI](../guides/pull-request-and-ci.md).
+
+### `environment` {#environment}
+
+DuckDock runs the refresh command of the project's environments and waits until they answer. It goes after
+the merge.
+
+- **Outcomes:** `pass`; `fail` returns the task to its author with the command's output.
+- In a project without environments the step is passed by.
+
+See [Environments](./environments.md).
+
+### `service` {#service}
+
+DuckDock does a ready action in a connected service. You pick the connection, then one of the actions that
+service has, and fill in the fields of that action; the key comes from the connection. A step names a
+shared connection, or "the task author's" connection of a service (`@author:github`): then the author's own
+connection is used, or the shared one when they have none.
+
+| Service | Actions |
+|---|---|
+| GitHub | Comment on an issue or pull request, create, read or close an issue, add a label, open or merge a pull request, run a workflow, run a workflow and wait for its result, create a release |
+| GitLab | Run a pipeline, run a pipeline and wait for its result, create an issue, comment on an issue or a merge request, open a merge request |
+| Linear | Comment on an issue, create an issue |
+| Jira | Comment on an issue, create or read an issue, move an issue to another status |
+| Notion | Comment on a page |
+| Slack | Message to a channel, reply in a thread, add a reaction, set the channel topic |
+| Discord | Message to a channel, start a thread from a message, add a reaction |
+| Telegram | Message to a chat |
+| Microsoft 365 | Excel: read, write or clear cells, add a sheet, add rows, read rows and columns. OneDrive: read, share, rename, move, copy or delete a file, make a folder, list a folder |
+
+Figma, Sentry, Vercel, Cloudflare and Stripe have a connection but no ready actions yet: reach them with the
+[`request`](#request) step. A plugin can add services and actions: see [Write a plugin](../guides/write-a-plugin.md#a-service).
+
+Every field takes [values](./expressions.md): `{{task.id}}`, `{{task.title}}`, `{{task.description}}`, `{{task.branch}}`, `{{report}}`
+(what the agent reported) and `{{previous}}` (the result of the step before).
+
+`{{step.Step name.field}}` takes one field of what a service answered at an earlier step of the same run:
+`{{step.Open the issue.number}}`, `{{step.Open the issue.user.login}}`, `{{step.Open the issue.labels.0.name}}`.
+Without a field, `{{step.Step name}}` is the result line of that step. A step or a field that is not there
+gives an empty text.
+
+None of this is typed by hand: **Insert value** under a field lists the task values and, for every earlier step,
+the fields of its latest answer with a sample of each. The fields of a step are known once it has run or has
+been tried.
+
+- **Outcomes:** `pass` when the service agrees, and its answer gets into the task report.
+- If the service refuses, or a required field is empty, the task waits for you with the reason.
+- Repositories, workflows, branches and channels are picked from the lists the service gives; any field can
+  also be typed in by hand.
+- **Run and wait** starts the workflow or pipeline and holds the task, without holding an agent, until the run
+  ends: `pass` when it succeeds, `fail` (back to the author, with a link to the run) when it does not. The
+  time limit of the step is how long it waits; an hour when none is set.
+- A service without ready actions is reached with the `request` step.
+- **Try the step** in the step's panel sends what the step would send, right now, and shows the request and
+  the answer. See [Trying a step](./pipeline-editor.md#trying-a-step).
+
+### `request` {#request}
+
+DuckDock sends a connected service a request signed with the stored key: create an issue, post to a channel,
+start a build.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `connection` | yes | A shared service connection, or `@author:<service>` for the task author's own. |
+| `method` | no | The HTTP method. Empty means `GET`. |
+| `path` | yes | A path on the service, starting with `/`. |
+| `body` | no | The request body, JSON. |
+
+`{{task.id}}`, `{{task.title}}`, `{{task.description}}`, `{{task.branch}}`, `{{report}}` (what the agent reported)
+and `{{previous}}` (the result of the step before) are filled in inside the path and the body.
+
+- **Outcomes:** `pass` on a 2xx answer, which also gets into the task report.
+- If the service refuses, the task waits for you. It is not returned to the author, because there is nothing
+  to fix in the code.
+
+### `wait` {#wait}
+
+The task waits a set time and goes on by itself. It holds no slot while it waits, and the wake-up time is
+stored in the database, so the waiting survives a restart.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `minutes` | one of the two | How long to wait, up to 10080 (seven days). |
+| `until` | one of the two | A date and time to wait until, like `2026-12-31T09:00`, or a value of the task, its form or an earlier step. |
+
+- **Outcomes:** `pass`.
+
+### `own` {#own}
+
+The step runs one DuckDock command: what a button or a form does, such as creating a task, changing a
+property or archiving. Pick the command, then fill in its fields; a field that names a DuckDock object (a
+project, a pipeline, an agent) is picked from a list, and *This task's project* is the default for a project.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `run` | yes | The command. Its fields follow. |
+
+- **Outcomes:** `pass`.
+- A command that removes something may stand only right after a person's step.
+
+## Steps that route by data {#steps-that-route-by-data}
+
+These steps are performed by DuckDock, change no files and hold no slot while they decide or wait.
+
+### `condition` {#condition}
+
+Compares values and sends the task along `pass` (yes) or `no`.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `checks` | yes | Rows of *value*, *comparison*, *against*. Both sides take [values](./expressions.md) of the task, its start form and earlier steps. |
+| `combine` | no | `all` (every check must hold, the default) or `any`. |
+
+The comparisons: equals, does not equal, contains, does not contain, is empty, is not empty, greater than,
+less than, matches the pattern.
+
+### `switch` {#switch}
+
+Checks its branches in order and sends the task along the first whose checks fit; when none fits, along
+`else` (*otherwise*).
+
+| Setting | Required | What it is |
+|---|---|---|
+| `cases` | yes | The branches. Each is a way out of the step with its own checks, written like those of a condition. |
+
+### `call` {#call}
+
+Creates a task on another pipeline, hands it the values of that pipeline's start form and waits until it
+reaches the end. Its result is the output of the step.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `flow` | yes | The pipeline to call. The fields of its start form follow. |
+
+- **Outcomes:** `pass` when the child task finishes; `fail` when it stops.
+
+### `each` {#each}
+
+Takes a list and creates a task on the chosen pipeline for every item, waits for all of them and collects
+their results. The tasks run side by side as far as the slots allow.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `flow` | yes | The pipeline to run per item. |
+| `list` | yes | A list from the start form (`{{task.inputs.platforms}}`), a step output that is a JSON list, or text separated by commas or one item per line. |
+| `item` | yes | The start form field of the called pipeline that gets the item. |
+
+- **Outcomes:** `pass` when every child finishes; `fail` when any stops.
+
+### `branches` {#branches}
+
+Starts the chosen pipelines as child tasks at the same time and waits for them.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `flows` | yes | The pipelines; each runs as its own child task. |
+| `join` | no | `all` (wait for every branch, the default) or `any` (the first to reach the end; the others are stopped). |
+
+- **Outcomes:** `pass`, `fail`.
+
+## Steps a person performs
+
+### `human` {#human}
+
+The task waits for you: accept it, or return it with a comment.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `form` | no | A decision form: fields the person fills in when accepting, which later steps read. |
+| `accept` | no | The name of the accepting button. Empty: *Accept*. |
+| `back` | no | The name of the returning button. Empty: *Return with a remark*. |
+
+- **Outcomes:** `pass`; `changes` sends the task back to the first step.
+- **Needs proof.**
+- A person step takes no slot.
+
+The default pipeline ends with this step and a merge after it.
+
+## Common to every step
+
+Any step can carry, besides the settings of its type:
+
+- a **name** shown on the canvas and in the task;
+- an **agent**, for the types an agent performs;
+- **skills** the agent gets on this step;
+- a **status**: the board column while the task is here;
+- a **policy** for failures and time, and **limits** that narrow what the step may reach. Both are described
+  in [Pipelines](./pipelines.md#when-a-step-fails).

@@ -1,0 +1,44 @@
+{
+  "appId": "ai.duckdock.desktop",
+  "productName": "DuckDock",
+  "directories": {
+    "output": "release",
+    "buildResources": "assets"
+  },
+  "files": ["dist/**", "package.json"],
+  "extraResources": [
+    { "from": "out/server", "to": "server" },
+    { "from": "out/server/node_modules", "to": "server/node_modules", "filter": ["**/*"] },
+    { "from": "out/web", "to": "web" },
+    { "from": "assets", "to": "assets", "filter": ["tray*.png"] }
+  ],
+  "protocols": [{ "name": "DuckDock", "schemes": ["duckdock"] }],
+  "electronLanguages": ["en", "ru"],
+  "mac": {
+    "target": ["dmg", "zip"],
+    "category": "public.app-category.developer-tools",
+    "icon": "assets/icon.png",
+    "identity": "-",
+    "hardenedRuntime": true,
+    "artifactName": "${productName}-macOS-${arch}.${ext}"
+  },
+  "dmg": {
+    "format": "UDBZ"
+  },
+  "win": {
+    "target": ["nsis"],
+    "icon": "assets/icon.png"
+  },
+  "nsis": {
+    "artifactName": "${productName}-Windows-Setup.${ext}",
+    "oneClick": true,
+    "perMachine": false
+  },
+  "linux": {
+    "target": ["AppImage"],
+    "category": "Development",
+    "icon": "assets/icon.png",
+    "artifactName": "${productName}-Linux.${ext}"
+  },
+  "publish": null
+}

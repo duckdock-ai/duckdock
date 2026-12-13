@@ -1,0 +1,64 @@
+import { z } from 'zod';
+import { embedderSettings } from '../settings/config.js';
+import { checkEmbedder, findEmbedders, indexStatus } from '../knowledge/embeddings.js';
+import { searchByMeaning } from '../knowledge/memory.js';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Hono } from 'hono';
+import { artifactsDir, listArtifacts } from '../flows/browser.js';
+import { chatImagesDir } from '../chat/chatTurn.js';
+import { getTask, listMemory, listMemoryVersions } from '../db.js';
+import { fileType, filesDir, isFileName } from '../platform/files.js';
+import { HTTP, body, command, type Ctx, type Env } from '../platform/http.js';
+import { MemoryConflict } from '../knowledge/memory.js';
+import { diagramArrange, diagramEdit, diagramRestore } from '../knowledge/diagramCommands.js';
+import { assistRewrite, fileSave, memoryPlace, memoryConfirm, memoryRemove, memorySave } from '../knowledge/memoryCommands.js';
+import { areaPropertiesSet, pagePropsSet } from '../knowledge/pageProperties.js';
+
+const MAX_URL_CHARS = 300;
+const MAX_MODEL_NAME_CHARS = 120;
+const EmbedderUrl = z.string().trim().url().max(MAX_URL_CHARS);
+const EmbedderAsked = z.object({ url: EmbedderUrl, model: z.string().trim().min(1).max(MAX_MODEL_NAME_CHARS) });
+const KEPT_A_DAY = 'private, max-age=86400';
+const KEPT_AN_HOUR = 'private, max-age=3600';
+
+async function picture(c: Ctx, dir: () => string, name: string): Promise<Response> {
+  if (!isFileName(name)) return c.notFound();
+  try { return c.body(await readFile(join(dir(), name)), HTTP.ok, { 'content-type': fileType(name), 'cache-control': KEPT_A_DAY }); } catch { return c.notFound(); }
+}
+
+export function knowledgeRoutes(app: Hono<Env>): void {
+  app.get('/api/projects/:id/memory', (c) => c.json(listMemory(c.req.param('id'))));
+  app.get('/api/knowledge/embedders', async (c) => c.json(await findEmbedders(EmbedderUrl.parse(c.req.query('url') ?? embedderSettings().url))));
+  app.post('/api/knowledge/embedders/check', async (c) => c.json(await checkEmbedder(EmbedderAsked.parse(await c.req.json()))));
+  app.get('/api/projects/:id/memory/index', (c) => c.json(indexStatus(c.req.param('id'))));
+  app.get('/api/projects/:id/memory/search', async (c) => { const { found, note } = await searchByMeaning(c.req.param('id'), c.req.query('q') ?? ''); return c.json({ note, found: found.map((f) => ({ id: f.entry.id, section: f.section, heading: f.heading })) }); });
+  app.post('/api/projects/:id/memory', async (c) => {
+    const input = { ...(await body(c)), project_id: c.req.param('id') };
+    try { return await command(c, memorySave, input); }
+    catch (e) { if (e instanceof MemoryConflict) return c.json({ error: e.message, current: e.current }, HTTP.conflict); throw e; }
+  });
+  app.patch('/api/memory/:id/place', async (c) => command(c, memoryPlace, { ...(await body(c)), id: c.req.param('id') }));
+  app.put('/api/memory/:id/properties', async (c) => command(c, areaPropertiesSet, { ...(await body(c)), id: c.req.param('id') }));
+  app.patch('/api/memory/:id/props', async (c) => command(c, pagePropsSet, { props: await body(c), id: c.req.param('id') }));
+  app.get('/api/memory/:id/versions', (c) => c.json(listMemoryVersions(c.req.param('id'))));
+  app.post('/api/memory/:id/confirm', (c) => command(c, memoryConfirm, { id: c.req.param('id') }));
+  app.delete('/api/memory/:id', (c) => command(c, memoryRemove, { id: c.req.param('id') }));
+  app.post('/api/memory/:id/diagram', async (c) => command(c, diagramEdit, { ...(await body(c)), id: c.req.param('id') }));
+  app.post('/api/memory/:id/diagram/restore', async (c) => command(c, diagramRestore, { ...(await body(c)), id: c.req.param('id') }));
+  app.put('/api/memory/:id/layout', async (c) => command(c, diagramArrange, { ...(await body(c)), id: c.req.param('id') }));
+
+  app.post('/api/files', async (c) => command(c, fileSave, await body(c)));
+  app.get('/api/files/:name', (c) => picture(c, filesDir, c.req.param('name')));
+  app.get('/api/chat-images/:name', (c) => picture(c, chatImagesDir, c.req.param('name')));
+
+  app.post('/api/assist/rewrite', async (c) => command(c, assistRewrite, await body(c)));
+
+  app.get('/api/tasks/:id/artifacts', (c) => c.json(getTask(c.req.param('id')) ? listArtifacts(c.req.param('id')) : []));
+  app.get('/api/tasks/:id/artifacts/:name', async (c) => {
+    const name = c.req.param('name');
+    if (!getTask(c.req.param('id')) || !listArtifacts(c.req.param('id')).some((a) => a.name === name)) return c.notFound();
+    const body = await readFile(join(artifactsDir(c.req.param('id')), name));
+    return c.body(body, HTTP.ok, { 'content-type': name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': KEPT_AN_HOUR });
+  });
+}

@@ -1,0 +1,458 @@
+import { spentOf, tokensCount } from '../platform/PulseNote';
+import { TaskWatchers } from '../settings/People.ee';
+import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
+import { PagePicker } from '../platform/PagePicker';
+import { useCallback, useState } from 'react';
+import { BulkBar, TaskContext, TaskQuick, type Act } from './taskActions';
+import { ReleaseButton, ReleaseSelected } from './Release';
+import { Blob, lookOf } from '../agents/Blob';
+import { ViewTabs, saveView } from './ViewTabs';
+import type { SavedView, ViewSettings } from '../platform/api';
+import { conditionsOf, EMPTY_FILTER, FIELD, nodesOf, readFilter, type Filter } from '../../../server/src/shapes/viewFilter.shared';
+import { FilterBar } from './FilterBar';
+import { filteredTasks, filterFields, listOf } from './filterFields';
+import { taskMark } from './shownTasks';
+import { Stories, StoryChip } from './Stories';
+import { performerText } from '../flows/Flow';
+import { OptionChip, schemaOf, TYPE, valuesOf, type Property } from '../platform/props';
+import { TaskTable, type TableView } from './TaskTable';
+import { SkillPicker } from '../platform/SkillPicker';
+import { StatusMark, harbourWord } from '../platform/StatusMark';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { NavIcon, type IconName } from '../platform/icons';
+import { Button } from '@astryxdesign/core/Button';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { api, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isStory, statusesOf, storyProgress, waitsFor, taskStatus, elapsed, isStalled, routeBody, routeOptions, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
+import { useT, type Dict } from '../platform/i18n';
+import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
+
+interface Props {
+  project: Project; tasks: Task[]; state: State; now: number;
+  openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void;
+}
+
+interface Shown { views: SavedView[]; saved: SavedView | null; builtIn: string | null; view: BoardView; pick: (id: string | null) => void; change: (f: Partial<BoardView>) => void }
+function useBoardView(project: Project, state: State, notify: (m: string) => void): Shown {
+  const store = `duckdock-view:${project.id}`;
+  const [own, setOwn] = useState<BoardView>(() => { try { const kept: unknown = JSON.parse(localStorage.getItem(store) ?? '{}'); return { ...FIRST_VIEW, ...(typeof kept === 'object' ? kept : {}), filter: readFilter(typeof kept === 'object' && kept !== null && 'filter' in kept ? kept.filter : undefined) }; } catch { return FIRST_VIEW; } });
+  const views = (state.views ?? []).filter((v) => v.project_id === project.id && v.collection === TASKS);
+  const [picked, setPicked] = useState(() => localStorage.getItem(`${store}:picked`));
+  const saved = views.find((v) => v.id === picked) ?? null;
+  const builtIn = picked === STORIES || picked === ARCHIVE ? picked : null;
+  const pick = (id: string | null) => { if (id) localStorage.setItem(`${store}:picked`, id); else localStorage.removeItem(`${store}:picked`); setPicked(id); };
+  const view = saved ? fromSaved(own, saved.settings) : own;
+  const change = (f: Partial<BoardView>) => {
+    const next = { ...view, ...f };
+    setOwn((v) => { const kept = saved ? { ...v, query: next.query } : next; localStorage.setItem(store, JSON.stringify(kept)); return kept; });
+    if (saved && SAVED_PARTS.some((part) => part in f)) saveView(project.id, { id: saved.id, name: saved.name, settings: toSaved(next, saved.settings) }).catch((e: Error) => notify(e.message));
+  };
+  return { views, saved, builtIn, view, pick, change };
+}
+
+function passing(all: Task[], view: BoardView, project: Project, state: State): Task[] {
+  const words = view.query.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length ? all.filter((task) => words.every((w) => `${task.title} ${task.description}`.toLowerCase().includes(w))) : all;
+  return filteredTasks(found, view.filter, project, state, Date.now());
+}
+function storyIn(filter: Filter): string {
+  const only = nodesOf(filter).length === 1 && 'and' in filter ? conditionsOf(filter)[0] : undefined;
+  if (only?.property !== FIELD.story) return '';
+  if (only.op === 'is_empty') return NO_STORY;
+  const values = listOf(only);
+  return only.op === 'is' && values.length === 1 ? values[0] ?? '' : '';
+}
+
+interface Plan { layout: (typeof LAYOUTS)[number]; statuses: ReturnType<typeof statusesOf>; groupable: Property[]; grouped: Property | undefined; bySteps: ReturnType<typeof projectFlow>; cols: Col[]; colOf: (task: Task) => string }
+function planOf(t: Dict, project: Project, state: State, view: BoardView): Plan {
+  const statuses = statusesOf(project);
+  const groupable = schemaOf(project).filter((p) => p.type === 'select');
+  const grouped = groupable.find((p) => p.id === view.group);
+  const bySteps = view.group === STEPS ? projectFlow(project, state) : undefined;
+  return { layout: view.mode === 'table' ? 'table' : 'board', statuses, groupable, grouped, bySteps, ...(bySteps ? stepColumns(t, mainWay(bySteps), statuses, state) : columnsOf(t, grouped, statuses)) };
+}
+
+function dropChange(task: Task, col: string, story: string | null | undefined, plan: Plan): Record<string, unknown> | null {
+  const regrouped = story !== undefined && (task.parent_id ?? null) !== story;
+  const parent = regrouped ? { parent_id: story } : {};
+  if (plan.grouped) return plan.colOf(task) === col && !regrouped ? null : { props: { [plan.grouped.id]: col || null }, ...parent };
+  const status = plan.statuses.find((s) => s.id === col)?.state;
+  if (!status) return null;
+  const target = status === 'running' ? 'ready' : status;
+  const moved = task.status !== target && task.status !== status;
+  return moved || regrouped ? { ...(moved ? { status: target } : {}), ...parent } : null;
+}
+
+export function Board({ project, tasks, state, now, openTask, onOpen, notify }: Props) {
+  const [adding, setAdding] = useState(false);
+  const act = useCallback<Act>((work) => { work.catch((e: Error) => notify(e.message)); }, [notify]);
+  const t = useT();
+  const shown = useBoardView(project, state, notify);
+  const { views, saved, builtIn, view, pick, change } = shown;
+  const archive = builtIn === ARCHIVE;
+  const put = tasks.filter((task) => !!task.archived).length;
+  const all = tasks.filter((task) => !!task.archived === archive);
+  tasks = passing(all, view, project, state);
+  const story = storyIn(view.filter);
+
+  const stories = all.filter(isStory);
+  const cards = tasks.filter((task) => !isStory(task));
+  const rows = story ? [...all.filter((task) => task.id === story), ...tasks] : tasks;
+  const plan = planOf(t, project, state, view);
+  const onBoard = plan.layout === 'board' && !builtIn;
+  const lanes = view.lanes && stories.length > 0 && !story;
+  const dropInto = (col: string, id: string, story?: string | null) => {
+    const task = cards.find((x) => x.id === id);
+    const body = task ? dropChange(task, col, story, plan) : null;
+    if (body) api(`/tasks/${id}`, 'PATCH', body).catch((e: Error) => notify(e.message));
+  };
+  const columns = { cols: plan.cols, colOf: plan.colOf, state, now, openTask, onOpen, act, notify, onAdd: () => setAdding(true), onArchiveDone: () => { api(`/projects/${project.id}/archive-done`, 'POST').catch((e) => notify(e.message)); } };
+
+  return (
+    <div className="board-wrap">
+      <ViewTabs projectId={project.id} views={views} fixed={[{ id: STORIES, name: t.table.modes.stories }, { id: ARCHIVE, name: put > 0 ? `${t.table.modes.archive} ${put}` : t.table.modes.archive }]} picked={saved?.id ?? builtIn} onPick={pick} current={toSaved(view, FIRST_SAVED)} notify={notify}
+        end={<FindTasks query={view.query} onChange={(query) => shown.change({ query })} />}
+      />
+      <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} story={story} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
+      {adding && <NewTask project={project} state={state} stories={stories} story={story} shows={saved} onDone={() => setAdding(false)} notify={notify} />}
+      <AllHidden count={all.length} shown={tasks.length} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
+      {builtIn === STORIES && <Stories project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
+      {((plan.layout === 'table' && !builtIn) || archive) && (
+        <>
+          {archive && !all.length && <Text type="supporting" color="secondary">{t.board.archiveEmpty(project.archive_days ?? 0)}</Text>}
+          <TaskList act={act} notify={notify} groups={archive ? undefined : { list: plan.cols.map((c) => ({ id: c.id, name: c.name, hideEmpty: c.hideEmpty, mark: <span className={`pip pip-${c.color}`} /> })), of: plan.colOf }} tasks={rows} schema={schemaOf(project)} statuses={plan.statuses} state={state} view={view.table} onView={(table) => change({ table })} openTask={openTask} onOpen={onOpen} />
+        </>
+      )}
+      {onBoard && (lanes ? <Lanes columns={columns} cards={cards} stories={stories} onDrop={dropInto} /> : <Columns {...columns} tasks={cards} onDrop={(col, id) => dropInto(col, id)} className="board" />)}
+    </div>
+  );
+}
+
+function FindTasks({ query, onChange }: { query: string; onChange: (query: string) => void }) {
+  const t = useT();
+  return <label className={`view-find${query ? ' filled' : ''}`}><NavIcon name="search" /><input type="search" value={query} onChange={(e) => onChange(e.target.value)} placeholder={t.table.search} aria-label={t.table.search} /></label>;
+}
+
+interface BoardBarProps { shown: Shown; plan: Plan; project: Project; state: State; all: Task[]; story: string; hidden: number; onAdd: () => void; notify: (m: string) => void }
+const LAYOUT_ICON: Record<(typeof LAYOUTS)[number], IconName> = { board: 'board', table: 'list' };
+
+function BoardBar({ shown, plan, project, state, all, story, hidden, onAdd, notify }: BoardBarProps) {
+  const t = useT();
+  const { view, builtIn, change } = shown;
+  const { layout, grouped, bySteps } = plan;
+  const onBoard = layout === 'board' && !builtIn;
+  const stories = all.filter(isStory);
+  return (
+    <div className="view-bar">
+      <div className="view-switch" role="tablist" aria-label={t.table.view}>
+        {LAYOUTS.map((mode) => <button key={mode} role="tab" aria-selected={layout === mode} aria-label={t.table.modes[mode]} className={`tip${layout === mode ? ' on' : ''}`} disabled={builtIn !== null} onClick={() => change({ mode })}><NavIcon name={LAYOUT_ICON[mode]} /></button>)}
+      </div>
+      <FilterBar filter={view.filter} fields={filterFields(t, project, state, all)} onChange={(filter) => change({ filter })} hidden={hidden} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
+      <span className="spacer" />
+      {onBoard && <DisplayMenu shown={shown} plan={plan} steps={!!projectFlow(project, state)} lanes={stories.length > 0 && !story} />}
+      <ReleaseButton project={project} tasks={state.tasks} notify={notify} />
+      {(layout === 'table' || grouped || bySteps) && !builtIn && <Button variant="ghost" size="sm" label={t.board.addTask} onClick={onAdd} />}
+    </div>
+  );
+}
+
+function AllHidden({ count, shown, onClear }: { count: number; shown: number; onClear: () => void }) {
+  const t = useT();
+  if (!count || shown) return null;
+  return (
+    <section className="filter-all-hidden" role="status">
+      <Text color="secondary">{t.filters.allHidden(count)}</Text>
+      <Button variant="secondary" size="sm" label={t.filters.clear} onClick={onClear} />
+    </section>
+  );
+}
+
+const PICKED = '✓ ';
+function DisplayMenu({ shown: { view, change }, plan: { groupable, grouped, bySteps }, steps, lanes }: { shown: Shown; plan: Plan; steps: boolean; lanes: boolean }) {
+  const t = useT();
+  if (!groupable.length && !steps && !lanes) return null;
+  const now = bySteps ? STEPS : grouped?.id ?? STATUSES;
+  const columns = [...(steps ? [{ id: STEPS, name: t.views.groupBySteps }] : []), { id: STATUSES, name: t.views.groupByStatus }, ...groupable.map((p) => ({ id: p.id, name: t.views.groupByProp(p.name) }))];
+  const items = [
+    { type: 'section' as const, id: 'columns', title: t.views.groupBy, items: columns.map((one) => ({ label: `${one.id === now ? PICKED : ''}${one.name}`, onClick: () => change({ group: one.id }) })) },
+    ...(lanes ? [{ type: 'section' as const, id: 'lanes', title: t.views.rows, items: [{ label: `${view.lanes ? PICKED : ''}${t.board.byStory}`, onClick: () => change({ lanes: !view.lanes }) }] }] : []),
+  ];
+  return <DropdownMenu button={{ label: t.views.display, variant: 'ghost', size: 'sm' }} alignment="end" items={items} />;
+}
+
+function Lanes({ columns, cards, stories, onDrop }: { columns: Omit<ColumnsProps, 'tasks' | 'className'>; cards: Task[]; stories: Task[]; onDrop: (col: string, id: string, story: string | null) => void }) {
+  const t = useT();
+  return (
+    <div className="lanes">
+      <Columns {...columns} tasks={cards} headsOnly className="board lane-heads" />
+      {[...stories, null].map((story) => {
+        const own = cards.filter((x) => (x.parent_id ?? null) === (story?.id ?? null));
+        const progress = story ? storyProgress(story, columns.state.tasks) : null;
+        if (!story && !own.length) return null;
+        return (
+          <section key={story?.id ?? NO_STORY} className="story-lane">
+            <header className="lane-head">
+              {story ? <button className="link" onClick={() => columns.onOpen(story.id)}><StoryChip story={story} /></button> : <Text color="secondary">{t.board.noStory}</Text>}
+              {progress && <Text type="supporting" color="secondary" hasTabularNumbers>{t.board.storyTasks(progress.done, progress.tasks.length)}</Text>}
+            </header>
+            <Columns {...columns} tasks={own} bare onDrop={(col, id) => onDrop(col, id, story?.id ?? null)} className="board lane-row" />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+const NO_STORY = '-';
+function stepColumns(t: Dict, way: Stage[], statuses: ReturnType<typeof statusesOf>, state: State): { cols: Col[]; colOf: (task: Task) => string } {
+  const landing = (s: Status) => statuses.find((x) => x.state === s && isLanding(x, statuses));
+  const end = (s: Status, extra: Partial<Col> = {}): Col[] => { const at = landing(s); return at ? [{ id: at.id, name: at.name, color: at.color, hint: t.status[s].hint, droppable: true, ...extra }] : []; };
+  const steps = way.map((stage): Col => ({ id: stage.id, name: stage.name, color: statuses.find((x) => x.id === stage.status)?.color ?? 'blue', hint: t.board.stepColumnHint, droppable: false }));
+  const colOf = (task: Task) => {
+    const resting = WAITING.includes(task.status) ? landing(task.status) : undefined;
+    if (resting) return resting.id;
+    const { stage } = taskRoute(task, state);
+    return way.find((s) => s.id === stage?.id)?.id ?? way.find((s) => s.name === stage?.name)?.id ?? OTHER;
+  };
+  return { cols: [...end('backlog', { adds: true }), ...end('ready'), ...steps, { id: OTHER, name: t.views.otherFlow, color: 'gray', hint: t.views.otherFlowHint, droppable: false, hideEmpty: true }, ...end('done', { archives: true })], colOf };
+}
+function columnsOf(t: Dict, grouped: Property | undefined, statuses: ReturnType<typeof statusesOf>): { cols: Col[]; colOf: (task: Task) => string } {
+  if (grouped) {
+    const choices = (grouped.options ?? []).map((o) => ({ id: o.id, name: o.name, color: o.color, hint: '', droppable: true }));
+    return { cols: [...choices, { id: '', name: t.views.noValue(grouped.name), color: 'gray', hint: '', droppable: true }], colOf: (task) => String(valuesOf(task)[grouped.id] ?? '') };
+  }
+  const cols = statuses.map((s) => { const landing = isLanding(s, statuses); return { id: s.id, name: s.name, color: s.color, hint: landing ? t.status[s.state].hint : t.board.stepColumnHint, droppable: landing, adds: landing && s.state === 'backlog', archives: landing && s.state === 'done' }; });
+  return { cols, colOf: (task) => taskStatus(task, statuses)?.id ?? '' };
+}
+interface Col { id: string; name: string; color: string; hint: string; droppable: boolean; hideEmpty?: boolean; adds?: boolean; archives?: boolean }
+interface ColumnsProps {
+  cols: Col[]; colOf: (task: Task) => string; tasks: Task[]; state: State; now: number; openTask: string | null; className: string;
+  onOpen: (id: string) => void; onAdd: () => void; onArchiveDone: () => void; onDrop?: (col: string, id: string) => void;
+  act: Act; notify: (m: string) => void;
+   headsOnly?: boolean;
+   bare?: boolean;
+}
+function Columns({ cols, colOf, tasks, state, now, openTask, className, onOpen, onAdd, onArchiveDone, onDrop, headsOnly, bare, act, notify }: ColumnsProps) {
+  const t = useT();
+  const [over, setOver] = useState<string | null>(null);
+  return (
+    <main className={className}>
+      {cols.map((col) => {
+        const items = tasks.filter((x) => colOf(x) === col.id).sort((a, b) => a.updated - b.updated);
+        const { hint } = col;
+        if (col.hideEmpty && !items.length) return null;
+        const head = (
+          <header className="column-head" title={hint || undefined}>
+            <span className={`pip pip-${col.color}`} />
+            <Text weight="semibold" maxLines={1}>{col.name}</Text>
+            <Text color="secondary" hasTabularNumbers>{items.length}</Text>
+            <span className="spacer" />
+            {col.adds && <Button variant="ghost" size="sm" label={t.board.addTask} onClick={onAdd} />}
+            {col.archives && items.length > 0 && <Button variant="ghost" size="sm" label={t.board.archiveAll} onClick={onArchiveDone} />}
+          </header>
+        );
+        if (headsOnly) return <section key={col.id} className="column column-head-only">{head}</section>;
+        const droppable = col.droppable && onDrop;
+        return (
+          <section
+            key={col.id}
+            className={`column${over === col.id ? ' over' : ''}${bare ? ' bare' : ''}`}
+            onDragOver={droppable ? (e) => { e.preventDefault(); setOver(col.id); } : undefined}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
+            onDrop={droppable ? (e) => { setOver(null); onDrop(col.id, e.dataTransfer.getData('text/plain')); } : undefined}
+          >
+            {!bare && head}
+            {items.map((x) => <TaskCard key={x.id} task={x} state={state} now={now} isOpen={openTask === x.id} onOpen={onOpen} act={act} notify={notify} />)}
+            {!items.length && !bare && <Text type="supporting" color="secondary">{hint}</Text>}
+          </section>
+        );
+      })}
+    </main>
+  );
+}
+
+const STEPS = '';
+const STATUSES = '$status';
+const OTHER = '$other';
+const WAITING: Status[] = ['backlog', 'ready', 'done'];
+const LAYOUTS = ['board', 'table'] as const;
+const STORIES = '$stories';
+const ARCHIVE = '$archive';
+interface BoardView { mode: (typeof LAYOUTS)[number]; group: string; query: string; filter: Filter; table: TableView; lanes: boolean }
+const TASKS = 'tasks';
+const SAVED_PARTS: (keyof BoardView)[] = ['mode', 'group', 'filter', 'table', 'lanes'];
+const FIRST_SAVED: ViewSettings = { layout: 'board', group: '', filter: { and: [] }, sort: null, lanes: false, open: 'side' };
+function fromSaved(own: BoardView, s: ViewSettings): BoardView {
+  return { ...own, mode: s.layout, group: s.group ?? '', filter: s.filter, table: s.sort ? { sort: s.sort.property, desc: s.sort.desc } : own.table, lanes: s.lanes };
+}
+function toSaved(view: BoardView, was: ViewSettings): ViewSettings {
+  return { ...was, layout: view.mode === 'table' ? 'table' : 'board', group: view.group, filter: view.filter, sort: { property: view.table.sort, desc: view.table.desc }, lanes: view.lanes };
+}
+const FIRST_VIEW: BoardView = { mode: 'table', group: '', query: '', filter: EMPTY_FILTER, table: { sort: 'priority', desc: false }, lanes: false };
+
+function CardRoute({ task, state }: { task: Task; state: State }) {
+  const t = useT();
+  const { pipeline, stage, agent } = taskRoute(task, state);
+  const inPipeline = pipeline && (task.status === 'running' || task.status === 'ready' || task.status === 'blocked');
+  return (
+    <div className="card-meta">
+      {inPipeline && stage ? <Badge variant={stepType(stage.kind)?.read_only ? 'purple' : 'blue'} label={stage.name} /> : null}
+      {agent && (inPipeline || !pipeline) && <Blob look={lookOf(agent)} size={16} busy={task.status === 'running'} saying={task.activity} />}
+      <Text type="supporting" color="secondary" maxLines={1}>{pipeline && !inPipeline ? pipeline.name : agent ? `${agent.name} · ${agent.runtime}` : pipeline && stage ? performerText(t, stage, state.agents) : t.board.withoutAgent}</Text>
+    </div>
+  );
+}
+
+function CardSpend({ task, now }: { task: Task; now: number }) {
+  const t = useT();
+  if (!(task.status === 'running' || spentOf(task) > 0 || task.loops > 0)) return null;
+  return (
+    <div className="card-meta">
+      {task.status === 'running' && <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(task.run_started, now, t)}</Text>}
+      {task.loops > 0 && <Text type="supporting" color="secondary">{t.common.reworks(task.loops)}</Text>}
+      {spentOf(task) > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, spentOf(task))}</Text>}
+    </div>
+  );
+}
+
+function TaskList({ tasks, act, notify, ...table }: Omit<Parameters<typeof TaskTable>[0], 'picked' | 'onPick'>) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const chosen = tasks.filter((x) => picked.includes(x.id));
+  return (
+    <>
+      {chosen.length > 0 && <BulkBar tasks={chosen} act={act} notify={notify} onClear={() => setPicked([])} more={<ReleaseSelected picked={chosen} state={table.state} notify={notify} />} />}
+      <TaskTable {...table} tasks={tasks} picked={chosen.map((x) => x.id)} onPick={setPicked} act={act} notify={notify} />
+    </>
+  );
+}
+
+function TaskCard({ task, state, now, isOpen, onOpen, act, notify }: { task: Task; state: State; now: number; isOpen: boolean; onOpen: (id: string) => void; act: Act; notify: (m: string) => void }) {
+  const t = useT();
+  const stalled = isStalled(task, now);
+  const values = valuesOf(task);
+  const parent = task.parent_id ? state.tasks.find((x) => x.id === task.parent_id) : undefined;
+  const criteria = criteriaOf(task);
+  const waits = task.status === 'ready' || task.status === 'backlog' ? waitsFor(task, state.tasks) : [];
+  const chips = schemaOf(state.projects.find((p) => p.id === task.project_id)).filter((p) => p.type === 'select' && values[p.id] !== undefined);
+  return (
+    <TaskContext task={task} act={act} notify={notify} onOpen={onOpen}>
+    <article
+      className={`card${isOpen ? ' open' : ''}`} {...taskMark(task.id)}
+      draggable tabIndex={0} role="button"
+      onDragStart={(e) => e.dataTransfer.setData('text/plain', task.id)}
+      onClick={() => onOpen(task.id)}
+      onKeyDown={(e) => { if (e.key === 'Enter') onOpen(task.id); }}
+    >
+      <div className="card-title">
+        <StatusMark status={task.status} stalled={stalled} label={stalled ? t.common.noActivity : t.status[task.status].title} />
+        <Text weight="medium" wordBreak="break-word">{task.title}</Text>
+        <TaskWatchers taskId={task.id} />
+        <TaskQuick menuOnly task={task} act={act} notify={notify} onOpen={onOpen} />
+      </div>
+      <TaskBadges task={task} />
+      {task.status === 'running' && (
+        <div className="activity">
+          <code>{stalled ? t.common.noActivityFor(elapsed(task.heartbeat, now, t)) : task.activity || `${harbourWord(t.common.harbour, task.id, now)}…`}</code>
+        </div>
+      )}
+      {parent && <div className="card-meta"><button className="link" onClick={(e) => { e.stopPropagation(); onOpen(parent.id); }}><StoryChip story={parent} /></button></div>}
+      {waits.length > 0 && <div className="card-meta card-waits" title={waits.map((x) => x.title).join('\n')}><Text type="supporting" color="secondary" maxLines={1}>{t.board.waitsFor(waits.length, waits[0]?.title ?? '')}</Text></div>}
+      {chips.length > 0 && <div className="card-meta">{chips.map((p) => <OptionChip key={p.id} prop={p} value={values[p.id]} />)}</div>}
+      {criteria.length > 0 && <div className="card-meta"><Text type="supporting" color="secondary" hasTabularNumbers>{t.board.criteria(criteria.filter((c) => c.done).length, criteria.length)}</Text></div>}
+      <CardRoute task={task} state={state} />
+      <CardSpend task={task} now={now} />
+    </article>
+    </TaskContext>
+  );
+}
+
+function startOf(project: Project, state: State, shows: SavedView | null, fallback: string) {
+  const types = schemaOf(project).find((p) => p.id === TYPE)?.options ?? [];
+  const shown = shows ? listOf(conditionsOf(shows.settings.filter).find((r) => r.property === TYPE && r.op === 'is') ?? { property: TYPE, op: 'is' })[0] : undefined;
+  const routeOf = (type: string) => {
+    const flow = types.find((o) => o.id === type)?.flow;
+    if (flow && state.pipelines.some((p) => p.id === flow)) return `p:${flow}`;
+    return project.pipeline_id ? `p:${project.pipeline_id}` : fallback;
+  };
+  return { types, first: types.find((o) => o.id === shown)?.id ?? types[0]?.id ?? '', routeOf };
+}
+
+function startFormOf(state: State, route: string): Record<string, unknown> | null {
+  const id = routeBody(route).pipeline_id;
+  return state.pipelines.find((p) => p.id === id)?.start_form ?? null;
+}
+
+const TONES = { gray: 'neutral', blue: 'blue', green: 'green', yellow: 'yellow', red: 'red', purple: 'purple' } as const;
+function TaskBadges({ task }: { task: Task }) {
+  if (!task.badges?.length) return null;
+  return <div className="card-badges">{task.badges.map((badge) => <Badge key={`${badge.plugin}.${badge.id}`} variant={TONES[badge.tone]} label={badge.text} />)}</div>;
+}
+
+function NewTask({ project, state, stories, story: first, shows, onDone, notify }: { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; onDone: () => void; notify: (m: string) => void }) {
+  const t = useT();
+  const options = routeOptions(state, t);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [skills, setSkills] = useState<string[]>([]);
+  const [pages, setPages] = useState<string[]>([]);
+  const [choosing, setChoosing] = useState(false);
+  const [story, setStory] = useState(first || NO_STORY);
+  const start = startOf(project, state, shows, options[0]?.value ?? '');
+  const { types } = start;
+  const [type, setType] = useState(start.first);
+  const [picked, setPicked] = useState<string | null>(null);
+  const route = picked ?? start.routeOf(type);
+  const form = startFormOf(state, route);
+  const lacks = state.pipelines.find((p) => p.id === routeBody(route).pipeline_id)?.lacks ?? [];
+  const [inputs, setInputs] = useState<FieldValues | null>(null);
+  const values = inputs ?? startingValues(fieldsOf(form, t.lang));
+  const missing = form ? missingOf(fieldsOf(form, t.lang), values) : undefined;
+  const blocked = !title.trim() || !!missing;
+  const save = (status?: Status) =>
+    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(story === NO_STORY ? {} : { parent_id: story }), ...routeBody(route), ...(form ? { inputs: values } : {}) })
+      .then((t) => (status ? api(`/tasks/${t.id}`, 'PATCH', { status }) : null))
+      .then(onDone)
+      .catch((e) => notify(e.message));
+  return (
+    <Dialog isOpen onOpenChange={(open) => !open && onDone()} purpose="form" width={640} maxHeight="88dvh" padding={4}>
+      <DialogHeader title={t.board.newTask} subtitle={project.name} onOpenChange={onDone} />
+      <div className="form-body">
+        <TextInput label={t.common.name} value={title} onChange={setTitle} hasAutoFocus placeholder={t.board.titlePlaceholder} />
+        <div className="doc-field">
+          <Text type="label">{t.board.description}</Text>
+          <Text type="supporting" color="secondary">{t.board.descriptionPlaceholder}</Text>
+          <KnowledgeEditor compact value="" onChange={setDescription} />
+        </div>
+        {types.length > 0 && <Selector label={t.board.type} options={types.map((o) => ({ value: o.id, label: o.name }))} value={type} onChange={(v) => v && setType(v)} />}
+        {stories.length > 0 && <Selector label={t.board.story} options={[{ value: NO_STORY, label: t.board.noStory }, ...stories.map((x) => ({ value: x.id, label: x.title }))]} value={story} onChange={(v) => v && setStory(v)} />}
+        {form && (
+          <section className="start-form">
+            <Text type="label">{t.form.startForm}</Text>
+            <Text type="supporting" color="secondary">{t.form.startFormHint}</Text>
+            <SchemaForm schema={form} values={values} onChange={setInputs} projectId={project.id} notify={notify} />
+          </section>
+        )}
+        <SkillPicker label={t.skills.title} hint={t.skills.taskHint} value={skills} onChange={setSkills} />
+        <PagePicker projectId={project.id} value={pages} onChange={setPages} />
+        {choosing
+          ? <Selector label={t.board.route} options={options} value={route} onChange={(v) => v && setPicked(v)} />
+          : (
+            <div className="row">
+              <Text type="supporting" color="secondary">{t.board.goesThrough(options.find((o) => o.value === route)?.label ?? '—')}</Text>
+              {options.length > 1 && <Button variant="ghost" size="sm" label={t.board.changeRoute} onClick={() => setChoosing(true)} />}
+            </div>
+          )}
+        <div className="row end">
+          <Button variant="ghost" label={t.common.cancel} onClick={onDone} />
+          {lacks.length > 0 && <Text type="supporting" color="secondary">{t.pipelines.cannotRun(lacks.join(' '))}</Text>}
+          {missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}
+          <Button label={t.board.toBacklog} isDisabled={blocked} onClick={() => save()} />
+          <Button variant="primary" label={t.common.startWork} isDisabled={blocked} onClick={() => save('ready')} />
+        </div>
+      </div>
+    </Dialog>
+  );
+}

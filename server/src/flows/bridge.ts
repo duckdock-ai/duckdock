@@ -1,0 +1,75 @@
+import { Server, WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server';
+import { DUCKDOCK_SERVER } from '../platform/toolServer.js';
+import { randomBytes } from 'node:crypto';
+import type { Context } from 'hono';
+import type { NativeTool, ToolSpec } from '../agents/adapters/types.js';
+import { memoryTools, type DockTool, type ToolContext } from '../knowledge/memory.js';
+import { diagramTools } from '../knowledge/diagramTools.js';
+import { modelTools, processTools, runTools, serviceTools, type SlowTool } from './runtools.js';
+import { HTTP, localUrl } from '../platform/http.js';
+import { z } from 'zod';
+import { extensionRunTools } from './extensionPoints.js';
+import { loadedAtStart, runMayHave } from './runToolSets.js';
+
+const RUN_TOKEN_BYTES = 24;
+export const RPC_UNAUTHORIZED = -32001;
+
+const runs = new Map<string, ToolContext>();
+const tools = (): (DockTool | SlowTool)[] => [...memoryTools, ...diagramTools, ...runTools(), ...processTools, ...modelTools, ...serviceTools];
+export const runToolsOf = (ctx: ToolContext): McpTool<ToolContext>[] => [...tools(), ...extensionRunTools(ctx)].filter((tool) => runMayHave(tool, ctx)).map((tool) => ({ ...tool, loaded: loadedAtStart(tool, ctx) }));
+
+export interface RunToolParts { tools: Record<string, ToolSpec>; native: NativeTool[]; close: () => void }
+export function runToolParts(ctx: ToolContext, ownTools: boolean): RunToolParts {
+  if (ownTools) return { tools: {}, native: runToolsOf(ctx).map((tool) => ({ ...tool, run: (args: Record<string, unknown>) => tool.run(args, ctx) })), close: () => {} };
+  const bridge = openBridge(ctx);
+  return { tools: { [DUCKDOCK_SERVER]: bridge.spec }, native: [], close: bridge.close };
+}
+
+export function openBridge(ctx: ToolContext): { spec: ToolSpec; close: () => void } {
+  const token = randomBytes(RUN_TOKEN_BYTES).toString('hex');
+  runs.set(token, ctx);
+  return {
+    spec: { type: 'http', url: localUrl('/mcp'), headers: { Authorization: `Bearer ${token}` } },
+    close: () => { runs.delete(token); },
+  };
+}
+
+const fail = (code: number, message: string) => ({ jsonrpc: '2.0', id: null, error: { code, message } });
+const SERVER_VERSION = '1';
+const jsonProperties = z.record(z.string(), z.json());
+
+export interface McpTool<Who = string> extends Omit<NativeTool, 'run'> {
+  loaded?: boolean;
+  run(args: Record<string, unknown>, who: Who): string | Promise<string>;
+}
+
+const ALWAYS_LOAD = 'anthropic/alwaysLoad';
+const loadedMeta = (loaded: boolean | undefined) => (loaded ? { _meta: { [ALWAYS_LOAD]: true } } : {});
+const annotationsOf = (effect: McpTool['effect']) => (effect ? { annotations: { readOnlyHint: effect === 'read', destructiveHint: effect === 'destructive', openWorldHint: false } } : {});
+const said = (text: string, isError = false) => ({ content: [{ type: 'text' as const, text }], ...(isError ? { isError } : {}) });
+
+function mcpServer<Who>(tools: McpTool<Who>[], who: Who, name: string): Server {
+  const server = new Server({ name, version: SERVER_VERSION }, { capabilities: { tools: {} } });
+  server.setRequestHandler('tools/list', () => ({ tools: tools.map(({ name: tool, description, inputSchema, effect, loaded }) => ({ name: tool, description, inputSchema: { ...inputSchema, properties: jsonProperties.parse(inputSchema.properties) }, ...annotationsOf(effect), ...loadedMeta(loaded) })) }));
+  server.setRequestHandler('tools/call', async (request) => {
+    const tool = tools.find((t) => t.name === request.params.name);
+    if (!tool) return said(`unknown tool ${request.params.name}`, true);
+    try { return said(await tool.run(request.params.arguments ?? {}, who)); }
+    catch (e) { return said(e instanceof Error ? e.message : String(e), true); }
+  });
+  return server;
+}
+
+export async function serveMcp<Who>(c: Context, tools: McpTool<Who>[], who: Who, name: string): Promise<Response> {
+  const server = mcpServer(tools, who, name);
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  await server.connect(transport);
+  try { return await transport.handleRequest(c.req.raw); }
+  finally { await server.close(); }
+}
+
+export async function handleBridge(c: Context): Promise<Response> {
+  const ctx = runs.get((c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, ''));
+  if (!ctx) return c.json(fail(RPC_UNAUTHORIZED, 'unknown or expired run token'), HTTP.unauthorized);
+  return serveMcp(c, runToolsOf(ctx), ctx, DUCKDOCK_SERVER);
+}

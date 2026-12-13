@@ -1,0 +1,45 @@
+import { signInProvider } from './agents/providers.shared.js';
+import { m } from './platform/i18n.js';
+import { createAgent, listAgents } from './db/agents.js';
+import { createConnection, listConnections } from './db/connections.js';
+
+export { newId } from './db/core.js';
+export * from './db/types.js';
+export * from './db/transfer.js';
+export * from './db/settings.js';
+export * from './db/plans.js';
+export * from './db/statecharts.js';
+export * from './db/chat.js';
+export * from './db/projects.js';
+export * from './db/memory.js';
+export * from './db/chunks.js';
+export * from './db/connections.js';
+export * from './db/services.js';
+export * from './db/agents.js';
+export * from './db/pipelines.js';
+export * from './db/tasks.js';
+export * from './db/runs.js';
+export * from './db/skillChanges.js';
+export * from './db/skillUsage.js';
+export * from './db/notices.js';
+export * from './db/people.js';
+export * from './db/notify.js';
+export * from './db/taskExt.js';
+export * from './db/pluginState.js';
+export * from './db/agentSessions.js';
+export * from './db/flows.js';
+export * from './db/trials.js';
+export * from './db/views.js';
+export * from './db/proposals.js';
+export * from './db/environments.js';
+export * from './db/triggers.js';
+export * from './db/processes.js';
+export * from './db/improvements.js';
+export * from './db/signals.js';
+export * from './db/reports.js';
+
+if (!listConnections().length) createConnection({ name: 'Claude Code', runtime: 'claude-code', provider: signInProvider('claude-code', 'local') });
+if (!listAgents().length) {
+  createAgent({ name: 'Coder', about: m().seedAbout.coder, role: 'coder', runtime: 'claude-code', prompt: m().seedCoder });
+  createAgent({ name: 'Reviewer', about: m().seedAbout.reviewer, read_only: 1, role: 'reviewer', runtime: 'claude-code', max_turns: 40, prompt: m().seedReviewer });
+}

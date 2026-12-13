@@ -1,0 +1,336 @@
+---
+title: CLI
+sidebar_label: CLI commands
+description: Every command of the duckdock program, with its options and exit codes.
+---
+
+# The `duckdock` command
+
+`duckdock` runs DuckDock and talks to the running one. Its commands come from two places:
+
+- **commands of the program itself**: setup, the server and its service, health checks, logs, backups;
+- **commands of the running DuckDock** (projects, tasks, pipelines, knowledge), which show up once it answers.
+
+In a clone of the repository the same commands are `bun duckdock …`.
+
+```sh
+duckdock --help
+duckdock <command> --help
+```
+
+## Global options
+
+| Option | What it does |
+|---|---|
+| `--profile <name>` | Use the DuckDock kept in `~/.duckdock-<name>`. A profile name is lower-case letters, digits and dashes. |
+| `--no-color` | No colour in the output. The `NO_COLOR` variable does the same. |
+| `-V`, `--version` | Print the version and the commit. |
+| `--json` | On most commands: print JSON instead of text. |
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Done. |
+| `1` | Failed. |
+| `2` | Incomplete: something is left to do, or a check itself could not run. |
+
+With `--json`, a failure is printed as `{ "ok": false, "error": { "type", "message" } }`. Set `DUCKDOCK_DEBUG=1` to
+print the stack of an unexpected failure.
+
+## setup
+
+```sh
+duckdock setup [options]
+```
+
+First-time setup: checks this machine, starts DuckDock, verifies the agent connection with a real request and
+shows what is left. Walked through in [Set up](../getting-started/setup.md).
+
+| Option | What it does |
+|---|---|
+| `--non-interactive` | Ask nothing; decide with the flags below. |
+| `--service` | Install and start the background service without asking. |
+| `--no-service` | Do not install the background service. |
+| `--no-open` | Do not open the interface in a browser. |
+| `--no-check` | Do not send real requests to verify the steps. |
+| `--json` | Print one JSON document. |
+
+## server
+
+Run DuckDock, and manage it as a service of this system: launchd on macOS, systemd on Linux.
+
+| Command | What it does |
+|---|---|
+| `server run` | Run DuckDock in this terminal until it is stopped. |
+| `server install` | Install DuckDock as a service and start it. |
+| `server start` | Start the installed service. |
+| `server stop` | Stop the service. |
+| `server restart` | Stop the service and start it again. |
+| `server status` | The service, the ports and whether DuckDock answers. |
+| `server uninstall` | Stop DuckDock and remove its service. The data stays. |
+
+### Options of `server run` and `server install`
+
+| Option | What it does |
+|---|---|
+| `--port <port>` | Port of the server. |
+| `--web-port <port>` | Port of the interface. |
+| `--host <address>` | Address the interface listens on. Default `127.0.0.1`. |
+| `--force` | On `run`: listen beyond this machine even when DuckDock is not open to people by invite. On `install`: also replace an installed service. |
+| `--json` | On `install`: print JSON. |
+
+`server install` remembers the ports and the address in `service.json` in the data folder, so later commands
+find the same DuckDock.
+
+:::warning Listening beyond this machine
+With a `--host` other than this machine, and DuckDock not open to people by invite, everyone who reaches the
+address would be its operator. `server run` and `server install` refuse this unless `--force` is given, and
+`duckdock doctor` reports it.
+:::
+
+### Options of `server status`
+
+| Option | What it does |
+|---|---|
+| `--no-probe` | Do not ask the server. |
+| `--require-rpc` | Exit with an error when the server does not answer. |
+| `--json` | Print JSON. |
+
+`server start`, `stop`, `restart` and `uninstall` take `--json`.
+
+## status
+
+```sh
+duckdock status [--json]
+```
+
+What DuckDock is doing: each project with its tasks counted by state (Running, Queued, Needs you, Stopped,
+Backlog, Done), and the people here now when DuckDock is open to people. Exits with `1` when DuckDock does not
+answer.
+
+## doctor
+
+```sh
+duckdock doctor [options]
+```
+
+Health checks and quick fixes for the DuckDock on this machine.
+
+| Option | What it does |
+|---|---|
+| `--fix`, `--repair` | Apply the repairs the checks know. |
+| `--deep` | Also check the database file. |
+| `--lint` | Exit `1` when something is found, `2` when a check itself failed. |
+| `--severity-min <level>` | What counts for `--lint`: `info`, `warning` or `error`. Default `warning`. |
+| `--only <id...>` | Run only these checks. |
+| `--skip <id...>` | Leave these checks out. |
+| `--json` | Print JSON. |
+
+### The checks
+
+| Id | What it looks at |
+|---|---|
+| `bun-runtime` | Bun is 1.3 or newer. |
+| `tools` | `bun` and `git` are in PATH. |
+| `claude-cli` | The `claude` program is in PATH. |
+| `programs` | Programs that features need, as the running DuckDock reports them. |
+| `data-folder` | The data folder can be written. |
+| `local-key` | The key of this machine cannot be read by other users. Repairable. |
+| `interface-build` | The interface is built. Repairable. |
+| `server-service` | The service is installed, up to date and running. Repairable. |
+| `server-health` | DuckDock answers, and its port is not taken by something else. |
+| `open-door` | The interface does not listen beyond this machine without invites. |
+| `backups` | A copy of the database exists and is less than 24 hours old. Repairable while DuckDock runs. |
+| `disk-space` | At least 1 GB is free where DuckDock keeps its data. |
+| `database-integrity` | The database file is whole. Runs only with `--deep`. |
+
+## logs
+
+```sh
+duckdock logs [options]
+```
+
+DuckDock's log, through the running server. When DuckDock does not run, it prints the end of the newest log
+file instead.
+
+| Option | What it does |
+|---|---|
+| `--limit <lines>` | How many lines from the end. Default `200`. |
+| `--follow` | Keep printing new lines. |
+| `--interval <ms>` | How often to ask when following. Default `1000`. |
+| `--plain` | Lines as written, without colour. |
+| `--json` | One JSON record per line. |
+
+## config
+
+DuckDock's own settings. The keys are listed in [Configuration](./configuration.md#settings).
+
+| Command | What it does |
+|---|---|
+| `config get [key]` | One setting, or all of them with their descriptions. |
+| `config set <key> <value>` | Change a setting. The server checks the value. |
+| `config unset <key>` | Put a setting back to its default. |
+| `config file` | Where the settings are kept. |
+
+All four take `--json`.
+
+## backup
+
+Create, verify and restore backup archives. An archive holds the database and the files that belong to it.
+
+| Command | What it does |
+|---|---|
+| `backup create` | Make an archive. |
+| `backup list` | Archives in the data folder. |
+| `backup verify <archive>` | Check that an archive unpacks and its database is whole. |
+| `backup restore <archive>` | Put a DuckDock back to what an archive holds. What is there now is set aside, not deleted. |
+
+| Option | On | What it does |
+|---|---|---|
+| `--output <file>` | `create` | Where to write the archive. Default: `backups/` in the data folder. |
+| `--verify` | `create` | Check the archive after writing it. |
+| `--yes` | `restore` | Do not ask. Without it, `restore` only says what it would replace. |
+| `--json` | `create`, `list`, `verify` | Print JSON. |
+
+`backup restore` refuses while DuckDock is running: stop it first with `duckdock server stop`. What was there
+before the restore is moved into a `before-restore-<time>` folder in the data folder.
+
+## users
+
+People of this DuckDock. These commands matter when DuckDock is open to people by invite; otherwise there is
+one operator on this machine and nobody signs in.
+
+| Command | What it does |
+|---|---|
+| `users list` | People, their roles and who is here now. Takes `--json`. |
+| `users invite --role <role>` | Make a sign-in link for one person. `--note <text>` says who it is for. Takes `--json`. |
+| `users approve <id>` | Let in a person who came by an invite and waits. |
+| `users set-role <id> <role>` | Change a person's role. |
+| `users remove <id>` | Remove a person. Their sessions end at once. |
+
+An invite link works once and is shown only when it is made.
+
+## plugins
+
+Plugins of this DuckDock. See [Writing a plugin](../guides/write-a-plugin.md).
+
+| Command | What it does |
+|---|---|
+| `plugins list` | Every plugin with its state and what it adds, and the data removed plugins left behind. Takes `--json`. |
+| `plugins install <source>` | Put a plugin into the plugins folder from a folder or a git address. It stays off until enabled. `--ref <ref>` takes a branch, tag or commit of a git address; a full commit id pins the plugin. `--link` links a folder instead of copying it. |
+| `plugins enable <id>` | Turn a plugin on. Its code then runs inside the DuckDock server with everything the server can reach. |
+| `plugins disable <id>` | Turn a plugin off. What it added goes away at once. |
+| `plugins reload <id>` | Read a plugin that is on again after its code changed. |
+| `plugins update <id>` | Bring a plugin installed from git to a newer commit, or to `--ref <ref>`. A version that does not load is rolled back. |
+| `plugins remove <id>` | Turn a plugin off and delete it from the plugins folder. `--with-data` deletes its database, state, task values and settings too; `--keep-data` keeps them for a reinstall. One of them is required. |
+| `plugins forget-data <id>` | Delete the data a removed plugin left behind. |
+| `plugins check <folder>` | Try a plugin folder without installing it. |
+| `plugins init <id>` | Write a new plugin with one step and one command. `--dir <folder>` says where. |
+
+Each takes `--json`.
+
+## dashboard
+
+```sh
+duckdock dashboard [--no-open] [--json]
+```
+
+Open the interface in a browser, signed in as the operator of this machine. `--no-open` only prints the
+address. When DuckDock is open to people, the link signs you in once and is valid for seven days.
+
+## commands and run
+
+```sh
+duckdock commands [about] [--json]
+duckdock run <command> [fields...] [options]
+```
+
+`commands` lists everything the running DuckDock can do, as named commands: the same ones the interface and
+the lead agent use. A word narrows the list.
+
+`run` runs one of them by name, as the operator of this machine.
+
+| Option | What it does |
+|---|---|
+| `--shape` | Show the input the command takes and do not run it. |
+| `--input <json>` | The whole input as one JSON object. |
+| `--json` | Print JSON. |
+
+Fields are written as `name=value`. A value is read as JSON when it is JSON, so `start=true` is a boolean and
+`slots=3` a number; anything else is text. Fields given this way are laid over `--input`.
+
+```sh
+duckdock commands task
+duckdock run task.approve --shape
+duckdock run task.approve id=<task id>
+```
+
+More in [The command API](./command-api.md).
+
+## update {#update}
+
+```sh
+duckdock update [--dry-run] [--no-restart] [--json]
+duckdock update status [--json]
+```
+
+Update DuckDock to the newest release, or along the git branch its checkout follows, then install
+dependencies, build the interface and restart the running service.
+
+| Option | What it does |
+|---|---|
+| `--dry-run` | Say what would happen and change nothing. |
+| `--no-restart` | Leave the running service as it is. |
+| `--json` | Print JSON. |
+
+`update` refuses when the checkout has changes of its own, or follows nothing to update from.
+`update status` exits with `2` when there is something to update to.
+
+## link
+
+```sh
+duckdock link [--dir <folder>] [--remove] [--json]
+```
+
+Put the `duckdock` command on PATH: a link from Bun's folder of programs to this checkout. `--dir` chooses
+another folder, `--remove` takes the link away. A file that is not the link DuckDock made is left alone.
+
+## completion
+
+```sh
+duckdock completion [--shell <shell>] [--install]
+```
+
+Generate a shell completion script for `zsh`, `bash` or `fish`. Without `--shell` it takes the shell from the
+`SHELL` variable. `--install` adds the script to the shell's profile.
+
+## Commands of the running DuckDock
+
+When DuckDock answers, its own commands are added to the program. Each takes its fields as options, and the
+values of the required options may be given in order instead. Run any of them with `--help` to see its
+options.
+
+| Command | What it does |
+|---|---|
+| `projects` | List projects with their repository, base branch, slots, check command and task counts by status. |
+| `tasks [project]` | List the tasks of a project. `--status` filters: `backlog`, `ready`, `running`, `review`, `done`. |
+| `task <id>` | One task in detail, with its latest events. |
+| `task create` | Create a task. `--project`, `--title`, `--description`, `--pipeline`, `--start`. |
+| `task start` | Queue a backlog task. |
+| `task message` | Send a message to the task as the operator. |
+| `task stop` | Stop the agent that is working on the task. The task stays, with its working copy. |
+| `task diff` | The full change of a task against the base branch. |
+| `agents` | List the agents DuckDock can run. |
+| `workflow` | How a project works: its statuses, every pipeline step by step, and the step types. |
+| `statuses save` | Change the statuses of a project. |
+| `pipeline save` | Create a pipeline, or replace the steps of one. |
+| `memory list`, `memory search`, `memory read` | Read the project knowledge. |
+| `memory save`, `memory move`, `memory edit-section` | Change the project knowledge. |
+
+```sh
+duckdock tasks myproject --status review
+duckdock task create --project myproject --title "…" --description "…" --start
+```
+
+When DuckDock does not answer, these commands are absent, and the help says so.

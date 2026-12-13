@@ -1,0 +1,42 @@
+name: install
+
+on:
+  pull_request:
+    paths: [install.sh, cli/**, package.json, bun.lock, .github/workflows/install.yml]
+  push:
+    branches: [main]
+    paths: [install.sh, cli/**, package.json, bun.lock, .github/workflows/install.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Install from this commit into an empty folder
+        env:
+          DUCKDOCK_REPO: ${{ github.workspace }}
+          DUCKDOCK_DIR: ${{ runner.temp }}/duckdock
+        run: |
+          git branch -f installed HEAD
+          sh install.sh --version installed --bin-dir "$RUNNER_TEMP/bin"
+      - name: The installed command answers
+        run: |
+          "$RUNNER_TEMP/bin/duckdock" --version
+          "$RUNNER_TEMP/bin/duckdock" --help

@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { command, type Improvement, type ImprovementEval, type ImprovementKind, type ImprovementReview, type State } from '../platform/api';
+import { useT } from '../platform/i18n';
+
+const KIND_TONE: Record<ImprovementKind, 'purple' | 'blue' | 'teal' | 'orange' | 'cyan' | 'pink' | 'yellow'> = { pipeline: 'purple', purpose: 'blue', prompt: 'teal', skill: 'cyan', tools: 'orange', missing: 'pink', rule: 'yellow' };
+const EVAL_TONE: Record<ImprovementEval, 'neutral' | 'warning' | 'success' | 'error'> = { none: 'neutral', needed: 'warning', better: 'success', same: 'neutral', worse: 'error' };
+const STATE_TONE = { open: 'neutral', accepted: 'success', rejected: 'neutral', failed: 'error' } as const;
+const INPUT_SHOWN_CHARS = 2400;
+const SHORT_ID_CHARS = 8;
+const labelOf = (labels: Record<string, string>, key: string) => labels[key] ?? key;
+const shownInput = (input: Record<string, unknown>) => { const text = JSON.stringify(input, null, 2); return text.length > INPUT_SHOWN_CHARS ? `${text.slice(0, INPUT_SHOWN_CHARS)}\n…` : text; };
+
+interface CardProps { item: Improvement; state: State; isFirst: boolean; onOpen: (id: string) => void; onDone: () => void; notify: (m: string) => void }
+
+function Evidence({ item, state, onOpen }: Pick<CardProps, 'item' | 'state' | 'onOpen'>) {
+  const t = useT();
+  if (!item.evidence.length) return null;
+  const titled = (id: string) => state.tasks.find((task) => task.id === id)?.title;
+  return (
+    <section className="improve-part" aria-label={t.improve.evidence}>
+      <Text type="supporting" weight="semibold" color="secondary">{t.improve.evidence}</Text>
+      <ul className="improve-evidence">
+        {item.evidence.map((e, i) => (
+          <li key={`${e.signal}-${i}`}>
+            <span className="improve-signal"><Text weight="semibold">{labelOf(t.improve.signals, e.signal)}</Text>{e.count > 0 && <Text color="secondary" hasTabularNumbers>{t.improve.times(e.count)}</Text>}</span>
+            {e.detail && <Text>{e.detail}</Text>}
+            {e.tasks.length > 0 && (
+              <span className="improve-tasks">
+                {e.tasks.map((id) => { const title = titled(id); return title ? <button key={id} type="button" className="improve-task" onClick={() => onOpen(id)}>{title}</button> : <code key={id}>{id.slice(0, SHORT_ID_CHARS)}</code>; })}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Change({ item }: Pick<CardProps, 'item'>) {
+  const t = useT();
+  return (
+    <section className="improve-part" aria-label={t.improve.change}>
+      <Text type="supporting" weight="semibold" color="secondary">{t.improve.change}</Text>
+      {!item.change.length && <Text color="secondary">{t.improve.noChange}</Text>}
+      {item.change.map((c, i) => (
+        <details key={`${c.command}-${i}`} className="improve-command">
+          <summary><code>{c.command}</code></summary>
+          <pre>{shownInput(c.input)}</pre>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+function OpenCard({ item, state, isFirst, onOpen, onDone, notify }: CardProps) {
+  const t = useT();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const act = (call: () => Promise<Improvement>, said: (title: string) => string) => {
+    setBusy(true);
+    call().then((after) => { notify(after.status === 'failed' ? after.result : said(after.title)); setReason(''); onDone(); }).catch((e: Error) => notify(e.message)).finally(() => setBusy(false));
+  };
+  const accept = (withoutEval: boolean) => act(() => command<Improvement>('improvement.accept', { id: item.id, without_eval: withoutEval }), t.improve.accepted);
+  const reject = () => act(() => command<Improvement>('improvement.reject', { id: item.id, reason: reason.trim() }), t.improve.rejected);
+  const waits = item.eval === 'needed' || item.eval === 'worse';
+  const by = t.improve.from(item.source === 'review' ? t.improve.sources.review : item.source === 'lead' ? t.improve.sources.lead : item.author);
+  return (
+    <details className={`ask-card improve-card ${item.kind}`} open={isFirst}>
+      <summary className="ask-card-head">
+        <Badge variant={KIND_TONE[item.kind]} label={t.improve.kinds[item.kind]} />
+        <span className="ask-card-title"><Text weight="semibold" maxLines={2}>{item.title}</Text></span>
+        {item.eval !== 'none' && <Badge variant={EVAL_TONE[item.eval]} label={t.improve.evals[item.eval]} />}
+        <span className="ask-card-quick" onClick={(e) => e.preventDefault()}>
+          {!waits && <Button size="sm" isDisabled={busy} label={t.improve.accept} onClick={() => accept(false)} />}
+        </span>
+        <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={1}>{by}</Text></span>
+      </summary>
+      <div className="ask-card-body">
+        <Text type="supporting" color="secondary">{by}</Text>
+        {item.why && <section className="improve-part"><Text type="supporting" weight="semibold" color="secondary">{t.improve.why}</Text><Text>{item.why}</Text></section>}
+        {item.attempted && <section className="improve-part"><Text type="supporting" weight="semibold" color="secondary">{t.improve.attempted}</Text><Text>{item.attempted}</Text></section>}
+        <Evidence item={item} state={state} onOpen={onOpen} />
+        <Change item={item} />
+        {waits && <Text type="supporting" color="secondary">{item.eval_note || t.improve.evalHint}</Text>}
+        {item.status === 'failed' && <span className="improve-failed" role="alert"><Text type="supporting" color="inherit">{item.result}</Text></span>}
+        <TextArea label={t.improve.reasonLabel} isLabelHidden placeholder={t.improve.reasonPlaceholder} value={reason} onChange={setReason} rows={2} />
+        <footer className="ask-card-foot">
+          {waits ? <Button variant="secondary" size="sm" isDisabled={busy} label={t.improve.acceptNoEval} onClick={() => accept(true)} /> : <Button variant="primary" size="sm" isDisabled={busy} label={t.improve.accept} onClick={() => accept(false)} />}
+          <Button variant={waits ? 'primary' : 'secondary'} size="sm" isDisabled={busy || !reason.trim()} label={t.improve.reject} onClick={reject} />
+        </footer>
+      </div>
+    </details>
+  );
+}
+
+function Decided({ items }: { items: Improvement[] }) {
+  const t = useT();
+  if (!items.length) return null;
+  return (
+    <details className="improve-decided">
+      <summary><Text color="secondary">{t.improve.decided(items.length)}</Text></summary>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            <Badge variant={STATE_TONE[item.status]} label={t.improve.states[item.status]} />
+            <Text maxLines={1}>{item.title}</Text>
+            <Text type="supporting" color="secondary" maxLines={2}>{[item.decided_by ? t.improve.decidedBy(item.decided_by) : '', item.reason || item.result].filter(Boolean).join(' · ')}</Text>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+interface Props { projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }
+
+export function Improvements({ projectId, state, onOpen, notify }: Props) {
+  const t = useT();
+  const [items, setItems] = useState<Improvement[] | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [said, setSaid] = useState('');
+  const load = useCallback(() => { command<Improvement[]>('improvement.list', { project_id: projectId }).then(setItems).catch((e: Error) => notify(e.message)); }, [projectId, notify]);
+  useEffect(load, [load, state]);
+  const review = () => {
+    setReviewing(true);
+    setSaid('');
+    command<ImprovementReview>('improvement.review', { project_id: projectId }).then((r) => { setSaid(r.proposed.length || r.tokens ? t.improve.reviewed(r.proposed.length, r.tokens) : r.summary); load(); }).catch((e: Error) => notify(e.message)).finally(() => setReviewing(false));
+  };
+  if (!items) return null;
+  const open = items.filter((item) => item.status === 'open' || item.status === 'failed');
+  const decided = items.filter((item) => item.status === 'accepted' || item.status === 'rejected');
+  return (
+    <section className="mine-part improve" aria-label={t.improve.title}>
+      <header>
+        <Text weight="semibold">{t.improve.title}</Text>
+        {open.length > 0 && <Text color="secondary" hasTabularNumbers>{open.length}</Text>}
+        <span className="spacer" />
+        <Button size="sm" variant="secondary" isDisabled={reviewing} label={reviewing ? t.improve.reviewing : t.improve.reviewNow} onClick={review} />
+      </header>
+      <Text type="supporting" color="secondary">{said || (open.length ? t.improve.hint : t.improve.empty)}</Text>
+      {open.map((item, i) => <OpenCard key={item.id} item={item} state={state} isFirst={i === 0} onOpen={onOpen} onDone={load} notify={notify} />)}
+      <Decided items={decided} />
+    </section>
+  );
+}

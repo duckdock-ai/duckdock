@@ -1,0 +1,207 @@
+import { queueChanged } from '../platform/lifecycle.js';
+import { z } from 'zod';
+import { runtimes } from './adapters/index.js';
+import { PROVIDERS, cancelLogin, loginInput, loginWithLink, signOutAt, startLogin } from '../people/auth.js';
+import { CommandError, define, mayManage, type Actor } from '../platform/command.js';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { accountsDir, authModes, checkConnection, envKey, LIMIT_REASON, open, providerCatalog, seal, servedModels } from './connections.js';
+import { noteLimit } from './usage.js';
+import { modelIds, providerSpec, signInProvider } from './providers.shared.js';
+import { WAYS } from '../shapes/ways.shared.js';
+import { planUsage } from './usage.js';
+import { createConnection, deleteConnection, getConnection, setConnection, type Connection } from '../db.js';
+import { m } from '../platform/i18n.js';
+
+
+const manage = (actor: Actor) => { if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage); };
+
+
+const connectionForm = {
+  name: z.string().trim().optional(),
+  auth: z.enum(WAYS).optional(),
+  secret: z.string().trim().optional(),
+  provider: z.string().trim().optional(),
+  base_url: z.string().trim().optional(),
+  models: z.string().trim().optional(),
+  daily_budget_tokens: z.number().nullish(),
+};
+const givenForm = z.object(connectionForm);
+
+function connectionFields(given: z.infer<typeof givenForm>, runtime: string) {
+  const f: Partial<Pick<Connection, 'name' | 'auth' | 'secret' | 'daily_budget_tokens' | 'provider' | 'base_url' | 'models'>> = {};
+  if (given.provider !== undefined && providerSpec(given.provider)) f.provider = given.provider;
+  if (given.base_url !== undefined) f.base_url = given.base_url.replace(/\/+$/, '');
+  if (given.models !== undefined) f.models = modelIds(given.models).join(', ');
+  if (given.name) f.name = given.name;
+  if (given.auth && authModes(runtime).includes(given.auth)) f.auth = given.auth;
+  if (given.secret) f.secret = seal(given.secret);
+  if (given.daily_budget_tokens !== undefined) f.daily_budget_tokens = Math.max(0, given.daily_budget_tokens ?? 0);
+  return f;
+}
+
+function requireWhole(c: Pick<Connection, 'auth' | 'secret' | 'base_url' | 'models'>) {
+  if (c.auth === 'endpoint') {
+    if (!URL.canParse(c.base_url)) throw new CommandError('invalid', m().endpointAddressRequired);
+    if (!modelIds(c.models).length) throw new CommandError('invalid', m().endpointModelRequired);
+    return;
+  }
+  if (c.auth !== 'local' && !c.secret) throw new CommandError('invalid', m().secretRequired);
+}
+
+export const providerList = define({
+  name: 'provider.list',
+  effect: 'read',
+  description: 'The model providers DuckDock can connect, each with the ways in it offers (local: the login its own CLI keeps on this machine; token; api_key; endpoint: an address with model ids, for a compatible or local server), whether its CLI is installed and signed in here, and whether a local server answers right now.',
+  input: z.object({}),
+  run: (_input, actor) => { manage(actor); return providerCatalog(); },
+});
+
+export const endpointModels = define({
+  name: 'endpoint.models',
+  effect: 'read',
+  description: 'Ask a model server which models it serves: base_url, and its key when it needs one (secret, or id of a saved connection to use its stored key). Answers with the model ids.',
+  input: z.object({ base_url: z.string().trim(), secret: z.string().trim().default(''), id: z.string().optional() }),
+  run: async ({ base_url, secret, id }, actor) => {
+    manage(actor);
+    if (!URL.canParse(base_url)) throw new CommandError('invalid', m().endpointAddressRequired);
+    const stored = getConnection(id ?? null)?.secret;
+    return servedModels(base_url.replace(/\/+$/, ''), secret || (stored ? open(stored) : '')).catch((e: unknown) => { throw new CommandError('invalid', e instanceof Error ? e.message : String(e)); });
+  },
+});
+
+export const connectionCreate = define({
+  name: 'connection.create',
+  lead: 'never',
+  effect: 'write',
+  description: 'Create a connection to a model provider: a name, the runtime it is for, the provider from provider.list, how it signs in (local: the CLI\'s own login on this machine; token or api_key: with a secret; endpoint: base_url and models, the model ids the server serves, with a secret only when the server asks for one) and a daily budget in dollars, 0 for none. from_env: true takes the API key from the server\'s own environment instead of secret. own_account: true (local way) gives the connection its own settings folder, so another account of the same provider can be signed in for it beside the machine\'s own login.',
+  input: z.object({ ...connectionForm, name: z.string().trim().default(''), runtime: z.string().default(''), from_env: z.boolean().default(false), own_account: z.boolean().default(false) }),
+  run: ({ name, runtime, from_env, own_account, ...given }, actor) => {
+    manage(actor);
+    if (!name || !Object.hasOwn(runtimes, runtime)) throw new CommandError('invalid', m().connectionNameRequired);
+    const f = connectionFields(from_env ? { ...given, auth: 'api_key', secret: envKey(runtime) } : given, runtime);
+    requireWhole({ auth: f.auth ?? 'local', secret: f.secret ?? '', base_url: f.base_url ?? '', models: f.models ?? '' });
+    const { id } = createConnection({ name, runtime, ...f, provider: f.provider ?? signInProvider(runtime, f.auth ?? 'local') });
+    if (own_account && (f.auth ?? 'local') === 'local') {
+      const config_dir = join(accountsDir, id);
+      mkdirSync(config_dir, { recursive: true, mode: OWNER_FOLDER });
+      setConnection(id, { config_dir });
+    }
+    return { id };
+  },
+});
+
+export const connectionUpdate = define({
+  name: 'connection.update',
+  lead: 'never',
+  effect: 'write',
+  description: 'Change a connection by id: its name, how it signs in, its secret (blank keeps the stored one), its base_url and models, and its daily budget. A changed sign-in or address has to be checked again.',
+  input: z.object({ id: z.string(), ...connectionForm }),
+  run: ({ id, ...given }, actor) => {
+    manage(actor);
+    const current = getConnection(id);
+    if (!current) throw new CommandError('not_found', m().connectionNotFound);
+    const f = connectionFields(given, current.runtime);
+    const auth = f.auth ?? current.auth;
+    requireWhole({ auth, secret: f.secret ?? (auth === current.auth ? current.secret : ''), base_url: f.base_url ?? current.base_url, models: f.models ?? current.models });
+    const changed = f.secret !== undefined || auth !== current.auth || (f.base_url !== undefined && f.base_url !== current.base_url) || (f.models !== undefined && f.models !== current.models);
+    setConnection(current.id, { ...f, ...(f.auth === 'local' ? { secret: '' } : {}), ...(changed ? { checked: null, ok: 0, detail: '' } : {}) });
+    return { ok: true };
+  },
+});
+
+export const connectionDelete = define({
+  name: 'connection.delete',
+  effect: 'destructive',
+  description: 'Delete a connection with its secret and, when it has its own account, sign that account out and remove its settings folder. Agents that ran through it fall back to the first connection of their runtime.',
+  input: z.object({ id: z.string() }),
+  run: async ({ id }, actor) => {
+    manage(actor);
+    const own = getConnection(id)?.config_dir;
+    deleteConnection(id);
+    if (own?.startsWith(accountsDir)) {
+      cancelLogin('claude', own);
+      await signOutAt(own);
+      rmSync(own, { recursive: true, force: true });
+    }
+    return { ok: true };
+  },
+});
+
+export const connectionCheck = define({
+  name: 'connection.check',
+  effect: 'write',
+  description: 'Verify a connection with one short real request and store the outcome. Answers whether it works and, when not, why.',
+  input: z.object({ id: z.string() }),
+  run: async ({ id }, actor) => {
+    manage(actor);
+    if (!getConnection(id)) throw new CommandError('not_found', m().connectionNotFound);
+    const { ok, detail, reason } = await checkConnection(id);
+    if (reason === LIMIT_REASON) await noteLimit(id);
+    queueChanged();
+    return { ok: !!ok, detail, reason };
+  },
+});
+
+export const connectionUsage = define({
+  name: 'connection.usage',
+  effect: 'read',
+  description: 'How much of the provider plan a connection has used: the plan windows (five hours, seven days, per model) with the percentage used and when each resets. Answers no windows when the connection has no plan limits (an API key, an own server) or is not working, and failed: true when the provider could not be asked.',
+  input: z.object({ id: z.string() }),
+  run: ({ id }) => planUsage(id).then((usage) => usage ?? { windows: [], failed: false }).catch((e: unknown) => { throw new CommandError('not_found', e instanceof Error ? e.message : String(e)); }),
+});
+
+const OWNER_FOLDER = 0o700;
+const provider = z.enum(PROVIDERS);
+const signIn = { provider, connection_id: z.string().optional() };
+const dirOf = (connectionId: string | undefined) => getConnection(connectionId ?? null)?.config_dir ?? '';
+const signsIn = (actor: Actor) => { if (!mayManage(actor) && !(actor.kind === 'lead' && (!actor.behalf || actor.behalf.manage))) throw new CommandError('forbidden', m().needManage); };
+
+export const signInLink = define({
+  name: 'signin.link',
+  lead: 'never',
+  effect: 'write',
+  description: 'Start the sign-in of a provider\'s own CLI on this machine (claude, github or codex) and wait until it shows the page to open: answers with the page address, the code to type there when there is one, and what the CLI printed. A sign-in already running is answered as it is.',
+  input: z.object(signIn),
+  run: (input, actor) => {
+    signsIn(actor);
+    return loginWithLink(input.provider, dirOf(input.connection_id));
+  },
+});
+
+export const signInStart = define({
+  name: 'signin.start',
+  lead: 'never',
+  effect: 'write',
+  description: 'Start the sign-in of a provider\'s own CLI on this machine (claude, github or codex), or answer with the one already running: its page, its code and what it printed.',
+  input: z.object(signIn),
+  run: (input, actor) => {
+    manage(actor);
+    return startLogin(input.provider, dirOf(input.connection_id));
+  },
+});
+
+export const signInInput = define({
+  name: 'signin.input',
+  lead: 'never',
+  effect: 'write',
+  description: 'Pass a line to a running sign-in, for example the code its page shows. Answers ok: false when no sign-in of this provider is running.',
+  input: z.object({ ...signIn, text: z.string().default('') }),
+  run: (input, actor) => {
+    signsIn(actor);
+    return { ok: loginInput(input.provider, input.text, dirOf(input.connection_id)) };
+  },
+});
+
+export const signInCancel = define({
+  name: 'signin.cancel',
+  lead: 'never',
+  effect: 'write',
+  description: 'Stop a running sign-in of a provider and forget what it printed. Who is signed in does not change.',
+  input: z.object(signIn),
+  run: (input, actor) => {
+    manage(actor);
+    cancelLogin(input.provider, dirOf(input.connection_id));
+    return { ok: true };
+  },
+});

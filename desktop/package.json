@@ -1,0 +1,25 @@
+{
+  "name": "@duckdock/desktop",
+  "productName": "DuckDock",
+  "version": "0.1.0",
+  "description": "DuckDock desktop app",
+  "author": "DuckDock",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "repository": "github:duckdock-ai/duckdock",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "dev": "bun src/tools/dev.ts",
+    "build": "bun src/tools/build.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.bun.json"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.10",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,170 @@
+---
+title: Pipelines
+description: A pipeline is a graph of steps. How a task chooses one, how it moves by outcomes, versions, failure handling and the default pipeline.
+---
+
+# Pipelines
+
+A pipeline is a graph of steps. Each step has a type: who performs it (an agent, DuckDock itself, or a person)
+and with which outcomes it can end. A line leads out of a step by an outcome. The dispatcher only interprets
+the graph: it starts the performer of the current step and follows the line of its outcome.
+
+<Route label="A pipeline with a merge after acceptance">
+  <Step by="agent" name="Build" kind="work" />
+  <Step by="DuckDock" name="Project check" kind="check" />
+  <Step by="agent" name="Code review" kind="review" />
+  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="DuckDock" name="Merge" kind="merge" />
+</Route>
+
+Every step type is described in [Step types](./step-types.md).
+
+:::note A word you will meet
+In the interface a pipeline step is called a duck: a nod to the developer's rubber duck and to the name
+DuckDock.
+:::
+
+## How a task chooses a pipeline
+
+In this order:
+
+1. the pipeline named when the task was created;
+2. the pipeline of the task's type;
+3. the default pipeline of the project.
+
+A pipeline has a *when to use* field (`purpose`). The lead agent sees it in the list of pipelines, chooses by
+it, and names the chosen pipeline in its answer.
+
+## Outcomes and lines
+
+A step ends with one of the outcomes its type declares, for example `pass`, `changes` or `fail`. The task
+follows the line drawn for that outcome.
+
+- An outcome marked as **rework** sends the task back: `changes` from a review and `fail` from a check lead to
+  the author, the last step before it where an agent changed files.
+- A pipeline has a limit of rework rounds (`max_loops`, at most 10). When the rounds are used up, the task
+  stops and waits for a person.
+- An outcome with no line means *hand it to a person*: the task waits for you.
+
+## Draft and published versions
+
+A pipeline row is a draft that the editor changes. A version is the graph as it was at the moment of
+publishing.
+
+- A task never goes by the draft. A run records the version it started with and goes by it to the end; a new
+  task takes the current one. Editing a pipeline does not change the route of tasks on their way.
+- The editor saves the draft and publishes with the separate command `pipeline.publish`.
+- Saving through an agent publishes at once, because the route has already been agreed in words.
+- `pipeline.versions` lists the published versions; `pipeline.restore` copies a version back into the draft.
+- `pipeline.delete` is refused while tasks that are not done go through the pipeline.
+
+## The check before publishing
+
+Before publishing, a pipeline is checked as a whole. Publishing refuses with a list of everything that is
+wrong, instead of a task running into it on the way:
+
+- there is an entry, and a line leads to every step;
+- every outcome of every step has a line;
+- **work is proved before it is trusted**: from a step that changes code one cannot reach a review, a person
+  or a merge along the `pass` lines without going through a check, a command, a model check or CI checks;
+- there is no loop that nothing stops: one with neither a person nor a return with a count of rounds.
+
+## When a step fails
+
+A step itself says what to do with its failure and its time. This is the step's **policy**:
+
+| Field | What it is | Limit |
+|---|---|---|
+| `tries` | How many times the step is performed before its failure counts. | 1 to 5 |
+| `wait_seconds` | The pause before the next try. | up to 3600 |
+| `timeout_minutes` | How long one try may take. Only for step types that can be stopped. | 1 to 1440 |
+| `on_fail` | After the last failure: `stop` (as usual) or `pass` (go on as if the step had passed). | |
+
+A step fails when it breaks, runs out of time, or ends with an outcome its type marks as a failure. Review
+remarks are not a failure. Only the step types DuckDock is able to stop have a time limit. The number of failed
+tries is stored with the step, so a restart does not give the step all its tries back.
+
+### A pipeline for failures
+
+A pipeline can name another pipeline for its failures (`failure_flow`). When a task stops because of a broken
+step, DuckDock puts a new task on the named pipeline with what broke. A task that itself goes through
+somebody's failure pipeline produces nothing on its own failure.
+
+## What a step may reach
+
+The rights of an agent are set on the agent, on the project and on the kind of step. A pipeline step can only
+narrow them, with its **limits**:
+
+| Limit | Effect |
+|---|---|
+| `files: read` | The step only reads the files of the task. |
+| `network: local` | Only this machine, no network. |
+| `browser: off` | No browser. |
+| `tools` | Only the named tool servers. |
+
+A step cannot widen the rights: otherwise a pipeline put together by an agent would become a way to give
+itself access. The limits *no network* and *read only* run the step isolated even where the project's
+isolation is off.
+
+## Steps together
+
+A step of the kind `group` holds two to six steps that do not change files: reviews, knowledge updates,
+checks, commands, model checks. They run at the same time in the one working copy of the task, and the group
+waits for all of them and gives one outcome:
+
+- all passed: `pass`;
+- at least one returned the work: `changes`, and the author gets all the remarks in one numbered message;
+- a failure of any puts the task as after a failure; a question of any makes the group wait for a person.
+
+Writing steps are not put into a group: a task has one working copy.
+
+## Steps that decide by data
+
+A pipeline does not have to be a straight line. Some steps change nothing and only choose the way on:
+
+- a **Condition** compares values of the task, its start form and earlier steps, and goes on by `pass` (yes)
+  or `no`;
+- a **Switch** checks its branches in order and takes the first that fits, or *otherwise*;
+- **Another pipeline**, **For each** and **Branches** start other pipelines as child tasks and wait for them.
+
+They are described in [Step types](./step-types.md#steps-that-route-by-data). The values they compare are
+[expressions](./expressions.md).
+
+## Start form and properties
+
+A pipeline can have a **start form**: fields a person fills in when a task starts on it, such as a version
+number or a list of platforms. A project has **properties** for its tasks, such as priority and type, shown
+on the board. Steps read both: `{{task.inputs.version}}`, `{{task.props.priority}}`. See
+[Expressions](./expressions.md).
+
+## The default pipeline {#the-default-pipeline}
+
+A new project comes with one pipeline, **Regular task**, and the two agents it uses: a coder and a reviewer.
+
+<Route label="The Regular task pipeline">
+  <Step by="agent" name="Build" kind="work" />
+  <Step by="DuckDock" name="Project check" kind="check" />
+  <Step by="agent" name="Code review" kind="review" />
+  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="DuckDock" name="Merge" kind="merge" />
+</Route>
+
+It fits any language: a feature, a change of behaviour, a bug fix, any work on code that deserves a second
+look.
+
+A pipeline saved as a list of agent steps is completed the same way: DuckDock adds a *Project check* after every
+step where an agent changes files, a person step at the end, and a merge after it when nothing delivers the
+work yet. Change any of it on the canvas afterwards.
+
+## Building your own
+
+- **Draw it** on the canvas of the pipeline editor: add steps from the panel, connect their outcomes, fill in
+  each step in its panel, try it and publish. See [The pipeline editor](./pipeline-editor.md).
+- **Ask the lead agent.** It asks how work goes in your team, creates the missing agents and the pipeline,
+  and opens it on the canvas while it builds, step by step.
+- **Save it as data.** Under the canvas these are the commands `pipeline.graph`, `pipeline.save` and
+  `pipeline.publish`; a guide that saves a whole pipeline in one command is
+  [A pipeline through a pull request and CI](../guides/pull-request-and-ci.md).
+
+A project can have as many pipelines as it needs. Bind one to a task type (a value of the *Type* property) so
+that tasks of that type take it, or name it when a task is created.

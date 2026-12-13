@@ -1,0 +1,210 @@
+{
+ "pages": [
+  {
+   "title": "Возвраты идут на исходный способ оплаты",
+   "body": "Деньги покупателю возвращаем только на ту карту или кошелёк, с которых он платил. Наличными и на другой счёт не возвращаем: так требует банк-эквайер.\n\n## Сроки\nВозврат уходит в банк в течение суток, на карте появляется за 3–10 рабочих дней."
+  },
+  {
+   "title": "Chargeback rules",
+   "body": "When the cardholder disputes a payment with their bank, we get 7 days to answer with evidence: delivery proof, the order log and the customer correspondence.\n\n## Fee\nA lost dispute costs a fixed fee of 15 EUR, counted by percent() in billing/fees.ts."
+  },
+  {
+   "title": "Use pnpm",
+   "body": "We use pnpm workspaces, not npm or yarn. Install with `pnpm install` from the repository root; the lockfile is pnpm-lock.yaml."
+  },
+  {
+   "title": "Очередь задач и слоты",
+   "body": "Диспетчер берёт задачу из очереди, когда у проекта есть свободный слот. Число слотов задаётся в настройках проекта; по умолчанию два.\n\n## Приоритет\nСрочные задачи идут первыми, внутри одного приоритета — по времени создания."
+  },
+  {
+   "title": "Release codename",
+   "body": "The release codename is heron-42. It is stored in CODENAME.md in the repository root and printed by `duckdock --version`."
+  },
+  {
+   "title": "Резервные копии базы",
+   "body": "Каждую ночь в 03:00 сервер снимает копию файла базы в папку backups и хранит последние четырнадцать. Восстановление: остановить сервер, положить копию на место duckdock.db, запустить."
+  },
+  {
+   "title": "Authentication: passkeys first",
+   "body": "People sign in with a passkey (WebAuthn). A password is a fallback only for the first sign-in; sessions live 30 days and are stored hashed."
+  },
+  {
+   "title": "Формат сообщений коммитов",
+   "body": "Первая строка — что изменилось для человека, в настоящем времени, до 72 знаков. Никаких префиксов вида feat/fix. Тело объясняет причину."
+  },
+  {
+   "title": "Rate limits for the public API",
+   "body": "Each API key may send 600 requests per minute; over that the server answers 429 with a Retry-After header. Limits are counted in a sliding window in memory."
+  },
+  {
+   "title": "Тёмная тема и цвета",
+   "body": "Цвета берём только из токенов дизайн-системы. Сырые hex-значения запрещены: тёмная тема строится на тех же токенах, и сырой цвет в ней ломается."
+  },
+  {
+   "title": "Worktree per task",
+   "body": "Every task runs in its own git worktree under .duckdock/worktrees/<task id>, on a branch named duckdock/<task id>. The worktree is removed after the merge."
+  },
+  {
+   "title": "Проверка перед слиянием",
+   "body": "Перед слиянием ветки задачи запускается команда проверки проекта (типы, линтер, тесты). Если она падает, задача возвращается исполнителю с выводом команды."
+  },
+  {
+   "title": "Email notifications",
+   "body": "We send mail through the SMTP relay configured in settings. A notice is mailed only when the person has been away from the interface for 10 minutes."
+  },
+  {
+   "title": "Логи и их хранение",
+   "body": "Журнал событий пишется в таблицу events и чистится через 30 дней. Вывод агентов хранится отдельно файлами и удаляется вместе с задачей."
+  },
+  {
+   "title": "Model choice for agents",
+   "body": "Coding agents run on the strongest model; reviewers on a cheaper one. The model is set per agent and can be overridden per pipeline step."
+  },
+  {
+   "title": "Как называть ветки",
+   "body": "Ветки людей: имя/короткое-описание. Ветки агентов создаёт система, руками их не трогаем. В main напрямую никто не пишет."
+  },
+  {
+   "title": "Incident: stuck dispatcher on 2026-11-02",
+   "body": "The dispatcher stopped taking tasks for 40 minutes because a finished run kept its slot. Cause: the slot was released only on success. Fix: release in every exit path."
+  },
+  {
+   "title": "Перевод интерфейса",
+   "body": "Каждая строка интерфейса лежит в двух словарях: русском и английском. Текст в компонентах писать нельзя; проверка падает на непереведённой строке."
+  },
+  {
+   "title": "Secrets storage",
+   "body": "API tokens and passwords are encrypted with a key from the OS keychain and never written to logs or shown again after saving."
+  },
+  {
+   "title": "Стоимость запусков",
+   "body": "Стоимость каждого запуска агента считается по токенам и записывается в run. Дневной предел расходов задаётся в настройках; при превышении очередь встаёт."
+  }
+ ],
+ "questions": [
+  {
+   "ask": "как вернуть деньги клиенту",
+   "page": "Возвраты идут на исходный способ оплаты"
+  },
+  {
+   "ask": "refund to another card",
+   "page": "Возвраты идут на исходный способ оплаты"
+  },
+  {
+   "ask": "сколько идёт возврат на карту",
+   "page": "Возвраты идут на исходный способ оплаты"
+  },
+  {
+   "ask": "спор по платежу с банком",
+   "page": "Chargeback rules"
+  },
+  {
+   "ask": "customer disputed the charge",
+   "page": "Chargeback rules"
+  },
+  {
+   "ask": "percent()",
+   "page": "Chargeback rules"
+  },
+  {
+   "ask": "which package manager do we use",
+   "page": "Use pnpm"
+  },
+  {
+   "ask": "каким менеджером пакетов пользуемся",
+   "page": "Use pnpm"
+  },
+  {
+   "ask": "pnpm-lock.yaml",
+   "page": "Use pnpm"
+  },
+  {
+   "ask": "сколько задач идёт одновременно",
+   "page": "Очередь задач и слоты"
+  },
+  {
+   "ask": "how many tasks run in parallel",
+   "page": "Очередь задач и слоты"
+  },
+  {
+   "ask": "heron-42",
+   "page": "Release codename"
+  },
+  {
+   "ask": "как называется релиз",
+   "page": "Release codename"
+  },
+  {
+   "ask": "как восстановить данные после сбоя",
+   "page": "Резервные копии базы"
+  },
+  {
+   "ask": "database backup schedule",
+   "page": "Резервные копии базы"
+  },
+  {
+   "ask": "how do people log in",
+   "page": "Authentication: passkeys first"
+  },
+  {
+   "ask": "вход без пароля",
+   "page": "Authentication: passkeys first"
+  },
+  {
+   "ask": "как писать commit message",
+   "page": "Формат сообщений коммитов"
+  },
+  {
+   "ask": "too many requests error",
+   "page": "Rate limits for the public API"
+  },
+  {
+   "ask": "ограничение числа запросов",
+   "page": "Rate limits for the public API"
+  },
+  {
+   "ask": "можно ли писать hex цвет",
+   "page": "Тёмная тема и цвета"
+  },
+  {
+   "ask": "where does a task keep its files",
+   "page": "Worktree per task"
+  },
+  {
+   "ask": "что запускается перед merge",
+   "page": "Проверка перед слиянием"
+  },
+  {
+   "ask": "когда приходит письмо",
+   "page": "Email notifications"
+  },
+  {
+   "ask": "how long are events kept",
+   "page": "Логи и их хранение"
+  },
+  {
+   "ask": "какая модель у ревьюера",
+   "page": "Model choice for agents"
+  },
+  {
+   "ask": "branch naming",
+   "page": "Как называть ветки"
+  },
+  {
+   "ask": "почему диспетчер завис",
+   "page": "Incident: stuck dispatcher on 2026-11-02"
+  },
+  {
+   "ask": "untranslated string",
+   "page": "Перевод интерфейса"
+  },
+  {
+   "ask": "где лежат токены",
+   "page": "Secrets storage"
+  },
+  {
+   "ask": "spending cap per day",
+   "page": "Стоимость запусков"
+  }
+ ]
+}

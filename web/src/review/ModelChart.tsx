@@ -1,0 +1,34 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Text } from '@astryxdesign/core/Text';
+import { useT, type Dict } from '../platform/i18n';
+import { StatechartView } from './Statechart';
+import type { StoredChart } from './charts';
+
+export function ChartVerdict({ chart }: { chart: StoredChart }) {
+  const t = useT();
+  const broken = chart.chart?.bugs.length ?? 0;
+  if (chart.stale) return <Badge variant="warning" label={t.review.stale} />;
+  if (chart.passed) return <Badge variant="success" label={t.review.holds} />;
+  return <Badge variant="error" label={broken ? t.review.broken(broken) : t.review.failed} />;
+}
+
+const sizeOf = (t: Dict, chart: StoredChart) => (chart.chart ? t.review.size(chart.chart.distinct, chart.chart.regions.reduce((n, r) => n + r.states.length, 0)) : chart.path);
+
+export function ModelChart({ chart, onOpenTask }: { chart: StoredChart; onOpenTask?: (id: string) => void }) {
+  const t = useT();
+  const { task_id: taskId } = chart;
+  return (
+    <section className="model-chart">
+      <header>
+        <div className="model-chart-title"><Text type="large" weight="semibold">{chart.title}</Text><ChartVerdict chart={chart} /></div>
+        <Text type="supporting" color="secondary">
+          {sizeOf(t, chart)} · {t.review.checked(new Date(chart.checked).toLocaleString())}
+          {taskId && onOpenTask && <> · <button type="button" className="link" onClick={() => onOpenTask(taskId)}>{t.review.fromTask}</button></>}
+        </Text>
+        {chart.stale && <Text type="supporting" color="secondary">{t.review.staleHint}</Text>}
+      </header>
+      {chart.chart ? <StatechartView chart={chart.chart} /> : <Text color="secondary">{t.review.noChart}</Text>}
+      <details className="model-chart-output"><summary>{t.review.output}</summary><pre>{chart.output}</pre></details>
+    </section>
+  );
+}

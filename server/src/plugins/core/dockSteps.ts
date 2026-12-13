@@ -1,0 +1,198 @@
+import { branchStep } from '../../flows/branchStep.js';
+import { commandStep } from '../../flows/commandStep.js';
+import { requestStep, serviceStep } from '../../flows/serviceStep.js';
+import { environmentsOf, refreshEnvironment } from '../../projects/environments.js';
+import { definePlugin } from '../plugin.js';
+import { stepRuns, type StepRun } from '../../flows/stepRegistry.js';
+import { type StepResult, type Waiting, ends, holds, waits } from '../../shapes/stepResult.shared.js';
+import { PASS } from '../../flows/steps.js';
+import { STEP } from '../../shapes/steps.shared.js';
+import { getTask, setTask, type Project, type Stage, type Task } from '../../db.js';
+import { modelStep } from '../../models/modelCommands.js';
+import { MergeConflict, mergeState, syncWithBase } from '../../platform/git.js';
+import { mergeInto, type MergePlan } from '../../platform/merge.js';
+import { mergeMethodOf } from '../../platform/merge.shared.js';
+import { withTask } from '../../flows/stepText.js';
+import { m } from '../../platform/i18n.js';
+import { conditionStep, switchStep } from '../../flows/conditionStep.js';
+import { callStep, eachStep } from '../../flows/callStep.js';
+import { MINUTE_MS } from '../../platform/units.js';
+import { flowOf, stepStarted } from '../../flows/flow.js';
+import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, checksStep, pullStep } from '../../flows/hosting.js';
+import { gitWith } from '../../platform/gitRun.js';
+import { NO_ACCESS } from '../../services/hostAccess.js';
+import { CHECK_RETRIES, policyOf, runCheck } from '../../flows/stepPolicy.js';
+
+const MAX_WAIT_MINUTES = 10_080;
+const turns = new Map<string, Promise<unknown>>();
+function inTurn<T>(projectId: string, work: () => Promise<T>, onWait: () => void): Promise<T> {
+  const before = turns.get(projectId);
+  if (before) onWait();
+  const mine = (before ?? Promise.resolve()).then(work, work);
+  const tail = mine.catch(() => {});
+  turns.set(projectId, tail);
+  void tail.then(() => { if (turns.get(projectId) === tail) turns.delete(projectId); });
+  return mine;
+}
+const DEFAULT_MERGE_TITLE = 'Merge {{task.branch}}: {{task.title}}';
+const SHORT_SHA = 7;
+export function mergePlanOf(project: Project, task: Task, stage: Stage): MergePlan & { sync: boolean } {
+  const given = stage.settings ?? {};
+  return {
+    into: given.into?.trim() || project.base_branch, method: mergeMethodOf(given.merge_method), cleanup: given.merge_cleanup === 'on', sync: given.merge_sync !== 'off',
+    title: withTask(given.merge_title?.trim() || DEFAULT_MERGE_TITLE, task), body: withTask(given.merge_body ?? '', task),
+  };
+}
+
+async function deliver(project: Project, task: Task, stage: Stage): Promise<Exclude<StepResult, Waiting>> {
+  const plan = mergePlanOf(project, task, stage);
+  const moved = plan.sync ? await syncWithBase(project, task, plan.into) : false;
+  if (moved && project.check_command && task.worktree) {
+    const check = await runCheck(project.check_command, task.worktree);
+    if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: m().checkFailedInput(project.check_command, check.output) });
+  }
+  const delivered = await mergeInto(project, getTask(task.id) ?? task, plan);
+  setTask(task.id, { delivered: JSON.stringify(delivered), ...(delivered.cleanup === 'removed' ? { worktree: null } : {}) }, false);
+  const note = delivered.after === delivered.before ? m().nothingToMerge(plan.into) : m().mergedSummary(plan.into, plan.method, delivered.after.slice(0, SHORT_SHA), delivered.files.length);
+  return ends(PASS, { note, output: { ...delivered, commit: delivered.after } });
+}
+
+export async function mergeOutlook(project: Project, task: Task) {
+  const stage = flowOf(task)?.stages.find((one) => one.kind === STEP.merge);
+  const plan = stage ? mergePlanOf(project, task, stage) : { into: project.base_branch, method: mergeMethodOf(undefined), sync: true };
+  return { ...(await mergeState(project, task, plan.into)), into: plan.into, method: plan.method, sync: plan.sync, branch: task.branch ?? '' };
+}
+
+export function mergeIntoTarget(project: Project, task: Task, stage: Stage): Promise<Exclude<StepResult, Waiting>> {
+  return inTurn(project.id, async () => {
+    const now = getTask(task.id) ?? task;
+    setTask(now.id, { activity: m().mergingInto(stage.settings?.into?.trim() || project.base_branch), heartbeat: Date.now() }, false);
+    try {
+      return await deliver(project, now, stage);
+    } catch (e) {
+      if (e instanceof MergeConflict) return ends('conflict', { note: e.message, input: m().mergeConflictInput(stage.settings?.into?.trim() || project.base_branch) });
+      return holds(e instanceof Error ? e.message : String(e));
+    } finally { setTask(task.id, { activity: '' }, false); }
+  }, () => setTask(task.id, { activity: m().mergeQueued }, false));
+}
+
+function waitUntil(task: Task, stage: Stage): StepResult {
+  const said = withTask(stage.settings?.until?.trim() ?? '', task);
+  const at = Date.parse(said);
+  if (!Number.isFinite(at)) return holds(m().waitUntilBad(stage.name, said));
+  if (at <= Date.now()) return ends(PASS, { note: m().waitUntilPast(stage.name) });
+  if (at - Date.now() > MAX_WAIT_MINUTES * MINUTE_MS) return holds(m().waitUntilFar(stage.name, MAX_WAIT_MINUTES / MINUTES_IN_DAY));
+  return waits(at);
+}
+const MINUTES_IN_DAY = 1440;
+
+const DUCKDOCK_STEPS: Record<string, StepRun> = {
+  [STEP.check]: {
+    inWorktree: true,
+    trial: true,
+    idle: (project) => !project.check_command.trim(),
+    run: async ({ task, project, stage, timeoutMs }) => {
+      if (!project.check_command.trim()) return ends(PASS, { note: m().checkNotSet(stage.name, project.name) });
+      if (!task.worktree) return holds(m().noWorktree);
+      setTask(task.id, { activity: m().checkRunning(project.check_command), heartbeat: Date.now() }, false);
+      const check = await runCheck(project.check_command, task.worktree, timeoutMs);
+      const output = { command: project.check_command, passed: check.ok, output: check.output };
+      if (check.ok) { checkFails.delete(task.id); return ends(PASS, { note: m().checkPassed(project.check_command), output }); }
+      const fails = (checkFails.get(task.id) ?? 0) + 1;
+      checkFails.set(task.id, fails);
+      if (fails > CHECK_RETRIES) return holds(m().checkStillFails(project.check_command, check.output));
+      return ends('fail', { note: m().checkFailed(project.check_command, fails, CHECK_RETRIES), input: m().checkFailedInput(project.check_command, check.output), output });
+    },
+  },
+  [STEP.command]: {
+    inWorktree: true,
+    trial: true,
+    run: async ({ task, stage, timeoutMs }) => {
+      const command = stage.settings?.command?.trim();
+      if (!command) return holds(m().stepNotSet(stage.name));
+      if (!task.worktree) return holds(m().noWorktree);
+      setTask(task.id, { activity: m().checkRunning(command), heartbeat: Date.now() }, false);
+      const result = await runCheck(command, task.worktree, timeoutMs);
+      const output = { command, passed: result.ok, output: result.output };
+      return result.ok ? ends(PASS, { note: m().commandPassed(stage.name, command), output }) : ends('fail', { note: m().commandFailed(stage.name, command), input: m().checkFailedInput(command, result.output), output });
+    },
+  },
+  [STEP.model]: {
+    inWorktree: true,
+    run: ({ task, stage, timeoutMs }) => {
+      setTask(task.id, { activity: m().modelChecking(stage.settings?.folder?.trim() ?? ''), heartbeat: Date.now() }, false);
+      return modelStep(task, stage, timeoutMs);
+    },
+  },
+  [STEP.merge]: { run: ({ task, project, stage }) => mergeIntoTarget(project, task, stage) },
+  [STEP.environment]: {
+    idle: (project) => !environmentsOf(project.id).length,
+    run: async ({ task, project, stage }) => {
+      const runs: { command: string; passed: boolean; output: string }[] = [];
+      for (const e of environmentsOf(project.id)) {
+        setTask(task.id, { activity: m().environmentRefreshing(e.name), heartbeat: Date.now() }, false);
+        const result = await refreshEnvironment(e.id);
+        runs.push({ command: e.refresh_command, passed: result.ok, output: result.output });
+        if (!result.ok) return ends('fail', { note: m().environmentFailed(stage.name, e.name), input: m().checkFailedInput(e.refresh_command, result.output), output: { environments: runs } });
+      }
+      return ends(PASS, { note: m().environmentRefreshed(stage.name, environmentsOf(project.id).map((e) => e.name).join(', ')), output: { environments: runs } });
+    },
+  },
+  [STEP.wait]: {
+    run: async ({ task, stage }) => {
+      if (task.wake) { setTask(task.id, { wake: null }, false); return ends(PASS, { note: m().waitOver(stage.name) }); }
+      if (stage.settings?.until?.trim()) return waitUntil(task, stage);
+      const minutes = Number(stage.settings?.minutes);
+      if (!Number.isFinite(minutes) || minutes <= 0 || minutes > MAX_WAIT_MINUTES) return holds(m().waitNotSet(stage.name, MAX_WAIT_MINUTES));
+      return waits(Date.now() + minutes * MINUTE_MS);
+    },
+  },
+  [STEP.request]: { trial: true, run: async ({ task, stage }) => requestStep(task, stage) },
+  [STEP.own]: { run: async ({ task, stage }) => commandStep(task, stage) },
+  [STEP.condition]: { trial: true, run: async ({ task, stage }) => conditionStep(task, stage) },
+  [STEP.switch]: { trial: true, run: async ({ task, stage }) => switchStep(task, stage) },
+  [STEP.branches]: { run: async ({ task, stage }) => branchStep(task, stage) },
+  [STEP.call]: { run: async ({ task, stage }) => callStep(task, stage) },
+  [STEP.each]: { run: async ({ task, stage }) => eachStep(task, stage) },
+  [STEP.service]: {
+    trial: true,
+    run: async ({ task, stage }) => {
+      if (task.wake) setTask(task.id, { wake: null }, false);
+      return serviceStep(task, stage, { since: stepStarted(task.id), woken: !!task.wake, withinMs: policyOf(stage).timeoutMs || CHECKS_WITHIN_MS });
+    },
+  },
+  [STEP.pull]: {
+    inWorktree: true,
+    run: ({ task, project, stage }) => {
+      setTask(task.id, { activity: m().pullOpening(stage.name), heartbeat: Date.now() }, false);
+      return pullStep(task, project, stage);
+    },
+  },
+  [STEP.checks]: {
+    inWorktree: true,
+    run: ({ task, stage }) => {
+      if (task.wake) setTask(task.id, { wake: null }, false);
+      setTask(task.id, { activity: m().checksReading(stage.name), heartbeat: Date.now() }, false);
+      return checksStep(task, stage, stepStarted(task.id), policyOf(stage).timeoutMs || CHECKS_WITHIN_MS);
+    },
+  },
+  [STEP.push]: {
+    run: async ({ task, project, stage }) => {
+      const remote = stage.settings?.remote?.trim() || DEFAULT_REMOTE;
+      setTask(task.id, { activity: m().pushing(remote, project.base_branch), heartbeat: Date.now() }, false);
+      let access = NO_ACCESS;
+      try {
+        access = await accessOf(project.repo_path, remote, task);
+        await gitWith(project.repo_path, access.env, ['push', remote, project.base_branch]);
+      } catch (e) { return holds(m().pushFailed(remote, access.hide(e instanceof Error ? e.message : String(e)))); }
+      return ends(PASS, { note: m().pushed(remote, project.base_branch) });
+    },
+  },
+};
+export const dockSteps = definePlugin({
+  id: 'duckdock.performers',
+  name: 'Built-in step performers',
+  register(api) { for (const [kind, run] of Object.entries(DUCKDOCK_STEPS)) api.perform(kind, run); },
+});
+export const idleSteps = (project: Project) => stepRuns().filter(([, step]) => step.idle?.(project)).map(([kind]) => kind);
+const checkFails = new Map<string, number>();

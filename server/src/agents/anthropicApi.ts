@@ -1,0 +1,31 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { NO_KEY, open } from './connections.js';
+import { sdkApi, type Reached } from './sdkApi.js';
+import { anthropicLimits, anthropicTurn } from './anthropicTurn.js';
+import { limitedTurn } from './adapters/duckdock/transcript.js';
+
+const MAX_ANSWER_TOKENS = 16_000;
+
+function clientOf(connection: Reached): Anthropic | null {
+  const secret = connection.secret ? open(connection.secret) : '';
+  if (connection.auth === 'endpoint') return new Anthropic({ baseURL: connection.base_url, authToken: secret || NO_KEY, apiKey: null });
+  if (connection.auth === 'api_key' && secret) return new Anthropic({ apiKey: secret });
+  return null;
+}
+
+export const anthropicApi = sdkApi<Anthropic>({
+  clientOf,
+  listed: async (client) => {
+    const models: { id: string; name: string; created: number }[] = [];
+    for await (const model of client.models.list()) models.push({ id: model.id, name: model.display_name || model.id, created: Date.parse(model.created_at) || 0 });
+    return models.sort((a, b) => b.created - a.created).map(({ id, name }) => ({ id, name }));
+  },
+  ask: async (client, { system, prompt }, model) => {
+    const response = await client.messages.create({ model, max_tokens: MAX_ANSWER_TOKENS, system, messages: [{ role: 'user', content: prompt }] });
+    if (response.stop_reason === 'refusal') throw new Error(response.stop_details?.explanation ?? 'refusal');
+    const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('').trim();
+    const usage = response.usage;
+    return { text, spent: { tokens_in: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), tokens_out: usage.output_tokens } };
+  },
+  port: (client) => ({ limits: (model) => anthropicLimits(client, model), turn: (request, output) => limitedTurn(() => anthropicTurn(client, request, output)) }),
+});

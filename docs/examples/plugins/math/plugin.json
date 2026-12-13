@@ -1,0 +1,14 @@
+{
+  "id": "math",
+  "name": "Math",
+  "version": "0.1.0",
+  "description": "A calculator for people and agents: a page, a tab in every task, a tool for agents and worked results for ```calc blocks in answers.",
+  "api": 1,
+  "entry": "index.js",
+  "ui": {
+    "entry": "ui/index.js",
+    "css": "ui/style.css",
+    "tab": { "view": "math", "title": { "en": "Math", "ru": "Математика" }, "position": "after:code" },
+    "slots": ["task:tab", "render:calc", "status"]
+  }
+}

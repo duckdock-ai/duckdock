@@ -1,0 +1,18 @@
+import '@astryxdesign/theme-neutral/fonts.css';
+import '@astryxdesign/core/reset.css';
+import '@astryxdesign/core/astryx.css';
+import '@astryxdesign/theme-neutral/theme.css';
+import '../theme/duckdock.css';
+import './styles/index.css';
+import { createRoot } from 'react-dom/client';
+import { Themed } from './platform/theme';
+import { DesktopChrome } from './platform/desktop';
+import { App } from './shell/App';
+import { present } from '../../server/src/platform/present.shared';
+
+createRoot(present(document.getElementById('root'), 'the #root element')).render(
+  <Themed>
+    <DesktopChrome />
+    <App />
+  </Themed>,
+);

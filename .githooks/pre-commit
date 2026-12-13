@@ -1,0 +1,7 @@
+#!/bin/sh
+# Fast checks before a commit: nothing secret or oversized is staged, and lint did not get worse.
+# Turn on once per clone with: bun run hooks:install
+root="$(git rev-parse --show-toplevel)" || exit 0
+cd "$root" || exit 0
+[ -x node_modules/.bin/oxlint ] || exit 0
+bun scripts/staged-guard.mjs && bun scripts/lint-gate.mjs

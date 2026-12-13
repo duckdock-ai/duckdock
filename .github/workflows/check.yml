@@ -1,0 +1,147 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+        with:
+          save-cache: 'true'
+      - name: Typecheck every workspace
+        run: bun run typecheck
+
+  lint:
+    name: Lint, copies, layers, version, secrets, docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Lint and the ban on comments
+        if: ${{ !cancelled() }}
+        run: bun run lint
+      - name: No copied code
+        if: ${{ !cancelled() }}
+        run: bun run dup
+      - name: Layers between areas
+        if: ${{ !cancelled() }}
+        run: bun run layers
+      - name: Manifests carry one version
+        if: ${{ !cancelled() }}
+        run: bun run versions
+      - name: No secrets or oversized files in the tree
+        if: ${{ !cancelled() }}
+        run: bun run secrets
+      - name: The engineering standard matches the code
+        if: ${{ !cancelled() }}
+        run: bun run docs
+
+  schema:
+    name: Migrations, schema, proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Every schema change has a migration
+        if: ${{ !cancelled() }}
+        run: bun run migrations --check
+      - name: A new database equals a migrated one
+        if: ${{ !cancelled() }}
+        run: bun run schema
+      - name: Quick proofs of the pipeline walk
+        if: ${{ !cancelled() }}
+        run: bun run prove:quick
+
+  tests:
+    name: Server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Git identity for tests that commit
+        run: |
+          git config --global user.name "DuckDock CI"
+          git config --global user.email "ci@duckdock.invalid"
+          git config --global init.defaultBranch main
+      - name: Server tests; failed files rerun once to report which are flaky, the job fails either way
+        run: bun scripts/test-ci.ts
+
+  web:
+    name: Interface build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Build the interface
+        run: bun run --filter @duckdock/web build
+
+  workflows:
+    name: Workflows lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: actionlint over every workflow
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+
+  gate:
+    name: All checks pass
+    if: ${{ always() }}
+    needs: [types, lint, schema, tests, web, workflows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every check job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error title=Checks failed::a check job ended as $result"
+              exit 1
+            fi
+          done

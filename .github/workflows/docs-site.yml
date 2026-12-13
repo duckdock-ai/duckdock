@@ -1,0 +1,75 @@
+name: docs-site
+
+on:
+  pull_request:
+    paths:
+      - website/**
+      - .github/workflows/docs-site.yml
+  push:
+    branches: [main]
+    paths:
+      - website/**
+      - .github/workflows/docs-site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-site-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Docs site build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the docs dependencies
+        uses: ./.github/actions/setup
+        with:
+          directory: website
+          save-cache: 'true'
+      - name: Typecheck the docs site
+        working-directory: website
+        run: bun run typecheck
+      - name: Build the docs site for its published address
+        working-directory: website
+        env:
+          DOCS_URL: ${{ vars.DOCS_URL }}
+          DOCS_BASE: ${{ vars.DOCS_BASE }}
+          LANDING_URL: ${{ vars.LANDING_URL }}
+        run: |
+          if [ -n "$DOCS_URL" ]; then export DUCKDOCK_DOCS_URL="$DOCS_URL"; fi
+          if [ -n "$DOCS_BASE" ]; then export DUCKDOCK_DOCS_BASE="$DOCS_BASE"; fi
+          if [ -n "$LANDING_URL" ]; then export DUCKDOCK_LANDING_URL="$LANDING_URL"; fi
+          bun run build
+      - name: Keep the built site for Pages
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: website/build
+
+  deploy:
+    name: Deploy the docs site to GitHub Pages
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.DOCS_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the built site
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

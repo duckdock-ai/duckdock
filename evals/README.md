@@ -1,0 +1,120 @@
+# evals — the live battery for DuckDock's harness
+
+Runs real tasks end to end through DuckDock with a real model and grades the outcome programmatically:
+does the harness get the work done, by which route, and what it costs. The same battery runs against
+two checkouts of DuckDock (A/B), so a change to the harness is judged by numbers before and after,
+not by impression. The model is not deterministic: every number is the mean of repeated runs, with the
+spread next to it.
+
+A battery writes its records, transcripts and readout to `results/<date>-<name>/`. Results hold the
+absolute paths and transcripts of the machine that ran them, so they stay with that machine: the
+published repository leaves `evals/results/` out.
+
+## Layout
+
+- `src/battery/` — six tasks. Each carries the edits that plant it in the fixture, the project check
+  command, the knowledge pages and pipelines it seeds through commands, how it enters (a task created
+  directly, or a message to the lead agent), a timeout, a programmatic grader (0–1 with partial credit)
+  and a reference solution the graders are checked against.
+  - `bugfix-cron-weekday` — one wrong operator in the schedule parser; `cron.test.ts` fails.
+  - `feature-cron-shortcuts` — `@daily` and friends; a decision page in the knowledge base says which
+    shortcuts are allowed and how they are built. The task text does not mention it: the grader checks
+    the rule was found and followed.
+  - `research-rework-outcomes` — a question asked in chat; it should go the research route (a
+    `Research` pipeline with a knowledge step, seeded by the task) and come back as an answer, with no code changed.
+  - `refactor-web-address` — two parallel tables become one; the tests must stay green. Behaviour
+    credit is given only when the refactor was made, so an untouched tree scores 0.
+  - `trivial-typo` — a one-word typo asked for in chat; it should take the short route (a `Small change`
+    pipeline seeded by the task: one work step with the lessons review off, the check, a person, the merge).
+  - `lead-routing` — a request in chat with three extra pipelines seeded next to the starter ones; the
+    grader checks the route and the recorded reason (`Route "…" chosen by lead agent: …`). The task is
+    stopped once routed, so this cell costs only the lead agent's turn.
+- `src/lib/fixture.ts` — the fixture repository: a `git archive` of DuckDock itself at a pinned commit
+  (`FIXTURE_COMMIT`), the task's edits applied, a fresh `git init` and one commit. Copied fresh per cell.
+  Tasks install dependencies with the project's prepare command (`bun install --frozen-lockfile`, from
+  the local cache).
+- `src/worker.ts` — one (arm, task, repetition) cell in an isolated DuckDock: its own `DUCKDOCK_HOME`,
+  its own ports (ephemeral, never the operator's), its own copy of the fixture, the server started from
+  the checkout under test with a clean environment (no `CLAUDE*`, `DUCKDOCK_*`, provider keys). It
+  verifies the `claude-code` connection (`connection.check` must say ok), creates the project, seeds,
+  starts the task or sends the chat message, then plays the operator: accepts tasks that wait at a
+  person step (`task.approve`), answers an agent's question with "decide yourself", puts aside the lead
+  agent's questions, nudges a lead that ended without a task at most twice, and starts a task the lead
+  left in the backlog. It waits for background runs (lessons) to end, so their tokens are counted,
+  grades a fresh checkout of the base branch (or of the task branch with its uncommitted changes when
+  nothing was merged), and writes the record and a transcript. Exit 3 = infrastructure error, never
+  scored.
+- `src/orchestrator.ts` — the battery: resume-safe (a cell with a record is skipped), a timeout per
+  task, limited parallelism, every failed cell retried once, three infrastructure aborts stop the run.
+- `src/lib/` — the shell, the fixture, the grading helpers and the cell folder, shared by the battery and the runners.
+- `src/report.ts` — per task and arm: score mean [min–max] and standard deviation, wall time, turns,
+  tool calls, tokens split into fresh input / cache read / cache write / output, routes, review
+  verdicts, returns, outcomes; tokens by run kind (work, review, lead, lessons, …); tool calls by name
+  for task agents and for the lead agent; what each kind of run carried when it started (from
+  `runs.context`: total, built-in tools, DuckDock tools loaded and deferred); the lesson reviews, what
+  they saved and the skill changes; errors; the grader's notes for every cell. The worker also calls
+  `harness.measure` after the cell and keeps its answer in the transcript (`measured`).
+- `src/graders.ts` — checks every grader: the untouched fixture must score at most 0.5 and the reference
+  solution exactly 1.
+
+## Running
+
+```bash
+bun install                                    # in this checkout and in every checkout under test
+bun run eval:graders                           # graders against untouched and reference trees
+
+# Two checkouts of DuckDock pinned to the commits under test
+git worktree add /tmp/duckdock-eval-a <base-sha> && (cd /tmp/duckdock-eval-a && bun install)
+git worktree add /tmp/duckdock-eval-b <change-sha> && (cd /tmp/duckdock-eval-b && bun install)
+
+# 1. One smoke cell first
+bun evals/src/worker.ts a /tmp/duckdock-eval-a trivial-typo 1 /tmp/duckdock-evals-smoke/a.json
+
+# 2. The battery
+bun run eval:battery --arms=a=/tmp/duckdock-eval-a,b=/tmp/duckdock-eval-b --reps=2 --parallel=2 \
+  --out=evals/results/$(date +%F)-<name>
+
+# 3. Readout (also written to report.md in the same folder)
+bun run eval:report evals/results/<date>-<name>
+```
+
+### Judging a proposed harness improvement
+
+A proposal from the improvements inbox that changes prompts, skills or tools waits for this battery
+(`improvement.accept` refuses it until a verdict is recorded, unless the person accepts without one).
+`improvement.eval_seed` gives its commands with agent, pipeline and project ids replaced by names
+(`{"$agent": "Coder"}`, `{"$pipeline": "Regular task"}`, `{"$project": true}`). Save that answer as a file
+and run both arms from the same checkout, one of them seeded: after the project is created and the task
+seeded, the worker resolves the names in the fresh DuckDock and runs the commands.
+
+```bash
+bun run eval:battery --arms=a=/tmp/duckdock-eval-a,b=/tmp/duckdock-eval-a --seed=b=/tmp/proposal.json \
+  --reps=2 --out=evals/results/$(date +%F)-proposal-<id>
+```
+
+Record the outcome on the proposal with `improvement.judge` (better, same or worse, and the numbers).
+
+`--tasks=id,id` runs a subset. `EVAL_CELLS` moves the cell folders (default `/tmp/duckdock-evals-cells`);
+`EVAL_KEEP=1` keeps a cell's folder for inspection; `EVAL_FIXTURE_SOURCE` names another clone that
+holds the fixture commit.
+
+Never put the cells under `~/.claude`: Claude Code's sandbox forbids shell writes there and the agents'
+commands fail. Never under `~/.duckdock`: that is the operator's live DuckDock.
+
+## Discipline
+
+- Smoke one cell before a battery, and read its transcript.
+- Infrastructure errors (server did not start, connection check failed, plan limit hit, harness crash)
+  are never scored: they are retried once and then reported apart. A cell the agent did not finish
+  (timeout, stopped task, review loop) is scored as it is and stays in the denominator.
+- Efficiency means (tokens, time, turns) are taken over cells that ran without an error.
+- Compare arms task by task, not only by the grand mean; a difference within one task's spread at n=2
+  is noise. Extend contested cells to more repetitions before concluding.
+- Interactive fairness: the operator's moves (accept, "decide yourself", nudges, manual starts) are
+  counted in every record (`approvals`, `user_roundtrips`, `manual_starts`), so a version that needs
+  more help shows it.
+- Audit anomalous cells from `*.transcript.json` (runs, events, steps, chat of the cell) before
+  publishing a verdict.
+- The fixture's own tests start servers and can flake under machine load; keep `--parallel` low.
+- Spend: each cell runs real agents on the signed-in connection. Know the size of a battery before
+  starting it (tasks × arms × repetitions).

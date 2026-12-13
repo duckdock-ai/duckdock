@@ -1,0 +1,58 @@
+import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { projectId } from './projects.js';
+
+export type ChatRole = 'user' | 'agent' | 'tool' | 'system' | 'decision' | 'shell' | 'failure' | 'summary';
+
+export const chat = sqliteTable('chat', {
+    id: integer().primaryKey({ autoIncrement: true }),
+    project_id: projectId(),
+    ts: integer().notNull(),
+    role: text().$type<ChatRole>().notNull(),
+    text: text().notNull(),
+    images: text().notNull().default('[]'),
+    conversation_id: text().references((): AnySQLiteColumn => conversations.id, { onDelete: 'cascade' }),
+    uuid: text(),
+}, (table) => [
+  index('chat_project').on(table.project_id, table.id),
+]);
+
+export const conversations = sqliteTable('conversations', {
+    id: text().primaryKey(),
+    project_id: projectId(),
+    title: text().notNull().default(''),
+    session_id: text(),
+    created: integer().notNull(),
+    updated: integer().notNull(),
+    archived: integer().notNull().default(0),
+    mode: text().notNull().default('auto'),
+    remembered: integer().notNull().default(0),
+    rewound: integer().notNull().default(0),
+    resume_at: text(),
+    context: text().notNull().default(''),
+});
+
+export const personNotes = sqliteTable('person_notes', {
+    person: text().notNull(),
+    note: text().notNull(),
+    created: integer().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.person, table.note] }),
+]);
+
+export const notices = sqliteTable('notices', {
+    id: integer().primaryKey({ autoIncrement: true }),
+    project_id: text().notNull(),
+    task_id: text(),
+    subject: text().notNull().default(''),
+    kind: text().notNull(),
+    title: text().notNull(),
+    text: text().notNull().default(''),
+    created: integer().notNull(),
+    read: integer(),
+    closed: integer(),
+    people: text().notNull().default('[]'),
+});
+export type NoticeRow = typeof notices.$inferSelect;
+export type PersonNote = typeof personNotes.$inferSelect;
+export type Conversation = typeof conversations.$inferSelect;
+export type ChatRow = typeof chat.$inferSelect;

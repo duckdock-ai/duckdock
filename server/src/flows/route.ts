@@ -1,0 +1,96 @@
+import { outcomesOf } from '../shapes/outcomes.shared.js';
+import { byHuman } from '../shapes/performers.shared.js';
+import type { Pipeline, PipelineEdge, Stage } from '../db.js';
+import { PASS, START } from '../shapes/pipeline.shared.js';
+import { END, isAuthor, needsProofAt, provesAt, stepType } from './steps.js';
+
+export type Flow = Pick<Pipeline, 'stages' | 'edges' | 'max_loops'>;
+export type Move =
+  | { kind: 'done' }
+  | { kind: 'stuck'; why: 'noReworkLine' | 'noWayOut' | 'loopsExhausted' }
+  | { kind: 'step'; next: Stage; loops: number; rework: boolean };
+
+export const lineFrom = (edges: PipelineEdge[], from: string, on: string) => edges.find((e) => e.from === from && e.on === on)?.to;
+export const stageAt = (flow: Pick<Flow, 'stages'>, id: string | null | undefined) => flow.stages.find((s) => s.id === id);
+export const outcomeKind = (stage: Stage, outcome: string) => outcomesOf(stepType(stage.kind)?.outcomes, stage).find((o) => o.id === outcome);
+const isPerson = (stage: Stage) => byHuman(stepType(stage.kind));
+
+export function entryOf(flow: Flow, stageId: string | null): Stage | undefined {
+  const at = stageAt(flow, stageId);
+  const returned = at && isPerson(at) ? stageAt(flow, lineFrom(flow.edges, at.id, 'changes')) : at;
+  return returned ?? stageAt(flow, lineFrom(flow.edges, START, PASS));
+}
+
+function pastIdle(flow: Flow, line: string, idle: (stage: Stage) => boolean) {
+  let to: string | undefined = line;
+  let next = stageAt(flow, to);
+  for (let hops = 0; next && idle(next) && hops < flow.stages.length; hops++) {
+    to = lineFrom(flow.edges, next.id, PASS);
+    next = stageAt(flow, to);
+  }
+  return { to, next };
+}
+
+export function moveBy(flow: Flow, from: Stage, outcome: string, loops: number, idle: (stage: Stage) => boolean): Move {
+  const rework = outcomeKind(from, outcome)?.rework === true;
+  const line = lineFrom(flow.edges, from.id, outcome);
+  if (!line) return { kind: 'stuck', why: rework ? 'noReworkLine' : 'noWayOut' };
+  if (rework && loops >= flow.max_loops) return { kind: 'stuck', why: 'loopsExhausted' };
+  const { to, next } = pastIdle(flow, line, idle);
+  if (to === END) return { kind: 'done' };
+  if (!next) return { kind: 'stuck', why: 'noWayOut' };
+  return { kind: 'step', next, loops: loops + (rework ? 1 : 0), rework };
+}
+
+export type FlowProblem =
+  | { kind: 'noStart' }
+  | { kind: 'unreached'; step: string }
+  | { kind: 'noLine'; step: string; outcome: string }
+  | { kind: 'noProof'; author: string; step: string }
+  | { kind: 'endless'; step: string };
+
+function unprovenAfter(author: Stage, flow: Pick<Flow, 'stages' | 'edges'>): FlowProblem[] {
+  const seen = new Set<string>();
+  const trusting: string[] = [];
+  const walk = (from: string) => {
+    for (const e of flow.edges) {
+      if (e.from !== from || e.on !== PASS || seen.has(e.to)) continue;
+      seen.add(e.to);
+      const next = stageAt(flow, e.to);
+      if (!next || !stepType(next.kind) || provesAt(next) || isAuthor(next)) continue;
+      if (needsProofAt(next)) trusting.push(next.name); else walk(next.id);
+    }
+  };
+  walk(author.id);
+  return trusting.map((step) => ({ kind: 'noProof', author: author.name, step }));
+}
+
+function endlessFrom(start: Stage, flow: Pick<Flow, 'stages' | 'edges'>): boolean {
+  const seen = new Set<string>();
+  const walk = (from: string): boolean => {
+    for (const e of flow.edges) {
+      const next = stageAt(flow, e.to);
+      if (e.from !== from || !next || isPerson(next) || outcomeKind(stageAt(flow, from) ?? start, e.on)?.rework) continue;
+      if (next.id === start.id) return true;
+      if (!seen.has(next.id)) { seen.add(next.id); if (walk(next.id)) return true; }
+    }
+    return false;
+  };
+  return !isPerson(start) && walk(start.id);
+}
+
+export function flowProblems(flow: Pick<Flow, 'stages' | 'edges'>): FlowProblem[] {
+  const first = lineFrom(flow.edges, START, PASS);
+  if (!first) return [{ kind: 'noStart' }];
+  const reached = new Set<string>();
+  const walk = (id: string) => { if (id === END || reached.has(id)) return; reached.add(id); for (const e of flow.edges) if (e.from === id) walk(e.to); };
+  walk(first);
+  const problems: FlowProblem[] = [];
+  for (const s of flow.stages) {
+    if (!reached.has(s.id)) { problems.push({ kind: 'unreached', step: s.name }); continue; }
+    for (const o of outcomesOf(stepType(s.kind)?.outcomes, s)) if (!flow.edges.some((e) => e.from === s.id && e.on === o.id)) problems.push({ kind: 'noLine', step: s.name, outcome: o.id });
+    if (isAuthor(s)) problems.push(...unprovenAfter(s, flow));
+    if (endlessFrom(s, flow)) problems.push({ kind: 'endless', step: s.name });
+  }
+  return problems;
+}

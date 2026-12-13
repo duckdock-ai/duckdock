@@ -1,0 +1,31 @@
+{
+  "name": "duckdock-docs",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "scripts": {
+    "start": "docusaurus start --port 4490 --no-open",
+    "build": "docusaurus build",
+    "serve": "docusaurus serve --port 4490 --no-open",
+    "clear": "docusaurus clear",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "bun": ">=1.3"
+  },
+  "dependencies": {
+    "@docusaurus/core": "^3",
+    "@docusaurus/preset-classic": "^3",
+    "@mdx-js/react": "^3",
+    "clsx": "^2.1.1",
+    "prism-react-renderer": "^2.4.1",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@docusaurus/module-type-aliases": "^3",
+    "@docusaurus/tsconfig": "^3",
+    "@docusaurus/types": "^3",
+    "typescript": "~5.9"
+  }
+}

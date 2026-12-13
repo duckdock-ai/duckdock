@@ -1,0 +1,109 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { branchesOf, git } from '../platform/git.js';
+import { readJson } from '../platform/stored.js';
+
+export interface Suggested { prepare: string; check: string; from: string }
+export interface RepositoryFacts {
+  remote: { url: string; host: string } | null;
+  default_branch: string;
+  base_branch: string;
+  ahead: number | null;
+  behind: number | null;
+  suggested: Suggested | null;
+}
+
+const ORIGIN = 'origin';
+const FALLBACK_BRANCHES = ['main', 'master'];
+const quiet = (cwd: string, ...args: string[]) => git(cwd, ...args).then((out) => out.trim(), () => '');
+
+function shown(url: string): { url: string; host: string } {
+  const ssh = /^[^@/]+@([^:/]+):(.+)$/.exec(url);
+  if (ssh) return { url, host: ssh[1] ?? '' };
+  try {
+    const parsed = new URL(url);
+    parsed.username = '';
+    parsed.password = '';
+    return { url: parsed.toString(), host: parsed.host };
+  } catch { return { url, host: '' }; }
+}
+
+async function defaultBranch(repo: string, base: string): Promise<string> {
+  const head = await quiet(repo, 'symbolic-ref', '--short', `refs/remotes/${ORIGIN}/HEAD`);
+  if (head) return head.replace(`${ORIGIN}/`, '');
+  const local = await branchesOf(repo).catch((): string[] => []);
+  const configured = await quiet(repo, 'config', 'init.defaultBranch');
+  return [configured, ...FALLBACK_BRANCHES].find((name) => name && local.includes(name)) ?? base;
+}
+
+async function apart(repo: string, branch: string): Promise<{ ahead: number | null; behind: number | null }> {
+  const counted = await quiet(repo, 'rev-list', '--left-right', '--count', `${branch}...${ORIGIN}/${branch}`);
+  const [ahead, behind] = counted.split(/\s+/).map(Number);
+  return counted && ahead !== undefined && behind !== undefined ? { ahead, behind } : { ahead: null, behind: null };
+}
+
+const has = (repo: string, file: string) => existsSync(join(repo, file));
+const text = (repo: string, file: string) => { try { return readFileSync(join(repo, file), 'utf8'); } catch { return ''; } };
+
+const NODE_MANAGERS = [
+  { lock: 'pnpm-lock.yaml', run: 'pnpm', prepare: 'pnpm install --frozen-lockfile' },
+  { lock: 'yarn.lock', run: 'yarn', prepare: 'yarn install --frozen-lockfile' },
+  { lock: 'bun.lock', run: 'bun run', prepare: 'bun install --frozen-lockfile' },
+  { lock: 'bun.lockb', run: 'bun run', prepare: 'bun install --frozen-lockfile' },
+  { lock: 'package-lock.json', run: 'npm run', prepare: 'npm ci' },
+];
+const WHOLE_CHECK = 'check';
+const CHECK_SCRIPTS = ['typecheck', 'lint', 'test'];
+const manifest = z.object({ scripts: z.record(z.string(), z.string()).catch({}) });
+
+function ofNode(repo: string): Suggested | null {
+  if (!has(repo, 'package.json')) return null;
+  const manager = NODE_MANAGERS.find((x) => has(repo, x.lock));
+  const scripts = readJson(text(repo, 'package.json'), manifest, { scripts: {} }).scripts;
+  const run = manager?.run ?? 'npm run';
+  const named = scripts[WHOLE_CHECK] ? [WHOLE_CHECK] : CHECK_SCRIPTS.filter((name) => scripts[name]);
+  return { prepare: manager?.prepare ?? '', check: named.map((name) => `${run} ${name}`).join(' && '), from: manager?.lock ?? 'package.json' };
+}
+
+const PYTHON_MANAGERS = [
+  { lock: 'uv.lock', prepare: 'uv sync', check: 'uv run pytest' },
+  { lock: 'poetry.lock', prepare: 'poetry install', check: 'poetry run pytest' },
+];
+function ofPython(repo: string): Suggested | null {
+  const manager = PYTHON_MANAGERS.find((x) => has(repo, x.lock));
+  if (manager) return { prepare: manager.prepare, check: manager.check, from: manager.lock };
+  const tested = has(repo, 'pytest.ini') || text(repo, 'pyproject.toml').includes('[tool.pytest');
+  return tested ? { prepare: '', check: 'python -m pytest', from: has(repo, 'pytest.ini') ? 'pytest.ini' : 'pyproject.toml' } : null;
+}
+
+const MAKE_TARGETS = ['check', 'test'];
+function ofMake(repo: string): Suggested | null {
+  const rules = text(repo, 'Makefile');
+  const target = MAKE_TARGETS.find((name) => new RegExp(`^${name}:`, 'm').test(rules));
+  return target ? { prepare: '', check: `make ${target}`, from: 'Makefile' } : null;
+}
+
+const KINDS: ((repo: string) => Suggested | null)[] = [
+  ofNode,
+  (repo) => (has(repo, 'Cargo.toml') ? { prepare: 'cargo fetch', check: 'cargo test', from: 'Cargo.toml' } : null),
+  (repo) => (has(repo, 'go.mod') ? { prepare: 'go mod download', check: 'go vet ./... && go test ./...', from: 'go.mod' } : null),
+  ofPython,
+  ofMake,
+];
+
+export function suggestedCommands(repo: string): Suggested | null {
+  const found = KINDS.map((kind) => kind(repo)).filter((s): s is Suggested => s !== null);
+  return found.find((s) => s.check) ?? found[0] ?? null;
+}
+
+export async function repositoryFacts(repo: string, base: string): Promise<RepositoryFacts> {
+  const url = await quiet(repo, 'remote', 'get-url', ORIGIN);
+  return {
+    remote: url ? shown(url) : null,
+    default_branch: await defaultBranch(repo, base),
+    base_branch: base,
+    ...(url ? await apart(repo, base) : { ahead: null, behind: null }),
+    suggested: suggestedCommands(repo),
+  };
+}

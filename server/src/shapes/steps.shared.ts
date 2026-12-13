@@ -1,0 +1,3 @@
+export const STEP = { work: 'work', review: 'review', knowledge: 'knowledge', check: 'check', human: 'human', command: 'command', environment: 'environment', merge: 'merge', push: 'push', pull: 'pull', checks: 'checks', wait: 'wait', request: 'request', service: 'service', own: 'own', group: 'group', model: 'model', condition: 'condition', switch: 'switch', call: 'call', each: 'each', branches: 'branches' } as const;
+export const STEP_SECTIONS = ['agents', 'people', 'checks', 'git', 'services', 'branching', 'waiting', 'pipelines'] as const;
+export type StepSection = (typeof STEP_SECTIONS)[number];

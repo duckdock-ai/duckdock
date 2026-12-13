@@ -1,0 +1,85 @@
+---
+title: Review and acceptance
+description: Who checks the work in DuckDock, in which order, and why merging stays with a person.
+---
+
+# Review and acceptance
+
+A worker judges its own work badly: it reads what it meant. So work in DuckDock is checked by somebody else,
+three times: by a command, by another agent, and by you.
+
+## The order of checks
+
+1. **Proof.** After an agent changes code, a proving step runs: the project check, a command, a model check
+   or the CI checks of a pull request. A pipeline that lets work reach a reviewer, a person or a merge without
+   one cannot be published.
+2. **Review by another agent.** A `review` step reads the change and gives a verdict. It cannot write: the
+   write tool is rejected, and its shell runs with the working copy closed for writing.
+3. **Acceptance by a person.** A `human` step waits for you.
+
+There is no separate judge model. The independent check is the review steps and the person.
+
+## Rework rounds
+
+A reviewer's `changes` returns the task to its author with the remarks. A pipeline limits the rounds
+(`max_loops`). When they are used up, the task stops and waits for a person rather than circling.
+
+## What you see when a task waits for you
+
+The task's report comes first:
+
+- what the worker did, and which checks it ran;
+- an answer on every acceptance criterion, with evidence;
+- what is not finished;
+- the last review: the verdict, a summary and the number of findings;
+- when DuckDock holds the task, the reason why.
+
+Then the diff of the task's branch against the base branch.
+
+## Your decision
+
+| Decision | Command | What happens |
+|---|---|---|
+| Accept | `task.approve` | The task goes on along the `pass` line of the person step. What happens next is what the pipeline has there: a merge, a pull request, a push, or nothing. |
+| Return | `task.reject` | The task goes back along the `changes` line with your comment. |
+
+Above the buttons DuckDock says what follows your acceptance, by the names of the steps up to the next
+decision of a person: "After you accept: Merge → Deploy to staging → On staging". When nothing follows, it says
+that the changes stay on the task's branch.
+
+The two buttons can carry your own words. The person step has two optional settings, the name of the accepting
+decision and the name of the returning one: "Approve the release" and "Reject" instead of "Accept" and "Return
+with a remark".
+
+After you press the accepting button there are five seconds to undo it.
+
+## Merging is yours
+
+An agent cannot merge into the base branch, and its shell refuses `git push`. The merge is performed by
+DuckDock itself at a merge step of the pipeline, never by the acceptance itself. It is always a separate commit
+that names the task's branch, so an accepted task can be undone later with `task.undo`.
+
+How accepted work is delivered is therefore the pipeline's business. The default pipeline ends with a
+[`merge`](./step-types.md#merge) step after the person. Put a pull request there instead, add a push or a
+request to a service after the merge, or leave delivery out and the accepted changes stay on the task's branch.
+
+## Doubt before handing over
+
+For work where a quiet mistake is expensive, the worker can hand its result to a doubter before the review: a
+separate agent with an empty context. It gets the task statement, the acceptance criteria, the change from the
+working copy (not the worker's retelling) and the worker's claim, and answers only with what is wrong. The
+worker must settle every remark: fix it, disprove it with a line of code or the output of a command, or name
+it as open in the report. There are at most three rounds per step run.
+
+A work step turns this on with its `doubt` setting (*Doubter check* in the step panel). The doubter runs on the
+model of the setting `doubt_model`, or the default of its runtime; a different model than the worker's catches
+other mistakes.
+
+## When a task needs you
+
+A task waits for a person for one of four reasons: an agent's question, acceptance, a decision where DuckDock
+could not go further, or a stop. The *For me* page shows what is waiting as cards with the decision inside.
+
+A project has notice rules: for each kind of notice (a decision is needed, a task stopped, a task finished)
+the channels it goes to: the bell, a system notification of the browser, or waking the lead agent. A woken lead
+agent reads the task and proposes a decision with options. It only proposes; a person chooses.

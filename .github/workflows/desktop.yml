@@ -1,0 +1,81 @@
+name: desktop
+
+on:
+  pull_request:
+    paths:
+      - desktop/**
+      - server/package.json
+      - web/package.json
+      - package.json
+      - bun.lock
+      - .github/actions/setup/**
+      - .github/workflows/desktop.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag being built (vX.Y.Z or vX.Y.Z-rc.N). Its version is stamped into the build and the update descriptions are written.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event_name }}-${{ github.ref }}-${{ inputs.tag || 'smoke' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Desktop build (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            runner: macos-latest
+          - platform: windows
+            runner: windows-latest
+          - platform: linux
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Stamp the release version into the build tree
+        if: inputs.tag != ''
+        env:
+          TAG: ${{ inputs.tag }}
+        run: bun scripts/version.ts stamp "$TAG" --apply
+      - name: Build and package the app, unsigned
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: bun desktop/src/tools/build.ts ${RELEASE_TAG:+--feed-files}
+      - name: The packages exist, install silently, and the installed server starts on a throwaway data folder
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: bun desktop/src/tools/smoke.ts --installed ${RELEASE_TAG:+--feed-files}
+      - name: Keep the packages and update descriptions
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-${{ matrix.platform }}
+          if-no-files-found: error
+          retention-days: ${{ inputs.tag != '' && 30 || 7 }}
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.zip
+            desktop/release/*.exe
+            desktop/release/*.AppImage
+            desktop/release/*.blockmap
+            desktop/release/latest*.yml

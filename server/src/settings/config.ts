@@ -1,0 +1,107 @@
+import { DEFAULT_THEME, THEMES, THEME_SETTING } from '../platform/theme.shared.js';
+import { CHAT_EFFORT, EFFORT_LEVELS } from '../platform/effort.shared.js';
+import { z } from 'zod';
+import { announce } from '../platform/bus.js';
+import { CommandError, define, mayManage } from '../platform/command.js';
+import { getSetting, saveLanguage, setSetting } from '../db.js';
+import { LANGUAGES, getLanguage, m } from '../platform/i18n.js';
+import { starterAgentsFollow } from './starterLanguage.js';
+
+const HOST = 'host';
+const MAX_HOST_CHARS = 200;
+const MAX_MODEL_CHARS = 120;
+const OWN_STEPS = 'own_step_slots';
+const LEARNING = 'learning';
+const LEARNING_INTERVAL = 'learning_interval';
+const DEFAULT_LEARNING_INTERVAL = 10;
+const IMPROVEMENT_DAYS = 'improvement_days';
+const DEFAULT_IMPROVEMENT_DAYS = 7;
+const MAX_IMPROVEMENT_DAYS = 365;
+const MAX_LEARNING_INTERVAL = 1000;
+export const EMBED_MODEL = 'knowledge_embed_model';
+const EMBED_URL = 'knowledge_embed_url';
+const TERMS_MODEL = 'knowledge_terms_model';
+const DOUBT_MODEL = 'doubt_model';
+export const MODEL_ROLES = { lead: { model: 'chat_model', connection: 'chat_connection' }, doubt: { model: DOUBT_MODEL, connection: 'doubt_connection' }, terms: { model: TERMS_MODEL, connection: 'knowledge_terms_connection' } } as const;
+export type ModelRole = keyof typeof MODEL_ROLES;
+const REMEMBER_INTERVAL = 'chat_memory_interval';
+const DEFAULT_REMEMBER_INTERVAL = 10;
+const SETUP_LATER = 'setup_later';
+const DEFAULT_OWN_STEPS = 4;
+const MAX_OWN_STEPS = 32;
+function changeLanguage(value: string) {
+  const from = getLanguage();
+  const to = z.enum(LANGUAGES).parse(value);
+  saveLanguage(to);
+  starterAgentsFollow(from, to);
+}
+interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void }
+export const SETTINGS: Setting[] = [
+  { key: THEME_SETTING, description: 'The colour scheme of the interface for everyone of this DuckDock: system (follow the computer), dark or light.', value: z.enum(THEMES), fallback: DEFAULT_THEME },
+  { key: 'language', description: 'Language of the interface and of what DuckDock writes: ru or en.', value: z.enum(LANGUAGES), fallback: 'ru', read: getLanguage, write: changeLanguage },
+  { key: HOST, description: 'The name or address of the machine DuckDock runs on, as people reach it: the addresses of the processes it starts for tasks are built from it.', value: z.string().trim().min(1).max(MAX_HOST_CHARS), fallback: 'localhost' },
+  { key: OWN_STEPS, description: "How many of DuckDock's own steps (checks, commands, merges) run at once in one project. Agents have their own limit: the project's slots.", value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_OWN_STEPS, `1 to ${MAX_OWN_STEPS}`), fallback: String(DEFAULT_OWN_STEPS) },
+  { key: LEARNING, description: 'Whether DuckDock learns from the work of its agents: after a run of an agent a background review reads the whole conversation and works what it taught into the skill library. on or off.', value: z.enum(['on', 'off']), fallback: 'on' },
+  { key: LEARNING_INTERVAL, description: 'How many tool calls of the agents of one task pass between two background reviews of its work. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_LEARNING_INTERVAL) },
+  { key: IMPROVEMENT_DAYS, description: 'How many days pass between two improvement reviews of a project: an agent reads how the work went (review returns, rejections, held and failed steps, refused tools, tokens) and proposes changes to pipelines, prompts, skills and tools for a person to accept. A review runs only when tasks were worked on since the last one. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_IMPROVEMENT_DAYS, `0 to ${MAX_IMPROVEMENT_DAYS}`), fallback: String(DEFAULT_IMPROVEMENT_DAYS) },
+  { key: REMEMBER_INTERVAL, description: 'How many messages of a person in one conversation with the lead agent pass between two background reviews of that conversation, which keep the standing facts said in it: about the person in their notes, about the project in the project knowledge. Runs only in a conversation where the lead agent acts on its own. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_REMEMBER_INTERVAL) },
+  { key: TERMS_MODEL, description: 'Model of the connected agent that writes search terms for every section of a knowledge page, in Russian and English, so that a question finds a page written in other words or another language. A small model is enough. Empty turns this off.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: 'haiku' },
+  { key: EMBED_MODEL, description: 'Model that turns knowledge pages into vectors for search by meaning, as the embedding service names it (for example bge-m3, which finds a page written in another language than the question). Empty means search by words only.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
+  { key: EMBED_URL, description: 'Address of the embedding service that speaks the Ollama API; used only when the embedding model is set.', value: z.string().trim().url().max(MAX_HOST_CHARS), fallback: 'http://127.0.0.1:11434' },
+  { key: SETUP_LATER, description: 'Whether the first-run introduction is finished or put away: off opens it (welcome, how DuckDock works, connecting a model, the first project, the first piece of work) over the interface; on leaves only the setup list in Settings → General.', value: z.enum(['on', 'off']), fallback: 'off' },
+  { key: DOUBT_MODEL, description: 'Model the doubter runs on: the separate agent with an empty context that challenges the result of a step before it is handed in. Empty means the default of its runtime; a different model than the workers catches other mistakes.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
+  { key: MODEL_ROLES.lead.connection, description: 'Account (connection id) the lead agent and the writing help run on; empty picks the first working account of their runtime.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
+  { key: MODEL_ROLES.doubt.connection, description: 'Account (connection id) the doubter runs on; empty picks the first working account.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
+  { key: MODEL_ROLES.terms.connection, description: 'Account (connection id) that writes the knowledge search terms; empty picks the first working account.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
+  { key: 'chat_model', description: 'Model the lead agent in the project chat runs on; empty means the default of its runtime.', value: z.string().max(MAX_MODEL_CHARS), fallback: '' },
+  { key: CHAT_EFFORT, description: 'How hard the lead agent in the project chat thinks and works: low, medium, high, xhigh or max; empty leaves it to the model. Higher is more thorough, slower and uses limits faster.', value: z.enum(['', ...EFFORT_LEVELS]), fallback: '' },
+];
+const find = (key: string) => { const s = SETTINGS.find((x) => x.key === key); if (!s) throw new CommandError('not_found', m().unknownSetting(key, SETTINGS.map((x) => x.key).join(', '))); return s; };
+const read = (s: Setting) => (s.read ? s.read() : getSetting(s.key) ?? s.fallback);
+function write(s: Setting, value: string) {
+  if (s.write) s.write(value); else setSetting(s.key, value);
+  announce({ type: 'state' });
+}
+
+export const ownStepSlots = (): number => Number(read(find(OWN_STEPS))) || DEFAULT_OWN_STEPS;
+
+export const setupLater = (): boolean => read(find(SETUP_LATER)) === 'on';
+export const learningOn = (): boolean => read(find(LEARNING)) === 'on';
+export const learningInterval = (): number => Number(read(find(LEARNING_INTERVAL)));
+export const improvementDays = (): number => Number(read(find(IMPROVEMENT_DAYS)));
+
+export const machineHost = (): string => read(find(HOST));
+
+export const rememberInterval = (): number => Number(read(find(REMEMBER_INTERVAL)));
+export const termsModel = (): string => read(find(TERMS_MODEL));
+export const roleRun = (role: ModelRole): { model: string; connectionId: string | null } => ({ model: read(find(MODEL_ROLES[role].model)), connectionId: read(find(MODEL_ROLES[role].connection)) || null });
+export const embedderSettings = (): { model: string; url: string } => ({ model: read(find(EMBED_MODEL)), url: read(find(EMBED_URL)) });
+
+export const configGet = define({
+  name: 'config.get', effect: 'read', description: 'Settings of DuckDock itself with their descriptions; one of them when key is given.',
+  input: z.object({ key: z.string().optional() }),
+  run: (input) => (input.key ? [find(input.key)] : SETTINGS).map((s) => ({ key: s.key, value: read(s), description: s.description })),
+});
+export const configSet = define({
+  name: 'config.set', lead: 'ask', effect: 'write', description: 'Change a setting of DuckDock itself. The value is checked before it is saved.',
+  input: z.object({ key: z.string(), value: z.string() }),
+  run: (input, actor) => {
+    if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage);
+    const setting = find(input.key);
+    const value = setting.value.safeParse(input.value);
+    if (!value.success) throw new CommandError('invalid', `${input.key}: ${value.error.issues.map((i) => i.message).join('; ')}`);
+    const changed = read(setting) !== value.data;
+    if (changed) write(setting, value.data);
+    return { key: setting.key, value: value.data, changed };
+  },
+});
+export const configUnset = define({
+  name: 'config.unset', lead: 'ask', effect: 'write', description: 'Put a setting of DuckDock back to its default.',
+  input: z.object({ key: z.string() }),
+  run: (input, actor) => {
+    if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage);
+    const setting = find(input.key);
+    write(setting, setting.fallback);
+    return { key: setting.key, value: setting.fallback, changed: true };
+  },
+});

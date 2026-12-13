@@ -1,0 +1,106 @@
+---
+title: A pipeline through a pull request and CI
+sidebar_label: Pull request and CI checks
+description: Build a pipeline that opens a pull request, waits for the checks of your hosting, and merges after a person accepts.
+---
+
+# A pipeline through a pull request and CI
+
+This guide builds a pipeline where the task's branch becomes a pull request, the checks of your hosting run
+on it, and a person decides after they pass.
+
+<Route label="A pipeline through a pull request and CI checks">
+  <Step by="agent" name="Build" kind="work" />
+  <Step by="DuckDock" name="Project check" kind="check" />
+  <Step by="DuckDock" name="Pull request" kind="pull" />
+  <Step by="DuckDock" name="CI checks" kind="checks" />
+  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="DuckDock" name="Merge" kind="merge" />
+  <Step by="DuckDock" name="Push" kind="push" />
+</Route>
+
+## Before you start
+
+- The project is a repository with a remote on GitHub.
+- The `gh` program is installed on the machine DuckDock runs on and is signed in. Both hosting steps call it.
+  If it is not found, the step holds the task and says so.
+- The project has a [check command](../getting-started/first-project.md#set-the-check-and-prepare-commands).
+- You have an agent that changes files. A new project comes with a coder; `duckdock agents` or the
+  *Agents* screen shows its exact name. Put that name where the example says `<your coder>`.
+- The GitHub connection under *Settings → Connections* is optional here: the two hosting steps use `gh`. Connect
+  it when later steps should comment, label or merge through [service actions](../concepts/step-types.md#service).
+
+## Build the pipeline
+
+Draw it on the canvas, ask the lead agent for it, or save it with one command. `pipeline.save` takes the
+steps in order: `pass` goes to the next step, and a returning outcome goes back to the nearest step that
+changes code.
+
+```sh
+duckdock run pipeline.save --input '{
+  "name": "Through a pull request",
+  "purpose": "Changes that must pass the checks of the hosting before a person looks.",
+  "steps": [
+    { "name": "Build", "type": "work", "agent": "<your coder>" },
+    { "name": "Project check", "type": "check" },
+    { "name": "Pull request", "type": "pull" },
+    { "name": "CI checks", "type": "checks", "policy": { "timeout_minutes": 90 } },
+    { "name": "Acceptance", "type": "human" },
+    { "name": "Merge", "type": "merge" },
+    { "name": "Push", "type": "push" }
+  ]
+}'
+```
+
+A pipeline saved this way is published at once.
+
+## What each hosting step does
+
+### Pull request
+
+1. Pushes the task branch to the remote and sets its upstream. The remote is the step setting `remote`; empty
+   means `origin`.
+2. Looks for an open pull request of that branch. If there is one, the push has already updated it, and the
+   step passes.
+3. Otherwise opens one against the project's base branch, with the task's title and its description as the
+   body.
+
+The address of the request goes into the task's feed and report. If the push fails or the request cannot be
+opened, the task waits for you with the reason.
+
+### CI checks
+
+The step reads the checks of the task's pull request.
+
+| What the checks say | What the step does |
+|---|---|
+| Every check passed or was skipped | `pass`: the task goes on. |
+| Any check failed or was cancelled | `fail`: the task returns to the worker with the names and links of the failed checks. |
+| Something is still running, or no check has reported yet | The task is parked without a slot and read again half a minute later. |
+| The time limit ran out | The task waits for a person, with the list of checks as it stood. |
+
+The time limit is the step's `timeout_minutes`; without one it is an hour.
+
+When the checks fail, the worker fixes the code, the project check runs again, the *Pull request* step pushes
+the branch into the same request, and the checks are read anew. Each return is a rework round and counts
+towards the pipeline's limit.
+
+## Merging stays local
+
+The merge is done by DuckDock in your repository, not by the hosting: the *Merge* step brings the base branch
+into the task's branch, repeats the project check when the base had moved, and merges. The *Push* step then
+pushes the base branch. Once the base branch on the remote contains the commits of the request, the hosting
+marks the request merged on its own.
+
+If you leave *Merge* and *Push* out, acceptance ends the task and the request stays open for you to merge on the hosting.
+
+## Why this order passes the publishing check
+
+A pipeline cannot be published when a person or a merge can be reached from code changes without proof.
+Here both the *Project check* and the *CI checks* prove the work before *Acceptance*. See
+[The check before publishing](../concepts/pipelines.md#the-check-before-publishing).
+
+## Agents cannot push
+
+A task agent's shell refuses `git push`. The push in this pipeline is performed by DuckDock itself, at steps
+you placed.
