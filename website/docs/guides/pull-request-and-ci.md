@@ -22,13 +22,17 @@ on it, and a person decides after they pass.
 ## Before you start
 
 - The project is a repository with a remote on GitHub.
-- The `gh` program is installed on the machine DuckDock runs on and is signed in. Both hosting steps call it.
-  If it is not found, the step holds the task and says so.
+- The `gh` program is installed on the machine DuckDock runs on. Both hosting steps call it. If it is not
+  found, the step holds the task and says so.
+- DuckDock can reach the repository. Connect GitHub under *Settings → Connections* (see
+  [Code hosts and services](../using/code-hosts-and-services.md)). The push and the pull request then go
+  through the task author's own connection, or a shared one, so the request is opened in the author's name.
+  Without a GitHub connection, `gh` and git use the sign-in already on the machine (`gh auth login`).
 - The project has a [check command](../getting-started/first-project.md#set-the-check-and-prepare-commands).
 - You have an agent that changes files. A new project comes with a coder; `duckdock agents` or the
   *Agents* screen shows its exact name. Put that name where the example says `<your coder>`.
-- The GitHub connection under *Settings → Connections* is optional here: the two hosting steps use `gh`. Connect
-  it when later steps should comment, label or merge through [service actions](../concepts/step-types.md#service).
+- The same GitHub connection also serves later steps that comment, label or merge through
+  [service actions](../concepts/step-types.md#service).
 
 ## Build the pipeline
 

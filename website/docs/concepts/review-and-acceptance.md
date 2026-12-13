@@ -78,8 +78,14 @@ other mistakes.
 ## When a task needs you
 
 A task waits for a person for one of four reasons: an agent's question, acceptance, a decision where DuckDock
-could not go further, or a stop. The *For me* page shows what is waiting as cards with the decision inside.
+could not go further, or a stop. The **For me** page shows what is waiting as cards with the decision inside,
+so you can answer or accept right there.
 
-A project has notice rules: for each kind of notice (a decision is needed, a task stopped, a task finished)
-the channels it goes to: the bell, a system notification of the browser, or waking the lead agent. A woken lead
-agent reads the task and proposes a decision with options. It only proposes; a person chooses.
+How you hear about it is your own choice: the bell in DuckDock, a system notification, or a message in a
+connected chat, per kind of event, with quiet hours and a daily digest. See
+[For me and notifications](../using/for-me-and-notifications.md).
+
+A project can also let these events wake the lead agent (*Settings → Project → Notifications*, *When to wake
+the lead agent*). A woken lead agent reads the task and proposes a decision with options: accept and merge,
+return to the author, write to the task agent, run again, archive, or do nothing. It only proposes; a person
+chooses. Each wake-up costs tokens.

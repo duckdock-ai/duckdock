@@ -41,7 +41,8 @@ Project settings are changed in the interface or with the `project.update` comma
 | `isolation` | `on` or `off`. See [Sandbox and isolation](./isolation.md). |
 | `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`. |
 | `archive_days` | How long finished tasks stay on the board; `0` for always. |
-| `notify` | Which kinds of notice go to which channels. |
+| `notify` | Which task events wake the lead agent: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own [notification settings](../using/for-me-and-notifications.md). |
+| `agents_start` | `on`: subtasks a task agent proposes start at once, within slots and spending limits. Otherwise they wait in the backlog. |
 | `statuses` | The columns of the board. |
 
 ### Prepare command
@@ -55,7 +56,9 @@ Every model run is recorded with its kind and its project. The dispatcher checks
 run of a task agent: past a limit the run does not start, the task stops with an explanation and waits for a
 person. The limit does not stop a turn of the lead agent, so you can still ask what happened.
 
-With a subscription the sum is the price of the same work through the API, not a charge.
+Spending is counted in the tokens the model reports, never in estimated money: a price is not something the
+model returns, and with a subscription it means nothing. *Settings → Project → Spending* shows today and the
+last seven days by kind of run; the [Week view](../using/week.md) compares one week with the one before.
 
 ### Slots
 

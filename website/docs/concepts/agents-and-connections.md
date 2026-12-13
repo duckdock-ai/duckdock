@@ -58,6 +58,22 @@ The turn limit is the budget of a step, not a failure. When it is used up, the s
 text, the tries of the step policy are not spent, the session is kept, and a repeated start continues from the
 same place. Near the end of the budget the agent once gets a note: record what is done and continue.
 
+### The tools a step gives its agent
+
+Every tool an agent has costs room in each of its turns. So DuckDock loads a small working set at once, chosen
+by the role of the step, and offers the rest by name only. The agent loads one of those with a single tool
+search when the work calls for it.
+
+| Role | Loaded at once |
+|---|---|
+| Work step | `report_result`, `ask_operator`, `block_task`, `leave_note`, `propose_task`, `memory_search`, `memory_read` |
+| Review step | `submit_review`, `ask_operator`, `memory_search`, `memory_read` |
+
+- A review step gets no tool that writes at all: no report, no knowledge or diagram writers, no skill writers.
+- A step loads what it asks for on top: the knowledge step its knowledge writers, a step with the doubter
+  turned on `ask_doubter`, a step that must return data `attach_file`, attached skills `skill_read`.
+- The DuckDock runtime has no tool search, so its agents get every tool of their role at once.
+
 ### Agents do not talk to each other
 
 Agents exchange work through tasks and project knowledge, never directly.

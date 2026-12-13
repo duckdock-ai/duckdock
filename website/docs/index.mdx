@@ -47,7 +47,7 @@ duck. The pipeline a new project comes with:
   <Card to="/concepts/pipelines/" kicker="Concepts" title="Pipelines" tone="mint">
     How a task moves through steps by their outcomes, and what a pipeline must prove before it is published.
   </Card>
-  <Card to="/concepts/step-types/" kicker="Concepts" title="Step types" tone="mint">
+  <Card to="/concepts/step-types/" kicker="Reference" title="Step types" tone="mint">
     Every step a pipeline can hold: agents, checks, git, services, branches by data, other pipelines, people.
   </Card>
   <Card to="/guides/pull-request-and-ci/" kicker="Guides" title="Pull request and CI checks" tone="sky">
@@ -56,7 +56,10 @@ duck. The pipeline a new project comes with:
   <Card to="/guides/write-a-plugin/" kicker="Guides" title="Write a plugin" tone="peach">
     Add a step type, a service or a command through the same contract the built-in parts use.
   </Card>
-  <Card to="/reference/troubleshooting/" kicker="Reference" title="Troubleshooting" tone="sky">
+  <Card to="/using/for-me-and-notifications/" kicker="Using DuckDock" title="For me and notifications" tone="mint">
+    What waits for you, and how you hear about it: the bell, a notification, a chat, a daily digest.
+  </Card>
+  <Card to="/reference/troubleshooting/" kicker="Help" title="Troubleshooting" tone="sky">
     What to do when DuckDock does not start, a connection fails or a task waits.
   </Card>
 </Cards>
@@ -76,5 +79,12 @@ duck. The pipeline a new project comes with:
   commands.
 - **Your model.** Claude Code or Codex signed in on this machine, API keys, OpenRouter, or a local model server
   (Ollama, LM Studio).
+- **Only decisions reach you.** The *For me* page holds what waits for you, with the answer inside each card.
+  You choose how you hear about it: the bell, a system notification or a chat message, with quiet hours and a
+  daily digest. The *Week* view shows how the week went.
+- **Code hosts for each person.** Give DuckDock access to chosen GitHub repositories or to GitLab; each person
+  can connect their own account, so tasks push in their name.
+- **A harness that proposes its own fixes.** DuckDock reviews how the work went and proposes changes to
+  pipelines, prompts, skills and tools. Nothing changes until you accept.
 - **Guard rails.** Agents' shells run in a sandbox of the operating system; reviews cannot write; merging is
   DuckDock's, at a step you placed.

@@ -54,10 +54,13 @@ const config: Config = {
         {
           title: 'Docs',
           items: [
-            { label: 'Getting started', to: '/getting-started/install/' },
+            { label: 'Get started', to: '/getting-started/install/' },
             { label: 'Concepts', to: '/concepts/projects/' },
+            { label: 'Using DuckDock', to: '/using/for-me-and-notifications/' },
             { label: 'Guides', to: '/guides/pull-request-and-ci/' },
             { label: 'Reference', to: '/reference/cli/' },
+            { label: 'Troubleshooting', to: '/reference/troubleshooting/' },
+            { label: 'FAQ', to: '/reference/faq/' },
           ],
         },
         {
@@ -73,6 +76,7 @@ const config: Config = {
           items: [
             { label: 'Product site', href: LANDING },
             { label: 'Source on GitHub', href: REPOSITORY },
+            { label: 'Downloads', href: `${REPOSITORY}/releases` },
             { label: 'Changelog', href: `${REPOSITORY}/blob/main/CHANGELOG.md` },
           ],
         },

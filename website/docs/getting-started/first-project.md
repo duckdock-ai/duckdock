@@ -46,8 +46,8 @@ Two project settings decide whether an agent can prove its work:
 
 - **Prepare command** runs once in the fresh working copy of every task, before its first agent. Usually it
   installs dependencies. Without it the agent cannot run the type check and the tests.
-- **Check command** is what the *Project check* step runs after the agent has finished. A check step in a
-  project without a check command stops the task and says so.
+- **Check command** is what the *Project check* step runs after the agent has finished. In a project without
+  a check command the step is passed by, so the work reaches review unchecked. Set one.
 
 DuckDock reads the repository and suggests both: it looks at the lock file and package scripts, Cargo, Go,
 Python and a Makefile. The project settings show the suggestion; you accept it with one press.
