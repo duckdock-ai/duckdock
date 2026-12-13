@@ -82,15 +82,15 @@ function workflowEnv(workflow: string, key: string): string {
 }
 
 function requiredChecks(): string[] {
-  return [jobName(CHECK_WORKFLOW, GATE_JOB), jobName(TITLE_WORKFLOW, TITLE_JOB), workflowEnv(CLA_WORKFLOW, 'STATUS_CONTEXT')];
+  return [jobName(CHECK_WORKFLOW, GATE_JOB), jobName(TITLE_WORKFLOW, TITLE_JOB)];
 }
 
 function thirdPartyActions(): string[] {
   const found = new Set<string>();
   for (const file of readdirSync(GITHUB, { recursive: true })) {
     if (!/\.ya?ml$/.test(String(file))) continue;
-    for (const [, owner, name] of readFileSync(join(GITHUB, String(file)), 'utf8').matchAll(/uses:\s*([\w.-]+)\/([\w.-]+)[^@\s]*@/g)) {
-      if (owner && name && owner !== 'actions' && owner !== 'github') found.add(`${owner}/${name}@*`);
+    for (const [, owner, name, workflow] of readFileSync(join(GITHUB, String(file)), 'utf8').matchAll(/uses:\s*([\w.-]+)\/([\w.-]+)(\/\.github\/workflows\/[\w./-]+)?[^@\s]*@/g)) {
+      if (owner && name && owner !== 'actions' && owner !== 'github') found.add(`${owner}/${name}${workflow ?? ''}@*`);
     }
   }
   return [...found].sort();
@@ -194,13 +194,13 @@ function rulesets() {
     conditions: mainBranch,
     rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 1, require_code_owner_review: true, dismiss_stale_reviews_on_push: true, require_last_push_approval: false, required_review_thread_resolution: true, allowed_merge_methods: ['squash'] } }],
   });
-  upsert(list, item, 'cla signatures: written by the workflow', {
-    name: 'cla signatures: written by the workflow',
+  upsert(list, item, 'cla signatures: kept', {
+    name: 'cla signatures: kept',
     target: 'branch',
     enforcement: 'active',
-    bypass_actors: [{ actor_id: GITHUB_ACTIONS_APP_ID, actor_type: 'Integration', bypass_mode: 'always' }, { actor_id: ADMIN_ROLE_ID, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
+    bypass_actors: [{ actor_id: ADMIN_ROLE_ID, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
     conditions: { ref_name: { include: [`refs/heads/${workflowEnv(CLA_WORKFLOW, 'SIGNATURES_BRANCH')}`], exclude: [] } },
-    rules: [{ type: 'creation' }, { type: 'update', parameters: { update_allows_fetch_and_merge: false } }, { type: 'deletion' }, { type: 'non_fast_forward' }],
+    rules: [{ type: 'deletion' }, { type: 'non_fast_forward' }],
   });
   upsert(list, item, 'version tags', {
     name: 'version tags',

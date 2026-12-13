@@ -45,6 +45,7 @@ beforeAll(async () => {
   dock = await startInstance();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Own loop' }, idShape)).id;
+  await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());
   const connection = (await dock.call('connection.create', { name: 'Fake model', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: `http://127.0.0.1:${model.port}`, models: 'fake' }, idShape)).id;
   const db = new Database(join(dock.home, 'duckdock.db'));
   db.run('UPDATE connections SET ok = 1, checked = ? WHERE id = ?', [Date.now(), connection]);

@@ -39,4 +39,10 @@ describe('commit messages', () => {
   test('git merge commits are not held to the shape', () => {
     expect(messageProblems("Merge branch 'main' into fix/slot")).toEqual([]);
   });
+
+  test('a long first line from a bot such as Dependabot passes, from a person it does not', () => {
+    const long = 'build(deps): bump google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml from 2.3.8 to 2.7.1';
+    expect(messageProblems(long, 'dependabot[bot]')).toEqual([]);
+    expect(messageProblems(long, 'Mona Lisa')).toHaveLength(1);
+  });
 });
