@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, SVGProps } from 'react';
 
 const paths = {
   history: <><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4L4.5 8.8M4.5 5v3.8h3.8" /><path d="M12 8v4.2l2.8 1.6" /></>,
@@ -74,6 +74,7 @@ const paths = {
   power: <><path d="M12 4.5v7" /><path d="M7.4 7.4a6.5 6.5 0 1 0 9.2 0" /></>,
   play: <path d="M8.5 6v12l9.5-6z" />,
   sticky: <><path d="M5 5h14v9l-5 5H5z" /><path d="M14 19v-5h5" /></>,
+  voice: <path d="M3.75 9.75v4.5M7.875 6v12M12 3.75v16.5M16.125 6.75v10.5M20.25 9.75v4.5" />,
   pin: <><path d="M9.5 4.5h5M10.5 4.5v5.2L7.5 13h9l-3-3.3V4.5" /><path d="M12 13v6.5" /></>,
 } satisfies Record<string, ReactNode>;
 
@@ -88,3 +89,11 @@ export function NavIcon({ name }: { name: IconName }) {
     </svg>
   );
 }
+
+export const glyphOf = (name: IconName) => function Glyph(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      {paths[name]}
+    </svg>
+  );
+};
