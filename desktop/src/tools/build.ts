@@ -1,7 +1,7 @@
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { UPDATE_FEED_URL } from '../app/feed.js';
+import { UPDATE_REPOSITORY } from '../app/feed.js';
 import { DESKTOP, ROOT, SERVER_ENTRY, WEB_DIST, buildInterface, bundleApp, run } from './steps.js';
 
 const STAGE = join(DESKTOP, 'out');
@@ -54,8 +54,7 @@ function stageServerFiles() {
 }
 
 function publishFlags(): string[] {
-  if (UPDATE_FEED_URL) return ['-c.publish.provider=generic', `-c.publish.url=${UPDATE_FEED_URL}`];
-  return FEED_FILES ? ['-c.publish.provider=github'] : [];
+  return FEED_FILES ? ['-c.publish.provider=github', `-c.publish.owner=${UPDATE_REPOSITORY.owner}`, `-c.publish.repo=${UPDATE_REPOSITORY.repo}`] : [];
 }
 
 rmSync(STAGE, { recursive: true, force: true });

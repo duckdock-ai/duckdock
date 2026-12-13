@@ -61,18 +61,16 @@ notes; `bun scripts/version.ts notes X.Y.Z` prints only the notes.
 
 ## Desktop updates
 
-The app reads its update feed from `UPDATE_FEED_URL` in `desktop/src/app/feed.ts`. It is empty, so the
-app reports updates as not configured. The feed is the newest published GitHub release. To turn
-updates on, change that one line to
+The app looks for updates in the newest published GitHub release of this repository
+(`desktop/src/app/feed.ts`): electron-updater reads `releases/latest`, which serves only the newest
+published release that is not a pre-release, and the `latest*.yml` attached to it. A draft is never
+offered: **publishing the draft is the switch**. A published release candidate (`--prerelease`) is
+offered only to apps whose *Versions to offer* is set to pre-release (`desktop_update_channel`), and
+never becomes `latest`. Windows and Linux download the new version and install it on restart or quit;
+macOS, unsigned, shows the new version and opens its `.dmg` (see `desktop/README.md`).
 
-```ts
-export const UPDATE_FEED_URL = 'https://github.com/duckdock-ai/duckdock/releases/latest/download/';
-```
-
-and release a version. `releases/latest/download/` serves only the newest published release that is
-not a pre-release, so a draft and a candidate are never offered: publishing the draft is the switch.
-Windows and Linux download the new version and install it on quit; macOS, unsigned, shows the new
-version and opens the `.dmg` to download (see `desktop/README.md`).
+To try a build against a local feed, serve a folder with a newer `latest-mac.yml` (or `latest.yml`,
+`latest-linux.yml`) and its packages, and start the packaged app with `DUCKDOCK_UPDATE_URL` set to it.
 
 The builds are not signed. Signing needs, later, an Apple Developer ID with notarization and a
 Windows code-signing certificate; their secrets go into the `release` environment only.

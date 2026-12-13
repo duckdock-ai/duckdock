@@ -26,7 +26,7 @@ import { NamedCommandSettings } from '../projects/NamedCommands';
 import { settingsParts } from '../platform/settingsParts';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { api, noticeRules, type NoticeRules, type Project, type State, STATES, STATUS_COLORS, statusesOf, type ProjectStatus } from '../platform/api';
+import { api, noticeRules, type DesktopUpdatePreferences, type NoticeRules, type Project, type State, STATES, STATUS_COLORS, statusesOf, type ProjectStatus } from '../platform/api';
 import { LANGUAGES, useT, type Language } from '../platform/i18n';
 import { AccountsPanel } from '../projects/Accounts';
 import { PeoplePanel, type Session } from './People.ee';
@@ -40,6 +40,7 @@ import { RepositoryFacts } from './RepositoryFacts';
 import { CarriedFiles } from '../projects/CarriedFiles';
 import { SpendSettings } from '../projects/Spend';
 import { Leftovers } from './Leftovers';
+import { UpdateSettings } from './Updates';
 import { chooseTheme, THEMES, useThemeChoice, type ThemeChoice } from '../platform/theme';
 import { extensionOf } from '../../../server/src/platform/screens.shared';
 
@@ -66,7 +67,7 @@ export function SettingsPage({ state, project, section, language, session, onSes
             {section === 'project' && others && <Selector label={t.settings.groupProjects} isLabelHidden width={220} value={project.id} onChange={(v) => v && onProject(v)} options={state.projects.map((p) => ({ value: p.id, label: p.name }))} />}
           </div>
           {section === 'project' && <ProjectSettings key={project?.id} project={project} state={state} onClose={onClose} notify={notify} />}
-          {section === 'general' && <GeneralSettings language={language} theme={theme} onLanguage={onLanguage} notify={notify} />}
+          {section === 'general' && <GeneralSettings language={language} theme={theme} updates={state.desktop_updates} onLanguage={onLanguage} notify={notify} />}
           {section === 'notifications' && <NotificationSettings notify={notify} />}
           {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
           {section === 'accounts' && <AccountsPanel notify={notify} />}
@@ -76,7 +77,7 @@ export function SettingsPage({ state, project, section, language, session, onSes
   );
 }
 
-function GeneralSettings({ language, theme, onLanguage, notify }: { language: Language; theme: ReturnType<typeof useThemeChoice>; onLanguage: (v: string | null) => void; notify: (m: string) => void }) {
+function GeneralSettings({ language, theme, updates, onLanguage, notify }: { language: Language; theme: ReturnType<typeof useThemeChoice>; updates: DesktopUpdatePreferences; onLanguage: (v: string | null) => void; notify: (m: string) => void }) {
   const t = useT();
   return (
     <>
@@ -84,6 +85,7 @@ function GeneralSettings({ language, theme, onLanguage, notify }: { language: La
         <SettingRow label={t.app.language} hint={t.settings.languageDescription}><Selector label={t.app.language} isLabelHidden options={LANGUAGES} value={language} onChange={onLanguage} /></SettingRow>
         <SettingRow label={t.settings.theme} hint={t.settings.themeDescription}><Selector label={t.settings.theme} isLabelHidden options={THEMES.map((value) => ({ value, label: t.settings.themes[value] }))} value={theme} onChange={(v) => { if (v) chooseTheme(v as ThemeChoice); }} /></SettingRow>
       </SettingGroup>
+      <UpdateSettings preferences={updates} notify={notify} />
       <SettingGroup title={t.settings.leadTitle}>
         <div className="set-free"><AboutYou notify={notify} /></div>
       </SettingGroup>

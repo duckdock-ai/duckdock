@@ -5,6 +5,11 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **The desktop app updates itself.** It looks for a new version in the newest GitHub release a few
+  seconds after it starts and then once a day. *Settings → General → Updates* shows the version, the
+  state of the check or the download, **Check for updates**, **Check automatically** and whether to
+  offer release candidates; a calm notice in the corner offers the restart or the download.
+
 ## 0.1.0 — 2026-12-13
 
 DuckDock is an experimental harness for AI coding agents, built on a different approach. Instead of

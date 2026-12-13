@@ -38,6 +38,7 @@ import { Mine, waitingOnMe } from './Mine';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
 import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
+import { UpdateNotice } from './UpdateNotice';
 import { emitPeople, Entrance, MeContext, Presence, useOwnPresence, useOwnWhereabouts, useSession, useWaitingPeople, type Session } from '../settings/People.ee';
 import { INDEX_CHANGED } from '../knowledge/SearchIndex';
 import { MemoryPage } from '../knowledge/Memory';
@@ -277,6 +278,7 @@ export function App() {
         <AgentPointer />
         <HeldAction />
         <PluginSlot name="overlay" />
+        <UpdateNotice preferences={state.desktop_updates} />
         {toast && <button className="toast" onClick={() => { toast.act?.(); dismiss(); }}>{toast.text}</button>}
       </div>
       </MeContext.Provider>

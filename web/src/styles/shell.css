@@ -209,3 +209,6 @@
 .title-strip-mark { flex: none; }
 .title-strip-name { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: -0.005em; color: var(--color-text-secondary); }
 :root[data-title-strip] #root { box-sizing: border-box; padding-top: var(--title-strip); }
+.update-notice { position: fixed; right: var(--spacing-5); bottom: var(--spacing-5); z-index: 1000; display: flex; flex-direction: column; gap: var(--spacing-3); width: min(360px, calc(100vw - 2 * var(--spacing-5))); padding: var(--spacing-4); border-radius: 16px; background: var(--color-background-popover); box-shadow: 0 12px 32px -12px var(--color-shadow), 0 0 0 var(--border-width) var(--color-border); }
+.update-notice-text { display: flex; flex-direction: column; gap: 2px; }
+.update-notice-actions { display: flex; justify-content: flex-end; gap: var(--spacing-2); }

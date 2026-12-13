@@ -20,6 +20,7 @@ const bridge: DesktopBridge = {
     state: () => ipcRenderer.invoke(CHANNELS.updateState),
     check: () => ipcRenderer.invoke(CHANNELS.updateCheck),
     apply: () => ipcRenderer.invoke(CHANNELS.updateApply),
+    configure: (preferences) => ipcRenderer.invoke(CHANNELS.updateConfigure, preferences),
     watch: (listener) => {
       const relay = (_event: IpcRendererEvent, state: UpdateState) => listener(state);
       ipcRenderer.on(CHANNELS.updateChanged, relay);

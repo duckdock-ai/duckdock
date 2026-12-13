@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { UPDATE_FEED_URL } from './feed.js';
+import { feedOf, type UpdateFeed } from './feed.js';
 
 export const PROTOCOL = 'duckdock';
 export const DATA_FOLDER = 'data';
@@ -33,4 +33,4 @@ export function serverLaunch(): ServerLaunch {
 }
 
 export const dataFolder = (): string => overrides.DUCKDOCK_HOME ?? join(app.getPath('userData'), DATA_FOLDER);
-export const updateFeed = (): string => overrides.DUCKDOCK_UPDATE_URL ?? UPDATE_FEED_URL;
+export const updateFeed = (): UpdateFeed => feedOf(overrides.DUCKDOCK_UPDATE_URL);

@@ -63,24 +63,40 @@ about DuckDock and press **Open Anyway**. After that DuckDock opens normally.
 
 ## Updates
 
-The update feed is `UPDATE_FEED_URL` in `src/app/feed.ts` (empty for now: the app reports updates
-as not configured). `DUCKDOCK_UPDATE_URL` overrides it when starting the app. When the feed is set,
-`desktop:build` also writes the update descriptions (`latest.yml`, `latest-mac.yml`,
-`latest-linux.yml`) next to the packages; they go on the feed together with the packages. With the
-feed empty, `bun desktop/src/tools/build.ts --feed-files` writes them anyway, describing the files
-of a GitHub release of this repository; the release workflow builds this way and attaches them to
-the draft release, so the feed can later serve the same files. `bun desktop/src/tools/smoke.ts`
+The app looks for new versions in the newest published release of `duckdock-ai/duckdock` on GitHub
+(`src/app/feed.ts`, electron-updater's `github` provider, which reads `releases/latest` and the
+release's `latest.yml`, `latest-mac.yml` or `latest-linux.yml`). `DUCKDOCK_UPDATE_URL` replaces it with
+a plain folder of those files when starting the app (the `generic` provider), for trying a build
+against a local feed. An app run from source (`desktop:dev`) reports updates as not configured.
+`desktop:build --feed-files` writes the update descriptions for a GitHub release; the release workflow
+builds this way and attaches them to the draft. `bun desktop/src/tools/smoke.ts`
 checks a finished build: the packages are there and the packaged server answers `/healthz` and serves
 the interface. With `--installed` it also installs the package the way a person does (the `.app` copied
 out of the `.dmg` on macOS, the NSIS installer run silently with `/S` on Windows, the AppImage
 extracted on Linux) and starts the installed server on a throwaway data folder; CI runs it this way on
 every platform.
 
-- **Windows and Linux (AppImage):** the app checks on start and from the tray menu, downloads a new
-  version in the background and offers **Restart to update**; it also installs on the next quit.
-- **macOS:** an app without an Apple Developer ID cannot replace itself. The app checks the feed
-  and shows "An update is available" with a **Download** button that opens the new `.dmg`; the
+When it checks (`src/app/updates.ts`, the rules in `src/app/updatePlan.ts`):
+
+- by itself, when **Check automatically** is on (the setting `desktop_update_check`, on by default):
+  10 seconds after the interface first reports its settings, then once a day, and when a window
+  comes to the front and a day has passed since the last check;
+- whenever the person chooses **Check for updates** in *Settings → General → Updates* or in the menu
+  bar or tray menu.
+
+The setting `desktop_update_channel` chooses the versions offered: `stable` (the default) takes only
+`releases/latest`, which GitHub never points at a draft or a pre-release; `prerelease` also offers a
+published release candidate (`allowPrerelease`). An older version is never offered.
+
+- **Windows and Linux (AppImage):** a new version downloads in the background; the app then offers
+  **Restart to update**, and otherwise installs it on the next quit.
+- **macOS:** an app without an Apple Developer ID cannot replace itself. The app shows that a new
+  version is available with a **Download** button that opens the new `.dmg` of that release; the
   person installs it over the old copy, as on the first install.
+
+The interface shows the state in *Settings → General → Updates* and, when a version is ready or
+available, a notice in the lower right corner with the action and **Later** (put away until the next
+version). The menu bar or tray menu shows the same state.
 
 ## Window
 
@@ -119,10 +135,11 @@ only inside the app, so the interface checks for it before using it.
 | `update.state()` | The update state (below) |
 | `update.check()` | Checks the feed now and returns the new state |
 | `update.apply()` | macOS: opens the download; Windows/Linux: restarts into the downloaded version |
+| `update.configure({ automatic, prerelease })` | Passes the update settings; the first call starts the checks the app makes by itself |
 | `update.watch(listener)` | Calls `listener` on every state change; returns a function that stops it |
 | `chooseFolder()` | The system folder picker; the chosen path, or `null` |
 
-The update state is one of `unconfigured`, `idle`, `checking`, `current { version }`,
+The update state is one of `unconfigured`, `idle`, `checking`, `current { version, checkedAt }`,
 `available { version, download }` (macOS), `downloading { version, percent }`,
 `ready { version }` and `failed { message }`.
 

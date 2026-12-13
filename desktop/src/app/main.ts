@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { ServerStartFailed, startServer, type RunningServer } from './serverProcess.js';
 import { loginShellPath } from './shellPath.js';
 import { createTray } from './tray.js';
-import { applyUpdate, checkUpdates, setUpUpdates, updateState, watchUpdates } from './updates.js';
+import { applyUpdate, checkUpdates, configureUpdates, setUpUpdates, updateState, watchUpdates } from './updates.js';
 import { openWindow, paintTitleBar, showPath, titleBarNow, type WindowHost } from './window.js';
 import { z } from 'zod';
 
@@ -17,7 +17,6 @@ let server: RunningServer | null = null;
 let window: BrowserWindow | null = null;
 let quitting = false;
 let pendingPath = HOME_PATH;
-const announced = new Set<string>();
 const CSS_COLOR = z.string().regex(/^(#[0-9a-f]{3,8}|rgba?\([0-9.,%\s/]+\))$/i);
 const BarColors = z.object({ color: CSS_COLOR, symbolColor: CSS_COLOR });
 
@@ -61,6 +60,7 @@ function answerInterface() {
   guarded(CHANNELS.updateState, updateState);
   guarded(CHANNELS.updateCheck, checkUpdates);
   guarded(CHANNELS.updateApply, applyUpdate);
+  guarded(CHANNELS.updateConfigure, configureUpdates);
   guarded(CHANNELS.chooseFolder, async () => {
     const options = { title: t().chooseFolder, properties: ['openDirectory' as const, 'createDirectory' as const] };
     const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
@@ -68,15 +68,8 @@ function answerInterface() {
   });
 }
 
-async function announce(state: UpdateState) {
-  window?.webContents.send(CHANNELS.updateChanged, state);
-  if ((state.kind !== 'available' && state.kind !== 'ready') || announced.has(`${state.kind}:${state.version}`)) return;
-  announced.add(`${state.kind}:${state.version}`);
-  const text = t();
-  const detail = state.kind === 'available' ? text.updateAvailableDetail(state.version) : text.updateReadyDetail(state.version);
-  const act = state.kind === 'available' ? text.download : text.restart;
-  const { response } = await dialog.showMessageBox({ type: 'info', message: text.updateAvailableTitle, detail, buttons: [act, text.later], defaultId: 0, cancelId: 1 });
-  if (response === 0) await applyUpdate();
+function announce(state: UpdateState) {
+  if (window && !window.isDestroyed()) window.webContents.send(CHANNELS.updateChanged, state);
 }
 
 function quit() {
@@ -99,7 +92,7 @@ async function start() {
   setUpUpdates();
   const refreshTray = createTray({ open: () => show(HOME_PATH), check: () => void checkUpdates(), apply: () => void applyUpdate(), quit });
   refreshTray(updateState());
-  watchUpdates((state) => { refreshTray(state); void announce(state); });
+  watchUpdates((state) => { refreshTray(state); announce(state); });
   try {
     server = await startServer({ launch: serverLaunch(), home: dataFolder(), path: await loginShellPath() });
   } catch (error) {
@@ -109,7 +102,6 @@ async function start() {
     return;
   }
   show(pendingPath);
-  void checkUpdates();
 }
 
 function run() {
