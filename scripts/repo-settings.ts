@@ -82,7 +82,7 @@ function workflowEnv(workflow: string, key: string): string {
 }
 
 function requiredChecks(): string[] {
-  return [jobName(CHECK_WORKFLOW, GATE_JOB), jobName(TITLE_WORKFLOW, TITLE_JOB), workflowEnv(CLA_WORKFLOW, 'STATUS_CONTEXT')];
+  return [jobName(CHECK_WORKFLOW, GATE_JOB), jobName(TITLE_WORKFLOW, TITLE_JOB)];
 }
 
 function thirdPartyActions(): string[] {
