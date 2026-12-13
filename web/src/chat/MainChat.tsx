@@ -9,8 +9,11 @@ import { showSection } from '../platform/route';
 import { ContextChips, MentionList, useChatContext, useMention } from '../platform/ChatContext';
 import { Button } from '@astryxdesign/core/Button';
 import { VoiceWave, type WaveMode } from './VoiceWave';
-import { ChatComposer, ChatDictationButton, ChatLayout, ChatSendButton, ChatMessage, ChatMessageBubble, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat';
+import { ChatComposer, ChatDictationButton, ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { Icon } from '@astryxdesign/core/Icon';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { glyphOf } from '../platform/icons';
 import type { Section } from '../platform/route';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
@@ -127,6 +130,9 @@ function Attachments({ images, onRemove }: { images: Attachment[]; onRemove: (i:
   );
 }
 
+const PlusGlyph = glyphOf('plus');
+const VoiceGlyph = glyphOf('voice');
+
 interface ToolsProps { context: ReturnType<typeof useChatContext>; voice: ReturnType<typeof useVoice>; onAttach: () => void; onAside: () => void; onSettings: (s: Section) => void }
 function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsProps) {
   const t = useT();
@@ -135,7 +141,7 @@ function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsP
   return (
     <>
       <DropdownMenu
-        button={{ label: '+', 'aria-label': t.chat.add, variant: 'ghost', size: 'sm' }} hasChevron={false} placement="above" alignment="start" menuWidth={260}
+        button={{ label: t.chat.add, icon: <Icon icon={PlusGlyph} size="md" />, isIconOnly: true, variant: 'ghost' }} hasChevron={false} placement="above" alignment="start" menuWidth={260}
         items={[
           { label: t.chat.attach, description: t.chat.attachHint, onClick: onAttach },
           { label: t.chat.aside.ask, description: t.chat.aside.hint, onClick: onAside },
@@ -147,11 +153,9 @@ function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsP
           { type: 'section', title: t.chat.voiceLanguage, items: [voiceItem('', t.chat.voiceAuto), voiceItem('ru-RU', 'Русский'), voiceItem('en-US', 'English')] },
         ]}
       />
-      <ChatDictationButton dictation={dictation} size="sm" label={t.chat.dictate} isHiddenWhenUnsupported />
+      <ChatDictationButton dictation={dictation} label={t.chat.dictate} isHiddenWhenUnsupported />
       {dictation.isSupported && voice.canSpeak && (
-        <button type="button" className={`voice-btn${talk ? ' on' : ''}`} onClick={voice.toggleTalk} aria-pressed={talk} title={talk ? t.chat.voiceStop : t.chat.voiceMode} aria-label={talk ? t.chat.voiceStop : t.chat.voiceMode}>
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 6.5v3M5.25 4v8M8 2.5v11M10.75 4.5v7M13.5 6.5v3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-        </button>
+        <ToggleButton label={talk ? t.chat.voiceStop : t.chat.voiceMode} isPressed={talk} onPressedChange={voice.toggleTalk} icon={<Icon icon={VoiceGlyph} size="md" />} isIconOnly />
       )}
     </>
   );
@@ -249,7 +253,6 @@ export function MainChat({ project, state: dock, tasks, onSettings, notify }: { 
             isStopShown={busy}
             onStop={() => { api(`${chat.path}/stop`, 'POST').catch((e) => notify(e.message)); }}
             placeholder={t.chat.placeholder}
-            sendButton={<span className="chat-send"><ChatSendButton /></span>}
             drawer={trial || waveMode || images.length || hasPicks(mention.found, slash.found) || hasContext(context) || chat.queued.length || chat.rewound || chat.asides.length ? (
               <>
               {trial && <TryingChip name={trial.name} />}
