@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/duckdock-ai/duckdock/releases/latest">Download</a> ·
-  <a href="https://duckdock-ai.github.io/">Documentation</a> ·
+  <a href="https://docs.duckdock.ai/">Documentation</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="LICENSE.md">Licence</a>
 </p>
@@ -78,7 +78,7 @@ fair-code licence.
 Get it from the [latest release](https://github.com/duckdock-ai/duckdock/releases/latest). The builds are
 not signed yet, so the system asks once: on macOS right-click DuckDock in Applications and choose
 **Open**; on Windows press **More info**, then **Run anyway**; on Linux make the AppImage executable and
-run it. More in [the desktop app](https://duckdock-ai.github.io/getting-started/desktop).
+run it. More in [the desktop app](https://docs.duckdock.ai/getting-started/desktop).
 
 ### 2. Connect a model
 
@@ -128,7 +128,7 @@ duckdock run task.approve id=…   # run any of them by name
 ```
 
 The interface, the lead agent, the command line and outside agents all call the same named commands.
-See the [command-line reference](https://duckdock-ai.github.io/reference/cli).
+See the [command-line reference](https://docs.duckdock.ai/reference/cli).
 
 ## How a task goes
 
@@ -141,15 +141,15 @@ See the [command-line reference](https://duckdock-ai.github.io/reference/cli).
 
 ## Documentation
 
-Everything is at **[duckdock-ai.github.io](https://duckdock-ai.github.io/)**:
+Everything is at **[docs.duckdock.ai](https://docs.duckdock.ai/)**:
 
 | Section | What it covers |
 |---|---|
-| [Getting started](https://duckdock-ai.github.io/getting-started/install) | The desktop app or the command line, the introduction, the first project and task |
-| [Concepts](https://duckdock-ai.github.io/concepts/tasks) | Projects, tasks, pipelines and ducks, the pipeline editor and expressions, agents and connections, knowledge, skills and plugins, isolation |
-| [Guides](https://duckdock-ai.github.io/guides/pull-request-and-ci) | Pull requests and CI, schedules, provider limits, writing a plugin |
-| [Reference](https://duckdock-ai.github.io/reference/cli) | The command line, the command API, settings and environment variables |
-| [Troubleshooting](https://duckdock-ai.github.io/reference/troubleshooting) | When DuckDock does not start, a connection fails or a task waits |
+| [Getting started](https://docs.duckdock.ai/getting-started/install) | The desktop app or the command line, the introduction, the first project and task |
+| [Concepts](https://docs.duckdock.ai/concepts/tasks) | Projects, tasks, pipelines and ducks, the pipeline editor and expressions, agents and connections, knowledge, skills and plugins, isolation |
+| [Guides](https://docs.duckdock.ai/guides/pull-request-and-ci) | Pull requests and CI, schedules, provider limits, writing a plugin |
+| [Reference](https://docs.duckdock.ai/reference/cli) | The command line, the command API, settings and environment variables |
+| [Troubleshooting](https://docs.duckdock.ai/reference/troubleshooting) | When DuckDock does not start, a connection fails or a task waits |
 
 For people working on DuckDock itself: [`docs/architecture.md`](docs/architecture.md) is the design and
 [`docs/engineering.md`](docs/engineering.md) the rules for code.
