@@ -1,25 +1,23 @@
 import { app, shell } from 'electron';
 import { autoUpdater, type UpdateInfo } from 'electron-updater';
-import type { UpdateState } from './bridge.js';
+import type { UpdatePreferences, UpdateState } from './bridge.js';
 import { updateFeed } from './config.js';
+import { UPDATE_CHECK_INTERVAL_MS, UPDATE_START_DELAY_MS, UpdatePreferencesShape, checkAllowed, downloadOf, nextUpdateState, passiveCheckWanted, type UpdateEvent } from './updatePlan.js';
 
-const DISK_IMAGE = /\.dmg$/;
 const installsItself = process.platform !== 'darwin';
 
 let state: UpdateState = { kind: 'idle' };
+let preferences: UpdatePreferences | null = null;
+let lastCheckedAt: number | null = null;
 const listeners = new Set<(next: UpdateState) => void>();
 
 function set(next: UpdateState) {
+  if (next === state) return;
   state = next;
   for (const listener of listeners) listener(next);
 }
 
-function downloadOf(info: UpdateInfo, feed: string): string {
-  const file = info.files.find((entry) => DISK_IMAGE.test(entry.url))?.url ?? info.path;
-  return new URL(file, feed.endsWith('/') ? feed : `${feed}/`).toString();
-}
-
-const configured = () => app.isPackaged && updateFeed() !== '';
+const happen = (event: UpdateEvent) => set(nextUpdateState(state, event, installsItself));
 
 export function watchUpdates(listener: (next: UpdateState) => void): () => void {
   listeners.add(listener);
@@ -29,23 +27,47 @@ export function watchUpdates(listener: (next: UpdateState) => void): () => void 
 export const updateState = (): UpdateState => state;
 
 export function setUpUpdates() {
-  if (!configured()) { set({ kind: 'unconfigured' }); return; }
+  if (!app.isPackaged) { set({ kind: 'unconfigured' }); return; }
   const feed = updateFeed();
-  autoUpdater.setFeedURL({ provider: 'generic', url: feed });
+  autoUpdater.setFeedURL(feed);
   autoUpdater.autoDownload = installsItself;
   autoUpdater.autoInstallOnAppQuit = installsItself;
-  autoUpdater.on('checking-for-update', () => set({ kind: 'checking' }));
-  autoUpdater.on('update-not-available', () => set({ kind: 'current', version: app.getVersion() }));
-  autoUpdater.on('update-available', (info: UpdateInfo) => set(installsItself ? { kind: 'downloading', version: info.version, percent: 0 } : { kind: 'available', version: info.version, download: downloadOf(info, feed) }));
-  autoUpdater.on('download-progress', (progress: { percent: number }) => { if (state.kind === 'downloading') set({ ...state, percent: Math.round(progress.percent) }); });
-  autoUpdater.on('update-downloaded', (info: UpdateInfo) => set({ kind: 'ready', version: info.version }));
-  autoUpdater.on('error', (error: Error) => set({ kind: 'failed', message: error.message }));
+  autoUpdater.allowPrerelease = false;
+  autoUpdater.allowDowngrade = false;
+  autoUpdater.on('checking-for-update', () => happen({ kind: 'checking' }));
+  autoUpdater.on('update-not-available', () => happen({ kind: 'none', version: app.getVersion(), at: Date.now() }));
+  autoUpdater.on('update-available', (info: UpdateInfo) => happen({ kind: 'found', version: info.version, download: downloadOf(feed, info) }));
+  autoUpdater.on('download-progress', (progress: { percent: number }) => happen({ kind: 'progress', percent: progress.percent }));
+  autoUpdater.on('update-downloaded', (info: UpdateInfo) => happen({ kind: 'downloaded', version: info.version }));
+  autoUpdater.on('error', (error: Error) => happen({ kind: 'error', message: error.message }));
 }
 
 export async function checkUpdates(): Promise<UpdateState> {
-  if (!configured()) return state;
-  try { await autoUpdater.checkForUpdates(); } catch (error) { set({ kind: 'failed', message: error instanceof Error ? error.message : String(error) }); }
+  if (!checkAllowed(state)) return state;
+  lastCheckedAt = Date.now();
+  try { await autoUpdater.checkForUpdates(); } catch (error) { happen({ kind: 'error', message: error instanceof Error ? error.message : String(error) }); }
   return state;
+}
+
+function checkWhenDue() {
+  if (passiveCheckWanted(preferences, lastCheckedAt, Date.now())) void checkUpdates();
+}
+
+function schedulePassiveChecks() {
+  setTimeout(checkWhenDue, UPDATE_START_DELAY_MS);
+  setInterval(checkWhenDue, UPDATE_CHECK_INTERVAL_MS);
+  app.on('browser-window-focus', checkWhenDue);
+}
+
+export function configureUpdates(input: unknown) {
+  const next = UpdatePreferencesShape.parse(input);
+  const before = preferences;
+  preferences = next;
+  if (state.kind === 'unconfigured') return;
+  autoUpdater.allowPrerelease = next.prerelease;
+  if (!before) { schedulePassiveChecks(); return; }
+  if (before.prerelease !== next.prerelease) void checkUpdates();
+  else if (!before.automatic && next.automatic) checkWhenDue();
 }
 
 export async function applyUpdate(): Promise<void> {

@@ -27,7 +27,7 @@ import './admin/measureCommands.js';
 import './improve/improvements.js';
 import { IMPROVE_SWEEP_MS, sweepImprovements } from './improve/review.js';
 import { DEFAULT_THEME, THEME_SETTING } from './platform/theme.shared.js';
-import { setupLater } from './settings/config.js';
+import { desktopUpdates, setupLater } from './settings/config.js';
 import { WATCH_MS, environmentRefresh, environmentRemove, environmentSave, environmentStop, shownEnvironment, watchEnvironments } from './projects/environments.js';
 import { proposalAccept, proposalList, proposalReject } from './knowledge/proposals.js';
 import { gate, peopleRoutes } from './people/access.js';
@@ -111,7 +111,7 @@ app.get('/api/state', async (c) => {
   return c.json({
     projects: listProjects().map((p) => ({ ...p, properties: JSON.stringify(projectProperties(p)), statuses: JSON.stringify(projectStatuses(p)), notify: JSON.stringify(rulesOf(p)), idle_steps: idleSteps(p) })), agents: listAgents(), tasks: listTasks().map((task) => ({ ...shown(task), version_id: flows.tasks[task.id] ?? null })), pipelines: listPipelines().map((p) => ({ ...p, changed: flowChanged(p), start_form: flowOf({ pipeline_id: p.id, run_id: null })?.inputs ?? null, lacks: pipelineLacks(flowOf({ pipeline_id: p.id, run_id: null }) ?? p) })), flows: flows.versions, task_actions: taskActions(), runtimes: await runtimeInfo(),
     service_connections: shownServiceConnections(viewerOf(c.get('actor'))), spend_today: spendToday(),
-    step_types: stepTypeList(getLanguage()), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, language: getLanguage(), theme: getSetting(THEME_SETTING) ?? DEFAULT_THEME, chat_model: getSetting('chat_model') ?? '', chat_effort: getSetting(CHAT_EFFORT) ?? '', setup_later: setupLater(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView),
+    step_types: stepTypeList(getLanguage()), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, language: getLanguage(), theme: getSetting(THEME_SETTING) ?? DEFAULT_THEME, chat_model: getSetting('chat_model') ?? '', chat_effort: getSetting(CHAT_EFFORT) ?? '', setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView),
   });
 });
 

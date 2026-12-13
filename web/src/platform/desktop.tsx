@@ -1,6 +1,9 @@
-import { useEffect, useRef } from 'react';
 import { Duck } from './Duck';
+import { useEffect, useRef, useState } from 'react';
+import type { UpdatePreferences, UpdateState } from '../../../desktop/src/app/bridge';
 import { useDark } from './theme';
+
+export type { UpdateState };
 
 type DesktopPlatform = 'mac' | 'win' | 'linux';
 interface TitleBarColors { color: string; symbolColor: string }
@@ -13,11 +16,19 @@ interface DesktopShell {
     watch: (listener: (bar: TitleBar) => void) => () => void;
   };
 }
+interface DesktopUpdates {
+  state: () => Promise<UpdateState>;
+  check: () => Promise<UpdateState>;
+  apply: () => Promise<void>;
+  configure: (preferences: UpdatePreferences) => Promise<void>;
+  watch: (listener: (state: UpdateState) => void) => () => void;
+}
 
 const PLATFORMS: DesktopPlatform[] = ['mac', 'win', 'linux'];
 const BAR_CALLS = ['setColors', 'current', 'watch'];
 const MARK = 16;
 const NAME = 'DuckDock';
+const UPDATE_CALLS = ['state', 'check', 'apply', 'configure', 'watch'];
 
 function desktopShell(): DesktopShell | null {
   const found: unknown = Reflect.get(window, 'duckdockDesktop');
@@ -60,4 +71,35 @@ export function DesktopChrome() {
       <span className="title-strip-name">{NAME}</span>
     </div>
   );
+}
+
+function desktopUpdates(): { updates: DesktopUpdates; version: () => Promise<string> } | null {
+  const found: unknown = Reflect.get(window, 'duckdockDesktop');
+  if (!found || typeof found !== 'object' || !('update' in found) || !('version' in found)) return null;
+  const { update, version } = found;
+  if (!update || typeof update !== 'object' || typeof version !== 'function') return null;
+  if (!UPDATE_CALLS.every((call) => typeof Reflect.get(update, call) === 'function')) return null;
+  return { updates: update as DesktopUpdates, version: version as () => Promise<string> };
+}
+
+export interface DesktopUpdateControl { state: UpdateState; version: string; check: () => void; apply: () => void }
+
+export function useDesktopUpdates(): DesktopUpdateControl | null {
+  const [desktop] = useState(desktopUpdates);
+  const [state, setState] = useState<UpdateState>({ kind: 'idle' });
+  const [version, setVersion] = useState('');
+  useEffect(() => {
+    if (!desktop) return;
+    void desktop.updates.state().then(setState);
+    void desktop.version().then(setVersion);
+    return desktop.updates.watch(setState);
+  }, [desktop]);
+  if (!desktop) return null;
+  return { state, version, check: () => { void desktop.updates.check().then(setState); }, apply: () => { void desktop.updates.apply(); } };
+}
+
+export function useDesktopUpdatePreferences(preferences: UpdatePreferences) {
+  const [desktop] = useState(desktopUpdates);
+  const { automatic, prerelease } = preferences;
+  useEffect(() => { if (desktop) void desktop.updates.configure({ automatic, prerelease }); }, [desktop, automatic, prerelease]);
 }

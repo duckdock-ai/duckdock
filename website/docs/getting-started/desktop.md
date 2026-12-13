@@ -52,16 +52,24 @@ the FUSE 2 library (`libfuse2`) to run an AppImage.
 
 ## Updates {#updates}
 
-The app looks for a new version on start, and when you choose **Check for updates** in the menu bar or tray
-menu. That menu also says how a download is going.
+The app looks for a new version a few seconds after it starts and then once a day, while **Check
+automatically** is on in *Settings → General → Updates*. **Check for updates** there, or in the menu bar or
+tray menu, checks at once. The same place shows the version you run and how the check or the download is
+going.
 
 - **Windows and Linux (AppImage):** the new version downloads in the background, and the app offers
   **Restart to update**. Otherwise it installs on the next quit.
 - **macOS:** an app without an Apple Developer ID cannot replace itself. The app says that a new version is
   available and **Download** opens its `.dmg`; install it over the old copy, as on the first install.
 
-Only published versions are offered, never a draft or a release candidate. An app built from source without a
-feed says that updates are not configured; `DUCKDOCK_UPDATE_URL` sets the feed when starting it.
+When a version is ready or available, a small notice in the corner offers the same action; **Later** puts it
+away until the next version.
+
+Only published versions are offered, never a draft. *Versions to offer* set to **Pre-release** also offers
+release candidates once they are published. An app built from source says that it gets no updates;
+`DUCKDOCK_UPDATE_URL` sets another feed when starting it.
+
+DuckDock installed with the command line updates with `duckdock update`; its *Settings → General* says so.
 
 ## What the app needs from the machine
 
