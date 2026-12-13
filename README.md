@@ -71,9 +71,9 @@ fair-code licence.
 
 | Platform | File |
 |---|---|
-| macOS (Apple silicon) | `DuckDock-<version>-arm64.dmg` |
-| Windows | `DuckDock-Setup-<version>.exe` |
-| Linux | `DuckDock-<version>.AppImage` |
+| macOS (Apple silicon) | `DuckDock-macOS-arm64.dmg` |
+| Windows | `DuckDock-Windows-Setup.exe` |
+| Linux | `DuckDock-Linux.AppImage` |
 
 Get it from the [latest release](https://github.com/duckdock-ai/duckdock/releases/latest). The builds are
 not signed yet, so the system asks once: on macOS right-click DuckDock in Applications and choose
@@ -145,11 +145,12 @@ Everything is at **[docs.duckdock.ai](https://docs.duckdock.ai/)**:
 
 | Section | What it covers |
 |---|---|
-| [Getting started](https://docs.duckdock.ai/getting-started/install) | The desktop app or the command line, the introduction, the first project and task |
-| [Concepts](https://docs.duckdock.ai/concepts/tasks) | Projects, tasks, pipelines and ducks, the pipeline editor and expressions, agents and connections, knowledge, skills and plugins, isolation |
+| [Get started](https://docs.duckdock.ai/getting-started/install) | The desktop app or the command line, the introduction, the first project and task |
+| [Concepts](https://docs.duckdock.ai/concepts/tasks) | Projects, tasks, pipelines and ducks, agents and connections, review, knowledge, skills and plugins, isolation |
+| [Using DuckDock](https://docs.duckdock.ai/using/for-me-and-notifications) | For me and notifications, the Week view, the pipeline editor, code hosts and services, harness improvements, schedules |
 | [Guides](https://docs.duckdock.ai/guides/pull-request-and-ci) | Pull requests and CI, schedules, provider limits, writing a plugin |
-| [Reference](https://docs.duckdock.ai/reference/cli) | The command line, the command API, settings and environment variables |
-| [Troubleshooting](https://docs.duckdock.ai/reference/troubleshooting) | When DuckDock does not start, a connection fails or a task waits |
+| [Reference](https://docs.duckdock.ai/reference/cli) | Step types, expressions, the command line, the command API, settings and environment variables |
+| [Troubleshooting](https://docs.duckdock.ai/reference/troubleshooting) and [FAQ](https://docs.duckdock.ai/reference/faq) | When DuckDock does not start, a connection fails or a task waits; common questions |
 
 For people working on DuckDock itself: [`docs/architecture.md`](docs/architecture.md) is the design and
 [`docs/engineering.md`](docs/engineering.md) the rules for code.
