@@ -2,7 +2,7 @@
 .diagram.as-text { display: flex; flex-direction: column; gap: var(--spacing-3); padding: var(--spacing-3); overflow: auto; }
 .dg-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2); padding: var(--spacing-2) var(--spacing-3); border-block-end: var(--border-width) solid var(--color-border); background: var(--color-background-surface); }
 .dg-bar .spacer { flex: 1; }
-.diagram.full { position: fixed; inset: 0; z-index: 40; height: auto; border-radius: 0; }
+.diagram.full { position: fixed; inset: var(--title-strip) 0 0; z-index: 40; height: auto; border-radius: 0; }
 .diagram.as-text .dg-bar { margin: calc(var(--spacing-3) * -1) calc(var(--spacing-3) * -1) 0; }
 .dg-text { margin: 0; font-family: var(--font-family-code); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-text-primary); }
 .dg-empty { pointer-events: none; color: var(--color-text-secondary); font-size: 13px; padding-block-start: var(--spacing-8); max-width: 420px; text-align: center; }

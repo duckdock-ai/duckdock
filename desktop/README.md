@@ -84,22 +84,24 @@ every platform.
 
 ## Window
 
-The window has no system title bar; the interface reaches the top edge.
+The window has no system title bar. In its place the interface draws one title strip, 40 px tall
+and the same on every system: the duck and the name on a strip in the window's background colour,
+with the content starting below it. The whole strip drags the window; double-clicking it zooms or
+maximises as the system does.
 
-- **macOS:** the traffic lights sit in the top of the left rail (`titleBarStyle: 'hidden'`,
-  `trafficLightPosition` 16, 16): the rail is 84 px wide in the app, the lights keep the same
-  margin from its top and left edges, and the rail's buttons widen with it (up to 44 px). In full
-  screen the lights are hidden: the shell reports it, the room above the buttons goes and the
-  rail returns to its browser width.
-- **Windows and Linux:** `titleBarStyle: 'hidden'` with `titleBarOverlay`: the system draws
-  minimise, maximise and close at the top right in the colours of the panel bar, and the interface
-  sends new colours when the theme changes. The panel bar, and the chat header when the chat is alone, leave room for them on the right.
-- The rail and the empty part of the panel bar drag the window; double-clicking them zooms or
-  maximises as the system does. Buttons, tabs and inputs in them do not drag.
+- **macOS:** `titleBarStyle: 'hidden'` with `trafficLightPosition` centred in the strip; the
+  traffic lights sit at its left and the strip leaves 86 px for them.
+- **Windows and Linux:** `titleBarStyle: 'hidden'` with `titleBarOverlay` as tall as the strip: the
+  system draws minimise, maximise and close at its right in the strip's colours, the strip leaves
+  138 px for them, and the interface sends new colours when the theme changes.
+- In full screen the window controls are hidden and so is the strip.
 
 The interface marks the root element with `data-desktop="mac" | "win" | "linux"`,
-`data-desktop-full` in full screen and the `--desktop-inset` variable (`web/src/platform/desktop.tsx`); the rules are at the end of
-`web/src/styles/shell.css`. In a browser neither is set and nothing changes.
+`data-desktop-full` in full screen, `data-title-strip` while the strip shows, and the variables
+`--title-strip` (its height) and `--desktop-inset` (the room for the window controls)
+(`web/src/platform/desktop.tsx`); the rules are at the end of `web/src/styles/shell.css`, and screens
+that cover the window (the boot screen, a diagram or a change shown full size) start below the strip.
+In a browser none of this is set and nothing changes.
 
 ## What the shell gives the interface
 
@@ -109,10 +111,10 @@ only inside the app, so the interface checks for it before using it.
 | Member | What it does |
 |---|---|
 | `platform` | `'mac'`, `'win'` or `'linux'` |
-| `titleBar.side`, `titleBar.inset`, `titleBar.fullScreen` | Where the window controls are (`left` on macOS, `right` elsewhere), how much room they need in CSS pixels (height above the rail on macOS, width at the right elsewhere; 0 in full screen) and whether the window is in full screen |
+| `titleBar.side`, `titleBar.inset`, `titleBar.strip`, `titleBar.fullScreen` | Where the window controls are (`left` on macOS, `right` elsewhere), how much width they need in the title strip in CSS pixels, the strip's height (both 0 in full screen) and whether the window is in full screen |
 | `titleBar.current()` | The title bar as it is now |
 | `titleBar.watch(listener)` | Calls `listener` with the new title bar when the window enters or leaves full screen; returns a function that stops it |
-| `titleBar.setColors({ color, symbolColor })` | Repaints the Windows/Linux window controls; colours as `#hex` or `rgb()` |
+| `titleBar.setColors({ color, symbolColor })` | Repaints the Windows/Linux window controls to match the strip; colours as `#hex` or `rgb()`; does nothing on macOS |
 | `version()` | The app version |
 | `update.state()` | The update state (below) |
 | `update.check()` | Checks the feed now and returns the new state |
