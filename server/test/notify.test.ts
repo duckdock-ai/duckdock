@@ -90,8 +90,10 @@ test('the digest and the week count finished, waiting, returned and failed work 
   expect(digest.waiting.map((w) => w.title)).toContain('Write the guide');
   expect(digest.stuck.find((s) => s.title === 'Upgrade the build')).toMatchObject({ how: 'failed', why: 'tsc: 3 errors' });
   expect(digest.stuck.find((s) => s.title === 'Fix the header')?.how).toBe('returned');
-  expect(digest.tokens).toBe(4600);
-  expect(digest.spend[0]?.kinds.map((k) => k.kind)).toEqual(['work', 'review']);
+  const ours = digest.spend.find((p) => p.project_id === project.id);
+  expect(ours?.tokens).toBe(4600);
+  expect(digest.tokens).toBe(digest.spend.reduce((sum, p) => sum + p.tokens, 0));
+  expect(ours?.kinds.map((k) => k.kind)).toEqual(['work', 'review']);
   expect(digestText(digest)).toContain('Add login');
 
   const week = run(reportWeek, { project_id: project.id }, lead);

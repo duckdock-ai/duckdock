@@ -194,13 +194,13 @@ function rulesets() {
     conditions: mainBranch,
     rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 1, require_code_owner_review: true, dismiss_stale_reviews_on_push: true, require_last_push_approval: false, required_review_thread_resolution: true, allowed_merge_methods: ['squash'] } }],
   });
-  upsert(list, item, 'cla signatures: written by the workflow', {
-    name: 'cla signatures: written by the workflow',
+  upsert(list, item, 'cla signatures: kept', {
+    name: 'cla signatures: kept',
     target: 'branch',
     enforcement: 'active',
-    bypass_actors: [{ actor_id: GITHUB_ACTIONS_APP_ID, actor_type: 'Integration', bypass_mode: 'always' }, { actor_id: ADMIN_ROLE_ID, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
+    bypass_actors: [{ actor_id: ADMIN_ROLE_ID, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
     conditions: { ref_name: { include: [`refs/heads/${workflowEnv(CLA_WORKFLOW, 'SIGNATURES_BRANCH')}`], exclude: [] } },
-    rules: [{ type: 'creation' }, { type: 'update', parameters: { update_allows_fetch_and_merge: false } }, { type: 'deletion' }, { type: 'non_fast_forward' }],
+    rules: [{ type: 'deletion' }, { type: 'non_fast_forward' }],
   });
   upsert(list, item, 'version tags', {
     name: 'version tags',

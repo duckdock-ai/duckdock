@@ -35,6 +35,7 @@
     "perMachine": false
   },
   "linux": {
+    "executableName": "duckdock",
     "target": ["AppImage"],
     "category": "Development",
     "icon": "assets/icon.png",
