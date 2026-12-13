@@ -89,8 +89,8 @@ function thirdPartyActions(): string[] {
   const found = new Set<string>();
   for (const file of readdirSync(GITHUB, { recursive: true })) {
     if (!/\.ya?ml$/.test(String(file))) continue;
-    for (const [, owner, name] of readFileSync(join(GITHUB, String(file)), 'utf8').matchAll(/uses:\s*([\w.-]+)\/([\w.-]+)[^@\s]*@/g)) {
-      if (owner && name && owner !== 'actions' && owner !== 'github') found.add(`${owner}/${name}@*`);
+    for (const [, owner, name, workflow] of readFileSync(join(GITHUB, String(file)), 'utf8').matchAll(/uses:\s*([\w.-]+)\/([\w.-]+)(\/\.github\/workflows\/[\w./-]+)?[^@\s]*@/g)) {
+      if (owner && name && owner !== 'actions' && owner !== 'github') found.add(`${owner}/${name}${workflow ?? ''}@*`);
     }
   }
   return [...found].sort();

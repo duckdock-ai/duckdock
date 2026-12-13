@@ -48,11 +48,17 @@ jobs:
           if [ -n "$DOCS_BASE" ]; then export DUCKDOCK_DOCS_BASE="$DOCS_BASE"; fi
           if [ -n "$LANDING_URL" ]; then export DUCKDOCK_LANDING_URL="$LANDING_URL"; fi
           bun run build
+      - name: Pack the built site the way Pages reads it
+        if: github.event_name == 'workflow_dispatch'
+        run: tar --dereference --hard-dereference --directory website/build -cf "$RUNNER_TEMP/artifact.tar" --exclude=.git --exclude=.github .
       - name: Keep the built site for Pages
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          path: website/build
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
 
   deploy:
     name: Deploy the docs site to GitHub Pages
