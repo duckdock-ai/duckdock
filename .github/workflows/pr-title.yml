@@ -30,6 +30,7 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: bun scripts/commit-message.ts --pull-request
       - name: Every commit of the pull request follows the commit rules
         env:
