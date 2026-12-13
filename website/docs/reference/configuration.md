@@ -71,7 +71,8 @@ These are set by the desktop app and its build; you need them only to run a pack
 | Variable | What it is |
 |---|---|
 | `DUCKDOCK_LICENSE_CERT` | A licence certificate given at start. When set, the certificate cannot be changed from the interface. See [Licence](../project/licence.md#the-certificate). |
-| `JAVA_HOME` | Where DuckDock looks for Java first, for checking behaviour models. Java 11 or newer is needed for that. |
+| `JAVA_HOME` | Where DuckDock looks for Java first, for the [model check](../concepts/step-types.md#model). It needs Java 11 or newer. |
+| `DUCKDOCK_GITHUB_CLIENT_ID`, `DUCKDOCK_GITHUB_APP_SLUG`, `DUCKDOCK_GITLAB_CLIENT_ID` | For development of DuckDock only: a GitHub App or GitLab application of your own instead of DuckDock's. See [Code hosts and services](../using/code-hosts-and-services.md). |
 
 ## Settings {#settings}
 
@@ -88,7 +89,7 @@ Only a person who manages DuckDock may change a setting.
 
 | Key | Default | What it is |
 |---|---|---|
-| `theme` | `dark` | The colour scheme of the interface for everyone: `system`, `dark` or `light`. |
+| `theme` | `system` | The colour scheme of the interface for everyone: `system` (follow the computer), `dark` or `light`. |
 | `language` | `ru` | Language of the interface and of what DuckDock writes: `ru` or `en`. On a first start DuckDock takes it from the system language. |
 | `host` | `localhost` | The name or address of the machine as people reach it. The addresses of the processes DuckDock starts for tasks are built from it. |
 | `own_step_slots` | `4` | How many of DuckDock's own steps (checks, commands, merges) run at once in one project, 1 to 32. Agents have their own limit: the project's slots. |
@@ -99,6 +100,7 @@ Only a person who manages DuckDock may change a setting.
 | `doubt_connection` | empty | The connection the doubter runs on. Empty picks the first working one. |
 | `learning` | `on` | Whether DuckDock learns from the work of its agents: `on` or `off`. |
 | `learning_interval` | `10` | How many tool calls of the agents of one task pass between two background reviews of its work. `0` leaves only the review a person starts by hand. |
+| `improvement_days` | `7` | How many days pass between two [improvement reviews](../using/improvements.md) of a project. A review runs only when agents worked since the last one. `0` leaves only the review a person starts. |
 | `chat_memory_interval` | `10` | How many messages of a person in one conversation pass between two background reviews of that conversation. `0` leaves only the review a person starts by hand. |
 | `knowledge_terms_model` | `haiku` | Model that writes search terms for every section of a knowledge page. A small model is enough. Empty turns this off. |
 | `knowledge_terms_connection` | empty | The connection that writes the search terms. Empty picks the first working one. |
@@ -129,7 +131,7 @@ Everything DuckDock keeps is under `DUCKDOCK_HOME`. The parts you are most likel
 | `workspaces/` | The repositories of projects without a folder. |
 | `files/` | Files attached to tasks and pictures in documents. |
 | `artifacts/` | What agents' browsers saved for a task: screenshots, traces. |
-| `tools/` | Programs DuckDock downloaded itself, such as the model checker. |
+| `tools/` | Programs DuckDock downloaded itself, such as the checker for the model check. |
 | `quarantine/` | Skills being inspected before they are installed. |
 | `plugin-data/` | The data of each plugin. |
 

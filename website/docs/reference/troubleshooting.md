@@ -71,13 +71,22 @@ any runtime; see [Runtimes](../concepts/agents-and-connections.md#runtimes).
 | What you see | What to do |
 |---|---|
 | *Needs you* | An agent asked a question, a person step was reached, an outcome has no line, or DuckDock could not go further. The task's report says which. |
-| The *Project check* step stops the task | The project has no check command. Set one in the project settings; DuckDock suggests it from the repository. |
+| The *Project check* step was passed by, and broken code reached review | The project has no check command, so the step has nothing to run. Set one in the project settings; DuckDock suggests it from the repository. |
 | The agent cannot run the tests | Set the prepare command (for example `bun install` or `npm ci`) so dependencies are installed in every new working copy. |
 | Files such as `.env` are missing in the working copy | Add their paths to the project's carried files. Only files git ignores are carried. |
-| The pull request or CI step waits | The `gh` program is not installed or not signed in on the machine DuckDock runs on. Run `gh auth login`. |
-| The model check step waits | Java 11 or newer is needed. The panel of the model check step installs the checker itself; Java comes from your system or `JAVA_HOME`. |
+| The pull request or CI step waits | The `gh` program is not installed on the machine DuckDock runs on, or nothing gives it access. Install `gh`, then connect GitHub in DuckDock (the task author's own connection or a shared one is used), or run `gh auth login`. See [Code hosts and services](../using/code-hosts-and-services.md). |
+| The model check step waits | The model check needs Java 11 or newer, from your system or `JAVA_HOME`. The step's panel installs the checker program with one button. |
 | The merge step waits | Your own checkout stands on the target branch and has changes that overlap the merge. Commit or put them aside, then run the step again. |
 | The rework rounds are used up | The reviewer and the worker did not agree within the pipeline's `max_loops`. Read the last review and decide. |
+
+## A code host does not work
+
+| What you see | What to do |
+|---|---|
+| *DuckDock cannot reach this repository* | The DuckDock app is not installed on that repository, or you did not choose it. Press **Add it on GitHub** (or **Change repositories** in the connection) and tick it. |
+| *Reconnect required* | The access expired or was revoked. Press **Reconnect**: GitHub or GitLab shows a code again, and the chosen repositories stay as they are. |
+| A push fails though the connection works | Knowing your account does not prove write access. Check that you, and the app, may push to that repository. |
+| GitLab reaches more projects than you want | A GitLab sign-in sees every project you can reach. To limit it, paste a project or group access token instead. |
 
 ## The interface on another machine
 
@@ -88,18 +97,4 @@ operator. `duckdock doctor` warns about that.
 
 ## Questions
 
-**Does DuckDock send my code anywhere?**
-Only to the model provider you connected, as part of the agents' requests, and to the services you connected
-for the steps you placed. DuckDock itself has no server of its own that receives your data.
-
-**Can an agent push or merge on its own?**
-No. An agent's shell refuses `git push`, and the merge is performed by DuckDock at a merge step after your
-acceptance.
-
-**Can I use DuckDock without git?**
-Yes. A plain folder works: DuckDock keeps its history in its own data folder. A project without a folder works
-too, for research.
-
-**Where do I report a bug?**
-In the repository's issues, with the output of `duckdock doctor` and the relevant lines of the log. A
-vulnerability goes by the [Security](../project/security.md) page instead.
+Common questions have their own page: [FAQ](./faq.md).

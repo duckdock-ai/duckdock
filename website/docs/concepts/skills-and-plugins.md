@@ -44,8 +44,18 @@ saved.
 - The task feed has a line after every review: what was saved, or that there was nothing, and what the review
   cost.
 
-The settings are `learning` (`on` or `off`) and `learning_interval` (10 by default; `0` leaves only the review
-a person starts by hand). See [Configuration](../reference/configuration.md#settings).
+- A skill made this way is marked as learned in the project and offered to every agent of that project.
+- A learned skill nobody has loaded or changed for 14 days is marked *not used for a while*; after 30 days
+  DuckDock turns it off and marks it archived. Turning it on brings it back. Pinned skills are never archived.
+- To run the review by hand, choose **Review the work and update skills** in the task menu (`task.learn`).
+
+A work step can turn the review off with its *Lessons review* setting (`lessons`, on by default): small edits
+teach nothing, and the review costs a reading of the whole conversation. The DuckDock-wide settings are
+`learning` (`on` or `off`) and `learning_interval` (10 by default; `0` leaves only the review a person starts
+by hand). See [Configuration](../reference/configuration.md#settings).
+
+What lessons do for one task, the [improvement loop](../using/improvements.md) does for the whole project: it
+proposes changes to pipelines, prompts, skills and tools for a person to accept.
 
 ## Tool servers
 

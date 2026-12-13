@@ -33,24 +33,22 @@ The full list is in [Agents and connections](../concepts/agents-and-connections.
 
    | System | Package |
    |---|---|
-   | macOS (Apple silicon) | `DuckDock-<version>-arm64.dmg` |
-   | Windows | `DuckDock-Setup-<version>.exe` |
-   | Linux | `DuckDock-<version>.AppImage` |
+   | macOS (Apple silicon) | `DuckDock-macOS-arm64.dmg` |
+   | Windows | `DuckDock-Windows-Setup.exe` |
+   | Linux | `DuckDock-Linux.AppImage` |
 
 2. Install it:
    - **macOS:** open the `.dmg` and drag DuckDock into Applications.
    - **Windows:** run the installer. It installs for your user only and needs no administrator rights.
-   - **Linux:** make the file executable (`chmod +x DuckDock-*.AppImage`) and run it.
+   - **Linux:** make the file executable (`chmod +x DuckDock-Linux.AppImage`) and run it.
 3. Open DuckDock. The builds are not signed with a paid certificate yet, so the system asks once the first
    time: [Opening an unsigned build](./desktop.md#opening-an-unsigned-build) says what to press.
 
 The app starts its server on a free port of this machine and opens the [introduction](./introduction.md).
 Where it keeps its data and how it updates is in [The desktop app](./desktop.md).
 
-:::note
-Until the first version is published, the releases page is empty. Use the command line below, or build the
-app from a clone (`bun run desktop:build`, see `desktop/README.md` in the repository).
-:::
+To build the app yourself from a clone, run `bun run desktop:build` (see `desktop/README.md` in the
+repository).
 
 ## The command line
 

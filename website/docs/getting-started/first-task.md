@@ -53,7 +53,9 @@ criterion, and what is not finished. Then the diff.
 
 - **Accept** lets the task go on. In the *Regular task* pipeline the next step merges it into the base branch;
   the line above the button says what follows. An agent cannot merge by itself.
-- **Return it** with a comment, and the task goes back to the beginning of its pipeline with your words.
+- **Return with a remark**, and the task goes back to the beginning of its pipeline with your words.
+
+After **Accept** you have five seconds to undo it before it goes through.
 
 The same decisions are commands, so they can be run from a terminal:
 
@@ -61,10 +63,16 @@ The same decisions are commands, so they can be run from a terminal:
 duckdock run task.approve id=<task id>
 ```
 
-`merge=true` also merges the task into the base branch, unless its pipeline has a merge step of its own.
+Accepting never merges by itself: the merge is a step of the pipeline.
 
 `duckdock run task.approve --shape` shows the input a command takes. See
 [The command API](../reference/command-api.md).
+
+## Where to watch from
+
+The **For me** page on the rail shows what waits for you across the project: questions, work to accept,
+decisions, stopped tasks. You can answer right on the card. The bell and your notification settings decide
+how you hear about it. See [For me and notifications](../using/for-me-and-notifications.md).
 
 ## Next
 

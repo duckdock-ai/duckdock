@@ -47,7 +47,7 @@ Bin: open **System Settings → Privacy & Security**, scroll to the note about D
 **Windows.** Run the installer. When SmartScreen says "Windows protected your PC", press **More info**, then
 **Run anyway**.
 
-**Linux.** Make the AppImage executable (`chmod +x DuckDock-*.AppImage`) and run it. Some distributions need
+**Linux.** Make the AppImage executable (`chmod +x DuckDock-Linux.AppImage`) and run it. Some distributions need
 the FUSE 2 library (`libfuse2`) to run an AppImage.
 
 ## Updates {#updates}
@@ -70,8 +70,9 @@ for agents are inside the app. What you add yourself:
 
 - a model, connected in the introduction or under *Models*;
 - **git**, for projects in a git repository (a plain folder and a project without a folder work without it);
-- the programs a feature names when you use it: `gh` for the pull request steps, Java 11 or newer for model
-  checking. *Settings → General* lists what is ready on this machine.
+- the programs a feature names when you use it: `gh` for the pull request steps, and Java 11 or newer for the
+  model check (it tries every order of events and shows where the code breaks its own rules). *Settings →
+  General* lists what is ready on this machine.
 
 ## The command line next to the app
 

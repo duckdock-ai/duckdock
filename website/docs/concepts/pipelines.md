@@ -118,6 +118,10 @@ waits for all of them and gives one outcome:
 
 Writing steps are not put into a group: a task has one working copy.
 
+Do not confuse this step with a *group frame* on the canvas. A frame only draws a box with a name around
+neighbouring steps, to explain the pipeline; it does not change how tasks go. See
+[Group frames](./pipeline-editor.md#group-frames).
+
 ## Steps that decide by data
 
 A pipeline does not have to be a straight line. Some steps change nothing and only choose the way on:
@@ -150,7 +154,8 @@ A new project comes with one pipeline, **Regular task**, and the two agents it u
 </Route>
 
 It fits any language: a feature, a change of behaviour, a bug fix, any work on code that deserves a second
-look.
+look. It is the only pipeline DuckDock ships. There is no library of templates: every other pipeline is one you
+draw, or one the lead agent builds with you.
 
 A pipeline saved as a list of agent steps is completed the same way: DuckDock adds a *Project check* after every
 step where an agent changes files, a person step at the end, and a merge after it when nothing delivers the
@@ -159,7 +164,8 @@ work yet. Change any of it on the canvas afterwards.
 ## Building your own
 
 - **Draw it** on the canvas of the pipeline editor: add steps from the panel, connect their outcomes, fill in
-  each step in its panel, try it and publish. See [The pipeline editor](./pipeline-editor.md).
+  each step in its panel, try the path on a sample task and publish. See
+  [The pipeline editor](./pipeline-editor.md).
 - **Ask the lead agent.** It asks how work goes in your team, creates the missing agents and the pipeline,
   and opens it on the canvas while it builds, step by step.
 - **Save it as data.** Under the canvas these are the commands `pipeline.graph`, `pipeline.save` and

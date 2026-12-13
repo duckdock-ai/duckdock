@@ -47,8 +47,10 @@ The providers and the ways to sign in are described in
 ## 3. Add your first project
 
 Show DuckDock your code. Above the sources, **Where your code lives** offers to connect GitHub, GitLab or your
-own GitLab in one click, so agents can open pull requests, read issues and clone private repositories. You
-can do that later under *Settings → Connections*.
+own GitLab in one click, so agents can open pull requests, read issues and clone private repositories. For
+GitHub you install the DuckDock app on the repositories you choose; for GitLab you confirm a short code. You
+can do that later under *Settings → Connections*. The steps are in
+[Code hosts and services](../using/code-hosts-and-services.md).
 
 | Source | What it is |
 |---|---|
@@ -66,15 +68,18 @@ What each source becomes is described in [First project](./first-project.md).
 
 ## 4. First work
 
-The last step shows what is connected and the pipeline the project came with, drawn as ducks. Three ways
+The last step shows what is connected and the pipeline the project came with, **Regular task**, drawn as
+ducks. It is the only pipeline built in; you build others yourself or with the lead agent. Three ways
 into real work:
 
-- **Ask the lead agent.** It reads the project and tells you what it found and what it would fix first.
-- **Set up your process.** The lead agent asks how your team works and builds the board and the pipeline.
-- **Create the first task.** Describe the work; it lands in the backlog, and you start it when you are ready.
+- **Discuss a task.** The lead agent says briefly what it sees in the repository, asks what you want done
+  and creates the task.
+- **Build a pipeline.** The lead agent asks how your team works (who writes code, who reviews, what must pass
+  before a merge, where a person decides), shows the steps and saves the pipeline once you agree.
+- **Create task.** Describe the work yourself; it lands in the backlog, and you start it when you are ready.
 
-Optional setup steps (search by meaning in knowledge, the code map for more languages) are folded under
-**Extras**. **I'll look around myself** closes the introduction.
+Optional steps that make agents stronger (search by meaning in knowledge, the code map for more languages)
+are folded under **Make agents stronger**. **I'll look around myself** closes the introduction.
 
 ## Coming back to it
 

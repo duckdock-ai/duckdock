@@ -10,22 +10,51 @@ draw is the pipeline's draft; tasks go by published versions only.
 
 ## The canvas
 
-- **Add a step** from the panel of sections (agents, checks, git, services, branching, pipelines, people), with
-  a search over every step type, including those a plugin added. A service action is one choice: pick the
-  service and the action in one go.
+A pipeline reads from left to right. A step has one input on its left edge and a dot for each outcome on its
+right. The main outcome sits level with the input, so a plain chain of steps is one straight line.
+
+- **Add a step.** Press **N**, the **+** on the canvas, or the **+** at a free outcome, or drop a line on
+  empty space. A panel of sections opens: agents, people, checks, git, services, branching, waiting,
+  pipelines. Search covers every step type, including those a plugin added. Under *Services* each connection
+  is listed by itself: open it and pick one of its actions, and the step is placed with that connection and
+  action already set. The new step is connected at once.
 - **Connect** an outcome to the next step by dragging its line. A line can also be chosen and pointed at
-  another step in its own panel.
-- **The bar of a step** appears under the pointer: try it, turn it off, delete it, more. A step that is turned
-  off is grey and struck through; tasks pass it by.
-- **Notes.** A step can carry a note, shown when asked. Sticky notes with Markdown and a colour sit anywhere on
-  the canvas and are saved with the layout.
-- **Pass counters.** Over a chosen period the canvas shows how many times each step passed and failed and how
-  many times each line was taken (`pipeline.counts`).
-- **Code.** The whole pipeline can be edited as JSON; the diagram follows when you apply it.
+  another step in its own panel. Lines stay at right angles. Double-click a line to add a bend and drag it; double-click
+  the bend to remove it.
+- **The bar of a step** appears when you point at it: try it, turn it off or on, delete it, more. A step that is
+  turned off is grey and struck through, and tasks pass it by its `pass` line. Only steps DuckDock performs
+  itself can be turned off, so the work and the review are never skipped.
+- **Notes.** A step can carry a note for people, shown on its card when you ask. Sticky notes with Markdown and
+  one of seven colours sit anywhere on the canvas (**Shift+S**). They are saved with the layout and change no
+  version.
+- **Tidy up** lays the steps out again and resets the bends you set by hand.
+- **Pass counters.** Pick a period (24 hours, 7 days or 30 days) and each step shows how many times it passed
+  and failed, and each line how many tasks took it (`pipeline.counts`).
+- **Code.** The *Code* tab shows the whole pipeline as JSON; the diagram follows when you apply it.
 
 When the lead agent changes a pipeline you have open, you see it happen step by step: which step it adds,
 changes or connects. Your own unsaved edits stay on the screen, and the version before the agent's change is
 kept under *Versions*.
+
+## Group frames {#group-frames}
+
+A group frame draws a box with a name and a short description (up to 145 characters) around neighbouring
+steps, such as "Checks" or "Delivery". It explains the pipeline to people. It does not change how tasks go.
+
+- Select steps and press **⌘G** (or *Group steps* in the step menu). **⇧⌘G** or *Ungroup* removes the frame.
+- Double-click the frame to rename it or change its description. Drag the frame to move its steps.
+- Collapse a frame to a single chip to hide the detail. Lines that cross the frame are drawn dashed to the
+  chip. Which frames are open is remembered in your browser, for you only.
+- A collapsed frame shows one state for its steps after a trial or on a run: the worst of them, or passed
+  when all passed.
+
+A frame must hold one connected chain: lines from outside lead only into its first step, and lines leave only
+from its last step. The start and the end of the pipeline are never in a frame, and a step is in one frame at
+most. When an edit breaks this rule, the frame is removed before saving and you are told which. The lead agent
+frames steps by name with `pipeline.group` and `pipeline.ungroup`.
+
+A frame is not the same as the [`group` step](./step-types.md#group), which runs several checks at the same
+time.
 
 ## The step panel
 
@@ -59,12 +88,56 @@ is started. Pick a task to fill in the task's values from it; without a task the
 fields of earlier steps. After a try, later steps know the fields of its answer. The lead agent does the same
 with the command `pipeline.try_step`.
 
-## Trying the whole pipeline
+## Trying the whole path {#trying-the-whole-path}
 
-**Try it** walks the saved draft without running anything: you give the outcome each step ends with, and see the
-path a task would take by the engine's own rules: rework rounds and their limit, steps skipped because the
+**Try the path** runs the draft for real on a sample task of the project, without touching the board. Pick a
+task, press **Try**, and see where it goes and what each step gave.
+
+- Conditions, switches, commands, checks, requests and service actions are **performed for real**. Commands
+  and checks run in a throwaway copy of the task's branch, removed afterwards.
+- Steps that would change the board, a branch or the code (agents, people, merges, pull requests, pushes,
+  DuckDock commands, other pipelines) are **not performed**. They end with their **pinned output** instead.
+  A step that needs one and has none stops the trial and says *A step needs a pinned output*.
+- A step that is turned off, or has nothing to do in this project, is skipped.
+- The task itself does not move, and nothing about the trial shows in the counters or the run list.
+
+The trial panel lists every step with its input (what the step before gave) and its output, side by side, and
+draws the path on the canvas. The last 20 trials of a pipeline are kept. Unsaved edits are tried as they are
+on the screen. The lead agent runs the same with `pipeline.trial` and reads past ones with `pipeline.trials`.
+
+### Pinned outputs
+
+A pinned output is what a step should end with in a trial: an outcome, a note and output fields. Pins never
+act on real tasks.
+
+- **Pin this output** in the trial panel keeps what a step just gave.
+- In the step's *Pinned output* panel you can pin the output of a past real run (*From past runs*) or
+  **Write a sample** by hand: an outcome, a note and fields as JSON.
+- **Unpin** removes it. Deleting the step removes its pin too.
+
+A pinned step carries a purple pin on the canvas. Save the draft before you pin a step you just added. The
+lead agent pins and unpins with `pipeline.pin` and `pipeline.unpin`.
+
+### Outdated marks
+
+After a trial, or when a real run is drawn over the canvas, a step that passed gets a yellow **outdated** mark
+when its result may no longer hold. Point at the mark to see why:
+
+| Why | When |
+|---|---|
+| Settings | The step's settings changed since it ran. |
+| Incoming lines | The lines into the step changed, or a step before it was turned on or off. |
+| Pin | Its own pin was removed, or a pin on a step before it changed, after it ran. |
+| Loop | A step inside a loop changed; the mark goes on the loop's first step. |
+
+The trial panel counts the outdated steps. Try the path again to clear them.
+
+### Walking the path by hand
+
+**Try it** runs nothing at all. You pick the outcome each step ends with and see
+where a task would go by the engine's own rules: rework rounds and their limit, steps passed by because the
 project has nothing for them (no check command, no environments), and how the walk ends: done, waiting for a
-person, or stuck. The command is `pipeline.try_run`.
+person, or stuck. It uses the saved pipeline. The command is `pipeline.try_run`.
 
 ## Publishing
 

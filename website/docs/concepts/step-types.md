@@ -18,7 +18,7 @@ here; a [plugin](../guides/write-a-plugin.md) can add more through the same regi
 | [`group`](#group) | agents, read only | Runs several read-only steps at the same time. | `pass`, `changes` |
 | [`check`](#check) | DuckDock | Runs the project's check command. | `pass`, `fail` |
 | [`command`](#command) | DuckDock | Runs the command from the step settings. | `pass`, `fail` |
-| [`model`](#model) | DuckDock | Checks behaviour models by walking every state. | `pass`, `fail` |
+| [`model`](#model) | DuckDock | Model check: tries every order of events and shows where the code breaks its own rules. | `pass`, `fail` |
 | [`merge`](#merge) | DuckDock | Merges the task into the base branch. | `pass`, `conflict`, `fail` |
 | [`push`](#push) | DuckDock | Pushes the base branch to a remote. | `pass` |
 | [`pull`](#pull) | DuckDock | Pushes the task branch and opens a pull request. | `pass` |
@@ -68,6 +68,7 @@ which makes its agent the *author* that rework returns to.
 | `output` | none | Data the agent must hand over at the end of the step, as named fields; later steps take it through *Insert value*. |
 | `doubt` | `off` | The doubter check: the agent cannot hand in until a separate agent with an empty context has challenged the change and every remark is settled. See [Doubt before handing over](./review-and-acceptance.md#doubt-before-handing-over). |
 | `marks` | `off` | Report marks: the report must answer what is not done, what changed on the way and what is not checked, with "nothing" when there is none. |
+| `lessons` | `on` | *Lessons review*: after long work a separate review moves what the work taught into the project skills. Turn it off for small edits: they teach nothing, and the review costs tokens. See [Lessons from finished work](./skills-and-plugins.md#lessons-from-finished-work). |
 
 - **Outcomes:** `pass`.
 - **Timed.**
@@ -129,19 +130,26 @@ its author with the output.
 
 ### `model` {#model}
 
-DuckDock checks the behaviour models in a folder of the repository (TLA+ specifications described by
-`*.model.json` files) by walking every state.
+The model check. It tries every order of events and shows where the code breaks its own rules. Needs Java.
+
+A test checks the cases someone thought of. A model check walks every order of events of a small model of
+the code and finds the shortest path to a broken rule. An agent writes the models (TLA+ specifications, each
+described by a `.model.json` file with its rules in plain sentences and the code files it covers); the
+built-in skill `model-check` tells it how.
 
 | Setting | Required | What it is |
 |---|---|---|
-| `folder` | yes | A path in the repository; every `.model.json` file in it is checked. |
+| `folder` | yes | *Folder of models*: a path in the repository. Every `.model.json` file in it is checked. |
 
-- **Outcomes:** `pass` when the rules hold; `fail` returns the task to its author with the shortest path to the
-  break, when a rule is broken or when code under a model changed without the model being confirmed.
+- **Outcomes:** `pass` when the rules hold. `fail` returns the task to its author with the shortest path to
+  the break, step by step. It also fails when code a model covers changed and nobody confirmed the model still
+  matches it.
 - **Timed. Proves. Together.**
-- The checker needs Java 11 or newer. Without the tool the step does not fail: it waits for a person with an
-  explanation of what is missing. The step's panel offers to install the checker into DuckDock's own
-  folder, verified against a checksum.
+- After the check you see a chart of the model's states, with the broken rules marked. The *Project review*
+  tab shows the charts of the whole repository.
+- Java 11 or newer must be on the machine (`JAVA_HOME` or `PATH`). The checker program is installed from the
+  step's panel with one button, into DuckDock's own folder, verified against a checksum. Without them the
+  step does not fail: it waits for a person and says what is missing.
 
 ### `merge` {#merge}
 

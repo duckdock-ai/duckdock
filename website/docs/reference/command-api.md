@@ -136,11 +136,13 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 |---|---|
 | Projects | `project.create`, `project.update`, `project.repository`, `project.statuses` |
 | Tasks | `task.create`, `task.update`, `task.approve`, `task.reject`, `task.runFrom`, `task.undo` |
-| Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.publish`, `pipeline.versions`, `pipeline.try_run`, `pipeline.runs` |
+| Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.publish`, `pipeline.versions`, `pipeline.trial`, `pipeline.pin`, `pipeline.group`, `pipeline.try_run`, `pipeline.runs` |
 | Schedules | `trigger.list`, `trigger.save`, `trigger.fire`, `trigger.remove` |
 | Environments | `environment.save`, `environment.refresh`, `environment.stop`, `environment.remove` |
 | Agents and connections | `agent.create`, `connection.create`, `connection.check`, `connection.usage`, `tool_server.create` |
-| Services | `service.connect`, `service.check`, `service.request`, `service.options` |
+| Services and code hosts | `service.connect`, `service.check`, `service.request`, `service.options`, `host.device_start`, `host.device_poll`, `host.repositories`, `source.hosts` |
+| Notifications and reports | `notify.settings`, `notify.save`, `digest.today`, `digest.send`, `report.week` |
+| Harness improvements | `improvement.list`, `improvement.review`, `improvement.accept`, `improvement.reject` |
 | Knowledge and skills | `memory.save`, `proposal.accept`, `skill.inspect`, `skill.install` |
 | Plugins | `plugin.list`, `plugin.install`, `plugin.enable`, `plugin.disable`, `plugin.reload`, `plugin.update`, `plugin.remove`, `plugin.forget_data`, `plugin.check` |
 | People | `people.invite`, `people.approve`, `people.roles` |
