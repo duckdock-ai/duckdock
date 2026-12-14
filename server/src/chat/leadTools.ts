@@ -3,12 +3,11 @@ import { createSdkMcpServer, tool as sdkTool } from '@anthropic-ai/claude-agent-
 import { z } from 'zod';
 import { getTask, lineSaid, listAgents, type Project } from '../db.js';
 import { m } from '../platform/i18n.js';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { commandNamed, commands, ConsentNeeded, LEAD_MODES, type LeadMode, type Listed } from '../platform/command.js';
 import { pluginToolsFor, withinTime } from '../plugins/tools.js';
 import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
-import { ask } from './chatQuestions.js';
+import { leadAllowed, leadConsent, type ConsentPlace } from './leadConsent.js';
 import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.js';
 import { Desk, MakeTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 
@@ -28,12 +27,7 @@ function shownInput(input: unknown): string {
   };
   return fields.map(([key, value]) => `${key}: ${shown(value)}`).join('; ').slice(0, MAX_COMMAND_INPUT_SHOWN);
 }
-async function agreed({ project, turn, signal }: Desk, command: Listed, input: unknown): Promise<boolean> {
-  if (!turn.asked) return false;
-  const question = m().leadAsks(command.name, shownInput(input));
-  const answers = await ask(project.id, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options: [{ label: m().leadAllow, description: command.description }, { label: m().leadRefuse, description: '' }] }] }, signal);
-  return answers?.[question] === m().leadAllow;
-}
+const placeOf = ({ project, turn, signal }: Pick<Desk, 'project' | 'turn' | 'signal'>, conversationId: string): ConsentPlace => ({ project, asked: turn.asked === true, sender: turn.sender, signal, conversationId });
 
 function commandTools(desk: Desk) {
   const { tool } = desk;
@@ -84,7 +78,8 @@ function draftTool(desk: Desk) {
 async function runAsLead(desk: Desk, command: Listed, input: Record<string, unknown>, guard: (work: () => unknown) => Promise<ReturnType<typeof text>>) {
   if (command.lead !== 'ask') return guard(() => command.run(input, desk.lead));
   if (desk.lead.mode === 'read') return text(m().leadReadOnly(command.name));
-  if (!await agreed(desk, command, input)) return text(m().leadRefused);
+  const refusal = await leadConsent(placeOf(desk, desk.lead.conversationId ?? ''), { command: command.name, shown: shownInput(input), about: m().ask.riskDestructive, lasting: false });
+  if (refusal) return text(refusal);
   return guard(() => command.run(input, { kind: 'operator', person: desk.turn.sender }));
 }
 
@@ -102,20 +97,11 @@ function pluginTools(desk: Desk) {
   });
 }
 
-const agreedAlways = new Map<string, Set<string>>();
-const agreedOnce = new AsyncLocalStorage<true>();
 const modeOf = (conversation: Conversation): LeadMode => LEAD_MODES.find((mode) => mode === conversation.mode) ?? 'auto';
 
 interface Asked { project: Project; turn: Turn; signal: AbortSignal; conversation: Conversation }
-async function consent({ project, turn, signal, conversation }: Asked, asked: ConsentNeeded): Promise<string | null> {
-  if (!turn.asked) return m().leadNobody;
-  const question = m().leadAsks(asked.command, shownInput(asked.input));
-  const options = [{ label: m().leadAllowOnce, description: commandNamed(asked.command)?.description ?? '' }, { label: m().leadAllowAlways, description: m().leadAllowAlwaysHint(asked.command) }, { label: m().leadRefuse, description: '' }];
-  const answer = (await ask(project.id, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options }] }, signal))?.[question];
-  if (answer === m().leadAllowAlways) agreedAlways.set(conversation.id, new Set([...(agreedAlways.get(conversation.id) ?? []), asked.command]));
-  if (answer === m().leadAllowAlways || answer === m().leadAllowOnce) return null;
-  return !answer || answer === m().leadRefuse ? m().leadRefused : m().leadRefusedWhy(answer);
-}
+const consent = (at: Asked, asked: ConsentNeeded): Promise<string | null> =>
+  leadConsent(placeOf(at, at.conversation.id), { command: asked.command, shown: shownInput(asked.input), about: commandNamed(asked.command)?.effect === 'destructive' ? m().ask.riskDestructive : m().ask.riskWrite, lasting: true });
 
 const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft']);
 const PLUGIN_DESCRIPTION_CHARS = 1024;
@@ -125,14 +111,14 @@ const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) 
   try { return await handler(args, extra); } catch (e) {
     if (!(e instanceof ConsentNeeded)) throw e;
     const refusal = await consent(at, e);
-    return refusal ? text(refusal) : agreedOnce.run(true, () => handler(args, extra));
+    return refusal ? text(refusal) : handler(args, extra);
   }
 }, { alwaysLoad: alwaysLoaded(name) });
 
 export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(desk), ...agentTools(desk), ...memoryTools(desk), ...workflowTools(desk), ...operatorTools(desk), ...commandTools(desk), ...pluginTools(desk)];
 export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation) {
   const { sender } = turn;
-  const agreed = (command: string) => agreedOnce.getStore() === true || (agreedAlways.get(conversation.id)?.has(command) ?? false);
+  const agreed = (command: string) => leadAllowed(placeOf({ project, turn, signal }, conversation.id), command);
   const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: sender, mode: modeOf(conversation), agreed, confirmed: draftConfirmed, message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
   return createSdkMcpServer({ name: DUCKDOCK_SERVER, tools: leadToolList(desk) });
 }

@@ -23,5 +23,6 @@ import { migration as m20 } from './migrations/20261214124935_evidence.js';
 import { migration as m21 } from './migrations/20261214125029_decisions.js';
 import { migration as m22 } from './migrations/20261214125050_rules.js';
 import { migration as m23 } from './migrations/20261214130515_pull_requests.js';
+import { migration as m24 } from './migrations/20261214133956_permissions.js';
 
-export const MIGRATIONS: Migration[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23];
+export const MIGRATIONS: Migration[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24];

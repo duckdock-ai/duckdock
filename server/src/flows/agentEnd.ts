@@ -6,7 +6,7 @@ import { endingOf, handTo } from './handoff.js';
 import { waitEnds } from '../shapes/pipeline.shared.js';
 import { MINUTE_MS } from '../platform/units.js';
 import { dropTaskCopy, hasChanges } from '../platform/git.js';
-import { readsOnly } from './agentLimits.js';
+import { heldForAsks, readsOnly } from './agentLimits.js';
 import { m } from '../platform/i18n.js';
 import { addedComments } from './noComments.js';
 import { AgentRun } from './agentRun.js';
@@ -91,8 +91,8 @@ export async function conclude(task: Task, run: AgentRun): Promise<StepResult | 
   }
   if (outcome.review) noteReport(task.id, { review: { by: stage.name, ts: Date.now(), verdict: outcome.review.verdict, summary: outcome.review.summary, findings: outcome.review.findings.length } });
   if (task.pending_input.trim()) { setTask(task.id, { status: 'ready', activity: '' }); return null; }
-  if (outcome.denials.length) return holds(m().agentDenialsHeld(outcome.denials), true, [], outcome.denials);
-  if (outcome.hosts.length) return holds(m().agentAsksHosts(outcome.hosts), true, outcome.hosts);
+  const asked = heldForAsks(outcome);
+  if (asked) return asked;
   if (outcome.question) return holds(m().agentAsks(outcome.question), true);
   if (outcome.blocked) return blockedResult(task, run, outcome.blocked);
   if (!stepType(stage.kind)?.readOnly) {

@@ -37,9 +37,8 @@ export const PASS = 'pass';
 export interface TaskReport {
   work?: { by: string; ts: number; summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; unverified?: string; alsoChanged?: string; data?: Record<string, unknown> };
   review?: { by: string; ts: number; verdict: string; summary: string; findings: number };
-  held?: { ts: number; text: string; question?: boolean; hosts?: string[]; denials?: string[] } | null;
+  held?: { ts: number; text: string; question?: boolean; asks?: string[] } | null;
   decided?: { ts: number; kind: 'accepted' | 'returned'; text: string; override?: string } | null;
-  access?: { allowed: string[]; refused: string[] };
 }
 const stored = (text: string | undefined, empty: string): unknown => { try { return JSON.parse(text || empty); } catch { return undefined; } };
 export function taskReport(task: { report?: string }): TaskReport {

@@ -10,9 +10,8 @@ import { stepType } from '../flows/steps.js';
 import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps } from '../fields/properties.js';
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
-import { CommandError, actorName, define, personOf, run } from '../platform/command.js';
-import { projectUpdate } from '../projects/projectCommands.js';
-import { STATUSES, addChat, addEvent, noteReport, taskReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
+import { CommandError, actorName, define, personOf } from '../platform/command.js';
+import { STATUSES, addChat, addEvent, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
 import { steer, stopRun } from '../flows/agentRun.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
@@ -304,62 +303,6 @@ export const taskSteer = define({
     if (!steer(task.id, waiting)) throw new CommandError('conflict', m().cannotSteer);
     setTask(task.id, { pending_input: '' });
     addEvent(task.id, 'system', 'dock', m().sentNow);
-    return present(getTask(task.id), 'task');
-  },
-});
-
-export const ACCESS_CHOICES = ['task', 'project', 'refuse'] as const;
-export const taskAccess = define({
-  name: 'task.access',
-  touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
-  effect: 'write',
-  description: "Answer a task agent's request to reach an internet host its project does not list: task opens it for this task only, project adds it to the project's hosts, refuse keeps it closed for this task. When no request is left open, the agent continues in its session.",
-  input: z.object({ id: z.string(), host: z.string().trim().min(1), choice: z.enum(ACCESS_CHOICES) }),
-  run: async (input, actor): Promise<Task> => {
-    const task = ownRoute(input.id, actor);
-    const report = taskReport(task);
-    const asked = report.held?.hosts ?? [];
-    if (task.status !== 'review' || !report.held || !asked.includes(input.host)) throw new CommandError('conflict', m().hostNotAsked(input.host));
-    const project = getProject(task.project_id);
-    if (input.choice === 'project' && project) await run(projectUpdate, { id: project.id, hosts: [input.host] }, actor);
-    const access = report.access ?? { allowed: [], refused: [] };
-    const told = { task: m().hostAllowedTask, project: m().hostAllowedProject, refuse: m().hostRefused }[input.choice](input.host);
-    const left = asked.filter((host) => host !== input.host);
-    noteReport(task.id, {
-      held: { ...report.held, hosts: left },
-      access: { allowed: input.choice === 'task' ? [...access.allowed, input.host] : access.allowed, refused: input.choice === 'refuse' ? [...access.refused, input.host] : access.refused },
-    });
-    addEvent(task.id, 'user', signed(actor), told);
-    setTask(task.id, { pending_input: [task.pending_input, told].filter(Boolean).join('\n\n'), ...(left.length ? {} : { status: 'ready' }) });
-    queueChanged();
-    return present(getTask(task.id), 'task');
-  },
-});
-
-export const DENIAL_CHOICES = ['continue', 'return', 'stop'] as const;
-const MAX_NOTE_CHARS = 4_000;
-export const taskDenied = define({
-  name: 'task.denied',
-  lead: 'ask',
-  touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
-  effect: 'write',
-  description: "Decide about a task DuckDock stopped because its agent's actions were refused again and again: continue lets the agent go on in its session with the count started again, return sends it back to the agent with the note, stop leaves the task stopped with its working copy.",
-  input: z.object({ id: z.string(), choice: z.enum(DENIAL_CHOICES), note: z.string().trim().max(MAX_NOTE_CHARS).optional() }),
-  run: (input, actor): Task => {
-    const task = ownRoute(input.id, actor);
-    const report = taskReport(task);
-    if (task.status !== 'review' || !report.held?.denials?.length) throw new CommandError('conflict', m().denialsNotHeld);
-    if (input.choice === 'return' && !input.note) throw new CommandError('invalid', m().denialsNoteRequired);
-    noteReport(task.id, { held: null });
-    if (input.choice === 'stop') {
-      addEvent(task.id, 'user', signed(actor), m().denialsStopped);
-      setTask(task.id, { status: 'blocked', activity: '' });
-      return present(getTask(task.id), 'task');
-    }
-    const told = input.choice === 'return' ? m().denialsReturned(input.note ?? '') : m().denialsContinue;
-    addEvent(task.id, 'user', signed(actor), told);
-    setTask(task.id, { status: 'ready', pending_input: [task.pending_input, told].filter(Boolean).join('\n\n') });
-    queueChanged();
     return present(getTask(task.id), 'task');
   },
 });

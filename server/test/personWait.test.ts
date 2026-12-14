@@ -36,6 +36,6 @@ test('a run waits on a person when it resumed after the person, when a person is
   expect(personWaits({ at: { pipeline: auto, stage: first(auto) }, outcome: emptyOutcome() }, true)()).toBe(true);
   const human = flowOf(STEP.work, STEP.human);
   expect(personWaits({ at: { pipeline: human, stage: first(human) }, outcome: emptyOutcome() }, false)()).toBe(true);
-  const hosts = { ...emptyOutcome(), hosts: ['example.com'] };
-  expect(personWaits({ at: { pipeline: auto, stage: first(auto) }, outcome: hosts }, false)()).toBe(true);
+  const asked = { ...emptyOutcome(), asks: ['a1'] };
+  expect(personWaits({ at: { pipeline: auto, stage: first(auto) }, outcome: asked }, false)()).toBe(true);
 });

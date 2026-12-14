@@ -81,6 +81,8 @@ import './tasks/taskNotes.js';
 import './tasks/taskRestart.js';
 import './flows/moveTasks.js';
 import './flows/flowRunCommands.js';
+import './flows/permissionCommands.js';
+import { seedTemplates } from './flows/permissionTemplates.js';
 import './flows/groupCommands.js';
 import './flows/trialCommands.js';
 import { taskLearn } from './flows/learning.js';
@@ -236,6 +238,7 @@ const backup = () => { try { backupDatabase(); } catch (e) { console.error('duck
 backup();
 setInterval(backup, BACKUP_EVERY_MS).unref();
 archiveOld();
+seedTemplates(m().operator);
 setInterval(archiveOld, ARCHIVE_SWEEP_MS).unref();
 setInterval(tendSkills, ARCHIVE_SWEEP_MS).unref();
 setInterval(sweepImprovements, IMPROVE_SWEEP_MS).unref();

@@ -8,9 +8,10 @@ export interface Lifecycle {
   queueChanged: Record<string, never>;
   waitsForPerson: { taskId: string };
   pullPushed: { site: string; repo: string };
+  askAnswered: { askId: string };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
-const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = { runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [] };
+const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = { runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [], askAnswered: [] };
 export const queueChanged = () => announce('queueChanged', {});
 
 export function when<K extends keyof Lifecycle>(name: K, handler: Handler<K>): void {

@@ -1,9 +1,7 @@
 import type { Pulse } from '../agents/pulse.shared.js';
 
-export type HereAskKind = 'edit' | 'command' | 'host';
-export type HereAnswer = 'once' | 'always' | 'project' | 'deny';
-export const ASK_ANSWERS: Record<HereAskKind, HereAnswer[]> = { edit: ['once', 'always', 'deny'], command: ['once', 'always', 'deny'], host: ['once', 'project', 'deny'] };
-export interface HereAsk { id: string; kind: HereAskKind; tool: string; subject: string; input: Record<string, unknown> }
+export const HERE_REFUSE = 'refuse';
+export interface HereAsk { id: string; kind: string; tool: string; subject: string; input: Record<string, unknown>; options: string[]; patterns: string[]; risk: string }
 export interface HereLineShown { id: number; ts: number; role: string; text: string; detail: string }
 export interface HereStep { name: string; input: Record<string, unknown>; ok: boolean | null; output: string }
 export interface HereLive { tool: string; pulse: Pulse | null; context: number | null }
