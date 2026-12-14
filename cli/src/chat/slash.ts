@@ -1,0 +1,60 @@
+export const SLASH = ['help', 'tasks', 'task', 'board', 'approve', 'return', 'new', 'model', 'settings', 'status', 'copy', 'quit'] as const;
+export type SlashName = (typeof SLASH)[number];
+const ALIASES: Record<string, SlashName> = { exit: 'quit', q: 'quit', clear: 'new', '?': 'help' };
+const TAKES_TASK: SlashName[] = ['task', 'approve', 'return'];
+const TAKES_MODEL: SlashName[] = ['model'];
+
+export type Parsed = { kind: 'slash'; name: SlashName; args: string } | { kind: 'other'; name: string; args: string } | { kind: 'text' };
+
+export function parseSlash(input: string): Parsed {
+  const text = input.trim();
+  if (!text.startsWith('/') || text.startsWith('//')) return { kind: 'text' };
+  const space = text.search(/\s/);
+  const word = (space < 0 ? text.slice(1) : text.slice(1, space)).toLowerCase();
+  const args = space < 0 ? '' : text.slice(space).trim();
+  const name = SLASH.find((s) => s === word) ?? ALIASES[word];
+  return name ? { kind: 'slash', name, args } : { kind: 'other', name: word, args };
+}
+
+export interface TaskArgs { id: string | null; rest: string }
+export function taskArgs(args: string, ids: string[]): TaskArgs {
+  const [first = '', ...rest] = args.split(/\s+/).filter(Boolean);
+  const found = ids.filter((id) => id === first || (first.length > 0 && id.startsWith(first)));
+  const [only] = found;
+  if (found.length === 1 && only) return { id: only, rest: rest.join(' ') };
+  return { id: null, rest: args.trim() };
+}
+
+export interface Known { tasks: string[]; models: string[] }
+export function candidates(line: string, known: Known): string[] {
+  if (!line.startsWith('/')) return [];
+  const space = line.indexOf(' ');
+  if (space < 0) {
+    const word = line.slice(1).toLowerCase();
+    return SLASH.filter((s) => s.startsWith(word)).map((s) => `/${s}`);
+  }
+  const parsed = parseSlash(line);
+  if (parsed.kind !== 'slash' || line.slice(space + 1).includes(' ')) return [];
+  const word = line.slice(space + 1);
+  const pool = TAKES_TASK.includes(parsed.name) ? known.tasks : TAKES_MODEL.includes(parsed.name) ? known.models : [];
+  return pool.filter((value) => value.startsWith(word));
+}
+
+const sharedStart = (words: string[]): string => {
+  const [first = '', ...rest] = words;
+  let end = first.length;
+  for (const word of rest) while (end > 0 && !word.startsWith(first.slice(0, end))) end -= 1;
+  return first.slice(0, end);
+};
+
+export interface Completed { line: string; options: string[] }
+export function complete(line: string, known: Known): Completed {
+  const options = candidates(line, known);
+  if (!options.length) return { line, options };
+  const space = line.indexOf(' ');
+  const before = space < 0 ? '' : line.slice(0, space + 1);
+  const [only] = options;
+  if (options.length === 1 && only) return { line: `${before}${only} `, options: [] };
+  const common = sharedStart(options);
+  return { line: `${before}${common.length > line.length - before.length ? common : line.slice(before.length)}`, options };
+}
