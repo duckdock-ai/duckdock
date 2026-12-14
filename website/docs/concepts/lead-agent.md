@@ -52,6 +52,12 @@ The lead agent reads only the project. Its file tools (`Read`, `Grep`, `Glob`) a
 outside the project folder; it is told to propose a task instead, and a Researcher reads that place for you.
 It has no shell, no file writes, no web access and no sub-agents.
 
+To know DuckDock itself, it reads the built-in skill `duckdock` with `skill_read`: a map of references about
+tasks, pipelines and step types, forks and joins, rules, permissions, evidence, pull requests, knowledge,
+agents, settings and troubleshooting. The references are made from these pages and from the step types
+themselves, so they say what this version of DuckDock does. Turn the skill off under skills, and the lead
+agent's prompt stops pointing to it.
+
 Its own turns are kept short on purpose. Every step it takes sends the whole conversation to the model again,
 so long reading goes into a task: more than a few files, anything outside the project, a study of another
 repository, or writing several files or skills. A Researcher reads and reports, a Coder changes files, and the

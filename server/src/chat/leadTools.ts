@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addChat, getTask, lineSaid, listAgents, type Project } from '../db.js';
+import { addChat, getTask, lineSaid, listAgents, noteSkillLoaded, type Project } from '../db.js';
 import type { SharedTool } from '../flows/bridge.js';
 import { m } from '../platform/i18n.js';
 import { commandNamed, commands, consentedTo, ConsentNeeded, LEAD_MODES, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
@@ -11,6 +11,7 @@ import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.
 import { ASK_TOOL } from './turnSteps.js';
 import { PLAN_TOOLS } from '../agents/plan.js';
 import { asking } from './chatQuestions.js';
+import { listSkills, readSkill } from '../knowledge/skills.js';
 import { Desk, MakeTool, inputProblem, type LeadTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 
 const MAX_COMMAND_INPUT_SHOWN = 600;
@@ -143,7 +144,18 @@ function askTool({ project, turn, signal, tool, lead }: Desk) {
   });
 }
 
-const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft', ASK_TOOL]);
+export const LEAD_SKILL_TOOL = 'skill_read';
+const SKILL_READ_DESCRIPTION = 'Load a skill of the library by name: its instructions and the list of its other files. Pass file to read one of those files.';
+function skillTool({ project, tool }: Desk) {
+  return tool(LEAD_SKILL_TOOL, SKILL_READ_DESCRIPTION, { name: z.string(), file: z.string().optional().describe('A path from the skill\'s file list; omit to get the skill itself') }, async ({ name, file }) => {
+    const skill = listSkills(project.repo_path).find((one) => one.enabled && one.name === name);
+    if (!skill) return text(m().skillNotFound(name));
+    if (!file) noteSkillLoaded(skill.name);
+    return text(readSkill(skill, file));
+  });
+}
+
+const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft', LEAD_SKILL_TOOL, ASK_TOOL]);
 const PLUGIN_DESCRIPTION_CHARS = 1024;
 export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(name);
 export const LEAD_READS = ['Read', 'Grep', 'Glob'];
@@ -169,7 +181,7 @@ export const sharedLeadTool = (tool: LeadTool): SharedTool => ({
   run: async (args) => saidText(await tool.handler(args)),
 });
 
-export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(desk), ...agentTools(desk), ...memoryTools(desk), ...workflowTools(desk), ...operatorTools(desk), ...commandTools(desk), ...pluginTools(desk), askTool(desk)];
+export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(desk), ...agentTools(desk), ...memoryTools(desk), ...workflowTools(desk), ...operatorTools(desk), ...commandTools(desk), skillTool(desk), ...pluginTools(desk), askTool(desk)];
 export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation): SharedTool[] {
   const { sender } = turn;
   const agreed = (command: string) => leadAllowed(placeOf({ project, turn, signal }, conversation.id), command);

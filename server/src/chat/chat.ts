@@ -38,7 +38,7 @@ import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInpu
 import { Looking, contextLines } from './chatLooking.js';
 import { asked, settleQuestion } from './chatQuestions.js';
 import { isLeadCommand, placeLead, type LeadPlace } from './leadSetup.js';
-import { LEAD_BUILTIN_TOOLS, LEAD_READS, dockTools } from './leadTools.js';
+import { LEAD_BUILTIN_TOOLS, LEAD_READS, LEAD_SKILL_TOOL, dockTools } from './leadTools.js';
 import { toolParts, type RunToolParts } from '../flows/bridge.js';
 import { liveDraft, type LiveDraft } from './liveTurn.js';
 import { turnSteps } from './turnSteps.js';
@@ -49,13 +49,15 @@ const ENGINE_REQUEST = 'engine:';
 export const chatBusy = (projectId: string) => busy.has(projectId);
 
 import { outsideReach } from './leadReach.js';
-import { dockSkillsDir } from '../knowledge/skills.js';
+import { dockSkillsDir, listSkills } from '../knowledge/skills.js';
+import { DUCKDOCK_SKILL } from '../knowledge/skills.shared.js';
 import { leadCacheTtl } from '../shapes/tokens.shared.js';
 
 const LEAD_AGENT = 'Lead';
 const LEAD_MAX_TURNS = 40;
 const LEAD_WITHOUT = ['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Agent', 'WebFetch', 'WebSearch', 'AskUserQuestion'];
-export const leadSystemPrompt = (project: Pick<Project, 'name' | 'base_branch'>): string => [m().chatPrompt(project.name, project.base_branch), m().chatMemory, m().chatAboutPerson, proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
+const selfKnowledge = () => (listSkills().some((skill) => skill.enabled && skill.name === DUCKDOCK_SKILL) ? m().chatSelfKnowledge(DUCKDOCK_SKILL, LEAD_SKILL_TOOL) : '');
+export const leadSystemPrompt = (project: Pick<Project, 'name' | 'base_branch'>): string => [m().chatPrompt(project.name, project.base_branch), selfKnowledge(), m().chatMemory, m().chatAboutPerson, proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
 const leadTtlNow = (conversationId: string) => leadCacheTtl(lastTurnAt(conversationId), Date.now());
 
 const denied = (reason: string): GuardVerdict => ({ allow: false, reason });

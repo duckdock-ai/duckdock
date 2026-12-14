@@ -22,6 +22,7 @@
     "versions": "bun scripts/version.ts check",
     "secrets": "bun scripts/staged-guard.mjs --tracked",
     "docs": "bun scripts/docs-drift.ts",
+    "skill": "bun scripts/duckdock-skill.ts",
     "prove": "bun scripts/prove.mjs",
     "prove:quick": "bun scripts/prove.mjs 2",
     "eval:search": "bun scripts/search-eval.mjs",
