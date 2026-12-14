@@ -27,7 +27,8 @@ type Task = z.infer<typeof taskShape>;
 const CONCLUSIONS: Record<string, { status: string; conclusion: string | null }> = { pass: { status: 'completed', conclusion: 'success' }, skipping: { status: 'completed', conclusion: 'skipped' }, fail: { status: 'completed', conclusion: 'failure' }, pending: { status: 'in_progress', conclusion: null } };
 let checks: { name: string; bucket: string }[] = [];
 let remotePath = '';
-const pushedHead = () => (Bun.spawnSync(['git', 'for-each-ref', '--sort=-committerdate', '--count=1', '--format=%(objectname)', 'refs/heads'], { cwd: remotePath }).stdout.toString().trim());
+let slug = '';
+const pushedHead = () => (Bun.spawnSync(['git', 'for-each-ref', '--format=%(objectname)', `refs/heads/duckdock/*/${slug}`], { cwd: remotePath }).stdout.toString().trim());
 const hub = Bun.serve({
   port: 0, hostname: '127.0.0.1',
   fetch: (request) => {
@@ -84,7 +85,7 @@ afterAll(async () => {
 });
 
 const checksSay = (rows: { name: string; bucket: string }[]) => { checks = rows; };
-const started = (title: string) => dock.call('task.create', { project_id: projectId, title, pipeline: pipelineId, start: true }, taskShape);
+const started = (title: string) => { slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-'); return dock.call('task.create', { project_id: projectId, title, pipeline: pipelineId, start: true }, taskShape); };
 const taskNow = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
 const taskAt = (id: string, held: (task: Task) => boolean, what: string) => until(async () => { const task = await taskNow(id); return task && held(task) ? task : undefined; }, STEP_WITHIN_MS, what);
 
