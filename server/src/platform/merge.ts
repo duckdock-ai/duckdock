@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { commitPending, filesOf, forgetStepStart, git, MergeConflict, type GitProject, type GitTask } from './git.js';
+import { commitPending, filesOf, forgetStepStart, git, MergeConflict, worktreeTurn, type GitProject, type GitTask } from './git.js';
 import { m } from './i18n.js';
 import type { Cleanup, Delivered, MergedFile, MergeMethod } from './merge.shared.js';
 
@@ -52,7 +52,7 @@ const changedFiles = async (repo: string, before: string, after: string): Promis
 async function cleanUp(project: GitProject, task: GitTask): Promise<Cleanup> {
   const { worktree, branch } = task;
   if (!worktree || !existsSync(worktree)) return 'removed';
-  try { await git(project.repo_path, 'worktree', 'remove', worktree); } catch { return 'kept-dirty'; }
+  try { await worktreeTurn(project, () => git(project.repo_path, 'worktree', 'remove', worktree)); } catch { return 'kept-dirty'; }
   if (branch?.startsWith(TASK_BRANCH_PREFIX)) await git(project.repo_path, 'branch', '-D', branch).catch(() => {});
   await forgetStepStart(project.repo_path, task.id);
   return 'removed';
