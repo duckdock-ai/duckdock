@@ -15,6 +15,9 @@ import { ask } from '../platform/confirm';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
 import { InstallDialog, unmetText } from './SkillInstall';
+import { Badge } from '@astryxdesign/core/Badge';
+import { SettingGroup, SettingLink, SettingRow } from '../platform/SettingRows';
+import { SettingsFrame, type Crumb, type SearchEntry } from './SettingsFrame';
 
 type Notify = (m: string) => void;
 interface Card { skill: Skill; text: string; files: string[]; file: string | null }
@@ -72,7 +75,6 @@ function SkillHistory({ name, version, onRolledBack, notify }: { name: string; v
   const latest = changes.find((change) => !change.undone && change.op !== 'rollback');
   return (
     <section className="skill-history" aria-label={t.skillsPage.history}>
-      <Text type="label">{t.skillsPage.history}</Text>
       {!changes.length && <Text type="supporting" color="secondary">{t.skillsPage.historyNone}</Text>}
       <ol>
         {changes.map((change) => (
@@ -95,18 +97,17 @@ function SkillHistory({ name, version, onRolledBack, notify }: { name: string; v
 function SkillFacts({ skill }: { skill: Skill }) {
   const t = useT();
   const own = skill.scope === 'dock';
+  const fact = (label: string, value: string) => <SettingRow key={label} label={label}><Text type="supporting" color="secondary" wordBreak="break-word">{value}</Text></SettingRow>;
   return (
-    <>
-      <div className="skill-facts">
-        <Text type="supporting" color="secondary">{t.skillsPage.from}</Text><Text type="supporting">{skill.scope === 'plugin' ? `${t.skills.source.plugin} · ${skill.origin}` : t.skillsPage.scopes[skill.scope].title}</Text>
-        <Text type="supporting" color="secondary">{t.skillsPage.path}</Text><Text type="supporting" wordBreak="break-word">{skill.path}</Text>
-        {skill.scope !== 'project' && <><Text type="supporting" color="secondary">{t.skillsPage.used}</Text><Text type="supporting">{skill.lastLoaded ? t.skillsPage.usedTimes(skill.loaded, moment(t, skill.lastLoaded)) : t.skillsPage.usedNever}</Text></>}
-        {!own && <><Text type="supporting" color="secondary">{t.skillsPage.change}</Text><Text type="supporting">{t.skillsPage.readOnly}</Text></>}
-        {skill.installed && <><Text type="supporting" color="secondary">{t.skillInstall.installedFrom}</Text><Text type="supporting" wordBreak="break-word">{skill.installed.source} · {t.skillInstall.installedAt(skill.installed.commit.slice(0, COMMIT_SHOWN), moment(t, skill.installed.at))}{skill.installed.edited ? ` · ${t.skillInstall.editedSince}` : ''}</Text></>}
-        {skill.unmet.length > 0 && <><small className="note-warning">{t.skillInstall.needsTitle}</small><small className="note-warning">{unmetText(t, skill.unmet)}</small></>}
-      </div>
-      {(skill.archived || skill.stale) && <div className="skill-note"><Text type="supporting">{skill.archived ? t.skillsPage.archivedHint : t.skillsPage.staleHint}</Text></div>}
-    </>
+    <SettingGroup title={t.skillsPage.aboutTitle}>
+      {fact(t.skillsPage.from, skill.scope === 'plugin' ? `${t.skills.source.plugin} · ${skill.origin}` : t.skillsPage.scopes[skill.scope].title)}
+      {fact(t.skillsPage.path, skill.path)}
+      {skill.scope !== 'project' && fact(t.skillsPage.used, skill.lastLoaded ? t.skillsPage.usedTimes(skill.loaded, moment(t, skill.lastLoaded)) : t.skillsPage.usedNever)}
+      {!own && fact(t.skillsPage.change, t.skillsPage.readOnly)}
+      {skill.installed && fact(t.skillInstall.installedFrom, `${skill.installed.source} · ${t.skillInstall.installedAt(skill.installed.commit.slice(0, COMMIT_SHOWN), moment(t, skill.installed.at))}${skill.installed.edited ? ` · ${t.skillInstall.editedSince}` : ''}`)}
+      {skill.unmet.length > 0 && fact(t.skillInstall.needsTitle, unmetText(t, skill.unmet))}
+      {(skill.archived || skill.stale) && <div className="set-free"><Text type="supporting">{skill.archived ? t.skillsPage.archivedHint : t.skillsPage.staleHint}</Text></div>}
+    </SettingGroup>
   );
 }
 
@@ -160,7 +161,8 @@ function SkillFiles({ name, card, projectId, onSaved, onRemove, notify }: FilesP
   );
 }
 
-function SkillDetail({ name, project, onBack, onChanged, notify }: { name: string; project: Project | undefined; onBack: () => void; onChanged: () => void; notify: Notify }) {
+interface PageProps { name: string; project: Project | undefined; trail: Crumb[]; search: SearchEntry[]; onBack: () => void; notify: Notify }
+export function SkillPage({ name, project, trail, search, onBack, notify }: PageProps) {
   const t = useT();
   const [card, setCard] = useState<Card | null>(null);
   const [missing, setMissing] = useState(false);
@@ -168,41 +170,31 @@ function SkillDetail({ name, project, onBack, onChanged, notify }: { name: strin
   const projectId = project?.id;
   const load = useCallback(() => api<Card>(`/skills/${encodeURIComponent(name)}${query(projectId)}`).then(setCard).catch(() => setMissing(true)), [name, projectId]);
   useEffect(() => { void load(); }, [load]);
-  if (missing) return <div className="form-body"><Button variant="ghost" size="sm" label={t.settings.back} onClick={onBack} /><Text color="secondary">{t.skillsPage.notFound}</Text></div>;
-  if (!card) return <div className="form-body"><Text color="secondary">{t.common.loading}</Text></div>;
+  if (missing || !card) return <SettingsFrame trail={trail} title={name} search={search}><Text color="secondary">{missing ? t.skillsPage.notFound : t.common.loading}</Text></SettingsFrame>;
   const { skill } = card;
   const own = skill.scope === 'dock';
-  const toggle = (enabled: boolean) => api(`/skills/${encodeURIComponent(name)}`, 'PATCH', { enabled }).then(() => { notify(enabled ? t.skillsPage.enabledNow : t.skillsPage.disabledNow); onChanged(); return load(); }).catch((e: Error) => notify(e.message));
-  const pin = (pinned: boolean) => api(`/skills/${encodeURIComponent(name)}/pin`, 'POST', { pinned }).then(() => { onChanged(); return load(); }).catch((e: Error) => notify(e.message));
+  const toggle = (enabled: boolean) => api(`/skills/${encodeURIComponent(name)}`, 'PATCH', { enabled }).then(() => { notify(enabled ? t.skillsPage.enabledNow : t.skillsPage.disabledNow); return load(); }).catch((e: Error) => notify(e.message));
+  const pin = (pinned: boolean) => api(`/skills/${encodeURIComponent(name)}/pin`, 'POST', { pinned }).then(() => load()).catch((e: Error) => notify(e.message));
   const remove = async () => {
     if (!(await ask(t.skillsPage.deleteAsk(name), t.common.delete))) return;
-    api(`/skills/${encodeURIComponent(name)}`, 'DELETE').then(() => { onChanged(); onBack(); }).catch((e: Error) => notify(e.message));
+    api(`/skills/${encodeURIComponent(name)}`, 'DELETE').then(onBack).catch((e: Error) => notify(e.message));
   };
+  const changed = () => { setSaves((n) => n + 1); void load(); };
   return (
-    <div className="form-body skill-page">
-      <div className="row"><Button variant="ghost" size="sm" label={t.skillsPage.back} onClick={onBack} /></div>
-      <div className="row skill-head">
-        <ServiceIcon name={skill.name} />
-        <span className="plugin-text"><Text type="label">{skill.name}</Text><Text type="supporting" color="secondary">{skill.description}</Text></span>
-        <Switch label={skill.enabled ? t.skillsPage.on : t.skillsPage.off} value={skill.enabled} onChange={(on) => void toggle(on)} />
-      </div>
+    <SettingsFrame trail={trail} title={skill.name} icon={<ServiceIcon name={skill.name} />} badge={<Badge variant={skill.enabled ? 'success' : 'neutral'} label={skill.enabled ? t.skillsPage.on : t.skillsPage.off} />} lead={skill.description} search={search} aside={<Switch label={skill.enabled ? t.skillsPage.on : t.skillsPage.off} isLabelHidden value={skill.enabled} onChange={(on) => void toggle(on)} />}>
       <SkillFacts skill={skill} />
-      {own && (
-        <div className="plugin fixed skill-pin">
-          <span className="plugin-text"><Text weight="medium">{t.skillsPage.pin}</Text><Text type="supporting" color="secondary">{t.skillsPage.pinHint}</Text></span>
-          <Switch label={t.skillsPage.pin} isLabelHidden value={skill.pinned} onChange={(on) => void pin(on)} />
-        </div>
-      )}
-      <SkillFiles name={name} card={card} projectId={projectId} onSaved={() => { setSaves((n) => n + 1); onChanged(); void load(); }} onRemove={() => void remove()} notify={notify} />
-      {own && <SkillHistory name={name} version={`${saves}:${card.text}`} onRolledBack={() => { setSaves((n) => n + 1); onChanged(); void load().then(() => undefined); }} notify={notify} />}
-    </div>
+      {own && <SettingGroup><SettingRow label={t.skillsPage.pin} hint={t.skillsPage.pinHint}><Switch label={t.skillsPage.pin} isLabelHidden value={skill.pinned} onChange={(on) => void pin(on)} /></SettingRow></SettingGroup>}
+      <SettingGroup title={t.skillsPage.files}><div className="set-free set-stack skill-page"><SkillFiles name={name} card={card} projectId={projectId} onSaved={changed} onRemove={() => void remove()} notify={notify} /></div></SettingGroup>
+      {own && <SettingGroup title={t.skillsPage.history}><div className="set-free"><SkillHistory name={name} version={`${saves}:${card.text}`} onRolledBack={changed} notify={notify} /></div></SettingGroup>}
+    </SettingsFrame>
   );
 }
 
-export function SkillsPanel({ project, notify }: { project: Project | undefined; notify: Notify }) {
+const marksOf = (t: Dict, s: Skill) => [s.origin, s.learned ? t.skillsPage.learned : '', s.unmet.length ? t.skillInstall.needsTitle : '', s.pinned ? t.skillsPage.pinnedMark : '', s.archived ? t.skillsPage.archivedMark : '', s.stale ? t.skillsPage.staleMark : ''].filter(Boolean).join(' · ');
+
+export function SkillsPanel({ project, onOpen, notify }: { project: Project | undefined; onOpen: (name: string) => void; notify: Notify }) {
   const t = useT();
   const [skills, setSkills] = useState<Skill[] | null>(null);
-  const [opened, setOpened] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [search, setSearch] = useState('');
@@ -218,21 +210,20 @@ export function SkillsPanel({ project, notify }: { project: Project | undefined;
   const pace = (next: number) => { setCalls(next); api('/config/learning_interval', 'PUT', { value: String(next) }).catch((e: Error) => notify(e.message)); };
   const learn = (on: boolean) => { setLearning(on); api('/config/learning', 'PUT', { value: on ? 'on' : 'off' }).catch((e: Error) => { setLearning(!on); notify(e.message); }); };
   useEffect(() => { folder.current?.setAttribute('webkitdirectory', ''); });
-  if (opened) return <SkillDetail name={opened} project={project} onBack={() => setOpened(null)} onChanged={() => void load()} notify={notify} />;
-  if (!skills) return <div className="form-body"><Text color="secondary">{t.common.loading}</Text></div>;
+  if (!skills) return <Text color="secondary">{t.common.loading}</Text>;
   const toggle = (s: Skill) => api(`/skills/${encodeURIComponent(s.name)}`, 'PATCH', { enabled: !s.enabled }).then(load).catch((e: Error) => notify(e.message));
   const upload = async (list: FileList | null) => {
     if (!list?.length) return;
     const files = await Promise.all([...list].filter((f) => !f.name.startsWith('.')).map(async (f) => ({ path: f.webkitRelativePath || f.name, base64: await base64(f) })));
-    api<{ name: string }>('/skills/import', 'POST', { files }).then((made) => { void load(); setOpened(made.name); }).catch((e: Error) => notify(e.message));
+    api<{ name: string }>('/skills/import', 'POST', { files }).then((made) => { void load(); onOpen(made.name); }).catch((e: Error) => notify(e.message));
   };
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const fits = (s: Skill) => (filter === 'all' || (filter === 'on') === s.enabled) && words.every((w) => `${s.name} ${s.description} ${s.origin}`.toLowerCase().includes(w));
   const found = skills.filter(fits);
   const count: Record<Filter, number> = { all: skills.length, on: skills.filter((s) => s.enabled).length, off: skills.filter((s) => !s.enabled).length };
   return (
-    <div className="form-body">
-      <Text type="supporting" color="secondary">{t.skillsPage.subtitle}</Text>
+    <>
+      <div className="set-lead"><Text color="secondary">{t.skillsPage.subtitle}</Text></div>
       <div className="row skill-bar">
         <input className="tree-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.skillsPage.search} aria-label={t.skillsPage.search} />
         <Selector label={t.skillsPage.state} isLabelHidden value={filter} onChange={(v) => setFilter(FILTERS.find((f) => f === v) ?? 'all')} options={FILTERS.map((f) => ({ value: f, label: `${t.skillsPage.filters[f]} · ${count[f]}` }))} />
@@ -241,35 +232,23 @@ export function SkillsPanel({ project, notify }: { project: Project | undefined;
         <Button variant="primary" label={t.skillsPage.create} onClick={() => setCreating(true)} />
         <input ref={folder} type="file" multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
       </div>
-      <div className="plugin fixed skill-learning">
-        <span className="plugin-text"><Text weight="medium">{t.skillsPage.learning}</Text><Text type="supporting" color="secondary">{t.skillsPage.learningHint}</Text></span>
-        <Switch label={t.skillsPage.learning} isLabelHidden value={learning} onChange={() => learn(!learning)} />
-      </div>
-      {learning && calls !== null && <div className="skill-interval"><NumberInput label={t.skillsPage.interval} description={t.skillsPage.intervalHint} value={calls} onChange={(next) => pace(next ?? 0)} min={0} max={MAX_INTERVAL} /></div>}
+      <SettingGroup title={t.skillsPage.learningTitle}>
+        <SettingRow label={t.skillsPage.learning} hint={t.skillsPage.learningHint}><Switch label={t.skillsPage.learning} isLabelHidden value={learning} onChange={() => learn(!learning)} /></SettingRow>
+        {learning && calls !== null && <SettingRow label={t.skillsPage.interval} hint={t.skillsPage.intervalHint}><NumberInput label={t.skillsPage.interval} isLabelHidden value={calls} onChange={(next) => pace(next ?? 0)} min={0} max={MAX_INTERVAL} /></SettingRow>}
+      </SettingGroup>
       {!skills.length && <div className="model-empty"><Text weight="semibold">{t.skillsPage.none}</Text><Text type="supporting" color="secondary">{t.skillsPage.noneHint}</Text></div>}
       {!!skills.length && !found.length && <Text type="supporting" color="secondary">{t.skillsPage.noMatch}</Text>}
       {SCOPES.map((scope) => {
         const items = found.filter((s) => s.scope === scope);
         if (!items.length) return null;
         return (
-          <section key={scope} aria-label={t.skillsPage.scopes[scope].title}>
-            <div className="skill-group"><Text type="label">{t.skillsPage.scopes[scope].title} · {items.length}</Text><Text type="supporting" color="secondary">{t.skillsPage.scopes[scope].hint}</Text></div>
-            <div className="plugin-list">
-              {items.map((s) => (
-                <div key={s.path} className={`plugin fixed skill-row${s.enabled ? '' : ' off'}`}>
-                  <button type="button" className="model-row-name" onClick={() => setOpened(s.name)}>
-                    <ServiceIcon name={s.name} />
-                    <span className="plugin-text"><Text weight="medium">{s.name}{s.origin ? <small className="skill-origin"> · {s.origin}</small> : null}{s.learned ? <small className="skill-origin"> · {t.skillsPage.learned}</small> : null}{s.unmet.length ? <small className="skill-origin skill-unmet"> · {t.skillInstall.needsTitle}</small> : null}{s.pinned ? <small className="skill-origin"> · {t.skillsPage.pinnedMark}</small> : null}{s.archived ? <small className="skill-origin skill-warn"> · {t.skillsPage.archivedMark}</small> : null}{s.stale ? <small className="skill-origin skill-warn"> · {t.skillsPage.staleMark}</small> : null}</Text><Text type="supporting" color="secondary" maxLines={2}>{s.description || t.skillsPage.noDescription}</Text></span>
-                  </button>
-                  <Switch label={t.skillsPage.toggle(s.name)} isLabelHidden value={s.enabled} onChange={() => void toggle(s)} />
-                </div>
-              ))}
-            </div>
-          </section>
+          <SettingGroup key={scope} title={`${t.skillsPage.scopes[scope].title} · ${items.length}`} hint={t.skillsPage.scopes[scope].hint}>
+            {items.map((s) => <SettingLink key={s.path} label={s.name} hint={s.description || t.skillsPage.noDescription} value={marksOf(t, s)} dim={!s.enabled} icon={<ServiceIcon name={s.name} />} onOpen={() => onOpen(s.name)} aside={<Switch label={t.skillsPage.toggle(s.name)} isLabelHidden value={s.enabled} onChange={() => void toggle(s)} />} />)}
+          </SettingGroup>
         );
       })}
       {installing && <InstallDialog onClose={() => setInstalling(false)} onDone={(names) => { setInstalling(false); void load(); notify(t.skillInstall.done(names.join(', '))); }} notify={notify} />}
-      {creating && <CreateDialog onClose={() => setCreating(false)} onMade={(name) => { setCreating(false); void load(); setOpened(name); }} notify={notify} />}
-    </div>
+      {creating && <CreateDialog onClose={() => setCreating(false)} onMade={(name) => { setCreating(false); void load(); onOpen(name); }} notify={notify} />}
+    </>
   );
 }

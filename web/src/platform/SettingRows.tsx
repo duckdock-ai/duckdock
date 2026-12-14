@@ -66,15 +66,17 @@ export function SettingRow({ label, hint, wide, mark, children }: { label: strin
   );
 }
 
-export interface LinkRow { label: string; hint?: string; value?: ReactNode; point?: Record<string, string>; onOpen: () => void }
-export function SettingLink({ label, hint, value, point, onOpen }: LinkRow) {
-  return (
-    <button type="button" className="pref-link" onClick={onOpen} {...point}>
+export interface LinkRow { label: string; hint?: string; value?: ReactNode; icon?: ReactNode; aside?: ReactNode; dim?: boolean; point?: Record<string, string>; onOpen: () => void }
+export function SettingLink({ label, hint, value, icon, aside, dim, point, onOpen }: LinkRow) {
+  const link = (
+    <button type="button" className={`pref-link${dim ? ' dim' : ''}`} onClick={onOpen} {...point}>
+      {icon && <span className="pref-link-icon">{icon}</span>}
       <span className="pref-row-text"><Text weight="medium" maxLines={1}>{label}</Text>{hint && <Text type="supporting" color="secondary" maxLines={1}>{hint}</Text>}</span>
       {value !== undefined && <span className="pref-link-value">{value}</span>}
       <span className="pref-link-chevron"><NavIcon name="next" /></span>
     </button>
   );
+  return aside ? <div className="pref-link-with">{link}<span className="pref-link-aside">{aside}</span></div> : link;
 }
 
 interface SaveBarProps { dirty: boolean; canSave: boolean; label: string; saveLabel: string; point?: Record<string, string>; onSave: () => void }

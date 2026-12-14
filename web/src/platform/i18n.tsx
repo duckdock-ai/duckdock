@@ -1119,6 +1119,7 @@ const ru = {
     subtitle: 'Навык — папка с файлом SKILL.md: инструкция, которую агент подгружает, когда она подходит к работе. Выключенный навык остаётся в списке, но агентам не выдаётся.',
     search: 'Найти навык', state: 'Состояние', filters: { all: 'Все', on: 'Включены', off: 'Выключены' },
     create: 'Создать навык', createHint: 'Навык попадёт в библиотеку DuckDock и станет доступен во всех проектах.', upload: 'Загрузить папку',
+    learningTitle: 'Обучение', aboutTitle: 'О навыке',
     name: 'Имя', nameHint: 'Строчные латинские буквы, цифры и дефисы.', description: 'Описание', descriptionHint: 'Одно предложение: когда агенту брать этот навык.',
     instructions: 'Инструкции', instructionsHint: 'Markdown. Что и в каком порядке делать.',
     none: 'Навыков пока нет', noneHint: 'Создайте навык или загрузите папку, в корне которой лежит SKILL.md.', noMatch: 'Под поиск и фильтр ничего не подходит.', noDescription: 'Без описания',
@@ -1370,6 +1371,7 @@ const ru = {
     },
   },
   services: {
+    stateTitle: 'Состояние', accountTitle: 'Аккаунт', whoseTitle: 'Чьё подключение',
     canTitle: 'Что умеет', usedTitle: 'Где используется', signInTitle: 'Вход и ключ', eventsTitle: 'События', notUsed: 'Пока ни одна схема его не использует.', connectedAs: (who: string) => `Подключено как ${who}`, yourConn: 'Ваше', sharedConn: 'Общее', yourLine: 'Ваше: его видите только вы, им пользуются только ваши задачи.', sharedLine: 'Общее: им пользуются задачи всех людей.', disconnectUsed: (name: string, n: number) => `Отключить «${name}»? Его используют шагов: ${n} — они будут ждать новое подключение.`,
     effects: { read: 'Читает', write: 'Меняет', destructive: 'Удаляет' },
     tabServices: 'Сервисы', tabTools: 'Инструменты (MCP)', connectedTitle: (n: number) => `Подключено: ${n}`, suggested: 'Предложено для разработки', fix: 'Исправить', manage: 'Управлять', seeAll: (n: number) => `Все ${n}`, showLess: 'Свернуть', noToolsHint: 'Серверов инструментов пока нет: выберите готовый ниже или добавьте свой.', toolsOffered: 'Готовые серверы', addOwn: '+ Свой сервис', addTool: '+ MCP-сервер', shownLabel: 'Что показать',
@@ -3051,6 +3053,7 @@ const en: Dict = {
     subtitle: 'A skill is a folder with a SKILL.md file: instructions an agent loads when they fit the work. A skill that is off stays in the list but is not given to agents.',
     search: 'Find a skill', state: 'State', filters: { all: 'All', on: 'Enabled', off: 'Disabled' },
     create: 'Create a skill', createHint: 'The skill goes into the DuckDock library and is available in every project.', upload: 'Upload a folder',
+    learningTitle: 'Learning', aboutTitle: 'About the skill',
     name: 'Name', nameHint: 'Lowercase letters, digits and hyphens.', description: 'Description', descriptionHint: 'One sentence: when an agent should take this skill.',
     instructions: 'Instructions', instructionsHint: 'Markdown. What to do and in which order.',
     none: 'No skills yet', noneHint: 'Create a skill or upload a folder with SKILL.md at its root.', noMatch: 'No skills match your search and filter.', noDescription: 'No description',
@@ -3302,6 +3305,7 @@ const en: Dict = {
     },
   },
   services: {
+    stateTitle: 'State', accountTitle: 'Account', whoseTitle: 'Whose connection',
     canTitle: 'What it can do', usedTitle: 'Where it is used', signInTitle: 'Sign-in and key', eventsTitle: 'Events', notUsed: 'No pipeline uses it yet.', connectedAs: (who: string) => `Connected as ${who}`, yourConn: 'Yours', sharedConn: 'Shared', yourLine: 'Yours: only you see it and only your tasks use it.', sharedLine: 'Shared: everyone’s tasks use it.', disconnectUsed: (name: string, n: number) => `Disconnect “${name}”? Steps using it: ${n}; they will wait for a new connection.`,
     effects: { read: 'Reads', write: 'Changes', destructive: 'Deletes' },
     tabServices: 'Services', tabTools: 'Tools (MCP)', connectedTitle: (n: number) => `Connected: ${n}`, suggested: 'Suggested for development', fix: 'Fix', manage: 'Manage', seeAll: (n: number) => `See all ${n}`, showLess: 'Show less', noToolsHint: 'No tool servers yet: pick a ready one below or add your own.', toolsOffered: 'Ready servers', addOwn: '+ Own service', addTool: '+ MCP server', shownLabel: 'What to show',

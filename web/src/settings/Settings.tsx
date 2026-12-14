@@ -27,14 +27,15 @@ import { NamedCommandSettings } from '../projects/NamedCommands';
 import { settingsParts } from '../platform/settingsParts';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { api, noticeRules, type DesktopUpdatePreferences, type NoticeRules, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
+import { api, services, noticeRules, type DesktopUpdatePreferences, type NoticeRules, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
 import { LANGUAGES, useT, type Dict, type Language } from '../platform/i18n';
 import { chooseDraftPace, DRAFT_PACES, usePaceChoice } from '../platform/drafts';
 import { AccountsPanel } from '../projects/Accounts';
 import { PeoplePanel, type Session } from './People.ee';
 import { ModelsPanel } from './Models';
 import { ServicesPanel } from './Services';
-import { SkillsPanel } from './Skills';
+import { SkillPage, SkillsPanel } from './Skills';
+import { ConnectionPage } from './ConnectionPage';
 import type { Section } from '../platform/route';
 import { AboutYou } from './AboutYou';
 import { NotificationSettings } from './Notifications';
@@ -150,15 +151,23 @@ function GeneralSettings({ language, theme, updates, onLanguage, notify }: { lan
   );
 }
 
-export function CustomizePage({ state, project, section, notify }: { state: State; project: Project | undefined; section: Place; notify: (m: string) => void }) {
+interface CustomizeProps { state: State; project: Project | undefined; section: Place; item: string | null; onItem: (item: string | null) => void; notify: (m: string) => void }
+export function CustomizePage({ state, project, section, item, onItem, notify }: CustomizeProps) {
   const t = useT();
   const shownSection = extensionOf(section);
-  const trail: Crumb[] = [{ label: t.settings.title, open: showSettingsHome }, { label: sectionTitle(t, shownSection) }];
+  const title = sectionTitle(t, shownSection);
+  const home: Crumb = { label: t.settings.title, open: showSettingsHome };
   const search = searchEntries(t, state, project, (to, part) => (isExtension(to) ? showSection(to) : showSettingsPlace(to, part)), showProjectSettings);
+  const back = () => onItem(null);
+  const inside = (label: string): Crumb[] => [home, { label: title, open: back }, { label }];
+  const connection = shownSection === 'services' && item ? state.service_connections.find((c) => c.id === item) : undefined;
+  const spec = connection ? services().find((s) => s.id === connection.service) : undefined;
+  if (shownSection === 'skills' && item) return <SkillPage key={item} name={item} project={project} trail={inside(item)} search={search} onBack={back} notify={notify} />;
+  if (connection && spec) return <ConnectionPage key={connection.id} spec={spec} connection={connection} connections={state.service_connections} pipelines={state.pipelines} trail={inside(connection.name)} search={search} onClose={back} notify={notify} />;
   return (
-    <SettingsFrame trail={trail} title={sectionTitle(t, shownSection)} lead={{ services: t.services.subtitle, plugins: t.pluginsPage.subtitle, skills: '' }[shownSection]} search={search}>
-      {shownSection === 'services' && <ServicesPanel connections={state.service_connections} servers={state.tool_servers} pipelines={state.pipelines} notify={notify} />}
-      {shownSection === 'skills' && <SkillsPanel project={project} notify={notify} />}
+    <SettingsFrame trail={[home, { label: title }]} title={title} lead={{ services: t.services.subtitle, plugins: t.pluginsPage.subtitle, skills: '' }[shownSection]} search={search}>
+      {shownSection === 'services' && <ServicesPanel connections={state.service_connections} servers={state.tool_servers} onConnection={onItem} notify={notify} />}
+      {shownSection === 'skills' && <SkillsPanel project={project} onOpen={onItem} notify={notify} />}
       {shownSection === 'plugins' && <PluginsPage plugins={state.plugins ?? []} servers={state.tool_servers} folder={state.plugins_folder} projectId={project?.id ?? ''} onSkills={() => showSection('skills')} notify={notify} />}
     </SettingsFrame>
   );
