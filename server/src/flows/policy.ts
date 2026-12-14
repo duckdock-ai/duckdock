@@ -1,6 +1,6 @@
 import { gitDirOf } from '../platform/shadow.js';
 import { gitPlacesOf } from './gitPlaces.js';
-import { BWRAP_RUNNER } from '../agents/adapters/duckdock/linuxSandbox.js';
+import { BWRAP_RUNNER_PLACE } from '../agents/adapters/duckdock/linuxSandbox.js';
 import { readdirSync } from 'node:fs';
 import { real } from '../agents/adapters/duckdock/scope.js';
 import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js';
@@ -131,7 +131,7 @@ export function refuseShutPlace(runtime: Pick<AgentRuntime, 'label' | 'sandboxSh
 export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach }
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
-  const kept = [place.worktree, store, place.scratch, BWRAP_RUNNER, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
+  const kept = [place.worktree, store, place.scratch, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
   const hidden = new Set([...hiddenAround(place.home, kept), ...hiddenUnder(place.user, kept, PRIVATE_PLACES)]);
   const git = gitPlacesOf(place.worktree, store, place.branch);
   return {
