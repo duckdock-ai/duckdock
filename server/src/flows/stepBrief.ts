@@ -4,7 +4,8 @@ import { readJson } from '../platform/stored.js';
 import { projectProperties, readableProps } from '../fields/properties.js';
 import { taskValues } from '../fields/taskExtensions.js';
 import { type StepContract } from '../knowledge/memory.js';
-import { getAgent, getTask, listEvents, taskCriteria, taskSpentWeighted, type Stage, type Task } from '../db.js';
+import { getAgent, getTask, listEvents, taskCriteria, taskSpentWeighted, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { PASS, skipped } from './steps.js';
 import { policyOf } from './stepPolicy.js';
 import { MINUTE_MS } from '../platform/units.js';
 import { stageAll } from '../platform/git.js';
@@ -43,12 +44,28 @@ export function limitsLine(run: Pick<AgentRun, 'task' | 'at'>, turns: number, at
   const budget = run.at.project.task_budget_tokens;
   return m().stepLimits({ started: startedAt(at), turns, minutes: policyOf(run.at.stage).timeoutMs / MINUTE_MS, budget, left: budget > 0 ? Math.max(0, budget - taskSpentWeighted(run.task.id)) : 0 });
 }
+export function routeLine(project: Project, pipeline: Pick<Pipeline, 'name' | 'stages' | 'edges'>, stage: Stage): string {
+  const named = (one: Stage) => `${one.name} (${one.kind})`;
+  const seen = new Set([stage.id]);
+  const after: string[] = [];
+  let frontier = [stage.id];
+  while (frontier.length) {
+    const next = [...new Set(pipeline.edges.filter((edge) => edge.on === PASS && frontier.includes(edge.from)).map((edge) => edge.to))].filter((id) => !seen.has(id));
+    next.forEach((id) => seen.add(id));
+    const steps = next.flatMap((id) => pipeline.stages.filter((one) => one.id === id));
+    const shown = steps.filter((one) => !skipped(one, project)).map(named);
+    if (shown.length) after.push(shown.join(' + '));
+    frontier = steps.map((one) => one.id);
+  }
+  return m().stepRoute(stage.name, stage.kind, pipeline.name, after.join(' → '));
+}
 export interface Shown { turns: number; at: number }
 export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | null, shown: Shown): Promise<string> {
   const { task, at: { project }, type } = run;
   const stated = Object.entries(readableProps(projectProperties(project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
   const limits = sessionId ? '' : limitsLine(run, shown.turns, shown.at);
-  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), sessionId ? '' : pastAttempts(fresh, run.at.stage, shown.at), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage()), limits].filter(Boolean).join('\n\n');
+  const route = sessionId || !task.pipeline_id ? '' : routeLine(project, run.at.pipeline, run.at.stage);
+  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), sessionId ? '' : pastAttempts(fresh, run.at.stage, shown.at), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage()), route, limits].filter(Boolean).join('\n\n');
   const notes = takeNotes(task.id, [run.at.stage.name, getAgent(run.at.stage.agent_id)?.name ?? '']);
   const input = [notes, fresh.pending_input.trim()].filter(Boolean).join('\n\n');
   if (type.readOnly !== true) return sessionId ? input || m().workContinue : m().workFirst(fresh.title, described, input);
