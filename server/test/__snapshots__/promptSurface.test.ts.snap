@@ -2161,13 +2161,20 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Report what you did when the work is finished. The summary is what the reviewer and the operator read first. List the checks you actually ran (tests, type check, build) and whether each passed; DuckDock runs the project check itself afterwards, so report honestly.",
+      "description": "Report what you did when the work is finished; the summary is read first. List the checks you actually ran (tests, type check, build) and whether each passed: DuckDock runs the project check itself afterwards.",
       "effect": null,
       "input": {
         "properties": {
           "also_changed": {
-            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised by it. Leave out when nothing.",
+            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised. Leave out when nothing.",
             "type": "string",
+          },
+          "changed_files": {
+            "description": "Paths you changed",
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
           },
           "checks": {
             "items": {
@@ -2187,8 +2194,15 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             },
             "type": "array",
           },
+          "created_tasks": {
+            "description": "Ids of tasks you proposed",
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
           "criteria": {
-            "description": "One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly; an unmet criterion with a reason is worth more than a claim nobody can check.",
+            "description": "One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.",
             "items": {
               "properties": {
                 "evidence": {
@@ -2219,7 +2233,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "string",
           },
           "unfinished": {
-            "description": "Only when you could not finish: where you stopped, what is already done, and what is needed to go on. Whoever picks the task up next starts from this.",
+            "description": "Only when you could not finish: where you stopped, what is done and what is needed to go on.",
             "type": "string",
           },
           "unverified": {
@@ -3179,13 +3193,20 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Report what you did when the work is finished. The summary is what the reviewer and the operator read first. List the checks you actually ran (tests, type check, build) and whether each passed; DuckDock runs the project check itself afterwards, so report honestly.",
+      "description": "Report what you did when the work is finished; the summary is read first. List the checks you actually ran (tests, type check, build) and whether each passed: DuckDock runs the project check itself afterwards.",
       "effect": null,
       "input": {
         "properties": {
           "also_changed": {
-            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised by it. Leave out when nothing.",
+            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised. Leave out when nothing.",
             "type": "string",
+          },
+          "changed_files": {
+            "description": "Paths you changed",
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
           },
           "checks": {
             "items": {
@@ -3205,8 +3226,15 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             },
             "type": "array",
           },
+          "created_tasks": {
+            "description": "Ids of tasks you proposed",
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
           "criteria": {
-            "description": "One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly; an unmet criterion with a reason is worth more than a claim nobody can check.",
+            "description": "One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.",
             "items": {
               "properties": {
                 "evidence": {
@@ -3237,7 +3265,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "string",
           },
           "unfinished": {
-            "description": "Only when you could not finish: where you stopped, what is already done, and what is needed to go on. Whoever picks the task up next starts from this.",
+            "description": "Only when you could not finish: where you stopped, what is done and what is needed to go on.",
             "type": "string",
           },
           "unverified": {

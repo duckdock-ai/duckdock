@@ -64,6 +64,7 @@ export interface AgentRun {
   error: string;
   lastMessage: string;
   outOfTurns?: number;
+  turnsSummary?: string;
   outcome: RunOutcome;
   worktree: string;
   inPlace?: boolean;

@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "df32295b-de11-4f70-9222-99565dcdaa64",
+  "id": "ba03249f-1113-46ae-9cba-718067d537df",
   "prevIds": [
-    "c636d012-225f-4fd8-8499-be214dffde31"
+    "df32295b-de11-4f70-9222-99565dcdaa64"
   ],
   "ddl": [
     {
@@ -148,6 +148,10 @@
     },
     {
       "name": "processes",
+      "entityType": "tables"
+    },
+    {
+      "name": "prompts",
       "entityType": "tables"
     },
     {
@@ -4215,6 +4219,36 @@
       "entityType": "columns"
     },
     {
+      "table": "prompts",
+      "name": "hash",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "prompts",
+      "name": "text",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "prompts",
+      "name": "created",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "runs",
       "name": "id",
       "type": "text",
@@ -4421,6 +4455,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runs",
+      "name": "prompt_hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -8881,6 +8925,15 @@
       "name": "processes_pk",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "prompts",
+      "name": "prompts_pk",
+      "columns": [
+        "hash"
       ],
       "nameExplicit": false,
       "entityType": "pks"

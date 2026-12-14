@@ -12,6 +12,7 @@ function valueOf(t: TaskWords, one: EvidenceShown): string {
   if (one.shown) return one.shown;
   const worded = t.evidenceGoals[one.state];
   if (one.kind === 'goals' && worded) return worded;
+  if (one.kind === 'links') return one.state === 'failed' ? t.evidenceLinksMissing(one.open ?? 0) : t.evidenceLinksFound;
   if (one.open !== null) return t.evidenceOpen(one.open);
   return one.head ? `${MARK[one.state]} ${t.evidenceOn(one.head.slice(0, SHORT_HEAD), one.uncommitted)}` : MARK[one.state];
 }

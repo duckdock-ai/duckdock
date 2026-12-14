@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { CONTINUE_AFTER_CUT, EMPTY_ANSWER_NOTE, MAX_LENGTH_CUTS, runLoop, STOPPED_TOOL, type LoopSpec, type LoopTool } from '../src/agents/adapters/duckdock/loop.js';
 import { ceilingOf, keptTokens, MIN_WINDOW_TOKENS } from '../src/agents/adapters/duckdock/compaction.js';
-import { RESULT_CHARS, XL_RESULT_CHARS, XL_WINDOW_TOKENS } from '../src/agents/adapters/duckdock/toolOutput.js';
+import { RESULT_CHARS, TURN_RESULT_CHARS, XL_RESULT_CHARS, XL_WINDOW_TOKENS } from '../src/agents/adapters/duckdock/toolOutput.js';
 import { unparsedInput } from '../src/agents/adapters/duckdock/toolCallRepair.js';
 import { contextOf, INTERRUPTED_TOOL, memoryStore, RESTART_NOTE } from '../src/agents/adapters/duckdock/sessionStore.js';
-import { ModelLimited, PERSON_WAIT_CACHE_TTL, type Answer, type Message, type ModelPort, type Part, type TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
+import { ModelLimited, PERSON_WAIT_CACHE_TTL, textOf, type Answer, type Message, type ModelPort, type Part, type TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
 import { m } from '../src/platform/i18n.js';
 
@@ -121,7 +121,23 @@ test('the turn limit stops the run as out of turns, after one notice near the en
   expect(seen[1]?.messages.at(-1)?.parts.at(-1)).toEqual({ type: 'text', text: m().turnsNotice(1, max) });
   const started = events[0];
   const id = started?.type === 'started' ? started.sessionId : '';
-  expect(contextOf(store.read(id) ?? []).at(-1)?.role).toBe('user');
+  expect(contextOf(store.read(id) ?? []).at(-1)?.role).toBe('assistant');
+});
+
+test('when the turns run out the model is asked once, without running tools, where it stopped, and its words end the run', async () => {
+  const store = memoryStore();
+  const seen: TurnRequest[] = [];
+  let reads = 0;
+  const summary = 'Read a. Left: write the test.';
+  const port = fakePort([() => calls(['Read', { path: 'a' }]), (messages) => (textOf(messages.at(-1) ?? { role: 'user', parts: [] }) === m().turnsSummaryAsk ? { ...calls(['Read', { path: 'b' }]), message: { role: 'assistant', parts: [{ type: 'text', text: summary }, { type: 'tool_call', id: 'late', name: 'Read', input: { path: 'b' } }] } } : says('no'))], seen);
+  const events = await eventsOf(specOf(port, { maxTurns: 1, store, tools: [tool('Read', () => { reads += 1; return { text: 'x' }; })] }));
+  expect(seen).toHaveLength(2);
+  expect(reads).toBe(1);
+  expect(finished(events)).toEqual({ type: 'finished', ok: false, error: m().turnsOut(1), outOfTurns: true, summary });
+  expect(events.filter((e) => e.type === 'message').at(-1)).toEqual({ type: 'message', text: summary });
+  const started = events[0];
+  const kept = contextOf(store.read(started?.type === 'started' ? started.sessionId : '') ?? []);
+  expect(kept.at(-1)).toEqual({ role: 'assistant', parts: [{ type: 'text', text: summary }] });
 });
 
 test('a call the guard refuses is not run and the model gets the reason', async () => {
@@ -217,6 +233,23 @@ test('a tool result longer than the window allows is cut to its head and tail, a
   const large = await resultIn(XL_WINDOW_TOKENS);
   expect(large.length).toBeGreaterThan(RESULT_CHARS * 2);
   expect(large.length).toBeLessThan(XL_RESULT_CHARS * 2);
+});
+
+test('the results of one answer together stay within a share of the window: the later large ones are cut and saved whole', async () => {
+  const piece = (n: number) => `${n}-${'y'.repeat(RESULT_CHARS - 100)}`;
+  const seen: TurnRequest[] = [];
+  const paths = ['0', '1', '2', '3', '4', '5'];
+  const port = fakePort([() => calls(...paths.map((path): [string, Record<string, unknown>] => ['Read', { path }])), () => says('ok')], seen);
+  await eventsOf(specOf(port, { tools: [tool('Read', ({ path }) => ({ text: piece(Number(path)) }))] }));
+  const results = lastResults(seen[1]);
+  expect(results.map((r) => r.id)).toEqual(paths.map((_, i) => `c${i}`));
+  expect(results.slice(0, 3).map((r) => r.text)).toEqual([piece(0), piece(1), piece(2)]);
+  const total = results.reduce((sum, r) => sum + r.text.length, 0);
+  expect(total).toBeLessThan(TURN_RESULT_CHARS + RESULT_CHARS);
+  const cut = results.at(-1)?.text ?? '';
+  expect(cut).toContain('the results of this answer together passed');
+  const saved = /all of it is in (\S+):/.exec(cut)?.[1] ?? '';
+  expect(readFileSync(saved, 'utf8')).toBe(piece(5));
 });
 
 test('every model call names the session, and keeps the cache an hour once the run says it waits on a person', async () => {

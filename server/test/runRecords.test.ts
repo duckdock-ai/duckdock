@@ -7,7 +7,7 @@ import { handleAgentEvent, type AgentEvent } from '../src/agents/adapters/types.
 import { onAgentEvent } from '../src/flows/agentEvents.js';
 import type { AgentRun, Started } from '../src/flows/agentRun.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
-import { countRunDetail, createAgent, createProject, createTask, endRunRow, getProject, newId, RUN_KIND, startRunRow, type Stage } from '../src/db.js';
+import { countRunDetail, createAgent, createProject, createTask, endRunRow, getProject, newId, promptText, RUN_KIND, setRunPrompt, startRunRow, type Stage } from '../src/db.js';
 import { run } from '../src/platform/command.js';
 import { spendOfProject, spendOfTask } from '../src/projects/budget.js';
 import { runSpend } from '../src/agents/runSpend.js';
@@ -49,4 +49,18 @@ test('a run record says which model ran, its tokens by kind, how long each tool 
   const spend = run(spendOfProject, { project_id: project.id }, operator);
   expect(spend.models.today.map((one) => one.model)).toEqual(['claude-sonnet-5-5']);
   expect(spend.weekly_budget_tokens).toBe(0);
+});
+
+test('each run keeps the hash of what the agent was given, the text is stored once, and a changed prompt shows on the run', () => {
+  const task = createTask({ project_id: project.id, title: 'Watch the prompt' });
+  const runs = ['first', 'same', 'changed'].map(() => newId());
+  for (const id of runs) startRunRow({ id, kind: RUN_KIND.work, projectId: project.id, taskId: task.id, agent: agent.name, runtime: 'duckdock', model: 'm', connectionId: null });
+  const [first = '', same = '', changed = ''] = runs;
+  const hash = setRunPrompt(first, 'rules v1');
+  expect(setRunPrompt(same, 'rules v1')).toBe(hash);
+  const other = setRunPrompt(changed, 'rules v2');
+  expect(other).not.toBe(hash);
+  expect(promptText(hash)).toBe('rules v1');
+  const records = run(spendOfTask, { task_id: task.id }, operator).runs;
+  expect(records.map((one) => [one.prompt_hash, one.prompt_changed])).toEqual([[hash, false], [hash, false], [other, true]]);
 });

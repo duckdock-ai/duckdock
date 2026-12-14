@@ -8,6 +8,7 @@ import { findLinked } from '../projects/linked.js';
 import type { DockTool, ToolContext } from '../knowledge/memory.js';
 import { addRunTools, commandTool, ownTask, str, BLOCK } from '../flows/runtools.js';
 import { keepFile } from '../fields/inputFiles.js';
+import { PROPOSED_DETAIL } from '../flows/reportLinks.js';
 import { taskCreate, taskWaitFor } from './taskCommands.js';
 import { taskNote } from './taskNotes.js';
 
@@ -67,7 +68,7 @@ function proposed(ctx: ToolContext, input: { project_id: string; title: string; 
 }
 
 function proposedReply(ctx: ToolContext, task: Task, { asked, elsewhere }: { asked: boolean; elsewhere: string }): string {
-  if (ctx.taskId) addEvent(ctx.taskId, 'system', 'dock', m()[task.status === 'backlog' ? 'taskProposed' : 'taskProposedStarted'](ctx.author, task.title, task.id));
+  if (ctx.taskId) addEvent(ctx.taskId, 'system', 'dock', m()[task.status === 'backlog' ? 'taskProposed' : 'taskProposedStarted'](ctx.author, task.title, task.id), { detail: JSON.stringify({ [PROPOSED_DETAIL]: task.id }) });
   if (task.status !== 'backlog') return `Started as ${task.id}; block_task with kind task waits for it.`;
   if (asked) return `Proposed as ${task.id}; it waits in the backlog until a person starts it. block_task with kind task waits for it; the person is shown that it needs a start.`;
   return `Proposed as ${task.id}; it waits in the backlog${elsewhere ? ` of ${elsewhere}` : ''}.`;

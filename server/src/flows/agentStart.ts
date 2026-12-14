@@ -9,7 +9,8 @@ import { runSkills, skillsPrompt } from '../knowledge/skills.js';
 import { skillNames } from '../db/skillNames.js';
 import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
-import { runToolParts } from './bridge.js';
+import { runToolParts, runToolsOf } from './bridge.js';
+import { DUCKDOCK_SERVER } from '../platform/toolServer.js';
 import { linkedPages } from '../knowledge/links.shared.js';
 import { projectGuides } from './projectGuides.js';
 import { proseRulesText } from '../platform/prose.js';
@@ -18,7 +19,7 @@ import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
 import { contractRefusal } from '../agents/adapters/contract.js';
-import { addEvent, getAgent, getTask, inputLeft, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
+import { addEvent, getAgent, getTask, inputLeft, setRunPrompt, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
 import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
 import { connectionEnv, placeAgent } from '../agents/connections.js';
@@ -101,6 +102,12 @@ function inboxOf(run: AgentRun, runtime: AgentRuntime): Pick<RunSpec, 'inbox'> {
   return { inbox: { take: () => takeSteered(run.task.id, run.state).map((text) => m().steered(text)) } };
 }
 
+const promptOfRun = (spec: RunSpec, ctx: ToolContext): string => JSON.stringify({
+  system: spec.systemPrompt,
+  tools: runToolsOf(ctx).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+  servers: Object.keys(spec.tools).filter((name) => name !== DUCKDOCK_SERVER).sort(),
+});
+
 export async function startAgent(run: AgentRun): Promise<Started> {
   const { task, at: { project, stage }, state: { runId } } = run;
   const inPipeline = !!task.pipeline_id;
@@ -166,6 +173,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     ...extensionRunParts(project.id),
     ...limits,
   };
+  setRunPrompt(runId, promptOfRun(spec, ctx));
   ctx.launch = runLaunch({ readOnly: readsOnly(run), guard: spec.guard, isolation: limits.isolation, env: sandbox, ports: runPorts(run, port) });
   return { agent, sessionKey, session, stream: runtime.start(spec), port, connectionId: connection.id, again: { runtime, spec, ctx } };
 }

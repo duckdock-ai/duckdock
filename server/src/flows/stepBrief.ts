@@ -14,6 +14,7 @@ import { startBrief } from '../fields/inputFiles.js';
 import { fieldsOf } from '../platform/fields.shared.js';
 import { AgentRun } from './agentRun.js';
 import { neededBrief } from './handoff.js';
+import { pastAttempts } from './pastAttempts.js';
 
 function accepted(task: Task): string {
   const list = (of: Pick<Task, 'criteria'>) => taskCriteria(of).map((c) => `- ${c.text}`).join('\n');
@@ -47,7 +48,7 @@ export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | 
   const { task, at: { project }, type } = run;
   const stated = Object.entries(readableProps(projectProperties(project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
   const limits = sessionId ? '' : limitsLine(run, shown.turns, shown.at);
-  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage()), limits].filter(Boolean).join('\n\n');
+  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), sessionId ? '' : pastAttempts(fresh, run.at.stage, shown.at), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage()), limits].filter(Boolean).join('\n\n');
   const notes = takeNotes(task.id, [run.at.stage.name, getAgent(run.at.stage.agent_id)?.name ?? '']);
   const input = [notes, fresh.pending_input.trim()].filter(Boolean).join('\n\n');
   if (type.readOnly !== true) return sessionId ? input || m().workContinue : m().workFirst(fresh.title, described, input);

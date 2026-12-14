@@ -9,7 +9,7 @@ import { turnMeter } from './meter.js';
 import { checkedCall, rawArguments } from './toolCallRepair.js';
 import { openSession, type SessionStore } from './sessionStore.js';
 import { loops } from './repetition.js';
-import { capped, resultChars } from './toolOutput.js';
+import { capped, resultChars, turnBudget, type TurnBudget } from './toolOutput.js';
 import { callsOf, textOf, ModelError, ModelLimited, PERSON_WAIT_CACHE_TTL, type Answer, type JsonObjectSchema, type Message, type ModelLimits, type ModelPort, type Part, type Picture, type ToolDecl, type TurnEvent } from './transcript.js';
 
 export const TOOL_ERROR_CHARS = 2048;
@@ -101,34 +101,41 @@ async function malformed(run: Run, call: ToolCall, answer: string): Promise<Tool
   return failure(call.id, verdict.note ? `${answer}\n\n${verdict.note}` : answer);
 }
 
-async function callTool(run: Run, call: ToolCall): Promise<ToolResult> {
+interface Ran { result: ToolResult; notes: string; ran: boolean }
+const refused = (result: ToolResult): Ran => ({ result, notes: '', ran: false });
+
+async function callTool(run: Run, call: ToolCall): Promise<Ran> {
   const { signal, guard } = run.spec;
-  if (signal.aborted || run.ended) return failure(call.id, STOPPED_TOOL);
-  if (run.withdrawn.has(call.name)) return failure(call.id, WITHDRAWN_TOOL);
+  if (signal.aborted || run.ended) return refused(failure(call.id, STOPPED_TOOL));
+  if (run.withdrawn.has(call.name)) return refused(failure(call.id, WITHDRAWN_TOOL));
   const checked = checkedCall(call, run.tools);
-  if (!checked.ok) return malformed(run, call, checked.answer);
+  if (!checked.ok) return refused(await malformed(run, call, checked.answer));
   const { tool, parsed } = checked;
   const verdict = await guard(tool.guardName ?? call.name, parsed, true);
   if (!verdict.allow) {
     if (verdict.end) run.ended = verdict.end;
-    return failure(call.id, verdict.reason ?? m().deniedByPolicy);
+    return refused(failure(call.id, verdict.reason ?? m().deniedByPolicy));
   }
   const began = performance.now();
   const ran = await ranTool(run, tool, parsed, call.id);
   const name = tool.guardName ?? call.name;
   const after = timed(run, call.id, { tool: name, input: parsed, ok: !ran.isError, ms: Math.round(performance.now() - began) });
-  const notes = [verdict.note, after.note].filter(Boolean).join('\n\n');
-  return notes ? { ...ran, text: `${ran.text}\n\n${notes}` } : ran;
+  return { result: ran, notes: [verdict.note, after.note].filter(Boolean).join('\n\n'), ran: true };
 }
 
 async function ranTool(run: Run, tool: LoopTool, parsed: Record<string, unknown>, id: string): Promise<ToolResult> {
   try {
     const answer = await tool.run(parsed, run.spec.signal);
-    const text = capped(answer.text, resultChars(run.limits.window), run.spec.scratch);
-    return { type: 'tool_result', id, text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
+    return { type: 'tool_result', id, text: answer.text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
   } catch (error) {
     return failure(id, error instanceof Error ? error.message : String(error));
   }
+}
+
+function fitted(run: Run, { result, notes, ran }: Ran, budget: TurnBudget): ToolResult {
+  if (!ran) return result;
+  const text = capped(result.text, resultChars(run.limits.window), run.spec.scratch, budget);
+  return { ...result, text: notes ? `${text}\n\n${notes}` : text };
 }
 
 function timed(run: Run, id: string, outcome: ToolOutcome): AfterVerdict {
@@ -145,14 +152,15 @@ function resultEvent(run: Run, r: ToolResult): AgentEvent {
 }
 
 async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEvent, ToolResult[]> {
+  const budget = turnBudget(run.limits.window);
   if (calls.every((c) => run.tools.get(c.name)?.parallel === true)) {
-    const all = await Promise.all(calls.map((c) => callTool(run, c)));
+    const all = (await Promise.all(calls.map((c) => callTool(run, c)))).map((ran) => fitted(run, ran, budget));
     for (const r of all) yield resultEvent(run, r);
     return all;
   }
   const results: ToolResult[] = [];
   for (const call of calls) {
-    const r = await callTool(run, call);
+    const r = fitted(run, await callTool(run, call), budget);
     yield resultEvent(run, r);
     results.push(r);
   }
@@ -296,9 +304,19 @@ function* noted(run: Run, answer: Answer): Generator<AgentEvent> {
 
 const withoutCalls = (message: Message): Message => ({ ...message, parts: message.parts.filter((p) => p.type !== 'tool_call') });
 
+async function* summedUp(run: Run): AsyncGenerator<AgentEvent, string> {
+  remember(run, { role: 'user', parts: [{ type: 'text', text: m().turnsSummaryAsk }] });
+  let answer: Answer;
+  try { answer = yield* ask(run); } catch { return ''; }
+  const message = withoutCalls(answer.message);
+  remember(run, message);
+  yield* told(message);
+  return textOf(message).trim();
+}
+
 async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
   if (run.spec.signal.aborted) return stopped();
-  if (run.turns >= run.spec.maxTurns) return { type: 'finished', ok: false, error: m().turnsOut(run.spec.maxTurns), outOfTurns: true };
+  if (run.turns >= run.spec.maxTurns) return { type: 'finished', ok: false, error: m().turnsOut(run.spec.maxTurns), outOfTurns: true, summary: yield* summedUp(run) };
   run.turns += 1;
   const steered = run.spec.inbox?.take() ?? [];
   if (steered.length) remember(run, { role: 'user', parts: steered.flatMap(steeredParts) });
