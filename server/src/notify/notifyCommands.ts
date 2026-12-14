@@ -4,7 +4,7 @@ import { announce } from '../platform/bus.js';
 import { CommandError, define, personOf, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { chatShape, digestShape, notifySettingsOf, personKey, quietShape } from '../people/notifySettings.js';
-import { NOTIFY_CHANNELS, NOTIFY_KINDS } from '../people/notify.shared.js';
+import { NOTIFY_CHANNELS, NOTIFY_KINDS, offers } from '../people/notify.shared.js';
 import { viewerFor, chatConnections, chatTo } from './chatDelivery.js';
 import { rescheduleDigests } from './digest.js';
 
@@ -39,7 +39,10 @@ export const notifySave = define({
     const now = notifySettingsOf(person);
     if (input.chat?.connection && !chatConnections(viewerFor(person)).some((c) => c.id === input.chat?.connection || c.name.toLowerCase() === input.chat?.connection.toLowerCase())) throw new CommandError('invalid', m().notifyChatMissing);
     const kinds = { ...now.kinds };
-    for (const kind of NOTIFY_KINDS) kinds[kind] = { ...kinds[kind], ...input.kinds?.[kind] };
+    for (const kind of NOTIFY_KINDS) {
+      const asked = { ...kinds[kind], ...input.kinds?.[kind] };
+      kinds[kind] = { inbox: asked.inbox && offers(kind, 'inbox'), desktop: asked.desktop && offers(kind, 'desktop'), chat: asked.chat && offers(kind, 'chat') };
+    }
     notifyStore.save(person, {
       kinds: JSON.stringify(kinds),
       ...(input.quiet ? { quiet: JSON.stringify(input.quiet) } : {}),

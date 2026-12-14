@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1e4115cb-44d7-4d5f-9057-304250d2e057",
+  "id": "2d5ebee2-f621-4914-855a-dca8f8ae07b4",
   "prevIds": [
-    "942e355d-43bc-4d2e-a7e5-f7d60a8ce53b"
+    "1e4115cb-44d7-4d5f-9057-304250d2e057"
   ],
   "ddl": [
     {
@@ -931,6 +931,16 @@
       "entityType": "columns"
     },
     {
+      "table": "chat",
+      "name": "outcome",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "conversations",
       "name": "id",
       "type": "text",
@@ -1043,6 +1053,16 @@
     {
       "table": "conversations",
       "name": "context",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "conversations",
+      "name": "ran_on",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
