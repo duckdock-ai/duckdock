@@ -427,6 +427,7 @@ The task waits for you: accept it, or return it with a comment.
 | `criteria` | no | The decision criteria: checks over the evidence and the task's values, such as `{{evidence.check.status}}` equals `passed`, that must hold to accept. Without the evidence a criterion is not met. |
 | `criteria_combine` | no | `all` (the default): every criterion must hold; `any`: one is enough. |
 | `criteria_block` | no | `on`: the task cannot be accepted while the criteria do not hold, unless a person accepts anyway and gives a reason. |
+| `kept_branch` | no | `snapshot`: when nothing is delivered after this step, accepting removes the task branch and keeps a snapshot of the work for 30 days (`snapshot.restore` brings it back). `keep`, the default, leaves the branch. |
 
 - **Outcomes:** `pass`; `changes` sends the task back to the first step.
 - **Needs proof.**

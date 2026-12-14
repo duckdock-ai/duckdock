@@ -40,9 +40,11 @@ votes by field, and the last duck writes the answer. **Three reviewers** forks a
 three reviewers whose verdicts meet at a join that sends the work back. Pick either under *New pipeline →
 From a template*. The copy is an ordinary pipeline that you can change.
 
-Do not confuse a fork with a *group frame* on the canvas. A frame only draws a box with a name around
-neighbouring steps, to explain the pipeline; it does not change how tasks go. See
-Group frames.
+Two more templates are for work that is not merged. **Decision** is a choice that belongs to you: an agent
+that changes no files prepares the options with the recommended one first, you pick one in a form, and your
+choice and reason go to the tasks that wait for the decision. **Spike** is a throwaway prototype: an agent
+writes code, the project check runs, you read the result; nothing is merged, and accepting removes the branch
+and keeps a snapshot of the work for 30 days (the person step's *Branch after accepting* setting).
 
 
 ## `join`

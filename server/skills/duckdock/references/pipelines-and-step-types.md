@@ -22,6 +22,7 @@ human: The task waits for a person to accept it or return it with a remark. perf
   - criteria: The decision criteria: checks over the evidence and the task's values, such as {{evidence.check.status}} equals passed, that must hold to accept; without the evidence a criterion is not met.
   - criteria_combine (all | any; default all): Whether every criterion must hold or any one.
   - criteria_block (on | off; default off): on: the task cannot be accepted while the criteria do not hold, unless a person accepts anyway with a reason.
+  - kept_branch (keep | snapshot; default keep): snapshot: when nothing is delivered after this step, accepting removes the task branch and keeps a snapshot of the work for 30 days; keep leaves the branch.
 command: DuckDock runs the given command in the working copy; exit code 0 goes on. performed by dock; outcomes: pass → next, fail → author (counts as a rework round); proves the work
   settings:
   - command (required): The command to run, for example bun test.
@@ -246,6 +247,22 @@ the same time and gathers their answers blind. Three judges vote on the labels, 
 votes by field, and the last duck writes the answer. **Three reviewers** forks after the project check to
 three reviewers whose verdicts meet at a join that sends the work back. Pick either under *New pipeline →
 From a template*. The copy is an ordinary pipeline that you can change.
+
+Two more templates are for work that is not merged. **Decision** is a choice that belongs to you: an agent
+that changes no files prepares the options with the recommended one first, you pick one in a form, and your
+choice and reason go to the tasks that wait for the decision. **Spike** is a throwaway prototype: an agent
+writes code, the project check runs, you read the result; nothing is merged, and accepting removes the branch
+and keeps a snapshot of the work for 30 days (the person step's *Branch after accepting* setting).
+
+### How a pipeline ends
+
+DuckDock reads from the graph how a pipeline ends, and shows it in the pipeline settings as *Ends with*:
+a delivered change (a merge, a push or a pull request), a kept branch (files change, nothing is delivered),
+or a result only (an answer, a page or a decision; no files change). A new task says whether its result is a
+change to files; a route that does not fit is refused, and the form offers only the routes that fit. Work
+that changes no files and names no route goes to an agent that changes none; the project's default pipeline
+is the default for changes. A pipeline whose delivery step has no step before it that writes files is not
+published: there would be nothing to deliver.
 
 Do not confuse a fork with a *group frame* on the canvas. A frame only draws a box with a name around
 neighbouring steps, to explain the pipeline; it does not change how tasks go. See
@@ -724,6 +741,7 @@ The task waits for you: accept it, or return it with a comment.
 | `criteria` | no | The decision criteria: checks over the evidence and the task's values, such as `{{evidence.check.status}}` equals `passed`, that must hold to accept. Without the evidence a criterion is not met. |
 | `criteria_combine` | no | `all` (the default): every criterion must hold; `any`: one is enough. |
 | `criteria_block` | no | `on`: the task cannot be accepted while the criteria do not hold, unless a person accepts anyway and gives a reason. |
+| `kept_branch` | no | `snapshot`: when nothing is delivered after this step, accepting removes the task branch and keeps a snapshot of the work for 30 days (`snapshot.restore` brings it back). `keep`, the default, leaves the branch. |
 
 - **Outcomes:** `pass`; `changes` sends the task back to the first step.
 - **Needs proof.**
