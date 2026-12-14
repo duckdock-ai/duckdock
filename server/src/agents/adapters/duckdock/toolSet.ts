@@ -1,6 +1,7 @@
 import { fileTools } from './fileTools.js';
 import type { LoopTool } from './loop.js';
 import { patchTool } from './patchTool.js';
+import { planTool } from './planTool.js';
 import { searchTools } from './searchTools.js';
 import { shellTools, type ShellPlace } from './shellTool.js';
 import { webFetchTool } from './webFetch.js';
@@ -21,5 +22,5 @@ export interface Builtins { tools: LoopTool[]; close(): void }
 
 export function builtinTools(place: ShellPlace, model: string): Builtins {
   const shell = shellTools(place);
-  return { tools: [...editingTools(place, model), ...searchTools(place.scope), ...shell.tools, webFetchTool()], close: shell.close };
+  return { tools: [...editingTools(place, model), ...searchTools(place.scope), ...shell.tools, webFetchTool(), planTool()], close: shell.close };
 }

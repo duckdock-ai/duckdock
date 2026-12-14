@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { addEvidence, addEvidenceKind, setEvidenceKind, evidenceKindByKey, evidenceKindList, evidenceOfTask, getTask, outdateEvidence, setTask, type Evidence, type EvidenceKind, type EvidenceStatus, type Project, type Task } from '../db.js';
-import { commitWork, revisionOf } from '../platform/git.js';
+import { commitWork, revisionOf, type CommitWriter } from '../platform/git.js';
 import { readJson } from '../platform/stored.js';
 import { checksOf, passes, type Check } from '../shapes/condition.shared.js';
 import { announce } from '../platform/lifecycle.js';
@@ -39,7 +39,7 @@ export async function recordEvidence(recorded: Recorded): Promise<Evidence> {
   return row;
 }
 
-export async function stepSettled(taskId: string, project: Pick<Project, 'base_branch'>, message: string): Promise<void> {
+export async function stepSettled(taskId: string, project: Pick<Project, 'base_branch'>, message: string | CommitWriter): Promise<void> {
   const worktree = getTask(taskId)?.worktree;
   if (worktree && existsSync(worktree)) await commitWork(worktree, message);
   await evidenceMoved(taskId, project);

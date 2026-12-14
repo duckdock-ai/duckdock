@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { messageProblems } from '../../scripts/commit-rules.js';
+import { messageProblems } from '../src/platform/commitRules.js';
 
 describe('commit messages', () => {
   test('a conventional message with a body passes', () => {

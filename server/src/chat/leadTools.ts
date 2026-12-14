@@ -8,7 +8,8 @@ import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
 import { leadAllowed, leadConsent, type ConsentPlace } from './leadConsent.js';
 import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.js';
-import { ASK_TOOL, PLAN_TOOLS } from './turnSteps.js';
+import { ASK_TOOL } from './turnSteps.js';
+import { PLAN_TOOLS } from '../agents/plan.js';
 import { asking } from './chatQuestions.js';
 import { Desk, MakeTool, inputProblem, type LeadTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 

@@ -4215,6 +4215,54 @@ exports[`the tool list of DuckDock's own runtime changes only with its snapshot 
       "name": "WebFetch",
       "parallel": true,
     },
+    {
+      "description": 
+"Keep the plan of the work: the whole list of items, each pending, in_progress or completed. Every call replaces the plan, and the people of the project see it as it changes.
+Make a plan when the work has three or more steps. Mark an item in_progress before you start it, keep at most one in_progress, and mark it completed as soon as it is done and checked. Add the items you find on the way."
+,
+      "input": {
+        "properties": {
+          "todos": {
+            "description": "The whole plan, every item in order; it replaces the plan before",
+            "items": {
+              "properties": {
+                "activeForm": {
+                  "default": "",
+                  "description": "The same item while it is being done: "Running the tests"",
+                  "type": "string",
+                },
+                "content": {
+                  "description": "What the item is, in the imperative: "Run the tests"",
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "status": {
+                  "description": "pending, in_progress (at most one item at a time) or completed",
+                  "enum": [
+                    "pending",
+                    "in_progress",
+                    "completed",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "content",
+                "status",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "todos",
+        ],
+        "type": "object",
+      },
+      "name": "TodoWrite",
+      "parallel": false,
+    },
   ],
   "gpt": [
     {
@@ -4454,6 +4502,54 @@ A change starts with "@@" or "@@ <a line near it, such as the function it is in>
       },
       "name": "WebFetch",
       "parallel": true,
+    },
+    {
+      "description": 
+"Keep the plan of the work: the whole list of items, each pending, in_progress or completed. Every call replaces the plan, and the people of the project see it as it changes.
+Make a plan when the work has three or more steps. Mark an item in_progress before you start it, keep at most one in_progress, and mark it completed as soon as it is done and checked. Add the items you find on the way."
+,
+      "input": {
+        "properties": {
+          "todos": {
+            "description": "The whole plan, every item in order; it replaces the plan before",
+            "items": {
+              "properties": {
+                "activeForm": {
+                  "default": "",
+                  "description": "The same item while it is being done: "Running the tests"",
+                  "type": "string",
+                },
+                "content": {
+                  "description": "What the item is, in the imperative: "Run the tests"",
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "status": {
+                  "description": "pending, in_progress (at most one item at a time) or completed",
+                  "enum": [
+                    "pending",
+                    "in_progress",
+                    "completed",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "content",
+                "status",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "todos",
+        ],
+        "type": "object",
+      },
+      "name": "TodoWrite",
+      "parallel": false,
     },
   ],
 }

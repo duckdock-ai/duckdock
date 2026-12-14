@@ -118,6 +118,10 @@ export function serviceRun(role: ServiceRole, run?: RoleRun): RoleRun {
   if (!model && !connection) return main;
   return { model: model || main.model, connectionId: connection || main.connectionId };
 }
+export function serviceChosen(role: ServiceRole): boolean {
+  const keys = serviceKeys(role);
+  return !!(read(find(keys.model)) || (SERVICE_ROLES[role].account && read(find(keys.connection))));
+}
 export const embedderSettings = (): { model: string; url: string } => ({ model: read(find(EMBED_MODEL)), url: read(find(EMBED_URL)) });
 
 function managed(actor: Actor, key: string): Setting {

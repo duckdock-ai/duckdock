@@ -1,4 +1,5 @@
-import { AGENT_RULES, CLAUDE_RULES, missedRules, unreadAgentRules } from './projectRules.js';
+import { READS_ITSELF, rulesChain } from './projectRules.js';
+import { PLAN_TOOL } from '../plan.js';
 import type { Effort } from '../../platform/effort.shared.js';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
@@ -39,6 +40,7 @@ export const codexHome = (env: Record<string, string>): string => env.CODEX_HOME
 const item = z.object({
   id: z.string().optional(), type: z.string().optional(), text: z.string().optional(), command: z.unknown().optional(), exit_code: z.number().nullable().optional(),
   aggregated_output: z.unknown().optional(), changes: z.array(z.object({ path: z.string() })).optional(), status: z.string().optional(), tool: z.string().optional(),
+  items: z.array(z.object({ text: z.string(), completed: z.boolean() })).optional(),
 });
 const usage = z.object({ input_tokens: z.number().optional(), cached_input_tokens: z.number().optional(), cache_write_input_tokens: z.number().optional(), output_tokens: z.number().optional() });
 const event = z.object({ type: z.string(), thread_id: z.string().optional(), item: item.optional(), usage: usage.optional() });
@@ -57,7 +59,7 @@ const kindOfTool = (tool: string): CallKind | null => TOOL_KINDS[tool] ?? (tool.
 const kindOfItem = (it: z.infer<typeof item>): CallKind | null => (it.type === 'collab_tool_call' ? (it.tool === SPAWN ? 'agent' : null) : ITEM_KINDS[it.type ?? ''] ?? null);
 
 export function argsFor(spec: RunSpec, toolArgs: string[], hook: string): string[] {
-  const prompt = spec.sessionId ? spec.prompt : [spec.systemPrompt, unreadAgentRules(spec.cwd), missedRules(spec.cwd, AGENT_RULES, CLAUDE_RULES), skillsText(spec.pluginParts?.skills ?? []), spec.prompt].filter(Boolean).join('\n\n');
+  const prompt = spec.sessionId ? spec.prompt : [spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.agents), skillsText(spec.pluginParts?.skills ?? []), spec.prompt].filter(Boolean).join('\n\n');
   const settings = [
     '-c', `sandbox_mode="${spec.isolation ? NO_OWN_SANDBOX : spec.readsOnly ? OWN_READ_SANDBOX : OWN_SANDBOX}"`, '-c', 'approval_policy="never"', '-c', `hooks=${hook}`,
     ...(spec.isolation ? ['-c', 'web_search="disabled"'] : []), ...effortArgs(spec), ...toolArgs,
@@ -93,8 +95,18 @@ export function commandTimer(spec: Pick<RunSpec, 'after'>, now: () => number = D
   };
 }
 
-function eventsOf(ev: z.infer<typeof event>, ms: number | undefined): AgentEvent[] {
+const TODO_EVENTS = ['item.started', 'item.updated', 'item.completed'];
+function todoEvents(ev: z.infer<typeof event>, seq: number): AgentEvent[] {
+  const list = ev.item?.items ?? [];
+  const now = list.findIndex((one) => !one.completed);
+  const todos = list.map((one, at) => ({ content: one.text, status: one.completed ? 'completed' : at === now ? 'in_progress' : 'pending', activeForm: '' }));
+  const id = `${ev.item?.id ?? PLAN_TOOL}:${seq}`;
+  return [{ type: 'tool_call', name: PLAN_TOOL, summary: '', id, input: { todos } }, { type: 'tool_result', ok: true, text: '', id }];
+}
+
+function eventsOf(ev: z.infer<typeof event>, ms: number | undefined, seq: number): AgentEvent[] {
   if (ev.type === 'thread.started' && ev.thread_id) return [{ type: 'started', sessionId: ev.thread_id }];
+  if (TODO_EVENTS.includes(ev.type) && ev.item?.type === 'todo_list') return todoEvents(ev, seq);
   if (ev.type === 'item.started' && ev.item?.type === 'command_execution') return [{ type: 'tool_call', name: CODEX_SHELL, summary: String(ev.item.command ?? '').slice(0, SUMMARY_CHARS), input: { command: String(ev.item.command ?? '') } }];
   if (ev.type === 'item.completed') return completedEvents(ev.item ?? NO_ITEM, ms);
   return [];
@@ -214,13 +226,14 @@ async function* run(spec: RunSpec, gate: Gate, place: { token: string; gateway: 
   const exit = new Promise<number | null>((res) => { child.on('close', res); child.on('error', () => res(1)); });
   yield { type: 'pulse', pulse: gate.pulse };
   const timer = commandTimer(spec);
+  let seq = 0;
   for await (const line of createInterface({ input: child.stdout })) {
     const ev = readJson(line, event);
     if (!ev || gate.stop) continue;
     const missed = ev.item ? unguarded(gate, ev.item, !spec.isolation) : null;
     if (missed) { stopWith(gate, { type: 'finished', ok: false, error: m().codexUnguarded(missed) }); continue; }
     if (ev.type === 'turn.completed' && ev.usage) yield tokensFrom(gate, ev.usage);
-    yield* eventsOf(ev, timer.take(ev));
+    yield* eventsOf(ev, timer.take(ev), seq++);
     const ended = timer.ended();
     if (ended) stopWith(gate, { type: 'finished', ok: false, error: ended });
   }

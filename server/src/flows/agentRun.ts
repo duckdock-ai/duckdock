@@ -6,6 +6,7 @@ import { type AgentEvent, type AgentRuntime, type RunSpec } from '../agents/adap
 import { getTask, inputLeft, releaseRun, setTask, stillHeld, type Agent, type RunHold, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import type { Pulse } from '../agents/pulse.shared.js';
 import type { RunSpend } from '../agents/runSpend.js';
+import type { PlanItem } from '../agents/plan.shared.js';
 
 export const agentSessions = z.record(z.string(), z.object({ id: z.string() }));
 type AgentSession = z.infer<typeof agentSessions>[string];
@@ -50,6 +51,7 @@ export function goAgain(taskId: string, at: Pick<Place, 'stage' | 'token'>, chan
   return true;
 }
 interface ToolCall { id: number; detail: object }
+export interface RunPlan { items: PlanItem[]; event: number | null; open: Map<string, { name: string; input: unknown }> }
 export interface AgentRun {
   task: Task;
   at: Place;
@@ -69,6 +71,7 @@ export interface AgentRun {
   calls: Map<string, ToolCall>;
   called: number;
   lastCall?: ToolCall;
+  plan?: RunPlan;
   limited?: boolean;
   limitNoted?: Promise<unknown>;
   refused?: string;

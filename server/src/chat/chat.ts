@@ -1,6 +1,7 @@
 import { type Measured } from '../agents/adapters/contextUsage.js';
 export type { Measured, MeasuredPart } from '../agents/adapters/contextUsage.js';
-import { trustsRepoSettings } from '../agents/adapters/projectRules.js';
+import { claudeReads, nearRulesOnce, trustsRepoSettings, type RulesGiven } from '../agents/adapters/projectRules.js';
+import { cache } from '../platform/cache.js';
 import { enabledPluginPaths, pluginConfigsFor } from '../plugins/standard/library.js';
 import { CHAT_EFFORT, effortOf } from '../platform/effort.shared.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
@@ -69,6 +70,10 @@ const sessionOf = (conversation: Conversation, place: LeadPlace): Pick<RunSpec, 
   (conversation.session_id && conversation.session_runtime === place.runtime.id ? { sessionId: conversation.session_id, resumeAt: conversation.resume_at } : { sessionId: null });
 
 interface Leading { project: Project; turn: Turn; abort: AbortController; conversation: Conversation; place: LeadPlace; tools: RunToolParts }
+const MAX_LEAD_SESSIONS = 100;
+const givenRules = cache<RulesGiven>({ name: 'chat.lead-rules', maxEntries: MAX_LEAD_SESSIONS });
+const leadRulesGiven = (project: Project, conversation: Conversation): RulesGiven => givenRules.get(conversation.id) ?? givenRules.set(conversation.id, nearRulesOnce(project.repo_path, claudeReads(trustsRepoSettings(project))));
+
 export function leadSpec({ project, turn, abort, conversation, place, tools }: Leading): RunSpec {
   const effort = effortOf(getSetting(CHAT_EFFORT));
   const hourly = () => leadTtlNow(conversation.id) === '1h';
@@ -78,7 +83,7 @@ export function leadSpec({ project, turn, abort, conversation, place, tools }: L
     systemPrompt: leadSystemPrompt(project), base: 'harness', model: place.model, ...(effort ? { effort } : {}),
     maxTurns: LEAD_MAX_TURNS, ...sessionOf(conversation, place), abort,
     env: place.runtime.ownTools ? {} : connectionEnv(place.connection),
-    guard: leadGuard(project), asksPerson: true, repoSettings: trustsRepoSettings(project),
+    guard: leadGuard(project), asksPerson: true, repoSettings: trustsRepoSettings(project), rulesGiven: leadRulesGiven(project, conversation),
     plugins: enabledPluginPaths(project.id, turn.trying), pluginConfigs: pluginConfigsFor(project.id, turn.trying),
     builtins: LEAD_BUILTIN_TOOLS, withoutTools: LEAD_WITHOUT, readsOnly: true, reads: [dockSkillsDir()],
     resumedAfterPerson: hourly(), waitsOnPerson: hourly,

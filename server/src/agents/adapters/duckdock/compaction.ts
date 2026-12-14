@@ -87,7 +87,7 @@ export const compactedContext = (head: Message, summary: string, tail: Message[]
   ...tail.map(withoutThinking),
 ];
 
-export interface Compacting { port: ModelPort; model: string; signal: AbortSignal; output: number; context: Message[]; inputTokens: number; window: number | null }
+export interface Compacting { port: ModelPort; model: string; signal: AbortSignal; output: number; context: Message[]; inputTokens: number; window: number | null; kept?: ((tail: Message[]) => string) | undefined }
 export interface Compacted { context: Message[]; before: number; after: number; stripped: number }
 
 export async function* compact(at: Compacting): AsyncGenerator<TurnEvent, Compacted | null> {
@@ -104,6 +104,7 @@ export async function* compact(at: Compacting): AsyncGenerator<TurnEvent, Compac
   }
   if (!summary) return null;
   const tail = at.context.slice(from);
-  const context = compactedContext(head, summary, tail);
+  const kept = at.kept?.(tail) ?? '';
+  const context = compactedContext(head, kept ? `${summary}\n\n${kept}` : summary, tail);
   return { context, before, after: Math.round(estimate(context) * scale), stripped: thoughtsIn(tail) };
 }

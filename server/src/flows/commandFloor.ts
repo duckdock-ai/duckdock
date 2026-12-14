@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { posix } from 'node:path';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import type { Messages } from '../platform/i18n.js';
-import { commandLines, expandBraces, MAX_SHELL_NESTING, nestedScript, PROGRAM_OUTPUT, shellPieces, type ShellPiece } from './shellWords.js';
+import { commandLines, expandBraces, MAX_SHELL_NESTING, nestedScript, PROGRAM_OUTPUT, shellPieces, type ShellPiece } from '../platform/shellWords.js';
 
 export type DenyKey = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
 

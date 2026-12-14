@@ -19,8 +19,8 @@ const SPENT = { tokens_in: SUM_IN, tokens_out: SUM_OUT, cache_read: SUM_READ, ca
 const COUNT = count();
 const BY_TOKENS = desc(sql`${SUM_IN} - ${SUM_READ} + ${SUM_OUT}`);
 export const listEvents = (taskId: string): TaskEvent[] => orm.select().from(events).where(eq(events.task_id, taskId)).orderBy(events.id).all();
-export function setEventDetail(id: number, detail: string) {
-  const event = orm.update(events).set({ detail: redacted(detail) }).where(eq(events.id, id)).returning().get();
+export function setEventDetail(id: number, detail: string, text?: string) {
+  const event = orm.update(events).set({ detail: redacted(detail), ...(text === undefined ? {} : { text: redacted(text) }) }).where(eq(events.id, id)).returning().get();
   if (event) announce({ type: 'event', event });
 }
 

@@ -20,6 +20,10 @@ writeFileSync(join(repo, '.claude', 'settings.json'), JSON.stringify({ hooks: { 
 writeFileSync(join(repo, 'CLAUDE.md'), '@AGENTS.md\n\nPrefer small commits.');
 writeFileSync(join(repo, 'AGENTS.md'), 'Run the tests before you finish.');
 
+mkdirSync(join(repo, '.git'));
+mkdirSync(join(repo, 'web'));
+writeFileSync(join(repo, 'web', 'AGENTS.md'), 'Take components from the design system.');
+writeFileSync(join(repo, 'web', 'App.tsx'), 'app');
 const project = createProject({ name: 'Trust', repo_path: repo, base_branch: 'main', slots: 1 });
 const spec = (repoSettings?: boolean): RunSpec => ({ cwd: repo, prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }), ...(repoSettings === undefined ? {} : { repoSettings }) });
 const appended = (options: ReturnType<typeof optionsFor>) => (typeof options.systemPrompt === 'object' && 'append' in options.systemPrompt ? options.systemPrompt.append ?? '' : '');
@@ -31,6 +35,26 @@ test('a task agent does not load the settings of the repository, so its hooks do
   expect(appended(options)).toContain('Run the tests before you finish.');
   expect(appended(options)).toContain('Prefer small commits.');
   expect(appended(options)).not.toContain('@AGENTS.md');
+});
+
+type Hooks = ReturnType<typeof optionsFor>['hooks'];
+async function afterRead(hooks: Hooks, file: string): Promise<string> {
+  const hook = hooks?.PostToolUse?.[0]?.hooks[0];
+  if (!hook) return '';
+  const input = { hook_event_name: 'PostToolUse' as const, tool_name: 'Read', tool_input: { file_path: join(repo, file) }, tool_response: '', tool_use_id: file, session_id: 's', transcript_path: '', cwd: repo };
+  const out = await hook(input, file, { signal: new AbortController().signal });
+  return 'hookSpecificOutput' in out && out.hookSpecificOutput && 'additionalContext' in out.hookSpecificOutput ? out.hookSpecificOutput.additionalContext ?? '' : '';
+}
+
+test('Claude Code gets the rules of a deeper folder after the first tool call there, outside the system prompt', async () => {
+  const options = optionsFor(spec(), turnsOf());
+  expect(appended(options)).not.toContain('Take components from the design system.');
+  expect(await afterRead(options.hooks, 'AGENTS.md')).toBe('');
+  expect(await afterRead(options.hooks, 'web/App.tsx')).toContain('Take components from the design system.');
+  expect(await afterRead(options.hooks, 'web/App.tsx')).toBe('');
+  expect(await afterRead(optionsFor(spec(true), turnsOf()).hooks, 'web/App.tsx')).toContain('Take components from the design system.');
+  expect(await afterRead(lead().hooks, 'web/App.tsx')).toContain('Take components from the design system.');
+  expect(await afterRead(lead().hooks, 'web/App.tsx')).toBe('');
 });
 
 test('the lead agent does not load the settings of the repository either', () => {

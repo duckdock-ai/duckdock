@@ -1,4 +1,5 @@
 import type { Measured } from './contextUsage.js';
+import type { RulesGiven } from './projectRules.js';
 import type { SkillRef } from './codexTools.js';
 import type { Effort } from '../../platform/effort.shared.js';
 import type { Pulse } from '../pulse.shared.js';
@@ -58,6 +59,7 @@ export interface RunSpec {
   tools: Record<string, ToolSpec>;
   withoutTools?: string[];
   repoSettings?: boolean;
+  rulesGiven?: RulesGiven;
   guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
   after?: (outcome: ToolOutcome) => AfterVerdict;
   inbox?: Inbox;

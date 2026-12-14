@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject } from '../src/db.js';
-import { AGENT_RULES, CLAUDE_RULES, cutRules, instructionsOf, missedRules, MAX_RULES_BYTES, unreadAgentRules } from '../src/agents/adapters/projectRules.js';
+import { AGENT_RULES, CLAUDE_RULES, cutRules, MAX_RULES_BYTES, READS_ITSELF, rulesChain } from '../src/agents/adapters/projectRules.js';
 import { run } from '../src/platform/command.js';
 import { projectRepository } from '../src/projects/projectCommands.js';
 
@@ -26,11 +26,11 @@ const large = `FIRST RULE\n${line.repeat(Math.ceil((LARGE_KB * BYTES_PER_KB) / l
 
 test('a large AGENTS.md reaches the agent up to the limit, with a line that says it was cut', () => {
   const repo = folderWith({ [AGENT_RULES]: large });
-  const given = missedRules(repo, CLAUDE_RULES, AGENT_RULES);
+  const given = rulesChain(repo, READS_ITSELF.claude);
   expect(given).toContain('FIRST RULE');
   expect(given).not.toContain('LAST RULE');
   expect(given).toContain(`truncated at ${MAX_RULES_BYTES / BYTES_PER_KB} KB`);
-  expect(instructionsOf(repo)).toContain('FIRST RULE');
+  expect(rulesChain(repo, READS_ITSELF.nothing)).toContain('FIRST RULE');
 });
 
 test('the project and the run say how much of a large AGENTS.md agents read', async () => {
@@ -43,11 +43,11 @@ test('the project and the run say how much of a large AGENTS.md agents read', as
 
 test('.claude/AGENTS.md is read when the repository has no AGENTS.md at its root', () => {
   const tucked = folderWith({ [join('.claude', AGENT_RULES)]: 'Use tabs.' });
-  expect(missedRules(tucked, CLAUDE_RULES, AGENT_RULES)).toContain('Use tabs.');
-  expect(instructionsOf(tucked)).toContain('Use tabs.');
-  expect(unreadAgentRules(tucked)).toContain('Use tabs.');
+  expect(rulesChain(tucked, READS_ITSELF.claude)).toContain('Use tabs.');
+  expect(rulesChain(tucked, READS_ITSELF.nothing)).toContain('Use tabs.');
+  expect(rulesChain(tucked, READS_ITSELF.agents)).toContain('Use tabs.');
   const both = folderWith({ [AGENT_RULES]: 'Root rules.', [join('.claude', AGENT_RULES)]: 'Tucked rules.' });
-  expect(instructionsOf(both)).toContain('Root rules.');
-  expect(instructionsOf(both)).not.toContain('Tucked rules.');
-  expect(unreadAgentRules(both)).toBe('');
+  expect(rulesChain(both, READS_ITSELF.nothing)).toContain('Root rules.');
+  expect(rulesChain(both, READS_ITSELF.nothing)).not.toContain('Tucked rules.');
+  expect(rulesChain(both, READS_ITSELF.agents)).toBe('');
 });

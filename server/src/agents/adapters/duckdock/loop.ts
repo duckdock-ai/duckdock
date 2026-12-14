@@ -3,6 +3,7 @@ import type { Effort } from '../../../platform/effort.shared.js';
 import { m } from '../../../platform/i18n.js';
 import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AfterVerdict, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox, type Steered, type ToolOutcome } from '../types.js';
 import { noticeDue } from '../turnsNotice.js';
+import { rulesText, touchedPaths, type NearRules } from '../projectRules.js';
 import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS, windowRefusal } from './compaction.js';
 import { turnMeter } from './meter.js';
 import { checkedCall, rawArguments } from './toolCallRepair.js';
@@ -27,6 +28,7 @@ export interface LoopTool {
   inputSchema: JsonObjectSchema;
   input: z.ZodType<Record<string, unknown>>;
   parallel: boolean;
+  kept?(context: Message[]): string;
   run(input: Record<string, unknown>, signal: AbortSignal): ToolAnswer | Promise<ToolAnswer>;
 }
 
@@ -52,6 +54,7 @@ export interface LoopSpec {
   streams?: boolean | undefined;
   compactOnly?: boolean | undefined;
   elapsed?: (() => string) | undefined;
+  nearRules?: NearRules | undefined;
 }
 export interface Compactor { port: ModelPort; model: string; output: number }
 
@@ -158,7 +161,9 @@ async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEven
 
 async function* compactNow(run: Run): AsyncGenerator<AgentEvent, boolean> {
   const { port, model, output } = run.spec.compactor ?? { ...run.spec, output: run.limits.output };
-  const work = compact({ port, model, signal: run.spec.signal, output, context: run.context, inputTokens: run.lastInput, window: run.limits.window });
+  const before = run.context;
+  const kept = (tail: Message[]) => run.spec.tools.flatMap((tool) => (tool.kept && !tool.kept(tail) ? [tool.kept(before)] : [])).filter(Boolean).join('\n\n');
+  const work = compact({ port, model, signal: run.spec.signal, output, context: run.context, inputTokens: run.lastInput, window: run.limits.window, kept });
   let step = await work.next();
   while (!step.done) {
     if (run.meter.take(step.value)) yield { type: 'pulse', pulse: run.meter.pulse() };
@@ -219,6 +224,15 @@ function askedAgain(run: Run): Finished | null {
   return null;
 }
 
+const textsOf = (context: Message[]): string[] => context.flatMap((message) => (message.role === 'user' ? message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])) : []));
+function rulesNear(run: Run, calls: ToolCall[]): string {
+  if (!run.spec.nearRules || !calls.length) return '';
+  const files = run.spec.nearRules(calls.flatMap((call) => touchedPaths(call.input)));
+  if (!files.length) return '';
+  const given = textsOf(run.context);
+  return files.map(rulesText).filter((text) => !given.some((one) => one.includes(text))).join('\n\n');
+}
+
 async function* settle(run: Run, answer: Answer): AsyncGenerator<AgentEvent, Finished | null> {
   switch (answer.stop) {
     case 'refusal': return failed(m().modelRefused(answer.refusal));
@@ -231,7 +245,10 @@ async function* settle(run: Run, answer: Answer): AsyncGenerator<AgentEvent, Fin
     }
     case 'tools': {
       run.cuts = 0;
-      const parts: Part[] = yield* callTools(run, callsOf(answer.message));
+      const calls = callsOf(answer.message);
+      const parts: Part[] = yield* callTools(run, calls);
+      const near = rulesNear(run, calls.filter((call) => parts.some((part) => part.type === 'tool_result' && part.id === call.id && !part.isError)));
+      if (near) parts.push({ type: 'text', text: near });
       if (noticeDue(run.turns, run.spec.maxTurns, run.noticed)) {
         run.noticed = true;
         parts.push({ type: 'text', text: m().turnsNotice(run.turns, run.spec.maxTurns) });

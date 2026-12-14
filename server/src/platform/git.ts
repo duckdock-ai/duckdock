@@ -116,12 +116,14 @@ export async function mergeBranchIn(worktree: string, branch: string): Promise<s
 
 export const COMMIT_SUBJECT_CHARS = 72;
 const subjectOf = (text: string): string => (text.split('\n').find((line) => line.trim())?.trim() ?? '').slice(0, COMMIT_SUBJECT_CHARS);
-export async function commitWork(worktree: string, message: string): Promise<boolean> {
+export type CommitWriter = (staged: string) => Promise<string>;
+export async function commitWork(worktree: string, message: string | CommitWriter): Promise<boolean> {
   return inTurn(worktree, async () => {
     await git(worktree, 'add', '-A');
-    const staged = await git(worktree, 'diff', '--cached', '--name-only');
+    const staged = await git(worktree, 'diff', '--cached', '--stat');
     if (!staged.trim()) return false;
-    await gitWith(worktree, asDuckDock, ['commit', '--quiet', '-m', subjectOf(message) || message]);
+    const text = typeof message === 'string' ? subjectOf(message) || message : await message(staged);
+    await gitWith(worktree, asDuckDock, ['commit', '--quiet', '-m', text]);
     return true;
   });
 }

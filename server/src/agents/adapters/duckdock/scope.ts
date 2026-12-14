@@ -20,7 +20,11 @@ function linked(path: string, hops: number): string {
   if (hops >= MOST_LINKS) throw new OutOfScope(`${path}: too many symbolic links`);
   return linked(resolve(dirname(at), readlinkSync(at)), hops + 1);
 }
-const lstatOf = (path: string) => lstatSync(path, { throwIfNoEntry: false });
+const NOT_A_FOLDER = 'ENOTDIR';
+function lstatOf(path: string) {
+  try { return lstatSync(path, { throwIfNoEntry: false }); }
+  catch (e) { if (e instanceof Error && 'code' in e && e.code === NOT_A_FOLDER) return undefined; throw e; }
+}
 export const real = (path: string): string => linked(resolve(path), 0);
 
 const inside = (path: string, root: string) => path === root || path.startsWith(root + sep);

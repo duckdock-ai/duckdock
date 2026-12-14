@@ -1,7 +1,7 @@
 import { commandDenial } from './commandFloor.js';
 import { commandHit, opaqueCommand } from './catalogue.js';
 import { hasSubstitution, strippedCall, walk, type Call } from './shellCalls.js';
-import { MAX_SHELL_NESTING } from './shellWords.js';
+import { MAX_SHELL_NESTING } from '../platform/shellWords.js';
 
 export { commandAllowedBy, commandTouchedBy, matchOfPattern, pathPatternMatches, toolPatternMatches, type CommandMatcher } from './commandMatch.js';
 

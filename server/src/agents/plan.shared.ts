@@ -1,3 +1,4 @@
+export const PLAN_EVENT = 'plan';
 export const PLAN_STATES = ['pending', 'in_progress', 'completed'] as const;
 export type PlanState = (typeof PLAN_STATES)[number];
 export interface PlanItem { id: string; text: string; active: string; state: PlanState }

@@ -1,3 +1,4 @@
+import { stepCommitWriter } from './commitMessage.js';
 import { NO_ANSWER } from '../shapes/outcomes.shared.js';
 import { ERROR_OUTCOME } from '../shapes/outcomes.shared.js';
 import { PERFORMER, byDock, byHuman } from '../shapes/performers.shared.js';
@@ -192,6 +193,8 @@ export function stepsAhead(task: Task, project: Project): Stage[] {
 watchCalls(() => tick(), (taskId) => stopRun(taskId));
 when('queueChanged', () => tick());
 
+const noteOf = (result: object): string => ('note' in result && typeof result.note === 'string' ? result.note : '');
+
 async function runDock(taskId: string, at: Place, fresh = false) {
   const { project, pipeline, stage } = at;
   const state: Active = { abort: new AbortController(), runId: newId(), detached: false, timedOut: false };
@@ -207,7 +210,7 @@ async function runDock(taskId: string, at: Place, fresh = false) {
     const result = await withStop(signal, async () => {
       if (step.inWorktree && !task.worktree) setTask(taskId, await workplace(project, task), false);
       const made = await tried(taskId, at, state, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs, signal }));
-      if (!state.detached && !stepType(stage.kind)?.readOnly) await stepSettled(taskId, project, task.title);
+      if (!state.detached && !stepType(stage.kind)?.readOnly) await stepSettled(taskId, project, stepCommitWriter({ projectId: project.id, taskId, title: task.title, step: stage.name, summary: noteOf(made) }));
       return made;
     });
     if (state.detached) { stepEnds(taskId, { status: 'stopped' }); return; }
@@ -433,7 +436,7 @@ async function limitLifts(run: AgentRun): Promise<number | null> {
 function workSettled(run: AgentRun): Promise<void> {
   const { task, at, outcome } = run;
   if (stepType(at.stage.kind)?.readOnly || readsOnly(run)) return Promise.resolve();
-  return stepSettled(task.id, at.project, outcome.result?.summary || task.title);
+  return stepSettled(task.id, at.project, stepCommitWriter({ projectId: at.project.id, taskId: task.id, title: task.title, step: at.stage.name, summary: outcome.result?.summary ?? '' }));
 }
 
 async function afterRun(run: AgentRun) {
