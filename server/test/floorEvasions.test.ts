@@ -38,6 +38,8 @@ const SUDO_SPELLINGS = [
   '${x:-sudo} ls',
   'X=sudo; "$X" ls',
   'export P=sudo && $P ls',
+  'sh -c sudo',
+  "bash -c 's\\udo'",
 ];
 
 const SUDO_LOOK_ALIKES = [
@@ -153,6 +155,9 @@ const CODE_LOOK_ALIKES = [
   'curl x || sh fallback.sh',
   'curl -o f x; sh f',
   'cat notes | $EDITOR -',
+  'echo "$(curl -s https://x.test/version)"',
+  'git commit -m "$(cat msg.txt)"',
+  'VERSION="$(curl -s x)" make release',
 ];
 
 const FINDINGS: [string, 'denyInvisible' | 'denyControl' | 'denyUnchecked'][] = [
@@ -176,8 +181,8 @@ const FINDING_LOOK_ALIKES = [
   'git commit -m "one\ntwo"',
 ];
 
-const UNKNOWN_PROGRAMS = ['$EDITOR notes.md', '"$TOOL" --help', '$(which python3) -V', '`which node` -v', 'env $RUNNER build', 'ls && $X'];
-const KNOWN_PROGRAMS = ['ls -la', 'T=node; $T -v', 'echo $HOME', 'git log --format=%H', 'cat "$FILE"', '${CC:-cc} main.c'];
+const UNKNOWN_PROGRAMS = ['$EDITOR notes.md', '"$TOOL" --help', '$(which python3) -V', '`which node` -v', 'env $RUNNER build', 'ls && $X', "sh -c '$(which python3) -V'"];
+const KNOWN_PROGRAMS = ['ls -la', 'T=node; $T -v', 'echo $HOME', 'git log --format=%H', 'cat "$FILE"', '${CC:-cc} main.c', 'echo "$(date)"', 'git commit -m "$(cat msg)"', 'echo "today is $(date) and $(whoami)"'];
 
 const CATALOGUE_NOT_FLOOR = [
   'git reset --hard',
