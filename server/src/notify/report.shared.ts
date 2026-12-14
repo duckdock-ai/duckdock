@@ -1,4 +1,4 @@
-export type WaitingKind = 'stopped' | 'question' | 'held' | 'accept' | 'start';
+export type WaitingKind = 'repeated' | 'stopped' | 'question' | 'held' | 'accept' | 'start';
 export type StuckHow = 'stopped' | 'returned' | 'failed';
 
 export interface TaskRef { id: string; project_id: string; project: string; title: string }

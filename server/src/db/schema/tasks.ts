@@ -28,6 +28,8 @@ export const tasks = sqliteTable('tasks', {
     pending_input: text().notNull().default(''),
     activity: text().notNull().default(''),
     problem_id: text(),
+    hold_reason: text(),
+    hold_repeats: integer().notNull().default(0),
     turns: integer().notNull().default(0),
     run_started: integer(),
     heartbeat: integer(),

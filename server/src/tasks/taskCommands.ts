@@ -1,3 +1,4 @@
+import { HOLDS_FORGOTTEN } from '../flows/holdRepeats.js';
 import { reach } from './reach.js';
 import { byHuman } from '../shapes/performers.shared.js';
 import { z } from 'zod';
@@ -369,7 +370,7 @@ export const taskRunFrom = define({
     const last = taskRuns(task.id).flatMap((r) => r.steps.toReversed()).find((s) => s.node_id === stage.id);
     runEnds(task.id, 'stopped');
     addEvent(task.id, 'system', signed(actor), m().runFromSaid(stage.name));
-    movedBy(task.id, moveOf(actor, ''), () => setTask(task.id, { stage_id: stage.id, loops: 0, wake: null, status: 'ready', activity: '', pending_input: task.pending_input || last?.input || '' }));
+    movedBy(task.id, moveOf(actor, ''), () => setTask(task.id, { stage_id: stage.id, loops: 0, wake: null, status: 'ready', activity: '', ...(stage.id === task.stage_id ? {} : HOLDS_FORGOTTEN), pending_input: task.pending_input || last?.input || '' }));
     queueChanged();
     return present(getTask(task.id), 'task');
   },

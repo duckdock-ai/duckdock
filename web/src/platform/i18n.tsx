@@ -728,6 +728,7 @@ const ru = {
     reopenText: 'Задача готова. Открыть её снова? Сообщение снова запустит над ней агента.', reopen: 'Открыть и отправить',
   },
   board: {
+    repeats: (n: number) => `Снова то же ×${n}`,
     epic: 'Эпик', epicTasks: (done: number, all: number) => (all ? `задач готово ${done} из ${all}` : 'задач пока нет'),
     criteria: (done: number, all: number) => `приёмка ${done}/${all}`,
     noEpic: 'Без эпика', byEpic: 'По эпикам', epicNew: 'Новый эпик: название и Enter',
@@ -991,6 +992,8 @@ const ru = {
     rowAria: (repo: string, number: number, title: string) => `Pull request ${repo}#${number}: ${title}`,
   },
   mine: {
+    repeatedLine: (n: number, text: string) => `${n}-й раз подряд: ${text}`,
+    repeatedHint: 'Повтор вряд ли поможет. Поменяйте агента, уточните задачу или разбейте её.',
     heading: (count: number) => `От вас требуется: ${count}`,
     headingClear: 'От вас ничего не требуется',
     needs: 'От вас требуется', going: 'Идёт сейчас', recent: 'Недавно завершено',
@@ -1004,6 +1007,7 @@ const ru = {
       question: { title: 'Вопрос агента', reply: 'Ответить', placeholder: 'Ваш ответ: агент продолжит с ним' },
       accept: { title: 'Готово, ждёт приёмки', reply: 'Вернуть с замечанием', placeholder: 'Что не так: агент доработает' },
       held: { title: 'Нужно ваше решение', reply: 'Вернуть с указанием', placeholder: 'Что делать дальше' },
+      repeated: { title: 'Снова то же', reply: 'Написать и продолжить', placeholder: 'Что изменить, чтобы не упереться в то же самое' },
       stopped: { title: 'Работа остановилась', reply: 'Написать и продолжить', placeholder: 'Что сказать агенту: он начнёт с этого' },
       start: { title: 'Агент ждёт её запуска', reply: 'Написать и запустить', placeholder: 'Что добавить к задаче: агент начнёт с этого' },
     },
@@ -1211,6 +1215,7 @@ const ru = {
     floor: 'Не запускать, если свободно меньше',
     floorDefault: (gb: string) => `По памяти: ${gb} ГБ`,
     gb: 'ГБ',
+    holdRepeats: 'Считать, что задача застряла, после стольких одинаковых остановок',
   },
   leftovers: {
     title: 'Осталось от удалённых проектов',
@@ -2971,6 +2976,7 @@ const en: Dict = {
     reopenText: 'The task is done. Re-open it? Your message starts the agent on it again.', reopen: 'Re-open and send',
   },
   board: {
+    repeats: (n: number) => `Same again ×${n}`,
     epic: 'Epic', epicTasks: (done, all) => (all ? `${done} of ${all} tasks done` : 'no tasks yet'),
     criteria: (done, all) => `acceptance ${done}/${all}`,
     noEpic: 'No epic', byEpic: 'By epic', epicNew: 'New epic: a name and Enter',
@@ -3234,6 +3240,8 @@ const en: Dict = {
     rowAria: (repo, number, title) => `Pull request ${repo}#${number}: ${title}`,
   },
   mine: {
+    repeatedLine: (n: number, text: string) => `${n} times in a row: ${text}`,
+    repeatedHint: 'Repeating is unlikely to help. Change the agent, clarify the task or split it.',
     heading: (count) => `Waiting for you: ${count}`,
     headingClear: 'Nothing waits for you',
     needs: 'Waiting for you', going: 'Going on now', recent: 'Finished recently',
@@ -3247,6 +3255,7 @@ const en: Dict = {
       question: { title: 'The agent asks', reply: 'Answer', placeholder: 'Your answer: the agent goes on with it' },
       accept: { title: 'Done, waits to be accepted', reply: 'Return with a remark', placeholder: 'What is wrong: the agent will rework it' },
       held: { title: 'Your decision is needed', reply: 'Return with directions', placeholder: 'What to do next' },
+      repeated: { title: 'Same again', reply: 'Write and go on', placeholder: 'What to change so it does not stop the same way' },
       stopped: { title: 'The work stopped', reply: 'Write and go on', placeholder: 'What to tell the agent: it starts from this' },
       start: { title: 'An agent waits for it to start', reply: 'Write and start', placeholder: 'What to add to the task: the agent starts from this' },
     },
@@ -3454,6 +3463,7 @@ const en: Dict = {
     floor: 'Don’t start when free memory is below',
     floorDefault: (gb) => `By memory: ${gb} GB`,
     gb: 'GB',
+    holdRepeats: 'Treat a task as stuck after this many identical stops',
   },
   leftovers: {
     title: 'Left by deleted projects',

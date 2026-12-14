@@ -418,6 +418,7 @@ or its promise fails, the reason goes to the plugin's log (shown in <Label>Setti
 | `flow.changed` | `{ id, name, by }`: a pipeline was saved |
 | `run.over` | `{ task_id, how }`: `done`, `stopped` or `deleted` |
 | `task.failed` | `{ task_id, reason }` |
+| `hold.repeated` | `{ task_id, reason, repeats, text }`: the same step stopped for the same reason `repeats` times in a row |
 | `run.failed` | `{ task_id, failure, error, fingerprint }`: an agent run failed; runs that fail the same way share the fingerprint |
 | `task.created` | `{ task_id }` |
 | `task.moved` | `{ task_id, from, to, by }`: the task's state before and after, and who moved it |
