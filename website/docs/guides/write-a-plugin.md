@@ -121,7 +121,7 @@ export default {
 | `api.step(type, run?)` | Adds a step type and, with the second argument, the code that performs it. |
 | `api.perform(kind, run)` | Adds the performer of a step type this plugin added. |
 | `api.service(spec)` | Adds a service: its connection form, its ready actions and its lists. |
-| `api.command(command)` | Adds a command. |
+| `api.command(command)` | Adds a command. With `rules: 'free'` a project's rules may run it too; `rules: 'decides'` marks a decision that is a person's, which a rule runs only when it is allowed to decide. Without `rules`, no rule runs it. |
 | `api.tool(tool)` | Adds a tool an agent calls directly: a task agent, the lead agent or both. |
 | `api.on(event, listener)` | Hears what happens: a task changed, a message came, a run ended. |
 | `api.guard(event, policy)` | Decides before something happens: may an agent call a tool, may a pipeline go live. |
@@ -406,6 +406,18 @@ or its promise fails, the reason goes to the plugin's log (shown in Customize â†
 | `flow.changed` | `{ id, name, by }`: a pipeline was saved |
 | `run.over` | `{ task_id, how }`: `done`, `stopped` or `deleted` |
 | `task.failed` | `{ task_id, reason }` |
+| `task.created` | `{ task_id }` |
+| `task.moved` | `{ task_id, from, to, by }`: the task's state before and after, and who moved it |
+| `task.waits` | `{ task_id }`: the task waits for a person |
+| `step.finished` | `{ task_id, step, kind, outcome }` |
+| `evidence.recorded` | `{ task_id, kind, status, source }` |
+| `evidence.outdated` | `{ task_id, records }` |
+| `decision.made` | `{ task_id, kind, decider, by }` |
+| `schedule.fired` | `{ task_id, trigger }`: a schedule created the task |
+| `service.event` | `{ task_id, trigger, key }`: a service event created the task |
+| `pull_request.changed` | `{ task_id, number, state, review, checks }`: the task's pull request changed |
+
+The same events start the project's rules, so a rule and a plugin hear one list.
 
 Fields are only ever added to these, never renamed or taken away, so a listener written today keeps working.
 

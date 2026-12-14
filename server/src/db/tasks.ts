@@ -1,5 +1,6 @@
 import { and, asc, eq, like } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
+import { announce as told } from '../platform/lifecycle.js';
 import { newId } from './core.js';
 import { orm } from './connection.js';
 import { events, runs, tasks, type Status, type Task, type TaskKind } from './schema/index.js';
@@ -36,6 +37,7 @@ function noteMove(task: Task, from: Status, given?: Mover) {
   const names = m().statusNames;
   const who = mover.by === MOVER.dock ? m().moverDock : mover.by === MOVER.lead ? m().moverLead : mover.by === MOVER.person ? m().moverPerson : mover.by;
   addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips }) });
+  told('taskMoved', { taskId: task.id, from, to: task.status, by: mover.by });
 }
 
 export const listTasks = (): Task[] => orm.select().from(tasks).orderBy(asc(tasks.updated)).all();
@@ -63,6 +65,7 @@ export function createTask(t: { project_id: string; title: string; description?:
   const task = orm.insert(tasks).values({ id: newId(), project_id: t.project_id, title: t.title, description: t.description ?? '', agent_id: t.agent_id ?? null, pipeline_id: t.pipeline_id ?? null, created: now, updated: now, kind: t.kind ?? 'task', parent_id: t.parent_id ?? null, author: t.author ?? '', origin: t.origin ?? '' }).returning().get();
   if (t.parent_id) syncStory(t.parent_id);
   announce({ type: 'task', task });
+  told('taskCreated', { taskId: task.id });
   return task;
 }
 export function setTask(id: string, f: TaskChange, touch = true): Task | undefined {

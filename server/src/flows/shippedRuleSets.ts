@@ -1,0 +1,30 @@
+import type { Check, Combine } from '../shapes/condition.shared.js';
+import type { TaskEventName } from '../shapes/taskEvents.shared.js';
+
+export interface RuleTemplate { key: string; event: TaskEventName; checks: Check[]; combine: Combine; command: string; input: Record<string, string>; decides: boolean }
+export interface SetTemplate { key: string; rules: RuleTemplate[] }
+
+const TASK = '{{task.id}}';
+const criteriaMet: Check = { left: '{{gate.state}}', operator: 'equals', right: 'satisfied' };
+const touchesNothing: Check = { left: '{{evidence.risk.status}}', operator: 'equals', right: 'passed' };
+const fewFiles: Check = { left: '{{evidence.risk.data.files}}', operator: 'less', right: '11' };
+const fewLines: Check = { left: '{{evidence.risk.data.lines}}', operator: 'less', right: '401' };
+const deliversNothing: Check = { left: '{{task.delivers}}', operator: 'equals', right: 'no' };
+const delivers: Check = { left: '{{task.delivers}}', operator: 'equals', right: 'yes' };
+const checkPassed: Check = { left: '{{evidence.check.status}}', operator: 'equals', right: 'passed' };
+
+const assessRisk: RuleTemplate = { key: 'assess_risk', event: 'task.waits', checks: [], combine: 'all', command: 'evidence.assess_risk', input: { task_id: TASK }, decides: false };
+const reassessRisk: RuleTemplate = { ...assessRisk, key: 'reassess_risk', event: 'evidence.outdated', checks: [{ left: '{{evidence.risk.status}}', operator: 'equals', right: 'outdated' }] };
+const holdUnmet: RuleTemplate = {
+  key: 'hold_unmet', event: 'task.waits', combine: 'any', command: 'decision.hold', input: { task_id: TASK }, decides: false,
+  checks: [{ left: '{{gate.state}}', operator: 'equals', right: 'unsatisfied' }, { left: '{{evidence.risk.status}}', operator: 'matches', right: '^(missing|outdated)$' }, { left: '{{evidence.risk.data.places}}', operator: 'contains', right: 'high' }],
+};
+const acceptSmall: RuleTemplate = { key: 'accept_small', event: 'task.waits', combine: 'all', command: 'task.approve', input: { id: TASK }, decides: true, checks: [criteriaMet, touchesNothing, fewFiles, fewLines, deliversNothing] };
+const mergeSmall: RuleTemplate = { ...acceptSmall, key: 'merge_small', checks: [criteriaMet, touchesNothing, fewFiles, fewLines, checkPassed, delivers] };
+const acceptGreen: RuleTemplate = { ...acceptSmall, key: 'accept_green', checks: [criteriaMet, touchesNothing] };
+
+export const SHIPPED_SETS: SetTemplate[] = [
+  { key: 'solo', rules: [assessRisk, acceptGreen] },
+  { key: 'team', rules: [assessRisk, holdUnmet, acceptSmall, mergeSmall] },
+  { key: 'many_projects', rules: [assessRisk, reassessRisk, holdUnmet, acceptSmall] },
+];

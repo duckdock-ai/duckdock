@@ -1,12 +1,12 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { CommandError, define, isPerson, type Actor } from '../platform/command.js';
-import { addEvent, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, movedBy, noteReport, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { addEvent, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, movedBy, noteReport, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
 import { DAY_MS } from '../platform/units.js';
 import { echoDecision } from '../people/attention.js';
 import { flowOf, stepEnds } from '../flows/flow.js';
 import { isAuthor, stepType } from '../flows/steps.js';
-import { accept, awaitsDecision, decisionForm, stepsAhead } from '../flows/dispatcher.js';
+import { accept, awaitsDecision, decisionForm, personStage, stepsAhead } from '../flows/dispatcher.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import { m } from '../platform/i18n.js';
 import { announce } from '../platform/bus.js';
@@ -22,7 +22,8 @@ const CHANGES = 'changes';
 const LOG_DAYS = 30;
 const LOG_DAYS_MAX = 365;
 const OVERRIDE_CHARS = 1000;
-const unmetText = (gate: Gate): string => unmetOf(gate).map((check) => `${check.left} ${check.operator} ${check.right} (${check.value || '—'})`).join('; ');
+const WHY_CHARS = 300;
+const unmetText = (gate: Gate): string => [...unmetOf(gate).map((check) => `${check.left} ${check.operator} ${check.right} (${check.value || '—'})`), ...gate.holds.map((hold) => m().heldBy(hold.by, hold.why))].join('; ');
 
 function decided(id: string, actor: Actor) {
   if (!isPerson(actor) && actor.kind !== 'rule') throw new CommandError('forbidden', m().decisionIsPersons);
@@ -56,6 +57,7 @@ function reworker(task: Task): string {
 
 export const taskApprove = define({
   name: 'task.approve',
+  rules: 'decides',
   lead: 'ask',
   effect: 'write',
   description: 'Accept a task that waits for a decision. What happens next is what its pipeline has after the person: a merge, a pull request, or nothing, and then the branch is kept.',
@@ -70,17 +72,20 @@ export const taskApprove = define({
     const { task, project } = waiting(input.id, actor);
     const gate = gateOf(task);
     const override = input.override ?? '';
-    if (gate.state === 'unsatisfied' && gate.blocks && !override) throw new CommandError('conflict', m().gateHolds(unmetText(gate)));
-    if (gate.state === 'unsatisfied' && override) addEvent(task.id, 'review', signed(actor), m().acceptedDespite(override, unmetText(gate)), { detail: JSON.stringify({ override, unmet: unmetOf(gate) }) });
+    const held = gate.held;
+    const missed = held || gate.state === 'unsatisfied';
+    if (held && !override) throw new CommandError('conflict', m().gateHolds(unmetText(gate)));
+    if (missed && override) addEvent(task.id, 'review', signed(actor), m().acceptedDespite(override, unmetText(gate)), { detail: JSON.stringify({ override, unmet: unmetOf(gate), holds: gate.holds }) });
     const form = decisionForm(task);
     const values = form ? checkedValues(form, input.values ?? {}) : undefined;
     const steps = stepsAhead(task, project);
     const ahead = steps.map((s) => s.name);
     addEvent(task.id, 'review', signed(actor), ahead.length ? m().approvedThen(ahead.join(' → ')) : task.branch ? m().approvedKept(task.branch) : m().approved, { detail: JSON.stringify({ verdict: PASS }) });
     const decision = acceptedLine(task, project, steps);
-    noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(gate.state === 'unsatisfied' && override ? { override } : {}) } });
-    const overridden = gate.state === 'unsatisfied' && !!override;
+    noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(missed && override ? { override } : {}) } });
+    const overridden = missed && !!override;
     logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
+    releaseHolds(task.id);
     movedBy(task.id, { by: moverOf(actor), why: m().whyAccepted }, () => accept(task, values));
     if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
     return { ok: true };
@@ -116,6 +121,7 @@ export const taskUndo = define({
 
 export const taskReject = define({
   name: 'task.reject',
+  rules: 'decides',
   lead: 'ask',
   effect: 'write',
   description: 'Return a task that waits for a decision to its author, with a comment saying what to change.',
@@ -124,6 +130,7 @@ export const taskReject = define({
     if (!input.comment) throw new CommandError('invalid', m().reworkCommentRequired);
     const { task } = waiting(input.id, actor);
     logDecision({ task, kind: 'returned', actor, why: input.comment });
+    releaseHolds(task.id);
     addEvent(task.id, 'review', signed(actor), m().returnedForRework(input.comment), { detail: JSON.stringify({ correction: input.comment, verdict: CHANGES }) });
     stepEnds(task.id, { status: 'done', outcome: 'changes', note: input.comment });
     const line = m().decidedReturned(input.comment, reworker(task));
@@ -144,5 +151,44 @@ export const decisionLog = define({
     if (task_id) return decisionsOfTask(task_id);
     if (!project_id) throw new CommandError('invalid', m().decisionLogNeeds);
     return decisionsSince(project_id, Date.now() - days * DAY_MS);
+  },
+});
+
+const holderOf = (actor: Actor): { by: string; rule_id: string | null; event: string } => (actor.kind === 'rule'
+  ? { by: m().ruleDecider(actor.name, actor.by), rule_id: actor.ruleId, event: JSON.stringify(actor.event) }
+  : { by: signed(actor), rule_id: null, event: '{}' });
+
+export const decisionHold = define({
+  name: 'decision.hold',
+  rules: 'free',
+  lead: 'draft',
+  effect: 'write',
+  description: 'Hold the decision on a task that waits at a person step: it cannot be accepted until the hold goes, except by a person giving a reason. A hold put by a rule stands while that rule is on and its conditions still pass; a hold put by a person stands until decision.release or the decision.',
+  input: z.object({ task_id: z.string(), why: z.string().trim().max(WHY_CHARS).optional() }),
+  run: ({ task_id, why }, actor) => {
+    if (actor.kind === 'agent') throw new CommandError('forbidden', m().decisionIsPersons);
+    const task = getTask(task_id);
+    const stage = task && personStage(task);
+    if (!task || !stage) throw new CommandError('conflict', m().notAtPersonStep);
+    const hold = putHold({ task_id: task.id, stage_id: stage.id, why: why ?? '', ...holderOf(actor) });
+    addEvent(task.id, 'system', hold.by, m().decisionHeld(hold.by, hold.why));
+    return hold;
+  },
+});
+
+export const decisionRelease = define({
+  name: 'decision.release',
+  rules: 'free',
+  lead: 'draft',
+  effect: 'write',
+  description: 'Take every hold off the decision on a task, so a person can accept it as the criteria allow.',
+  input: z.object({ task_id: z.string() }),
+  run: ({ task_id }, actor) => {
+    if (actor.kind === 'agent') throw new CommandError('forbidden', m().decisionIsPersons);
+    const task = getTask(task_id);
+    if (!task) throw new CommandError('not_found', m().taskNotFound);
+    const released = releaseHolds(task.id);
+    if (released) addEvent(task.id, 'system', holderOf(actor).by, m().decisionReleased);
+    return { released };
   },
 });

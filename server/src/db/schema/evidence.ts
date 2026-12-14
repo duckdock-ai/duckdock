@@ -3,15 +3,15 @@ import { tasks } from './tasks.js';
 
 export const EVIDENCE_STATUSES = ['passed', 'failed'] as const;
 export type EvidenceStatus = (typeof EVIDENCE_STATUSES)[number];
-export const EVIDENCE_APPLIES = ['always', 'criteria', 'check', 'review'] as const;
-export type EvidenceApplies = (typeof EVIDENCE_APPLIES)[number];
 
 export const evidenceKinds = sqliteTable('evidence_kinds', {
     id: text().primaryKey(),
     key: text().notNull(),
     name: text().notNull().default(''),
     shipped: text().notNull().default(''),
-    applies: text().$type<EvidenceApplies>().notNull().default('always'),
+    applies: text().notNull().default('[]'),
+    applies_combine: text().notNull().default('all'),
+    shows: text().notNull().default(''),
     counts: text().notNull().default(''),
     position: integer().notNull().default(0),
     off: integer().notNull().default(0),

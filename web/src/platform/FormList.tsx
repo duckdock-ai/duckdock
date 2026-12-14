@@ -38,3 +38,8 @@ export function FormCard({ name, onName, beside, children, stored, removeLabel, 
     </div>
   );
 }
+
+export function useDraft<T extends object>(from: T): [T, (fields: Partial<T>) => void] {
+  const [draft, setDraft] = useState<T>(from);
+  return [draft, (fields) => setDraft((now) => ({ ...now, ...fields }))];
+}
