@@ -5,7 +5,7 @@ import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { MALFORMED_CALL, NETWORK_ASK, summarize, type GuardVerdict, type RunSpec } from '../agents/adapters/types.js';
+import { MALFORMED_CALL, NETWORK_ASK, summarize, type GuardVerdict, type RunSpec, type RuntimeNeed } from '../agents/adapters/types.js';
 import { addEvent, getAgent, getAsk, livePermissionRulesOf, type Agent, type Stage } from '../db.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
 import { openAsk, personKey } from './asks.js';
@@ -165,6 +165,13 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation']): RunSpe
     asked(run, 'pause', paused.join('\n'), { effect: 'ask', risk: '', patterns: null });
     return { allow: false, reason: `${verdict.reason ?? m().deniedByPolicy}\n\n${m().denialsPaused}` };
   };
+}
+
+const ALWAYS_NEEDED: RuntimeNeed[] = ['guard', 'turnLimit', 'subagentLimit'];
+const budgeted = (run: AgentRun) => run.at.project.task_budget_tokens > 0 || run.at.project.daily_budget_tokens > 0;
+export function needsOf(run: AgentRun): RuntimeNeed[] {
+  const when: [RuntimeNeed, boolean][] = [['readOnly', readsOnly(run)], ['isolation', runIsolated(run)], ['hosts', hostsFor(run) !== null], ['askPerson', asksForHosts(run)], ['tokens', budgeted(run)]];
+  return [...ALWAYS_NEEDED, ...when.filter(([, needed]) => needed).map(([need]) => need)];
 }
 
 export function isolationFor(run: AgentRun, scratch: string, runtime: string[]): Pick<RunSpec, 'isolation'> {

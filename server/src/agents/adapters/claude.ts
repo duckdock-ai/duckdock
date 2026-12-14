@@ -134,6 +134,7 @@ export const claudeCode: AgentRuntime = {
   label: 'Claude Code',
   forks: true,
   available: async () => true,
+  meets: () => true,
   sessionFiles: claudeSessionFiles,
   sandboxShuts: (env) => [configDirOf(env)],
 

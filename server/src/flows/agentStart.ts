@@ -17,6 +17,7 @@ import { attachedPages, memoryBrief, rulePages, standardsBrief, type StepContrac
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
+import { contractRefusal } from '../agents/adapters/contract.js';
 import { addEvent, getAgent, getTask, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
 import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
@@ -29,7 +30,7 @@ import { AgentRun, Started, agentSessions } from './agentRun.js';
 import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.js';
 import { noteNeeded } from './handoff.js';
 import { runCheck } from './stepPolicy.js';
-import { browses, effortOfRun, guardOf, hostsFor, isolationFor, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { browses, effortOfRun, guardOf, hostsFor, isolationFor, needsOf, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 
 async function performerOf(run: AgentRun) {
@@ -42,7 +43,7 @@ async function performerOf(run: AgentRun) {
   const refusal = overBudget(run.at.project, task);
   if (refusal) throw new Error(refusal);
   const connection = await requireConnection(agent);
-  const refused = await runtime.refusal?.(connection.id, modelFor(connection, agent.model));
+  const refused = contractRefusal(runtime, needsOf(run)) ?? await runtime.refusal?.(connection.id, modelFor(connection, agent.model));
   if (refused) throw new Error(refused);
   startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: agent.runtime, connectionId: connection.id });
   return { agent, runtime, connection };

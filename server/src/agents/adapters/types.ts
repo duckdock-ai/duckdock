@@ -87,9 +87,14 @@ export function handleAgentEvent<C>(handlers: AgentEventHandlers<C>, ev: AgentEv
   }
 }
 
+export const RUNTIME_NEEDS = ['guard', 'turnLimit', 'subagentLimit', 'readOnly', 'isolation', 'hosts', 'askPerson', 'tokens'] as const;
+export type RuntimeNeed = typeof RUNTIME_NEEDS[number];
+export const SANDBOXED_NEEDS: ReadonlySet<RuntimeNeed> = new Set(['isolation', 'readOnly', 'hosts']);
+
 export interface AgentRuntime {
   id: string;
   label: string;
+  meets(need: RuntimeNeed): boolean;
   forks?: boolean;
   ownTools?: boolean;
   steers?: boolean;

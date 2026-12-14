@@ -22,10 +22,11 @@ const KEY_NAMES = /^(ANTHROPIC_|OPENAI_|CLAUDE_CODE_OAUTH_TOKEN$)/;
 
 export interface ShellPlace { scope: Scope; env: Record<string, string>; isolation: Isolation | null; proxy: string | null; processes?: ProcessLog | undefined }
 
+export const proxyEnv = (proxy: string): Record<string, string> => ({ HTTP_PROXY: proxy, HTTPS_PROXY: proxy, http_proxy: proxy, https_proxy: proxy, NO_PROXY: LOCAL_NAMES, no_proxy: LOCAL_NAMES });
+
 export function shellEnv(place: ShellPlace): Record<string, string> {
   const own = Object.fromEntries(Object.entries(place.env).filter(([name]) => !KEY_NAMES.test(name)));
-  const proxied: Record<string, string> = place.proxy ? { HTTP_PROXY: place.proxy, HTTPS_PROXY: place.proxy, http_proxy: place.proxy, https_proxy: place.proxy, NO_PROXY: LOCAL_NAMES, no_proxy: LOCAL_NAMES } : {};
-  return { ...own, TMPDIR: place.scope.scratch, ...proxied };
+  return { ...own, TMPDIR: place.scope.scratch, ...(place.proxy ? proxyEnv(place.proxy) : {}) };
 }
 
 export function commandOf(place: ShellPlace, command: string): Confined {

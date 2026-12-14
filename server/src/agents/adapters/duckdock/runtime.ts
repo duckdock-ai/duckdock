@@ -10,7 +10,7 @@ import { modelFor } from '../../connections.js';
 import { serviceRun } from '../../../settings/config.js';
 import { skillsText } from '../codexTools.js';
 import { AGENT_RULES, CLAUDE_RULES, agentRulesFile, missedRules, readable } from '../projectRules.js';
-import { NETWORK_ASK, type AgentEvent, type AgentRuntime, type NativeTool, type RunSpec } from '../types.js';
+import { NETWORK_ASK, type AgentEvent, type AgentRuntime, type NativeTool, type RunSpec, SANDBOXED_NEEDS } from '../types.js';
 import { mcpTools } from './mcpTools.js';
 import { agentEnv } from '../hostEnv.js';
 import { startProxy } from './proxy.js';
@@ -103,6 +103,7 @@ export const duckdock: AgentRuntime = {
   ownTools: true,
   steers: true,
   available: async () => true,
+  meets: (need) => (SANDBOXED_NEEDS.has(need) ? sandboxReady() : true),
   refusal: async (connectionId, model) => {
     const limits = await portOf(connectionId)?.limits(model).catch(noLimits);
     return limits ? windowRefusal(limits.window) : null;
