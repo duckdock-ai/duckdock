@@ -351,7 +351,7 @@ Tool answers are short plain text that tells the agent what to do next (`'Record
    | Layers | `bun run layers` (`server/src/proofs/layers.ts`) | Two or more areas that use each other |
    | Versions | `bun run versions` (`scripts/version.ts`) | Manifests that do not carry one version |
    | Secrets | `bun run secrets` (`scripts/staged-guard.mjs --tracked`) | A tracked file of secrets, a key in a file, a file over 1 MB, conflict markers |
-   | Docs | `bun run docs` (`scripts/docs-drift.ts`) | A path in this file that does not exist, an area table that differs from the folders, a server folder missing from the layer restrictions, a tracked file outside `THIRD_PARTY.md` that names a product DuckDock was studied against or cites an integration as its model (`scripts/reference-names.ts`) |
+   | Docs | `bun run docs` (`scripts/docs-drift.ts`) | A path in this file that does not exist, an area table that differs from the folders, a server folder missing from the layer restrictions, a tracked file outside `THIRD_PARTY.md` that names a product DuckDock was studied against or cites an integration as its model (`scripts/reference-names.ts`); on the docs site (`website/docs`) a quoted label not in the English dictionary, a setting, command, environment variable or command line the code does not have, a setting missing from the settings table |
    | Migrations | `bun run migrations --check` (`scripts/migrations.ts`) | A schema change without its generated migration |
    | Schema | `bun run schema` (`server/src/db/proveSchema.ts`) | A new database that differs from one migrated step by step |
    | Proofs | `bun run prove:quick` (`scripts/prove.mjs`) | A pipeline, among every one of up to two steps, whose walk breaks a proven property |

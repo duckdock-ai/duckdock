@@ -14,7 +14,7 @@ Three routes of the server expose every command by name.
 
 | Route | What it does |
 |---|---|
-| `GET /api/commands` | List the commands: `name`, `effect`, `description`. |
+| `GET /api/commands` | List the commands: `name`, `effect`, `description`, `lead`. |
 | `GET /api/commands/<name>` | The input a command takes, as a JSON Schema. |
 | `POST /api/commands/<name>` | Run the command. The body is its input. |
 
@@ -25,6 +25,9 @@ The `duckdock commands` and `duckdock run` commands of the [CLI](./cli.md) are t
 The server listens on this machine only, at `http://127.0.0.1:4400` unless `DUCKDOCK_PORT` says otherwise. The
 interface proxies `/api` to it, so the same routes answer on the interface's address.
 
+The desktop app starts its own server on a loopback port it picks once and keeps in `desktop-port.json` in the
+data folder, so the address stays the same between starts unless another program has taken that port.
+
 ## A command
 
 | Field | What it is |
@@ -32,6 +35,7 @@ interface proxies `/api` to it, so the same routes answer on the interface's add
 | `name` | `<area>.<verb>`, lower case: `task.create`, `task.stop`. |
 | `effect` | `read` changes nothing. `write` changes DuckDock's data. `destructive` cannot be undone from the interface. |
 | `description` | What the command does, written for whoever reads a list of tools. |
+| `lead` | How the lead agent may run it. `free`: it runs it. `ask`: it asks the person first (every `destructive` command, unless it says otherwise). `draft`: it may only propose it as a [draft](../concepts/drafts.md), which the person saves or drops. `never`: the lead agent does not see it. |
 
 Input fields are `snake_case`. Ids are strings. An optional field means *leave as is*.
 
@@ -43,8 +47,8 @@ curl http://127.0.0.1:4400/api/commands
 
 ```json
 [
-  { "name": "task.create", "effect": "write", "description": "Create a task in a project. It lands in the backlog; start: true queues it for the dispatcher at once. …" },
-  { "name": "trigger.list", "effect": "read", "description": "The schedules of a project: each starts a task on its own at the times its cron line names, and says when it fires next." }
+  { "name": "task.create", "effect": "write", "description": "Create a task in a project. It lands in the backlog; start: true queues it for the dispatcher at once. …", "lead": "free" },
+  { "name": "pipeline.save", "effect": "write", "description": "Create a pipeline, or replace the steps of an existing one (pass id). …", "lead": "draft" }
 ]
 ```
 
@@ -125,7 +129,7 @@ A command knows who asks, and decides what that actor may do.
 | Actor | Who it is |
 |---|---|
 | `operator` | A person at the interface or the command line. |
-| `lead` | The lead agent, acting for the person who wrote to it. |
+| `lead` | The lead agent, acting for the person who wrote to it. A `draft` command runs as `lead` only after the person saved the draft. |
 | `agent` | A task agent, with its project and task. |
 | `external` | An outside agent on the MCP connection, or a schedule. |
 
@@ -138,12 +142,13 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 
 | Area | Examples |
 |---|---|
-| Projects | `project.create`, `project.update`, `project.repository`, `project.statuses` |
-| Tasks | `task.create`, `task.update`, `task.approve`, `task.reject`, `task.runFrom`, `task.undo` |
+| Projects | `project.create`, `project.update`, `project.repository`, `project.statuses`, `project.pipeline`, `project.release` |
+| Tasks | `task.create`, `task.update`, `task.approve`, `task.reject`, `task.message`, `task.steer`, `task.stop`, `task.runFrom`, `task.undo` |
 | Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.templates`, `pipeline.from_template`, `pipeline.publish`, `pipeline.versions`, `pipeline.trial`, `pipeline.pin`, `pipeline.group`, `pipeline.try_run`, `pipeline.runs` |
 | Schedules | `trigger.list`, `trigger.save`, `trigger.fire`, `trigger.remove` |
 | Environments | `environment.save`, `environment.refresh`, `environment.stop`, `environment.remove` |
-| Agents and connections | `agent.create`, `connection.create`, `connection.check`, `connection.usage`, `tool_server.create` |
+| Agents and connections | `agent.create`, `agent.update`, `connection.create`, `connection.check`, `connection.usage`, `tool_server.create` |
+| Drafts of the lead agent | `draft.save`, `draft.discard` |
 | Services and code hosts | `service.connect`, `service.check`, `service.request`, `service.options`, `host.device_start`, `host.device_poll`, `host.repositories`, `source.hosts` |
 | Notifications and reports | `notify.settings`, `notify.save`, `digest.today`, `digest.send`, `report.week` |
 | Harness improvements | `improvement.list`, `improvement.review`, `improvement.accept`, `improvement.reject` |
@@ -158,5 +163,6 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 
 - **The event stream.** The interface gets changes over server-sent events at `/api/stream`.
 - **MCP for an outside agent.** `/mcp/operator` serves a set of tools over MCP, opened by a key sent as
-  `Authorization: Bearer <key>`. *Settings* shows the address and the key.
+  `Authorization: Bearer <key>`. <Label>Settings › Accounts</Label>, under <Label>External connection (MCP)</Label>,
+  gives the command that connects Claude Code with the key.
 - **Health.** `GET /healthz` answers `{ "ok": true }` without a sign-in.

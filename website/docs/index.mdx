@@ -2,36 +2,47 @@
 slug: /
 title: DuckDock documentation
 sidebar_label: Introduction
-description: DuckDock is a self-hosted control room for AI coding agents. Tasks run through your pipeline in their own worktrees, agents use project knowledge, and you approve what lands.
+description: DuckDock is a desktop app and self-hosted server for handing work to AI coding agents. Each task goes to an agent, code changes happen in a copy of their own, and you decide what lands.
 hide_title: true
 hide_table_of_contents: true
 ---
 
 <Hero>
-  DuckDock is a control room for AI coding agents. Each task goes to an agent or through your pipeline, and code changes happen in a git worktree of their own;
-  agents use your project's knowledge; and nothing lands in your code until you approve it. It runs on your own
-  machine, as a desktop app or a service, with Claude Code, Codex, API keys or a local model.
+  DuckDock is a desktop app and self-hosted server for handing work to AI coding agents. You describe a task, an
+  agent does it, and the result waits for you. A task that changes code works in a git worktree of its own, so
+  nothing reaches your code until you apply it. It runs on your machine with Claude Code, Codex, an API key or a
+  local model.
 </Hero>
 
 ## How work goes
 
-Every piece of work is a task. A new project has three agents and no pipeline: the lead agent gives each task
-to the one that fits. A task for Coder walks these steps, called ducks in the interface:
+Every piece of work is a task. A new DuckDock comes with three agents and no pipeline, and the lead agent in the
+chat gives each task to the one that fits:
+
+| Agent | What it does |
+|---|---|
+| **Coder** | Changes code in the task's own copy, and can open the app in a browser. |
+| **Reviewer** | Checks a change or the code against the project's rules (and `REVIEW.md` when the repository has one). Changes no files. |
+| **Researcher** | Answers a question about the project or the world and writes what it found to the project knowledge. Changes no code. |
+
+A task for Coder walks these steps, called ducks in the interface:
 
 <Route label="A task for Coder">
   <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="you" name="Your decision" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
 1. You ask the lead agent in the chat, or create a task on the board.
-2. Coder builds in a working copy of its own. The project's check command runs.
-3. The task waits for you. You read the report and the diff, then apply the changes or send them back.
+2. Coder works in a copy of its own. The project's check command runs on the result.
+3. The task waits for you. You read the report and the diff, then press <Label>Apply changes</Label> or send it
+   back with a note.
 4. DuckDock merges the applied work into the base branch. An agent cannot merge.
 
-A question for Researcher or a check for Reviewer needs no copy and no merge: you read the result and accept it.
-For more steps, such as a second agent's review, build a pipeline with the lead agent or in the editor.
+A question for Researcher or a check by Reviewer needs no copy and no merge: the agent reads the project folder,
+and you read the result and press <Label>Accept result</Label>. When a task needs more steps, such as a review by
+a second agent, a pull request or CI, build a pipeline with the lead agent or draw one in the editor.
 
 ## Start here
 
@@ -43,22 +54,22 @@ For more steps, such as a second agent's review, build a pipeline with the lead 
     Connect a model, add a project and start the first work in a couple of minutes.
   </Card>
   <Card to="/getting-started/ask-the-agent/" kicker="Getting started" title="Set it up by talking" tone="orange">
-    You do not have to learn DuckDock first: tell the lead agent what you want and watch it being done.
+    Tell the lead agent what you want. It shows a draft of every change and saves it only when you say yes.
+  </Card>
+  <Card to="/concepts/agents-and-routes/" kicker="Concepts" title="Agents and routes" tone="mint">
+    Coder, Reviewer and Researcher, how the lead agent picks one, and the route a task walks without a pipeline.
+  </Card>
+  <Card to="/concepts/statuses/" kicker="Concepts" title="Statuses" tone="mint">
+    The columns of the board and who moves a task from one to the next.
   </Card>
   <Card to="/concepts/pipelines/" kicker="Concepts" title="Pipelines" tone="mint">
-    How a task moves through steps by their outcomes, and what a pipeline must prove before it is published.
+    Routes of several steps, when one agent is not enough.
   </Card>
-  <Card to="/concepts/step-types/" kicker="Reference" title="Step types" tone="mint">
-    Every step a pipeline can hold: agents, checks, git, services, branches by data, other pipelines, people.
+  <Card to="/guides/providers-and-local-models/" kicker="Guides" title="Providers and local models" tone="sky">
+    API keys, OpenAI-compatible servers, Ollama and LM Studio, and the context window a local model needs.
   </Card>
   <Card to="/guides/pull-request-and-ci/" kicker="Guides" title="Pull request and CI checks" tone="sky">
-    A pipeline that opens a pull request and waits for the checks of your hosting before a person decides.
-  </Card>
-  <Card to="/guides/write-a-plugin/" kicker="Guides" title="Write a plugin" tone="peach">
-    Add a step type, a service or a command through the same contract the built-in parts use.
-  </Card>
-  <Card to="/using/for-me-and-notifications/" kicker="Using DuckDock" title="For me and notifications" tone="mint">
-    What waits for you, and how you hear about it: the bell, a notification, a chat, a daily digest.
+    A pipeline that opens a pull request and waits for the checks of your code host before a person decides.
   </Card>
   <Card to="/reference/troubleshooting/" kicker="Help" title="Troubleshooting" tone="sky">
     What to do when DuckDock does not start, a connection fails or a task waits.
@@ -67,25 +78,26 @@ For more steps, such as a second agent's review, build a pipeline with the lead 
 
 ## What you get
 
-- **A lead agent in a chat.** It reads the repository, creates tasks, chooses a pipeline for each, sets
-  DuckDock up when you ask and reports back. It never writes code itself: it has no file writes and no shell.
-- **A task board.** Every task has its own branch and working copy, a feed of what the agent did, the diff, the
-  checks and the cost.
-- **Pipelines you draw.** Steps for agents, checks, git, pull requests and CI, services such as GitHub, Slack
-  or Jira, branches by data, other pipelines, and people. Every field takes values of the task and of earlier
-  steps.
-- **Project knowledge.** The plan, decisions and notes of the project. Agents are given them before a task and
-  search them while they work; what an agent learns goes back in with the task, after you accept it.
-- **Skills and plugins.** Instructions agents load when they fit, and code that adds step types, services and
-  commands.
-- **Your model.** Claude Code or Codex signed in on this machine, API keys, OpenRouter, or a local model server
-  (Ollama, LM Studio).
-- **Only decisions reach you.** The *For me* page holds what waits for you, with the answer inside each card.
-  You choose how you hear about it: the bell, a system notification or a chat message, with quiet hours and a
-  daily digest. The *Week* view shows how the week went.
-- **Code hosts for each person.** Give DuckDock access to chosen GitHub repositories or to GitLab; each person
-  can connect their own account, so tasks push in their name.
-- **A harness that proposes its own fixes.** DuckDock reviews how the work went and proposes changes to
-  pipelines, prompts, skills and tools. Nothing changes until you accept.
-- **Guard rails.** Agents' shells run in a sandbox of the operating system; reviews cannot write; merging is
-  DuckDock's, at a step you placed.
+- **Agents first.** Three agents to start with, each task goes to one of them, and the task says why.
+- **Its own copy of the code.** A task that changes code gets its own git worktree and branch. Reviewer and
+  Researcher only read, so their tasks need no copy.
+- **You decide what lands.** Read the report, the diff and the checks, then apply the changes or return them with
+  a note. Nothing merges without you.
+- **A lead agent that shows its work.** It reads the project, creates tasks and reports back. When it wants to
+  change an agent, a skill, a pipeline or a project setting, it shows a draft and saves nothing until you say yes.
+  It never writes code itself. See [The lead agent](./concepts/lead-agent.md) and [Drafts](./concepts/drafts.md).
+- **Project knowledge.** Decisions, rules and notes that agents read before a task and search while they work.
+  Every page shows where it came from, and what an agent wrote waits for a person to confirm it.
+- **Pipelines when you want them.** Steps for agents, your check command, review, a person's decision, merge,
+  pull requests and CI, services and other pipelines.
+- **Your model.** Claude Code or Codex signed in on this machine, an API key, OpenRouter, an OpenAI-compatible
+  server, or a local model in Ollama or LM Studio.
+- **Only decisions reach you.** The <Label>For me</Label> page holds what waits for you, with the answer inside
+  each card. The bell, a system notification or a chat message tell you about it.
+- **Guard rails.** Agents' shells run in a sandbox of the operating system, write only to their task's copy,
+  and reach a new host only when you allow it. See [Isolation](./concepts/isolation.md).
+- **Tokens you can read.** New, cached and output tokens are counted apart for every run, task and day. See
+  [Tokens and spend](./concepts/tokens-and-spend.md).
+
+DuckDock is fair-code: the source is public under the Sustainable Use License. See
+[Licence](./project/licence.md).

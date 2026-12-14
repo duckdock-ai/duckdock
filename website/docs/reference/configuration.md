@@ -55,7 +55,7 @@ it, and `duckdock doctor` reports it.
 | Variable | What it is |
 |---|---|
 | `DUCKDOCK_HOME` | Set when starting the app, the data folder instead of the app's own (see [The desktop app](../getting-started/desktop.md#where-the-data-lives)). |
-| `DUCKDOCK_UPDATE_URL` | The update feed instead of the one built into the app. |
+| `DUCKDOCK_UPDATE_URL` | A folder served over HTTP with update descriptions (`latest*.yml`, or `canary*.yml` for preview versions) and packages, read instead of the GitHub releases of DuckDock. For trying an update build. |
 
 ### Running the server from a build
 
@@ -86,28 +86,36 @@ duckdock config set own_step_slots 8
 duckdock config unset own_step_slots      # back to the default
 ```
 
-Only a person who manages DuckDock may change a setting.
+Only a person who manages DuckDock may change a setting. Most of them also have a place in the interface
+([Settings](../using/settings.md)); the table gives every key, its default and what it does.
 
+<!-- settings -->
 | Key | Default | What it is |
 |---|---|---|
-| `theme` | `system` | The colour scheme of the interface for everyone: `system` (follow the computer), `dark` or `light`. |
-| `language` | `ru` | Language of the interface and of what DuckDock writes: `ru` or `en`. On a first start DuckDock takes it from the system language. |
-| `host` | `localhost` | The name or address of the machine as people reach it. The addresses of the processes DuckDock starts for tasks are built from it. |
-| `own_step_slots` | `4` | How many of DuckDock's own steps (checks, commands, merges) run at once in one project, 1 to 32. Agents have their own limit: the project's slots. |
-| `chat_model` | empty | Model the lead agent runs on. Empty means the default of its runtime. |
-| `chat_effort` | empty | How hard the lead agent thinks: `low`, `medium`, `high`, `xhigh` or `max`. Empty leaves it to the model. |
-| `chat_connection` | empty | The connection (id) the lead agent and the writing help run on. Empty picks the first working one of their runtime. |
-| `doubt_model` | empty | Model the doubter runs on. Empty means the default of its runtime. |
-| `doubt_connection` | empty | The connection the doubter runs on. Empty picks the first working one. |
-| `learning` | `on` | Whether DuckDock learns from the work of its agents: `on` or `off`. |
-| `learning_interval` | `10` | How many tool calls of the agents of one task pass between two background reviews of its work. `0` leaves only the review a person starts by hand. |
-| `improvement_days` | `7` | How many days pass between two [improvement reviews](../using/improvements.md) of a project. A review runs only when agents worked since the last one. `0` leaves only the review a person starts. |
-| `chat_memory_interval` | `10` | How many messages of a person in one conversation pass between two background reviews of that conversation. `0` leaves only the review a person starts by hand. |
-| `knowledge_terms_model` | `haiku` | Model that writes search terms for every section of a knowledge page. A small model is enough. Empty turns this off. |
-| `knowledge_terms_connection` | empty | The connection that writes the search terms. Empty picks the first working one. |
-| `knowledge_embed_model` | empty | Model that turns knowledge pages into vectors for search by meaning. Empty means search by words only. |
-| `knowledge_embed_url` | `http://127.0.0.1:11434` | Address of the embedding service, which speaks the Ollama API. Used only when the embedding model is set. |
-| `setup_later` | `off` | Whether [the introduction](../getting-started/introduction.md) is finished or put away. `off` shows it. |
+| <Setting>theme</Setting> | `system` | The colour scheme of the interface for everyone of this DuckDock: `system` (follow the computer), `dark` or `light`. |
+| <Setting>language</Setting> | `ru` | Language of the interface and of what DuckDock writes: `ru` or `en`. On the first start DuckDock takes it from the language of the system. |
+| <Setting>host</Setting> | `localhost` | The name or address of the machine as people reach it. The addresses of the processes DuckDock starts for tasks are built from it. |
+| <Setting>own_step_slots</Setting> | `4` | How many of DuckDock's own steps (checks, commands, merges) run at once in one project, 1 to 32. Agents have their own limit: the project's slots. |
+| <Setting>agent_max_loops</Setting> | `2` | How many times a task with a single agent and no pipeline goes back to its agent for rework (a failed check, a return by a person) before it waits for a person to decide, 0 to 10. |
+| <Setting>learning</Setting> | `off` | Whether DuckDock learns from the work of its agents: after an agent run, a background review reads the conversation and works what it taught into the skill library. `on` or `off`. Off by default: it is background model work you turn on. |
+| <Setting>learning_interval</Setting> | `10` | How many tool calls of the agents of one task pass between two background reviews of its work. `0` leaves only the review a person starts by hand. |
+| <Setting>improvement_days</Setting> | `7` | How many days pass between two [improvement reviews](../using/improvements.md) of a project. A review runs only when tasks were worked on since the last one. `0` leaves only the review a person starts. |
+| <Setting>chat_memory_interval</Setting> | `0` | How many messages of a person in one conversation with the lead agent pass between two background reviews of that conversation, which keep the standing facts said in it. `0`, the default, turns the review off and leaves only the one a person starts by hand. What it writes into the project knowledge waits for a person to confirm it. |
+| <Setting>knowledge_terms_model</Setting> | `haiku` | Model that writes search terms for every section of a knowledge page, in Russian and English. A small model is enough. Empty turns this off. |
+| <Setting>knowledge_embed_model</Setting> | empty | Model that turns knowledge pages into vectors for search by meaning, as the embedding service names it (for example `bge-m3`). Empty means search by words only. |
+| <Setting>knowledge_embed_url</Setting> | `http://127.0.0.1:11434` | Address of the embedding service, which speaks the Ollama API. Used only when the embedding model is set. |
+| <Setting>setup_later</Setting> | `off` | Whether [the introduction](../getting-started/introduction.md) is finished or put away. `off` shows it; `on` leaves only the setup list in <Label>Settings › General</Label>. |
+| <Setting>desktop_update_check</Setting> | `on` | Whether the desktop app looks for a new version by itself: a short while after it starts, then once a day. `off` leaves only <Label>Check for updates</Label>. See [Updates](../using/updates.md). |
+| <Setting>desktop_update_preview</Setting> | `off` | Whether the desktop app is offered preview versions: the canary builds of `main`, about once a day and tested less. `off` offers only stable versions. |
+| <Setting>doubt_model</Setting> | empty | Model the doubter runs on: the separate agent with an empty context that challenges the result of a step before it is handed in. Empty means the default of its runtime. |
+| <Setting>chat_connection</Setting> | empty | The connection (id) the lead agent and the writing help run on. Empty picks the first working one of their runtime. |
+| <Setting>doubt_connection</Setting> | empty | The connection the doubter runs on. Empty picks the first working one. |
+| <Setting>knowledge_terms_connection</Setting> | empty | The connection that writes the knowledge search terms. Empty picks the first working one. |
+| <Setting>chat_model</Setting> | empty | Model the lead agent runs on. Empty means the default of its runtime. |
+| <Setting>chat_effort</Setting> | empty | How hard the lead agent thinks: `low`, `medium`, `high`, `xhigh` or `max`. Empty leaves it to the model. |
+| <Setting>chat_runtime</Setting> | `claude-code` | The runtime the lead agent runs on: `claude-code`, `codex` or `duckdock` (DuckDock's own). When its connection cannot serve that runtime, or the program is missing, the lead agent moves to DuckDock's own runtime, then to the runtime of the connection. See [The lead agent](../concepts/lead-agent.md#where-it-runs). |
+| `service_<role>_model`, `service_<role>_connection` | empty | The model and the account of a piece of background work. The roles: `writing` (the writing help), `digest` (the opening of the daily digest), `improvement` (the improvement review), `memory` (the review of a conversation), `lessons` (the lesson review; model only, it goes on in the agent's own session), `commits` (the messages of DuckDock's commits after a step) and `compaction` (the summary DuckDock's own runtime writes near the end of the model's window). Empty runs the work on the model and account of the lead agent (writing, digest, improvement), of the knowledge search terms (memory, commits) or of the run itself (lessons, compaction). Commit messages are written only once a model or an account is chosen for `commits`; until then, and when an answer breaks the commit rules, a commit takes the task's title. Changed with `serviceModel.set`. |
+| <Setting>model_request_capture</Setting> | `off` | For debugging DuckDock's own runtime: `on` writes the body of every request it sends to a model over the Anthropic protocol to `captures/<session>.jsonl` in the data folder, with anything shaped like a key hidden. The files hold the conversations as sent: keep them on this machine and delete them when done. |
 
 `duckdock config file` prints where the settings are kept.
 
@@ -134,6 +142,7 @@ Everything DuckDock keeps is under `DUCKDOCK_HOME`. The parts you are most likel
 | `artifacts/` | What agents' browsers saved for a task: screenshots, traces. |
 | `tools/` | Programs DuckDock downloaded itself, such as the checker for the model check. |
 | `quarantine/` | Skills being inspected before they are installed. |
+| `desktop-port.json` | Only in the desktop app's data folder: the port its server listens on. The app keeps it between starts and takes a new one only when that port is taken. |
 | `plugin-data/` | The data of each plugin. |
 
 ### Upgrades of the database

@@ -16,10 +16,10 @@ request titles, conditions and the title of a task a schedule creates.
 | `{{task.id}}` | The task's id. |
 | `{{task.title}}` | The task's title. |
 | `{{task.description}}` | The task's description. |
-| `{{task.branch}}` | The task's branch. |
+| `{{task.branch}}` | The task's branch. Empty for a task that has no copy of its own, such as one a read-only agent answered. |
 | `{{task.project}}` | The task's project. A field that names a project defaults to it ("This task's project"). |
-| `{{report}}` | What the agent reported at the last agent step. |
-| `{{previous}}` | The result of the step before. |
+| `{{report}}` | The summary of the work in the task's report. |
+| `{{previous}}` | The result line of the step that finished last. |
 | `{{task.inputs.<field>}}` | A field of the pipeline's start form, such as `{{task.inputs.version}}`. |
 | `{{task.props.<property>}}` | A property of the task, such as `{{task.props.priority}}`. |
 | `{{step.<Step name>}}` | The result line of an earlier step of the same run. |
@@ -32,21 +32,21 @@ way as a service's answer.
 
 ## Fixed and Expression
 
-Every field that takes values has two modes, *Fixed* and *Expression*:
+Every field that takes values has two modes, <Label>Fixed</Label> and <Label>Expression</Label>:
 
-- **Fixed**: the text is taken as it is. A field that names an object is a picker.
-- **Expression**: an inline editor for text with values.
+- <Label>Fixed</Label>: the text is taken as it is. A field that names an object is a picker.
+- <Label>Expression</Label>: an inline editor for text with values.
 
 In the Expression mode:
 
-- **Insert value**, or typing `{{`, opens a list of the values this step can use: the task's own, the start form, the properties,
+- <Label>Insert value</Label>, or typing `{{`, opens a list of the values this step can use: the task's own, the start form, the properties,
   and for every earlier step the fields of its latest answer with a sample of each;
 - a value DuckDock knows is shown as a green pill, an unknown one in red, so a typo shows before the run;
-- a value can be dragged from the input of the step panel, or from the *Values* tray, into any field;
+- a value can be dragged from the input of the step panel, or from the <Label>Values</Label> tray, into any field;
 - the result line under the field shows what the text becomes on the project's latest task. It is filled
   by the same function a running step uses, so the preview and the run cannot differ.
 
-The fields of an earlier step are known once it has run or has been tried with **Try the step**. Until then
+The fields of an earlier step are known once it has run or has been tried with <Label>Try the step</Label>. Until then
 they are not in the list, but can be typed.
 
 The lead agent fills text the same way, and can ask for the preview with the command `pipeline.preview_text`.

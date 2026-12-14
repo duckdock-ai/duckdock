@@ -14,24 +14,28 @@ DuckDock does not replace your CI/CD. The release pipeline starts what you alrea
 
 ## Set it up once
 
-1. **Statuses.** In the project settings, under *Task statuses*, have a status where finished work waits,
-   such as "On staging" (meaning *Needs you* or *Done*), and one for what went out, such as "Released"
-   (meaning *Done*).
+1. **Statuses.** In the project settings, under <Label>Fields and statuses</Label> › <Label>Task statuses</Label>,
+   add a status where finished work waits, such as "On staging", standing for the state <Label>Needs you</Label>
+   or <Label>Done</Label>, and one for what went out, such as "Released", standing for <Label>Done</Label>. See
+   [Statuses](../concepts/statuses.md).
 2. **The pipeline of your tasks** ends at that waiting status. For example: build → check → accept → merge →
-   deploy to staging → a person step with the status "On staging".
+   deploy to staging → a person step with the status "On staging". A task given to one agent without a
+   pipeline never reaches a status of your own, so this needs a pipeline.
 3. **The release pipeline.** Build it like any other. A typical one:
    - an agent step that writes a summary of what goes out (the release's description already lists the
      tasks with what was done in each);
    - a *Request* or *Command* step that posts the summary to your team chat;
    - a *Command* step that starts the rollout in your CI/CD;
    - a *CI checks* or *Command* step that waits for the rollout to finish.
-4. **The rule.** In the project settings, under *Release*, pick the release pipeline, the status to gather
-   tasks from and the status after the release.
+4. **The rule.** In the project settings, under <Label>Automation</Label> › <Label>Release</Label>, pick the
+   <Label>Release pipeline</Label>, <Label>Gather tasks from</Label> and <Label>Status after the release</Label>.
+   The command is `project.release`.
 
 ## Make a release
 
-- On the board, **Make a release · N** appears when N tasks wait in the status. It lists them and asks once.
-- Or select tasks in the list and press **Make a release** in the selection bar to release only those.
+- On the board, <Label>Make a release · 3</Label> appears when tasks wait in the status (here, three). It lists
+  them and asks once.
+- Or select tasks in the list and press the same button in the selection bar to release only those.
 - Or ask the lead agent: "make a release from everything on staging".
 - From a terminal: `duckdock run release.create project_id=<project id>`.
 

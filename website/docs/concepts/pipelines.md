@@ -26,16 +26,13 @@ DuckDock.
 
 ## How a task chooses a pipeline
 
-In this order:
+A new project has no pipeline, and most tasks go to one agent. A task takes a pipeline when one is named for
+it, when its *Type* is bound to one, or when the project has a default pipeline. The full order, and how the
+lead agent picks and explains its choice, is in
+[How a route is chosen](./agents-and-routes.md#how-a-route-is-chosen).
 
-1. the pipeline or the single agent named when the task was created;
-2. the pipeline of the task's type;
-3. the default pipeline of the project, when it has one;
-4. otherwise the first agent.
-
-The lead agent usually names one agent, chosen by its *when to use* line (`about`). A pipeline has a *when to
-use* field (`purpose`) too; the lead agent takes a pipeline when its purpose fits, and names the agent or the
-pipeline it chose in its answer.
+A pipeline has a *when to use* field (`purpose`). The lead agent takes a pipeline only when its purpose fits
+the task, or the task's type carries one.
 
 ## Outcomes and lines
 
@@ -56,7 +53,8 @@ publishing.
 - A task never goes by the draft. A run records the version it started with and goes by it to the end; a new
   task takes the current one. Editing a pipeline does not change the route of tasks on their way.
 - The editor saves the draft and publishes with the separate command `pipeline.publish`.
-- Saving through an agent publishes at once, because the route has already been agreed in words.
+- `pipeline.save` publishes at once. The lead agent never calls it on its own: it shows the pipeline as a
+  [draft](./drafts.md) on the canvas and saves it only after you say yes.
 - `pipeline.versions` lists the published versions; `pipeline.restore` copies a version back into the draft.
 - `pipeline.delete` is refused while tasks that are not done go through the pipeline.
 
@@ -178,30 +176,13 @@ on the board. Steps read both: `{{task.inputs.version}}`, `{{task.props.priority
 
 ## Without a pipeline {#the-default-pipeline}
 
-A new project has no pipeline. DuckDock comes with three worker agents, and a task goes to one of them, chosen
-by the lead agent with the reason written on the task:
+A new project has no pipeline. A task without one goes to a single agent and walks a short route: the agent,
+the project check, your acceptance and a merge for an agent that changes files; the agent and your acceptance
+for a read-only one. See [Agents and routes](./agents-and-routes.md).
 
-- **Coder** changes code in the task's own copy and can open the app in a browser;
-- **Reviewer** checks a change against the project's rules and `REVIEW.md`, and changes no files;
-- **Researcher** answers a question, writes what it found to project knowledge, and changes no code.
-
-A task given to one agent still walks steps. For an agent that changes files they are:
-
-<Route label="A task for Coder">
-  <Step by="agent" name="Coder" kind="work" />
-  <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="you" name="Acceptance" kind="human" />
-  <Step by="DuckDock" name="Merge" kind="merge" />
-</Route>
-
-For a read-only agent they are the agent and your acceptance. Such an agent works in the project folder with
-read-only access, so DuckDock makes no branch and no copy for it, and you accept the result with nothing to
-merge. If Coder finishes without changing anything, its copy is removed and you get the same plain choice:
-**Accept result** or return it.
-
-Build a pipeline when one agent is not enough: a second agent's review, CI, a pull request, a release.
-DuckDock ships no pipeline and no library of templates: every pipeline is one you draw, or one the lead agent
-builds with you.
+Build a pipeline when one agent is not enough: a second agent's review, CI, a pull request, a release. Draw
+it, ask the lead agent to build it with you, or start from one of the two templates under *New pipeline →
+From a template* (see [Branches that run at the same time](#branches)).
 
 A pipeline saved as a list of agent steps is completed the same way: DuckDock adds a *Project check* after every
 step where an agent changes files, a person step at the end, and a merge after it when nothing delivers the
@@ -212,8 +193,9 @@ work yet. Change any of it on the canvas afterwards.
 - **Draw it** on the canvas of the pipeline editor: add steps from the panel, connect their outcomes, fill in
   each step in its panel, try the path on a sample task and publish. See
   [The pipeline editor](./pipeline-editor.md).
-- **Ask the lead agent.** It asks how work goes in your team, creates the missing agents and the pipeline,
-  and opens it on the canvas while it builds, step by step.
+- **Ask the lead agent.** It asks how work goes in your team, then proposes the statuses, the missing agents and
+  the pipeline as drafts: the pipeline opens on the canvas and is played step by step in front of you. Nothing is
+  saved until you say yes. See [Drafts from the lead agent](./drafts.md).
 - **Save it as data.** Under the canvas these are the commands `pipeline.graph`, `pipeline.save` and
   `pipeline.publish`; a guide that saves a whole pipeline in one command is
   [A pipeline through a pull request and CI](../guides/pull-request-and-ci.md).

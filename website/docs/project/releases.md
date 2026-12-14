@@ -1,13 +1,13 @@
 ---
 title: Releases
-description: How DuckDock is versioned, what a release holds, where the changelog is and how the desktop app learns about a new version.
+description: How DuckDock is versioned, the tags a release goes through, fixes for a released version, the daily canary of main, and what a release holds.
 ---
 
 # Releases
 
 This page follows
 [`RELEASING.md`](https://github.com/duckdock-ai/duckdock/blob/main/RELEASING.md) in the repository, which
-the maintainers work from.
+the maintainers work from and which has every step.
 
 ## Versions
 
@@ -15,15 +15,72 @@ DuckDock has one version for the whole product: the server, the interface, the c
 app. Versions follow SemVer. Before 1.0, a minor version brings new features or anything that breaks, and a
 patch version only fixes.
 
-Each version is a tag `vX.Y.Z` on a commit of `main`, or of a release branch `release/X.Y` when an older
-version gets a fix. Before it, a maintainer claims the version with a tag `vX.Y.Z-rc.N`; the claim is built and
-checked, and is never published.
-
-A **canary** `vX.Y.Z-canary.<YYYYMMDDHHmm>` is a preview build of `main`, the next patch after the newest
-stable version, cut about once a day and published as a pre-release. The newest five are kept.
-
 What changed in each version, for the people who use DuckDock, is in
-[`CHANGELOG.md`](https://github.com/duckdock-ai/duckdock/blob/main/CHANGELOG.md), newest first.
+[`CHANGELOG.md`](https://github.com/duckdock-ai/duckdock/blob/main/CHANGELOG.md), newest first. A pull
+request that changes something a person notices adds a line under `## Unreleased`.
+
+## Branches
+
+- **`main` is the trunk** and is always releasable. Work comes back to it through pull requests, squash
+  merged.
+- **`release/X.Y`** exists only to patch a version that is already out, and only when the fix cannot wait
+  for the next version from `main`. It is cut from the version's tag when it is first needed, and the same
+  rules protect it as `main`: pull requests only, the same required checks, a code owner's approval, no
+  force push.
+
+## Tags
+
+| Tag | What it is |
+|---|---|
+| `vX.Y.Z-rc.N` | A claim: the N-th attempt to release `X.Y.Z` from one commit of `main` or `release/X.Y`. A maintainer makes it with `bun scripts/release.ts claim`. |
+| `vX.Y.Z` | The released version. It appears when a maintainer publishes the draft release. |
+| `vX.Y.Z-canary.<YYYYMMDDHHmm>` | A canary: a preview build of `main`, numbered as the next patch after the newest stable version and stamped with its UTC time. |
+
+Only an admin may create, move or delete a version tag. Canary tags are made by the canary workflow, and
+nobody moves or deletes them.
+
+## How a version is released
+
+1. **Changelog and bump.** `## Unreleased` becomes `## X.Y.Z — <date>`, and both manifests get the
+   version (`bun scripts/version.ts bump`). This lands on `main` as a pull request "Release X.Y.Z".
+2. **Claim.** A maintainer tags the merged commit `vX.Y.Z-rc.N` and starts the release workflow with it.
+3. **Build and check.** One workflow admits the claim (the commit is on `main` or a `release/*` branch,
+   the manifests and the changelog say `X.Y.Z`), runs the full check, builds the packages for macOS,
+   Windows and Linux from the claimed commit, installs each package and starts its server, checks a fresh
+   install and an update from the previous stable version, and writes a bill of materials.
+4. **Approve.** When every lane is green, the run waits for a maintainer's approval, then creates the
+   **draft** release `vX.Y.Z` with the changelog section and the notes of the pull requests since the
+   previous version.
+5. **Publish.** A maintainer reads the draft and publishes it by hand. Publishing is the switch: nothing is
+   released by a merge or a tag alone. If something is wrong, the fix goes to `main` and the next claim is
+   `vX.Y.Z-rc.N+1`.
+
+A release is published only when all three desktop packages were built: a release without one platform's
+update description would break that platform's updates.
+
+## A fix for a released version {#hotfix}
+
+1. The release branch is cut once per minor line, from the tag: `release/X.Y`.
+2. The fix is a pull request against `release/X.Y`, with the same checks and approval as on `main`. It
+   bumps the patch version and adds its changelog section.
+3. A maintainer claims `X.Y.Z+1` on the merged commit of the branch; the rest is a normal release.
+4. The fix is cherry-picked into `main` by a second pull request, so the next version has it too.
+
+## Canaries {#canaries}
+
+A canary is a preview build of `main`. The `canary` workflow runs every day at 06:41 UTC and can be started
+by hand.
+
+- When `main` has new commits since the last canary, it tags `vX.Y.Z-canary.<stamp>` on the tip of `main`,
+  builds it like a release and publishes it as a **pre-release**, never marked latest. The daily canary is
+  published once its packages are built and started; one started by hand waits for every check unless told
+  not to.
+- When `main` has not moved, the day is a no-op.
+- Only the newest five canary releases are kept; older ones are deleted, their tags stay.
+
+The desktop app offers canaries only with <Label>Get preview versions</Label> on; see
+[Updates](../using/updates.md#preview). The command-line installer and `duckdock update` never take a
+canary or a claim, only a stable `vX.Y.Z`.
 
 ## What a release holds
 
@@ -31,28 +88,19 @@ A release on the [releases page](https://github.com/duckdock-ai/duckdock/release
 
 - the notes: the changelog section of the version, followed by the pull requests merged since the previous one;
 - the desktop packages for macOS (`.dmg` and `.zip`), Windows (`-Windows-Setup.exe`) and Linux (`.AppImage`);
-- the update descriptions the desktop app reads (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`) and the
-  blockmaps for small downloads.
+- the update descriptions the desktop app reads (`latest*.yml` for a stable version, `canary*.yml` for a
+  canary) and the blockmaps for small downloads;
+- `SHA256SUMS` and the SPDX bill of materials of the locked dependencies.
 
-The packages are built by CI on each system from the claimed commit, after the full check passed. A release is
-created as a draft after a maintainer's approval and published by a maintainer by hand; nothing is published by
-a merge or a tag alone. A canary carries the same files, with `canary.yml`, `canary-mac.yml` and
-`canary-linux.yml` instead of the `latest` ones.
-
-The command-line installer and `duckdock update` take the newest stable version, never a claim or a canary.
-
-## Updates of the desktop app
-
-The app reads the newest published release that is not a pre-release; with **Get preview versions** on, the
-newest canary. Windows and Linux download it and install
-it on quit or on **Restart to update**; macOS, unsigned, shows the new version and opens its `.dmg`. See
-[Updates](../getting-started/desktop.md#updates).
+Every attached file has a build provenance attestation: `gh attestation verify <file> --repo
+duckdock-ai/duckdock` checks one.
 
 ## Signing
 
 The builds are not signed with a paid certificate yet: macOS and Windows ask once on the first open
-([Opening an unsigned build](../getting-started/desktop.md#opening-an-unsigned-build)). Signing needs an
-Apple Developer ID and a Windows code-signing certificate, which the project does not have yet.
+([Opening an unsigned build](../getting-started/desktop.md#opening-an-unsigned-build)), and on macOS the app
+cannot replace itself, so an update opens the new `.dmg`. Signing needs an Apple Developer ID and a Windows
+code-signing certificate, which the project does not have yet.
 
 ## Upgrading safely
 

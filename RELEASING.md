@@ -159,9 +159,18 @@ Windows code-signing certificate; their secrets go into the `release` environmen
 
 ## The docs site
 
-`website/` is the docs site (Docusaurus). To publish it on GitHub Pages: set the Pages source to
-"GitHub Actions", set the repository variables `DOCS_URL` and `DOCS_BASE` (and `LANDING_URL`) to the
-published address, set `DOCS_DEPLOY` to `on`, then run the `docs-site` workflow by hand on `main`.
+`website/` is the docs site (Docusaurus), served at docs.duckdock.ai from GitHub Pages. It describes the
+newest stable version, so it is published from that version's tag: publishing a release `vX.Y.Z` that
+is not a pre-release builds the site from the tag and publishes it. Release candidates and canaries do
+not. A fix to the docs alone is published by running the `docs-site` workflow by hand on `main`. Pull
+requests and pushes to `main` that touch `website/` only build it. `website/static/CNAME` names the domain, and the Pages settings of the
+repository carry the same custom domain, with the source set to "GitHub Actions". The repository
+variables `DOCS_URL`, `DOCS_BASE` and `LANDING_URL` override the addresses the build writes into the
+pages; without them the build uses `https://docs.duckdock.ai` and `/`.
+
+Every UI label, setting, command, environment variable and command-line name the pages quote is
+checked against the code by `bun run docs` (part of `bun run check`); see the docs site rules in
+`CONTRIBUTING.md`.
 
 ## Repository settings
 

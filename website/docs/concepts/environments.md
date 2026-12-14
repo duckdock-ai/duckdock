@@ -10,8 +10,9 @@ The rule: everything that can be checked is done by DuckDock itself, not by an a
 
 ## What an environment is made of
 
-An environment is described with the `environment.save` command or in the project settings. Only a person who
-manages DuckDock may: the commands run on this machine.
+An environment is described in the project settings, under <Label>Access and environments</Label>, or with the
+`environment.save` command. Only a person who manages DuckDock may: the commands run on this machine. The lead
+agent proposes an environment as a [draft](./drafts.md); nothing is saved until you press <Label>Save</Label>.
 
 | Field | Required | What it is |
 |---|---|---|
@@ -26,11 +27,14 @@ manages DuckDock may: the commands run on this machine.
 
 ## How DuckDock runs it
 
-- DuckDock runs the commands of an environment in the main folder of the repository.
-- Refreshes go one at a time per environment. After the command DuckDock waits until the environment answers
-  and records the commit of every project that runs in it.
+- DuckDock runs the commands of an environment in its folder (`dir`), or in the project's repository folder when
+  it has none.
+- Refreshes go one at a time per environment. After the refresh command DuckDock runs the status command until
+  the environment answers, and records the commit of every project that runs in it. An environment that does
+  not answer counts as a failed refresh.
 - Once a minute it asks whether the environment is alive.
-- A task agent only reads an environment: the address, the state and the commit are in its instructions.
+- A task agent only reads an environment: the address, the state and the commit are in its instructions. An
+  agent cannot refresh or stop one.
 
 ## Commands
 

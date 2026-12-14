@@ -322,9 +322,10 @@ the catalogue; its connections stay stored and a step that uses one waits for a 
 | `description` | What the command does. Agents read it to decide when to call the command, so write it for them. |
 | `input` | The shape of the input, made with `api.z`. It is the only check of the input. |
 | `run(input, actor)` | Does the work and returns the output. |
+| `lead` | Optional: how the lead agent may run it. `ask` makes it ask a person first, `draft` lets it only propose the command as a [draft](../concepts/drafts.md) the person saves, `never` hides the command from it. |
 
-A person's role allows command effects, so `effect` must be honest. By default the lead agent runs a `read` or
-`write` command freely and asks a person before a `destructive` one.
+A person's role allows command effects, so `effect` must be honest. Without `lead`, the lead agent runs a `read`
+or `write` command freely and asks a person before a `destructive` one.
 
 ## A tool for agents
 
@@ -376,8 +377,8 @@ editor and in the new task dialog.
 ## Fields, actions and badges of tasks
 
 A plugin can extend every task. A field becomes a task property in every project, named
-`<plugin>.<field>`: it shows among the task properties, filters and sorts like any other,
-and steps take it as `{{task.props.<plugin>.<field>}}`. An action appears in the menu of
+`<plugin>.<field>`: it shows among the task properties, filters and sorts like any other.
+Step texts cannot take it as a value yet: `{{task.props.…}}` reads only names without a dot. An action appears in the menu of
 every task and runs one of the plugin's own commands with `task_id`; the lead agent reaches
 the same command. A badge is computed for each task when the board is drawn.
 
@@ -404,7 +405,7 @@ Everything goes away when the plugin is turned off.
 ## Hearing what happens and deciding before it happens
 
 `api.on(event, listener)` calls the listener after something happened. It cannot stop anything, and when it throws
-or its promise fails, the reason goes to the plugin's log (shown in Customize → Plugins) and the work goes on.
+or its promise fails, the reason goes to the plugin's log (shown in <Label>Settings › Plugins</Label>) and the work goes on.
 
 | Event | What the listener gets |
 |---|---|
@@ -460,7 +461,7 @@ api.settings(api.z.object({
 const board = api.setting('board');
 ```
 
-A plugin declares its settings once, as an object made with `api.z`. Customize → Plugins draws the form from
+A plugin declares its settings once, as an object made with `api.z`. <Label>Settings › Plugins</Label> draws the form from
 it: text, numbers, a checkbox for `boolean`, a list for `enum`, and a password field for `api.secret()`; the
 `describe` text is the field's hint and a default shows inside an empty field. What a person saves is checked
 against the same shape, so a wrong value is refused with the reason and the plugin never sees it.

@@ -1,22 +1,58 @@
 ---
 title: The desktop app
-description: How the DuckDock app runs its server, where it keeps its data, how to open an unsigned build the first time and how it updates.
+description: How the DuckDock app runs its server, what closing, minimising and quitting do, where it keeps its data, what happens when the server stops, and how to open an unsigned build.
 ---
 
 # The desktop app
 
-The desktop app is DuckDock in a window of its own. It carries the DuckDock server inside: on start it runs
-the server on a free port of this machine, with its own data folder, waits until it answers and opens the
-window on it. The interface, the API and the event stream share that one address.
+The desktop app is DuckDock in a window of its own. It carries the DuckDock server inside: on start it runs the
+server on a port of this machine, with its own data folder, waits until it answers and opens the window on it.
+The interface, the API and the event stream share that one address.
 
-## The window and the tray
+## The port
 
-- **Closing the window** leaves DuckDock running in the menu bar (macOS) or the tray (Windows, Linux), so
-  tasks go on. **Quit** in that menu stops the server.
+The first start takes a free port on `127.0.0.1` and writes it to `desktop-port.json` in the data folder. Every
+later start uses the same port while it is free, so the address of the app's DuckDock stays the same between
+starts. If something else has taken it, the app takes a new free port and remembers that one instead.
+
+## Closing, minimising and quitting
+
+- **Closing the window** leaves DuckDock running in the menu bar (macOS) or the tray (Windows, Linux), so tasks
+  go on. On macOS the Dock icon goes away until you open the window again with <Label>Open DuckDock</Label>.
+- **Minimising the window** only minimises it. DuckDock stays in the Dock and in the app switcher, and keeps
+  working.
+- **Quitting** with <Label>Quit DuckDock</Label> in the menu bar or tray menu stops the server and every process
+  it started.
 - **One copy at a time.** Opening DuckDock again brings the running window forward.
 - **Links.** A `duckdock://<path>` link opens that place in the running app.
 - The window has no system title bar. On macOS the window buttons sit at the top of the left rail; on Windows
   and Linux they are drawn at the top right in the colours of the theme.
+
+### The quit question
+
+Quitting while agents work stops them mid-task. So before it quits, the app asks the server what is running. If
+a task's agent is working or the lead agent is answering in a chat, a question names them, such as "DuckDock is
+still working on 2 tasks and answering in 1 chat.", lists up to four of the tasks, and says
+<Label>Quitting stops the agents mid-task.</Label> <Label>Keep running</Label> leaves everything as it is;
+<Label>Quit anyway</Label> quits. When nothing is running, the app quits without asking. An update that installs
+on restart quits without the question.
+
+Quitting stops the server's whole process tree: the server gets a few seconds to end its work, then whatever is
+left of it is stopped.
+
+## When the server stops
+
+If the server stops while the app is open, the window shows <Label>DuckDock's server stopped</Label>: DuckDock
+stopped working in the background, your tasks and settings are safe. The page shows the last lines of the server
+log, <Label>Restart</Label> starts the server again on the same data folder, and <Label>Open log</Label> opens the
+`logs` folder.
+
+If the server does not start at all, the app says <Label>DuckDock did not start</Label> with the last lines of the
+server's log, and exits.
+
+The app writes how it starts and ends to `logs/desktop.log` in the data folder: the start, the reason for a quit,
+the server process exiting with its code, and errors. The server's own log is in the same folder. See
+[Troubleshooting](../reference/troubleshooting.md).
 
 ## Where the data lives
 
@@ -26,68 +62,49 @@ window on it. The interface, the API and the event stream share that one address
 | Windows | `%APPDATA%\DuckDock\data` |
 | Linux | `~/.config/DuckDock/data` |
 
-The folder holds the same things as the data folder of a command-line install: the database, the working
-copies of tasks, backups, logs. Its parts are listed in [The data folder](../reference/configuration.md#the-data-folder).
+The folder holds the same things as the data folder of a command-line install: the database, the working copies
+of tasks, backups, logs. Its parts are listed in [The data folder](../reference/configuration.md#the-data-folder).
 
 Starting the app with `DUCKDOCK_HOME` set uses that folder instead. The app and a command-line install do not
 share data unless you point both at the same folder; never run both on one folder at the same time.
-
-If the server does not start, the app says "DuckDock did not start" and shows the last lines of the server's
-log. The full log is in `logs/` inside the data folder; see [Troubleshooting](../reference/troubleshooting.md).
 
 ## Opening an unsigned build
 
 The builds are not signed with a paid certificate yet, so the system asks once.
 
-**macOS.** Open the `.dmg` and drag DuckDock into Applications. The first time, right-click DuckDock in
-Applications and choose **Open**, then **Open** again in the dialog. If macOS only offers to move it to the
-Bin: open **System Settings → Privacy & Security**, scroll to the note about DuckDock and press
-**Open Anyway**. After that DuckDock opens normally.
+**macOS.** Open the `.dmg` and drag DuckDock into Applications. The first time, macOS says it cannot check the
+app for malicious software. Press **Done**, open **System Settings → Privacy & Security**, scroll to the note
+about DuckDock and press **Open Anyway**, then confirm with your password or Touch ID. After that DuckDock opens
+normally. There is no build for Intel Macs.
 
 **Windows.** Run the installer. When SmartScreen says "Windows protected your PC", press **More info**, then
 **Run anyway**.
 
-**Linux.** Make the AppImage executable (`chmod +x DuckDock-Linux.AppImage`) and run it. Some distributions need
-the FUSE 2 library (`libfuse2`) to run an AppImage.
+**Linux.** Make the AppImage executable (`chmod +x DuckDock-Linux.AppImage`) and run it. On Ubuntu 22.04 and later
+an AppImage needs FUSE 2: `sudo apt install libfuse2` (on 24.04 the package is `libfuse2t64`).
 
-## Updates {#updates}
+## Updates
 
-The app looks for a new version a few seconds after it starts and then once a day, while **Check
-automatically** is on in *Settings → General → Updates*. **Check for updates** there, or in the menu bar or
-tray menu, checks at once. The same place shows the version you run and how the check or the download is
-going.
-
-- **Windows and Linux (AppImage):** the new version downloads in the background, and the app offers
-  **Restart to update**. Otherwise it installs on the next quit.
-- **macOS:** an app without an Apple Developer ID cannot replace itself. The app says that a new version is
-  available and **Download** opens its `.dmg`; install it over the old copy, as on the first install.
-
-When a version is ready or available, a small notice in the corner offers the same action; **Later** puts it
-away until the next version.
-
-Only published stable versions are offered, never a draft. **Get preview versions** also offers the canary
-builds of `main`, published about once a day as pre-releases and tested less. Turned off again, the app keeps
-its preview version until a newer stable version is out. An app built from source says that it gets no updates;
-`DUCKDOCK_UPDATE_URL` sets another feed when starting it.
-
-DuckDock installed with the command line updates with `duckdock update`; its *Settings → General* says so.
+The app looks for a new version a few seconds after it starts and then once a day, and
+<Label>Check for updates</Label> in the menu bar or tray menu checks at once. Windows and Linux download the new
+version and install it on restart; macOS opens the new `.dmg` for you to install over the old copy. Preview
+versions are offered only when you turn them on. Everything about it is in [Updates](../using/updates.md).
 
 ## What the app needs from the machine
 
-Nothing to start: the server, the interface, the Claude Code program the agents run on and the browser server
-for agents are inside the app. What you add yourself:
+Nothing to start: the server, the interface, the Claude Code program the agents run on and the browser server for
+agents are inside the app. What you add yourself:
 
-- a model, connected in the introduction or under *Models*;
+- a model, connected in the introduction or under <Label>Settings › Models</Label>;
 - **git**, for projects in a git repository (a plain folder and a project without a folder work without it);
 - the programs a feature names when you use it: `gh` for the pull request steps, and Java 11 or newer for the
-  model check (it tries every order of events and shows where the code breaks its own rules). *Settings →
-  General* lists what is ready on this machine.
+  model check. <Label>Settings › General</Label> lists what is ready on this machine.
 
 ## The command line next to the app
 
-The app does not put the `duckdock` command on your PATH. To use the command line against the app's
-DuckDock, install the command line as well and set `DUCKDOCK_URL` to the address the app's server listens on,
-or simply use the command line's own DuckDock.
+The app does not put the `duckdock` command on your PATH. To use the command line against the app's DuckDock,
+install the command line as well and set `DUCKDOCK_URL` to the app's address (`http://127.0.0.1:` and the port in
+`desktop-port.json`), or use the command line's own DuckDock.
 
 ## Next
 

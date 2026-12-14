@@ -85,6 +85,13 @@ in [Sandbox and isolation](../concepts/isolation.md).
   page, and accepts a change only as JSON or with its own header.
 - A plugin's code runs inside the server with everything the server can reach. Turn on only plugins whose
   author you trust.
+- A repository's own `.claude/settings.json` (hooks, permissions, environment variables) is not loaded
+  unless a person turns on <Label>Trust the settings of the repository</Label> for that project. Its hooks
+  run outside the sandbox of the task. The lead agent and task agents cannot turn it on
+  ([Settings](../using/settings.md#repository-settings)).
+- On DuckDock's own runtime, the shell and the tool servers of a run do not inherit the server's secrets:
+  every variable whose name holds `KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PASSWD` or `CREDENTIAL`, and every
+  `AWS_*`, is left out. What a step passes on purpose and a tool server's own keys are added after that.
 
 ## Keeping secrets out of the repository
 
