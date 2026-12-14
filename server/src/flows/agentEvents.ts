@@ -1,7 +1,7 @@
 import { readJson } from '../platform/stored.js';
 import { saveFile } from '../platform/files.js';
 import { type AgentEventHandlers, type AgentEventOf } from '../agents/adapters/types.js';
-import { addEvent, setEventDetail, setRunContext, setRunModel, getTask, setTask, type Agent } from '../db.js';
+import { addEvent, countRunDetail, setEventDetail, setRunContext, setRunModel, getTask, setTask, type Agent } from '../db.js';
 import { markFailed, markLimited, runFailure } from '../agents/connections.js';
 import { noteLimit } from '../agents/usage.js';
 import { setTaskPulse } from '../agents/pulse.js';
@@ -24,6 +24,8 @@ function keepSession(taskId: string, started: Started) {
   setTask(taskId, { sessions: JSON.stringify({ ...readJson(now.sessions, agentSessions, {}), [started.sessionKey]: started.session }) }, false);
 }
 
+const THINKING_LOST = 'thinking_lost';
+const THINKING_FALLBACK = 'thinking_fallback';
 interface Live { run: AgentRun; started: Started }
 const beat = () => ({ heartbeat: Date.now() });
 const doing = (run: AgentRun, text: string) => (run.part ? `${run.at.stage.name}: ${text}` : text).slice(0, ACTIVITY_CHARS);
@@ -62,6 +64,10 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
   },
   context: (ev, { run }) => { setRunContext(run.state.runId, JSON.stringify(ev.measured)); },
   compacted: (ev, { run }) => { addEvent(run.task.id, 'system', 'dock', m().compacted(ev.before, ev.after), { runId: run.state.runId }); },
+  thinking_lost: (ev, { run }) => {
+    countRunDetail(run.state.runId, ev.fallback ? THINKING_FALLBACK : THINKING_LOST, ev.fallback ? 1 : ev.blocks);
+    addEvent(run.task.id, 'system', 'dock', m().thinkingLost(ev.blocks, ev.reason, ev.fallback), { runId: run.state.runId });
+  },
   limited: (ev, { run, started }) => {
     run.limited = true;
     if (ev.until) markLimited(started.connectionId, ev.until); else run.limitNoted = noteLimit(started.connectionId);

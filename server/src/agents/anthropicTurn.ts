@@ -1,7 +1,17 @@
 import type { ContentBlock, ContentBlockParam, Message as SdkMessage, MessageCreateParamsNonStreaming, MessageParam, MessageStreamEvent, Tool, Usage as SdkUsage } from '@anthropic-ai/sdk/resources/messages';
-import type { Answer, CacheTtl, Message, Part, Stop, ToolDecl, TurnEvent, TurnRequest, Usage } from './adapters/duckdock/transcript.js';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import type { Answer, CacheTtl, LostThought, Message, Part, Stop, ToolDecl, TurnEvent, TurnRequest, Usage } from './adapters/duckdock/transcript.js';
 import { unguarded, type Quiet } from './modelRetry.js';
-import { anthropicThinking, UNKNOWN_SHAPE, type ModelShape } from './modelEffort.js';
+import { anthropicThinking, claudeVersion, UNKNOWN_SHAPE, type ModelShape } from './modelEffort.js';
+
+export const THINKING_BINDING_BETA = 'thinking-binding-controls-2026-08-01';
+const FIRST_PARTY = 'anthropic';
+const THOUGHT_KEY_CHARS = 16;
+export const bindsThinking = (model: string, shape: ModelShape): boolean => shape.provider === FIRST_PARTY && claudeVersion(model) !== null;
+export const thoughtKey = (signature: string): string => createHash('sha256').update(signature).digest('hex').slice(0, THOUGHT_KEY_CHARS);
+const Transformations = z.looseObject({ input_transformations: z.array(z.looseObject({ type: z.string(), path: z.string().optional(), reason: z.string().optional() })).optional() });
+const BLOCK_PATH = /^messages\.(\d+)\.content\.(\d+)$/;
 
 const SHORT_CACHE = { type: 'ephemeral' } as const;
 const LONG_TTL_PROVIDERS = new Set(['anthropic']);
@@ -75,6 +85,14 @@ function stopOf(reason: string | null, parts: Part[]): Stop {
   return LENGTH_STOPS.has(reason ?? '') ? 'length' : 'done';
 }
 
+function thinkingOf(request: TurnRequest, output: number, shape: ModelShape): ReturnType<typeof anthropicThinking> {
+  const chosen = anthropicThinking(request.model, request.effort, output, shape);
+  if (!request.dropMismatchedThinking || !bindsThinking(request.model, shape)) return chosen;
+  if (chosen.thinking && chosen.thinking.type !== 'adaptive') return chosen;
+  const thinking = { type: 'adaptive' as const, block_binding: { prefix_mismatch_behavior: 'drop_block' } };
+  return { ...chosen, thinking };
+}
+
 export function anthropicRequest(request: TurnRequest, output: number, shape: ModelShape = UNKNOWN_SHAPE): MessageCreateParamsNonStreaming {
   const mark = cacheMark(request.cacheTtl, shape);
   return {
@@ -83,23 +101,40 @@ export function anthropicRequest(request: TurnRequest, output: number, shape: Mo
     system: [{ type: 'text', text: request.system, cache_control: mark }],
     messages: anthropicMessages(request.messages, mark),
     ...(request.tools.length ? { tools: anthropicTools(request.tools, mark) } : {}),
-    ...anthropicThinking(request.model, request.effort, output, shape),
+    ...thinkingOf(request, output, shape),
   };
 }
 
+function signatureAt(body: MessageCreateParamsNonStreaming, path: string | undefined): string {
+  const at = BLOCK_PATH.exec(path ?? '');
+  const content = at ? body.messages[Number(at[1])]?.content : undefined;
+  const block = Array.isArray(content) && at ? content[Number(at[2])] : undefined;
+  return block?.type === 'thinking' ? block.signature : block?.type === 'redacted_thinking' ? block.data : '';
+}
+
+export function lostThoughts(body: MessageCreateParamsNonStreaming, message: unknown): LostThought[] {
+  const read = Transformations.safeParse(message);
+  const found = read.success ? read.data.input_transformations ?? [] : [];
+  return found.map((t) => ({ type: t.type, reason: t.reason ?? '', key: thoughtKey(signatureAt(body, t.path) || (t.path ?? '')) }));
+}
+
 export interface AnthropicStreams {
-  messages: { stream(body: MessageCreateParamsNonStreaming, options: { signal: AbortSignal }): AsyncIterable<MessageStreamEvent> & { finalMessage(): Promise<SdkMessage> } };
+  messages: { stream(body: MessageCreateParamsNonStreaming, options: { signal: AbortSignal; headers?: Record<string, string> }): AsyncIterable<MessageStreamEvent> & { finalMessage(): Promise<SdkMessage> } };
 }
 
 export async function* anthropicTurn(client: AnthropicStreams, request: TurnRequest, output: number, quiet: Quiet = unguarded, shape: ModelShape = UNKNOWN_SHAPE): AsyncGenerator<TurnEvent> {
-  const stream = client.messages.stream(anthropicRequest(request, output, shape), { signal: request.signal });
+  const body = anthropicRequest(request, output, shape);
+  const headers = bindsThinking(request.model, shape) ? { headers: { 'anthropic-beta': THINKING_BINDING_BETA } } : {};
+  const stream = client.messages.stream(body, { signal: request.signal, ...headers });
+  let lost: LostThought[] = [];
   for await (const ev of quiet(stream)) {
-    if (ev.type === 'message_delta') yield { kind: 'output', tokens: ev.usage.output_tokens };
+    if (ev.type === 'message_start') lost = lostThoughts(body, ev.message);
+    else if (ev.type === 'message_delta') yield { kind: 'output', tokens: ev.usage.output_tokens };
     else if (ev.type === 'content_block_start' && ev.content_block.type === 'thinking') yield { kind: 'thinking', on: true };
     else if (ev.type === 'content_block_stop') yield { kind: 'thinking', on: false };
   }
   const final = await stream.finalMessage();
   const parts = final.content.flatMap(partOf);
-  const answer: Answer = { message: { role: 'assistant', parts }, stop: stopOf(final.stop_reason, parts), refusal: final.stop_details?.explanation ?? '', usage: anthropicUsage(final.usage) };
+  const answer: Answer = { message: { role: 'assistant', parts }, stop: stopOf(final.stop_reason, parts), refusal: final.stop_details?.explanation ?? '', usage: anthropicUsage(final.usage), ...(lost.length ? { lost } : {}) };
   yield { kind: 'answer', answer };
 }

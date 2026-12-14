@@ -127,6 +127,7 @@ const handlers: AgentEventHandlers<Watch> = {
     showLive(w.turn.session.id, last > 0 && w.window ? { pulse: ev.pulse, context: Math.min(PERCENT, Math.round((last / w.window) * PERCENT)) } : { pulse: ev.pulse });
   },
   subagent: (ev, w) => { w.spend.subagent(ev.spend); },
+  thinking_lost: () => {},
   compacted: (ev, w) => { sayLine(w.turn.session.id, 'system', m().compacted(ev.before, ev.after)); },
   context: () => {},
   finished: (ev, w) => { w.ok = ev.ok; w.error = ev.outOfTurns ? m().here.outOfTurns : ev.error ?? ''; },

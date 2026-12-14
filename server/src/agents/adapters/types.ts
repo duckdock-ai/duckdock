@@ -68,13 +68,14 @@ export type AgentEvent =
   | { type: 'limited'; until: number | null }
   | { type: 'pulse'; pulse: Pulse }
   | { type: 'compacted'; before: number; after: number }
+  | { type: 'thinking_lost'; blocks: number; reason: string; fallback: boolean }
   | { type: 'context'; measured: Measured }
   | { type: 'finished'; ok: boolean; error?: string; kind?: ModelErrorKind; outOfTurns?: boolean };
 
 export type AgentEventOf<K extends AgentEvent['type']> = Extract<AgentEvent, { type: K }>;
 export type AgentEventHandlers<C> = { [K in AgentEvent['type']]: (ev: AgentEventOf<K>, ctx: C) => void };
 const unhandled = (ev: never): never => { throw new Error(`Unknown agent event: ${JSON.stringify(ev)}`); };
-export const noAgentEvents: AgentEventHandlers<unknown> = { started: () => {}, message: () => {}, tool_call: () => {}, tool_result: () => {}, usage: () => {}, limited: () => {}, pulse: () => {}, subagent: () => {}, compacted: () => {}, context: () => {}, finished: () => {} };
+export const noAgentEvents: AgentEventHandlers<unknown> = { started: () => {}, message: () => {}, tool_call: () => {}, tool_result: () => {}, usage: () => {}, limited: () => {}, pulse: () => {}, subagent: () => {}, compacted: () => {}, thinking_lost: () => {}, context: () => {}, finished: () => {} };
 
 export function handleAgentEvent<C>(handlers: AgentEventHandlers<C>, ev: AgentEvent, ctx: C): void {
   switch (ev.type) {
@@ -88,6 +89,7 @@ export function handleAgentEvent<C>(handlers: AgentEventHandlers<C>, ev: AgentEv
     case 'pulse': return handlers.pulse(ev, ctx);
     case 'subagent': return handlers.subagent(ev, ctx);
     case 'compacted': return handlers.compacted(ev, ctx);
+    case 'thinking_lost': return handlers.thinking_lost(ev, ctx);
     case 'finished': return handlers.finished(ev, ctx);
     default: return unhandled(ev);
   }

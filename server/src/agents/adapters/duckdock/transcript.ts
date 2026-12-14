@@ -22,7 +22,8 @@ export interface ToolDecl { name: string; description: string; inputSchema: Json
 export const STOPS = ['done', 'tools', 'length', 'refusal'] as const;
 export type Stop = (typeof STOPS)[number];
 
-export interface Answer { message: Message; stop: Stop; refusal: string; usage: Usage }
+export interface LostThought { type: string; reason: string; key: string }
+export interface Answer { message: Message; stop: Stop; refusal: string; usage: Usage; lost?: LostThought[] }
 
 export type TurnEvent =
   | { kind: 'output'; tokens: number }
@@ -42,6 +43,7 @@ export interface TurnRequest {
   signal: AbortSignal;
   sessionId?: string | null | undefined;
   cacheTtl?: CacheTtl | undefined;
+  dropMismatchedThinking?: boolean | undefined;
 }
 
 export interface ModelLimits { window: number | null; output: number }
@@ -54,7 +56,7 @@ export interface ModelPort {
 export const textOf = (message: Message): string => message.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n').trim();
 export const callsOf = (message: Message) => message.parts.flatMap((p) => (p.type === 'tool_call' ? [p] : []));
 
-export const MODEL_ERRORS = ['auth', 'billing', 'rate_limit', 'overloaded', 'server', 'context_overflow', 'too_large', 'model_not_found', 'network', 'timeout', 'invalid', 'unknown'] as const;
+export const MODEL_ERRORS = ['auth', 'billing', 'rate_limit', 'overloaded', 'server', 'context_overflow', 'too_large', 'model_not_found', 'network', 'timeout', 'thinking_binding', 'invalid', 'unknown'] as const;
 export type ModelErrorKind = (typeof MODEL_ERRORS)[number];
 
 export class ModelError extends Error {
