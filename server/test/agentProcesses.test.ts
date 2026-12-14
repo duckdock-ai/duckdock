@@ -13,8 +13,9 @@ import { CommandError, run } from '../src/platform/command.js';
 import { createProject, createTask, setTask } from '../src/db.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 
-const SANDBOX_TEST_MS = 60_000;
+const SANDBOX_TEST_MS = 90_000;
 const WAIT_MS = 5000;
+const MAX_POLLS = 12;
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-processes-')));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const repo = join(base, 'repo');
@@ -40,8 +41,13 @@ async function started(ctx: ToolContext, command: string): Promise<{ id?: string
   return { text, ...(shown && typeof shown === 'object' && 'id' in shown && typeof shown.id === 'string' ? { id: shown.id } : {}) };
 }
 async function printed(ctx: ToolContext, id: string): Promise<string> {
-  const answer = JSON.parse(await tool('process_poll').run({ id, wait_ms: WAIT_MS }, ctx));
-  return String(answer.output ?? '');
+  let output = '';
+  for (let polls = 0; polls < MAX_POLLS; polls += 1) {
+    const answer = JSON.parse(await tool('process_poll').run({ id, wait_ms: WAIT_MS }, ctx));
+    output += String(answer.output ?? '');
+    if (answer.state === 'ended') break;
+  }
+  return output;
 }
 
 test('a task agent cannot start a process through the command, only through the tool of its own run', async () => {
@@ -75,7 +81,7 @@ test('a process gets the environment of an agent, and what it prints comes back 
   expect(output).toContain('env=\n');
   expect(output).toContain('said=');
   expect(output).not.toContain(key);
-});
+}, SANDBOX_TEST_MS);
 
 describe.skipIf(!sandboxReady())('in an isolated project', () => {
   test('a process runs in the same sandbox as the shell', async () => {
