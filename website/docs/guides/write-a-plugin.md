@@ -404,6 +404,27 @@ A field takes the types of task properties: `select` (with `options`), `text`, `
 `date`, `checkbox`. A badge tone is `gray`, `blue`, `green`, `yellow`, `red` or `purple`.
 Everything goes away when the plugin is turned off.
 
+## A document format
+
+Agents search the documents of a project's repository in every format DuckDock can read: Markdown and text, PDF
+and Word come with it. `api.documentParser` adds a format: the file extensions and MIME types it takes, and a
+`parse` that turns the bytes into Markdown (headings become the sections of the search) or into numbered pages
+(a finding then cites the page).
+
+```js
+api.documentParser({
+  id: 'csv',
+  name: 'CSV tables',
+  extensions: ['.csv'],
+  mimeTypes: ['text/csv'],
+  parse: async (bytes) => ({ kind: 'markdown', text: new TextDecoder().decode(bytes).replaceAll(',', ' | ') }),
+});
+```
+
+When a file cannot be read, return `{ kind: 'unreadable', reason, detail }` with the reason `no_text`,
+`encrypted`, `failed`, `empty` or `too_large`: the file is listed as left out with it. One extension belongs to
+one format. The format goes away when the plugin is turned off.
+
 ## Hearing what happens and deciding before it happens
 
 `api.on(event, listener)` calls the listener after something happened. It cannot stop anything, and when it throws

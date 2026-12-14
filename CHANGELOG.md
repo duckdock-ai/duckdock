@@ -5,6 +5,19 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **Agents search the whole project, not only its pages.** Knowledge search now also covers the
+  documents of the repository (README and `docs/`, in place, from the main branch), past tasks and
+  earlier conversations with the lead agent. PDF and Word specifications are read, a finding in a PDF
+  cites its page, and a scanned PDF without text is listed as left out with the reason; plugins add
+  other formats. Every finding says whether it is a confirmed rule, a note to check or history.
+- **Knowledge comes when it is needed.** A task starts with pointers to the sections related to it, an
+  agent that opens a file gets the gotchas and decisions that name it, and a new conversation with the
+  lead agent points to earlier ones on the same subject.
+- **Search by meaning through a connection.** Vectors come from any connection with the OpenAI API
+  (Ollama, LM Studio, vLLM or a cloud service) in batches, with a cache; a cloud connection is marked
+  because the text of the knowledge goes there. The separate address setting is gone.
+- **A Knowledge step in the first run** shows what agents could search and turns it on in one screen.
+- **Text that gives orders to agents is marked** in findings and listed for a person.
 - **The lead agent knows DuckDock itself.** It reads the built-in skill `duckdock`, references made from
   this documentation and the step types, before it proposes a pipeline, a rule, a permission or a kind of
   evidence, and `list_workflow` says what every step type and setting means. An agent on a pipeline step
