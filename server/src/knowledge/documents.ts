@@ -61,6 +61,7 @@ function draftsOf(path: string, parsed: ParsedDocument): ChunkDraft[] {
   if (parsed.kind === 'markdown') return chunkBody(path, parsed.text);
   return parsed.pages.flatMap((page) => chunkText(page.text).map((piece, part) => ({ section: pageSection(page.page), part, heading: '', text: piece, pages: String(page.page), hash: hashOf(path, String(page.page), piece) })));
 }
+const formatOf = (path: string) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
 const versionOf = (listed: Listed) => `${CHUNKER}:${listed.version}`;
 
 async function indexOne(project: Project, listed: Listed): Promise<void> {
@@ -70,8 +71,23 @@ async function indexOne(project: Project, listed: Listed): Promise<void> {
   const parsed: ParsedDocument = bytes.length > MAX_DOCUMENT_BYTES ? { kind: 'unreadable', reason: 'too_large', detail: String(bytes.length) } : await parseDocument(bytes, listed.path);
   const drafts = draftsOf(listed.path, parsed);
   replaceChunks({ project_id: project.id, source: DOCUMENTS, ref: listed.path, title: listed.path, changed: listed.changed }, drafts);
-  const base = { project_id: project.id, source: DOCUMENTS, ref: listed.path, version, format: listed.path.slice(listed.path.lastIndexOf('.') + 1).toLowerCase(), detail: listed.commit, chars: drafts.reduce((sum, d) => sum + d.text.length, 0), pages: parsed.kind === 'pages' ? parsed.pages.length : 0 } as const;
+  const base = { project_id: project.id, source: DOCUMENTS, ref: listed.path, version, format: formatOf(listed.path), detail: listed.commit, chars: drafts.reduce((sum, d) => sum + d.text.length, 0), pages: parsed.kind === 'pages' ? parsed.pages.length : 0 } as const;
   keepKnowledgeItem(parsed.kind === 'unreadable' ? { ...base, state: 'skipped', reason: parsed.reason, detail: parsed.detail } : { ...base, state: 'indexed', reason: '' });
+}
+
+export interface DocumentPreview { path: string; format: string; chunks: number; reason: string }
+export async function previewDocuments(project: Project, globs: string[]): Promise<{ documents: DocumentPreview[]; rules: string[] }> {
+  if (!project.repo_path || !existsSync(project.repo_path)) return { documents: [], rules: [] };
+  const keep = wanted(globs);
+  const listed = (await fromGit(project, keep)) ?? fromFolder(project, globs, keep);
+  const documents: DocumentPreview[] = [];
+  for (const one of listed) {
+    const bytes = await one.read();
+    const parsed: ParsedDocument = bytes.length > MAX_DOCUMENT_BYTES ? { kind: 'unreadable', reason: 'too_large', detail: '' } : await parseDocument(bytes, one.path);
+    documents.push({ path: one.path, format: formatOf(one.path), chunks: draftsOf(one.path, parsed).length, reason: parsed.kind === 'unreadable' ? parsed.reason : '' });
+  }
+  const rules = ((await fromGit(project, (path) => RULE_FILES.includes(basename(path)))) ?? fromFolder(project, RULE_FILES.map((name) => `**/${name}`), () => true)).map((one) => one.path);
+  return { documents, rules };
 }
 
 const syncing = new Map<string, Promise<void>>();

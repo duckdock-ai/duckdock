@@ -1,9 +1,12 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { z } from 'zod';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createConnection, createProject, saveMemory, setSetting } from '../src/db.js';
 import '../src/knowledge/chunks.js';
 import { fillEmbeddings, indexStatus } from '../src/knowledge/embeddings.js';
-import { knowledgeVectors } from '../src/knowledge/indexCommands.js';
+import { knowledgeDocuments, knowledgeVectors } from '../src/knowledge/indexCommands.js';
 import { searchKnowledge } from '../src/knowledge/search.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { embedderSettings } from '../src/settings/config.js';
@@ -90,4 +93,19 @@ test('a text whose vector was computed before is not sent again', async () => {
   saveMemory({ id: first.id, project_id: project.id, kind: 'note', title: 'Backup policy', body: 'Backups are kept for thirty days.', author: 'operator', origin: 'person' });
   await fillEmbeddings();
   expect(asked).toEqual([]);
+});
+
+const WAIT_FOR_VECTORS_MS = 5000;
+const POLL_MS = 20;
+test('documents turned on after search by meaning get their vectors without anything else happening', async () => {
+  await run(knowledgeVectors, { connection_id: local.id, model: MODEL }, operator);
+  const repo = mkdtempSync(join(tmpdir(), 'duckdock-vector-docs-'));
+  writeFileSync(join(repo, 'README.md'), '# Tea shop\nGreen tea ships within two days.');
+  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@localhost', 'commit', '-q', '-m', 'start']]) Bun.spawnSync(['git', ...args], { cwd: repo });
+  const project = createProject({ name: 'Documents with vectors', repo_path: repo, base_branch: 'main', slots: 1 });
+  await run(knowledgeDocuments, { project_id: project.id, globs: ['README*'] }, operator);
+  const until = Date.now() + WAIT_FOR_VECTORS_MS;
+  while (Date.now() < until && indexStatus(project.id).embedded < indexStatus(project.id).chunks) await Bun.sleep(POLL_MS);
+  expect(indexStatus(project.id).chunks).toBeGreaterThan(0);
+  expect(indexStatus(project.id).embedded).toBe(indexStatus(project.id).chunks);
 });

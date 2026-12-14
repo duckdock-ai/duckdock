@@ -1,14 +1,16 @@
 import { z } from 'zod';
 import { checkConnection } from '../agents/connections.js';
-import { listConnections, listProjects } from '../db.js';
+import { getProject, listConnections, listProjects } from '../db.js';
 import { checkEmbedder, embedConnections, embedderNow, findEmbedders, ollamaHere, ollamaModels, suggestedEmbedder } from '../knowledge/embeddings.js';
 import { knowledgeVectors } from '../knowledge/indexCommands.js';
+import { DEFAULT_DOCUMENT_GLOBS, documentGlobs, previewDocuments } from '../knowledge/documents.js';
+import { placeService } from '../agents/ask.js';
 import { connectionCreate } from '../agents/connectionCommands.js';
 import { DUCKDOCK_RUNTIME, providerSpec } from '../agents/providers.shared.js';
 import { accounts } from '../people/auth.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { embedderSettings, MODEL_ROLES, setupLater, termsModel } from '../settings/config.js';
+import { embedderSettings, MODEL_ROLES, roleRun, setupLater, termsModel } from '../settings/config.js';
 import { installCommand, machineSteps } from './programs.js';
 import { SETUP_STATE, SETUP_STEPS, type SetupChecked, type SetupFix, type SetupStatus, type SetupStep } from './setup.shared.js';
 
@@ -32,10 +34,11 @@ function projectStep(): SetupStep {
 }
 
 const TERMS_DEFAULT = 'haiku';
-function termsStep(): SetupStep {
+async function termsStep(): Promise<SetupStep> {
   const words = m().setup;
   const model = termsModel();
-  const fix = model ? null : { kind: 'setting' as const, key: MODEL_ROLES.terms.model, value: TERMS_DEFAULT, label: words.termsOn(TERMS_DEFAULT) };
+  const place = model ? null : await placeService({ connectionId: roleRun('terms').connectionId, model: TERMS_DEFAULT }).catch(() => null);
+  const fix = model ? null : { kind: 'setting' as const, key: MODEL_ROLES.terms.model, value: TERMS_DEFAULT, label: words.termsOn(place?.model || TERMS_DEFAULT) };
   return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(model) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
 }
 
@@ -65,7 +68,7 @@ async function vectorsStep(): Promise<SetupStep> {
 
 export async function setupStatus(): Promise<SetupStatus> {
   const [git, ...programs] = await machineSteps();
-  const steps = [...(git ? [git] : []), await agentStep(), projectStep(), termsStep(), await vectorsStep(), ...programs];
+  const steps = [...(git ? [git] : []), await agentStep(), projectStep(), await termsStep(), await vectorsStep(), ...programs];
   return { ready: steps.every((s) => s.state !== SETUP_STATE.todo), later: setupLater(), steps };
 }
 
@@ -101,5 +104,26 @@ export const setupCheck = define({
     const check = CHECKS[step];
     if (!check) throw new CommandError('invalid', m().setup.notCheckable(step));
     return check();
+  },
+});
+
+export const setupKnowledge = define({
+  name: 'setup.knowledge',
+  effect: 'read',
+  description: 'What the knowledge step of the first run offers for a project, without changing anything: the documents of its repository DuckDock would search (README and docs/ in every format it reads, PDF and Word included) with how many chunks each gives and which are left out and why, the rule files agents already get, the model that would write the search terms and how many requests that takes once, and whether search by meaning can be turned on with a model on this machine.',
+  input: z.object({ project_id: z.string() }),
+  run: async ({ project_id }) => {
+    const project = getProject(project_id);
+    if (!project) throw new CommandError('not_found', m().projectMissing);
+    const globs = documentGlobs(project);
+    const preview = await previewDocuments(project, globs.length ? globs : DEFAULT_DOCUMENT_GLOBS);
+    const terms = roleRun('terms');
+    const place = terms.model ? await placeService(terms).catch(() => null) : null;
+    const embedder = embedderNow();
+    return {
+      documents: { on: globs.length > 0, globs: globs.length ? globs : DEFAULT_DOCUMENT_GLOBS, files: preview.documents, rules: preview.rules },
+      terms: { on: !!terms.model, model: place?.model || terms.model, connection: place?.connection.name ?? '', requests: preview.documents.reduce((sum, d) => sum + d.chunks, 0) },
+      vectors: { on: !!embedder, model: embedder?.model ?? '', fix: embedder ? null : await vectorsFix() },
+    };
   },
 });

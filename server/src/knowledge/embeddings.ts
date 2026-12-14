@@ -160,7 +160,7 @@ export function indexStatus(projectId: string): IndexStatus {
 }
 
 const refill = () => { void fillEmbeddings(); };
-onAnnounced({ memory: refill, state: refill });
+onAnnounced({ memory: refill, state: refill, knowledge_index: () => { if (!state.error) refill(); } });
 void fillEmbeddings();
 
 const LOOK_MS = 4000;

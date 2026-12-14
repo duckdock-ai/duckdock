@@ -14,7 +14,7 @@ type SkipReason = (typeof SKIP_REASONS)[number];
 interface Listed { path: string; format: string; state: 'indexed' | 'skipped'; reason: string; detail: string; pages: number; chars: number }
 export interface DocumentsListed { globs: string[]; defaults: string[]; formats: { id: string; name: string; extensions: string[] }[]; documents: Listed[] }
 const reasonOf = (reason: string): SkipReason => SKIP_REASONS.find((r) => r === reason) ?? 'failed';
-const sizeText = (chars: number) => (chars >= MIB ? `${(chars / MIB).toFixed(1)} M` : `${Math.max(1, Math.round(chars / KIB))} K`);
+const sizeText = (chars: number) => (chars >= MIB ? `${(chars / MIB).toFixed(1)} M` : chars >= KIB ? `${Math.round(chars / KIB)} K` : String(chars));
 const globsOf = (text: string) => text.split(/[\n,]+/).map((g) => g.trim()).filter(Boolean);
 
 function DocumentRow({ doc }: { doc: Listed }) {

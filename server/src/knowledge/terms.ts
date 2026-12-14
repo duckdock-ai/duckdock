@@ -28,19 +28,22 @@ export async function fillTerms(): Promise<void> {
   const model = termsModel();
   if (state.filling || !model) return;
   state.filling = true;
+  let worked = false;
   try {
     for (let batch = chunksWithoutTerms(AT_ONCE); batch.length && termsModel() === model; batch = chunksWithoutTerms(AT_ONCE)) {
+      worked = true;
       await Promise.all(batch.map((chunk) => write(chunk, model)));
       announce({ type: 'knowledge_index' });
     }
     state.error = '';
     state.failedWith = null;
   } catch (e) {
+    worked = true;
     state.error = e instanceof Error ? e.message : String(e);
     state.failedWith = model;
   } finally {
     state.filling = false;
-    announce({ type: 'knowledge_index' });
+    if (worked) announce({ type: 'knowledge_index' });
   }
 }
 
@@ -49,6 +52,7 @@ export const termsStatus = (): TermsStatus => ({ termsModel: termsModel(), terms
 
 onAnnounced({
   memory: () => { void fillTerms(); },
+  knowledge_index: () => { if (state.failedWith !== termsModel()) void fillTerms(); },
   state: () => { if (state.failedWith !== termsModel()) void fillTerms(); },
 });
 void fillTerms();
