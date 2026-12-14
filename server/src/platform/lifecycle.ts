@@ -19,14 +19,15 @@ export interface Lifecycle {
   decisionMade: { taskId: string; kind: string; decider: string; by: string };
   scheduleFired: { taskId: string; trigger: string };
   serviceEvent: { taskId: string; trigger: string; key: string };
-  pullChanged: { taskId: string; number: number; state: string; review: string; checks: string };
+  pullChanged: { taskId: string; number: number; state: string; review: string; checks: string; comments: number; threads: number; mergeable: string; head: string };
+  reviewRepeated: { taskId: string; kind: string; pulls: number; samples: string };
   askAnswered: { askId: string };
   lessonKept: { taskId: string; source: 'finding' | 'lesson'; place: string; title: string; text: string; seen: number };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
 const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = {
   runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [],
-  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], scheduleFired: [], serviceEvent: [], pullChanged: [], askAnswered: [], lessonKept: [],
+  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [],
 };
 export const queueChanged = () => announce('queueChanged', {});
 
@@ -44,7 +45,7 @@ type TaskKey = { [K in keyof Lifecycle]: Lifecycle[K] extends { taskId: string }
 const PUBLIC: Record<TaskEventName, TaskKey> = {
   'task.created': 'taskCreated', 'task.moved': 'taskMoved', 'task.waits': 'waitsForPerson', 'step.finished': 'stepFinished', 'fork.started': 'forkStarted', 'branch.arrived': 'branchArrived',
   'evidence.recorded': 'evidenceRecorded', 'evidence.outdated': 'evidenceOutdated', 'decision.made': 'decisionMade',
-  'run.over': 'runOver', 'task.failed': 'taskFailed', 'schedule.fired': 'scheduleFired', 'service.event': 'serviceEvent', 'pull_request.changed': 'pullChanged', 'lesson.kept': 'lessonKept',
+  'run.over': 'runOver', 'task.failed': 'taskFailed', 'schedule.fired': 'scheduleFired', 'service.event': 'serviceEvent', 'pull_request.changed': 'pullChanged', 'lesson.kept': 'lessonKept', 'review.repeated': 'reviewRepeated',
 };
 
 export type TaskEventFields = Record<string, string | number>;

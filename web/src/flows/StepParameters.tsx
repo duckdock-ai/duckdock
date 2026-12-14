@@ -68,7 +68,7 @@ function FieldInput({ field, data, set, state, project, flowId }: FieldProps) {
   const picked = pickedInput(t, field, ctx);
   if (picked) return picked;
   if (field.pick === 'method') return <Selector {...shared} value={shared.value || undefined} placeholder={words?.example} options={METHODS.map((value) => ({ value, label: value }))} onChange={change} />;
-  const typed = field.long ? <TextArea {...shared} rows={BODY_ROWS} placeholder={words?.example} onChange={change} /> : <TextInput {...shared} placeholder={words?.example} onChange={change} />;
+  const typed = field.long ? <TextArea {...shared} rows={BODY_ROWS} placeholder={field.fallback ?? words?.example} onChange={change} /> : <TextInput {...shared} placeholder={field.fallback ?? words?.example} onChange={change} />;
   if (!field.values) return typed;
   const fixed = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (field.long
     ? <TextArea label={shared.label} isLabelHidden rows={BODY_ROWS} placeholder={words?.example} value={value} onChange={onChange} />

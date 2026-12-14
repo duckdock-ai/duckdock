@@ -20,19 +20,19 @@ export const TRUSTED_HOSTS = [
 ];
 
 const anyOf = (list: string[]) => (list.length > 1 ? `(${list.join(' | ')})` : list.join(''));
-const words = (match: CommandMatch) => [anyOf(match.programs), ...(match.words ?? []).map(anyOf), ...(match.flags?.length ? [anyOf(match.flags)] : []), ...(match.text?.length ? [anyOf(match.text.map((one) => `"${one}"`))] : [])].join(' ');
+export const matchWords = (match: CommandMatch) => [anyOf(match.programs), ...(match.words ?? []).map(anyOf), ...(match.flags?.length ? [anyOf(match.flags)] : []), ...(match.text?.length ? [anyOf(match.text.map((one) => `"${one}"`))] : [])].join(' ');
 function placesOf(inBox: RuleEffect, outside: RuleEffect): [RulePlace, RuleEffect][] {
   if (inBox === outside) return inBox === 'allow' ? [] : [['any', inBox]];
   return [['inside', inBox] as [RulePlace, RuleEffect], ['outside', outside] as [RulePlace, RuleEffect]].filter(([, effect]) => effect !== 'allow');
 }
 const catalogueRules = (entries: CatalogueEntry[]): TemplateRule[] => entries.flatMap((entry) =>
-  placesOf(entry.inBox, entry.outside).map(([place, effect]) => ({ kind: 'command', pattern: words(entry.match), match: entry.match, effect, place, category: entry.category, risk: entry.risk, remember: entry.remember })));
+  placesOf(entry.inBox, entry.outside).map(([place, effect]) => ({ kind: 'command', pattern: matchWords(entry.match), match: entry.match, effect, place, category: entry.category, risk: entry.risk, remember: entry.remember })));
 const editRules = (entries: EditEntry[]): TemplateRule[] => entries.flatMap((entry) =>
   entry.globs.flatMap((glob) => placesOf(entry.inBox, entry.outside).map(([place, effect]) => ({ kind: 'edit', pattern: glob, effect, place, category: entry.category, risk: entry.risk, remember: entry.remember }))));
 
 const OPAQUE_RULE: TemplateRule = { kind: 'command', pattern: '(opaque)', match: { opaque: true }, effect: 'ask', place: 'outside', category: 'opaque', risk: 'riskOpaque', remember: false };
 export const anyRule = (kind: string, effect: RuleEffect, risk: TextKey): TemplateRule => ({ kind, pattern: ANY, effect, place: 'any', category: 'default', risk, remember: true });
-export const allowCommand = (match: CommandMatch): TemplateRule => ({ kind: 'command', pattern: words(match), match, effect: 'allow', place: 'any', category: 'read-only', risk: '', remember: true });
+export const allowCommand = (match: CommandMatch): TemplateRule => ({ kind: 'command', pattern: matchWords(match), match, effect: 'allow', place: 'any', category: 'read-only', risk: '', remember: true });
 const allowHost = (host: string): TemplateRule => ({ kind: 'host', pattern: host, effect: 'allow', place: 'any', category: 'registry', risk: '', remember: true });
 
 export function templateRules(template: PermissionTemplate): TemplateRule[] {

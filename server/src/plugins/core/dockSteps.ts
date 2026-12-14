@@ -26,6 +26,7 @@ import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
 import { checkFailedInput, policyOf, runCheck } from '../../flows/stepPolicy.js';
 import { folderConfinement } from '../../flows/confinement.js';
+import { watchStep } from '../../hosting/watch.js';
 import { EVIDENCE_KIND, EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
 
 export const mergeConflictInput = (base: string) => `While you worked, branch ${base} moved ahead and your changes conflict with it. Run \`git merge ${base}\` in the worktree, resolve the conflicts so that both the changes from ${base} and your task survive, finish the merge with a commit and check that the project builds.`;
@@ -103,6 +104,10 @@ function waitUntil(task: Task, stage: Stage): StepResult {
   return waits(at);
 }
 const MINUTES_IN_DAY = 1440;
+function awake(task: Task, activity: string): void {
+  if (task.wake) setTask(task.id, { wake: null }, false);
+  setTask(task.id, { activity, heartbeat: Date.now() }, false);
+}
 
 const DUCKDOCK_STEPS: Record<string, StepRun> = {
   [STEP.check]: {
@@ -188,9 +193,15 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
   [STEP.checks]: {
     inWorktree: true,
     run: ({ task, stage }) => {
-      if (task.wake) setTask(task.id, { wake: null }, false);
-      setTask(task.id, { activity: m().checksReading(stage.name), heartbeat: Date.now() }, false);
+      awake(task, m().checksReading(stage.name));
       return checksStep(task, stage, stepStarted(task.id), policyOf(stage).timeoutMs || CHECKS_WITHIN_MS);
+    },
+  },
+  [STEP.watch]: {
+    inWorktree: true,
+    run: ({ task, stage }) => {
+      awake(task, m().watchReading(stage.name));
+      return watchStep(getTask(task.id) ?? task, stage);
     },
   },
   [STEP.push]: {

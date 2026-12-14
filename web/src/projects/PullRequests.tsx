@@ -1,5 +1,6 @@
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
@@ -41,7 +42,9 @@ function SyncLine({ syncs, busy, onRefresh }: { syncs: PullSyncShown[]; busy: bo
   );
 }
 
-interface ItemProps { pull: PullShown; tasks: Task[]; busy: boolean; onTake: (pull: PullShown, how: 'pull.review_with_agent' | 'pull.finish') => void; onOpenTask: (id: string) => void }
+type Take = { how: 'pull.review_with_agent' | 'pull.finish' | 'pull.watch'; watch?: boolean };
+interface ItemProps { pull: PullShown; tasks: Task[]; busy: boolean; onTake: (pull: PullShown, take: Take) => void; onOpenTask: (id: string) => void }
+const FINISH_MENU_WIDTH = 320;
 function PullItem({ pull, tasks, busy, onTake, onOpenTask }: ItemProps) {
   const t = useT();
   const now = useAgo();
@@ -65,8 +68,15 @@ function PullItem({ pull, tasks, busy, onTake, onOpenTask }: ItemProps) {
         {task && <button type="button" className="link pull-task" onClick={() => onOpenTask(task.id)}><Text type="supporting" maxLines={1}>{t.pulls.task}: {task.title}</Text></button>}
         {!pull.task_id && live && (
           <>
-            <Button size="sm" variant="secondary" label={t.pulls.reviewWithAgent} tooltip={t.pulls.reviewWithAgentHint} isDisabled={busy} onClick={() => onTake(pull, 'pull.review_with_agent')} />
-            <Button size="sm" variant="secondary" label={t.pulls.finish} tooltip={locked ? t.pulls.forkLocked : t.pulls.finishHint} isDisabled={busy || locked} onClick={() => onTake(pull, 'pull.finish')} />
+            <Button size="sm" variant="secondary" label={t.pulls.reviewWithAgent} tooltip={t.pulls.reviewWithAgentHint} isDisabled={busy} onClick={() => onTake(pull, { how: 'pull.review_with_agent' })} />
+            <DropdownMenu
+              button={{ label: t.pulls.finishHow, variant: 'secondary', size: 'sm', isDisabled: busy || locked, tooltip: locked ? t.pulls.forkLocked : undefined }} alignment="end" menuWidth={FINISH_MENU_WIDTH}
+              items={[
+                { label: t.pulls.finish, description: t.pulls.finishHint, onClick: () => onTake(pull, { how: 'pull.finish' }) },
+                { label: t.pulls.finishAndWatch, description: t.pulls.finishAndWatchHint, onClick: () => onTake(pull, { how: 'pull.finish', watch: true }) },
+                { label: t.pulls.watch, description: t.pulls.watchHint, onClick: () => onTake(pull, { how: 'pull.watch' }) },
+              ]}
+            />
           </>
         )}
         <a className="icon-btn" href={pull.url} target="_blank" rel="noreferrer" aria-label={t.pulls.openOnHost} title={t.pulls.openOnHost}><NavIcon name="link" /></a>
@@ -83,9 +93,9 @@ export function PullRequests({ project, tasks, onOpenTask, notify }: Props) {
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(() => { setBusy(true); command('pull.sync', { project_id: project.id }).then(reload).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); }, [project.id, reload, notify]);
   useEffect(() => { command('pull.sync', { project_id: project.id }).then(reload, reload); }, [project.id, reload]);
-  const take = (pull: PullShown, how: 'pull.review_with_agent' | 'pull.finish') => {
+  const take = (pull: PullShown, { how, watch }: Take) => {
     setBusy(true);
-    command<Task>(how, { project_id: project.id, id: pull.id })
+    command<Task>(how, { project_id: project.id, id: pull.id, ...(watch ? { watch } : {}) })
       .then((task) => { notify(t.pulls.started(task.title), () => onOpenTask(task.id)); reload(); })
       .catch((e: Error) => notify(e.message))
       .finally(() => setBusy(false));
@@ -121,7 +131,7 @@ export function usePullWaits(projectId: string): PullWaiting[] {
   return waits;
 }
 
-const WAIT_TONES = { review_requested: 'blue', checks_failed: 'red' } as const;
+const WAIT_TONES = { review_requested: 'blue', checks_failed: 'red', watch_handed: 'orange', ready_to_merge: 'green' } as const;
 export function PullsWaiting({ projectId, waits, onOpenTask, notify }: { projectId: string; waits: PullWaiting[]; onOpenTask: (id: string) => void; notify: (text: string, act?: () => void) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -132,7 +142,7 @@ export function PullsWaiting({ projectId, waits, onOpenTask, notify }: { project
     <section className="mine-part" aria-label={t.pulls.forMe}>
       <header><Text weight="semibold">{t.pulls.forMe}</Text><Text color="secondary" hasTabularNumbers>{waits.length}</Text></header>
       <ul className="pull-list in-mine">
-        {waits.map(({ kind, pull }) => (
+        {waits.map(({ kind, pull, text }) => (
           <li key={`${kind}${pull.id}`} className="pull-item" aria-label={t.pulls.rowAria(pull.repo, pull.number, pull.title)}>
             <PullStateIcon pull={pull} />
             <span className="pull-main">
@@ -142,11 +152,13 @@ export function PullsWaiting({ projectId, waits, onOpenTask, notify }: { project
               </span>
               <span className="pull-line"><Text type="supporting" color="secondary" hasTabularNumbers>{pull.repo}#{pull.number} · {pull.author}</Text></span>
               <PullFacts pull={pull} />
+              {text && <Text type="supporting" className="pull-handed" wordBreak="break-word">{text}</Text>}
             </span>
             <span className="pull-acts">
               {pull.task_id && <Button size="sm" variant="secondary" label={t.pulls.openTask} onClick={() => onOpenTask(pull.task_id ?? '')} />}
               {!pull.task_id && kind === 'review_requested' && <Button size="sm" variant="secondary" label={t.pulls.reviewWithAgent} tooltip={t.pulls.reviewWithAgentHint} isDisabled={busy} onClick={() => review(pull)} />}
-              {kind === 'checks_failed' && <Button size="sm" variant="ghost" label={t.pulls.seen} isDisabled={busy} onClick={() => act(command('pull.seen', { id: pull.id }))} />}
+              {kind === 'watch_handed' && <Button size="sm" variant="ghost" label={t.pulls.watchGiveBack} tooltip={t.pulls.watchGiveBackHint} isDisabled={busy} onClick={() => act(command('pull.watch_give_back', { task_id: pull.task_id ?? '' }))} />}
+              {(kind === 'checks_failed' || kind === 'ready_to_merge') && <Button size="sm" variant="ghost" label={t.pulls.seen} isDisabled={busy} onClick={() => act(command('pull.seen', { id: pull.id }))} />}
               <a className="icon-btn" href={pull.url} target="_blank" rel="noreferrer" aria-label={t.pulls.openOnHost} title={t.pulls.openOnHost}><NavIcon name="link" /></a>
             </span>
           </li>

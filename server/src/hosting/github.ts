@@ -39,7 +39,7 @@ const stateOf = (row: RestRow): PullState => (row.merged_at ? 'merged' : row.sta
 const isBot = (user: RestRow['user']): boolean => !!user && (user.type === BOT_TYPE || user.login.endsWith(BOT_MARK));
 export const timeOf = (iso: string): number => { const at = Date.parse(iso); return Number.isFinite(at) ? at : 0; };
 
-export function factsOf(place: RepoPlace, row: RestRow): Omit<PullFacts, 'review' | 'checks' | 'checks_counts' | 'comments' | 'threads_open' | 'additions' | 'deletions' | 'files' | 'can_modify'> {
+export function factsOf(place: RepoPlace, row: RestRow): Omit<PullFacts, 'review' | 'checks' | 'checks_counts' | 'comments' | 'threads_open' | 'additions' | 'deletions' | 'files' | 'can_modify' | 'mergeable'> {
   return {
     host: GITHUB, site: place.site, repo: place.repo, number: row.number, node_id: row.node_id, title: row.title, url: row.html_url,
     author: row.user?.login ?? '', author_bot: isBot(row.user) ? 1 : 0, state: stateOf(row),
@@ -57,7 +57,7 @@ export async function listPulls(connection: HostConnection, repo: string, query:
   return { reply, rows: parsed.success ? parsed.data : null };
 }
 
-const pullOne = z.object({ body: z.string().nullable().default(null), maintainer_can_modify: z.boolean().default(false), author_association: z.string().default('NONE'), head: z.object({ repo: z.object({ clone_url: z.string() }).nullable().default(null) }) }).and(restRow);
+const pullOne = z.object({ body: z.string().nullable().default(null), mergeable: z.boolean().nullable().default(null), mergeable_state: z.string().default(''), maintainer_can_modify: z.boolean().default(false), author_association: z.string().default('NONE'), head: z.object({ repo: z.object({ clone_url: z.string() }).nullable().default(null) }) }).and(restRow);
 export type PullRead = z.infer<typeof pullOne>;
 export async function readPull(connection: HostConnection, repo: string, number: number): Promise<{ reply: SignedReply; pull: PullRead | null }> {
   const reply = await signedReply({ connection: connection.id, viewer: connection.viewer, method: 'GET', path: `/repos/${repo}/pulls/${number}` });
@@ -74,6 +74,7 @@ const detailShape = z.object({
   additions: z.number().default(0),
   deletions: z.number().default(0),
   changedFiles: z.number().default(0),
+  mergeable: z.string().default(''),
   reviewThreads: z.object({ nodes: z.array(z.object({ isResolved: z.boolean() })).default([]) }).default({ nodes: [] }),
   commits: z.object({ nodes: z.array(z.object({ commit: z.object({ oid: z.string(), statusCheckRollup: z.object({ contexts: z.object({ checkRunCountsByState: counted, statusContextCountsByState: counted }) }).nullable().default(null) }) })).default([]) }).default({ nodes: [] }),
 }).nullable();
@@ -91,8 +92,8 @@ export function checksOf(rows: { state: string; count: number }[]): { checks: Ch
 }
 const REVIEWS: Record<string, ReviewState> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes_requested', REVIEW_REQUIRED: 'review_required' };
 
-export interface Details { review: ReviewState; checks: CheckState; checks_counts: string; comments: number; threads_open: number; additions: number; deletions: number; files: number; can_modify: number; head_sha: string }
-const DETAIL_FIELDS = `number reviewDecision totalCommentsCount maintainerCanModify additions deletions changedFiles reviewThreads(first: ${THREADS_READ}) { nodes { isResolved } } commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 1) { checkRunCountsByState { state count } statusContextCountsByState { state count } } } } } }`;
+export interface Details { review: ReviewState; checks: CheckState; checks_counts: string; comments: number; threads_open: number; additions: number; deletions: number; files: number; can_modify: number; head_sha: string; mergeable: string }
+const DETAIL_FIELDS = `number mergeable reviewDecision totalCommentsCount maintainerCanModify additions deletions changedFiles reviewThreads(first: ${THREADS_READ}) { nodes { isResolved } } commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 1) { checkRunCountsByState { state count } statusContextCountsByState { state count } } } } } }`;
 const ALIAS = 'n';
 
 export interface DetailsRead { reply: SignedReply; details: Map<number, Details> | null }
@@ -113,7 +114,7 @@ export async function pullDetails(connection: HostConnection, repo: string, numb
     details.set(one.number, {
       review: REVIEWS[one.reviewDecision ?? ''] ?? '', checks, checks_counts: JSON.stringify(counts), comments: one.totalCommentsCount ?? 0,
       threads_open: one.reviewThreads.nodes.filter((thread) => !thread.isResolved).length, additions: one.additions, deletions: one.deletions, files: one.changedFiles,
-      can_modify: one.maintainerCanModify ? 1 : 0, head_sha: head?.oid ?? '',
+      can_modify: one.maintainerCanModify ? 1 : 0, head_sha: head?.oid ?? '', mergeable: one.mergeable.toLowerCase(),
     });
   }
   return { reply, details };

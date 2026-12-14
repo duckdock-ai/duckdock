@@ -28,6 +28,7 @@ export const pullRequests = sqliteTable('pull_requests', {
     additions: integer().notNull().default(0),
     deletions: integer().notNull().default(0),
     files: integer().notNull().default(0),
+    mergeable: text().notNull().default(''),
     task_id: text().references(() => tasks.id, { onDelete: 'set null' }),
     origin: text().notNull().default('outside'),
     host_created: integer().notNull().default(0),

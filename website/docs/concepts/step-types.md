@@ -22,6 +22,7 @@ here; a [plugin](../guides/write-a-plugin.md) can add more through the same regi
 | [`push`](#push) | DuckDock | Pushes the base branch to a remote. | `pass` |
 | [`pull`](#pull) | DuckDock | Pushes the task branch and opens a pull request. | `pass` |
 | [`checks`](#checks) | DuckDock | Waits for the checks of the pull request. | `pass`, `fail` |
+| [`watch`](#watch) | DuckDock | Keeps the pull request healthy until it is merged or closed. | `pass`, `fix` |
 | [`environment`](#environment) | DuckDock | Refreshes the project's environments. | `pass`, `fail` |
 | [`service`](#service) | DuckDock | Does a ready action in a connected service. | `pass`, `fail` |
 | [`request`](#request) | DuckDock | Sends a signed request to a connected service. | `pass` |
@@ -198,7 +199,34 @@ DuckDock reads the checks of the task's pull request.
 - While any check is running the task is parked without a slot and read again half a minute later. Past the
   step's time limit, an hour unless set, it waits for a person.
 
-Both hosting steps are shown at work in
+### `watch` {#watch}
+
+DuckDock watches the task's pull request while it is open. The task waits without a slot and spends no tokens
+until something changes on the request.
+
+| What changed | What the step does |
+|---|---|
+| A check failed | Reads the end of its log. A log that shows one of the flaky causes gets the check re-run; any other failure goes to the worker with the log (`fix`). |
+| A person who can write to the repository left a remark | The remark goes to the worker, who fixes it and answers in the thread. The answer is posted after the push, and the thread is resolved only when a fix was pushed. Remarks from others stay for you. |
+| The request conflicts with its base | DuckDock merges the base into the branch in the task's working copy. A clean merge is pushed; conflicts go to the worker; conflicts in protected files stay yours. Never a force-push. |
+| The request was merged or closed, or the time is up | The step ends (`pass`). |
+
+| Setting | Default | What it is |
+|---|---|---|
+| `watch_days` | `7` | How long to watch. |
+| `watch_pushes` | `3` | Fixes per problem; after that the problem is handed to you with what was tried. |
+| `watch_protected` | `.github/**`, `CODEOWNERS`, `AGENTS.md`, `CLAUDE.md`, `.claude/**`, hooks, secret-shaped names | Path patterns, one per line, that change only with your word. |
+| `watch_to_person` | redesign, security, design debate | Lines of `reason \| comment or check \| pattern`. A match goes to you, not to the worker. |
+| `watch_flaky` | timeouts, connection resets, runner shutdowns and the like | Patterns that make a failed check worth a re-run. |
+| `watch_never` | | Commands the worker must not run while watching, one per line: a program, its words, `-flags` and `"text"` inside an argument. They are added to the ones always refused: merge, approve, auto-merge and force-push. |
+| `watch_repeats` | `2` | In how many pull requests a remark of one kind must come before the event `review.repeated`. |
+
+- **Outcomes:** `pass` when the watch ends; `fix` returns the task to the worker with what to fix.
+- While the watch runs, the refused commands and the protected files are deny rules of the task under *Settings → Permissions*; they are revoked when the watch ends.
+- Every reaction is a line in the task history. The task card shows *Watching #N · checks · threads open*.
+- *For me* lists the request when the watch hands you a problem and when it is green and waits for your merge.
+
+Both hosting steps and the watch are shown at work in
 [A pipeline through a pull request and CI](../guides/pull-request-and-ci.md).
 
 ### `environment` {#environment}

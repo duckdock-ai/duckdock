@@ -1,5 +1,6 @@
 import { END, PASS, START, type StepLimits } from '../shapes/pipeline.shared.js';
 import { STEP } from '../shapes/steps.shared.js';
+import { WATCH_DEFAULTS, WATCH_SETTINGS } from '../shapes/pullWatch.shared.js';
 
 export interface TemplateStep { id: string; kind: string; reads?: boolean; settings?: Record<string, string>; limits?: StepLimits }
 export interface TemplateLine { from: string; to: string; on: string }
@@ -45,4 +46,19 @@ const reviewers: PipelineTemplate = {
   ],
 };
 
-export const SHIPPED_PIPELINES: PipelineTemplate[] = [council, reviewers];
+const watchSettings: Record<string, string> = {
+  [WATCH_SETTINGS.days]: WATCH_DEFAULTS.days, [WATCH_SETTINGS.pushes]: WATCH_DEFAULTS.pushes, [WATCH_SETTINGS.repeats]: WATCH_DEFAULTS.repeats,
+  [WATCH_SETTINGS.protectedFiles]: WATCH_DEFAULTS.protectedFiles, [WATCH_SETTINGS.toPerson]: WATCH_DEFAULTS.toPerson, [WATCH_SETTINGS.flaky]: WATCH_DEFAULTS.flaky,
+};
+const codePrWatch: PipelineTemplate = {
+  key: 'code_pr_watch',
+  steps: [
+    { id: 'code', kind: STEP.work },
+    { id: 'check', kind: STEP.check },
+    { id: 'pull', kind: STEP.pull },
+    { id: 'watch', kind: STEP.watch, settings: watchSettings },
+  ],
+  lines: [line(START, 'code'), line('code', 'check'), line('check', 'pull'), line('check', 'code', 'fail'), line('pull', 'watch'), line('watch', END), line('watch', 'code', 'fix')],
+};
+
+export const SHIPPED_PIPELINES: PipelineTemplate[] = [council, reviewers, codePrWatch];

@@ -53,6 +53,12 @@ export function standardRoute(stages: Stage[], id: () => string, names: StepName
   return out;
 }
 
+export const WATCHING_IDS = { check: '$check', delivery: '$delivery', watch: '$watch' } as const;
+export function watchingRoute(stages: Stage[], delivery: StepType, watch: StepType, names: StepNames): Stage[] {
+  const after = standardType('after-work');
+  return [...stages, ...(after ? [made(after, () => WATCHING_IDS.check, names)] : []), made(delivery, () => WATCHING_IDS.delivery, names), made(watch, () => WATCHING_IDS.watch, names)];
+}
+
 export function readingRoute(stages: Stage[], id: () => string, names: StepNames): Stage[] {
   const last = standardType('last');
   return last ? [...stages, made(last, id, names)] : stages;

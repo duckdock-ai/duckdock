@@ -7,11 +7,12 @@ import { readJson } from '../platform/stored.js';
 import { priorityRank, projectProperties, taskProps } from '../fields/properties.js';
 import { stepRun } from './stepRegistry.js';
 import { ends, holds, waits, RESULT, type Ended, type Held, type StepResult } from '../shapes/stepResult.shared.js';
-import { chainEdges, delivers, readingRoute, skipped, standardRoute, stepType, PASS, authorType, standardType, type Performer, type StepType } from './steps.js';
+import { chainEdges, delivers, readingRoute, skipped, standardRoute, watchingRoute, stepType, PASS, authorType, standardType, type Performer, type StepType } from './steps.js';
 import { agentMaxLoops, ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
-import { addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { watchOf, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
 import { openingLine, setTaskPulse } from '../agents/pulse.js';
@@ -123,15 +124,17 @@ function routeOf(task: Task): Pipeline {
   const agent = getAgent(task.agent_id) ?? listAgents()[0];
   if (!agent) throw new Error(m().noAgents);
   const delivery = pullsOfTask(task.id).some((pull) => pull.origin === 'taken') ? standardType('pull-delivery') : undefined;
+  const watch = delivery && watchOf(task.id) ? stepType(STEP.watch) : undefined;
   const settings = gateSettings(projectGateOf(getProject(task.project_id)?.gate ?? ''));
-  const built = agentRoute(agent, { answers: !!task.called_by, delivery });
+  const built = agentRoute(agent, { answers: !!task.called_by, delivery, watch });
   const stages = built.map((stage) => (byHuman(stepType(stage.kind)) && Object.keys(settings).length ? { ...stage, settings: { ...stage.settings, ...settings } } : stage));
   return { id: '', name: '', purpose: '', stages, edges: chainEdges(stages), max_loops: agentMaxLoops(), created: 0, layout: noLayout(), published_id: null, inputs: null };
 }
 
-export function agentRoute(agent: Pick<Agent, 'id' | 'name' | 'read_only'>, route: { answers?: boolean; delivery?: StepType | undefined } = {}): Stage[] {
+export function agentRoute(agent: Pick<Agent, 'id' | 'name' | 'read_only'>, route: { answers?: boolean; delivery?: StepType | undefined; watch?: StepType | undefined } = {}): Stage[] {
   const solo = [{ id: '$agent', name: agent.name, agent_id: agent.id, kind: authorType() }];
   const reads = agent.read_only === 1;
+  if (!reads && route.delivery && route.watch) return watchingRoute(solo, route.delivery, route.watch, m().stepNames);
   const ids = reads ? ['$human'] : ['$check', '$human', '$delivery'];
   const next = () => present(ids.shift(), 'step id');
   if (reads && route.answers) return solo;

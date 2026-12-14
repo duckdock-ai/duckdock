@@ -54,3 +54,4 @@ if (!listAgents().length) {
   createAgent({ name: 'Researcher', about: m().seedAbout.researcher, read_only: 1, role: 'researcher', look: 'researcher', runtime: 'claude-code', max_turns: READER_TURNS, prompt: m().seedResearcher, seed: 'researcher', seed_hash: promptHash(m().seedResearcher) });
 }
 export * from './db/pulls.js';
+export * from './db/pullWatches.js';

@@ -6,6 +6,7 @@ import { START, PASS, STOPPED_STATUS, taskNeeds as needsOf, waitEnds, type Pipel
 import type { StepPins } from '../../../server/src/shapes/trial.shared';
 import type { PullShown } from '../../../server/src/shapes/pulls.shared';
 import type { ProjectStatus, TaskState } from '../../../server/src/shapes/taskStates.shared';
+import type { WatchShown } from '../../../server/src/shapes/pullWatch.shared';
 export type { StepPin, StepPins, Trial, TrialStep, Outdated } from '../../../server/src/shapes/trial.shared';
 import { authorService, refOf, wordsIn, type ProductSpec, type ServiceAction, type ServiceEvent, type ServiceSpec, type Surface } from '../../../server/src/services/services.shared';
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
@@ -114,6 +115,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   release_id?: string | null;
   worktree?: string | null;
   pulls?: PullShown[];
+  watch?: WatchShown | null;
   accept_label?: string;
   return_label?: string;
   archived?: number | null;
