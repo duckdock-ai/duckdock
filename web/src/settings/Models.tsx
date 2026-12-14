@@ -103,7 +103,7 @@ export const complete = (d: Draft, offered: Offered | undefined, kept: boolean) 
 };
 export const bodyOf = (d: Draft) => ({ name: d.name.trim(), auth: d.way, own_account: d.way === 'local' && d.own_account, from_env: d.way === 'api_key' && d.from_env, secret: d.secret.trim(), base_url: d.base_url.trim(), models: d.models.trim(), daily_budget_tokens: d.daily_budget_tokens });
 
-type Outcome = { phase: 'form' } | { phase: 'testing' } | { phase: 'done'; ok: boolean; id: string; reason: string; detail: string };
+type Outcome = { phase: 'form' } | { phase: 'testing' } | { phase: 'done'; ok: boolean; id: string; reason: string; detail: string; lead: boolean };
 
 export type Done = Extract<Outcome, { phase: 'done' }>;
 
@@ -126,7 +126,7 @@ export const draftFor = (t: Dict, offered: Offered, way: Way): Draft => ({ name:
 export const createConnection = (draft: Draft, offered: Offered) => api<{ id: string }>('/connections', 'POST', { ...bodyOf(draft), runtime: offered.runtime, provider: offered.id }).then((c) => c.id);
 export function saveAndCheck(draft: Draft, offered: Offered, made: string | null, onMade: (id: string) => void): Promise<Done> {
   const saved = made ? api(`/connections/${made}`, 'PATCH', bodyOf(draft)).then(() => made) : createConnection(draft, offered).then((id) => { onMade(id); return id; });
-  return saved.then((id) => api<{ ok: boolean; detail: string; reason: string }>(`/connections/${id}/check`, 'POST').then((r): Done => ({ phase: 'done', id, ...r })));
+  return saved.then((id) => api<{ ok: boolean; detail: string; reason: string; lead: boolean }>(`/connections/${id}/check`, 'POST').then((r): Done => ({ phase: 'done', id, ...r })));
 }
 
 function ConnectResult({ outcome, runtime, agents, onClose, onFix, notify }: { outcome: Done; runtime: string; agents: Agent[]; onClose: () => void; onFix: () => void; notify: Notify }) {
@@ -137,7 +137,7 @@ function ConnectResult({ outcome, runtime, agents, onClose, onFix, notify }: { o
     <>
       {outcome.ok && (
           <>
-            <div className="model-result ok"><Text weight="semibold">{t.models.verified}</Text><Text type="supporting" color="secondary">{outcome.detail || t.models.verifiedHint}</Text></div>
+            <div className="model-result ok"><Text weight="semibold">{t.models.verified}</Text><Text type="supporting" color="secondary">{outcome.detail || t.models.verifiedHint}</Text>{!outcome.lead && <Text type="supporting" color="secondary">{t.models.leadNeedsClaude}</Text>}</div>
             <AgentsThrough id={outcome.id} runtimes={[runtime]} agents={agents} notify={notify} />
             <div className="row end"><Button variant="primary" label={t.models.done} onClick={onClose} /></div>
           </>
