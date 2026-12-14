@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { BatteryTask } from './battery/types.js';
 import { chat, command, Refused, state, type Instance, type SeenDraft, type TaskView } from './duckdock.js';
@@ -20,7 +21,7 @@ interface Progress { approvals: number; roundtrips: number; manualStarts: number
 export async function start(instance: Instance, projectId: string, task: BatteryTask): Promise<number> {
   const sentAt = Date.now();
   if (task.entry.kind === 'task') await command(instance, 'task.create', { project_id: projectId, title: task.entry.title, description: task.entry.description, start: true, ...(task.entry.pipeline ? { pipeline: task.entry.pipeline } : {}) }, z.unknown());
-  else await command(instance, 'chat.send', { project_id: projectId, text: task.entry.text }, z.unknown());
+  else await command(instance, 'chat.send', { project_id: projectId, request_id: randomUUID(), text: task.entry.text }, z.unknown());
   return sentAt;
 }
 
@@ -74,7 +75,7 @@ async function tendChat(instance: Instance, projectId: string, task: BatteryTask
   if (progress.idlePolls < IDLE_POLLS_BEFORE_NUDGE) return 'busy';
   const last = talk.messages.filter((m) => m.role === 'agent').pop()?.text ?? '';
   if (progress.roundtrips >= MAX_ROUNDTRIPS || !last.slice(-ASKS_IN_LAST_CHARS).includes('?')) return task.draftOnly ? 'no_draft' : 'no_task';
-  await command(instance, 'chat.send', { project_id: projectId, text: task.draftOnly ? NUDGE_DRAFT : NUDGE }, z.unknown());
+  await command(instance, 'chat.send', { project_id: projectId, request_id: randomUUID(), text: task.draftOnly ? NUDGE_DRAFT : NUDGE }, z.unknown());
   progress.roundtrips += 1;
   progress.idlePolls = 0;
   return 'busy';
