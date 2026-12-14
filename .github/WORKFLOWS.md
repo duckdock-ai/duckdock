@@ -31,7 +31,7 @@ from the workflow file, so renaming a job or the status renames the requirement 
 
 ## The contributor licence agreement
 
-`cla.yml` replaces a CLA app with the repository's own check, as `n8n` does.
+`cla.yml` replaces a CLA app with the repository's own check.
 
 - **Who signs.** The person who opened the pull request and the author of every commit, once each. Bots
   do not sign. Members of the `duckdock-ai` organisation and people with write access to the repository

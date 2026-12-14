@@ -1,5 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { referenceMentions, scannedFile } from './reference-names.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const STANDARD = 'docs/engineering.md';
@@ -62,7 +64,12 @@ function layerDrift(): string[] {
   });
 }
 
-const found = [...GUIDES.flatMap(missingPaths), ...areaDrift(), ...layerDrift()];
+function referenceNames(): string[] {
+  const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((path) => path && scannedFile(path) && existsSync(join(ROOT, path)));
+  return tracked.flatMap((path) => referenceMentions(readFileSync(join(ROOT, path), 'utf8')).map(({ line, name }) => `${path}:${line} names "${name}"; say what DuckDock does in its own words`));
+}
+
+const found = [...GUIDES.flatMap(missingPaths), ...areaDrift(), ...layerDrift(), ...referenceNames()];
 for (const line of found) console.error(`  ${line}`);
 if (found.length) { console.error(`\ndocs: ${found.length} findings. Change the guides or the lint layers in the same change as the code.`); process.exit(1); }
 console.log('docs: ok');
