@@ -271,32 +271,51 @@ function deniedSubcommand(subcommand: string): DenyKey | null {
   return GIT_DENY.find(([name]) => named(first, name))?.[1] ?? null;
 }
 
-function seenPieces(command: string): Seen[] | null {
+const EVAL = 'eval';
+function codeWords(argv: string[]): string[] {
+  return programsAt(argv).flatMap((at) => {
+    const word = argv[at] ?? '';
+    const rest = argv.slice(at + 1);
+    if (nameIn(word, [EVAL])) return [rest.join(' ')];
+    const flag = nameIn(word, SHELLS) ? rest.findIndex((one) => SHELL_CODE_FLAG.test(one)) : -1;
+    const code = flag < 0 ? undefined : rest[flag + 1];
+    return code === undefined ? [] : [code];
+  });
+}
+interface Nested { word: string; code: boolean }
+function nestedOf(pieces: Seen[]): Nested[] {
+  const code = new Set(pieces.flatMap((piece) => codeWords(piece.argv)));
+  const words = pieces.flatMap((piece) => piece.argv).filter((word) => nestedScript(word) && !code.has(word));
+  return [...[...code].map((word) => ({ word, code: true })), ...[...new Set(words)].map((word) => ({ word, code: false }))];
+}
+
+function seenPieces(command: string, code = true): Seen[] | null {
   const pieces = shellPieces(command);
   if (pieces.length > MAX_SIMPLE_COMMANDS) return null;
   const vars = assignmentsOf(pieces);
-  return pieces.flatMap((piece) => seenOf(piece, vars));
+  const seen = pieces.flatMap((piece) => seenOf(piece, vars));
+  return code ? seen : seen.map((piece) => ({ ...piece, lead: piece.lead.replaceAll(PROGRAM_OUTPUT, '') }));
 }
 
-function shellDenial(command: string, depth: number): DenyKey | null {
-  const pieces = seenPieces(command);
+function shellDenial(command: string, depth: number, code = true): DenyKey | null {
+  const pieces = seenPieces(command, code);
   if (!pieces) return 'denyUnchecked';
   if (pieces.some((piece) => programIn(piece.argv, PRIVILEGE) !== undefined)) return 'denySudo';
   if (pieces.some((piece) => removesSystem(piece.argv))) return 'denyRmRoot';
   if (statementsOf(pieces).some(runsFetchedCode)) return 'denyPipeToShell';
-  const nested = pieces.flatMap((piece) => piece.argv).filter(nestedScript);
+  const nested = nestedOf(pieces);
   if (depth >= MAX_SHELL_NESTING) return nested.length ? 'denyUnchecked' : null;
-  for (const word of nested) {
-    const denial = shellDenial(word, depth + 1);
+  for (const one of nested) {
+    const denial = shellDenial(one.word, depth + 1, one.code);
     if (denial) return denial;
   }
   return null;
 }
 
-function hasUnknownProgram(command: string, depth: number): boolean {
-  const pieces = seenPieces(command) ?? [];
+function hasUnknownProgram(command: string, depth: number, code = true): boolean {
+  const pieces = seenPieces(command, code) ?? [];
   if (pieces.some((piece) => piece.unknown || piece.lead.includes(PROGRAM_OUTPUT))) return true;
-  return depth < MAX_SHELL_NESTING && pieces.flatMap((piece) => piece.argv).filter(nestedScript).some((word) => hasUnknownProgram(word, depth + 1));
+  return depth < MAX_SHELL_NESTING && nestedOf(pieces).some((one) => hasUnknownProgram(one.word, depth + 1, one.code));
 }
 
 const readable = (command: string) => command.normalize('NFKC');
