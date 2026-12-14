@@ -14,3 +14,4 @@ export * from './decisions.js';
 export * from './rules.js';
 export * from './pulls.js';
 export * from './permissions.js';
+export * from './problems.js';

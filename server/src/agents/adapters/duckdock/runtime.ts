@@ -22,6 +22,7 @@ import { builtinTools } from './toolSet.js';
 import { dbSessionStore } from './dbSessionStore.js';
 import { reapShells, shellLog, type ShellLog } from './shellReaper.js';
 import { windowRefusal } from './compaction.js';
+import { elapsedNotes } from '../turnsNotice.js';
 import type { ModelPort, Part } from './transcript.js';
 
 const anyInput = z.record(z.string(), z.unknown());
@@ -118,7 +119,7 @@ export const duckdock: AgentRuntime = {
     try {
       for await (const ev of runLoop({
         port, model: spec.model, effort: spec.effort, system: systemOf(spec), tools: bench.tools, prompt: promptOf(spec, bench.notes),
-        maxTurns: spec.maxTurns, signal: spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor,
+        maxTurns: spec.maxTurns, elapsed: elapsedNotes(spec.clock), signal: spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor,
       })) {
         if (ev.type === 'started') bench.shells.bind(ev.sessionId);
         yield ev;

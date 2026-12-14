@@ -28,7 +28,7 @@ import { extensionRunParts } from './extensionPoints.js';
 import { AgentRun, Started, agentSessions } from './agentRun.js';
 import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.js';
 import { noteNeeded } from './handoff.js';
-import { runCheck } from './stepPolicy.js';
+import { policyOf, runCheck } from './stepPolicy.js';
 import { afterOf, browses, effortOfRun, guardOf, hostsFor, isolationFor, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 
@@ -113,7 +113,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const sessionKey = run.part ? stage.id : agent.id;
   const session = readJson(fresh.sessions, agentSessions, {})[sessionKey] ?? null;
   const sessionId = session?.id ?? null;
-  let prompt = await promptFor(run, fresh, sessionId);
+  const startedAt = Date.now();
+  let prompt = await promptFor(run, fresh, sessionId, { turns: agent.max_turns, at: startedAt });
   if (!run.part) setTask(task.id, { ...copyFields(worktree, branch), pending_input: '', wake: null, activity: m().startingAgent, ...(inPipeline ? {} : { agent_id: agent.id }) }, false);
   addEvent(task.id, 'system', 'dock', startedLine(run, agent.name, runtime.label, branch), { runId });
   noteNeeded(fresh, runId, { sessionId, part: run.part });
@@ -153,6 +154,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     env,
     tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run)) } : {}) },
     guard: guardOf(run, limits.isolation),
+    clock: { started: startedAt, limitMs: policyOf(stage).timeoutMs },
     after: afterOf(run),
     ...inboxOf(run, runtime),
     waitsOnPerson: personWaits(run, afterPerson),

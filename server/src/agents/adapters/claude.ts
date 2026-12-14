@@ -4,7 +4,7 @@ import { real } from './duckdock/scope.js';
 import { measuredOf } from './contextUsage.js';
 import { claudeRulesOf, claudeSettingSources } from './projectRules.js';
 import { agentEnv } from './hostEnv.js';
-import { noticeDue } from './turnsNotice.js';
+import { elapsedNotes, noticeDue } from './turnsNotice.js';
 import { prefixKey, prefixTurn } from './prefixKey.js';
 import type { Options, SDKAssistantMessage, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { query } from '../claudeCode.js';
@@ -24,7 +24,7 @@ function resultImages(content: unknown): { type: string; data: string }[] {
   return content.flatMap((c) => (c?.type === 'image' && c.source?.type === 'base64' ? [{ type: String(c.source.media_type), data: String(c.source.data) }] : []));
 }
 
-export interface Turns { seen: Set<string>; noticed: boolean; ended: string | null; took: Map<string, number> }
+export interface Turns { seen: Set<string>; noticed: boolean; ended: string | null; took: Map<string, number>; elapsed?: () => string }
 export const turnsOf = (): Turns => ({ seen: new Set(), noticed: false, ended: null, took: new Map() });
 function noticeNow(turns: Turns, max: number): boolean {
   if (!noticeDue(turns.seen.size, max, turns.noticed)) return false;
@@ -78,7 +78,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PostToolUse') return {};
           const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: true, ms: input.duration_ms });
-          const notes = [after.note, !input.agent_id && noticeNow(turns, spec.maxTurns) ? m().turnsNotice(turns.seen.size, spec.maxTurns) : ''].filter(Boolean).join('\n\n');
+          const notes = [after.note, !input.agent_id && noticeNow(turns, spec.maxTurns) ? m().turnsNotice(turns.seen.size, spec.maxTurns) : '', input.agent_id ? '' : turns.elapsed?.() ?? ''].filter(Boolean).join('\n\n');
           return { ...(notes ? { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notes } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
         }],
       }],
@@ -163,7 +163,7 @@ export const claudeCode: AgentRuntime = {
   sandboxShuts: (env) => [configDirOf(env)],
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
-    const turns = turnsOf();
+    const turns: Turns = { ...turnsOf(), elapsed: elapsedNotes(spec.clock) };
     const subagents = subagentMeter();
     const options = optionsFor(spec, turns);
     let finished = false;

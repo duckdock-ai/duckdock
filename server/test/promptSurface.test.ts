@@ -14,6 +14,7 @@ import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 import '../src/tasks/taskTools.js';
+import '../src/improve/problems.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { builtinTools } from '../src/agents/adapters/duckdock/toolSet.js';
 

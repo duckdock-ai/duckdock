@@ -36,6 +36,7 @@ export * from './db/environments.js';
 export * from './db/triggers.js';
 export * from './db/processes.js';
 export * from './db/improvements.js';
+export * from './db/problems.js';
 export * from './db/signals.js';
 export * from './db/reports.js';
 export * from './db/here.js';

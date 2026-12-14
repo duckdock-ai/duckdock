@@ -19,6 +19,7 @@ import { Account } from '../tasks/TaskPanel';
 import { useT } from '../platform/i18n';
 import { hold, useSending } from '../platform/held';
 import { Improvements } from './Improvements';
+import { Problems } from './Problems';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
 import { DigestCard } from './Digest';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
@@ -171,6 +172,8 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
       <PullsWaiting projectId={projectId} waits={pulls} onOpenTask={onOpen} notify={notify} />
 
       <KnowledgeWaiting projectId={projectId} pages={pages} notify={notify} />
+
+      <Problems projectId={projectId} state={state} onOpen={onOpen} notify={notify} />
 
       <Improvements projectId={projectId} state={state} onOpen={onOpen} notify={notify} />
 

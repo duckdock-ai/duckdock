@@ -10,6 +10,7 @@ export const RESULT_OUTPUT_CHARS = 6000;
 export const NETWORK_ASK = 'SandboxNetworkAccess';
 export const MALFORMED_CALL = 'DuckDockMalformedCall';
 
+export interface Clock { started: number; limitMs: number }
 export interface GuardVerdict { allow: boolean; reason?: string; host?: string; note?: string; end?: string }
 export interface ToolOutcome { tool: string; input: Record<string, unknown>; ok: boolean; ms: number }
 export interface AfterVerdict { note?: string; end?: string }
@@ -47,6 +48,7 @@ export interface RunSpec {
   guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
   after?: (outcome: ToolOutcome) => AfterVerdict;
   inbox?: Inbox;
+  clock?: Clock;
   asksPerson?: boolean;
   waitsOnPerson?: () => boolean;
   resumedAfterPerson?: boolean;
