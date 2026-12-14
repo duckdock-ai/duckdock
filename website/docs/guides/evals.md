@@ -120,13 +120,17 @@ record) before you trust a number.
 
 ## Without model keys
 
-`bun run eval:mechanics` runs a small suite against a scripted model on this machine: no keys and no
-spend. The scripted model reads a file, edits it and runs the tests through DuckDock's own runtime, and
-the pipeline checks the work, waits for a person and merges. The grader then checks the outcome and the
-tool calls. Continuous integration runs it on every pull request.
+To try the tools without spend, run the small example suite against a scripted model on this machine:
 
-Pass `--scripted` to `eval:battery` to run your own suite this way. Every task in the suite needs a
-`script`, the turns the model plays.
+```sh
+bun run eval:battery --suite=evals/src/mechanics/index.ts --scripted --runtimes=duckdock --arms=main=. \
+  --reps=2 --out=/tmp/evals-try
+```
+
+The scripted model reads a file, edits it and runs the tests through DuckDock's own runtime. The
+pipeline checks the work, waits for a person and merges. This shows the suite format and the readout. It
+says nothing about how good a model or a pipeline is. Pass `--scripted` with your own suite to try it the
+same way. Every task in the suite then needs a `script`, the turns the model plays.
 
 ## Real-model runs in GitHub Actions
 

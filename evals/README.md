@@ -33,10 +33,11 @@ published repository leaves `evals/results/` out.
   - `lead-routing` — a request in chat with three extra pipelines seeded next to the starter ones; the
     grader checks the route and the recorded reason (`Route "…" chosen by lead agent: …`). The task is
     stopped once routed, so this cell costs only the lead agent's turn.
-- `src/mechanics/` — the keyless suite: a small repository written out in full and a scripted model
-  (`src/lib/scriptedModel.ts`, the Anthropic messages API on a local port) that reads, edits and runs
-  the tests through DuckDock's own runtime. `bun run eval:mechanics` checks its grader, runs it twice and
-  fails unless both trials score 1 on the `duckdock` runtime. CI runs it on every pull request.
+- `src/mechanics/` — a keyless example suite: a small repository written out in full, played by a
+  scripted model (`src/lib/scriptedModel.ts`, the Anthropic messages API on a local port) that reads,
+  edits and runs the tests through DuckDock's own runtime. It says nothing about quality; it shows the
+  suite format and lets the machinery be tried without spend. Its grader is checked in
+  `server/test/evalGrader.test.ts`; `src/lib/graderCheck.ts` is the check both use.
 - `src/lib/fixture.ts` — the fixture repository: a `git archive` of DuckDock itself at a pinned commit
   (`FIXTURE_COMMIT`, on the published `main`), or the task's own `source` (another repository at a
   commit, or files written out in full); the task's edits applied, a fresh `git init` and one commit.
@@ -143,11 +144,11 @@ commands fail. Never under `~/.duckdock`: that is the operator's live DuckDock.
 - Spend: each cell runs real agents on the signed-in connection or the API key. Know the size of a
   battery before starting it (tasks × runtimes × arms × repetitions).
 
-## Continuous integration
+## In GitHub Actions
 
-- `check.yml`, job *Harness evals on a scripted model*: `bun run eval:mechanics` on every pull request,
-  with no model keys.
-- `evals.yml`: the battery on real models, only by hand from the Actions tab, never on a schedule or a pull request (runtimes, model,
+Evals never run by themselves: no pull request, push or schedule starts one.
+
+- `evals.yml`: the battery on real models, only by hand from the Actions tab (runtimes, model,
   trials and tasks are inputs; Haiku and three trials by default). It needs the repository secret
   `EVAL_ANTHROPIC_API_KEY`, an Anthropic API key. Without it the job ends at once with a notice. The
   readout goes into the run summary, and the records into the `eval-results` artifact.
