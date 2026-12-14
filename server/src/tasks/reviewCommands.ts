@@ -13,8 +13,12 @@ import { mergedState, undoMerge, type Merged } from '../platform/git.js';
 import { markOwn } from '../people/ownAction.js';
 import { signed } from './taskCommands.js';
 import { PASS } from '../shapes/pipeline.shared.js';
+import { evidenceMoved } from '../flows/evidence.js';
+import { gateOf, unmetOf, type Gate } from '../flows/gate.js';
 
 const CHANGES = 'changes';
+const OVERRIDE_CHARS = 1000;
+const unmetText = (gate: Gate): string => unmetOf(gate).map((check) => `${check.left} ${check.operator} ${check.right} (${check.value || '—'})`).join('; ');
 
 function decided(id: string, actor: Actor) {
   if (!isPerson(actor)) throw new CommandError('forbidden', m().decisionIsPersons);
@@ -51,16 +55,25 @@ export const taskApprove = define({
   lead: 'ask',
   effect: 'write',
   description: 'Accept a task that waits for a decision. What happens next is what its pipeline has after the person: a merge, a pull request, or nothing, and then the branch is kept.',
-  input: z.object({ id: z.string(), values: z.record(z.string(), z.unknown()).optional().describe('Answers to the form of the person step the task waits at, when it has one: field id to value.') }),
-  run: (input, actor): { ok: true } => {
+  input: z.object({
+    id: z.string(),
+    values: z.record(z.string(), z.unknown()).optional().describe('Answers to the form of the person step the task waits at, when it has one: field id to value.'),
+    override: z.string().trim().max(OVERRIDE_CHARS).optional().describe('Why the person accepts although the decision criteria of the step are not met. Required when the step does not let an unmet task be accepted; recorded with the decision.'),
+  }),
+  run: async (input, actor): Promise<{ ok: true }> => {
+    await evidenceMoved(input.id, waiting(input.id, actor).project);
     const { task, project } = waiting(input.id, actor);
+    const gate = gateOf(task);
+    const override = input.override ?? '';
+    if (gate.state === 'unsatisfied' && gate.blocks && !override) throw new CommandError('conflict', m().gateHolds(unmetText(gate)));
+    if (gate.state === 'unsatisfied' && override) addEvent(task.id, 'review', signed(actor), m().acceptedDespite(override, unmetText(gate)), { detail: JSON.stringify({ override, unmet: unmetOf(gate) }) });
     const form = decisionForm(task);
     const values = form ? checkedValues(form, input.values ?? {}) : undefined;
     const steps = stepsAhead(task, project);
     const ahead = steps.map((s) => s.name);
     addEvent(task.id, 'review', signed(actor), ahead.length ? m().approvedThen(ahead.join(' → ')) : task.branch ? m().approvedKept(task.branch) : m().approved, { detail: JSON.stringify({ verdict: PASS }) });
     const decision = acceptedLine(task, project, steps);
-    noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line } });
+    noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(gate.state === 'unsatisfied' && override ? { override } : {}) } });
     accept(task, values);
     if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
     return { ok: true };

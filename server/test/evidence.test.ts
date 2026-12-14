@@ -162,3 +162,33 @@ test('a condition step reads evidence: its result, a missing kind and open items
   const red = await branchOn('Branch on missing', [{ left: '{{evidence.goals.status}}', operator: 'equals', right: 'passed' }]);
   expect(await stageName(red)).toBe('Not green');
 }, TEST_WITHIN_MS);
+
+const gateShape = z.object({ id: z.string(), status: z.string(), report: z.string(), gate: z.object({ state: z.string(), blocks: z.boolean(), checks: z.array(z.object({ left: z.string(), value: z.string(), passed: z.boolean() })) }).optional() });
+const gated = (name: string, criteria: object[], block: 'on' | 'off') => started(name, [
+  { name: 'Write', type: 'command', settings: { command: 'echo g > g.txt' } },
+  { name: 'Check', type: 'check' },
+  { name: 'Agree', type: 'human', settings: { criteria: JSON.stringify(criteria), criteria_block: block } },
+]);
+const gateOfTask = async (id: string) => (await dock.get('/api/state', z.object({ tasks: z.array(gateShape) }))).tasks.find((one) => one.id === id);
+
+test('a person step with criteria shows its gate: satisfied, or not applicable without criteria', async () => {
+  const met = await gated('Gate met', [{ left: '{{evidence.check.status}}', operator: 'equals', right: 'passed' }], 'on');
+  expect((await gateOfTask(met.id))?.gate).toMatchObject({ state: 'satisfied', blocks: true, checks: [{ value: 'passed', passed: true }] });
+  const plain = await started('No gate', [{ name: 'Write', type: 'command', settings: { command: 'echo p > p.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }]);
+  expect((await gateOfTask(plain.id))?.gate?.state).toBe('not_applicable');
+}, TEST_WITHIN_MS);
+
+test('a blocking gate refuses acceptance until a person gives a reason, and the reason is recorded', async () => {
+  const task = await gated('Gate unmet', [{ left: '{{evidence.review.status}}', operator: 'equals', right: 'passed' }], 'on');
+  expect((await gateOfTask(task.id))?.gate).toMatchObject({ state: 'unsatisfied', checks: [{ value: 'missing', passed: false }] });
+  await expect(dock.call('task.approve', { id: task.id }, z.unknown())).rejects.toThrow('409');
+  await dock.call('task.approve', { id: task.id, override: 'The change is a typo fix' }, z.unknown());
+  const done = await until(async () => { const now = await gateOfTask(task.id); return now?.status === 'done' ? now : undefined; }, WAIT_MS, 'the task to be done');
+  expect(JSON.parse(done.report).decided?.override).toBe('The change is a typo fix');
+}, TEST_WITHIN_MS);
+
+test('a gate that only shows lets the task be accepted without a reason', async () => {
+  const task = await gated('Gate shown', [{ left: '{{evidence.review.status}}', operator: 'equals', right: 'passed' }], 'off');
+  await dock.call('task.approve', { id: task.id }, z.unknown());
+  expect((await until(async () => { const now = await gateOfTask(task.id); return now?.status === 'done' ? now : undefined; }, WAIT_MS, 'the task to be done')).status).toBe('done');
+}, TEST_WITHIN_MS);

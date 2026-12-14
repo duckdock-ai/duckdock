@@ -87,6 +87,8 @@ export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>, tasks: Task[]):
 export const isStopped = (task: Pick<Task, 'status'>): boolean => task.status === STOPPED_STATUS;
 export const answersFor = (task: Pick<Task, 'called_by' | 'pipeline_id'>, tasks: Task[]): Task | undefined => (task.called_by && !task.pipeline_id ? tasks.find((one) => one.id === task.called_by) : undefined);
 export interface EvidenceKind { id: string; key: string; name: string; shipped: string; applies: 'always' | 'criteria' | 'check' | 'review'; counts: string; position: number; off: number }
+export interface GateCheck { left: string; operator: 'equals' | 'not_equals' | 'contains' | 'not_contains' | 'empty' | 'not_empty' | 'greater' | 'less' | 'matches'; right: string; value: string; passed: boolean }
+export interface TaskGate { state: 'not_applicable' | 'satisfied' | 'unsatisfied' | 'overridden'; blocks: boolean; checks: GateCheck[] }
 export type EvidenceState = 'passed' | 'failed' | 'outdated' | 'missing';
 export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[] }
 export interface TaskBadge { plugin: string; id: string; text: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple' }
@@ -113,6 +115,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   waiting?: { kind: WaitKind; people: string[] } | null;
   decides?: boolean;
   evidence?: EvidenceShown[];
+  gate?: TaskGate;
   agent_id: string | null; branch: string | null; delivered?: string; conversation_id?: string | null; follow_up?: string; session_id: string | null; pending_input: string;
   activity: string; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
   pipeline_id: string | null; stage_id: string | null; loops: number; version_id?: string | null;

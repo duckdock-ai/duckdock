@@ -300,11 +300,15 @@ export function accept(task: Task, values?: Record<string, unknown>) {
 
 const tokensOf = (pulse: Pulse | null | undefined) => ({ tokens_in: pulse?.input ?? 0, tokens_out: pulse?.tokens ?? 0, cache_read: pulse?.cacheRead ?? 0, cache_write: pulse?.cacheWrite ?? 0, cache_write_hour: pulse?.cacheWriteHour ?? 0 });
 
-export function decisionForm(task: Task): Record<string, unknown> | null {
+export function personStage(task: Task): Stage | null {
   const route = routeIfAny(task);
   const stage = route && stageAt(route, task.stage_id);
-  if (!stage || !byHuman(stepType(stage.kind))) return null;
-  return readJson(stage.settings?.form ?? '', z.record(z.string(), z.unknown()).nullable(), null);
+  return stage && byHuman(stepType(stage.kind)) ? stage : null;
+}
+
+export function decisionForm(task: Task): Record<string, unknown> | null {
+  const stage = personStage(task);
+  return stage ? readJson(stage.settings?.form ?? '', z.record(z.string(), z.unknown()).nullable(), null) : null;
 }
 
 async function runTask(task: Task, project: Project) {

@@ -319,7 +319,7 @@ function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'ta
   const [values, setValues] = useState<FieldValues | null>(null);
   const answers = values ?? startingValues(fieldsOf(form, t.lang));
   const missing = form ? missingOf(fieldsOf(form, t.lang), answers) : undefined;
-  const approve = () => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', form ? { values: answers } : undefined)));
+  const approve = (override?: string) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', { ...(form ? { values: answers } : {}), ...(override ? { override } : {}) })));
   return (
     <DecisionBar task={task} merge={merge} label={label} busy={busy} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
       {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
