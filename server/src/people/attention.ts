@@ -5,10 +5,10 @@ import { readJson } from '../platform/stored.js';
 import { addChat, addNotice, closeNotices, currentConversation, closeSubject, deleteNoticesOf, getConversation, getNotice, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { midnight, weekAgo } from '../platform/days.js';
-import { wasOwn } from './ownAction.js';
 import { authorOnly, waitingOf } from './waiting.js';
 import { notifySettingsOf, recipientsOf } from './notifySettings.js';
 import { wants, type NotifyKind } from './notify.shared.js';
+import { STATUS_EVENT, readMove } from '../shapes/taskMoves.shared.js';
 
 type TaskKind = Extract<NotifyKind, 'decision' | 'question' | 'stopped' | 'merged'>;
 export interface LeadRule { id: TaskKind; lead: boolean }
@@ -100,6 +100,8 @@ export function leadMailbox(projectId: string): Notice[] {
   return openNoticesOf(projectId).filter((n) => rules[n.kind]?.lead === true);
 }
 
+const movedByPerson = (task: Task): boolean => readMove(listEvents(task.id).findLast((e) => e.kind === STATUS_EVENT)?.detail)?.person === true;
+
 function kindOf(task: Task): TaskKind | null {
   if (task.status === 'review') return waitingOf(task)?.kind === 'question' ? 'question' : 'decision';
   if (task.status === 'blocked') return 'stopped';
@@ -115,7 +117,7 @@ function onTask(task: Task) {
   if (before === at) return;
   for (const closed of closeNotices(task.id, kind)) noticed(closed);
   const project = getProject(task.project_id);
-  if (!kind || !project || before === undefined || wasOwn(task.id)) return;
+  if (!kind || !project || before === undefined || movedByPerson(task)) return;
   const notice = addNotice({ project_id: project.id, task_id: task.id, subject: '', kind, title: task.title, text: reason(task), people: toWhom(task) });
   noticed(notice);
   if (rulesOf(project)[kind]?.lead) showWaiting(notice);

@@ -100,6 +100,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   fields_damaged?: string[]; fields_off?: { key: string; value: string }[];
   pulse?: Pulse | null;
   steers?: boolean;
+  steered?: boolean;
   id: string; project_id: string; title: string; description: string; status: Status;
   needs?: string;
   kind?: 'task' | 'story';

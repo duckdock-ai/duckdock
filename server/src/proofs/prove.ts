@@ -6,12 +6,18 @@ import { START } from '../shapes/pipeline.shared.js';
 import { END, stepType, stepTypes, type StepType } from '../flows/steps.js';
 import { entryOf, flowProblems, moveBy, type Flow } from '../flows/route.js';
 import { joinOf, memberFailed, memberStopped, JOINED, MEMBER, type Arrived, type MemberEnd } from '../flows/group.js';
-import { MAX_MEMBERS, PASS } from '../flows/steps.js';
+import { MAX_MEMBERS, PASS, chainEdges } from '../flows/steps.js';
+import { agentRoute } from '../flows/dispatcher.js';
+import { agentMaxLoops } from '../settings/config.js';
+import { STEP } from '../shapes/steps.shared.js';
+import { MAX_LOOPS } from '../shapes/pipeline.shared.js';
+import { walkRuns } from './runWalk.js';
 
 const DEEP_STEPS = 3;
 const MAX_STEPS = Number(process.argv[2]) || DEEP_STEPS;
 const LOOP_LIMITS = [0, 1, 2];
 const SHOWN = 3;
+const RUN_WALK_EXTRA = 3;
 
 const shapeOf = (t: StepType) => JSON.stringify([t.performer, t.readOnly === true, t.proves === true, t.needsProof === true, t.outcomes.map((o) => [o.id, o.rework === true])]);
 const KINDS = [...new Map(stepTypes().map((t) => [shapeOf(t), t.id])).values()];
@@ -124,3 +130,32 @@ for (const graph of flows()) {
 console.log(`prove: ${all} flows of up to ${MAX_STEPS} steps, ${accepted} pass the publish check, ${broken.length} of those can strand a task`);
 for (const line of broken.slice(0, SHOWN)) console.error(`  ${line}`);
 if (broken.length) process.exit(1);
+
+const AGENTS = [{ id: 'writer', name: 'Writer', read_only: 0 }, { id: 'reader', name: 'Reader', read_only: 1 }];
+const DELIVERIES = [undefined, stepType(STEP.pull)];
+const LIMITS = Array.from({ length: MAX_LOOPS + 1 }, (_, n) => n);
+const agentBroken: string[] = [];
+let agentRoutes = 0;
+function agentRouteBreaks(agent: (typeof AGENTS)[number], route: { answers: boolean; delivery: StepType | undefined }, max_loops: number): string[] {
+  const stages = agentRoute(agent, route);
+  const flow: Flow = { stages, edges: chainEdges(stages), max_loops };
+  const found = strands(flow, () => false);
+  const back = stages.filter((stage) => !isPerson(stage)).flatMap((stage) => (stepType(stage.kind)?.outcomes ?? []).filter((o) => o.rework === true || o.to === 'author').map((outcome) => ({ stage, outcome, move: moveBy(flow, stage, outcome.id, 0, () => false) })));
+  const unsent = max_loops > 0 ? back.filter(({ move }) => move.kind !== 'step' || isPerson(move.next)) : [];
+  return [...(found ? [`${found}: ${agent.name}, limit ${max_loops}`] : []), ...unsent.map(({ stage, outcome, move }) => `${stage.name} on ${outcome.id} does not go back to ${agent.name} with limit ${max_loops}: ${move.kind}`)];
+}
+const ROUTES = AGENTS.flatMap((agent) => [false, true].flatMap((answers) => DELIVERIES.map((delivery) => ({ agent, route: { answers, delivery } }))));
+for (const { agent, route } of ROUTES) for (const max_loops of [agentMaxLoops(), ...LIMITS]) {
+  agentRoutes++;
+  agentBroken.push(...agentRouteBreaks(agent, route, max_loops));
+}
+if (agentMaxLoops() < 1) agentBroken.push(`a task with one agent gets no rounds of rework by default (${agentMaxLoops()})`);
+console.log(`prove: ${agentRoutes} routes of a task with one agent, ${agentBroken.length} of them strand a task or never send the work back`);
+for (const line of agentBroken.slice(0, SHOWN)) console.error(`  ${line}`);
+if (agentBroken.length) process.exit(1);
+
+const WALK_ACTS = MAX_STEPS + RUN_WALK_EXTRA;
+const walked = walkRuns(WALK_ACTS);
+console.log(`prove: ${walked.walks} orders of up to ${WALK_ACTS} claims, results, run ends and person moves on one task, ${walked.broken.length} let two runs hold it or a late result move it`);
+for (const line of walked.broken.slice(0, SHOWN)) console.error(`  ${line}`);
+if (walked.broken.length) process.exit(1);

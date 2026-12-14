@@ -136,6 +136,13 @@ export function stepFailed(taskId: string): number {
   return open.tries + 1;
 }
 
+export function stepInterrupted(taskId: string): { times: number; performer: string; name: string } | null {
+  const task = getTask(taskId);
+  const run = task && current(task);
+  const open = run && flowStore.openStep(run.id);
+  return open ? { times: flowStore.addInterruption(open.id), performer: open.performer, name: open.name } : null;
+}
+
 export function stepSpent(taskId: string, spent: Spent): void {
   const task = getTask(taskId);
   const run = task && current(task);

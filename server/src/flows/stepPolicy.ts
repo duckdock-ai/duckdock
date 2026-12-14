@@ -10,7 +10,6 @@ export const policyOf = (stage: Stage) => ({
   timeoutMs: (stage.policy?.timeout_minutes ?? 0) * MINUTE_MS,
 });
 export const CHECK_TIMEOUT_MS = 600_000;
-export const CHECK_RETRIES = 2;
 const OUTPUT_TAIL = 4000;
 export async function runCheck(command: string, cwd: string, confinement: Confinement | null, timeoutMs = CHECK_TIMEOUT_MS): Promise<ShellResult> {
   const env = { CI: '1', DUCKDOCK_HOME: CHECK_SCRATCH };

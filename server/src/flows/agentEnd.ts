@@ -1,7 +1,7 @@
 import { type StepResult, type Waiting, ends, holds, waits } from '../shapes/stepResult.shared.js';
 import { stepType, PASS } from './steps.js';
 import { BLOCK, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
-import { addEvent, evidenceOfTask, getTask, noteReport, setTask, type Project, type Task } from '../db.js';
+import { addEvent, evidenceOfTask, getTask, inputAdded, noteReport, setTask, type Project, type Task } from '../db.js';
 import { endingOf, handTo } from './handoff.js';
 import { waitEnds } from '../shapes/pipeline.shared.js';
 import { MINUTE_MS } from '../platform/units.js';
@@ -9,8 +9,7 @@ import { dropTaskCopy, hasChanges } from '../platform/git.js';
 import { heldForAsks, readsOnly } from './agentLimits.js';
 import { m } from '../platform/i18n.js';
 import { addedComments } from './noComments.js';
-import { AgentRun } from './agentRun.js';
-import { STEP } from '../shapes/steps.shared.js';
+import { AgentRun, goAgain } from './agentRun.js';
 import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
@@ -35,8 +34,7 @@ function asksAgain(task: Task, run: AgentRun): boolean {
   }
   ask.asked.add(task.id);
   addEvent(task.id, 'system', 'dock', ask.said, { runId });
-  setTask(task.id, { status: 'ready', activity: '', pending_input: ask.input });
-  return true;
+  return goAgain(task.id, run.at, { pending_input: inputAdded(task.id, ask.input) });
 }
 const commentAsks = new Map<string, number>();
 const COMMENT_ASKS = 2;
@@ -49,7 +47,7 @@ async function withoutComments(task: Task, run: AgentRun): Promise<StepResult | 
   if (asked >= COMMENT_ASKS) return holds(m().commentsStay(found.length, named));
   commentAsks.set(task.id, asked + 1);
   addEvent(task.id, 'system', 'dock', m().commentsFound(found.length), { runId: run.state.runId });
-  setTask(task.id, { status: 'ready', activity: '', pending_input: m().removeComments(named) });
+  goAgain(task.id, run.at, { pending_input: inputAdded(task.id, m().removeComments(named)) });
   return null;
 }
 
@@ -57,13 +55,13 @@ function blockedResult(task: Task, run: AgentRun, blocked: Blocked): StepResult 
   if (blocked.kind === BLOCK.access) return holds(m().blockedAccess(blocked.text));
   if (blocked.kind === BLOCK.later) {
     addEvent(task.id, 'system', 'dock', m().blockedLater(blocked.minutes, blocked.text), { runId: run.state.runId });
-    setTask(task.id, { pending_input: m().laterAgain(blocked.text) }, false);
+    setTask(task.id, { pending_input: inputAdded(task.id, m().laterAgain(blocked.text)) }, false);
     return waits(Date.now() + blocked.minutes * MINUTE_MS);
   }
   const waiter = getTask(task.id) ?? task;
   const awaited = getTask(blocked.task);
   if (awaited && waitEnds(waiter, awaited)) handTo(waiter, awaited, endingOf(awaited));
-  setTask(task.id, { status: 'ready', activity: '' });
+  goAgain(task.id, run.at);
   return null;
 }
 
@@ -81,6 +79,8 @@ function reportedInText(task: Task, run: AgentRun) {
   addEvent(task.id, 'system', 'dock', m().reportedInText, { runId: run.state.runId });
 }
 
+const saidMore = (taskId: string): boolean => !!getTask(taskId)?.pending_input.trim();
+
 export async function conclude(task: Task, run: AgentRun): Promise<StepResult | null> {
   reportedInText(task, run);
   const { at: { project, stage }, state: { runId }, outcome, worktree } = run;
@@ -90,7 +90,7 @@ export async function conclude(task: Task, run: AgentRun): Promise<StepResult | 
     await goalsAnswered(task, run);
   }
   if (outcome.review) noteReport(task.id, { review: { by: stage.name, ts: Date.now(), verdict: outcome.review.verdict, summary: outcome.review.summary, findings: outcome.review.findings.length } });
-  if (task.pending_input.trim()) { setTask(task.id, { status: 'ready', activity: '' }); return null; }
+  if (saidMore(task.id)) { goAgain(task.id, run.at); return null; }
   const asked = heldForAsks(outcome);
   if (asked) return asked;
   if (outcome.question) return holds(m().agentAsks(outcome.question), true);
@@ -127,7 +127,7 @@ const lastFindings = (taskId: string, step: string): SettledFinding[] => {
 
 export async function judged(task: Task, run: AgentRun): Promise<Exclude<StepResult, Waiting>> {
   const review = reviewOf(run);
-  if (review && run.at.stage.kind === STEP.review) {
+  if (review && stepType(run.at.stage.kind)?.reviews === true) {
     const settled = review.verdict === PASS ? lastFindings(task.id, run.at.stage.name) : [];
     if (settled.length) proposeGotcha(getTask(task.id) ?? task, run.at.stage.name, settled);
     const findings = review.findings.map((one) => ({ ...one, state: 'open' }));

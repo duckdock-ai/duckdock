@@ -56,6 +56,7 @@ export const flowSteps = sqliteTable('flow_steps', {
     started: integer().notNull(),
     ended: integer(),
     tries: integer().notNull().default(0),
+    interrupted: integer().notNull().default(0),
     part_of: text(),
     ...spentTokens,
 }, (table) => [

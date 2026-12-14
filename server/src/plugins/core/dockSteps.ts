@@ -5,9 +5,10 @@ import { environmentsOf, refreshEnvironment } from '../../projects/environments.
 import { definePlugin } from '../plugin.js';
 import { stepRuns, type StepRun } from '../../flows/stepRegistry.js';
 import { type StepResult, type Waiting, ends, holds, waits } from '../../shapes/stepResult.shared.js';
-import { PASS } from '../../flows/steps.js';
+import { PASS, stepType } from '../../flows/steps.js';
+import { lineFrom, stageAt } from '../../flows/route.js';
 import { STEP } from '../../shapes/steps.shared.js';
-import { getTask, noteReport, setTask, type Project, type Stage, type Task } from '../../db.js';
+import { END, START, getTask, noteReport, setTask, type Project, type Stage, type Task } from '../../db.js';
 import { echoDecision } from '../../people/attention.js';
 import { modelStep } from '../../models/modelCommands.js';
 import { MergeConflict, mergeState, syncWithBase } from '../../platform/git.js';
@@ -22,7 +23,7 @@ import { flowOf, stepStarted } from '../../flows/flow.js';
 import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, checksStep, pullStep } from '../../flows/hosting.js';
 import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
-import { CHECK_RETRIES, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import { policyOf, runCheck } from '../../flows/stepPolicy.js';
 import { folderConfinement } from '../../flows/confinement.js';
 import { EVIDENCE_KIND, EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
 
@@ -70,8 +71,19 @@ async function deliver(project: Project, task: Task, stage: Stage): Promise<Excl
   return ends(PASS, { note, output: { ...delivered, commit: delivered.after } });
 }
 
+function mergeAhead(task: Task): Stage | undefined {
+  const flow = flowOf(task);
+  const seen = new Set<string>();
+  for (let at = task.stage_id ?? START; flow && at !== END && !seen.has(at); at = lineFrom(flow.edges, at, PASS) ?? END) {
+    seen.add(at);
+    const stage = stageAt(flow, at);
+    if (stage && stepType(stage.kind)?.merges === true) return stage;
+  }
+  return undefined;
+}
+
 export async function mergeOutlook(project: Project, task: Task) {
-  const stage = flowOf(task)?.stages.find((one) => one.kind === STEP.merge);
+  const stage = mergeAhead(task);
   const plan = stage ? mergePlanOf(project, task, stage) : { into: project.base_branch, method: mergeMethodOf(undefined), sync: true };
   return { ...(await mergeState(project, task, plan.into)), into: plan.into, method: plan.method, sync: plan.sync, branch: task.branch ?? '' };
 }
@@ -110,11 +122,8 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       setTask(task.id, { activity: m().checkRunning(project.check_command), heartbeat: Date.now() }, false);
       const check = await checked(project, task, task.worktree, stage.name, timeoutMs);
       const output = { command: project.check_command, passed: check.ok, output: check.output };
-      if (check.ok) { checkFails.delete(task.id); return ends(PASS, { note: m().checkPassed(project.check_command), output }); }
-      const fails = (checkFails.get(task.id) ?? 0) + 1;
-      checkFails.set(task.id, fails);
-      if (fails > CHECK_RETRIES) return holds(m().checkStillFails(project.check_command, check.output));
-      return ends('fail', { note: m().checkFailed(project.check_command, fails, CHECK_RETRIES), input: m().checkFailedInput(project.check_command, check.output), output });
+      if (check.ok) return ends(PASS, { note: m().checkPassed(project.check_command), output });
+      return ends('fail', { note: m().checkFailed(project.check_command), input: m().checkFailedInput(project.check_command, check.output), output });
     },
   },
   [STEP.command]: {
@@ -208,4 +217,3 @@ export const dockSteps = definePlugin({
   register(api) { for (const [kind, run] of Object.entries(DUCKDOCK_STEPS)) api.perform(kind, run); },
 });
 export const idleSteps = (project: Project) => stepRuns().filter(([, step]) => step.idle?.(project)).map(([kind]) => kind);
-const checkFails = new Map<string, number>();

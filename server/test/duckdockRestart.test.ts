@@ -32,6 +32,10 @@ const WORKING = join(marks, 'working');
 const GO = join(marks, 'go');
 const WAITING_COMMAND = `touch ${WORKING} && while [ ! -f ${GO} ]; do sleep 0.1; done`;
 const CORRECTION = 'Use the second file instead.';
+const CUT_MODEL = 'steercut';
+const cutAsked: Asked[] = [];
+const CUT_WORKING = join(marks, 'working-cut');
+const CUT_COMMAND = `touch ${CUT_WORKING} && sleep 30`;
 const FIRST_ANSWER = 'I looked at it once.';
 const answers = [FIRST_ANSWER, 'I still remember the first answer.'];
 const sse = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -70,13 +74,14 @@ function unpaired(body: Asked): string | null {
 }
 const BAD_REQUEST = 400;
 function answer(body: Asked): Response {
-  const seen = body.model === TOOL_MODEL ? toolAsked : body.model === STEER_MODEL ? steerAsked : asked;
+  const seen = body.model === TOOL_MODEL ? toolAsked : body.model === STEER_MODEL ? steerAsked : body.model === CUT_MODEL ? cutAsked : asked;
   seen.push(body);
   const broken = unpaired(body);
   if (broken) {
     refused.push(broken);
     return Response.json({ type: 'error', error: { type: 'invalid_request_error', message: broken } }, { status: BAD_REQUEST });
   }
+  if (body.model === CUT_MODEL) return cutAsked.length === 1 ? toolUse(CUT_COMMAND) : streamed('Switched after the restart.');
   if (body.model === STEER_MODEL) return steerAsked.length === 1 ? toolUse(WAITING_COMMAND) : streamed('Switched to the second file.');
   if (body.model !== TOOL_MODEL) return streamed(answers[asked.length - 1] ?? 'done');
   return toolAsked.length === 1 ? toolUse(SLOW_COMMAND) : streamed('I checked what the command left behind.');
@@ -99,19 +104,21 @@ let agentId: string;
 let toolAgentId: string;
 let steerAgentId: string;
 let smallAgentId: string;
+let cutAgentId: string;
 
 beforeAll(async () => {
   dock = await startInstance();
   repo = repository({ 'README.md': 'x\n' });
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Own loop' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());
-  const connection = (await dock.call('connection.create', { name: 'Fake model', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: `http://127.0.0.1:${model.port}`, models: 'fake,tooly,steered,tiny' }, idShape)).id;
+  const connection = (await dock.call('connection.create', { name: 'Fake model', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: `http://127.0.0.1:${model.port}`, models: 'fake,tooly,steered,tiny,steercut' }, idShape)).id;
   const db = new Database(join(dock.home, 'duckdock.db'));
   db.run('UPDATE connections SET ok = 1, checked = ? WHERE id = ?', [Date.now(), connection]);
   db.close();
   agentId = (await dock.call('agent.create', { name: 'Looper', runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
   toolAgentId = (await dock.call('agent.create', { name: 'Runner', runtime: 'duckdock', connection_id: connection, model: TOOL_MODEL }, idShape)).id;
   steerAgentId = (await dock.call('agent.create', { name: 'Listener', runtime: 'duckdock', connection_id: connection, model: STEER_MODEL }, idShape)).id;
+  cutAgentId = (await dock.call('agent.create', { name: 'Interrupted', runtime: 'duckdock', connection_id: connection, model: CUT_MODEL }, idShape)).id;
   smallAgentId = (await dock.call('agent.create', { name: 'Cramped', runtime: 'duckdock', connection_id: connection, model: SMALL_MODEL }, idShape)).id;
 }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); rmSync(marks, { recursive: true, force: true }); });
@@ -157,14 +164,25 @@ test('a message sent now reaches a running duckdock agent before its next model 
   await dock.call('task.message', { id: task.id, text: CORRECTION }, z.unknown());
   expect((await taskOf(task.id))?.pending_input).toBe(CORRECTION);
   await dock.call('task.steer', { id: task.id }, z.unknown());
-  expect((await taskOf(task.id))?.pending_input).toBe('');
+  expect((await taskOf(task.id))?.pending_input).toBe(CORRECTION);
   writeFileSync(GO, '');
   await settled(task.id, 2, steerAsked);
+  expect((await taskOf(task.id))?.pending_input).toBe('');
   expect(steerAsked).toHaveLength(2);
   const last = steerAsked[1]?.messages.at(-1);
   expect(last?.role).toBe('user');
   expect(JSON.stringify(last?.content)).toContain(CORRECTION);
   expect(idsOf(steerAsked[1]?.messages.at(-2)?.content ?? [], 'tool_result')).toEqual(['toolu_slow']);
+}, TEST_WITHIN_MS);
+
+test('a message sent now and not yet read by the agent survives a restart and reaches the resumed run', async () => {
+  const task = await dock.call('task.create', { project_id: projectId, title: 'Cut', description: 'Work on the first file.', agent_id: cutAgentId, start: true }, idShape);
+  await until(async () => (existsSync(CUT_WORKING) ? true : undefined), WAIT_MS, 'the agent to start working');
+  await dock.call('task.message', { id: task.id, text: CORRECTION }, z.unknown());
+  await dock.call('task.steer', { id: task.id }, z.unknown());
+  await dock.restart();
+  await settled(task.id, 2, cutAsked);
+  expect(JSON.stringify(cutAsked[1]?.messages)).toContain(CORRECTION);
 }, TEST_WITHIN_MS);
 
 test('a model whose configured window is too small is refused before DuckDock makes a working copy', async () => {

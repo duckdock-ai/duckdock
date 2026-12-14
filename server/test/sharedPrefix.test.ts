@@ -127,7 +127,7 @@ interface Role { run: AgentRun; ctx: ToolContext; prompt: string }
 function roleOf(agent: { id: string; prompt: string }, kind: 'work' | 'review'): Role {
   const stage: Stage = { id: `s-${agent.id}`, name: kind, agent_id: agent.id, kind };
   const task = createTask({ project_id: shop.id, title: `A task for ${kind}` });
-  const at = { project: getProject(shop.id) ?? shop, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
+  const at = { project: getProject(shop.id) ?? shop, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null, token: '' };
   const review = kind === 'review';
   const run: AgentRun = { task, at, type: { readOnly: review } as never, state: { abort: new AbortController(), runId: `r-${agent.id}`, detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: first.cwd, closeBridge: () => undefined, calls: new Map(), called: 0 };
   const ctx: ToolContext = { projectId: shop.id, taskId: task.id, author: agent.id, readOnly: review, role: review ? 'review' : 'work', outcome: run.outcome };

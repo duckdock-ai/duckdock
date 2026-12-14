@@ -3,7 +3,8 @@ import { CHAT_EFFORT, EFFORT_LEVELS } from '../platform/effort.shared.js';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
 import { CommandError, define, leadDrafted, mayManage, type Actor } from '../platform/command.js';
-import { getConnection, getSetting, saveLanguage, setSetting } from '../db.js';
+import { DEFAULT_LOOPS, getConnection, getSetting, saveLanguage, setSetting } from '../db.js';
+import { MAX_LOOPS } from '../shapes/pipeline.shared.js';
 import { present } from '../platform/present.shared.js';
 import { SERVICE_ROLE_IDS, SERVICE_ROLES, serviceKeys, type ServiceRole } from './serviceRoles.shared.js';
 import { LANGUAGES, getLanguage, m } from '../platform/i18n.js';
@@ -32,6 +33,7 @@ const SETUP_LATER = 'setup_later';
 const UPDATE_CHECK = 'desktop_update_check';
 const UPDATE_PREVIEW = 'desktop_update_preview';
 const DEFAULT_OWN_STEPS = 4;
+const AGENT_LOOPS = 'agent_max_loops';
 const MAX_OWN_STEPS = 32;
 function changeLanguage(value: string) {
   const from = getLanguage();
@@ -55,6 +57,7 @@ export const SETTINGS: Setting[] = [
   { key: 'language', description: 'Language of the interface and of what DuckDock writes: ru or en.', value: z.enum(LANGUAGES), fallback: 'ru', read: getLanguage, write: changeLanguage },
   { key: HOST, description: 'The name or address of the machine DuckDock runs on, as people reach it: the addresses of the processes it starts for tasks are built from it.', value: z.string().trim().min(1).max(MAX_HOST_CHARS), fallback: 'localhost' },
   { key: OWN_STEPS, description: "How many of DuckDock's own steps (checks, commands, merges) run at once in one project. Agents have their own limit: the project's slots.", value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_OWN_STEPS, `1 to ${MAX_OWN_STEPS}`), fallback: String(DEFAULT_OWN_STEPS) },
+  { key: AGENT_LOOPS, description: `How many times a task with a single agent and no pipeline goes back to its agent for rework (a failed check, a return by a person) before it waits for a person to decide. The same default as a new pipeline: ${DEFAULT_LOOPS}.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LOOPS, `0 to ${MAX_LOOPS}`), fallback: String(DEFAULT_LOOPS) },
   { key: LEARNING, description: 'Whether DuckDock learns from the work of its agents: after a run of an agent a background review reads the whole conversation and works what it taught into the skill library. Off by default: it is background model work the person turns on. on or off.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: LEARNING_INTERVAL, description: 'How many tool calls of the agents of one task pass between two background reviews of its work. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_LEARNING_INTERVAL) },
   { key: IMPROVEMENT_DAYS, description: 'How many days pass between two improvement reviews of a project: an agent reads how the work went (review returns, rejections, held and failed steps, refused tools, tokens) and proposes changes to pipelines, prompts, skills and tools for a person to accept. A review runs only when tasks were worked on since the last one. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_IMPROVEMENT_DAYS, `0 to ${MAX_IMPROVEMENT_DAYS}`), fallback: String(DEFAULT_IMPROVEMENT_DAYS) },
@@ -81,6 +84,7 @@ function write(s: Setting, value: string) {
 }
 
 export const ownStepSlots = (): number => Number(read(find(OWN_STEPS))) || DEFAULT_OWN_STEPS;
+export const agentMaxLoops = (): number => Number(read(find(AGENT_LOOPS)));
 
 export const setupLater = (): boolean => read(find(SETUP_LATER)) === 'on';
 export const desktopUpdates = (): { automatic: boolean; preview: boolean } => ({ automatic: read(find(UPDATE_CHECK)) === 'on', preview: read(find(UPDATE_PREVIEW)) === 'on' });

@@ -10,8 +10,8 @@ import { stepType } from '../flows/steps.js';
 import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps } from '../fields/properties.js';
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
-import { CommandError, actorName, define, personOf } from '../platform/command.js';
-import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, movedBy, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
+import { CommandError, actorName, define, isPerson, personOf } from '../platform/command.js';
+import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
 import { steer, stopRun } from '../flows/agentRun.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
@@ -150,7 +150,7 @@ export const taskCreate = define({
     fillNew(task, input, free);
     if (inputs) setTask(task.id, { inputs: JSON.stringify(inputs) }, false);
     noteOrigin(task, actor, { pipeline, agent, typed, reason: input.route_reason, followUp: input.follow_up });
-    if (input.start && mayStart(actor, project)) { movedBy(task.id, { by: moverOf(actor), why: m().whyStarted }, () => setTask(task.id, { status: 'ready' })); queueChanged(); }
+    if (input.start && mayStart(actor, project)) { movedBy(task.id, moveOf(actor, m().whyStarted), () => setTask(task.id, { status: 'ready' })); queueChanged(); }
     return present(getTask(task.id), 'task');
   },
   touches: (_, made) => [{ kind: 'task', id: made.id, act: 'creates' }],
@@ -182,7 +182,8 @@ function needsFor(task: Task, ids: string[]): string[] {
 }
 
 export const signed = (actor: Actor) => (actor.kind === 'operator' ? actor.person?.name ?? MOVER.person : actor.kind === 'lead' ? MOVER.dock : actorName(actor));
-export const moverOf = (actor: Actor) => (actor.kind === 'lead' ? MOVER.lead : actor.kind === 'operator' ? actor.person?.name ?? MOVER.person : actorName(actor));
+const moverOf = (actor: Actor) => (actor.kind === 'lead' ? MOVER.lead : actor.kind === 'operator' ? actor.person?.name ?? MOVER.person : actorName(actor));
+export const moveOf = (actor: Actor, why: string, skips = false): Mover => ({ by: moverOf(actor), why, ...(isPerson(actor) ? { person: true } : {}), ...(skips ? { skips } : {}) });
 
 type UpdateInput = z.infer<typeof taskUpdate.input>;
 
@@ -248,7 +249,7 @@ export const taskUpdate = define({
     const skips = f.status === 'done' && skipsDelivery(task);
     transaction(() => {
       fieldsFor(task.id, guardedChange(task, f, input.props, actor));
-      movedBy(task.id, { by: moverOf(actor), why: '', skips }, () => setTask(task.id, f));
+      movedBy(task.id, moveOf(actor, '', skips), () => setTask(task.id, f));
     });
     if (skips) noteReport(task.id, { decided: { ts: Date.now(), kind: 'closed', text: m().closedUnmerged(task.title, task.branch ?? '') } });
     queueChanged();
@@ -291,7 +292,7 @@ export const taskMessage = define({
     const task = ownRoute(input.id, actor);
     addEvent(task.id, 'user', signed(actor), input.text);
     const stays = task.status === 'running' || (task.status === 'done' && actor.kind === 'lead');
-    movedBy(task.id, { by: moverOf(actor), why: m().whyMessage }, () => setTask(task.id, { pending_input: [task.pending_input, input.text].filter(Boolean).join('\n\n'), ...(stays ? {} : { status: 'ready' }) }));
+    movedBy(task.id, moveOf(actor, m().whyMessage), () => setTask(task.id, { pending_input: inputAdded(task.id, input.text), ...(stays ? {} : { status: 'ready' }) }));
     queueChanged();
     return present(getTask(task.id), 'task');
   },
@@ -307,8 +308,8 @@ export const taskSteer = define({
     const task = ownRoute(input.id, actor);
     const waiting = task.pending_input.trim();
     if (task.status !== 'running' || !waiting) throw new CommandError('conflict', m().nothingToSteer);
-    if (!steer(task.id, waiting)) throw new CommandError('conflict', m().cannotSteer);
-    setTask(task.id, { pending_input: '' });
+    if (!steer(task.id)) throw new CommandError('conflict', m().cannotSteer);
+    setTask(task.id, {});
     addEvent(task.id, 'system', 'dock', m().sentNow);
     return present(getTask(task.id), 'task');
   },
@@ -342,7 +343,7 @@ export const taskRunFrom = define({
     const last = taskRuns(task.id).flatMap((r) => r.steps.toReversed()).find((s) => s.node_id === stage.id);
     runEnds(task.id, 'stopped');
     addEvent(task.id, 'system', signed(actor), m().runFromSaid(stage.name));
-    movedBy(task.id, { by: moverOf(actor), why: '' }, () => setTask(task.id, { stage_id: stage.id, loops: 0, wake: null, status: 'ready', activity: '', pending_input: task.pending_input || last?.input || '' }));
+    movedBy(task.id, moveOf(actor, ''), () => setTask(task.id, { stage_id: stage.id, loops: 0, wake: null, status: 'ready', activity: '', pending_input: task.pending_input || last?.input || '' }));
     queueChanged();
     return present(getTask(task.id), 'task');
   },
@@ -358,7 +359,7 @@ export const taskStop = define({
     const task = reach(input.id, actor);
     if (!stopRun(task.id)) return { stopped: false };
     announce('runOver', { taskId: task.id, how: 'stopped' });
-    movedBy(task.id, { by: moverOf(actor), why: m().whyStopped }, () => setTask(task.id, { status: 'blocked', activity: '' }));
+    movedBy(task.id, moveOf(actor, m().whyStopped), () => setTask(task.id, { status: 'blocked', activity: '' }));
     queueChanged();
     return { stopped: true };
   },

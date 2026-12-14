@@ -25,7 +25,7 @@ test('a run record says which model ran, its tokens by kind, how long each tool 
   const task = createTask({ project_id: project.id, title: 'Keep a record' });
   const runId = newId();
   startRunRow({ id: runId, kind: RUN_KIND.work, projectId: project.id, taskId: task.id, agent: agent.name, runtime: 'claude-code', model: 'claude-opus-5-5', connectionId: null });
-  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId };
+  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId, token: '' };
   const agentRun: AgentRun = { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId, detached: false, timedOut: false }, pulse: null, spend: runSpend('claude-opus-5-5'), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
   const started: Started = { agent, sessionKey: agent.id, session: null, stream: (async function* () {})(), port: 0, connectionId: '', again: {} as never };
   const events: AgentEvent[] = [

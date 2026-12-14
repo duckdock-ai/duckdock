@@ -1,4 +1,4 @@
-import { and, asc, eq, like } from 'drizzle-orm';
+import { and, asc, eq, isNull, like, ne } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { announce as told } from '../platform/lifecycle.js';
 import { newId } from './core.js';
@@ -21,7 +21,7 @@ export function addEvent(taskId: string, kind: string, actor: string, text: stri
   return event;
 }
 
-export interface Mover { by: string; why: string; skips?: boolean }
+export interface Mover { by: string; why: string; skips?: boolean; person?: boolean }
 const movers = new Map<string, Mover>();
 export function movedBy<T>(taskId: string, mover: Mover, work: () => T): T {
   if (movers.has(taskId)) return work();
@@ -34,9 +34,10 @@ function noteMove(task: Task, from: Status, given?: Mover) {
   const mover = given ?? movers.get(task.id) ?? BY_DOCK;
   if (!given) movers.delete(task.id);
   const skips = mover.skips === true;
+  const person = mover.person === true;
   const names = m().statusNames;
   const who = mover.by === MOVER.dock ? m().moverDock : mover.by === MOVER.lead ? m().moverLead : mover.by === MOVER.person ? m().moverPerson : mover.by;
-  addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips }) });
+  addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips, person }) });
   told('taskMoved', { taskId: task.id, from, to: task.status, by: mover.by });
 }
 
@@ -82,13 +83,32 @@ export function setTask(id: string, f: TaskChange, touch = true): Task | undefin
 }
 export function claimTask(id: string, activity: string): Task | undefined {
   const now = Date.now();
-  const task = orm.update(tasks).set({ status: 'running', activity, run_started: now, heartbeat: now, updated: now }).where(and(eq(tasks.id, id), eq(tasks.status, 'ready'))).returning().get();
+  const task = orm.update(tasks).set({ status: 'running', activity, run_started: now, heartbeat: now, updated: now, run_token: newId() }).where(and(eq(tasks.id, id), eq(tasks.status, 'ready'), eq(tasks.run_token, NO_RUN))).returning().get();
   if (!task) return undefined;
   noteMove(task, 'ready', BY_DOCK);
   announce({ type: 'task', task });
   if (task.parent_id) syncStory(task.parent_id);
   return task;
 }
+export const NO_RUN = '';
+export interface RunHold { token: string; stage_id: string | null }
+export function stillHeld(id: string, hold: RunHold): boolean {
+  const status: Status = hold.token === NO_RUN ? 'review' : 'running';
+  return !!orm.update(tasks).set({ heartbeat: Date.now() }).where(and(eq(tasks.id, id), eq(tasks.status, status), eq(tasks.run_token, hold.token), hold.stage_id === null ? isNull(tasks.stage_id) : eq(tasks.stage_id, hold.stage_id))).returning({ id: tasks.id }).get();
+}
+export function releaseRun(id: string, token: string): void {
+  if (token !== NO_RUN) orm.update(tasks).set({ run_token: NO_RUN }).where(and(eq(tasks.id, id), eq(tasks.run_token, token))).run();
+}
+export const releaseAllRuns = (): void => { orm.update(tasks).set({ run_token: NO_RUN }).where(ne(tasks.run_token, NO_RUN)).run(); };
+
+const INPUT_GAP = '\n\n';
+export const joinedInput = (...parts: string[]): string => parts.map((part) => part.trim()).filter(Boolean).join(INPUT_GAP);
+export const inputAdded = (id: string, text: string): string => joinedInput(getTask(id)?.pending_input ?? '', text);
+export function inputLeft(id: string, taken: string): string {
+  const now = getTask(id)?.pending_input ?? '';
+  return taken && now.startsWith(taken) ? now.slice(taken.length).trim() : now;
+}
+
 export function deleteTask(id: string) {
   const gone = getTask(id);
   const touched = [...storyTasks(id), ...releaseTasks(id), ...waitingOn(id)].map((t) => t.id);
