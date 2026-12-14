@@ -36,6 +36,9 @@ import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
 
+export const stepErrorInput = (step: string, error: string) => `The previous step "${step}" failed with this error:\n${error}\n\nFind the cause and do what this step is for.`;
+export const groupRemarks = (name: string) => `The steps of the group "${name}" sent the work back. All remarks together:`;
+
 const sleeps = (task: Task) => !!task.wake && task.wake > Date.now();
 let wakeTimer: ReturnType<typeof setTimeout> | undefined;
 const answerBy = (stage: Stage) => (stage.policy?.answer_hours ? Date.now() + stage.policy.answer_hours * HOUR_MS : null);
@@ -208,7 +211,7 @@ async function runDock(taskId: string, project: Project, pipeline: Pipeline, sta
 const hasFailed = (stage: Stage, result: StepResult): result is Outcome => 'outcome' in result && outcomeKind(stage, result.outcome)?.failure === true;
 function goesOn(stage: Stage, error: string, crashed = false): StepResult | null {
   if (stage.policy?.on_fail === 'pass') return ends(PASS, { note: m().stepFailedGoesOn(stage.name, error) });
-  if (crashed && stage.policy?.on_fail === ERROR_OUTCOME) return ends(ERROR_OUTCOME, { note: m().stepFailedToError(stage.name, error), input: m().stepErrorInput(stage.name, error) });
+  if (crashed && stage.policy?.on_fail === ERROR_OUTCOME) return ends(ERROR_OUTCOME, { note: m().stepFailedToError(stage.name, error), input: stepErrorInput(stage.name, error) });
   return null;
 }
 
@@ -487,7 +490,7 @@ function groupJoined(end: GroupEnd, joined: Joined) {
     case JOINED.failed: blocked(end.now.id, joined.text); return;
     case JOINED.held: if (running(end)) settle(end.now, end.at, holds(joined.text, joined.question, joined.asks)); return;
     case JOINED.passed: settleAnswered(end, ends(PASS)); return;
-    case JOINED.rework: settleAnswered(end, ends(REWORK, { input: `${m().groupRemarks(end.stage.name)}\n\n${joined.remarks}` })); return;
+    case JOINED.rework: settleAnswered(end, ends(REWORK, { input: `${groupRemarks(end.stage.name)}\n\n${joined.remarks}` })); return;
     default: { const never: never = joined; return never; }
   }
 }

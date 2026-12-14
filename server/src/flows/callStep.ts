@@ -15,6 +15,9 @@ import { INPUT_VALUE, PROP_VALUE } from '../shapes/stepValues.shared.js';
 import { withTask } from './stepText.js';
 import { readJson } from '../platform/stored.js';
 
+export const eachFailedInput = (tasks: string) => `Did not get to the end: ${tasks}. See their events.`;
+export const callFailedInput = (child: string, id: string) => `The called task "${child}" (${id}) stopped or was archived. See its events.`;
+
 const MINUTE_MS = 60_000;
 const CALL_CHECK_MINUTES = 10;
 const WHOLE = new RegExp(`^\\{\\{(${INPUT_VALUE.replace('.', '\\.')}|${PROP_VALUE.replace('.', '\\.')})\\.([\\w-]+(?:\\.[\\w-]+)?)\\}\\}$`);
@@ -89,7 +92,7 @@ export function callStep(task: Task, stage: Stage): StepResult {
   const child = childOf(task);
   if (!child) return started(task, stage);
   if (child.status === 'done') return ends(PASS, { note: m().callDone(stage.name, child.title), output: outputOf(child) });
-  if (child.status === 'blocked' || child.archived) return ends('fail', { note: m().callFailed(stage.name, child.title), input: m().callFailedInput(child.title, child.id) });
+  if (child.status === 'blocked' || child.archived) return ends('fail', { note: m().callFailed(stage.name, child.title), input: callFailedInput(child.title, child.id) });
   setTask(task.id, { activity: child.status === 'review' ? m().callWaitsPerson(child.title) : m().callWaits(child.title) }, false);
   return later(task.id);
 }
@@ -140,6 +143,6 @@ export function eachStep(task: Task, stage: Stage): StepResult {
   if (done.length < children.length) { setTask(task.id, { activity: m().eachWaits(done.length, children.length) }, false); return later(task.id); }
   const failed = children.filter((one) => one.status !== 'done');
   const output = { items: children.map((one) => ({ ...outputOf(one), done: one.status === 'done' })) };
-  if (failed.length) return ends('fail', { note: m().eachFailed(stage.name, failed.length, children.length), input: m().eachFailedInput(failed.map((one) => `${one.title} (${one.id})`).join(', ')), output });
+  if (failed.length) return ends('fail', { note: m().eachFailed(stage.name, failed.length, children.length), input: eachFailedInput(failed.map((one) => `${one.title} (${one.id})`).join(', ')), output });
   return ends(PASS, { note: m().eachDone(stage.name, children.length), output });
 }

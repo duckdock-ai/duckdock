@@ -1,7 +1,7 @@
 import { addEvent, getPipeline, setTask, type Stage, type Task } from '../db.js';
 import { CommandError } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { childFor, ended, later, outputOf, startAll, thisStep, valuesFor } from './callStep.js';
+import { childFor, eachFailedInput, ended, later, outputOf, startAll, thisStep, valuesFor } from './callStep.js';
 import { flowOf } from './flow.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import { type StepResult, ends, holds } from '../shapes/stepResult.shared.js';
@@ -39,6 +39,6 @@ export function branchStep(task: Task, stage: Stage): StepResult {
   const over = children.filter(ended);
   if (over.length < children.length) { setTask(task.id, { activity: m().eachWaits(over.length, children.length) }, false); return later(task.id); }
   const failed = children.filter((one) => one.status !== 'done');
-  if (failed.length) return ends('fail', { note: m().branchesFailed(stage.name, failed.length, children.length), input: m().eachFailedInput(failed.map((one) => `${one.title} (${one.id})`).join(', ')), output });
+  if (failed.length) return ends('fail', { note: m().branchesFailed(stage.name, failed.length, children.length), input: eachFailedInput(failed.map((one) => `${one.title} (${one.id})`).join(', ')), output });
   return ends(PASS, { note: m().branchesDone(stage.name, children.length), output });
 }

@@ -15,6 +15,8 @@ import type { Tried } from '../shapes/stepValues.shared.js';
 import type { TryOut } from './stepRegistry.js';
 import { withTask } from './stepText.js';
 
+export const outsideRunFailedInput = (state: string, link: string) => `The run in the outside service ended as "${state}": ${link}. Find the cause and fix it.`;
+
 const REFUSAL_CHARS = 600;
 const RUN_POLL_MS = 20_000;
 const CLOCK_SLACK_MS = 10_000;
@@ -73,7 +75,7 @@ async function watched(task: Task, stage: Stage, { action, watch, values, sendin
   } catch (e) { return holds(m().requestRefused(stage.name, via.name, 0, whyOf(e))); }
   if (run?.done) {
     const output = { command: label, passed: run.passed, output: `${run.state}\n${run.link}` };
-    return run.passed ? ends(PASS, { note: m().outsideRunPassed(stage.name, run.link), output }) : ends(FAIL, { note: m().outsideRunFailed(stage.name, run.state, run.link), input: m().outsideRunFailedInput(run.state, run.link), output });
+    return run.passed ? ends(PASS, { note: m().outsideRunPassed(stage.name, run.link), output }) : ends(FAIL, { note: m().outsideRunFailed(stage.name, run.state, run.link), input: outsideRunFailedInput(run.state, run.link), output });
   }
   if (!run && !woken) {
     const sent = await send(task, stage, sending);

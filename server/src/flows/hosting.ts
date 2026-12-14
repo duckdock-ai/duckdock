@@ -11,6 +11,8 @@ import { commitPending } from '../platform/git.js';
 import { NO_ACCESS, addressOf, hostOf, remoteAccess, type HostAccess } from '../services/hostAccess.js';
 import { withTask } from './stepText.js';
 
+export const checksFailedInput = (list: string) => `The checks of the pull request failed. Fix the cause and hand the work over again.\n\n${list}`;
+
 const HOSTING_TOOL = 'gh';
 const TOOL_TIMEOUT_MS = 60_000;
 const TOOL_OUTPUT_CHARS = 4000;
@@ -109,7 +111,7 @@ export async function checksStep(task: Task, stage: Stage, since: number, within
   const listed = rows.map((r) => `${r.bucket}  ${r.name}  ${r.link}`).join('\n');
   const output = { command: `${HOSTING_TOOL} pr checks ${branch}`, passed: !failed.length, output: listed || read.output };
   noteChecks(task, rows);
-  if (failed.length) return ends('fail', { note: m().checksFailed(stage.name, failed.map((r) => r.name).join(', ')), input: m().checksFailedInput(failed.map((r) => `${r.name} ${r.link}`.trim()).join('\n')), output });
+  if (failed.length) return ends('fail', { note: m().checksFailed(stage.name, failed.map((r) => r.name).join(', ')), input: checksFailedInput(failed.map((r) => `${r.name} ${r.link}`.trim()).join('\n')), output });
   if (rows.length && rows.every((r) => SETTLED_WELL.includes(r.bucket))) return ends('pass', { note: m().checksPassed(stage.name, rows.length), output });
   if (Date.now() - since > withinMs) return holds(m().checksTimedOut(stage.name, Math.round(withinMs / MINUTE_MS), listed || read.output));
   return waits(Date.now() + CHECKS_POLL_MS);

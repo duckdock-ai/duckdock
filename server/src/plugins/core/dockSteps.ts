@@ -23,8 +23,10 @@ import { routeIfAny, stepsAhead } from '../../flows/dispatcher.js';
 import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, checksStep, pullStep } from '../../flows/hosting.js';
 import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
-import { CHECK_RETRIES, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import { CHECK_RETRIES, checkFailedInput, policyOf, runCheck } from '../../flows/stepPolicy.js';
 import { EVIDENCE_KIND, EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
+
+export const mergeConflictInput = (base: string) => `While you worked, branch ${base} moved ahead and your changes conflict with it. Run \`git merge ${base}\` in the worktree, resolve the conflicts so that both the changes from ${base} and your task survive, finish the merge with a commit and check that the project builds.`;
 
 const MAX_WAIT_MINUTES = 10_080;
 const CHECK_TAIL_CHARS = 2000;
@@ -59,7 +61,7 @@ async function deliver(project: Project, task: Task, stage: Stage): Promise<Excl
   const moved = plan.sync ? await syncWithBase(project, task, plan.into) : false;
   if (moved && project.check_command && task.worktree) {
     const check = await checked(project, getTask(task.id) ?? task, task.worktree, stage.name);
-    if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: m().checkFailedInput(project.check_command, check.output) });
+    if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: checkFailedInput(project.check_command, check.output) });
   }
   const delivered = await mergeInto(project, getTask(task.id) ?? task, plan);
   setTask(task.id, { delivered: JSON.stringify(delivered), ...(delivered.cleanup === 'removed' ? { worktree: null } : {}) }, false);
@@ -84,7 +86,7 @@ export function mergeIntoTarget(project: Project, task: Task, stage: Stage): Pro
     try {
       return await deliver(project, now, stage);
     } catch (e) {
-      if (e instanceof MergeConflict) return ends('conflict', { note: e.message, input: m().mergeConflictInput(stage.settings?.into?.trim() || project.base_branch) });
+      if (e instanceof MergeConflict) return ends('conflict', { note: e.message, input: mergeConflictInput(stage.settings?.into?.trim() || project.base_branch) });
       return holds(e instanceof Error ? e.message : String(e));
     } finally { setTask(task.id, { activity: '' }, false); }
   }, () => setTask(task.id, { activity: m().mergeQueued }, false));
@@ -115,7 +117,7 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       const fails = (checkFails.get(task.id) ?? 0) + 1;
       checkFails.set(task.id, fails);
       if (fails > CHECK_RETRIES) return holds(m().checkStillFails(project.check_command, check.output));
-      return ends('fail', { note: m().checkFailed(project.check_command, fails, CHECK_RETRIES), input: m().checkFailedInput(project.check_command, check.output), output });
+      return ends('fail', { note: m().checkFailed(project.check_command, fails, CHECK_RETRIES), input: checkFailedInput(project.check_command, check.output), output });
     },
   },
   [STEP.command]: {
@@ -128,7 +130,7 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       setTask(task.id, { activity: m().checkRunning(command), heartbeat: Date.now() }, false);
       const result = await runCheck(command, task.worktree, timeoutMs);
       const output = { command, passed: result.ok, output: result.output };
-      return result.ok ? ends(PASS, { note: m().commandPassed(stage.name, command), output }) : ends('fail', { note: m().commandFailed(stage.name, command), input: m().checkFailedInput(command, result.output), output });
+      return result.ok ? ends(PASS, { note: m().commandPassed(stage.name, command), output }) : ends('fail', { note: m().commandFailed(stage.name, command), input: checkFailedInput(command, result.output), output });
     },
   },
   [STEP.model]: {
@@ -147,7 +149,7 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
         setTask(task.id, { activity: m().environmentRefreshing(e.name), heartbeat: Date.now() }, false);
         const result = await refreshEnvironment(e.id);
         runs.push({ command: e.refresh_command, passed: result.ok, output: result.output });
-        if (!result.ok) return ends('fail', { note: m().environmentFailed(stage.name, e.name), input: m().checkFailedInput(e.refresh_command, result.output), output: { environments: runs } });
+        if (!result.ok) return ends('fail', { note: m().environmentFailed(stage.name, e.name), input: checkFailedInput(e.refresh_command, result.output), output: { environments: runs } });
       }
       return ends(PASS, { note: m().environmentRefreshed(stage.name, environmentsOf(project.id).map((e) => e.name).join(', ')), output: { environments: runs } });
     },

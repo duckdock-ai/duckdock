@@ -15,6 +15,8 @@ import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
 import { proposeGotcha, type SettledFinding } from '../knowledge/fromFindings.js';
 
+export const reviewerRemarks = (stage: string, text: string) => `Review findings (step "${stage}"). Fix them:\n\n${text}`;
+
 function readVerdict(text: string): Verdict | null {
   const said = [...text.matchAll(/VERDICT:\s*(\w+)/gi)].at(-1)?.[1]?.toLowerCase();
   return VERDICTS.find((v) => v === said) ?? null;
@@ -140,5 +142,5 @@ function verdictOf(task: Task, run: AgentRun): Exclude<StepResult, Waiting> {
   const review = reviewOf(run);
   if (!review) return holds(m().noVerdict(stage.name));
   if (outcome.review) addEvent(task.id, 'agent', stage.name, `${m().verdictLine(review.verdict)}\n\n${formatReview(review)}`, { runId, detail: JSON.stringify({ verdict: review.verdict }) });
-  return review.verdict === PASS ? ends(PASS, { output: review }) : ends(review.verdict, { input: m().reviewerRemarks(stage.name, formatReview(review)), output: review });
+  return review.verdict === PASS ? ends(PASS, { output: review }) : ends(review.verdict, { input: reviewerRemarks(stage.name, formatReview(review)), output: review });
 }

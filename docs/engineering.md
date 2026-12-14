@@ -219,8 +219,13 @@ Rules:
   `DUCKDOCK_HOME`. The engine gives every run a sandbox `DUCKDOCK_HOME` (`sandboxEnv` in
   `server/src/flows/agentLimits.ts`). Never start anything on 4400/4401 or write to `~/.duckdock`.
 - Text for a person goes through the dictionary even when it is an error. Text addressed to an agent
-  (tool descriptions and tool answers such as `'summary is required'`) is English and stays next to
-  the tool.
+  (tool descriptions and tool answers such as `'summary is required'`, what a step hands to the next
+  agent such as `checkFailedInput` in `server/src/flows/stepPolicy.ts`, the note after a restart) is
+  English, whatever language people use, and stays next to the code that writes it; a snapshot pins it
+  (`server/test/agentInputs.test.ts`, `server/test/promptSurface.test.ts`). So a change of language does
+  not change what an agent reads or break its cached prompt.
+- The one exception is a seeded agent prompt (`seedCoder` and the other seeds): a person reads and edits
+  it as their own text, so it comes from the dictionary in the workspace language.
 
 **Today:** the port variables are read with `Number(...)` rather than a schema, and a few person-facing
 literals are not in the dictionary yet (§11).
@@ -412,6 +417,7 @@ Known gaps, kept here so nobody mistakes them for the pattern. Each is a follow-
 | `JSON.parse(...) as T` without a schema | the interface, which has no schema library (31 files; `grep -rn "JSON.parse" web/src`); the `*.shared.ts` readers the interface imports parse to `unknown` and narrow by hand | §6 |
 | Port variables read with `Number(...)` instead of a schema | `server/src/platform/http.ts`, `cli/src/lib/env.ts`, `web/vite.config.ts` | §5 |
 | Person-facing literals outside the dictionaries | refusals thrown in `server/src/platform/files.ts` | §5 |
+| Agent-facing texts still in the dictionaries: the lead agent's system prompt and side-question prompt, and the briefs a task agent gets before its first turn (`memoryBrief`, `environmentBrief`, `internetBrief` and others) | `server/src/platform/i18n.ts` | §5 |
 | Bare `catch {}` and `.catch(() => {})` with no named reason (19 places) | `server/src/platform/git.ts`, `server/src/platform/merge.ts`, `server/src/flows/dispatcher.ts`, `server/src/tasks/taskCommands.ts`, `server/src/agents/connections.ts` and others | §13 |
 | Entity types and constants declared twice | `server/src/db.ts` and `web/src/platform/api.ts`; `PARTS` in `server/src/admin/transfer.ts` and `web/src/projects/parts.ts`; option colours in `server/src/fields/properties.ts` and `web/src/platform/props.tsx` | §8 |
 | Tools written by hand per entry instead of generated from commands | `server/src/chat/leadDesk.ts`, `server/src/flows/runtools.ts`, `server/src/chat/operator.ts` | §7 |

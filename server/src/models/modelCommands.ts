@@ -17,6 +17,8 @@ import { confirm, driftOf, readModel } from './manifest.js';
 import type { StoredChart } from '../shapes/statechart.shared.js';
 import { CHECKER, installChecker, MIN_JAVA, modelTool, WrongDownload, type Tool } from './tool.js';
 
+export const modelsFailedInput = (found: string) => `DuckDock checked the project's models and the check failed. Work through each one and do not weaken a rule to make it pass.\n\n${found}`;
+
 const PASSED = 'pass';
 const FAILED = 'fail';
 const MAX_FOLDER_CHARS = 300;
@@ -52,7 +54,7 @@ export async function modelStep(task: Task, stage: Stage, timeoutMs: number): Pr
   const output = { runs: kept(runs) };
   const failed = runs.filter((run) => !run.passed);
   if (!failed.length) return ends(PASSED, { note: m().modelsPassed(stage.name, runs.length), output });
-  return ends(FAILED, { note: m().modelsFailed(stage.name, failed.map((run) => run.title).join(', ')), input: m().modelsFailedInput(failed.map((run) => `## ${run.title} (${run.path})\n${run.output}`).join('\n\n')), output });
+  return ends(FAILED, { note: m().modelsFailed(stage.name, failed.map((run) => run.title).join(', ')), input: modelsFailedInput(failed.map((run) => `## ${run.title} (${run.path})\n${run.output}`).join('\n\n')), output });
 }
 
 export const modelCheck = define({

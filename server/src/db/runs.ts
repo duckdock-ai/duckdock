@@ -24,6 +24,8 @@ export function setEventDetail(id: number, detail: string) {
 
 export { RUN_KIND, type RunKind } from './schema/index.js';
 import type { RunKind } from './schema/index.js';
+
+export const RESUME_AFTER_RESTART = 'Your previous run was cut short by a server restart. First check the state of the working copy (git status, what is already done), then continue the task from where you stopped. Do not start over.';
 export interface RunStart { id: string; kind: RunKind; projectId: string; taskId?: string; agent: string; runtime: string; connectionId: string | null; person?: string | undefined }
 export function startRunRow(r: RunStart) {
   const author = r.person ?? (r.taskId ? orm.select({ author: tasks.author }).from(tasks).where(eq(tasks.id, r.taskId)).get()?.author : undefined) ?? '';
@@ -80,7 +82,7 @@ export function recoverInterrupted() {
       movedBy(t.id, { by: MOVER.dock, why: m().whyServerRestarted }, () => setTask(t.id, { status: 'blocked', activity: '' }));
     } else {
       addEvent(t.id, 'system', 'dock', m().resumedAfterRestart);
-      movedBy(t.id, { by: MOVER.dock, why: m().whyServerRestarted }, () => setTask(t.id, { status: 'ready', activity: '', pending_input: [t.pending_input, m().resumeAfterRestart].filter(Boolean).join('\n\n') }, false));
+      movedBy(t.id, { by: MOVER.dock, why: m().whyServerRestarted }, () => setTask(t.id, { status: 'ready', activity: '', pending_input: [t.pending_input, RESUME_AFTER_RESTART].filter(Boolean).join('\n\n') }, false));
     }
   }
 }
