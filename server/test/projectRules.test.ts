@@ -57,3 +57,8 @@ test('the paths an agent touches are read from file tools and from a patch', () 
   expect(touchedPaths({ file_path: 'a.ts', pattern: 'x' })).toEqual(['a.ts']);
   expect(touchedPaths({ input: '*** Begin Patch\n*** Update File: web/a.ts\n@@\n*** Add File: b.ts\n*** End Patch' })).toEqual(['web/a.ts', 'b.ts']);
 });
+
+test('a path that runs through a file is touched without an error', () => {
+  const repo = repoWith({ [AGENT_RULES]: 'Root rules.', scratch: 'a file, not a folder' });
+  expect(nearRules(repo, READS_ITSELF.nothing)(['scratch/sum.ts'])).toEqual([]);
+});
