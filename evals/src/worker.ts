@@ -136,8 +136,8 @@ async function main() {
   const cell = await parseArgs();
   const dir = mkdtempSync(join(cellRoot(), `${cell.arm}-${cell.runtime}-${cell.task.id}-r${cell.rep}-`));
   try {
-    const record = await runCell(cell, dir);
     mkdirSync(dirname(cell.out), { recursive: true });
+    const record = await runCell(cell, dir);
     writeFileSync(cell.out, JSON.stringify(record, null, 1));
     console.log(JSON.stringify({ arm: record.arm, runtime: record.runtime, task: record.task, rep: record.rep, score: record.score, outcome: record.outcome, wall_s: Math.round(record.wall_s), weighted: record.weighted, route: record.route }));
     if (!process.env.EVAL_KEEP) rmSync(dir, { recursive: true, force: true });
