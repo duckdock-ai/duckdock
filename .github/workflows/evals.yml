@@ -1,8 +1,6 @@
 name: evals
 
 on:
-  schedule:
-    - cron: '41 2 * * *'
   workflow_dispatch:
     inputs:
       runtimes:
@@ -37,10 +35,10 @@ jobs:
     timeout-minutes: 300
     env:
       EVAL_ANTHROPIC_API_KEY: ${{ secrets.EVAL_ANTHROPIC_API_KEY }}
-      RUNTIMES: ${{ inputs.runtimes || 'duckdock,claude-code,codex' }}
-      MODEL: ${{ inputs.model || 'haiku' }}
-      REPS: ${{ inputs.reps || '3' }}
-      TASKS: ${{ inputs.tasks || '' }}
+      RUNTIMES: ${{ inputs.runtimes }}
+      MODEL: ${{ inputs.model }}
+      REPS: ${{ inputs.reps }}
+      TASKS: ${{ inputs.tasks }}
       OUT: ${{ github.workspace }}/eval-results
     steps:
       - name: Look for the model key

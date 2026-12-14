@@ -147,7 +147,7 @@ commands fail. Never under `~/.duckdock`: that is the operator's live DuckDock.
 
 - `check.yml`, job *Harness evals on a scripted model*: `bun run eval:mechanics` on every pull request,
   with no model keys.
-- `evals.yml`: the battery on real models, nightly and by hand from the Actions tab (runtimes, model,
+- `evals.yml`: the battery on real models, only by hand from the Actions tab, never on a schedule or a pull request (runtimes, model,
   trials and tasks are inputs; Haiku and three trials by default). It needs the repository secret
   `EVAL_ANTHROPIC_API_KEY`, an Anthropic API key. Without it the job ends at once with a notice. The
   readout goes into the run summary, and the records into the `eval-results` artifact.

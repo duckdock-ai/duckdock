@@ -128,9 +128,9 @@ tool calls. Continuous integration runs it on every pull request.
 Pass `--scripted` to `eval:battery` to run your own suite this way. Every task in the suite needs a
 `script`, the turns the model plays.
 
-## Nightly runs on real models
+## Real-model runs in GitHub Actions
 
-The `evals` workflow runs the battery every night and on demand from the Actions tab, on Haiku with three
+The `evals` workflow runs the battery only when a person starts it from the Actions tab, never on a schedule or a pull request. By default it runs on Haiku with three
 trials per case. It reads the key from the repository secret `EVAL_ANTHROPIC_API_KEY`. Without the secret,
 the workflow ends at once with a notice and spends nothing. The readout is shown in the run summary, and
 the records are kept as an artifact for 30 days.
