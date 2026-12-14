@@ -30,6 +30,7 @@ import { usePageMentions } from './pageMentions';
 import { TaskLinks } from './TaskLinks';
 import { useAcceptLabel } from './Acceptance';
 import { PullRow } from '../platform/PullRow';
+import { WatchFact } from './WatchLine';
 import { ask } from '../platform/confirm';
 import { PropField, schemaOf, valuesOf } from '../platform/props';
 import { SkillPicker, parseSkills } from '../platform/SkillPicker';
@@ -276,6 +277,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
       ))}
       {task.branch && <div className="prop"><dt>{t.task.propBranch}</dt><dd><BranchFact task={task} project={project} notify={notify} /></dd></div>}
       {(task.pulls ?? []).length > 0 && <div className="prop"><dt>{t.task.propPull}</dt><dd className="pull-rows">{(task.pulls ?? []).map((pull) => <PullRow key={pull.id} pull={pull} />)}</dd></div>}
+      {task.watch && <div className="prop"><dt>{t.task.propWatch}</dt><dd><WatchFact task={task} watch={task.watch} act={act} /></dd></div>}
       {inRelease && <div className="prop"><dt>{t.release.prop}</dt><dd><button type="button" className="link" onClick={() => showTask(inRelease.project_id, inRelease.id)}>{inRelease.title}</button></dd></div>}
       {(spentOf(task) > 0 || task.loops > 0) && (
         <div className="prop"><dt>{t.task.propCost}</dt><dd className="prop-spent"><span title={tokensDetail(t, task)}><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text></span><TaskSpend task={task} /></dd></div>

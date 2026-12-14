@@ -1,5 +1,6 @@
 import type { Check, Combine } from '../shapes/condition.shared.js';
 import type { TaskEventName } from '../shapes/taskEvents.shared.js';
+import { m } from '../platform/i18n.js';
 
 export interface RuleTemplate { key: string; event: TaskEventName; checks: Check[]; combine: Combine; command: string; input: Record<string, string>; decides: boolean }
 export interface SetTemplate { key: string; rules: RuleTemplate[] }
@@ -23,8 +24,18 @@ const acceptSmall: RuleTemplate = { key: 'accept_small', event: 'task.waits', co
 const mergeSmall: RuleTemplate = { ...acceptSmall, key: 'merge_small', checks: [criteriaMet, touchesNothing, fewFiles, fewLines, checkPassed, delivers] };
 const acceptGreen: RuleTemplate = { ...acceptSmall, key: 'accept_green', checks: [criteriaMet, touchesNothing] };
 
-export const SHIPPED_SETS: SetTemplate[] = [
+const makeItACheck = (): RuleTemplate => ({
+  key: 'make_it_a_check', event: 'review.repeated', checks: [], combine: 'all', command: 'task.create', decides: false,
+  input: { project_id: '{{task.project}}', title: m().makeItACheckTitle, description: m().makeItACheckAbout },
+});
+
+const SHIPPED_SETS: SetTemplate[] = [
   { key: 'solo', rules: [assessRisk, acceptGreen] },
   { key: 'team', rules: [assessRisk, holdUnmet, acceptSmall, mergeSmall] },
   { key: 'many_projects', rules: [assessRisk, reassessRisk, holdUnmet, acceptSmall] },
+];
+
+export const shippedSets = (): SetTemplate[] => [
+  ...SHIPPED_SETS,
+  { key: 'pull_watch', rules: [makeItACheck()] },
 ];

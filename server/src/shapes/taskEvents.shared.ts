@@ -10,10 +10,11 @@ export const TASK_EVENTS = {
   'task.failed': ['reason'],
   'schedule.fired': ['trigger'],
   'service.event': ['trigger', 'key'],
-  'pull_request.changed': ['number', 'state', 'review', 'checks'],
+  'pull_request.changed': ['number', 'state', 'review', 'checks', 'comments', 'threads', 'mergeable', 'head'],
+  'review.repeated': ['kind', 'pulls', 'samples'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type TaskEventName = keyof typeof TASK_EVENTS;
-export const TASK_EVENT_NAMES: readonly TaskEventName[] = ['task.created', 'task.moved', 'task.waits', 'step.finished', 'evidence.recorded', 'evidence.outdated', 'decision.made', 'run.over', 'task.failed', 'schedule.fired', 'service.event', 'pull_request.changed'];
+export const TASK_EVENT_NAMES: readonly TaskEventName[] = ['task.created', 'task.moved', 'task.waits', 'step.finished', 'evidence.recorded', 'evidence.outdated', 'decision.made', 'run.over', 'task.failed', 'schedule.fired', 'service.event', 'pull_request.changed', 'review.repeated'];
 export const isTaskEvent = (value: string): value is TaskEventName => TASK_EVENT_NAMES.some((one) => one === value);
 export const eventFields = (name: string): readonly string[] => (isTaskEvent(name) ? TASK_EVENTS[name] : []);

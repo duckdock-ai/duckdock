@@ -8,7 +8,7 @@ export const PULL_ORIGINS = ['step', 'branch', 'taken', 'outside'] as const;
 export type PullOrigin = (typeof PULL_ORIGINS)[number];
 export const PULL_FILTERS = ['open', 'review_requested', 'inbox', 'mine', 'bots', 'closed'] as const;
 export type PullFilter = (typeof PULL_FILTERS)[number];
-export const PULL_WAITS = ['review_requested', 'checks_failed'] as const;
+export const PULL_WAITS = ['review_requested', 'checks_failed', 'watch_handed', 'ready_to_merge'] as const;
 export type PullWait = (typeof PULL_WAITS)[number];
 
 export interface CheckCounts { passed: number; failed: number; running: number; skipped: number }
@@ -35,6 +35,7 @@ export interface PullShown {
   checks_counts: CheckCounts;
   comments: number;
   threads_open: number;
+  mergeable: string;
   additions: number;
   deletions: number;
   files: number;
@@ -46,7 +47,7 @@ export interface PullShown {
 
 export interface PullSyncShown { repo: string; polled: number | null; problem: string; limited_until: number | null }
 export interface PullList { pulls: PullShown[]; syncs: PullSyncShown[]; logins: string[] }
-export interface PullWaiting { kind: PullWait; pull: PullShown }
+export interface PullWaiting { kind: PullWait; pull: PullShown; text?: string }
 
 export const isLive = (pull: { state?: string }): boolean => pull.state === 'open' || pull.state === 'draft';
 export const livesFirst = <T extends { state: string; host_updated: number }>(pulls: T[]): T[] => [...pulls].sort((a, b) => Number(isLive(b)) - Number(isLive(a)) || b.host_updated - a.host_updated);

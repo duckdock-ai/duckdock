@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "60a07b16-59d1-4440-89a5-1d47545ec7e0",
+  "id": "6a67c8ef-20f9-4a74-ad1d-764a0275bd58",
   "prevIds": [
-    "62018329-1c00-40d2-97f3-c0a63f0f94ef"
+    "60a07b16-59d1-4440-89a5-1d47545ec7e0"
   ],
   "ddl": [
     {
@@ -220,6 +220,14 @@
     },
     {
       "name": "permission_rules",
+      "entityType": "tables"
+    },
+    {
+      "name": "pull_watches",
+      "entityType": "tables"
+    },
+    {
+      "name": "review_kinds",
       "entityType": "tables"
     },
     {
@@ -6324,6 +6332,16 @@
     },
     {
       "table": "pull_requests",
+      "name": "mergeable",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_requests",
       "name": "task_id",
       "type": "text",
       "notNull": false,
@@ -6983,6 +7001,196 @@
       "entityType": "columns"
     },
     {
+      "table": "pull_watches",
+      "name": "task_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "pull_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "started",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "until",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "ended",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "ended_why",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "stop",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "checks_etag",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "checks_sha",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "base_etag",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "allow_sha",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "problems",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "pending",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pull_watches",
+      "name": "reacted",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "review_kinds",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "review_kinds",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "review_kinds",
+      "name": "pull_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "review_kinds",
+      "name": "sample",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "review_kinds",
+      "name": "ts",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "chat",
       "name": "chat_project",
       "columns": [
@@ -7531,6 +7739,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "pull_watches",
+      "name": "pull_watches_pull",
+      "columns": [
+        {
+          "value": "pull_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "agent_session_entries",
       "name": "fk_agent_session_entries_session_id_agent_sessions_id_fk",
       "columns": [
@@ -8041,6 +8263,66 @@
       "entityType": "fks"
     },
     {
+      "table": "pull_watches",
+      "name": "fk_pull_watches_task_id_tasks_id_fk",
+      "columns": [
+        "task_id"
+      ],
+      "tableTo": "tasks",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "pull_watches",
+      "name": "fk_pull_watches_pull_id_pull_requests_id_fk",
+      "columns": [
+        "pull_id"
+      ],
+      "tableTo": "pull_requests",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "review_kinds",
+      "name": "fk_review_kinds_project_id_projects_id_fk",
+      "columns": [
+        "project_id"
+      ],
+      "tableTo": "projects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "review_kinds",
+      "name": "fk_review_kinds_pull_id_pull_requests_id_fk",
+      "columns": [
+        "pull_id"
+      ],
+      "tableTo": "pull_requests",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "agent_session_entries",
       "name": "agent_session_entries_pk",
       "columns": [
@@ -8108,6 +8390,17 @@
       "columns": [
         "site",
         "repo"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "review_kinds",
+      "name": "review_kinds_pk",
+      "columns": [
+        "project_id",
+        "kind",
+        "pull_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -8531,6 +8824,15 @@
       "name": "permission_rules_pk",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "pull_watches",
+      "name": "pull_watches_pk",
+      "columns": [
+        "task_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

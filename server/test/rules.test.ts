@@ -45,7 +45,7 @@ test('every shipped set uses only public primitives: events a person can pick, c
   const events = (await dock.call('rule.events', {}, z.array(z.object({ name: z.string(), fields: z.array(z.string()) })))).map((one) => one.name);
   const allowed = await dock.call('rule.commands', {}, z.array(z.object({ name: z.string(), decides: z.boolean() })));
   const all = await sets();
-  expect(all.filter((one) => one.shipped).map((one) => one.shipped)).toEqual(['solo', 'team', 'many_projects']);
+  expect(all.filter((one) => one.shipped).map((one) => one.shipped)).toEqual(['solo', 'team', 'many_projects', 'pull_watch']);
   for (const set of all.filter((one) => one.shipped)) {
     for (const rule of set.rules) {
       expect(events).toContain(rule.event);

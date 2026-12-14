@@ -118,7 +118,7 @@ export function stepIssue(data: Pick<StageData, 'kind' | 'agent_id' | 'settings'
   const missing = type?.settings.find((f) => f.required && !data.settings?.[f.id]?.trim());
   return missing ? { lacks: 'setting', setting: missing.id } : null;
 }
-const STEP_ICONS: Record<string, IconName> = { work: 'stepWork', review: 'stepReview', check: 'stepCheck', human: 'stepHuman', command: 'stepCommand', merge: 'stepMerge', push: 'stepPush', pull: 'stepPull', checks: 'stepChecks', request: 'link', service: 'customize', own: 'tools', knowledge: 'memory', environment: 'live', wait: 'history', model: 'stepCheck', condition: 'branch', switch: 'branch', branches: 'pipelines', call: 'pipelines', each: 'list' };
+const STEP_ICONS: Record<string, IconName> = { work: 'stepWork', review: 'stepReview', check: 'stepCheck', human: 'stepHuman', command: 'stepCommand', merge: 'stepMerge', push: 'stepPush', pull: 'stepPull', checks: 'stepChecks', watch: 'history', request: 'link', service: 'customize', own: 'tools', knowledge: 'memory', environment: 'live', wait: 'history', model: 'stepCheck', condition: 'branch', switch: 'branch', branches: 'pipelines', call: 'pipelines', each: 'list' };
 export const stepIcon = (kind: string): IconName => STEP_ICONS[kind] ?? 'pipelines';
 
 export function liveMap(pipeline: Pick<Pipeline, 'id' | 'edges' | 'stages'>, tasks: Task[]): LiveMap {

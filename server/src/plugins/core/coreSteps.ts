@@ -5,6 +5,7 @@ import { COMBINE, NO, ELSE } from '../../shapes/condition.shared.js';
 import { PERFORMER } from '../../shapes/performers.shared.js';
 import { JOINS, PASS } from '../../shapes/pipeline.shared.js';
 import { definePlugin } from '../plugin.js';
+import { WATCH_DEFAULTS, WATCH_SETTINGS } from '../../shapes/pullWatch.shared.js';
 import type { StepOutcome, StepSetting, StepType } from '../../flows/stepRegistry.js';
 
 const NEXT: StepOutcome = { id: PASS, to: 'next' };
@@ -29,6 +30,12 @@ const DECISION_NAMES: StepSetting[] = [
   { id: 'criteria', pick: 'checks' }, { id: 'criteria_combine', choices: COMBINE, fallback: 'all' }, { id: 'criteria_block', choices: SWITCH, fallback: 'off' },
 ];
 
+const WATCH_STEP_SETTINGS: StepSetting[] = [
+  { id: WATCH_SETTINGS.days, fallback: WATCH_DEFAULTS.days }, { id: WATCH_SETTINGS.pushes, fallback: WATCH_DEFAULTS.pushes },
+  { id: WATCH_SETTINGS.protectedFiles, long: true, fallback: WATCH_DEFAULTS.protectedFiles }, { id: WATCH_SETTINGS.toPerson, long: true, fallback: WATCH_DEFAULTS.toPerson },
+  { id: WATCH_SETTINGS.flaky, long: true, fallback: WATCH_DEFAULTS.flaky }, { id: WATCH_SETTINGS.never, long: true, fallback: WATCH_DEFAULTS.never }, { id: WATCH_SETTINGS.repeats, fallback: WATCH_DEFAULTS.repeats },
+];
+
 const CORE_STEP_TYPES: StepType[] = [
   { id: STEP.work, performer: PERFORMER.agent, section: 'agents', timed: true, settings: [{ id: 'output', pick: 'form' }, { id: 'doubt', choices: SWITCH, fallback: 'off' }, { id: 'marks', choices: SWITCH, fallback: 'off' }, { id: 'lessons', choices: SWITCH, fallback: 'on' }], outcomes: [NEXT] },
   { id: STEP.review, performer: PERFORMER.agent, section: 'agents', readOnly: true, timed: true, needsProof: true, together: true, outcomes: [NEXT, { id: 'changes', to: 'author', rework: true }] },
@@ -42,6 +49,7 @@ const CORE_STEP_TYPES: StepType[] = [
   { id: STEP.wait, performer: PERFORMER.dock, section: 'waiting', settings: [{ id: 'minutes' }, { id: 'until', values: true }], outcomes: [NEXT] },
   { id: STEP.push, performer: PERFORMER.dock, section: 'git', settings: [{ id: 'remote' }], outcomes: [NEXT] },
   { id: STEP.pull, performer: PERFORMER.dock, section: 'git', delivers: true, settings: [{ id: 'remote' }, { id: 'into', pick: 'branch' }, { id: 'pull_title', values: true }, { id: 'pull_body', long: true, values: true }, { id: 'pull_draft', choices: SWITCH, fallback: 'off' }], outcomes: [NEXT] },
+  { id: STEP.watch, performer: PERFORMER.dock, section: 'git', settings: WATCH_STEP_SETTINGS, outcomes: [NEXT, { id: 'fix', to: 'author', rework: true }] },
   { id: STEP.checks, performer: PERFORMER.dock, section: 'checks', timed: true, proves: true, outcomes: [NEXT, FAILED] },
   { id: STEP.service, performer: PERFORMER.dock, section: 'services', inputs: ACTION_INPUT, settings: [{ id: 'connection', required: true, pick: 'service' }, { id: 'action', required: true, pick: 'action' }], timed: true, outcomes: [NEXT, FAILED] },
   { id: STEP.own, performer: PERFORMER.dock, section: 'services', inputs: ACTION_INPUT, settings: [{ id: 'run', required: true, pick: 'command' }], outcomes: [NEXT] },
