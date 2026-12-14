@@ -47,3 +47,4 @@ if (!listAgents().length) {
   createAgent({ name: 'Reviewer', about: m().seedAbout.reviewer, read_only: 1, role: 'reviewer', look: 'reviewer', runtime: 'claude-code', max_turns: READER_TURNS, prompt: m().seedReviewer, seed: 'reviewer', seed_hash: promptHash(m().seedReviewer) });
   createAgent({ name: 'Researcher', about: m().seedAbout.researcher, read_only: 1, role: 'researcher', look: 'researcher', runtime: 'claude-code', max_turns: READER_TURNS, prompt: m().seedResearcher, seed: 'researcher', seed_hash: promptHash(m().seedResearcher) });
 }
+export * from './db/pulls.js';

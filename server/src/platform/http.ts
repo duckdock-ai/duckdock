@@ -5,7 +5,7 @@ import { CommandError, run, type Actor, type Command } from './command.js';
 export interface Env { Variables: { actor: Actor } }
 export type Ctx = Context<Env>;
 
-export const HTTP = { ok: 200, accepted: 202, invalid: 400, unauthorized: 401, forbidden: 403, notFound: 404, methodNotAllowed: 405, conflict: 409, tooLarge: 413, failed: 500, upstream: 502 } as const;
+export const HTTP = { ok: 200, accepted: 202, notModified: 304, invalid: 400, unauthorized: 401, forbidden: 403, notFound: 404, methodNotAllowed: 405, conflict: 409, tooLarge: 413, tooMany: 429, failed: 500, upstream: 502 } as const;
 const STATUS = { invalid: HTTP.invalid, not_found: HTTP.notFound, forbidden: HTTP.forbidden, conflict: HTTP.conflict } as const;
 const DEFAULT_PORT = 4400;
 export const LOOPBACK = '127.0.0.1';

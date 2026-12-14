@@ -131,6 +131,7 @@ another direct write.
 | `tasks` | Task commands, task tools, views and reviews |
 | `flows` | The engine: the dispatcher, steps, runs, the task agent tools |
 | `services` | Outside services: their catalog with examples, sign-in (OAuth), actions and events |
+| `hosting` | Pull requests of the code hosts: reading them every minute, linking them to tasks, the project list and the tasks made from one |
 | `knowledge` | Project memory, skills, diagrams and search |
 | `chat` | The lead agent and the outside connection |
 | `projects` | Projects, linked projects, named commands |

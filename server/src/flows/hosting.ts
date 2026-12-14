@@ -1,13 +1,14 @@
 import { type Held, type StepResult, ends, holds, waits, isHeld } from '../shapes/stepResult.shared.js';
 import { z } from 'zod';
-import { flowStore, type Project, type Stage, type Task } from '../db.js';
-import { STEP } from '../shapes/steps.shared.js';
+import { changePull, openedByStep, pullsOfTask, type PullRequestRow, type Project, type Stage, type Task } from '../db.js';
+import { announce } from '../platform/lifecycle.js';
+import { isLive, type CheckState } from '../shapes/pulls.shared.js';
 import { git, gitWith } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { runProgram, type ShellResult } from '../platform/shell.js';
 import { commitPending } from '../platform/git.js';
-import { NO_ACCESS, remoteAccess, type HostAccess } from '../services/hostAccess.js';
+import { NO_ACCESS, addressOf, hostOf, remoteAccess, type HostAccess } from '../services/hostAccess.js';
 import { withTask } from './stepText.js';
 
 const HOSTING_TOOL = 'gh';
@@ -48,20 +49,49 @@ async function placeOf(task: Task, stage: Stage): Promise<Place | Held> {
   catch (e) { return holds(m().hostAccessFailed(stage.name, said(e))); }
 }
 
+const PULL_ADDRESS = /^\/([^/]+\/[^/]+)\/pull\/(\d+)\/?$/;
+function notePull(task: Task, url: string, title: string): void {
+  const address = addressOf(url);
+  const parts = address && URL.canParse(url) ? PULL_ADDRESS.exec(new URL(url).pathname) : null;
+  const service = address ? hostOf(address.host).service : null;
+  if (!address || !parts?.[1] || !parts[2] || !service || !task.branch) return;
+  const place = { site: address.site, repo: parts[1] };
+  openedByStep({ ...place, host: service, number: Number(parts[2]), url, head_ref: task.branch, title }, task.id);
+  announce('pullPushed', place);
+}
+
+const takenPull = (task: Task): PullRequestRow | undefined => pullsOfTask(task.id).find((row) => row.origin === 'taken');
+async function pushToTaken(task: Task, stage: Stage, pull: PullRequestRow): Promise<HostingResult> {
+  if (!task.worktree || !task.branch) return holds(m().noWorktree);
+  if (!isLive(pull)) return holds(m().pullTakenGone(stage.name, pull.url));
+  const target = `${pull.site}/${pull.head_repo}.git`;
+  let access = NO_ACCESS;
+  try {
+    access = await remoteAccess(target, task);
+    await commitPending(task);
+    await gitWith(task.worktree, access.env, ['push', target, `${task.branch}:refs/heads/${pull.head_ref}`]);
+  } catch (e) { return holds(m().pushFailed(pull.head_repo, access.hide(said(e)))); }
+  announce('pullPushed', { site: pull.site, repo: pull.repo });
+  return ends('pass', { note: m().pullUpdated(stage.name, pull.url), output: { command: `git push ${target} ${task.branch}:${pull.head_ref}`, passed: true, output: pull.url } });
+}
+
 export async function pullStep(task: Task, project: Project, stage: Stage): Promise<HostingResult> {
+  const taken = takenPull(task);
+  if (taken) return pushToTaken(task, stage, taken);
   const at = await placeOf(task, stage);
   if (isHeld(at)) return at;
   const { cwd, branch, remote, access } = at;
   try { await commitPending(task); await gitWith(cwd, access.env, ['push', '--set-upstream', remote, branch]); }
   catch (e) { return holds(m().pushFailed(remote, access.hide(said(e)))); }
-  const already = await openPull(at, branch);
-  if (already) return ends('pass', { note: m().pullUpdated(stage.name, already), output: { command: `git push ${remote} ${branch}`, passed: true, output: already } });
   const given = stage.settings ?? {};
   const title = withTask(given.pull_title?.trim() || task.title, task);
+  const already = await openPull(at, branch);
+  if (already) { notePull(task, already, title); return ends('pass', { note: m().pullUpdated(stage.name, already), output: { command: `git push ${remote} ${branch}`, passed: true, output: already } }); }
   const body = withTask(given.pull_body?.trim() || task.description || task.title, task);
   const made = await toolIn(cwd, access, ['pr', 'create', '--head', branch, '--base', given.into?.trim() || project.base_branch, '--title', title, '--body', body, ...(given.pull_draft === 'on' ? ['--draft'] : [])]);
   if (!made.ok) return holds(m().pullFailed(stage.name, made.output));
   const url = made.output.split('\n').findLast((line) => line.startsWith('http')) ?? made.output;
+  notePull(task, url, title);
   return ends('pass', { note: m().pullOpened(stage.name, url), output: { command: `${HOSTING_TOOL} pr create`, passed: true, output: url } });
 }
 
@@ -78,22 +108,17 @@ export async function checksStep(task: Task, stage: Stage, since: number, within
   const failed = rows.filter((r) => SETTLED_BADLY.includes(r.bucket));
   const listed = rows.map((r) => `${r.bucket}  ${r.name}  ${r.link}`).join('\n');
   const output = { command: `${HOSTING_TOOL} pr checks ${branch}`, passed: !failed.length, output: listed || read.output };
+  noteChecks(task, rows);
   if (failed.length) return ends('fail', { note: m().checksFailed(stage.name, failed.map((r) => r.name).join(', ')), input: m().checksFailedInput(failed.map((r) => `${r.name} ${r.link}`.trim()).join('\n')), output });
   if (rows.length && rows.every((r) => SETTLED_WELL.includes(r.bucket))) return ends('pass', { note: m().checksPassed(stage.name, rows.length), output });
   if (Date.now() - since > withinMs) return holds(m().checksTimedOut(stage.name, Math.round(withinMs / MINUTE_MS), listed || read.output));
   return waits(Date.now() + CHECKS_POLL_MS);
 }
 
-const kept = z.object({ passed: z.boolean(), output: z.string() });
-export interface PullState { url: string; checks: 'passed' | 'failed' | '' }
-
-export function pullOf(taskId: string): PullState | null {
-  const opened = flowStore.lastDone(taskId, STEP.pull);
-  const request = opened && readJson(opened.output, kept, { passed: false, output: '' });
-  const url = request?.output.split('\n').findLast((line) => line.startsWith('http')) ?? '';
-  if (!opened || !url) return null;
-  const read = flowStore.lastDone(taskId, STEP.checks);
-  if (!read || read.started < opened.started) return { url, checks: '' };
-  return { url, checks: readJson(read.output, kept, { passed: false, output: '' }).passed ? 'passed' : 'failed' };
+const RUNNING_BUCKETS = ['pending'];
+function noteChecks(task: Task, rows: z.infer<typeof checkRows>): void {
+  const counts = { passed: rows.filter((r) => r.bucket === 'pass').length, failed: rows.filter((r) => SETTLED_BADLY.includes(r.bucket)).length, running: rows.filter((r) => RUNNING_BUCKETS.includes(r.bucket)).length, skipped: rows.filter((r) => r.bucket === 'skipping').length };
+  const checks: CheckState = counts.failed ? 'failing' : counts.running ? 'pending' : counts.passed ? 'passing' : '';
+  const pull = pullsOfTask(task.id).find(isLive);
+  if (pull && rows.length) changePull(pull.id, { checks, checks_counts: JSON.stringify(counts) });
 }
-

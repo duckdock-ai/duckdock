@@ -1,5 +1,5 @@
 
-export const PANEL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'code', 'settings', 'customize'] as const;
+export const PANEL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'code', 'settings', 'customize'] as const;
 export type PanelView = (typeof PANEL_VIEWS)[number];
 export const SECTIONS = ['project', 'general', 'notifications', 'people', 'accounts', 'models', 'services', 'skills', 'plugins'] as const;
 export type Section = (typeof SECTIONS)[number];
