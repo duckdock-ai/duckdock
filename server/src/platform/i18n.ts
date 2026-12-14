@@ -1964,7 +1964,7 @@ const en: typeof ru = {
   chatFailed: (error) => `The lead agent stopped with an error: ${error || 'unknown error'}`,
   chatNoProject: 'Project not found',
   chatSeeImage: 'Look at the attached image.',
-  chatStopped: 'Stopped by the operator.',
+  chatStopped: 'Stopped by you.',
   leadStoppedAt: (partial: string) => `The person stopped your last answer. They saw only this much of it:\n${partial}`,
   leadCutAt: (partial: string) => `The person cut your last answer short with a new message. They saw only this much of it:\n${partial}`,
   chatInterrupted: 'Interrupted so the agent reads the new message at once.',

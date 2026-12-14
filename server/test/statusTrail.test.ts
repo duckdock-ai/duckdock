@@ -3,7 +3,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { createProject, getTask, listAgents, listEvents, setTask } from '../src/db.js';
+import { createProject, getTask, listAgents, listEvents, listMemory, setTask } from '../src/db.js';
+import { machineOwner } from '../src/people/people.ee.js';
 import { run } from '../src/platform/command.js';
 import { taskCreate, taskMessage, taskUpdate } from '../src/tasks/taskCommands.js';
 import { taskApprove } from '../src/tasks/reviewCommands.js';
@@ -42,11 +43,11 @@ test('a person cannot drop a task where only agents put it, and a drop into Done
   expect(moves(task.id).at(-1)).toMatchObject({ from: 'backlog', to: 'done', by: MOVER.person, skips: true });
 });
 
-test('a move DuckDock makes is signed by DuckDock, and accepting is signed by the person who accepted', () => {
+test('a move DuckDock makes is signed by DuckDock, and accepting is signed by the person who accepted', async () => {
   const task = run(taskCreate, { project_id: project.id, title: 'Read only', agent_id: named('Researcher') }, person);
   setTask(task.id, { status: 'review', stage_id: '$human' });
   expect(moves(task.id).at(-1)).toMatchObject({ from: 'backlog', to: 'review', by: MOVER.dock });
-  run(taskApprove, { id: task.id }, person);
+  await run(taskApprove, { id: task.id }, person);
   expect(moves(task.id).at(-1)).toMatchObject({ from: 'review', to: 'done', by: MOVER.person });
 });
 
@@ -56,4 +57,14 @@ test('a message to a stopped task restarts it and says so in the history', () =>
   run(taskMessage, { id: task.id, text: 'go on' }, person);
   expect(moves(task.id).at(-1)).toMatchObject({ from: 'blocked', to: 'ready', by: MOVER.person });
   expect(moves(task.id).at(-1)?.why).not.toBe('');
+});
+
+test('a decision a person explains is logged and kept as a page under the person\'s name', async () => {
+  const task = run(taskCreate, { project_id: project.id, title: 'Explained', agent_id: named('Researcher') }, person);
+  setTask(task.id, { status: 'review', stage_id: '$human' });
+  await run(taskApprove, { id: task.id, why: 'the answer matches the code' }, person);
+  const page = listMemory(project.id).find((one) => one.kind === 'decision' && one.title.includes('Explained'));
+  expect(page?.author).toBe(machineOwner().name);
+  expect(page?.body).toContain(machineOwner().name);
+  expect(page?.body).not.toContain(MOVER.person);
 });
