@@ -5,8 +5,8 @@ description: Who checks the work in DuckDock, in which order, and why merging st
 
 # Review and acceptance
 
-A worker judges its own work badly: it reads what it meant. So work in DuckDock is checked by somebody else,
-three times: by a command, by another agent, and by you.
+A worker judges its own work badly: it reads what it meant. So work in DuckDock is checked by somebody else:
+by a command, by another agent when the route has a review, and always by you.
 
 ## The order of checks
 
@@ -15,7 +15,8 @@ three times: by a command, by another agent, and by you.
    one cannot be published.
 2. **Review by another agent.** A `review` step reads the change and gives a verdict. It cannot write: the
    write tool is rejected, and its shell runs with the working copy closed for writing.
-3. **Acceptance by a person.** A `human` step waits for you.
+3. **Acceptance by a person.** A `human` step waits for you. Every route ends with one: a task given to one
+   agent gets it added at the end, and so does a pipeline saved as a list of agent steps.
 
 There is no separate judge model. The independent check is the review steps and the person.
 
@@ -34,7 +35,7 @@ The task's report comes first:
 - the last review: the verdict, a summary and the number of findings;
 - when DuckDock holds the task, the reason why.
 
-Then the diff of the task's branch against the base branch.
+Then the diff of the task's branch against the base branch, when the task has one.
 
 ## Your decision
 
@@ -47,11 +48,21 @@ Above the buttons DuckDock says what follows your acceptance, by the names of th
 decision of a person: "After you accept: Merge → Deploy to staging → On staging". When nothing follows, it says
 that the changes stay on the task's branch.
 
-The two buttons can carry your own words. The person step has two optional settings, the name of the accepting
-decision and the name of the returning one: "Approve the release" and "Reject" instead of "Accept" and "Return
-with a remark".
+The accepting button says what it does when the person step leaves it unnamed: <Label>Apply changes</Label>
+when a merge follows, <Label>Accept result</Label> when the task has no branch (a research answer, a review, a
+worker that changed nothing, whose copy and branch are already removed), and <Label>Accept</Label> when the
+task has a branch but no merge follows. See
+[Accept result or apply changes](./agents-and-routes.md#accept-result-or-apply-changes).
 
-After you press the accepting button there are five seconds to undo it.
+The two buttons can carry your own words. The person step has two optional settings, the name of the accepting
+decision and the name of the returning one: "Approve the release" and "Reject" instead of the default accepting
+label and <Label>Return with a remark</Label>.
+
+After you press the accepting button there are five seconds to undo it. Then the task panel says what happened
+and what follows, in one line: "Accepted: … Nothing to merge; the task is done", "Changes applied to main
+(3 files)", "Returned to Coder with your note". The same line goes into the chat with the lead agent, into the
+conversation the task came from. It costs no model turn; only when you asked the lead agent to go on once the task
+is accepted does the accepted result bring it back, once, to propose the next step.
 
 ## Merging is yours
 
@@ -59,8 +70,9 @@ An agent cannot merge into the base branch, and its shell refuses `git push`. Th
 DuckDock itself at a merge step of the pipeline, never by the acceptance itself. It is always a separate commit
 that names the task's branch, so an accepted task can be undone later with `task.undo`.
 
-How accepted work is delivered is therefore the pipeline's business. The default pipeline ends with a
-[`merge`](./step-types.md#merge) step after the person. Put a pull request there instead, add a push or a
+How accepted work is delivered is therefore the route's business. A task given to an agent that changes files
+ends with a [`merge`](./step-types.md#merge) step after the person, and so does a pipeline saved as a list of
+agent steps. Put a pull request there instead, add a push or a
 request to a service after the merge, or leave delivery out and the accepted changes stay on the task's branch.
 
 ## Doubt before handing over
@@ -71,21 +83,33 @@ working copy (not the worker's retelling) and the worker's claim, and answers on
 worker must settle every remark: fix it, disprove it with a line of code or the output of a command, or name
 it as open in the report. There are at most three rounds per step run.
 
-A work step turns this on with its `doubt` setting (*Doubter check* in the step panel). The doubter runs on the
-model of the setting `doubt_model`, or the default of its runtime; a different model than the worker's catches
-other mistakes.
+A work step turns this on with its `doubt` setting (<Label>Doubter check</Label> in the step panel). The doubter
+runs on the model of the setting <Setting>doubt_model</Setting>, or the default of its runtime; a different model
+than the worker's catches other mistakes.
 
 ## When a task needs you
 
-A task waits for a person for one of four reasons: an agent's question, acceptance, a decision where DuckDock
-could not go further, or a stop. The **For me** page shows what is waiting as cards with the decision inside,
+A task waits for a person for one of these reasons: an agent's question, acceptance, a decision where DuckDock
+could not go further, an agent asking to reach an internet host, an agent whose actions were refused again and
+again (see [Agents and routes](./agents-and-routes.md#when-an-agent-is-refused-again-and-again)), or a stop. The
+<Label>For me</Label> page shows what is waiting as cards with the decision inside,
 so you can answer or accept right there.
+
+You accept or return a task only where a person decides: at a person step, or when an agent that changes
+nothing has finished. When the agent asked a question or stopped at a limit, the task shows
+<Label>The agent waits for your answer</Label>: write your answer in the task chat and the agent goes on
+with it. `task.approve` and `task.reject` refuse such a task, and your words reach the agent through
+`task.message`.
 
 How you hear about it is your own choice: the bell in DuckDock, a system notification, or a message in a
 connected chat, per kind of event, with quiet hours and a daily digest. See
 [For me and notifications](../using/for-me-and-notifications.md).
 
-A project can also let these events wake the lead agent (*Settings → Project → Notifications*, *When to wake
-the lead agent*). A woken lead agent reads the task and proposes a decision with options: accept and merge,
-return to the author, write to the task agent, run again, archive, or do nothing. It only proposes; a person
-chooses. Each wake-up costs tokens.
+A project also chooses which of these events the lead agent hears about (<Label>Settings › Project › Notifications</Label>,
+<Label>What the lead agent hears about</Label>). The chat shows a short "waits for you" line with links, and the lead agent
+gets the same list with your next message; it never starts a turn by itself for a task event. Ask it about a
+task and it proposes a decision with options: <Label>Accept result</Label> (nothing is delivered),
+<Label>Apply changes</Label> (the route merges or opens a pull request), <Label>Return to the author</Label>,
+<Label>Write to the task agent</Label>, <Label>Run again</Label>, <Label>Archive</Label> or
+<Label>Do nothing</Label>. It only proposes; a person chooses. A proposal goes stale when the task moves on
+before you pick, and DuckDock then refuses it.

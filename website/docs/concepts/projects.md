@@ -14,7 +14,7 @@ The kind of place is not stored anywhere: DuckDock derives it from the project's
 
 | Place | How DuckDock treats it |
 |---|---|
-| Repository | A branch and a working copy per task, and a merge into the base branch. |
+| Repository | A branch and a working copy per task that changes code, and a merge into the base branch. |
 | Plain folder | DuckDock keeps a shadow repository in its own data folder (`shadows/`), without creating a `.git` in your folder. The state of the folder is recorded as a commit before a working copy is created, before the base is brought in and before a merge. |
 | No folder | DuckDock keeps an ordinary repository for the project in its data folder (`workspaces/`). |
 
@@ -26,24 +26,30 @@ Deleting a project does not touch your disk. What DuckDock kept on its side is l
 
 ## Settings
 
-Project settings are changed in the interface or with the `project.update` command. Only what is given changes.
+Project settings are changed in <Label>Settings › Project</Label>, grouped into <Label>Basics</Label>,
+<Label>Code and checks</Label>, <Label>Access and environments</Label>, <Label>Automation</Label>,
+<Label>Spending</Label>, <Label>Notifications</Label>, <Label>Fields and statuses</Label> and <Label>Data</Label>,
+or with the `project.update` command. Only what is given changes. The lead agent cannot save a project setting
+itself: it proposes the change as a [draft](./drafts.md) and saves it only when you say yes.
 
 | Setting | What it is |
 |---|---|
 | `name`, `icon` | The name, and one emoji shown beside it. |
 | `base_branch` | The branch tasks start from and are merged into. |
-| `pipeline_id` | The default pipeline of the project. |
+| `pipeline_id` | The default pipeline of the project. None by default: tasks go to one agent. See [Agents and routes](./agents-and-routes.md). |
 | `slots` | How many agents work at once in this project. |
 | `prepare_command` | Run once in the fresh working copy of every task before its first agent, for example to install dependencies. |
 | `check_command` | What the *Check* step runs. |
 | `carried` | Paths inside the repository that git ignores, such as `.env`, copied into the fresh working copy of every task before the prepare command. A path git does not ignore is not copied. |
-| `task_budget_tokens`, `daily_budget_tokens` | Limits in tokens the model reported (input with the prompt cache, and output) for one task and for the project per day; `0` means none. A run does not start past a limit. |
+| `task_budget_tokens`, `daily_budget_tokens` | Limits in tokens weighted by what they cost, for one task and for the project per day; `0` means none. A run does not start past a limit. See [Tokens and spending](./tokens-and-spend.md). |
 | `isolation` | `on` or `off`. See [Sandbox and isolation](./isolation.md). |
-| `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`. |
+| `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`. When an agent needs another host, it asks you. |
+| `repo_settings` | `off` (default) or `on`. On: agents load the repository's `.claude/settings.json`, with its hooks, permissions, environment variables, skills, commands and subagents. Hooks run outside the sandbox of the task. Off: agents read only the repository's `AGENTS.md` and `CLAUDE.md`. Only a person can change it; the lead agent and task agents are refused, even from a confirmed draft. |
 | `archive_days` | How long finished tasks stay on the board; `0` for always. |
-| `notify` | Which task events wake the lead agent: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own [notification settings](../using/for-me-and-notifications.md). |
+| `notify` | Which task events the lead agent hears about with the person's next message: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own [notification settings](../using/for-me-and-notifications.md). |
 | `agents_start` | `on`: subtasks a task agent proposes start at once, within slots and spending limits. Otherwise they wait in the backlog. |
-| `statuses` | The columns of the board. |
+| `statuses` | The columns of the board: Backlog, Queued, In progress, Needs you, Done, and Stopped while a task is stopped. See [Statuses and the board](./statuses.md). |
+| `properties` | Fields of the project's tasks, such as priority and type. See [Task properties](./statuses.md#task-properties). |
 
 ### Prepare command
 
@@ -54,16 +60,20 @@ the next start begins the preparation again.
 
 Every model run is recorded with its kind and its project. The dispatcher checks the two limits before every
 run of a task agent: past a limit the run does not start, the task stops with an explanation and waits for a
-person. The limit does not stop a turn of the lead agent, so you can still ask what happened.
+person. Past the daily limit the lead agent does not answer either, nor does the memory review of a
+conversation run: the chat says so in a line that costs nothing. The board and the task panels still show what
+happened.
 
-Spending is counted in the tokens the model reports, never in estimated money: a price is not something the
-model returns, and with a subscription it means nothing. *Settings → Project → Spending* shows today and the
-last seven days by kind of run; the [Week view](../using/week.md) compares one week with the one before.
+Limits count tokens by what they cost, by the price list of one reference model: fresh input once, output
+five times, a write to the prompt cache a little more than input, a read from the prompt cache about a
+twentieth. Spending is counted in the tokens the model reports, never in estimated money. How the weights are
+set and where spending is shown is in [Tokens and spending](./tokens-and-spend.md); the
+[Week view](../using/week.md) compares one week with the one before.
 
 ### Slots
 
 Agents and DuckDock's own steps queue separately. Agents take the project's `slots`. Checks, commands and
-merges take the DuckDock setting `own_step_slots` (4 by default), so a long check does not hold an agent's
+merges take the DuckDock setting <Setting>own_step_slots</Setting> (4 by default), so a long check does not hold an agent's
 slot. A step that waits for a person takes no slot.
 
 ## Facts from the repository
@@ -72,11 +82,15 @@ What can be read from the repository is not asked of you. The command `project.r
 and changes nothing: it reads the remote address, the default branch, how far the base branch is ahead of and
 behind the remote as of the last fetch, and the prepare and check commands the files suggest.
 
+Agents read the repository's `AGENTS.md` (or `.claude/AGENTS.md`) and `CLAUDE.md`. A file larger than 40 KB is
+cut there, and the task feed says which file was cut and how much the agents read; `project.repository` lists
+such files too.
+
 ## Statuses and the board
 
 The engine has six task states. The statuses you see on the board are project data: a name, a colour and the
 engine state the status stands for. A pipeline step can name a status, so a task shows that status while it
-stands on the step. See [Tasks](./tasks.md#states).
+stands on the step. See [Statuses and the board](./statuses.md).
 
 ## Project commands
 
@@ -84,9 +98,9 @@ A project can keep the commands you run all the time: a dev server, tests in wat
 name and a shell line. Add them in the project settings, or ask the lead agent: "add a dev command that runs
 `bun run dev`".
 
-Under the chat, **Commands** lists them. *Start* runs a command in the project folder; DuckDock gives it a free
-port in the `PORT` variable, keeps what it prints and shows its address. *Output* shows the last lines and
-*Stop* ends it with everything it started. The same from a terminal:
+Under the chat, <Label>Commands</Label> lists them. <Label>Start</Label> runs a command in the project folder; DuckDock gives it a free
+port in the `PORT` variable, keeps what it prints and shows its address. <Label>Output</Label> shows the last lines and
+<Label>Stop</Label> ends it with everything it started. The same from a terminal:
 
 ```sh
 duckdock run process.run project_id=<project id> name=dev
@@ -97,16 +111,16 @@ starts what it needs inside its working copy instead.
 
 ## Reading the code
 
-The **Code** view shows the project folder, or the working copy of a task, without leaving DuckDock. Open a
+The <Label>Code</Label> view shows the project folder, or the working copy of a task, without leaving DuckDock. Open a
 folder to load it, pick a file to read it with line numbers. Files that git ignores are not shown.
 
 - A path in the chat or in a report, such as `src/cart.mjs:12-20`, is a link: it opens the file at those lines.
-- Press **Add the file to the chat**, or select lines first, to attach them to your next message, the same as typing `@` and picking the file.
+- Press <Label>Add the file to the chat</Label>, or select lines first, to attach them to your next message, the same as typing `@` and picking the file.
 
 - The line under the source shows the current branch and the base branch.
-- **Changes** lists the changed files with the lines added and removed. Compare with the last commit, or see
+- <Label>Changes</Label> lists the changed files with the lines added and removed. Compare with the last commit, or see
   the whole branch against the base branch. Pick a file to see the change in one column or side by side.
-- In **Files**, changed files and the folders that hold them are marked.
+- In <Label>Files</Label>, changed files and the folders that hold them are marked.
 
 The view is read-only. Changes are made by agents in a task, or by you in your own editor.
 

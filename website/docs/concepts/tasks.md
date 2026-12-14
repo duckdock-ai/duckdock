@@ -5,13 +5,14 @@ description: A task is the unit of work in DuckDock. Its states, what it carries
 
 # Tasks
 
-Everything somebody must do is a task. An agent takes it, it goes through a pipeline, and it ends with your
-decision. A task has its own branch and working copy, a feed of what the agent did, the diff, the checks and
-the cost.
+Everything somebody must do is a task. An agent takes it, it walks its route (one agent, or a pipeline), and
+it ends with your decision. A task carries a feed of what the agent did, its report, the checks and the cost;
+a task that changes code also has its own branch, working copy and diff.
 
 ## States
 
-The engine keeps six states and decides what to do by them.
+The engine keeps six states and decides what to do by them. The board shows them as project statuses, which
+you can rename and extend; who may move a task between them is in [Statuses and the board](./statuses.md).
 
 | State | Meaning | In `duckdock status` |
 |---|---|---|
@@ -35,7 +36,8 @@ The `task.create` command takes:
 | `title` | Required. |
 | `description` | The task statement. |
 | `pipeline` | A pipeline to follow, when you want to name it. |
-| `agent_id` | A worker to give it to. |
+| `agent_id` | A worker to give it to, with no pipeline. |
+| `route_reason` | Why this pipeline or agent. Kept in the task feed so a person sees the choice. See [Agents and routes](./agents-and-routes.md#how-a-route-is-chosen). |
 | `start` | `true` queues it at once. Otherwise it lands in the backlog. |
 | `skills` | Skills attached to the task. |
 | `pages` | Up to ten knowledge pages put into the prompt of the task agent in full. |
@@ -43,6 +45,9 @@ The `task.create` command takes:
 | `needs` | Tasks this one waits for. The dispatcher does not take it from the queue until all of them are done. |
 | `kind` | `task` or `story`. |
 | `parent_id` | The story this task belongs to. |
+| `props` | Values of the project's [task properties](./statuses.md#task-properties). |
+| `inputs` | Values of the pipeline's start form. |
+| `follow_up` | Set by the lead agent only when you asked it to go on by itself: what it will do once you accept the result. |
 
 ### Acceptance criteria
 
@@ -57,8 +62,11 @@ its tasks: done when all are done. There is one level of nesting: a story does n
 
 ## The working copy
 
-Each task runs in its own git worktree, on its own branch. Before the first agent, DuckDock copies the
-project's carried files into it and runs the prepare command.
+A task whose agent changes files runs in its own git worktree, on its own branch. Before the first agent,
+DuckDock copies the project's carried files into it and runs the prepare command. If the agent ends without
+changing anything, the copy and the branch are removed. A read-only agent with a task of its own reads the
+project folder and gets no copy at all; see
+[Tasks that change code and tasks that only read](./agents-and-routes.md#tasks-that-change-code-and-tasks-that-only-read).
 
 Deleting a task first saves the contents of its working copy as a commit under `refs/duckdock/snapshots/<id>` in
 the project repository. The snapshot lives 30 days and is returned as the branch `duckdock/restored-<id>` with the
@@ -79,7 +87,11 @@ is still no report, the task goes on, and the account records that there was non
 |---|---|
 | `task.create` | Create a task. |
 | `task.update` | Change its fields. |
-| `task.message` | Send the task a message. |
+| `task.message` | Send the task's agent a message. It continues the agent's session; a task that is not running is queued. |
+| `task.steer` | Hand a running agent the messages that wait for it now, instead of after its run. See below. |
+| `task.comment` | Leave a note for the people on the task. It does not wake the agent; the agent sees recent comments the next time it starts. |
+| `task.access` | Answer an agent's request to reach an internet host: for this task, for the project, or refuse. |
+| `task.denied` | Decide about a task stopped after repeated refusals: continue, return with a note, or stop. |
 | `task.stop` | Stop it. |
 | `task.approve` | Accept the work. |
 | `task.reject` | Return the work. |
@@ -89,6 +101,13 @@ is still no report, the task goes on, and the account records that there was non
 
 Run `duckdock commands task` for the full list with descriptions; see
 [The command API](../reference/command-api.md).
+
+### Messages while an agent works
+
+A message to a running task waits until the run ends, then the agent continues with it. An agent on
+DuckDock's own runtime can take it mid-run instead: <Label>Send now</Label> in the task chat (`task.steer`)
+hands it over, and the agent reads it before its next step. What the run did not read when it ended goes back
+to the waiting messages, so nothing is lost. Claude Code and Codex agents get messages only after their run.
 
 ### Running from a step
 

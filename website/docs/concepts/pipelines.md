@@ -1,6 +1,6 @@
 ---
 title: Pipelines
-description: A pipeline is a graph of steps. How a task chooses one, how it moves by outcomes, versions, failure handling and the default pipeline.
+description: A pipeline is a graph of steps. How a task chooses one, how it moves by outcomes, versions, failure handling and tasks without one.
 ---
 
 # Pipelines
@@ -26,14 +26,13 @@ DuckDock.
 
 ## How a task chooses a pipeline
 
-In this order:
+A new project has no pipeline, and most tasks go to one agent. A task takes a pipeline when one is named for
+it, when its *Type* is bound to one, or when the project has a default pipeline. The full order, and how the
+lead agent picks and explains its choice, is in
+[How a route is chosen](./agents-and-routes.md#how-a-route-is-chosen).
 
-1. the pipeline named when the task was created;
-2. the pipeline of the task's type;
-3. the default pipeline of the project.
-
-A pipeline has a *when to use* field (`purpose`). The lead agent sees it in the list of pipelines, chooses by
-it, and names the chosen pipeline in its answer.
+A pipeline has a *when to use* field (`purpose`). The lead agent takes a pipeline only when its purpose fits
+the task, or the task's type carries one.
 
 ## Outcomes and lines
 
@@ -54,7 +53,8 @@ publishing.
 - A task never goes by the draft. A run records the version it started with and goes by it to the end; a new
   task takes the current one. Editing a pipeline does not change the route of tasks on their way.
 - The editor saves the draft and publishes with the separate command `pipeline.publish`.
-- Saving through an agent publishes at once, because the route has already been agreed in words.
+- `pipeline.save` publishes at once. The lead agent never calls it on its own: it shows the pipeline as a
+  [draft](./drafts.md) on the canvas and saves it only after you say yes.
 - `pipeline.versions` lists the published versions; `pipeline.restore` copies a version back into the draft.
 - `pipeline.delete` is refused while tasks that are not done go through the pipeline.
 
@@ -102,6 +102,10 @@ narrow them, with its **limits**:
 | `browser: off` | No browser. |
 | `tools` | Only the named tool servers. |
 
+One setting of a step is about cost, not rights: `subagents`, how many sub-agents one run of the step may
+start, 0 to 6. Left out, the step takes the agent's own setting, which is 0 (off) unless changed. A sub-agent
+works under the same rules, isolation and tools as the step, so a step may set it either way.
+
 A step cannot widen the rights: otherwise a pipeline put together by an agent would become a way to give
 itself access. The limits *no network* and *read only* run the step isolated even where the project's
 isolation is off.
@@ -141,21 +145,13 @@ number or a list of platforms. A project has **properties** for its tasks, such 
 on the board. Steps read both: `{{task.inputs.version}}`, `{{task.props.priority}}`. See
 [Expressions](./expressions.md).
 
-## The default pipeline {#the-default-pipeline}
+## Without a pipeline {#the-default-pipeline}
 
-A new project comes with one pipeline, **Regular task**, and the two agents it uses: a coder and a reviewer.
+DuckDock ships no pipeline and no library of templates. A task without one goes to a single agent and walks a
+short route: the agent, the project check, your acceptance and a merge for an agent that changes files; the
+agent and your acceptance for a read-only one. See [Agents and routes](./agents-and-routes.md).
 
-<Route label="The Regular task pipeline">
-  <Step by="agent" name="Build" kind="work" />
-  <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="agent" name="Code review" kind="review" />
-  <Step by="you" name="Acceptance" kind="human" />
-  <Step by="DuckDock" name="Merge" kind="merge" />
-</Route>
-
-It fits any language: a feature, a change of behaviour, a bug fix, any work on code that deserves a second
-look. It is the only pipeline DuckDock ships. There is no library of templates: every other pipeline is one you
-draw, or one the lead agent builds with you.
+Build a pipeline when one agent is not enough: a second agent's review, CI, a pull request, a release.
 
 A pipeline saved as a list of agent steps is completed the same way: DuckDock adds a *Project check* after every
 step where an agent changes files, a person step at the end, and a merge after it when nothing delivers the
@@ -166,8 +162,9 @@ work yet. Change any of it on the canvas afterwards.
 - **Draw it** on the canvas of the pipeline editor: add steps from the panel, connect their outcomes, fill in
   each step in its panel, try the path on a sample task and publish. See
   [The pipeline editor](./pipeline-editor.md).
-- **Ask the lead agent.** It asks how work goes in your team, creates the missing agents and the pipeline,
-  and opens it on the canvas while it builds, step by step.
+- **Ask the lead agent.** It asks how work goes in your team, then proposes the statuses, the missing agents and
+  the pipeline as drafts: the pipeline opens on the canvas and is played step by step in front of you. Nothing is
+  saved until you say yes. See [Drafts from the lead agent](./drafts.md).
 - **Save it as data.** Under the canvas these are the commands `pipeline.graph`, `pipeline.save` and
   `pipeline.publish`; a guide that saves a whole pipeline in one command is
   [A pipeline through a pull request and CI](../guides/pull-request-and-ci.md).

@@ -68,7 +68,7 @@ which makes its agent the *author* that rework returns to.
 | `output` | none | Data the agent must hand over at the end of the step, as named fields; later steps take it through *Insert value*. |
 | `doubt` | `off` | The doubter check: the agent cannot hand in until a separate agent with an empty context has challenged the change and every remark is settled. See [Doubt before handing over](./review-and-acceptance.md#doubt-before-handing-over). |
 | `marks` | `off` | Report marks: the report must answer what is not done, what changed on the way and what is not checked, with "nothing" when there is none. |
-| `lessons` | `on` | *Lessons review*: after long work a separate review moves what the work taught into the project skills. Turn it off for small edits: they teach nothing, and the review costs tokens. See [Lessons from finished work](./skills-and-plugins.md#lessons-from-finished-work). |
+| `lessons` | `on` | *Lessons review*: after long work a separate review moves what the work taught into the project skills. It runs only while the DuckDock setting <Setting>learning</Setting> is on, and that is off by default. Turn the step setting off for small edits: they teach nothing, and the review costs tokens. See [Lessons from finished work](./skills-and-plugins.md#lessons-from-finished-work). |
 
 - **Outcomes:** `pass`.
 - **Timed.**
@@ -379,14 +379,15 @@ The task waits for you: accept it, or return it with a comment.
 | Setting | Required | What it is |
 |---|---|---|
 | `form` | no | A decision form: fields the person fills in when accepting, which later steps read. |
-| `accept` | no | The name of the accepting button. Empty: *Accept*. |
-| `back` | no | The name of the returning button. Empty: *Return with a remark*. |
+| `accept` | no | The name of the accepting button. Empty: <Label>Apply changes</Label> when a merge follows, <Label>Accept result</Label> when the task has no branch, otherwise <Label>Accept</Label>. |
+| `back` | no | The name of the returning button. Empty: <Label>Return with a remark</Label>. |
 
 - **Outcomes:** `pass`; `changes` sends the task back to the first step.
 - **Needs proof.**
 - A person step takes no slot.
 
-The default pipeline ends with this step and a merge after it.
+A task given to one agent ends with this step, and with a merge after it when the agent changes files. See
+[Agents and routes](./agents-and-routes.md#no-pipeline-by-default).
 
 ## Common to every step
 

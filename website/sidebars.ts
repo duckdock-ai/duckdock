@@ -24,12 +24,17 @@ const sidebars: SidebarsConfig = {
       items: [
         'concepts/projects',
         'concepts/tasks',
+        'concepts/statuses',
+        'concepts/agents-and-routes',
         'concepts/pipelines',
-        'concepts/agents-and-connections',
         'concepts/review-and-acceptance',
+        'concepts/lead-agent',
+        'concepts/drafts',
+        'concepts/agents-and-connections',
         'concepts/knowledge',
         'concepts/skills-and-plugins',
         'concepts/isolation',
+        'concepts/tokens-and-spend',
       ],
     },
     {
@@ -37,6 +42,7 @@ const sidebars: SidebarsConfig = {
       label: 'Using DuckDock',
       collapsible: false,
       items: [
+        'using/settings',
         'using/for-me-and-notifications',
         'using/week',
         'concepts/pipeline-editor',
@@ -44,13 +50,14 @@ const sidebars: SidebarsConfig = {
         'using/improvements',
         'concepts/schedules',
         'concepts/environments',
+        'using/updates',
       ],
     },
     {
       type: 'category',
       label: 'Guides',
       collapsible: false,
-      items: ['guides/pull-request-and-ci', 'guides/release-many-tasks', 'guides/run-on-a-schedule', 'guides/provider-limits', 'guides/write-a-plugin'],
+      items: ['guides/providers-and-local-models', 'guides/pull-request-and-ci', 'guides/release-many-tasks', 'guides/run-on-a-schedule', 'guides/provider-limits', 'guides/write-a-plugin'],
     },
     {
       type: 'category',
