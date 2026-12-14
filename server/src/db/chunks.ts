@@ -61,7 +61,8 @@ export const saveEmbedding = (id: number, model: string, embedding: Uint8Array) 
 export const embeddedChunks = (projectId: string, model: string): Chunk[] => orm.select().from(knowledgeChunks).where(and(eq(knowledgeChunks.project_id, projectId), eq(knowledgeChunks.model, model), gt(sql`length(${knowledgeChunks.embedding})`, 0))).all();
 export const markRefused = (id: number, model: string) => { orm.update(knowledgeChunks).set({ model, embedding: NO_EMBEDDING }).where(eq(knowledgeChunks.id, id)).run(); };
 export const chunksWithoutTerms = (limit: number): Chunk[] => orm.select().from(knowledgeChunks).where(eq(knowledgeChunks.terms_by, '')).orderBy(asc(knowledgeChunks.id)).limit(limit).all();
-export const saveTerms = (id: number, by: string, terms: string) => { orm.update(knowledgeChunks).set({ terms, terms_by: by }).where(eq(knowledgeChunks.id, id)).run(); };
+export const saveTerms = (id: number, by: string, terms: string) => { orm.update(knowledgeChunks).set({ terms, terms_by: by, model: '', embedding: null }).where(eq(knowledgeChunks.id, id)).run(); };
+export const refOutline = (projectId: string, source: KnowledgeSourceId, ref: string): string[] => [...new Set(orm.select({ heading: knowledgeChunks.heading, pages: knowledgeChunks.pages }).from(knowledgeChunks).where(ownedBy(projectId, source, ref)).orderBy(asc(knowledgeChunks.id)).all().map((row) => row.heading || (row.pages ? `page ${row.pages}` : '')).filter(Boolean))];
 export const chunksById = (ids: number[]): Chunk[] => (ids.length ? orm.select().from(knowledgeChunks).where(inArray(knowledgeChunks.id, ids)).all() : []);
 
 export const cachedVectors = (embedder: string, hashes: string[]): Map<string, Uint8Array> => {

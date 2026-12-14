@@ -44,7 +44,8 @@ async function embedWith(embedder: Pick<Embedder, 'connection' | 'model'>, texts
   return vectors.map((v) => Float32Array.from(v.embedding));
 }
 
-const textOf = (c: Pick<Chunk, 'title' | 'heading' | 'text'>) => [c.title, c.heading, c.text].filter(Boolean).join('\n');
+const NO_TERMS = '-';
+const textOf = (c: Pick<Chunk, 'title' | 'heading' | 'text' | 'terms' | 'terms_by'>) => [c.title, c.heading, c.text, c.terms_by && c.terms_by !== NO_TERMS ? c.terms : ''].filter(Boolean).join('\n');
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex');
 const toBytes = (v: Float32Array) => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
 const toVector = (b: Uint8Array) => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), 0, b.byteLength / FLOAT_BYTES);

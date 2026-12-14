@@ -200,5 +200,6 @@ for (let n = 1; n <= runs; n++) {
   await score(`words + terms #${n}`, projectId);
   if (!vectorModel) continue;
   setEmbedder(vectorsBy, vectorModel);
+  await fillEmbeddings();
   await score(`words + terms + ${vectorModel} #${n}`, projectId);
 }
