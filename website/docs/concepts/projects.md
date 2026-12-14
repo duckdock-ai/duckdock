@@ -79,8 +79,10 @@ behind the remote as of the last fetch, and the prepare and check commands the f
 ## Statuses and the board
 
 The engine has six task states. The statuses you see on the board are project data: a name, a colour and the
-engine state the status stands for. A pipeline step can name a status, so a task shows that status while it
-stands on the step. See [Tasks](./tasks.md#states).
+state the status means (*Means* in the settings). By default they are Backlog, Queued, In progress, Needs you,
+Stopped and Done, in that order; the Stopped column stays in its place even when it is empty. A pipeline step
+can name a status, so a task shows that status while it stands on the step. Under the list the settings show
+the project's rules as sentences. See [Tasks](./tasks.md#states) and [Who moves a task](./tasks.md#who-moves-a-task).
 
 ## Project commands
 

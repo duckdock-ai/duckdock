@@ -1,7 +1,7 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { CommandError, define, isPerson, type Actor } from '../platform/command.js';
-import { addEvent, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, noteReport, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { addEvent, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, movedBy, noteReport, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
 import { DAY_MS } from '../platform/units.js';
 import { echoDecision } from '../people/attention.js';
 import { flowOf, stepEnds } from '../flows/flow.js';
@@ -12,7 +12,7 @@ import { m } from '../platform/i18n.js';
 import { announce } from '../platform/bus.js';
 import { mergedState, undoMerge, type Merged } from '../platform/git.js';
 import { markOwn } from '../people/ownAction.js';
-import { signed } from './taskCommands.js';
+import { moverOf, signed } from './taskCommands.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import { evidenceMoved } from '../flows/evidence.js';
 import { gateOf, unmetOf, type Gate } from '../flows/gate.js';
@@ -81,7 +81,7 @@ export const taskApprove = define({
     noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(gate.state === 'unsatisfied' && override ? { override } : {}) } });
     const overridden = gate.state === 'unsatisfied' && !!override;
     logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
-    accept(task, values);
+    movedBy(task.id, { by: moverOf(actor), why: m().whyAccepted }, () => accept(task, values));
     if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
     return { ok: true };
   },
@@ -128,7 +128,7 @@ export const taskReject = define({
     stepEnds(task.id, { status: 'done', outcome: 'changes', note: input.comment });
     const line = m().decidedReturned(input.comment, reworker(task));
     noteReport(task.id, { decided: { ts: Date.now(), kind: 'returned', text: line } });
-    setTask(task.id, { status: 'ready', pending_input: m().operatorRework(input.comment) });
+    movedBy(task.id, { by: moverOf(actor), why: m().whyReturned }, () => setTask(task.id, { status: 'ready', pending_input: m().operatorRework(input.comment) }));
     echoDecision(getTask(task.id) ?? task, line, false);
     queueChanged();
     return { ok: true };

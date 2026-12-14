@@ -1,6 +1,6 @@
 import { addDecision, listMemory, saveMemory, setDecisionPage, type Decision, type DecisionKind, type DeciderKind, type MemoryEntry, type Task } from '../db.js';
 import type { Actor } from '../platform/command.js';
-import { signed } from './taskCommands.js';
+import { machineOwner } from '../people/people.ee.js';
 import { m } from '../platform/i18n.js';
 import { announce } from '../platform/bus.js';
 import { taskEvidence } from '../flows/evidenceCommands.js';
@@ -14,7 +14,8 @@ const SHORT_HEAD = 7;
 const deciderOf = (actor: Actor): { kind: DeciderKind; name: string; ruleId: string | null } => {
   if (actor.kind === 'rule') return { kind: 'rule', name: m().ruleDecider(actor.name, actor.by), ruleId: actor.ruleId };
   if (actor.kind === 'lead') return { kind: 'lead', name: actor.behalf?.name ?? m().chatAgentName, ruleId: null };
-  return { kind: 'person', name: signed(actor), ruleId: null };
+  if (actor.kind === 'agent') return { kind: 'person', name: actor.name, ruleId: null };
+  return { kind: 'person', name: actor.person?.name ?? (actor.kind === 'external' ? actor.name : machineOwner().name), ruleId: null };
 };
 
 const evidenceLine = (one: EvidenceShown): string => {

@@ -2,12 +2,41 @@ import { and, asc, eq, like } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
 import { orm } from './connection.js';
-import { runs, tasks, type Task, type TaskKind } from './schema/index.js';
+import { events, runs, tasks, type Status, type Task, type TaskKind } from './schema/index.js';
 import { taskNeeds, taskReport, waitEnds, type TaskReport } from '../shapes/pipeline.shared.js';
+import { MOVER, STATUS_EVENT } from '../shapes/taskMoves.shared.js';
+import { m } from '../platform/i18n.js';
+import { redacted } from '../platform/redact.js';
 
 export { taskCriteria, taskNeeds, taskReport, type Criterion, type TaskReport } from '../shapes/pipeline.shared.js';
 
 type TaskChange = Partial<Omit<Task, 'id'>>;
+
+export function addEvent(taskId: string, kind: string, actor: string, text: string, more: { runId?: string | null; detail?: string } = {}) {
+  const runId = more.runId ?? null;
+  const detail = more.detail ?? '';
+  const event = orm.insert(events).values({ task_id: taskId, run_id: runId, ts: Date.now(), kind, actor, text: redacted(text), detail: redacted(detail) }).returning().get();
+  announce({ type: 'event', event });
+  return event;
+}
+
+export interface Mover { by: string; why: string; skips?: boolean }
+const movers = new Map<string, Mover>();
+export function movedBy<T>(taskId: string, mover: Mover, work: () => T): T {
+  if (movers.has(taskId)) return work();
+  movers.set(taskId, mover);
+  try { return work(); } finally { movers.delete(taskId); }
+}
+export const moveTask = (id: string, why: string, change: TaskChange): Task | undefined => movedBy(id, { by: MOVER.dock, why }, () => setTask(id, change));
+const BY_DOCK: Mover = { by: MOVER.dock, why: '' };
+function noteMove(task: Task, from: Status, given?: Mover) {
+  const mover = given ?? movers.get(task.id) ?? BY_DOCK;
+  if (!given) movers.delete(task.id);
+  const skips = mover.skips === true;
+  const names = m().statusNames;
+  const who = mover.by === MOVER.dock ? m().moverDock : mover.by === MOVER.lead ? m().moverLead : mover.by === MOVER.person ? m().moverPerson : mover.by;
+  addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips }) });
+}
 
 export const listTasks = (): Task[] => orm.select().from(tasks).orderBy(asc(tasks.updated)).all();
 export const getTask = (id: string): Task | undefined => orm.select().from(tasks).where(eq(tasks.id, id)).get();
@@ -29,18 +58,20 @@ export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>): Task[] => task
 export const readyTasks = (projectId: string): Task[] =>
   orm.select().from(tasks).where(and(eq(tasks.project_id, projectId), eq(tasks.status, 'ready'), eq(tasks.kind, 'task'))).orderBy(asc(tasks.updated)).all();
 export const runningTasks = (projectId: string): Task[] => orm.select().from(tasks).where(and(eq(tasks.project_id, projectId), eq(tasks.status, 'running'))).all();
-export function createTask(t: { project_id: string; title: string; description?: string; agent_id?: string | null; pipeline_id?: string | null; kind?: TaskKind; parent_id?: string | null; author?: string }): Task {
+export function createTask(t: { project_id: string; title: string; description?: string; agent_id?: string | null; pipeline_id?: string | null; kind?: TaskKind; parent_id?: string | null; author?: string; origin?: string }): Task {
   const now = Date.now();
-  const task = orm.insert(tasks).values({ id: newId(), project_id: t.project_id, title: t.title, description: t.description ?? '', agent_id: t.agent_id ?? null, pipeline_id: t.pipeline_id ?? null, created: now, updated: now, kind: t.kind ?? 'task', parent_id: t.parent_id ?? null, author: t.author ?? '' }).returning().get();
+  const task = orm.insert(tasks).values({ id: newId(), project_id: t.project_id, title: t.title, description: t.description ?? '', agent_id: t.agent_id ?? null, pipeline_id: t.pipeline_id ?? null, created: now, updated: now, kind: t.kind ?? 'task', parent_id: t.parent_id ?? null, author: t.author ?? '', origin: t.origin ?? '' }).returning().get();
   if (t.parent_id) syncStory(t.parent_id);
   announce({ type: 'task', task });
   return task;
 }
 export function setTask(id: string, f: TaskChange, touch = true): Task | undefined {
-  const left = f.parent_id === undefined ? null : getTask(id)?.parent_id ?? null;
+  const was = f.parent_id === undefined && f.status === undefined ? undefined : getTask(id);
+  const left = f.parent_id === undefined ? null : was?.parent_id ?? null;
   const change = touch ? { ...f, updated: Date.now() } : f;
   if (Object.keys(change).length) orm.update(tasks).set(change).where(eq(tasks.id, id)).run();
   const task = getTask(id);
+  if (task && was && was.status !== task.status) noteMove(task, was.status);
   if (task) announce({ type: 'task', task });
   if (left && left !== task?.parent_id) syncStory(left);
   if (task?.parent_id && (f.status !== undefined || f.parent_id !== undefined)) syncStory(task.parent_id);
@@ -50,6 +81,7 @@ export function claimTask(id: string, activity: string): Task | undefined {
   const now = Date.now();
   const task = orm.update(tasks).set({ status: 'running', activity, run_started: now, heartbeat: now, updated: now }).where(and(eq(tasks.id, id), eq(tasks.status, 'ready'))).returning().get();
   if (!task) return undefined;
+  noteMove(task, 'ready', BY_DOCK);
   announce({ type: 'task', task });
   if (task.parent_id) syncStory(task.parent_id);
   return task;

@@ -12,7 +12,7 @@ import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, define, personOf, run } from '../platform/command.js';
 import { projectUpdate } from '../projects/projectCommands.js';
-import { STATUSES, addChat, addEvent, noteReport, taskReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
+import { STATUSES, addChat, addEvent, noteReport, taskReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, movedBy, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
 import { steer, stopRun } from '../flows/agentRun.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
@@ -22,6 +22,8 @@ import { signedBy } from '../people/people.ee.js';
 import { noteDecided } from '../people/attention.js';
 import { DAY_MS } from '../platform/units.js';
 import { present } from '../platform/present.shared.js';
+import { MOVER, leadMoves, personMoves } from '../shapes/taskMoves.shared.js';
+import { skipsDelivery } from '../flows/dispatcher.js';
 
 const MAX_CRITERIA = 30;
 const CRITERION_LENGTH = 500;
@@ -141,14 +143,14 @@ export const taskCreate = define({
     const story = input.kind === 'story';
     if (story && (input.parent_id || input.start)) throw new CommandError('invalid', m().storyHoldsOnly);
     const task = createTask({
-      project_id: project.id, title: input.title, description: input.description, kind: input.kind, author: authorFor(actor) ?? '',
+      project_id: project.id, title: input.title, description: input.description, kind: input.kind, author: authorFor(actor) ?? '', origin: actor.kind,
       parent_id: input.parent_id ? storyFor(project.id, input.parent_id) : null,
       pipeline_id: story ? null : pipeline?.id ?? null, agent_id: story || pipeline ? null : agent?.id ?? listAgents()[0]?.id ?? null,
     });
     fillNew(task, input, free);
     if (inputs) setTask(task.id, { inputs: JSON.stringify(inputs) }, false);
     noteOrigin(task, actor, { pipeline, agent, typed, reason: input.route_reason, followUp: input.follow_up });
-    if (input.start && mayStart(actor, project)) { setTask(task.id, { status: 'ready' }); queueChanged(); }
+    if (input.start && mayStart(actor, project)) { movedBy(task.id, { by: moverOf(actor), why: m().whyStarted }, () => setTask(task.id, { status: 'ready' })); queueChanged(); }
     return present(getTask(task.id), 'task');
   },
   touches: (_, made) => [{ kind: 'task', id: made.id, act: 'creates' }],
@@ -179,7 +181,8 @@ function needsFor(task: Task, ids: string[]): string[] {
   return needs;
 }
 
-export const signed = (actor: Actor) => (actor.kind === 'operator' ? actor.person?.name ?? m().operator : actor.kind === 'lead' ? 'dock' : actorName(actor));
+export const signed = (actor: Actor) => (actor.kind === 'operator' ? actor.person?.name ?? MOVER.person : actor.kind === 'lead' ? MOVER.dock : actorName(actor));
+export const moverOf = (actor: Actor) => (actor.kind === 'lead' ? MOVER.lead : actor.kind === 'operator' ? actor.person?.name ?? MOVER.person : actorName(actor));
 
 type UpdateInput = z.infer<typeof taskUpdate.input>;
 
@@ -211,9 +214,9 @@ function rerouteFor(task: Task, input: UpdateInput): Partial<Task> {
   return f;
 }
 function moveTo(task: Task, status: Status, actor: Actor): Partial<Task> {
-  const allowed: readonly Status[] = actor.kind === 'lead' ? ['backlog', 'ready'] : STATUSES.filter((s) => s !== 'running');
-  if (!allowed.includes(status)) throw new CommandError('invalid', m().runningIsDispatchers);
-  if (task.status === 'running') { stopRun(task.id); addEvent(task.id, 'system', 'dock', m().stoppedByMove); }
+  const allowed = actor.kind === 'lead' ? leadMoves(task.status) : personMoves(task.status);
+  if (!allowed.includes(status)) throw new CommandError('invalid', m().agentsMoveHere(m().statusNames[task.status], m().statusNames[status]));
+  if (task.status === 'running') stopRun(task.id);
   return { status, activity: '' };
 }
 
@@ -242,10 +245,12 @@ export const taskUpdate = define({
     if (task.kind === 'story' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().storyFollows(storyTasks(task.id).length));
     Object.assign(f, rerouteFor(task, input));
     if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
+    const skips = f.status === 'done' && skipsDelivery(task);
     transaction(() => {
       fieldsFor(task.id, guardedChange(task, f, input.props, actor));
-      setTask(task.id, f);
+      movedBy(task.id, { by: moverOf(actor), why: '', skips }, () => setTask(task.id, f));
     });
+    if (skips) noteReport(task.id, { decided: { ts: Date.now(), kind: 'closed', text: m().closedUnmerged(task.title, task.branch ?? '') } });
     queueChanged();
     return present(getTask(task.id), 'task');
   },
@@ -285,7 +290,7 @@ export const taskMessage = define({
     const task = ownRoute(input.id, actor);
     addEvent(task.id, 'user', signed(actor), input.text);
     const stays = task.status === 'running' || (task.status === 'done' && actor.kind === 'lead');
-    setTask(task.id, { pending_input: [task.pending_input, input.text].filter(Boolean).join('\n\n'), ...(stays ? {} : { status: 'ready' }) });
+    movedBy(task.id, { by: moverOf(actor), why: m().whyMessage }, () => setTask(task.id, { pending_input: [task.pending_input, input.text].filter(Boolean).join('\n\n'), ...(stays ? {} : { status: 'ready' }) }));
     queueChanged();
     return present(getTask(task.id), 'task');
   },
@@ -308,6 +313,13 @@ export const taskSteer = define({
   },
 });
 
+function toldAgent(task: Task, actor: Actor, told: string, goesOn: boolean): Task {
+  addEvent(task.id, 'user', signed(actor), told);
+  movedBy(task.id, { by: moverOf(actor), why: m().whyMessage }, () => setTask(task.id, { pending_input: [task.pending_input, told].filter(Boolean).join('\n\n'), ...(goesOn ? { status: 'ready' } : {}) }));
+  queueChanged();
+  return present(getTask(task.id), 'task');
+}
+
 export const ACCESS_CHOICES = ['task', 'project', 'refuse'] as const;
 export const taskAccess = define({
   name: 'task.access',
@@ -329,10 +341,7 @@ export const taskAccess = define({
       held: { ...report.held, hosts: left },
       access: { allowed: input.choice === 'task' ? [...access.allowed, input.host] : access.allowed, refused: input.choice === 'refuse' ? [...access.refused, input.host] : access.refused },
     });
-    addEvent(task.id, 'user', signed(actor), told);
-    setTask(task.id, { pending_input: [task.pending_input, told].filter(Boolean).join('\n\n'), ...(left.length ? {} : { status: 'ready' }) });
-    queueChanged();
-    return present(getTask(task.id), 'task');
+    return toldAgent(task, actor, told, !left.length);
   },
 });
 
@@ -353,14 +362,11 @@ export const taskDenied = define({
     noteReport(task.id, { held: null });
     if (input.choice === 'stop') {
       addEvent(task.id, 'user', signed(actor), m().denialsStopped);
-      setTask(task.id, { status: 'blocked', activity: '' });
+      movedBy(task.id, { by: moverOf(actor), why: m().whyStopped }, () => setTask(task.id, { status: 'blocked', activity: '' }));
       return present(getTask(task.id), 'task');
     }
     const told = input.choice === 'return' ? m().denialsReturned(input.note ?? '') : m().denialsContinue;
-    addEvent(task.id, 'user', signed(actor), told);
-    setTask(task.id, { status: 'ready', pending_input: [task.pending_input, told].filter(Boolean).join('\n\n') });
-    queueChanged();
-    return present(getTask(task.id), 'task');
+    return toldAgent(task, actor, told, true);
   },
 });
 
@@ -391,7 +397,7 @@ export const taskRunFrom = define({
     const last = taskRuns(task.id).flatMap((r) => r.steps.toReversed()).find((s) => s.node_id === stage.id);
     runEnds(task.id, 'stopped');
     addEvent(task.id, 'system', signed(actor), m().runFromSaid(stage.name));
-    setTask(task.id, { stage_id: stage.id, loops: 0, wake: null, status: 'ready', activity: '', pending_input: task.pending_input || last?.input || '' });
+    movedBy(task.id, { by: moverOf(actor), why: '' }, () => setTask(task.id, { stage_id: stage.id, loops: 0, wake: null, status: 'ready', activity: '', pending_input: task.pending_input || last?.input || '' }));
     queueChanged();
     return present(getTask(task.id), 'task');
   },
@@ -406,8 +412,7 @@ export const taskStop = define({
     const task = reach(input.id, actor);
     if (!stopRun(task.id)) return { stopped: false };
     announce('runOver', { taskId: task.id, how: 'stopped' });
-    setTask(task.id, { status: 'blocked', activity: '' });
-    addEvent(task.id, 'system', 'dock', actor.kind === 'operator' ? m().stoppedByOperator : actor.kind === 'external' ? m().stoppedBy(actorName(actor)) : m().stoppedByMove);
+    movedBy(task.id, { by: moverOf(actor), why: m().whyStopped }, () => setTask(task.id, { status: 'blocked', activity: '' }));
     queueChanged();
     return { stopped: true };
   },

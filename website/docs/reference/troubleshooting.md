@@ -91,9 +91,9 @@ any runtime; see [Runtimes](../concepts/agents-and-connections.md#runtimes).
 ## The interface on another machine
 
 The server listens on this machine only. To open the interface from another machine, start DuckDock with
-`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name in
-`DUCKDOCK_ALLOWED_HOSTS`. Open DuckDock to people by invite first: otherwise everyone who reaches it is its
-operator. `duckdock doctor` warns about that.
+`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name with
+`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`). Open DuckDock to people by invite first: otherwise everyone who
+reaches it controls it. `duckdock doctor` warns about that.
 
 ## Questions
 

@@ -1,6 +1,6 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
-import { addEvent, getTask, setTask } from '../db.js';
+import { addEvent, getTask, movedBy, setTask } from '../db.js';
 import { CommandError, actorName, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { flowOf } from '../flows/flow.js';
@@ -8,6 +8,7 @@ import { byHuman } from '../shapes/performers.shared.js';
 import { stepType } from '../flows/steps.js';
 import { stopRun } from '../flows/agentRun.js';
 import { reach } from './reach.js';
+import { moverOf } from './taskCommands.js';
 
 export const taskRestartAt = define({
   name: 'task.restart_at',
@@ -21,7 +22,7 @@ export const taskRestartAt = define({
     if (!stage) throw new CommandError('invalid', m().restartNoStep(step, stages.map((one) => one.name).join(', ')));
     if (task.status === 'running') stopRun(task.id);
     const person = byHuman(stepType(stage.kind));
-    setTask(task.id, { stage_id: stage.id, status: person ? 'review' : 'ready', activity: '', wake: null, pending_input: '', ...(rounds === 'reset' ? { loops: 0 } : {}) });
+    movedBy(task.id, { by: moverOf(actor), why: '' }, () => setTask(task.id, { stage_id: stage.id, status: person ? 'review' : 'ready', activity: '', wake: null, pending_input: '', ...(rounds === 'reset' ? { loops: 0 } : {}) }));
     addEvent(task.id, 'system', 'dock', m().restartedAt(actorName(actor), stage.name));
     queueChanged();
     return getTask(task.id);

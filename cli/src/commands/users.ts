@@ -16,7 +16,7 @@ export function registerUsers(program: Command) {
     .action(async (opts: { json?: boolean }) => {
       const people = await api<People>('/people');
       if (wantsJson(opts)) { printJson(people); return; }
-      if (people.mode !== 'shared') { console.log('This DuckDock is not open to people: there is one operator on this machine and nobody signs in.'); return; }
+      if (people.mode !== 'shared') { console.log('This DuckDock is not open to people: there is one person on this machine and nobody signs in.'); return; }
       console.log(people.people.length ? table(['ID', 'Name', 'Role', 'State', 'Last seen'], people.people.map((p) => [p.id, p.name, p.role, stateOf(p), when(p.last_seen)])) : 'No people yet.');
       if (people.invites.length) console.log(`\n${table(['Invite', 'Role', 'For', 'Valid until'], people.invites.map((i) => [i.id, i.role, i.note, when(i.expires)]))}`);
     });
