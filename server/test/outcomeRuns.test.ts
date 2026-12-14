@@ -67,6 +67,23 @@ test.if(sandboxReady())('the agent a task names does the work steps of its pipel
   expect(ranBy(task.id)).toEqual(['Fake researcher']);
 }, TEST_WITHIN_MS);
 
+test.if(sandboxReady())('the agent a task names also does the work steps of the branches its pipeline forks into', async () => {
+  const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Two looks', steps: [
+    { name: 'Split', type: 'condition', settings: { checks: JSON.stringify([{ left: 'a', operator: 'equals', right: 'a' }]) }, next: { pass: ['Look one', 'Look two'], no: 'done' } },
+    { name: 'Look one', type: 'work', agent: 'Fake coder', limits: { files: 'read' }, next: { pass: 'Meet' } },
+    { name: 'Look two', type: 'work', agent: 'Fake coder', limits: { files: 'read' }, next: { pass: 'Meet' } },
+    { name: 'Meet', type: 'join' },
+    { name: 'Person', type: 'human' },
+  ] }, idShape);
+  const task = await dock.call('task.create', { project_id: projectId, title: 'Look twice with the researcher', pipeline: pipeline.id, agent_id: await agentOf('Fake researcher'), start: true }, idShape);
+  await waiting(task.id);
+  const db = new Database(join(dock.home, 'duckdock.db'), { readonly: true });
+  try {
+    const names = z.array(z.object({ agent_name: z.string() })).parse(db.query('SELECT r.agent_name FROM runs r JOIN tasks t ON t.id = r.task_id WHERE t.called_by = ?').all(task.id)).map((r) => r.agent_name);
+    expect(names).toEqual(['Fake researcher', 'Fake researcher']);
+  } finally { db.close(); }
+}, TEST_WITHIN_MS);
+
 test.if(sandboxReady())('a work step that only read makes no copy for the check after it, and its result is accepted plainly', async () => {
   const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Read then check', steps: [{ name: 'Read', type: 'work', agent: 'Fake coder', limits: { files: 'read' } }, { name: 'Check', type: 'check' }, { name: 'Person', type: 'human' }] }, idShape);
   const task = await dock.call('task.create', { project_id: projectId, title: 'Only read', pipeline: pipeline.id, start: true }, idShape);
