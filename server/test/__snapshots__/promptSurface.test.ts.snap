@@ -2234,6 +2234,103 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "memory_outline",
     },
     {
+      "description": "Rewrite one section of a memory entry and leave the rest untouched. Prefer this to memory_save for an existing entry: other sections may be edited by someone else at the same time. \`section\` is an id from memory_outline; to add a new section omit it and pass \`heading\`. Start the section with one sentence that says what it is about.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "description": "The section text in Markdown, without its heading line",
+            "type": "string",
+          },
+          "heading": {
+            "description": "Heading of a new section, or a new heading for an existing one",
+            "type": "string",
+          },
+          "id": {
+            "type": "string",
+          },
+          "reason": {
+            "description": "Inside a task: one line on why the knowledge should change",
+            "type": "string",
+          },
+          "section": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+          "body",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_edit_section",
+    },
+    {
+      "description": "Record a decision or a note in the project memory so later tasks and agents know it. A decision: what was chosen and why, in a few sentences. A note: a fact about the project that is costly to rediscover. Pass id to rewrite an existing entry.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "description": "Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>); memory_read lists such links with their ids.",
+            "type": "string",
+          },
+          "id": {
+            "description": "Existing entry to rewrite",
+            "type": "string",
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "note",
+            ],
+            "type": "string",
+          },
+          "parent": {
+            "description": "For a new entry: id of the entry to put it under",
+            "type": "string",
+          },
+          "reason": {
+            "description": "Inside a task: one line on why the knowledge should change",
+            "type": "string",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "kind",
+          "title",
+          "body",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_save",
+    },
+    {
+      "description": "Set property values of a knowledge page that lies under an area with properties: { "Property name": value }; null clears one. memory_read of the area lists the properties and their choices.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "props": {
+            "description": "Values by property name, e.g. {"Status": "Accepted"}",
+            "type": "object",
+          },
+        },
+        "required": [
+          "id",
+          "props",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_props",
+    },
+    {
       "description": "The pages of a knowledge area as a table: one line per page with its property values. For an area whose pages have properties.",
       "effect": null,
       "input": {
@@ -2250,6 +2347,76 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": false,
       "name": "memory_table",
+    },
+    {
+      "description": "Put a memory entry under another entry, or at the top level. The list of entries in your instructions is this tree.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "parent": {
+            "description": "Id of the new parent entry; omit for the top level",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_move",
+    },
+    {
+      "description": "Draw a diagram for this task; people see it in the task and in its report. Use it when the task is about states and the order of events (payments, queues, retries, things happening at the same time): model the states and what moves between them before writing code, mark every state that breaks a rule with tone bad, and tell each finding in one sentence with a mark. Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "ops": {
+            "description": "Operations in order, each an object with "op": add, change, remove, link, unlink, mark, unmark or key.",
+            "items": {
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "diagram_create",
+    },
+    {
+      "description": "Change a diagram of this task by operations. A diagram of the project knowledge that the task did not make is read with memory_read and is not changed from a task. Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "ops": {
+            "description": "Operations in order, each an object with "op": add, change, remove, link, unlink, mark, unmark or key.",
+            "items": {
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "id",
+          "ops",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "diagram_edit",
     },
     {
       "description": "Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.",
@@ -2420,6 +2587,187 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": false,
       "name": "skill_read",
+    },
+    {
+      "description": "The skills of the library: name, what each is for, and whether the library can change it (own).",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_list",
+    },
+    {
+      "description": "Make a new skill in the library for a class of work that no skill covers yet. Not for notes about this one task.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "description": {
+            "description": "One sentence saying when to use the skill",
+            "type": "string",
+          },
+          "instructions": {
+            "description": "The whole skill in Markdown",
+            "type": "string",
+          },
+          "name": {
+            "description": "Lowercase letters, digits and hyphens: the class of work",
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "description",
+          "instructions",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_create",
+    },
+    {
+      "description": "Change one place of a skill the DuckDock library owns: \`old\` is the exact text to replace, it must occur once in the skill; \`fresh\` is what goes there. The header keeps its name.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "fresh": {
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "old": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "old",
+          "fresh",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_patch",
+    },
+    {
+      "description": "Replace the whole text of a skill the library owns. Use it only when a patch cannot say the change.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "description": {
+            "description": "One sentence saying when to use the skill",
+            "type": "string",
+          },
+          "instructions": {
+            "description": "The whole skill in Markdown",
+            "type": "string",
+          },
+          "name": {
+            "description": "Lowercase letters, digits and hyphens: the class of work",
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "description",
+          "instructions",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_edit",
+    },
+    {
+      "description": "Add or replace a supporting file of a skill the library owns. Use it for what is too long for SKILL.md: reference material, a template, a script. SKILL.md must say when to read the file.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "Path inside the skill: references/…, templates/…, scripts/… or assets/…",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "text": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "file",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_write_file",
+    },
+    {
+      "description": "Remove a supporting file of a skill the library owns, when SKILL.md no longer points to it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "Path inside the skill: references/…, templates/…, scripts/… or assets/…",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "file",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_remove_file",
+    },
+    {
+      "description": "Hand a file you made (an image, a model, a report) to the steps after this one by its path in the working copy; it reaches them even uncommitted. Answers the file id, for report_result data when a field asks for a file.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "name": {
+            "description": "The name to show; the file name when left out",
+            "type": "string",
+          },
+          "path": {
+            "description": "The path of the file inside the working copy",
+            "type": "string",
+          },
+        },
+        "required": [
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "attach_file",
     },
     {
       "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
@@ -2647,6 +2995,44 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "model_check",
     },
     {
+      "description": "Record that a model describes the code as it is now: stamps every file named in "covers" of the model's .model.json into its "synced". Call it only after reading those files and bringing the model in line with them; until then model.check refuses to count the model.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "path": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "model_confirm",
+    },
+    {
+      "description": "Have the result of a task challenged by a doubter: a separate agent with an empty context that sees the task, the change in the working copy and your claim, and answers with what is wrong. State in the claim what you changed, what you say is now true and how you checked it. Settle every remark: fix it, disprove it with evidence, or name it as open in your report. At most 3 rounds for one run of a step. Call it after the change is made and the checks ran, before report_result, when the step or a skill asks for doubt or a quiet mistake here would be expensive.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "claim": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "claim",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "ask_doubter",
+    },
+    {
       "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one story, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
       "effect": null,
       "input": {
@@ -2674,6 +3060,108 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": false,
       "name": "code_graph",
+    },
+    {
+      "description": "Say which code a task is going to add and change, before writing it: one item per function, method, class or top-level value, with its file (path from the repository root), its name (a method as Class.method), add, change or remove, and one sentence of why. DuckDock draws the plan on the map of the code and later shows what was done as planned, what was not done and what was done beyond the plan. Calling it again replaces the plan. Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "add",
+                    "change",
+                    "remove",
+                  ],
+                  "type": "string",
+                },
+                "file": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "name": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "why": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+              },
+              "required": [
+                "file",
+                "name",
+                "action",
+                "why",
+              ],
+              "type": "object",
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "type": "array",
+          },
+        },
+        "required": [
+          "items",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "plan_change",
+    },
+    {
+      "description": "The outside services connected to DuckDock that you may use: the shared ones and the own ones of the person you work for. Each connection with its id, name, the service it is for, whether it is shared or that person's own, its state (ok, failed with a reason, or not checked), the account it is connected as, the actions it can do by level (read, write, destructive) and the pipeline steps that use it. Use a name from here in service_request. Connecting and disconnecting is for a person: suggest it, do not do it.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "list_services",
+    },
+    {
+      "description": "Send one HTTP request to a connected outside service. DuckDock signs it with the stored key, so the key is never needed and never shown. Give the connection by its name or id from service.list, the method, a path on that service starting with "/" (for example /repos/owner/name/issues), and a JSON body when the method takes one. The request can only go to the address of the connected service. Answers the status and the reply text.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "type": "string",
+          },
+          "connection": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "method": {
+            "default": "GET",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+            ],
+            "type": "string",
+          },
+          "path": {
+            "format": "starts_with",
+            "pattern": "^\\/.*",
+            "type": "string",
+          },
+        },
+        "required": [
+          "connection",
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "service_request",
     },
   ],
   "work": [
