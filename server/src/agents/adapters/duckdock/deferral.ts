@@ -74,7 +74,6 @@ export function offerOf(tools: LoopTool[]): Offer {
 }
 
 export function unwrapped(call: { name: string; input: Record<string, unknown> }, hidden: Map<string, LoopTool>): Unwrapped {
-  if (hidden.has(call.name)) return { answer: `"${call.name}" is a deferred tool. Load its definition with ${SEARCH_TOOL}, then call it with ${CALL_TOOL}: {"name": "${call.name}", "input": {…}}.` };
   if (call.name !== CALL_TOOL) return call;
   const parsed = callInput.safeParse(call.input);
   if (!parsed.success) return { answer: `${CALL_TOOL} needs {"name": "<tool name>", "input": {…}}.\n${z.prettifyError(parsed.error)}` };

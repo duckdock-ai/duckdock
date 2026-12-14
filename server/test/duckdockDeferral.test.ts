@@ -93,20 +93,29 @@ test('the search answers with the whole definition, and the call runs the hidden
   expect(events.filter((e) => e.type === 'tool_call').map((e) => e.type === 'tool_call' && e.name)).toEqual([SEARCH_TOOL, 'mcp__tracker__create_issue']);
 });
 
-test('a hidden tool called by its own name, an unknown name and bad arguments each answer how to go on, and nothing runs', async () => {
+test('an unknown name and bad arguments each answer how to go on, and nothing runs', async () => {
   ran.length = 0;
   const seen: TurnRequest[] = [];
   const port = fakePort([
-    () => calls(['mcp__tracker__create_issue', { title: 'x' }]),
     () => calls([CALL_TOOL, { name: 'mcp__nowhere__x', input: {} }]),
     () => calls([CALL_TOOL, { name: 'mcp__tracker__create_issue', input: { count: 1 } }]),
     () => says('done'),
   ], seen);
   await eventsOf(specOf(port, [coreRead, createIssue]));
-  expect(resultsOf(seen[1])[0]).toContain(CALL_TOOL);
-  expect(resultsOf(seen[2])[0]).toContain(SEARCH_TOOL);
-  expect(resultsOf(seen[3])[0]).toContain('Invalid arguments');
+  expect(resultsOf(seen[1])[0]).toContain(SEARCH_TOOL);
+  expect(resultsOf(seen[2])[0]).toContain('Invalid arguments');
   expect(ran).toEqual([]);
+});
+
+test('a hidden tool called by its own name, as a model that knows it from the brief does, runs through the guard', async () => {
+  ran.length = 0;
+  const seen: TurnRequest[] = [];
+  const port = fakePort([
+    () => calls(['mcp__tracker__create_issue', { title: 'x' }]),
+    () => says('done'),
+  ], seen);
+  await eventsOf(specOf(port, [coreRead, createIssue]));
+  expect(ran.length).toBe(1);
 });
 
 test('a run with nothing deferred gets no search and no call tool', async () => {
