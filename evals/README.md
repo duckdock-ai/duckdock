@@ -51,6 +51,13 @@ published repository leaves `evals/results/` out.
   question is put aside. The graders read what was made (`src/lib/made.ts`): tasks with their kind,
   epic, needs, whether the route writes or delivers, follow_up, changes_files and pages, and the saved
   schedules. Only the lead agent's turn is paid for, so the suite runs on a subscription.
+- `src/recall/` — does an agent of DuckDock's own runtime still know what matters after its context is
+  compacted? A fixed work history (`history.ts`) plants six facts in the part compaction replaces: a file
+  that must not be touched, a configured value, an exact error, a decision, a created file and a person's
+  instruction, between long file reads. The real `compact` writes the account with the model under test,
+  then the model is asked six questions with the compacted context and, as the baseline, with the whole
+  history; the answers are graded by the fact's exact sign. `bun run eval:recall -- --model=qwen3:1.7b
+  --trials=3` runs it for free on a local Ollama model (`--base-url` for another OpenAI-compatible server).
 - `src/mechanics/` — a keyless example suite: a small repository written out in full, played by a
   scripted model (`src/lib/scriptedModel.ts`, the Anthropic messages API on a local port) that reads,
   edits and runs the tests through DuckDock's own runtime. It says nothing about quality; it shows the

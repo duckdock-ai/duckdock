@@ -28,7 +28,8 @@
     "eval:search": "bun scripts/search-eval.mjs",
     "eval:battery": "bun evals/src/orchestrator.ts",
     "eval:report": "bun evals/src/report.ts",
-    "eval:graders": "bun evals/src/graders.ts"
+    "eval:graders": "bun evals/src/graders.ts",
+    "eval:recall": "bun evals/src/recall/index.ts"
   },
   "devDependencies": {
     "jscpd": "^5.4.3",
