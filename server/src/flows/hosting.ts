@@ -1,8 +1,8 @@
-import { type Held, type StepResult, ends, holds, waits, isHeld } from '../shapes/stepResult.shared.js';
+import { type Held, type StepResult, ends, holds, isHeld } from '../shapes/stepResult.shared.js';
 import { z } from 'zod';
-import { changePull, openedByStep, pullsOfTask, type PullRequestRow, type Project, type Stage, type Task } from '../db.js';
+import { openedByStep, pullsOfTask, type PullRequestRow, type Project, type Stage, type Task } from '../db.js';
 import { announce } from '../platform/lifecycle.js';
-import { isLive, type CheckState } from '../shapes/pulls.shared.js';
+import { isLive } from '../shapes/pulls.shared.js';
 import { git, gitWith } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
@@ -16,8 +16,6 @@ export const checksFailedInput = (list: string) => `The checks of the pull reque
 const HOSTING_TOOL = 'gh';
 const TOOL_TIMEOUT_MS = 60_000;
 const TOOL_OUTPUT_CHARS = 4000;
-const MINUTE_MS = 60_000;
-export const CHECKS_POLL_MS = 30_000;
 export const CHECKS_WITHIN_MS = 3_600_000;
 export const DEFAULT_REMOTE = 'origin';
 
@@ -134,32 +132,4 @@ async function sendPull(task: Task, project: Project, stage: Stage): Promise<Hos
   const url = made.output.split('\n').findLast((line) => line.startsWith('http')) ?? made.output;
   notePull(task, url, title);
   return ends('pass', { note: m().pullOpened(stage.name, url), output: { command: `${HOSTING_TOOL} pr create`, passed: true, output: url } });
-}
-
-const checkRows = z.array(z.object({ name: z.string(), bucket: z.string(), link: z.string().default('') }));
-const SETTLED_WELL = ['pass', 'skipping'];
-const SETTLED_BADLY = ['fail', 'cancel'];
-
-export async function checksStep(task: Task, stage: Stage, since: number, withinMs: number): Promise<HostingResult> {
-  const at = await placeOf(task, stage);
-  if (isHeld(at)) return at;
-  const { cwd, branch, access } = at;
-  const read = await toolIn(cwd, access, ['pr', 'checks', branch, '--json', 'name,bucket,link']);
-  const rows = readJson(read.output, checkRows, []);
-  const failed = rows.filter((r) => SETTLED_BADLY.includes(r.bucket));
-  const listed = rows.map((r) => `${r.bucket}  ${r.name}  ${r.link}`).join('\n');
-  const output = { command: `${HOSTING_TOOL} pr checks ${branch}`, passed: !failed.length, output: listed || read.output };
-  noteChecks(task, rows);
-  if (failed.length) return ends('fail', { note: m().checksFailed(stage.name, failed.map((r) => r.name).join(', ')), input: checksFailedInput(failed.map((r) => `${r.name} ${r.link}`.trim()).join('\n')), output });
-  if (rows.length && rows.every((r) => SETTLED_WELL.includes(r.bucket))) return ends('pass', { note: m().checksPassed(stage.name, rows.length), output });
-  if (Date.now() - since > withinMs) return holds(m().checksTimedOut(stage.name, Math.round(withinMs / MINUTE_MS), listed || read.output));
-  return waits(Date.now() + CHECKS_POLL_MS);
-}
-
-const RUNNING_BUCKETS = ['pending'];
-function noteChecks(task: Task, rows: z.infer<typeof checkRows>): void {
-  const counts = { passed: rows.filter((r) => r.bucket === 'pass').length, failed: rows.filter((r) => SETTLED_BADLY.includes(r.bucket)).length, running: rows.filter((r) => RUNNING_BUCKETS.includes(r.bucket)).length, skipped: rows.filter((r) => r.bucket === 'skipping').length };
-  const checks: CheckState = counts.failed ? 'failing' : counts.running ? 'pending' : counts.passed ? 'passing' : '';
-  const pull = pullsOfTask(task.id).find(isLive);
-  if (pull && rows.length) changePull(pull.id, { checks, checks_counts: JSON.stringify(counts) });
 }

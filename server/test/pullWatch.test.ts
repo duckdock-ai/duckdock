@@ -105,7 +105,7 @@ function repos(url: URL, request: Request): Response {
   const one = /^\/pulls\/(\d+)$/.exec(path);
   if (one) { const found = pullOf(Number(one[1])); return found ? Response.json(restOf(found)) : Response.json({}, { status: 404 }); }
   const runs = /^\/commits\/([0-9a-f]+)\/check-runs$/.exec(path);
-  if (runs) return conditional(request, { check_runs: runsAt(runs[1] ?? '').map((r) => ({ id: r.id, name: r.name, status: 'completed', conclusion: r.conclusion, details_url: null, app: { slug: 'github-actions' }, output: { title: null, summary: null } })) }, () => { hub.checksNotModified += 1; });
+  if (runs) return conditional(request, { total_count: runsAt(runs[1] ?? '').length, check_runs: runsAt(runs[1] ?? '').map((r) => ({ id: r.id, name: r.name, status: 'completed', conclusion: r.conclusion, details_url: null, app: { slug: 'github-actions' }, output: { title: null, summary: null } })) }, () => { hub.checksNotModified += 1; });
   if (path === '/branches/main') return conditional(request, { name: 'main', commit: { sha: headOf('main') } });
   const logs = /^\/actions\/jobs\/(\d+)\/logs$/.exec(path);
   if (logs) return new Response(null, { status: 302, headers: { location: `${url.origin}/job-logs/${logs[1]}` } });

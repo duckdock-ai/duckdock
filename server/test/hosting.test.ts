@@ -14,7 +14,6 @@ case "$1 $2" in
   "--version ") echo "gh stand-in" ;;
   "pr view") [ -f "$HOSTING_STATE/open" ] && printf '{"url":"${PULL_URL}","state":"OPEN"}' || exit 1 ;;
   "pr create") touch "$HOSTING_STATE/open"; echo "${PULL_URL}" ;;
-  "pr checks") cat "$HOSTING_STATE/checks" ;;
   *) exit 2 ;;
 esac
 `;
@@ -24,6 +23,24 @@ const stateShape = z.object({ tasks: z.array(taskShape) });
 const pipelineShape = z.object({ id: z.string(), stages: z.array(z.object({ id: z.string(), name: z.string() })) });
 const projectShape = z.object({ id: z.string() });
 type Task = z.infer<typeof taskShape>;
+
+const CONCLUSIONS: Record<string, { status: string; conclusion: string | null }> = { pass: { status: 'completed', conclusion: 'success' }, skipping: { status: 'completed', conclusion: 'skipped' }, fail: { status: 'completed', conclusion: 'failure' }, pending: { status: 'in_progress', conclusion: null } };
+let checks: { name: string; bucket: string }[] = [];
+let remotePath = '';
+const pushedHead = () => (Bun.spawnSync(['git', 'for-each-ref', '--sort=-committerdate', '--count=1', '--format=%(objectname)', 'refs/heads'], { cwd: remotePath }).stdout.toString().trim());
+const hub = Bun.serve({
+  port: 0, hostname: '127.0.0.1',
+  fetch: (request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/user') return Response.json({ login: 'duck' });
+    if (path === '/repos/duck/pond/pulls/1') return Response.json({ number: 1, title: 'Goes out', html_url: PULL_URL, state: 'open', merged_at: null, user: { login: 'duck' }, created_at: '', updated_at: '', head: { ref: 'x', sha: pushedHead(), repo: null }, base: { ref: 'main' } });
+    if (path === '/repos/duck/pond/branches/main') return Response.json({ name: 'main', protected: false });
+    if (path === '/repos/duck/pond/rules/branches/main') return Response.json([]);
+    if (path.endsWith('/check-runs')) return Response.json({ total_count: checks.length, check_runs: checks.map((one, at) => ({ id: at + 1, name: one.name, details_url: `${PULL_URL}/checks`, app: { slug: 'github-actions', id: 1 }, output: { title: null, summary: null }, ...(CONCLUSIONS[one.bucket] ?? { status: 'queued', conclusion: null }) })) });
+    if (path.endsWith('/status')) return Response.json({ state: 'pending', total_count: 0, statuses: [] });
+    return new Response('{}', { status: 404 });
+  },
+});
 
 let dock: Instance;
 let repo: string;
@@ -37,11 +54,13 @@ beforeAll(async () => {
   state = mkdtempSync(join(tmpdir(), 'duckdock-hosting-'));
   writeFileSync(join(state, 'gh'), HOSTING_TOOL);
   chmodSync(join(state, 'gh'), EXECUTABLE);
-  dock = await startInstance({ PATH: `${state}${delimiter}${process.env.PATH ?? ''}`, HOSTING_STATE: state });
+  dock = await startInstance({ PATH: `${state}${delimiter}${process.env.PATH ?? ''}`, HOSTING_STATE: state, DUCKDOCK_GITHUB_API: `http://127.0.0.1:${hub.port}` });
   repo = repository({ 'README.md': 'A repository for tests\n' });
   remote = mkdtempSync(join(tmpdir(), 'duckdock-remote-'));
   git(remote, 'init', '-q', '--bare');
+  remotePath = remote;
   git(repo, 'remote', 'add', 'origin', remote);
+  await dock.call('service.connect', { service: 'github', name: 'GitHub', values: { token: 'made-up' }, for: 'shared' }, z.object({ ok: z.literal(true) }));
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Hosting' }, projectShape)).id;
   const pipeline = await dock.call('pipeline.save', {
     project_id: projectId,
@@ -60,10 +79,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await dock.stop();
+  void hub.stop(true);
   for (const folder of [repo, remote, state]) rmSync(folder, { recursive: true, force: true });
 });
 
-const checksSay = (rows: { name: string; bucket: string }[]) => writeFileSync(join(state, 'checks'), JSON.stringify(rows.map((r) => ({ ...r, link: `${PULL_URL}/checks` }))));
+const checksSay = (rows: { name: string; bucket: string }[]) => { checks = rows; };
 const started = (title: string) => dock.call('task.create', { project_id: projectId, title, pipeline: pipelineId, start: true }, taskShape);
 const taskNow = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
 const taskAt = (id: string, held: (task: Task) => boolean, what: string) => until(async () => { const task = await taskNow(id); return task && held(task) ? task : undefined; }, STEP_WITHIN_MS, what);
@@ -73,7 +93,7 @@ test('the branch is pushed, a pull request is opened and passing checks let the 
   const task = await started('Goes out');
   const waiting = await taskAt(task.id, (t) => t.status === 'review', 'the task to reach the person');
   expect(waiting.stage_id).toBe(stageIds.Accept ?? '');
-  expect(waiting.pulls).toMatchObject([{ number: 1, repo: 'duck/pond', url: PULL_URL, checks: 'passing', checks_counts: { passed: 1, skipped: 1 }, origin: 'step', state: 'open' }]);
+  expect(waiting.pulls).toMatchObject([{ number: 1, repo: 'duck/pond', url: PULL_URL, checks: 'passing', checks_counts: { passed: 2, skipped: 0 }, origin: 'step', state: 'open' }]);
   expect(git(remote, 'branch', '--list', 'duckdock/*')).toContain('goes-out');
 }, TEST_WITHIN_MS);
 

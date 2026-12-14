@@ -15,9 +15,9 @@ const IF_NONE_MATCH = 'if-none-match';
 const ACTIONS_APP = 'github-actions';
 const FAILED_CONCLUSIONS = ['failure', 'timed_out', 'startup_failure', 'action_required'];
 
-const runShape = z.object({
+export const runShape = z.object({
   id: z.number(), name: z.string(), status: z.string(), conclusion: z.string().nullable().default(null), details_url: z.string().nullable().default(null),
-  app: z.object({ slug: z.string() }).nullable().default(null), output: z.object({ title: z.string().nullable().default(null), summary: z.string().nullable().default(null) }).default({ title: null, summary: null }),
+  app: z.object({ slug: z.string(), id: z.number().nullable().default(null) }).nullable().default(null), output: z.object({ title: z.string().nullable().default(null), summary: z.string().nullable().default(null) }).default({ title: null, summary: null }),
 });
 const runsShape = z.object({ check_runs: z.array(runShape).default([]) });
 export type CheckRun = z.infer<typeof runShape>;
