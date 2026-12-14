@@ -1,5 +1,6 @@
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import { ModelRoles } from './ModelRoles';
+import { ServiceModels } from './ServiceModels';
 import { useCallback, useEffect, useState } from 'react';
 import { Catalog, ConnectedHead } from './Catalog';
 import { Button } from '@astryxdesign/core/Button';
@@ -266,6 +267,7 @@ export function ModelsPanel({ connections, agents, notify }: { connections: Conn
       {!offered && <Text color="secondary">{t.common.loading}</Text>}
       <Catalog title={t.models.add} search={t.models.search} onPick={setAdding} entries={(offered ?? []).map((p) => ({ id: p.id, icon: p.icon, name: nameOf(t, p), popular: p.popular, found: foundLine(t, p), hint: p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => t.models.ways[way].label).join(' · ') }))} />
       <ModelRoles connections={connections} notify={notify} />
+      <ServiceModels connections={connections} notify={notify} />
       {target && <ConnectDialog key={target.id} offered={target} agents={agents} onClose={() => setAdding(null)} onAccount={reload} notify={notify} />}
     </div>
   );

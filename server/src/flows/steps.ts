@@ -41,7 +41,7 @@ export function chainEdges(stages: Stage[]): PipelineEdge[] {
 
 export type StepNames = Record<string, string>;
 const made = (type: StepType, id: () => string, names: StepNames): Stage => ({ id: id(), name: names[type.id] ?? type.id, agent_id: '', kind: type.id });
-export function standardRoute(stages: Stage[], id: () => string, names: StepNames): Stage[] {
+export function standardRoute(stages: Stage[], id: () => string, names: StepNames, delivery = standard('delivery')): Stage[] {
   const after = standard('after-work');
   const last = standard('last');
   const out: Stage[] = [];
@@ -50,7 +50,6 @@ export function standardRoute(stages: Stage[], id: () => string, names: StepName
     if (after && isAuthor(s) && stages[i + 1]?.kind !== after.id) out.push(made(after, id, names));
   });
   if (last && out.length && !out.some((s) => s.kind === last.id)) out.push(made(last, id, names));
-  const delivery = standard('delivery');
   if (delivery && lacksDelivery(out)) out.push(made(delivery, id, names));
   return out;
 }

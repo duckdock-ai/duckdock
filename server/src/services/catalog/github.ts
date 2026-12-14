@@ -1,3 +1,4 @@
+import { GITHUB_API } from '../hostApps.js';
 import { worded, type ActionField, type RunWatch, type ServiceAction, type ServiceSpec } from '../services.shared.js';
 import { base, bearer, branchName, commitMessage, commitTitle, head, headSha, LINK, note, number, out, ref, text, title, token, yesNo } from './fields.js';
 
@@ -18,7 +19,7 @@ const RUNS: RunWatch = { path: '/repos/{repo}/actions/workflows/{workflow}/runs?
 
 export const github: ServiceSpec = {
   id: 'github', category: 'code', about: { en: 'Issues, pull requests, reviews and repository events', ru: 'Задачи, pull request, ревью и события репозитория' }, name: 'GitHub', icon: 'github', popular: true, site: 'https://github.com/settings/tokens', fields: [token], auth: bearer,
-  test: { method: 'GET', url: 'https://api.github.com/user', account: 'login' },
+  test: { method: 'GET', url: `${GITHUB_API}/user`, account: 'login' },
   device: { codeUrl: 'https://github.com/login/device/code', tokenUrl: 'https://github.com/login/oauth/access_token', scope: '', page: 'https://github.com/login/device', fields: [{ key: 'client_id' }] },
   lists: [
     { id: 'repos', path: '/user/repos?per_page=100&sort=pushed', items: '', value: 'full_name', label: 'full_name' },

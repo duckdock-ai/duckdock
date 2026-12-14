@@ -2,8 +2,10 @@ import { DEFAULT_THEME, THEMES, THEME_SETTING } from '../platform/theme.shared.j
 import { CHAT_EFFORT, EFFORT_LEVELS } from '../platform/effort.shared.js';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
-import { CommandError, define, mayManage } from '../platform/command.js';
-import { getSetting, saveLanguage, setSetting } from '../db.js';
+import { CommandError, define, leadDrafted, mayManage, type Actor } from '../platform/command.js';
+import { getConnection, getSetting, saveLanguage, setSetting } from '../db.js';
+import { present } from '../platform/present.shared.js';
+import { SERVICE_ROLE_IDS, SERVICE_ROLES, serviceKeys, type ServiceRole } from './serviceRoles.shared.js';
 import { LANGUAGES, getLanguage, m } from '../platform/i18n.js';
 import { starterAgentsFollow } from './starterLanguage.js';
 
@@ -37,7 +39,17 @@ function changeLanguage(value: string) {
   saveLanguage(to);
   starterAgentsFollow(from, to);
 }
-interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void }
+interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void; drafted?: true }
+const SERVICE_MODEL_SET = 'serviceModel.set';
+export const SERVICE_MODELS_MARK = 'service_models';
+const MAIN_NAMES = { lead: 'the lead agent', terms: 'the knowledge terms', run: 'the agent of the run' } as const;
+const serviceSettings = (): Setting[] => SERVICE_ROLE_IDS.flatMap((role) => {
+  const shape = SERVICE_ROLES[role];
+  const keys = serviceKeys(role);
+  const model: Setting = { key: keys.model, drafted: true, description: `Model of ${shape.does}. Empty runs it on the model of ${MAIN_NAMES[shape.main]}. Changed with ${SERVICE_MODEL_SET}.`, value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' };
+  const account: Setting = { key: keys.connection, drafted: true, description: `Account (connection id) of ${shape.does}. Empty runs it on the account of ${MAIN_NAMES[shape.main]}. Changed with ${SERVICE_MODEL_SET}.`, value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' };
+  return shape.account ? [model, account] : [model];
+});
 export const SETTINGS: Setting[] = [
   { key: THEME_SETTING, description: 'The colour scheme of the interface for everyone of this DuckDock: system (follow the computer), dark or light.', value: z.enum(THEMES), fallback: DEFAULT_THEME },
   { key: 'language', description: 'Language of the interface and of what DuckDock writes: ru or en.', value: z.enum(LANGUAGES), fallback: 'ru', read: getLanguage, write: changeLanguage },
@@ -46,7 +58,7 @@ export const SETTINGS: Setting[] = [
   { key: LEARNING, description: 'Whether DuckDock learns from the work of its agents: after a run of an agent a background review reads the whole conversation and works what it taught into the skill library. Off by default: it is background model work the person turns on. on or off.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: LEARNING_INTERVAL, description: 'How many tool calls of the agents of one task pass between two background reviews of its work. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_LEARNING_INTERVAL) },
   { key: IMPROVEMENT_DAYS, description: 'How many days pass between two improvement reviews of a project: an agent reads how the work went (review returns, rejections, held and failed steps, refused tools, tokens) and proposes changes to pipelines, prompts, skills and tools for a person to accept. A review runs only when tasks were worked on since the last one. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_IMPROVEMENT_DAYS, `0 to ${MAX_IMPROVEMENT_DAYS}`), fallback: String(DEFAULT_IMPROVEMENT_DAYS) },
-  { key: REMEMBER_INTERVAL, description: 'How many messages of a person in one conversation with the lead agent pass between two background reviews of that conversation (each reads only the messages since the previous one, in one short call on the small model of the knowledge terms), which keep the standing facts said in it: about the person in their notes, about the project in the project knowledge. Runs only in a conversation where the lead agent acts on its own; what it writes into the project knowledge waits for a person to confirm it, and the conversation shows what was kept. 0, the default, turns it off and leaves only the review a person starts by hand: like the lessons, it is background model work the person turns on.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_REMEMBER_INTERVAL) },
+  { key: REMEMBER_INTERVAL, description: 'How many messages of a person in one conversation with the lead agent pass between two background reviews of that conversation (each reads only the messages since the previous one, in one short call on the model of the memory service role, by default the small model of the knowledge terms), which keep the standing facts said in it: about the person in their notes, about the project in the project knowledge. Runs only in a conversation where the lead agent acts on its own; what it writes into the project knowledge waits for a person to confirm it, and the conversation shows what was kept. 0, the default, turns it off and leaves only the review a person starts by hand: like the lessons, it is background model work the person turns on.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_REMEMBER_INTERVAL) },
   { key: TERMS_MODEL, description: 'Model of the connected agent that writes search terms for every section of a knowledge page, in Russian and English, so that a question finds a page written in other words or another language. A small model is enough. Empty turns this off.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: 'haiku' },
   { key: EMBED_MODEL, description: 'Model that turns knowledge pages into vectors for search by meaning, as the embedding service names it (for example bge-m3, which finds a page written in another language than the question). Empty means search by words only.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: EMBED_URL, description: 'Address of the embedding service that speaks the Ollama API; used only when the embedding model is set.', value: z.string().trim().url().max(MAX_HOST_CHARS), fallback: 'http://127.0.0.1:11434' },
@@ -58,6 +70,7 @@ export const SETTINGS: Setting[] = [
   { key: MODEL_ROLES.doubt.connection, description: 'Account (connection id) the doubter runs on; empty picks the first working account.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: MODEL_ROLES.terms.connection, description: 'Account (connection id) that writes the knowledge search terms; empty picks the first working account.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: 'chat_model', description: 'Model the lead agent in the project chat runs on; empty means the default of its runtime.', value: z.string().max(MAX_MODEL_CHARS), fallback: '' },
+  ...serviceSettings(),
   { key: CHAT_EFFORT, description: 'How hard the lead agent in the project chat thinks and works: low, medium, high, xhigh or max; empty leaves it to the model. Higher is more thorough, slower and uses limits faster.', value: z.enum(['', ...EFFORT_LEVELS]), fallback: '' },
 ];
 const find = (key: string) => { const s = SETTINGS.find((x) => x.key === key); if (!s) throw new CommandError('not_found', m().unknownSetting(key, SETTINGS.map((x) => x.key).join(', '))); return s; };
@@ -80,7 +93,28 @@ export const machineHost = (): string => read(find(HOST));
 export const rememberInterval = (): number => Number(read(find(REMEMBER_INTERVAL)));
 export const termsModel = (): string => read(find(TERMS_MODEL));
 export const roleRun = (role: ModelRole): { model: string; connectionId: string | null } => ({ model: read(find(MODEL_ROLES[role].model)), connectionId: read(find(MODEL_ROLES[role].connection)) || null });
+export interface RoleRun { model: string; connectionId: string | null }
+export type RunRole = { [R in ServiceRole]: (typeof SERVICE_ROLES)[R]['main'] extends 'run' ? R : never }[ServiceRole];
+type AskRole = Exclude<ServiceRole, RunRole>;
+export function serviceRun(role: AskRole): RoleRun;
+export function serviceRun(role: RunRole, run: RoleRun): RoleRun;
+export function serviceRun(role: ServiceRole, run?: RoleRun): RoleRun {
+  const shape = SERVICE_ROLES[role];
+  const main = shape.main === 'run' ? present(run, `the run of ${role}`) : roleRun(shape.main);
+  const keys = serviceKeys(role);
+  const model = read(find(keys.model));
+  const connection = shape.account ? read(find(keys.connection)) : '';
+  if (!model && !connection) return main;
+  return { model: model || main.model, connectionId: connection || main.connectionId };
+}
 export const embedderSettings = (): { model: string; url: string } => ({ model: read(find(EMBED_MODEL)), url: read(find(EMBED_URL)) });
+
+function managed(actor: Actor, key: string): Setting {
+  if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage);
+  const setting = find(key);
+  if (setting.drafted) leadDrafted(actor, { name: SERVICE_MODEL_SET, lead: 'draft' });
+  return setting;
+}
 
 export const configGet = define({
   name: 'config.get', effect: 'read', description: 'Settings of DuckDock itself with their descriptions; one of them when key is given.',
@@ -91,8 +125,7 @@ export const configSet = define({
   name: 'config.set', lead: 'ask', effect: 'write', description: 'Change a setting of DuckDock itself. The value is checked before it is saved.',
   input: z.object({ key: z.string(), value: z.string() }),
   run: (input, actor) => {
-    if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage);
-    const setting = find(input.key);
+    const setting = managed(actor, input.key);
     const value = setting.value.safeParse(input.value);
     if (!value.success) throw new CommandError('invalid', `${input.key}: ${value.error.issues.map((i) => i.message).join('; ')}`);
     const changed = read(setting) !== value.data;
@@ -104,9 +137,24 @@ export const configUnset = define({
   name: 'config.unset', lead: 'ask', effect: 'write', description: 'Put a setting of DuckDock back to its default.',
   input: z.object({ key: z.string() }),
   run: (input, actor) => {
-    if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage);
-    const setting = find(input.key);
+    const setting = managed(actor, input.key);
     write(setting, setting.fallback);
     return { key: setting.key, value: setting.fallback, changed: true };
+  },
+});
+
+export const serviceModelSet = define({
+  name: SERVICE_MODEL_SET, lead: 'draft', effect: 'write',
+  description: `Choose the model and the account of one kind of DuckDock's own background work, so it can run on a cheaper model than the agents. role: ${SERVICE_ROLE_IDS.map((role) => `${role} (${SERVICE_ROLES[role].does})`).join('; ')}. model: the model id, empty for the model of the main agent of that work; connection_id: the account, empty for its account (lessons keep the account of the run and take none).`,
+  input: z.object({ role: z.enum(SERVICE_ROLE_IDS), model: z.string().trim().max(MAX_MODEL_CHARS), connection_id: z.string().trim().max(MAX_MODEL_CHARS).default('') }),
+  form: () => ({ place: { view: 'settings', section: 'models', item: SERVICE_MODELS_MARK }, card: true }),
+  run: (input, actor) => {
+    if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage);
+    if (input.connection_id && !SERVICE_ROLES[input.role].account) throw new CommandError('invalid', m().serviceRoleKeepsAccount);
+    if (input.connection_id && !getConnection(input.connection_id)) throw new CommandError('not_found', m().connectionNotFound);
+    const keys = serviceKeys(input.role);
+    write(find(keys.model), input.model);
+    if (SERVICE_ROLES[input.role].account) write(find(keys.connection), input.connection_id);
+    return { role: input.role, model: input.model, connection_id: input.connection_id };
   },
 });

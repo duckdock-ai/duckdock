@@ -11,6 +11,8 @@ updates:
     labels:
       - dependencies
       - github-actions
+    cooldown:
+      default-days: 7
     groups:
       actions:
         update-types:
@@ -24,6 +26,8 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    cooldown:
+      default-days: 7
     groups:
       packages:
         update-types:
@@ -37,6 +41,8 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: typescript
         update-types:

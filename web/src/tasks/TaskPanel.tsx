@@ -9,6 +9,8 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
 import { Review } from '../projects/Review';
 import { DecisionBar } from './DecisionBar';
+import { EvidenceLine } from './EvidenceLine';
+import { TaskDecisions } from './TaskDecisions';
 import { CallLinks, StartValues } from './StartValues';
 import { TaskComments } from './TaskComments';
 import { formOf } from '../flows/StartFormEditor';
@@ -26,7 +28,8 @@ import { useMergeState, useTaskFact } from './MergeNote';
 import { heldBy, ReleaseTasks } from './Release';
 import { usePageMentions } from './pageMentions';
 import { TaskLinks } from './TaskLinks';
-import { PullLink, useAcceptLabel } from './Acceptance';
+import { useAcceptLabel } from './Acceptance';
+import { PullRow } from '../platform/PullRow';
 import { ask } from '../platform/confirm';
 import { PropField, schemaOf, valuesOf } from '../platform/props';
 import { SkillPicker, parseSkills } from '../platform/SkillPicker';
@@ -262,7 +265,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
         <div className="prop prop-off" key={field.key}><dt>{field.key}</dt><dd><Text color="secondary">{field.value}</Text><Text type="supporting" color="secondary">{t.task.fieldOff(field.key.split('.')[0] ?? field.key)}</Text></dd></div>
       ))}
       {task.branch && <div className="prop"><dt>{t.task.propBranch}</dt><dd><BranchFact task={task} project={project} notify={notify} /></dd></div>}
-      {task.pull && <div className="prop"><dt>{t.task.propPull}</dt><dd><PullLink pull={task.pull} /></dd></div>}
+      {(task.pulls ?? []).length > 0 && <div className="prop"><dt>{t.task.propPull}</dt><dd className="pull-rows">{(task.pulls ?? []).map((pull) => <PullRow key={pull.id} pull={pull} />)}</dd></div>}
       {inRelease && <div className="prop"><dt>{t.release.prop}</dt><dd><button type="button" className="link" onClick={() => showTask(inRelease.project_id, inRelease.id)}>{inRelease.title}</button></dd></div>}
       {(spentOf(task) > 0 || task.loops > 0) && (
         <div className="prop"><dt>{t.task.propCost}</dt><dd className="prop-spent"><span title={tokensDetail(t, task)}><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text></span><TaskSpend task={task} /></dd></div>
@@ -281,6 +284,7 @@ function Overview({ task, state, editable, act, notify }: Pick<Props, 'task' | '
       {heldBy(task, state.tasks).length > 0 && <section><h3>{t.release.holds(heldBy(task, state.tasks).length)}</h3><ReleaseTasks release={task} tasks={state.tasks} /></section>}
       {isStory(task) && <section><h3>{t.task.propTasks}</h3><StoryTasks story={task} state={state} onAdd={(title) => act(api('/tasks', 'POST', { project_id: task.project_id, title, parent_id: task.id }))} /></section>}
       <section><h3>{t.task.propCriteria}</h3><Criteria task={task} onChange={(criteria) => act(api(`/tasks/${task.id}`, 'PATCH', { criteria }))} /></section>
+      <TaskDecisions task={task} />
     </div>
   );
 }
@@ -319,7 +323,8 @@ function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'ta
   const [values, setValues] = useState<FieldValues | null>(null);
   const answers = values ?? startingValues(fieldsOf(form, t.lang));
   const missing = form ? missingOf(fieldsOf(form, t.lang), answers) : undefined;
-  const approve = () => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', form ? { values: answers } : undefined)));
+  const held = task.gate?.state === 'unsatisfied' && task.gate.blocks;
+  const approve = (reason?: string) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', { ...(form ? { values: answers } : {}), ...(reason ? (held ? { override: reason } : { why: reason }) : {}) })));
   return (
     <DecisionBar task={task} merge={merge} label={label} busy={busy} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
       {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
@@ -339,6 +344,7 @@ function AnswerBar({ task }: Pick<Props, 'task'>) {
       <div className="review-bar-text">
         <Text weight="medium">{t.task.answerPrompt}</Text>
         <Text type="supporting" color="secondary">{reportOf(task).held?.text || t.task.answerHow}</Text>
+        <EvidenceLine evidence={task.evidence ?? []} />
       </div>
     </div>
   );

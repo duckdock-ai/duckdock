@@ -1,0 +1,157 @@
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
+import { Text } from '@astryxdesign/core/Text';
+import { useCallback, useEffect, useState } from 'react';
+import { PULL_FILTERS, type PullFilter, type PullList, type PullShown, type PullSyncShown, type PullWaiting } from '../../../server/src/shapes/pulls.shared';
+import { command, type Project, type Task } from '../platform/api';
+import { useT } from '../platform/i18n';
+import { NavIcon } from '../platform/icons';
+import { agoText, PullFacts, PullStateIcon, useAgo } from '../platform/PullRow';
+
+export const PULLS_CHANGED = 'duckdock-pulls';
+const isFilter = (value: string): value is PullFilter => PULL_FILTERS.some((one) => one === value);
+
+export function usePullList(projectId: string, filter: PullFilter): { list: PullList | null; reload: () => void } {
+  const [list, setList] = useState<PullList | null>(null);
+  const reload = useCallback(() => { command<PullList>('pull.list', { project_id: projectId, filter }).then(setList).catch(() => setList({ pulls: [], syncs: [], logins: [] })); }, [projectId, filter]);
+  useEffect(() => {
+    reload();
+    window.addEventListener(PULLS_CHANGED, reload);
+    return () => window.removeEventListener(PULLS_CHANGED, reload);
+  }, [reload]);
+  return { list, reload };
+}
+
+function SyncLine({ syncs, busy, onRefresh }: { syncs: PullSyncShown[]; busy: boolean; onRefresh: () => void }) {
+  const t = useT();
+  const clock = (at: number) => new Date(at).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="pulls-sync">
+      {syncs.map((sync) => (
+        <span key={sync.repo} className="pulls-sync-repo">
+          {sync.problem && <StatusDot variant={sync.limited_until ? 'warning' : 'error'} label={sync.problem} />}
+          <Text type="supporting" color="secondary">{sync.repo} · {sync.limited_until ? t.pulls.limited(clock(sync.limited_until)) : sync.problem || (sync.polled ? t.pulls.synced(clock(sync.polled)) : t.pulls.notYet)}</Text>
+        </span>
+      ))}
+      <span className="spacer" />
+      <Button size="sm" variant="ghost" label={t.pulls.refresh} isDisabled={busy} onClick={onRefresh} />
+    </div>
+  );
+}
+
+interface ItemProps { pull: PullShown; tasks: Task[]; busy: boolean; onTake: (pull: PullShown, how: 'pull.review_with_agent' | 'pull.finish') => void; onOpenTask: (id: string) => void }
+function PullItem({ pull, tasks, busy, onTake, onOpenTask }: ItemProps) {
+  const t = useT();
+  const now = useAgo();
+  const task = pull.task_id ? tasks.find((one) => one.id === pull.task_id) : undefined;
+  const locked = pull.fork && !pull.can_modify;
+  const live = pull.state === 'open' || pull.state === 'draft';
+  return (
+    <li className="pull-item" aria-label={t.pulls.rowAria(pull.repo, pull.number, pull.title)}>
+      <PullStateIcon pull={pull} />
+      <span className="pull-main">
+        <span className="pull-head">
+          <a className="pull-title" href={pull.url} target="_blank" rel="noreferrer"><Text weight="semibold" maxLines={2} wordBreak="break-word">{pull.title}</Text></a>
+          {pull.labels.map((label) => <Badge key={label} label={label} />)}
+        </span>
+        <span className="pull-line">
+          <Text type="supporting" color="secondary">{[t.pulls.opened(pull.number, pull.author, agoText(pull.host_created, now, t)), pull.fork ? t.pulls.fork : '', t.pulls.updated(agoText(pull.host_updated, now, t))].filter(Boolean).join(' · ')}</Text>
+        </span>
+        <PullFacts pull={pull} />
+      </span>
+      <span className="pull-acts">
+        {task && <button type="button" className="link pull-task" onClick={() => onOpenTask(task.id)}><Text type="supporting" maxLines={1}>{t.pulls.task}: {task.title}</Text></button>}
+        {!pull.task_id && live && (
+          <>
+            <Button size="sm" variant="secondary" label={t.pulls.reviewWithAgent} tooltip={t.pulls.reviewWithAgentHint} isDisabled={busy} onClick={() => onTake(pull, 'pull.review_with_agent')} />
+            <Button size="sm" variant="secondary" label={t.pulls.finish} tooltip={locked ? t.pulls.forkLocked : t.pulls.finishHint} isDisabled={busy || locked} onClick={() => onTake(pull, 'pull.finish')} />
+          </>
+        )}
+        <a className="icon-btn" href={pull.url} target="_blank" rel="noreferrer" aria-label={t.pulls.openOnHost} title={t.pulls.openOnHost}><NavIcon name="link" /></a>
+      </span>
+    </li>
+  );
+}
+
+interface Props { project: Project; tasks: Task[]; onOpenTask: (id: string) => void; notify: (text: string, act?: () => void) => void }
+export function PullRequests({ project, tasks, onOpenTask, notify }: Props) {
+  const t = useT();
+  const [filter, setFilter] = useState<PullFilter>('open');
+  const { list, reload } = usePullList(project.id, filter);
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(() => { setBusy(true); command('pull.sync', { project_id: project.id }).then(reload).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); }, [project.id, reload, notify]);
+  useEffect(() => { command('pull.sync', { project_id: project.id }).then(reload, reload); }, [project.id, reload]);
+  const take = (pull: PullShown, how: 'pull.review_with_agent' | 'pull.finish') => {
+    setBusy(true);
+    command<Task>(how, { project_id: project.id, id: pull.id })
+      .then((task) => { notify(t.pulls.started(task.title), () => onOpenTask(task.id)); reload(); })
+      .catch((e: Error) => notify(e.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <main className="pulls">
+      <header className="pulls-top">
+        <Text size="xl" weight="semibold">{t.pulls.tab}</Text>
+      </header>
+      {list && list.syncs.length > 0 && <SyncLine syncs={list.syncs} busy={busy} onRefresh={refresh} />}
+      <TabList value={filter} onChange={(value) => { if (isFilter(value)) setFilter(value); }} hasDivider size="sm" aria-label={t.pulls.filterAria}>
+        {PULL_FILTERS.map((one) => <Tab key={one} value={one} label={t.pulls.filters[one]} />)}
+      </TabList>
+      {list && !list.syncs.length && <Text color="secondary">{t.pulls.noRepos}</Text>}
+      {list && list.syncs.length > 0 && !list.pulls.length && <Text color="secondary">{t.pulls.empty[filter]}</Text>}
+      {list && list.pulls.length > 0 && (
+        <ul className="pull-list">
+          {list.pulls.map((pull) => <PullItem key={pull.id} pull={pull} tasks={tasks} busy={busy} onTake={take} onOpenTask={onOpenTask} />)}
+        </ul>
+      )}
+    </main>
+  );
+}
+
+export function usePullWaits(projectId: string): PullWaiting[] {
+  const [waits, setWaits] = useState<PullWaiting[]>([]);
+  useEffect(() => {
+    const load = () => { command<PullWaiting[]>('pull.waiting', { project_id: projectId }).then(setWaits).catch(() => setWaits([])); };
+    load();
+    window.addEventListener(PULLS_CHANGED, load);
+    return () => window.removeEventListener(PULLS_CHANGED, load);
+  }, [projectId]);
+  return waits;
+}
+
+const WAIT_TONES = { review_requested: 'blue', checks_failed: 'red' } as const;
+export function PullsWaiting({ projectId, waits, onOpenTask, notify }: { projectId: string; waits: PullWaiting[]; onOpenTask: (id: string) => void; notify: (text: string, act?: () => void) => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  if (!waits.length) return null;
+  const act = (call: Promise<unknown>) => { setBusy(true); call.catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); };
+  const review = (pull: PullShown) => act(command<Task>('pull.review_with_agent', { project_id: projectId, id: pull.id }).then((task) => notify(t.pulls.started(task.title), () => onOpenTask(task.id))));
+  return (
+    <section className="mine-part" aria-label={t.pulls.forMe}>
+      <header><Text weight="semibold">{t.pulls.forMe}</Text><Text color="secondary" hasTabularNumbers>{waits.length}</Text></header>
+      <ul className="pull-list in-mine">
+        {waits.map(({ kind, pull }) => (
+          <li key={`${kind}${pull.id}`} className="pull-item" aria-label={t.pulls.rowAria(pull.repo, pull.number, pull.title)}>
+            <PullStateIcon pull={pull} />
+            <span className="pull-main">
+              <span className="pull-head">
+                <Badge variant={WAIT_TONES[kind]} label={t.pulls.waits[kind]} />
+                <a className="pull-title" href={pull.url} target="_blank" rel="noreferrer"><Text weight="semibold" maxLines={1}>{pull.title}</Text></a>
+              </span>
+              <span className="pull-line"><Text type="supporting" color="secondary" hasTabularNumbers>{pull.repo}#{pull.number} · {pull.author}</Text></span>
+              <PullFacts pull={pull} />
+            </span>
+            <span className="pull-acts">
+              {pull.task_id && <Button size="sm" variant="secondary" label={t.pulls.openTask} onClick={() => onOpenTask(pull.task_id ?? '')} />}
+              {!pull.task_id && kind === 'review_requested' && <Button size="sm" variant="secondary" label={t.pulls.reviewWithAgent} tooltip={t.pulls.reviewWithAgentHint} isDisabled={busy} onClick={() => review(pull)} />}
+              {kind === 'checks_failed' && <Button size="sm" variant="ghost" label={t.pulls.seen} isDisabled={busy} onClick={() => act(command('pull.seen', { id: pull.id }))} />}
+              <a className="icon-btn" href={pull.url} target="_blank" rel="noreferrer" aria-label={t.pulls.openOnHost} title={t.pulls.openOnHost}><NavIcon name="link" /></a>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

@@ -1,4 +1,4 @@
-import { roleRun } from '../settings/config.js';
+import { serviceRun } from '../settings/config.js';
 import { askModel } from './ask.js';
 
 export const TEXT_SKILLS = {
@@ -30,7 +30,7 @@ export async function rewriteFragment(input: { text: string; skill?: string; ins
     `Request: ${ask.slice(0, MAX_REQUEST)}`,
     `<fragment>\n${fragment}\n</fragment>`,
   ].filter(Boolean).join('\n\n');
-  const role = roleRun('lead');
+  const role = serviceRun('writing');
   const result = await askModel({ system, prompt, model: role.model || undefined, connectionId: role.connectionId });
   return input.markdown ? result : result.replace(/\s*\n\s*/g, ' ');
 }

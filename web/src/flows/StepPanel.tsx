@@ -83,7 +83,7 @@ export function StepPanel(props: Props) {
   const [expanded, setExpanded] = useState(false);
   const set: SetStep = (f) => editor.patch(step.id, f);
   const earlier = earlierThan(editor.edges, step.id).flatMap((id) => { const before = stageIn(editor.nodes, id); return before ? [earlierStep(t, before.data, state)] : []; });
-  const taskFields = { inputs: fieldsOf(editor.saved?.inputs ?? null, t.lang).map((field) => ({ id: field.id, label: field.title })), props: schemaOf(project).map((prop) => ({ id: prop.id, label: prop.name })) };
+  const taskFields = { inputs: fieldsOf(editor.saved?.inputs ?? null, t.lang).map((field) => ({ id: field.id, label: field.title })), props: schemaOf(project).map((prop) => ({ id: prop.id, label: prop.name })), evidence: (state.evidence_kinds ?? []).filter((kind) => !kind.off).map((kind) => ({ id: kind.key, label: t.task.evidenceKinds[kind.key] ?? (kind.name || kind.key) })) };
   const words = t.flow.ndv;
   const sample = state.tasks.filter((x) => x.project_id === project?.id && !x.archived).sort((a, b) => b.updated - a.updated)[0];
   return (
