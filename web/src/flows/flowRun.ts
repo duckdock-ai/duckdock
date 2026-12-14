@@ -3,7 +3,7 @@ import type { Dict } from '../platform/i18n';
 import type { LineMark, MarkTone, StepMark } from './Flow';
 
 export type RunState = 'running' | 'waiting' | 'done' | 'failed' | 'stopped';
-export interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; part_of?: string | null; started: number; ended: number | null; tokens_in: number; tokens_out: number }
+export interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; part_of?: string | null; started: number; ended: number | null; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number }
 export interface RunListed { id: string; task_id: string | null; task_title: string; version_id: string; version: number | null; status: RunState; started: number; ended: number | null; step: string }
 export interface RunShown { id: string; flow_id: string; flow_name: string; task_id: string | null; task_title: string; version: number | null; status: RunState; started: number; ended: number | null; graph: PipelineGraph; draft_layout: PipelineLayout | null; steps: RunStep[] }
 

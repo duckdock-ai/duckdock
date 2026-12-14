@@ -12,6 +12,7 @@ interface Facts {
   behind: number | null;
   suggested: Suggested | null;
   workspace: 'repo' | 'folder' | 'own';
+  rules_cut: { file: string; kb: number; read_kb: number }[];
 }
 export interface RepositoryDraft { branch: string; prepare: string; check: string }
 
@@ -34,6 +35,7 @@ export function RepositoryFacts({ project, draft, branches, onTake }: { project:
         {facts?.workspace === 'repo' && <Fact name={words.remote}>{facts.remote ? <><code>{facts.remote.url}</code>{facts.ahead !== null && facts.behind !== null && <em>{words.apart(facts.ahead, facts.behind)}</em>}</> : <em>{words.noRemote}</em>}</Fact>}
         {facts && facts.default_branch !== draft.branch && <Fact name={words.defaultBranch} action={branches.includes(facts.default_branch) ? take({ branch: facts.default_branch }) : undefined}><code>{facts.default_branch}</code><em>{words.baseIs(draft.branch)}</em></Fact>}
         {suggested?.prepare && suggested.prepare !== draft.prepare && <Fact name={words.prepare(suggested.from)} action={take({ prepare: suggested.prepare })}><code>{suggested.prepare}</code></Fact>}
+        {facts?.rules_cut.map((cut) => <Fact key={cut.file} name={words.instructions}><code>{cut.file}</code><em>{words.rulesCut(cut.kb, cut.read_kb)}</em></Fact>)}
         {suggested?.check && suggested.check !== draft.check && <Fact name={words.check(suggested.from)} action={take({ check: suggested.check })}><code>{suggested.check}</code></Fact>}
       </ul>
     </section>

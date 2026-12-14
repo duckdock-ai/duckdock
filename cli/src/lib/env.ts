@@ -18,7 +18,7 @@ export const profile = () => process.env.DUCKDOCK_PROFILE ?? '';
 export const home = () => process.env.DUCKDOCK_HOME ?? join(homedir(), '.duckdock');
 export const root = fileURLToPath(new URL('../../..', import.meta.url));
 
-const placed = z.object({ port: z.number().int(), web_port: z.number().int(), host: z.string() });
+const placed = z.object({ port: z.number().int(), web_port: z.number().int(), host: z.string(), allowed_hosts: z.string() });
 export type Placed = z.infer<typeof placed>;
 const placeFile = () => join(home(), 'service.json');
 function written(): Partial<Placed> {
@@ -29,8 +29,10 @@ export function writePlace(place: Placed) { mkdirSync(home(), { recursive: true 
 const number = (name: string) => { const raw = process.env[name]; return raw && Number.isInteger(Number(raw)) ? Number(raw) : undefined; };
 export const place = (): Placed => {
   const saved = written();
-  return { port: number('DUCKDOCK_PORT') ?? saved.port ?? DEFAULT_PORT, web_port: number('DUCKDOCK_WEB_PORT') ?? saved.web_port ?? DEFAULT_WEB_PORT, host: process.env.DUCKDOCK_HOST ?? saved.host ?? LOOPBACK };
+  return { port: number('DUCKDOCK_PORT') ?? saved.port ?? DEFAULT_PORT, web_port: number('DUCKDOCK_WEB_PORT') ?? saved.web_port ?? DEFAULT_WEB_PORT, host: process.env.DUCKDOCK_HOST ?? saved.host ?? LOOPBACK, allowed_hosts: process.env.DUCKDOCK_ALLOWED_HOSTS ?? saved.allowed_hosts ?? '' };
 };
+export const hostNames = (list: string): string => list.split(',').map((name) => name.trim()).filter(Boolean).join(',');
+export const placeEnv = (place: Placed): Record<string, string> => ({ DUCKDOCK_PORT: String(place.port), DUCKDOCK_WEB_PORT: String(place.web_port), DUCKDOCK_HOST: place.host, ...(place.allowed_hosts ? { DUCKDOCK_ALLOWED_HOSTS: place.allowed_hosts } : {}) });
 export const isLoopback = (host: string) => host === LOOPBACK || host === 'localhost' || host === '::1';
 export const serverUrl = () => process.env.DUCKDOCK_URL ?? `http://${LOOPBACK}:${place().port}`;
 export const interfaceUrl = () => { const { host, web_port } = place(); return `http://${host === ANY_ADDRESS ? LOOPBACK : host}:${web_port}`; };

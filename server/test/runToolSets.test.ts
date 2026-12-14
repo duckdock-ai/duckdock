@@ -13,17 +13,18 @@ const skill: Skill = { name: 'doubt', description: '', scope: 'bundled', origin:
 const loaded = (ctx: ToolContext) => runToolsOf(ctx).filter((tool) => tool.loaded).map((tool) => tool.name).sort();
 const offered = (ctx: ToolContext) => runToolsOf(ctx).map((tool) => tool.name);
 
-test('a work step starts with the worker working set loaded and keeps the rest of its tools deferred behind tool search', () => {
-  expect(loaded(base)).toEqual(['ask_operator', 'block_task', 'leave_note', 'memory_read', 'memory_search', 'propose_task', 'report_result']);
+const WORKING_SET = ['ask_operator', 'block_task', 'leave_note', 'memory_read', 'memory_search', 'propose_task', 'report_result', 'submit_review'];
+
+test('a work step and a review step start with one working set loaded, so both send the same tool list, and keep the rest of their tools deferred behind tool search', () => {
+  expect(loaded(base)).toEqual(WORKING_SET);
+  expect(loaded(reviewer)).toEqual(WORKING_SET);
   const names = offered(base);
   for (const deferred of ['memory_save', 'diagram_create', 'skill_create', 'start_process', 'code_graph', 'ask_doubter']) expect(names).toContain(deferred);
-  expect(names).not.toContain('submit_review');
 });
 
 test('a review step gets the verdict, the memory readers and only tools that change nothing it reviews', () => {
-  expect(loaded(reviewer)).toEqual(['ask_operator', 'memory_read', 'memory_search', 'submit_review']);
   const names = offered(reviewer);
-  for (const absent of ['report_result', 'memory_save', 'memory_edit_section', 'diagram_create', 'skill_create', 'skill_patch', 'model_confirm', 'ask_doubter', 'plan_change', 'service_request', 'attach_file']) expect(names).not.toContain(absent);
+  for (const absent of ['memory_save', 'memory_edit_section', 'diagram_create', 'skill_create', 'skill_patch', 'model_confirm', 'ask_doubter', 'plan_change', 'service_request', 'attach_file']) expect(names).not.toContain(absent);
   for (const deferred of ['memory_outline', 'skill_read', 'code_graph', 'process_log']) expect(names).toContain(deferred);
 });
 

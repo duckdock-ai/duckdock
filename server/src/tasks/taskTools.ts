@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { addEvent, getProject, getTask } from '../db.js';
+import { addEvent, getProject, getTask, listAgents, type Agent, type Task } from '../db.js';
 import { agentActor, run as execute } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { inside } from '../models/manifest.js';
@@ -36,7 +36,7 @@ const attachFile: DockTool = {
 const blockTask: DockTool = {
   name: 'block_task',
   roles: ['work', 'review'],
-  description: `Say your task cannot go on, and why, then end your turn. task: another task must be done first (task_id); yours comes back to you in this session when it is. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to ${MOST_LATER_MINUTES}). A question for a person goes through ask_operator.`,
+  description: `Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to ${MOST_LATER_MINUTES}). A question for a person goes through ask_operator.`,
   inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: Object.values(BLOCK) }, text: { type: 'string', description: 'Why, in plain words' }, task_id: { type: 'string' }, minutes: { type: 'number' } }, required: ['kind', 'text'] },
   run: (args, ctx) => {
     const text = str(args.text);
@@ -56,11 +56,29 @@ const blockTask: DockTool = {
   },
 };
 
+function readerNamed(name: string): Agent | string | undefined {
+  if (!name) return undefined;
+  return listAgents().find((one) => one.name.toLowerCase() === name.toLowerCase()) ?? `No agent "${name}". Agents: ${listAgents().map((one) => one.name).join(', ')}.`;
+}
+
+function proposed(ctx: ToolContext, input: { project_id: string; title: string; description: string; parent_id: string | null; start: boolean; agent_id?: string }): Task | string {
+  try { return execute(taskCreate, input, { kind: 'agent', name: ctx.author, projectId: input.project_id, taskId: ctx.taskId ?? null }); }
+  catch (e) { return e instanceof Error ? e.message : String(e); }
+}
+
+function proposedReply(ctx: ToolContext, task: Task, { asked, elsewhere }: { asked: boolean; elsewhere: string }): string {
+  if (ctx.taskId) addEvent(ctx.taskId, 'system', 'dock', m()[task.status === 'backlog' ? 'taskProposed' : 'taskProposedStarted'](ctx.author, task.title, task.id));
+  if (task.status !== 'backlog') return `Started as ${task.id}; block_task with kind task waits for it.`;
+  if (asked) return `Proposed as ${task.id}; it waits in the backlog until a person starts it. block_task with kind task waits for it; the person is shown that it needs a start.`;
+  return `Proposed as ${task.id}; it waits in the backlog${elsewhere ? ` of ${elsewhere}` : ''}.`;
+}
+
 const proposeTask: DockTool = {
   name: 'propose_task',
   roles: ['work', 'review'],
-  description: 'Propose a follow-up task for work outside this one (a bug found on the way, a later refactoring). It waits in the backlog, unless the project lets agents start subtasks: then it starts at once, so you can split your work (same_story: true puts it into this task\'s story) and wait for it with block_task.',
-  inputSchema: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string', description: 'Self-contained: what to do, where, how to check' }, project: { type: 'string', description: 'Name of a linked project when the work belongs there; omit for this project' }, same_story: { type: 'boolean' } }, required: ['title', 'description'] },
+  description: 'Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). '
+    + 'It waits in the backlog unless agents may start tasks here. same_story: true puts it into this task\'s story.',
+  inputSchema: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string', description: 'Self-contained: what, where, how to check, and why' }, agent: { type: 'string', description: 'Read-only agent for a study' }, project: { type: 'string', description: 'Name of a linked project when the work belongs there; omit for this project' }, same_story: { type: 'boolean' } }, required: ['title', 'description'] },
   run: (args, ctx) => {
     if (!str(args.title) || !str(args.description)) return 'title and description are required';
     if (ctx.outcome.proposed >= MAX_PROPOSED) return `No more than ${MAX_PROPOSED} proposals per run.`;
@@ -71,11 +89,12 @@ const proposeTask: DockTool = {
     if (!project || !home) return 'project not found';
     const origin = target ? `\n\n---\n${m().proposedFrom(home.name, ctx.taskId ?? '')}` : '';
     const story = args.same_story === true && !target ? storyOf(ctx) : null;
-    const task = execute(taskCreate, { project_id: project.id, title: str(args.title), description: `${str(args.description)}${origin}`, parent_id: story, start: !target }, { kind: 'agent', name: ctx.author, projectId: project.id, taskId: ctx.taskId ?? null });
+    const reader = target ? undefined : readerNamed(str(args.agent));
+    if (typeof reader === 'string') return reader;
+    const task = proposed(ctx, { project_id: project.id, title: str(args.title), description: `${str(args.description)}${origin}`, parent_id: story, start: !target, ...(reader ? { agent_id: reader.id } : {}) });
+    if (typeof task === 'string') return task;
     ctx.outcome.proposed += 1;
-    if (ctx.taskId) addEvent(ctx.taskId, 'system', 'dock', m().taskProposed(ctx.author, task.title, task.id));
-    if (task.status !== 'backlog') return `Started as ${task.id}; block_task with kind task waits for it.`;
-    return `Proposed as ${task.id}; it waits in the backlog${target ? ` of ${project.name}` : ''}.`;
+    return proposedReply(ctx, task, { asked: !!reader, elsewhere: target ? project.name : '' });
   },
 };
 

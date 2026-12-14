@@ -27,6 +27,8 @@ folder), the user's folder and plugins, with the skills built into DuckDock last
   into quarantine and checks every file; `skill.install` installs what was chosen, only with a person's
   consent. A skill with findings is not installed.
 - A person can pin a skill so that agents do not change it.
+- Each skill opens as its own page under *Settings → Skills*: where it comes from, its file, how often agents
+  loaded it, its files and, for library skills, the history of changes.
 
 Built-in skills include `doubt`, which a work step turns on with its `doubt` setting (see
 [Doubt before handing over](./review-and-acceptance.md#doubt-before-handing-over)).
@@ -49,8 +51,9 @@ saved.
   DuckDock turns it off and marks it archived. Turning it on brings it back. Pinned skills are never archived.
 - To run the review by hand, choose **Review the work and update skills** in the task menu (`task.learn`).
 
-A work step can turn the review off with its *Lessons review* setting (`lessons`, on by default): small edits
-teach nothing, and the review costs a reading of the whole conversation. The DuckDock-wide settings are
+The review is off by default: it is background model work, and it costs a reading of the whole
+conversation. Turn it on in Settings (`learning`); a work step can still turn it off with its *Lessons
+review* setting (`lessons`), since small edits teach nothing. The DuckDock-wide settings are
 `learning` (`on` or `off`) and `learning_interval` (10 by default; `0` leaves only the review a person starts
 by hand). See [Configuration](../reference/configuration.md#settings).
 

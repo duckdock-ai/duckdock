@@ -1,10 +1,34 @@
 # Security policy
 
+## Supported versions
+
+Only the newest stable version gets security fixes. A fix ships as a new patch version of it; canary
+builds and older versions are not patched. Update before you report, and say which version you ran.
+
 ## Report a vulnerability
 
 Report privately, through "Report a vulnerability" on the Security tab of this repository. Do not open
-a public issue. Say what an attacker can do, from which position (a stranger on the network, a signed-in
-member, an agent working on a task), and the steps to show it. You will get an answer within seven days.
+a public issue. A report says:
+
+- what an attacker can do, and from which position: a stranger on the network, a signed-in member, an
+  agent working on a task, text an agent reads;
+- the version and how DuckDock runs (desktop app, command line, from source), and the project settings
+  that matter, such as isolation;
+- the steps to show it, the smallest that work;
+- what you think the fix is, if you have an idea.
+
+You will get an answer within seven days.
+
+## Disclosure
+
+We agree on the fix and its date with you. A vulnerability is made public with its advisory when the
+fixed version is out, and at the latest 90 days after the report, fixed or not, unless we both agree on
+a later date. Please keep it private until then.
+
+## Credit
+
+The advisory and the release notes of the fixed version name the reporter, unless you ask not to be
+named. There is no bug bounty: DuckDock pays nothing for reports.
 
 ## What DuckDock trusts
 
@@ -20,6 +44,9 @@ DuckDock runs coding agents, and agents run code. Read this before you decide wh
   hosts the project allows; a way out of that boundary is a vulnerability. With isolation off for
   a project, only guardrails remain: writes outside the worktree and protected paths (`.env`, `.git`,
   keys) are refused and a review step cannot edit files, but a command can still do what the host allows.
+- **The Claude Code settings of a repository are not loaded unless a person trusts them.** Hooks in
+  `.claude/settings.json` run outside the sandbox; a project loads that file only with its setting
+  `repo_settings` on. A repository's settings taking effect while it is off is a vulnerability.
 - **A plugin is trusted code.** It runs inside the server with everything the server can reach; what a
   plugin a person turned on does is not a finding.
 - **Text an agent reads is not trusted**: a repository, a web page, an issue. An instruction inside it

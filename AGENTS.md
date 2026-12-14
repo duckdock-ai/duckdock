@@ -1,7 +1,7 @@
 # DuckDock
 
 DuckDock is a control room for AI coding agents: projects, a task board, pipelines of work and review
-stages, and a chat with a lead agent. Each task runs in its own git worktree. DuckDock is developed
+stages, and a chat with a lead agent. A task that changes code runs in its own git worktree. DuckDock is developed
 through DuckDock.
 
 - `server` — Bun, Hono, Drizzle over `bun:sqlite`, events over SSE (`/api/stream`); agents run through the Claude Agent SDK.

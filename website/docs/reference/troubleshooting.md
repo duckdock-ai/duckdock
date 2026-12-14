@@ -64,7 +64,7 @@ any runtime; see [Runtimes](../concepts/agents-and-connections.md#runtimes).
 | The agent run ends because the sandbox could not start | With isolation on, the shell of a task agent runs in the sandbox of the operating system, and the run does not go without it. The sandbox is available on macOS and Linux. Install what the error names, or, knowingly, turn isolation off for the project. See [Sandbox and isolation](../concepts/isolation.md). |
 | A network request of an agent is refused | The host is not on the project's list. Add it to *allowed hosts* in the project settings; the refusal is in the task's feed. |
 | The step stopped at the turn limit | That is the step's budget, not a failure. Start the task again: it continues in the same session. Raise the agent's turn limit if it happens often. |
-| The run does not start because of the spending limit | The task or the project reached its limit in tokens. Raise it in the project settings, or wait for the next day. |
+| The run does not start, or stopped in the middle, because of the spending limit | The task or the project reached its limit in tokens for the task, the day or the week. Raise it in the project settings and start the task again: it goes on in the same session. Or wait until the day or the week spent less. |
 
 ## A task waits or stops
 
@@ -91,9 +91,9 @@ any runtime; see [Runtimes](../concepts/agents-and-connections.md#runtimes).
 ## The interface on another machine
 
 The server listens on this machine only. To open the interface from another machine, start DuckDock with
-`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name in
-`DUCKDOCK_ALLOWED_HOSTS`. Open DuckDock to people by invite first: otherwise everyone who reaches it is its
-operator. `duckdock doctor` warns about that.
+`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name with
+`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`). Open DuckDock to people by invite first: otherwise everyone who
+reaches it controls it. `duckdock doctor` warns about that.
 
 ## Questions
 

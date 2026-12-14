@@ -1,0 +1,30 @@
+import type { PanelView, Section } from './screens.shared.js';
+
+export const NEW_ITEM = 'new';
+export const SAVE_FIELD = 'save';
+export const HIDDEN_DRAFT_FIELDS = ['id', 'project_id'];
+export const shownDraftKeys = (input: Record<string, unknown>): string[] => Object.keys(input).filter((key) => !HIDDEN_DRAFT_FIELDS.includes(key));
+
+export interface DraftPlace { view: PanelView; section?: Section; item?: string }
+export interface TextChange { field: string; before: string; after: string }
+export interface DraftForm { place: DraftPlace; card?: boolean; shows?: unknown; change?: TextChange }
+
+export interface DraftItem {
+  command: string;
+  title: string;
+  input: Record<string, unknown>;
+  place: DraftPlace | null;
+  card: boolean;
+  shows: unknown;
+  change: TextChange | null;
+  shape: unknown;
+}
+export interface Draft { id: string; project_id: string; summary: string; items: DraftItem[] }
+export interface DraftEnd { id: string; saved: string | null }
+export interface DraftShown { project_id: string; person: string | null; draft: Draft | null; ended: DraftEnd | null }
+
+export const ownForm = (draft: Draft): DraftItem | null => {
+  const [only, ...rest] = draft.items;
+  return only && !rest.length && only.place && !only.card ? only : null;
+};
+export const placeOf = (draft: Draft): DraftPlace | null => draft.items.find((item) => item.place)?.place ?? null;

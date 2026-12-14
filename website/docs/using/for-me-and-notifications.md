@@ -49,7 +49,7 @@ A table: one row per kind of event, one column per channel. Tick where each kind
 | An agent asks | An agent stopped to ask you. |
 | Returned or failed | A task stopped or a step did not pass. |
 | Done | A task finished or was merged into its branch. |
-| Token budget | A project spent 80% or all of its daily limit. |
+| Token budget | A project spent 80% or all of its daily or weekly limit. |
 | Improvement proposed | A change to a pipeline, an agent or a skill waits for a decision. |
 | Daily digest | The summary once a day. |
 
@@ -101,11 +101,14 @@ It is on by default, at 09:00 by this computer's clock. In *Settings → Notific
 
 If DuckDock was off at the time, the missed digest is sent once when it starts.
 
-## The lead agent can be woken too
+## What the lead agent hears
 
-Separately from your own settings, a project can let task events wake the lead agent: *Settings → Project →
-Notifications*, *When to wake the lead agent*. A woken lead agent reads the task, finds the cause and proposes
-options in the chat. Each wake-up costs tokens. See
+Separately from your own settings, a project chooses which task events the lead agent hears about: *Settings →
+Project → Notifications*, *What the lead agent hears about*. Your chat gets a short line, "A task waits for you",
+with links to the tasks. The lead agent does not start by itself for it and spends nothing: it gets the same
+short list with your next message, and reads a task in full only when your message needs it. Ask it about a
+waiting task and it proposes options. When you ask the lead agent to go on by itself once a task is accepted,
+it comes back once, at that moment, to propose the next step. See
 [Review and acceptance](../concepts/review-and-acceptance.md#when-a-task-needs-you).
 
 ## Commands

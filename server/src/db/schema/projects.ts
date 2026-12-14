@@ -21,14 +21,19 @@ export const projects = sqliteTable('projects', {
     prepare_command: text().notNull().default(''),
     icon: text().notNull().default(''),
     isolation: text().notNull().default('on'),
+    permission_template: text().notNull().default(''),
     hosts: text().notNull().default('[]'),
     carried: text().notNull().default('[]'),
     analysis_task: text(),
     commands: text().notNull().default('[]'),
+    gate: text().notNull().default('{}'),
+    risk_paths: text().notNull().default('[]'),
     release: text().notNull().default(''),
     agents_start: text().notNull().default('off'),
+    repo_settings: text().notNull().default('off'),
     task_budget_tokens: integer().notNull().default(0),
     daily_budget_tokens: integer().notNull().default(0),
+    weekly_budget_tokens: integer().notNull().default(0),
 });
 
 export const projectId = () => text().notNull().references((): AnySQLiteColumn => projects.id, { onDelete: 'cascade' });

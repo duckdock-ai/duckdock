@@ -70,13 +70,11 @@ export function ChangeTotals({ changes }: { changes: Changes | null }) {
 
 const totalsOf = (changes: Changes) => ({ plus: changes.files.reduce((sum, file) => sum + file.additions, 0), minus: changes.files.reduce((sum, file) => sum + file.deletions, 0) });
 
-export function ChangesButton({ source, stamp, onOpen }: { source: Source; stamp: string; onOpen: () => void }) {
-  const t = useT();
+export function useChangeTotals(source: Source, stamp: string): { files: number; plus: number; minus: number } | null {
   const { changes } = useChanges(source, 'branch', stamp);
-  if (!changes?.files.length) return null;
-  const { plus, minus } = totalsOf(changes);
-  return <Button size="sm" variant="secondary" label={`${t.code.totals(changes.files.length, plus, minus)} · ${t.code.review}`} onClick={onOpen} />;
+  return changes?.files.length ? { files: changes.files.length, ...totalsOf(changes) } : null;
 }
+
 
 interface BarProps { drafts: Drafts; onSend: (text: string) => Promise<unknown>; notify: (m: string) => void }
 export function DraftsBar({ drafts, onSend, notify }: BarProps) {

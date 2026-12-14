@@ -83,7 +83,7 @@ bun run eval:report evals/results/<date>-<name>
 A proposal from the improvements inbox that changes prompts, skills or tools waits for this battery
 (`improvement.accept` refuses it until a verdict is recorded, unless the person accepts without one).
 `improvement.eval_seed` gives its commands with agent, pipeline and project ids replaced by names
-(`{"$agent": "Coder"}`, `{"$pipeline": "Regular task"}`, `{"$project": true}`). Save that answer as a file
+(`{"$agent": "Coder"}`, `{"$pipeline": "Release"}`, `{"$project": true}`). Save that answer as a file
 and run both arms from the same checkout, one of them seeded: after the project is created and the task
 seeded, the worker resolves the names in the fresh DuckDock and runs the commands.
 

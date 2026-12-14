@@ -1,9 +1,8 @@
 import { readJson } from '../platform/stored.js';
 import { saveFile } from '../platform/files.js';
 import { type AgentEventHandlers, type AgentEventOf } from '../agents/adapters/types.js';
-import { addEvent, setEventDetail, setRunContext, getTask, setTask, type Agent } from '../db.js';
-import { markFailed, markLimited } from '../agents/connections.js';
-import { failureOf } from '../agents/providers.shared.js';
+import { addEvent, setEventDetail, setRunContext, setRunModel, getTask, setTask, type Agent } from '../db.js';
+import { markFailed, markLimited, runFailure } from '../agents/connections.js';
 import { noteLimit } from '../agents/usage.js';
 import { setTaskPulse } from '../agents/pulse.js';
 import type { Pulse } from '../agents/pulse.shared.js';
@@ -31,6 +30,8 @@ const doing = (run: AgentRun, text: string) => (run.part ? `${run.at.stage.name}
 
 export const onAgentEvent: AgentEventHandlers<Live> = {
   started: (ev, { run, started }) => {
+    run.spend.ranOn(ev.model ?? '');
+    setRunModel(run.state.runId, run.spend.model());
     started.session = { id: ev.sessionId };
     keepSession(run.task.id, started);
     setTask(run.task.id, { ...beat(), session_id: ev.sessionId, activity: doing(run, m().thinking) }, false);
@@ -51,8 +52,13 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
   },
   pulse: (ev, { run }) => {
     run.pulse = ev.pulse;
+    run.spend.pulse(ev.pulse);
     setTaskPulse(run.task.id, shownPulse(run, ev.pulse));
     setTask(run.task.id, beat(), false);
+  },
+  subagent: (ev, { run, started }) => {
+    run.spend.subagent(ev.spend);
+    if (ev.spend.done) subagentEnded(run, started.agent, ev.spend.id);
   },
   context: (ev, { run }) => { setRunContext(run.state.runId, JSON.stringify(ev.measured)); },
   compacted: (ev, { run }) => { addEvent(run.task.id, 'system', 'dock', m().compacted(ev.before, ev.after), { runId: run.state.runId }); },
@@ -64,8 +70,9 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     run.ok = ev.ok;
     run.error = ev.error ?? '';
     if (ev.outOfTurns) run.outOfTurns = started.agent.max_turns;
-    if (!ev.ok && failureOf(run.error) === 'rate_limit') { run.limited = true; run.limitNoted = noteLimit(started.connectionId); }
-    const failed = ev.ok ? null : markFailed(started.connectionId, run.error);
+    const failure = ev.ok ? null : runFailure(ev);
+    if (failure === 'rate_limit') { run.limited = true; run.limitNoted = noteLimit(started.connectionId); }
+    const failed = failure ? markFailed(started.connectionId, run.error, failure) : null;
     if (failed) run.refused = m().connectionFailed(failed.name, failed.detail);
   },
 };
@@ -84,10 +91,17 @@ function toolAnswered(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_result
   const call = ev.id ? run.calls.get(ev.id) : run.lastCall;
   if (call) {
     const images = (ev.images ?? []).slice(0, 2).flatMap((p) => { try { return [saveFile(p.type, p.data)]; } catch { return []; } });
-    setEventDetail(call.id, JSON.stringify({ ...call.detail, ok: ev.ok, output: ev.output ?? ev.text, images }));
+    setEventDetail(call.id, JSON.stringify({ ...call.detail, ok: ev.ok, ...(ev.ms === undefined ? {} : { ms: ev.ms }), output: ev.output ?? ev.text, images }));
     if (ev.id) run.calls.delete(ev.id);
   }
   if (!ev.ok) addEvent(run.task.id, 'tool_error', agent.name, ev.text, { runId: run.state.runId });
+}
+
+function subagentEnded(run: AgentRun, agent: Agent, id: string) {
+  const one = run.spend.subagents().find((s) => s.id === id);
+  if (!one) return;
+  const detail = { subagent: one.agent, model: one.model, tools: one.tools, ms: one.ms, ...one.spent };
+  addEvent(run.task.id, 'subagent', agent.name, m().subagentSpent(one.agent, one.model, one.spent.weighted, one.tools), { runId: run.state.runId, detail: JSON.stringify(detail) });
 }
 
 function shortInput(input: unknown, worktree: string): unknown {

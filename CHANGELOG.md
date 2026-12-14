@@ -5,10 +5,25 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **Spending limits hold during a run.** A run that crosses the task, daily or new weekly limit stops at
+  its next tool call, and the task waits for you with the reason and its session kept. Tokens of
+  sub-agents count toward the limits, and each run is weighed by the price of the model it ran on.
+- **What a run did, in numbers.** The task feed shows how long each tool call took. A tool that keeps
+  failing gets a note on the third failure in a row and ends the run on the twentieth. The spending of
+  a task lists every run with its model, its tokens by kind, the time and failures of each tool, and
+  what each sub-agent cost.
+- **Chat with the lead agent in a terminal.** `duckdock` with no command opens the project's
+  conversation in the terminal: the answer as it is written, each step with ✓ or ✗, the agent's
+  questions and drafts answered in place, a status line with the time, the model and the context.
+  Enter queues a message while the agent works, Tab sends it at once, Esc stops; `/tasks`, `/board`,
+  `/approve`, `/return`, `/model` and `/help` reach the rest. It works against a remote DuckDock too.
 - **The desktop app updates itself.** It looks for a new version in the newest GitHub release a few
   seconds after it starts and then once a day. *Settings → General → Updates* shows the version, the
-  state of the check or the download, **Check for updates**, **Check automatically** and whether to
-  offer release candidates; a calm notice in the corner offers the restart or the download.
+  state of the check or the download, **Check for updates**, **Check automatically** and **Get preview
+  versions**; a calm notice in the corner offers the restart or the download.
+- **Preview versions.** A canary build of `main` is published about once a day as a pre-release. Turn
+  on **Get preview versions** in *Settings → General → Updates* to receive them; everyone else keeps
+  getting only stable versions.
 
 ## 0.1.0 — 2026-12-13
 

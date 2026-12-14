@@ -1,85 +1,116 @@
 name: release
+run-name: Release ${{ inputs.tag }}
 
 on:
-  push:
-    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: What to build. A stable candidate vX.Y.Z-rc.N made by `bun scripts/release.ts claim`, or a canary vX.Y.Z-canary.<stamp> made by canary.yml. The commit under test is the one this tag points at.
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: duckdock-${{ contains(inputs.tag, '-canary.') && 'canary-build' || 'stable-build' }}
   cancel-in-progress: false
 
 jobs:
-  admit:
-    name: Admit the tag
+  intake:
+    name: Read and pin the claim
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     outputs:
-      version: ${{ steps.verify.outputs.version }}
-      prerelease: ${{ steps.verify.outputs.prerelease }}
-      previous: ${{ steps.previous.outputs.tag }}
+      claim: ${{ steps.record.outputs.claim }}
+      tag: ${{ steps.record.outputs.tag }}
+      commit: ${{ steps.record.outputs.commit }}
+      version: ${{ steps.record.outputs.version }}
+      kind: ${{ steps.record.outputs.kind }}
+      channel: ${{ steps.record.outputs.channel }}
+      parts: ${{ steps.record.outputs.parts }}
+      runs: ${{ steps.record.outputs.runs }}
+      platforms: ${{ steps.record.outputs.platforms }}
+      publish-after: ${{ steps.record.outputs.publish-after }}
+      previous: ${{ steps.record.outputs.previous }}
     steps:
-      - name: Check out the tagged commit with history and tags
+      - name: Check out main with every tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install Bun from package.json
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: The tagged commit is on main
+          no-cache: true
+      - name: Pin the tag to its commit and read its release record
+        id: record
         env:
-          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          CLAIM: ${{ inputs.tag }}
+        run: bun scripts/release.ts intake
+      - name: Check the version and the changelog in the claimed commit
+        if: steps.record.outputs.kind == 'stable'
+        env:
+          CLAIM: ${{ steps.record.outputs.claim }}
+          COMMIT: ${{ steps.record.outputs.commit }}
         run: |
-          git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor "$TAG^{commit}" FETCH_HEAD; then
-            echo "::error title=Tag is not on main::$TAG points at a commit that main does not contain"
-            exit 1
-          fi
-      - name: The tag matches the manifests and the changelog
-        id: verify
-        env:
-          TAG: ${{ github.ref_name }}
-        run: bun scripts/version.ts verify "$TAG" --notes="$RUNNER_TEMP/notes.md"
-      - name: Find the previous release tag
-        id: previous
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude "$TAG" "$TAG^" 2>/dev/null || true)"
-          echo "tag=$previous" >> "$GITHUB_OUTPUT"
-          echo "previous release tag: ${previous:-none}"
+          tree="$RUNNER_TEMP/claimed"
+          mkdir -p "$tree"
+          git archive "$COMMIT" package.json desktop/package.json CHANGELOG.md | tar -x -C "$tree"
+          bun scripts/version.ts verify "$CLAIM" --tree="$tree" --notes="$RUNNER_TEMP/notes.md"
       - name: Keep the release notes
+        if: steps.record.outputs.kind == 'stable'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-notes
           path: ${{ runner.temp }}/notes.md
           if-no-files-found: error
 
-  checks:
+  verify:
     name: Checks
-    needs: admit
+    needs: intake
+    if: fromJSON(needs.intake.outputs.runs).verify
     uses: ./.github/workflows/check.yml
+    with:
+      commit: ${{ needs.intake.outputs.commit }}
 
-  desktop:
-    name: Desktop
-    needs: admit
+  install-test:
+    name: Fresh install and update
+    needs: intake
+    if: fromJSON(needs.intake.outputs.runs)['install-test']
+    uses: ./.github/workflows/install.yml
+    with:
+      commit: ${{ needs.intake.outputs.commit }}
+
+  desktop-builds:
+    name: Desktop packages
+    needs: intake
+    if: fromJSON(needs.intake.outputs.runs)['desktop-builds']
     uses: ./.github/workflows/desktop.yml
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ needs.intake.outputs.claim }}
+      commit: ${{ needs.intake.outputs.commit }}
+      version: ${{ needs.intake.outputs.version }}
+      channel: ${{ needs.intake.outputs.channel }}
+      platforms: ${{ needs.intake.outputs.platforms }}
+      smoke: ${{ contains(fromJSON(needs.intake.outputs.parts), 'smoke') }}
 
-  sbom:
+  bill-of-materials:
     name: Software bill of materials
-    needs: admit
+    needs: intake
+    if: fromJSON(needs.intake.outputs.runs)['bill-of-materials']
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out the tagged commit
+      - name: Check out the claimed commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.intake.outputs.commit }}
           persist-credentials: false
       - name: List every locked dependency as SPDX
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
@@ -87,7 +118,7 @@ jobs:
           path: .
           config: .github/syft.yaml
           format: spdx-json
-          output-file: ${{ runner.temp }}/duckdock-${{ needs.admit.outputs.version }}.spdx.json
+          output-file: ${{ runner.temp }}/duckdock-${{ needs.intake.outputs.version }}.spdx.json
           upload-artifact: false
           upload-release-assets: false
           dependency-snapshot: false
@@ -95,20 +126,36 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: sbom
-          path: ${{ runner.temp }}/duckdock-${{ needs.admit.outputs.version }}.spdx.json
+          path: ${{ runner.temp }}/duckdock-${{ needs.intake.outputs.version }}.spdx.json
           if-no-files-found: error
 
-  draft:
-    name: Draft the GitHub release
-    needs: [admit, checks, desktop, sbom]
+  assemble:
+    name: Checksum and attest the packages
+    needs: [intake, desktop-builds, bill-of-materials]
+    if: ${{ !cancelled() && needs.intake.result == 'success' && fromJSON(needs.intake.outputs.runs).assemble }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: release
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
     steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Stop unless the packages and the bill of materials were made as claimed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          PARTS: ${{ needs.intake.outputs.parts }}
+          KIND: ${{ needs.intake.outputs.kind }}
+        run: bun scripts/release.ts expect intake desktop-builds bill-of-materials
       - name: Collect the packages and update descriptions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -116,6 +163,7 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/packages
       - name: Collect the bill of materials
+        if: contains(fromJSON(needs.intake.outputs.parts), 'sbom')
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: sbom
@@ -135,44 +183,163 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-checksums: ${{ runner.temp }}/packages/SHA256SUMS
+      - name: Keep the files to release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+
+  accepted:
+    name: 'Gate: built and tested'
+    if: ${{ always() }}
+    needs: [intake, verify, install-test, desktop-builds, bill-of-materials, assemble]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Compare each job's result with the parts of the claim
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          PARTS: ${{ needs.intake.outputs.parts }}
+          KIND: ${{ needs.intake.outputs.kind }}
+        run: bun scripts/release.ts expect intake verify install-test desktop-builds bill-of-materials assemble
+
+  draft-stable:
+    name: Draft the stable release
+    needs: [intake, accepted, assemble]
+    if: >-
+      ${{ !cancelled() && needs.intake.result == 'success' && fromJSON(needs.intake.outputs.runs)['draft-stable']
+      && needs.accepted.result == 'success' && needs.assemble.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Collect the files to release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/packages
       - name: Collect the release notes
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-notes
           path: ${{ runner.temp }}/notes
-      - name: Create or refresh the draft release
+      - name: Create the draft release, replacing a draft of an earlier claim
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.admit.outputs.version }}
-          PRERELEASE: ${{ needs.admit.outputs.prerelease }}
-          PREVIOUS: ${{ needs.admit.outputs.previous }}
+          TAG: ${{ needs.intake.outputs.tag }}
+          COMMIT: ${{ needs.intake.outputs.commit }}
+          VERSION: ${{ needs.intake.outputs.version }}
+          PREVIOUS: ${{ needs.intake.outputs.previous }}
         run: |
           shopt -s nullglob
           packages=("$RUNNER_TEMP"/packages/*)
           if [ "${#packages[@]}" -eq 0 ]; then
-            echo "::error title=No packages::the desktop builds left nothing to attach"
+            echo "::error title=No packages::the candidate left nothing to attach"
             exit 1
           fi
           if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
             if [ "$draft" != "true" ]; then
-              echo "::error title=Already published::the release $TAG is published; a published release is never changed"
+              echo "::error title=Already out::the release $TAG is published and stays as it is"
               exit 1
             fi
-            gh release upload "$TAG" "${packages[@]}" --clobber
-            exit 0
+            gh release delete "$TAG" --yes
           fi
-          flags=(--draft --verify-tag --title "DuckDock $VERSION" --notes-file "$RUNNER_TEMP/notes/notes.md")
-          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          flags=(--draft --target "$COMMIT" --title "DuckDock $VERSION" --notes-file "$RUNNER_TEMP/notes/notes.md")
           if [ -n "$PREVIOUS" ]; then flags+=(--generate-notes --notes-start-tag "$PREVIOUS"); fi
           gh release create "$TAG" "${flags[@]}" "${packages[@]}"
       - name: Summary
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.intake.outputs.tag }}
         run: |
           {
             echo "### Draft release $TAG"
             echo
-            echo "Packages, update descriptions, the SPDX bill of materials and SHA256SUMS are attached; each file has a build provenance attestation (gh attestation verify <file> --repo $GITHUB_REPOSITORY). The release stays a draft until a maintainer publishes it by hand."
+            echo "Packages, update descriptions (latest*.yml), the SPDX bill of materials and SHA256SUMS are attached; each file has a build provenance attestation (gh attestation verify <file> --repo $GITHUB_REPOSITORY). The release stays a draft until a maintainer publishes it by hand, which creates the tag $TAG."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  ship-canary:
+    name: Publish the canary pre-release
+    needs: [intake, accepted, assemble]
+    if: >-
+      ${{ !cancelled() && needs.intake.result == 'success' && fromJSON(needs.intake.outputs.runs)['ship-canary']
+      && needs.assemble.result == 'success'
+      && (needs.intake.outputs.publish-after == 'build' || needs.accepted.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: duckdock-canary-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Collect the files to release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/packages
+      - name: Attach the files to the draft pre-release and publish it, never as latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.intake.outputs.tag }}
+        run: |
+          shopt -s nullglob
+          packages=("$RUNNER_TEMP"/packages/*)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "::error title=No packages::the candidate left nothing to attach"
+            exit 1
+          fi
+          state="$(gh release view "$TAG" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')"
+          if [ "$state" != "true true" ]; then
+            echo "::error title=Not a draft pre-release::the canary $TAG is $state (draft, pre-release); a canary that is out stays as it is"
+            exit 1
+          fi
+          gh release upload "$TAG" "${packages[@]}" --clobber
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+      - name: Summary
+        env:
+          TAG: ${{ needs.intake.outputs.tag }}
+        run: |
+          {
+            echo "### Canary $TAG published"
+            echo
+            echo "A pre-release, never latest. Apps with Get preview versions on read canary*.yml from it; every other app keeps reading latest*.yml of the newest stable release."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  finished:
+    name: 'Gate: release finished'
+    if: ${{ always() }}
+    needs: [intake, verify, install-test, desktop-builds, bill-of-materials, assemble, accepted, draft-stable, ship-canary]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Compare every job's result, publication included, with the claim
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          PARTS: ${{ needs.intake.outputs.parts }}
+          KIND: ${{ needs.intake.outputs.kind }}
+        run: bun scripts/release.ts expect intake verify install-test desktop-builds bill-of-materials assemble accepted draft-stable ship-canary

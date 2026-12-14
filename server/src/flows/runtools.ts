@@ -23,15 +23,28 @@ export interface RunOutcome {
   result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown> } | null;
   files: StoredFile[];
   question: string;
+  asks: string[];
+  pausedFor: string[];
   blocked: Blocked | null;
   proposed: number;
   loaded: string[];
   saved: string[];
 }
-export const emptyOutcome = (): RunOutcome => ({ review: null, result: null, files: [], question: '', blocked: null, proposed: 0, loaded: [], saved: [] });
+export const emptyOutcome = (): RunOutcome => ({ review: null, result: null, files: [], question: '', asks: [], pausedFor: [], blocked: null, proposed: 0, loaded: [], saved: [] });
 export const BLOCK = { task: 'task', access: 'access', later: 'later' } as const;
 export type Blocked = { kind: typeof BLOCK.task; text: string; task: string } | { kind: typeof BLOCK.access; text: string } | { kind: typeof BLOCK.later; text: string; minutes: number };
 
+export const REPORT_SUMMARY_CHARS = 1200;
+export const REPORT_TEXT_CHARS = 1200;
+export const REPORT_LIST_ITEMS = 12;
+const cutText = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, chars)}…` : text);
+const capOf = (data: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(data).map(([key, value]) => [key, capped(value)]));
+function capped(value: unknown): unknown {
+  if (typeof value === 'string') return cutText(value, REPORT_TEXT_CHARS);
+  if (Array.isArray(value)) return value.slice(0, REPORT_LIST_ITEMS).map(capped);
+  if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, capped(inner)]));
+  return value;
+}
 export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -89,13 +102,13 @@ const reportResult: DockTool = {
   inputSchema: {
     type: 'object',
     properties: {
-      summary: { type: 'string', description: 'What changed and why, in a few sentences' },
+      summary: { type: 'string', description: `What changed and why, briefly (≤${REPORT_SUMMARY_CHARS} chars)` },
       checks: { type: 'array', items: { type: 'object', properties: { command: { type: 'string' }, passed: { type: 'boolean' } }, required: ['command', 'passed'] } },
       criteria: { type: 'array', description: 'One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly; an unmet criterion with a reason is worth more than a claim nobody can check.', items: { type: 'object', properties: { text: { type: 'string', description: 'The criterion, as given' }, met: { type: 'boolean' }, evidence: { type: 'string' } }, required: ['text', 'met'] } },
       unfinished: { type: 'string', description: 'Only when you could not finish: where you stopped, what is already done, and what is needed to go on. Whoever picks the task up next starts from this.' },
       also_changed: { type: 'string', description: 'What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised by it. Leave out when nothing.' },
       unverified: { type: 'string', description: 'What you state but could not check yourself (no test for it, could not run it, guessed from the code). Leave out when you checked everything.' },
-      data: { type: 'object', description: 'Only when your brief asks this step to return data: an object with exactly the fields it names. A file field takes the id attach_file answered.' },
+      data: { type: 'object', description: 'Results for a task that waits for yours. When your brief asks for data: exactly its fields; a file field takes the attach_file id.' },
     },
     required: ['summary'],
   },
@@ -104,7 +117,7 @@ const reportResult: DockTool = {
     const refused = contractRefusal(args, ctx);
     if (refused) return refused;
     let data: Record<string, unknown> | undefined;
-    try { data = ctx.output ? checkedValues(ctx.output, isRecord(args.data) ? args.data : {}) : undefined; }
+    try { data = ctx.output ? checkedValues(ctx.output, isRecord(args.data) ? args.data : {}) : isRecord(args.data) ? capOf(args.data) : undefined; }
     catch (e) { return `The data does not fit what this step must return: ${e instanceof Error ? e.message : String(e)}. Call report_result again with the data fixed.`; }
     const checks = (Array.isArray(args.checks) ? args.checks : []).flatMap((c) => {
       const item = (c ?? {}) as Record<string, unknown>;
@@ -114,9 +127,12 @@ const reportResult: DockTool = {
       const item = (c ?? {}) as Record<string, unknown>;
       return str(item.text) ? [{ text: str(item.text), met: item.met === true, evidence: str(item.evidence) }] : [];
     });
-    ctx.outcome.result = { summary: str(args.summary), checks, criteria, unfinished: str(args.unfinished), ...(str(args.also_changed) ? { alsoChanged: str(args.also_changed) } : {}), ...(str(args.unverified) ? { unverified: str(args.unverified) } : {}), ...(data ? { data } : {}) };
+    const summary = cutText(str(args.summary), REPORT_SUMMARY_CHARS);
+    ctx.outcome.result = { summary, checks, criteria, unfinished: str(args.unfinished), ...(str(args.also_changed) ? { alsoChanged: str(args.also_changed) } : {}), ...(str(args.unverified) ? { unverified: str(args.unverified) } : {}), ...(data ? { data } : {}) };
     const found = proseFindings([args.summary, args.unfinished, args.also_changed, args.unverified].filter((one) => typeof one === 'string').join('\n'));
-    return found.length ? m().proseFound(found.map((one) => `${one.rule} «${one.excerpt}»`).join('; ')) : 'Recorded. Finish your answer.';
+    const cut = summary !== str(args.summary) || (!ctx.output && isRecord(args.data) && JSON.stringify(data) !== JSON.stringify(args.data));
+    const said = found.length ? m().proseFound(found.map((one) => `${one.rule} «${one.excerpt}»`).join('; ')) : 'Recorded. Finish your answer.';
+    return cut ? `${said} ${m().reportCut(REPORT_SUMMARY_CHARS, REPORT_TEXT_CHARS, REPORT_LIST_ITEMS)}` : said;
   },
 };
 
@@ -124,7 +140,7 @@ const reportResult: DockTool = {
 const askOperator: DockTool = {
   name: 'ask_operator',
   roles: ['work', 'review'],
-  description: 'Ask the operator what only they can decide (a missing requirement, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code or the project memory can tell you.',
+  description: 'Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.',
   inputSchema: { type: 'object', properties: { question: { type: 'string', description: 'The question, with the options you see and the one you recommend' } }, required: ['question'] },
   run: (args, ctx) => {
     if (!str(args.question)) return 'question is required';

@@ -1,0 +1,41 @@
+import { expect, test } from 'bun:test';
+import '../src/flows/dispatcher.js';
+import { createProject, currentConversation, getTask, listAgents, listChat, setTask } from '../src/db.js';
+import { echoDecision, onNudge } from '../src/people/attention.js';
+import { run } from '../src/platform/command.js';
+import { present } from '../src/platform/present.shared.js';
+import { taskCreate } from '../src/tasks/taskCommands.js';
+import { propose } from '../src/tasks/decisions.js';
+
+const project = createProject({ name: 'Decisions', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
+const named = (name: string) => listAgents().find((a) => a.name === name)?.id ?? '';
+const waitingAt = (agent: string) => {
+  const task = run(taskCreate, { project_id: project.id, title: `Work of ${agent}`, agent_id: named(agent) }, { kind: 'operator' });
+  setTask(task.id, { status: 'review', stage_id: '$human' }, false);
+  return task.id;
+};
+const offer = (taskId: string, action: string) => () => propose(project.id, { task_id: taskId, summary: 'The work is ready.', options: [{ label: 'Go', action }] });
+
+test('the lead agent offers Apply changes only when accepting merges, and Accept result only when it does not', () => {
+  const research = waitingAt('Researcher');
+  expect(offer(research, 'apply')).toThrow('nothing to merge');
+  expect(offer(research, 'accept')).not.toThrow();
+  const code = waitingAt('Coder');
+  expect(offer(code, 'accept')).toThrow('merges its changes');
+  expect(offer(code, 'apply')).not.toThrow();
+});
+
+test('a decision leaves one plain line in the chat, and wakes the lead agent only for a step it planned', () => {
+  const nudged: string[] = [];
+  onNudge((_, text) => { nudged.push(text); });
+  const plain = waitingAt('Researcher');
+  setTask(plain, { conversation_id: currentConversation(project.id).id }, false);
+  echoDecision(present(getTask(plain), 'task'), 'Accepted: plain.', true);
+  expect(nudged).toEqual([]);
+  const planned = waitingAt('Researcher');
+  setTask(planned, { conversation_id: currentConversation(project.id).id, follow_up: 'propose the agents from the note' }, false);
+  echoDecision(present(getTask(planned), 'task'), 'Accepted: planned.', true);
+  expect(nudged).toHaveLength(1);
+  expect(nudged[0]).toContain('propose the agents from the note');
+  expect(listChat(project.id).filter((line) => line.role === 'system').map((line) => line.text)).toEqual(['Accepted: plain.', 'Accepted: planned.']);
+});

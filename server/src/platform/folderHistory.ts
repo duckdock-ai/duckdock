@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { git, inTurn } from './gitRun.js';
+import { DUCKDOCK_IDENTITY, git, inTurn } from './gitRun.js';
 import { m } from './i18n.js';
 import { isShadowed, SHADOWS, shadowOf } from './shadow.js';
 
@@ -9,7 +9,6 @@ const MAX_FILES = 50_000;
 const MAX_FILE_BYTES = 10_485_760;
 const FIRST_BRANCH = 'main';
 export const FOLDER_KEY = 'duckdock.folder';
-const KEEPER = { name: 'DuckDock', email: 'duckdock@localhost' };
 const LEFT_OUT = ['node_modules/', '.venv/', 'venv/', '__pycache__/', 'dist/', 'build/', 'target/', '.next/', '.cache/', '.DS_Store', '.env', '.env.*', '*.log', '*.pem', '*.key'];
 const EXCLUDE_FILE = join('info', 'exclude');
 
@@ -46,7 +45,7 @@ export async function startHistory(path: string): Promise<void> {
   mkdirSync(SHADOWS, { recursive: true });
   rmSync(making, { recursive: true, force: true });
   await git(SHADOWS, 'init', '--quiet', '--bare', '-b', FIRST_BRANCH, making);
-  for (const [key, value] of [['user.name', KEEPER.name], ['user.email', KEEPER.email], ['commit.gpgsign', 'false'], ['core.hooksPath', '/dev/null'], [FOLDER_KEY, folder]] as const) await git(making, 'config', key, value);
+  for (const [key, value] of [['user.name', DUCKDOCK_IDENTITY.name], ['user.email', DUCKDOCK_IDENTITY.email], ['commit.gpgsign', 'false'], ['core.hooksPath', '/dev/null'], [FOLDER_KEY, folder]] as const) await git(making, 'config', key, value);
   writeFileSync(join(making, EXCLUDE_FILE), LEFT_OUT.map((line) => `${line}\n`).join(''));
   renameSync(making, store);
   try {

@@ -7,12 +7,13 @@ import { join } from 'node:path';
 import type { Hono } from 'hono';
 import { artifactsDir, listArtifacts } from '../flows/browser.js';
 import { chatImagesDir } from '../chat/chatTurn.js';
-import { getTask, listMemory, listMemoryVersions } from '../db.js';
+import { getTask, listMemoryVersions } from '../db.js';
+import { shownSource, sourcedPages } from '../knowledge/pageSource.js';
 import { fileType, filesDir, isFileName } from '../platform/files.js';
 import { HTTP, body, command, type Ctx, type Env } from '../platform/http.js';
 import { MemoryConflict } from '../knowledge/memory.js';
 import { diagramArrange, diagramEdit, diagramRestore } from '../knowledge/diagramCommands.js';
-import { assistRewrite, fileSave, memoryPlace, memoryConfirm, memoryRemove, memorySave } from '../knowledge/memoryCommands.js';
+import { assistRewrite, fileSave, memoryPlace, memoryConfirm, memoryDiscard, memoryRemove, memorySave } from '../knowledge/memoryCommands.js';
 import { areaPropertiesSet, pagePropsSet } from '../knowledge/pageProperties.js';
 
 const MAX_URL_CHARS = 300;
@@ -28,7 +29,7 @@ async function picture(c: Ctx, dir: () => string, name: string): Promise<Respons
 }
 
 export function knowledgeRoutes(app: Hono<Env>): void {
-  app.get('/api/projects/:id/memory', (c) => c.json(listMemory(c.req.param('id'))));
+  app.get('/api/projects/:id/memory', (c) => c.json(sourcedPages(c.req.param('id'))));
   app.get('/api/knowledge/embedders', async (c) => c.json(await findEmbedders(EmbedderUrl.parse(c.req.query('url') ?? embedderSettings().url))));
   app.post('/api/knowledge/embedders/check', async (c) => c.json(await checkEmbedder(EmbedderAsked.parse(await c.req.json()))));
   app.get('/api/projects/:id/memory/index', (c) => c.json(indexStatus(c.req.param('id'))));
@@ -41,8 +42,9 @@ export function knowledgeRoutes(app: Hono<Env>): void {
   app.patch('/api/memory/:id/place', async (c) => command(c, memoryPlace, { ...(await body(c)), id: c.req.param('id') }));
   app.put('/api/memory/:id/properties', async (c) => command(c, areaPropertiesSet, { ...(await body(c)), id: c.req.param('id') }));
   app.patch('/api/memory/:id/props', async (c) => command(c, pagePropsSet, { props: await body(c), id: c.req.param('id') }));
-  app.get('/api/memory/:id/versions', (c) => c.json(listMemoryVersions(c.req.param('id'))));
+  app.get('/api/memory/:id/versions', (c) => c.json(listMemoryVersions(c.req.param('id')).map((v) => ({ ...v, source: shownSource(v) }))));
   app.post('/api/memory/:id/confirm', (c) => command(c, memoryConfirm, { id: c.req.param('id') }));
+  app.post('/api/memory/:id/discard', (c) => command(c, memoryDiscard, { id: c.req.param('id') }));
   app.delete('/api/memory/:id', (c) => command(c, memoryRemove, { id: c.req.param('id') }));
   app.post('/api/memory/:id/diagram', async (c) => command(c, diagramEdit, { ...(await body(c)), id: c.req.param('id') }));
   app.post('/api/memory/:id/diagram/restore', async (c) => command(c, diagramRestore, { ...(await body(c)), id: c.req.param('id') }));

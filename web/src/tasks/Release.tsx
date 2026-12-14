@@ -1,7 +1,7 @@
+import { SettingGroup, SettingRow } from '../platform/SettingRows';
 import { addSettingsPart } from '../platform/settingsParts';
 import { useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
-import { Text } from '@astryxdesign/core/Text';
 import { api, statusesOf, type Project, type State, type Task } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT } from '../platform/i18n';
@@ -83,18 +83,14 @@ export function ReleaseSettings({ project, state, notify }: { project: Project; 
   const whole = !rule.pipeline_id || (!!rule.from && !!rule.to && rule.from !== rule.to);
   const save = () => api('/commands/project.release', 'POST', { project_id: project.id, ...rule }).then(() => notify(t.release.saved)).catch((e: Error) => notify(e.message));
   return (
-    <div className="transfer">
-      <Text type="label">{t.release.title}</Text>
-      <Text type="supporting" color="secondary">{t.release.hint}</Text>
-      <div className="release-rule">
-        <div><span>{t.release.pipeline}</span><Pick label={t.release.pipeline} value={rule.pipeline_id} options={[{ value: '', label: t.release.off }, ...state.pipelines.map((p) => ({ value: p.id, label: p.name }))]} onChange={(pipeline_id) => setRule({ ...rule, pipeline_id })} /></div>
-        <div><span>{t.release.from}</span><Pick label={t.release.from} value={rule.from} options={named(WAITS)} onChange={(from) => setRule({ ...rule, from })} /></div>
-        <div><span>{t.release.to}</span><Pick label={t.release.to} value={rule.to} options={named(['done'])} onChange={(to) => setRule({ ...rule, to })} /></div>
-      </div>
-      <div className="row">
+    <SettingGroup title={t.release.title} hint={t.release.hint}>
+      <SettingRow label={t.release.pipeline}><Pick label={t.release.pipeline} value={rule.pipeline_id} options={[{ value: '', label: t.release.off }, ...state.pipelines.map((p) => ({ value: p.id, label: p.name }))]} onChange={(pipeline_id) => setRule({ ...rule, pipeline_id })} /></SettingRow>
+      <SettingRow label={t.release.from}><Pick label={t.release.from} value={rule.from} options={named(WAITS)} onChange={(from) => setRule({ ...rule, from })} /></SettingRow>
+      <SettingRow label={t.release.to}><Pick label={t.release.to} value={rule.to} options={named(['done'])} onChange={(to) => setRule({ ...rule, to })} /></SettingRow>
+      <div className="set-free row end">
         <Button variant="secondary" size="sm" label={t.common.save} isDisabled={!whole || JSON.stringify(rule) === JSON.stringify(stored)} onClick={() => { void save(); }} />
       </div>
-    </div>
+    </SettingGroup>
   );
 }
 

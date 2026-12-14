@@ -1,12 +1,37 @@
 # DuckDock desktop
 
 The desktop app is an Electron shell around the DuckDock server. On start it runs the server
-executable that ships inside the app on one free loopback port, with its own data folder, waits
-until the server answers and opens a window on it. The server serves the built interface itself
+executable that ships inside the app on a loopback port, with its own data folder, waits
+until the server answers and opens a window on it. The port is kept in `desktop-port.json` in the
+data folder and used again on the next launch, so the window keeps one origin and what the interface
+keeps in the browser storage (panel widths and the like) survives a restart; when that port is taken
+the app picks a free one and keeps that instead (`src/app/serverPort.ts`). The server serves the built interface itself
 (`DUCKDOCK_WEB_DIST`, `server/src/routes/interface.ts`), so the window, the API and the event
 stream share one origin. Closing the window leaves DuckDock running in the
-menu bar (macOS) or the tray (Windows, Linux); **Quit** in that menu stops the server. Only one copy
-runs at a time, and `duckdock://<path>` links open that path in the running app.
+menu bar (macOS) or the tray (Windows, Linux); **Quit** in that menu stops the server. On macOS the
+Dock icon goes away only when the window is closed: a minimised, hidden or covered window keeps it
+(macOS reports such a window to the app as hidden, so the app never reads that report as a close).
+Only one copy runs at a time, and `duckdock://<path>` links open that path in the running app.
+
+**Quitting.** Before it quits, the app asks the server what the agents are doing (the read command
+`agent.working`: tasks with a running agent and answers the lead agents are writing). When something
+runs, it shows the window and asks: *DuckDock is still working on N tasks. Quitting stops the agents
+mid-task.* — **Keep running** or **Quit anyway**. Installing an update does not ask. The quit is held
+only while there is a server process to stop (`src/app/quitGuard.ts`). The server runs in a process
+group of its own (on Windows, as a process tree), and stopping it stops the agents and helpers it
+started too: SIGTERM to the group, up to 5 seconds for it to end, then SIGKILL and up to 1 more second;
+after that the app stops waiting and quits. Each step is written to `logs/desktop.log`
+(`src/app/serverProcess.ts`).
+
+**When the server stops by itself**, the window shows a page of the app's own instead of the dead
+interface: *DuckDock's server stopped*, the last lines the server wrote, **Restart** (starts the
+server again on the same port and opens the interface) and **Open log** (opens the `logs` folder).
+
+The app writes how it ends to `logs/desktop.log` in its data folder, next to the server's log: the
+start, the reason for a quit (**Quit** in the menu, or the app menu, the system or an update), the
+server process exiting with its code or signal, a window or helper process that went away, an
+uncaught error, the server failing to start and a second copy handing over to the running one, each
+line with its time (`src/app/endings.ts`).
 
 ## Build
 
@@ -24,7 +49,7 @@ time: the built-in skills (`skills/`), the Claude Code program of the Agent SDK
 (`node_modules/@anthropic-ai/claude-agent-sdk-<platform>-<arch>`) and the Playwright MCP server
 with its packages (`node_modules/@playwright/mcp`, `playwright`, `playwright-core`). The app tells
 the server where they are with `DUCKDOCK_SERVER_FILES`; started from source, the server finds them
-in `server/` and its installed packages (`server/src/platform/serverFiles.ts`). Agents start the
+in `server/` and its installed packages (`server/src/platform/serverFiles.ts`). A data file the server's own code needs, such as the model catalog, is imported (`with { type: 'json' }`) so the compiled executable carries it: a file read beside the source by `import.meta.url` is missing from the executable. For the same reason the Linux sandbox runner is not a script beside the executable: the executable runs it itself when started with `bwrap-run`. `server/test/compiledServer.test.ts` compiles the server, starts it and runs it in that mode as part of `bun run check`. Agents start the
 Claude Code program by its path (`pathToClaudeCodeExecutable`), and the agents' browser runs the
 server's own executable as Bun (`BUN_BE_BUN=1`) on Playwright's `cli.js`.
 Packages land in `desktop/release/`:
@@ -68,8 +93,10 @@ The app looks for new versions in the newest published release of `duckdock-ai/d
 release's `latest.yml`, `latest-mac.yml` or `latest-linux.yml`). `DUCKDOCK_UPDATE_URL` replaces it with
 a plain folder of those files when starting the app (the `generic` provider), for trying a build
 against a local feed. An app run from source (`desktop:dev`) reports updates as not configured.
-`desktop:build --feed-files` writes the update descriptions for a GitHub release; the release workflow
-builds this way and attaches them to the draft. `bun desktop/src/tools/smoke.ts`
+`desktop:build --feed=<channel>` writes the update descriptions of that channel for a GitHub release:
+`latest*.yml` for `--feed=latest`, `canary*.yml` for `--feed=canary` (electron-builder's
+`publish.channel`; its github provider writes only the channel it is given). The release workflow builds
+this way and attaches them to the release. `bun desktop/src/tools/smoke.ts`
 checks a finished build: the packages are there and the packaged server answers `/healthz` and serves
 the interface. With `--installed` it also installs the package the way a person does (the `.app` copied
 out of the `.dmg` on macOS, the NSIS installer run silently with `/S` on Windows, the AppImage
@@ -84,9 +111,12 @@ When it checks (`src/app/updates.ts`, the rules in `src/app/updatePlan.ts`):
 - whenever the person chooses **Check for updates** in *Settings → General → Updates* or in the menu
   bar or tray menu.
 
-The setting `desktop_update_channel` chooses the versions offered: `stable` (the default) takes only
-`releases/latest`, which GitHub never points at a draft or a pre-release; `prerelease` also offers a
-published release candidate (`allowPrerelease`). An older version is never offered.
+**Get preview versions** (the setting `desktop_update_preview`, off by default) chooses the versions
+offered (`updaterChannelOf` in `src/app/updatePlan.ts`). Off, the updater reads only `releases/latest`,
+which GitHub never points at a draft or a pre-release, and its `latest*.yml`. On, it reads pre-releases
+too (`allowPrerelease`) on the channel `canary`: the newest published canary `vX.Y.Z-canary.<stamp>` and
+its `canary*.yml`. An older version is never offered (`allowDowngrade` stays off), so turning it off
+keeps a canary until a newer stable version is out.
 
 - **Windows and Linux (AppImage):** a new version downloads in the background; the app then offers
   **Restart to update**, and otherwise installs it on the next quit.
@@ -138,9 +168,11 @@ only inside the app, so the interface checks for it before using it.
 | `update.configure({ automatic, prerelease })` | Passes the update settings; the first call starts the checks the app makes by itself |
 | `update.watch(listener)` | Calls `listener` on every state change; returns a function that stops it |
 | `chooseFolder()` | The system folder picker; the chosen path, or `null` |
+| `server.restart()`, `server.openLog()` | Only for the page about the stopped server: start the server again, open the logs folder |
 
 The update state is one of `unconfigured`, `idle`, `checking`, `current { version, checkedAt }`,
 `available { version, download }` (macOS), `downloading { version, percent }`,
 `ready { version }` and `failed { message }`.
 
-Calls are answered only for the page served by the app's own server.
+Calls are answered only for the page served by the app's own server; `server.*` only for the
+page about the stopped server while the server is down.

@@ -1,8 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NO_KEY, open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
-import { anthropicLimits, anthropicTurn } from './anthropicTurn.js';
-import { limitedTurn } from './adapters/duckdock/transcript.js';
+import { anthropicTurn } from './anthropicTurn.js';
+import type { ModelPlace } from './modelLimits.js';
+import { modelPort } from './modelPort.js';
+import { providerAt } from './modelCatalog.js';
 
 const MAX_ANSWER_TOKENS = 16_000;
 
@@ -25,7 +27,14 @@ export const anthropicApi = sdkApi<Anthropic>({
     if (response.stop_reason === 'refusal') throw new Error(response.stop_details?.explanation ?? 'refusal');
     const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('').trim();
     const usage = response.usage;
-    return { text, spent: { tokens_in: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), tokens_out: usage.output_tokens } };
+    const read = usage.cache_read_input_tokens ?? 0;
+    const written = usage.cache_creation_input_tokens ?? 0;
+    return { text, spent: { tokens_in: usage.input_tokens + read + written, tokens_out: usage.output_tokens, cache_read: read, cache_write: written, cache_write_hour: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0 } };
   },
-  port: (client) => ({ limits: (model) => anthropicLimits(client, model), turn: (request, output) => limitedTurn(() => anthropicTurn(client, request, output)) }),
+  port: (client) => {
+    const own = client.withOptions({ maxRetries: 0, streamIdleTimeout: null });
+    const asked = async (model: string) => own.models.retrieve(model).then((info) => ({ window: info.max_input_tokens ?? null, output: info.max_tokens ?? null }));
+    const place: ModelPlace = providerAt(own.baseURL) === 'anthropic' ? { baseUrl: own.baseURL, own: asked } : { baseUrl: own.baseURL };
+    return modelPort(place, (request, output, quiet, shape) => anthropicTurn(own, request, output, quiet, shape));
+  },
 });

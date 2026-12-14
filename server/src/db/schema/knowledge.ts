@@ -1,11 +1,12 @@
 import { type AnySQLiteColumn, blob, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { tasks } from './tasks.js';
 import { projectId } from './projects.js';
+import type { MemoryOrigin } from '../../knowledge/pageSource.shared.js';
 
-export const MEMORY_KINDS = ['plan', 'decision', 'note', 'area', 'diagram'] as const;
+export const MEMORY_KINDS = ['plan', 'decision', 'note', 'area', 'diagram', 'gotcha', 'standard'] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
 export type MemoryStatus = 'active' | 'obsolete';
-export type MemoryOrigin = 'person' | 'lead' | 'agent' | 'review' | 'dock';
+export type { MemoryOrigin };
 export type ProposalStatus = 'open' | 'accepted' | 'rejected';
 
 export const skillUsage = sqliteTable('skill_usage', {
@@ -76,8 +77,13 @@ export const memoryVersions = sqliteTable('memory_versions', {
     author: text().notNull().default(''),
     task_id: text(),
     ts: integer().notNull(),
+    origin: text().$type<MemoryOrigin | ''>().notNull().default(''),
+    conversation_id: text(),
+    message_id: integer(),
+    confirmed: integer().notNull().default(0),
 }, (table) => [
   primaryKey({ columns: [table.memory_id, table.version] }),
+  index('memory_versions_conversation').on(table.conversation_id, table.ts),
 ]);
 
 export const memoryProposals = sqliteTable('memory_proposals', {

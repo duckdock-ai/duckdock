@@ -14,12 +14,13 @@ No. An agent's shell refuses `git push`. DuckDock merges at a merge step of the 
 acceptance. See [Review and acceptance](../concepts/review-and-acceptance.md#merging-is-yours).
 
 **Does accepting a task merge it?**
-No. Accepting moves the task along the pipeline. In the built-in *Regular task* pipeline the next step is a
-merge. If your pipeline has no merge or pull request step, the changes stay on the task's branch.
+No. Accepting moves the task along its route. A task that changed code offers **Apply changes**, and the next
+step is a merge; a task with nothing to merge offers **Accept result** and simply ends. If your pipeline has no
+merge or pull request step, the changes stay on the task's branch.
 
 **Which pipelines come with DuckDock?**
-One: *Regular task* (build, project check, review, your acceptance, merge). Every other pipeline is one you
-draw or ask the lead agent to build. See [Pipelines](../concepts/pipelines.md).
+None. DuckDock comes with three agents (Coder, Reviewer, Researcher), and each task goes to one of them. Every
+pipeline is one you draw or ask the lead agent to build. See [Pipelines](../concepts/pipelines.md).
 
 **Can I use DuckDock without git?**
 Yes. A plain folder works: DuckDock keeps its history in its own data folder. A project without a folder works

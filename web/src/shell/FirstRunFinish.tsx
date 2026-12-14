@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { MiniRoute } from '../flows/MiniRoute';
+import { Blob, lookOf } from '../agents/Blob';
 import { api, type Project, type State, type Task } from '../platform/api';
 import { NavIcon, type IconName } from '../platform/icons';
 import { useT } from '../platform/i18n';
@@ -10,6 +11,8 @@ import { Decoded } from './Decoded';
 import { Duck } from '../platform/Duck';
 import { HERO_MARK } from './FirstRun';
 import { SetupChecklist, useSetup } from '../platform/SetupChecklist';
+
+const AGENT_BLOB = 36;
 
 export interface Leave { view: View; task?: string; chat?: boolean }
 interface Props { state: State; project: Project | undefined; modelDone: boolean; onModel: () => void; onLeave: (leave: Leave) => void; notify: (m: string) => void }
@@ -76,10 +79,22 @@ export function FinishStep({ state, project, modelDone, onModel, onLeave, notify
           {project && <span className="intro-chip ok"><NavIcon name="folder" />{project.name}</span>}
         </div>
       </header>
-      {flow && (
+      {flow ? (
         <div className="intro-flow">
           <span className="intro-note">{t.firstRun.flowsCame}</span>
           <MiniRoute flow={flow} agents={state.agents} />
+        </div>
+      ) : state.agents.length > 0 && (
+        <div className="intro-flow">
+          <span className="intro-note">{t.firstRun.agentsCame}</span>
+          <ul className="intro-agents">
+            {state.agents.map((a, n) => (
+              <li key={a.id} className="intro-agent" style={{ animationDelay: `calc(${n} * var(--intro-stagger))` }}>
+                <Blob look={lookOf(a)} size={AGENT_BLOB} />
+                <span className="intro-agent-text"><span className="intro-agent-name">{a.name}</span><span className="intro-agent-about">{a.about}</span></span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {project && (

@@ -3,10 +3,12 @@ import { deleteTrigger, getPipeline, getProject, getTrigger, listTriggers, noteT
 import { SHARED_ONLY, findConnection } from '../services/connectionOwner.js';
 import { CommandError, define, forbiddenText, mayManage, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
+import { announce } from '../platform/lifecycle.js';
 import { taskCreate } from './taskCommands.js';
 import { nextAfter, parseCron } from '../flows/cron.js';
 import { withEvent } from '../flows/eventNews.js';
 import { EVENT_POLL_MS, isEventTrigger, missingInput, polled, triggerEvent, triggerInputs } from '../flows/serviceEvents.js';
+import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
 
 const MAX_NAME_CHARS = 60;
 const MAX_TITLE_CHARS = 200;
@@ -20,10 +22,12 @@ const dueAt = (t: Trigger): number | null => { if (isEventTrigger(t)) return pol
 const nextOf = (t: Trigger): number | null => { if (isEventTrigger(t)) return t.enabled ? Math.max(Date.now(), pollAt(t)) : null; const schedule = parseCron(t.cron); return schedule && t.enabled ? nextAfter(schedule, Math.max(Date.now(), t.last_fired ?? 0)) : null; };
 export const shownTrigger = ({ seen, inputs, ...t }: Trigger) => ({ ...t, inputs: triggerInputs({ inputs }), watching: seen !== null, enabled: t.enabled === 1, next: nextOf({ ...t, seen, inputs }) });
 
-async function fire(t: Trigger, row: Record<string, unknown> | null = null): Promise<string> {
-  const told = { project_id: t.project_id, title: withEvent(t.title, row).slice(0, MAX_TITLE_CHARS) || t.name, description: withEvent(t.description, row).slice(0, MAX_DESCRIPTION_CHARS), pipeline: t.pipeline_id, start: true };
+async function fire(t: Trigger, row: { key: string; row: Record<string, unknown> } | null = null): Promise<string> {
+  const told = { project_id: t.project_id, title: withEvent(t.title, row?.row ?? null).slice(0, MAX_TITLE_CHARS) || t.name, description: withEvent(t.description, row?.row ?? null).slice(0, MAX_DESCRIPTION_CHARS), pipeline: t.pipeline_id, start: true };
   const task = await taskCreate.run(taskCreate.input.parse(told), { kind: 'external', name: m().triggerActor(t.name) });
   noteTrigger(t.id, { last_fired: Date.now(), last_task: task.id });
+  if (row) announce('serviceEvent', { taskId: task.id, trigger: t.name, key: row.key });
+  else announce('scheduleFired', { taskId: task.id, trigger: t.name });
   return task.id;
 }
 
@@ -33,7 +37,7 @@ async function poll(t: Trigger): Promise<string[]> {
   if ('problem' in got) { noteTrigger(t.id, { problem: got.problem }, got.problem !== t.problem); return []; }
   noteTrigger(t.id, { seen: JSON.stringify(got.seen), problem: '' }, t.problem !== '' || t.seen === null);
   const started: string[] = [];
-  for (const one of got.fresh) started.push(await fire(t, one.row));
+  for (const one of got.fresh) started.push(await fire(t, one));
   return started;
 }
 
@@ -74,6 +78,8 @@ export const triggerList = define({
 
 export const triggerSave = define({
   name: 'trigger.save',
+  lead: 'draft',
+  form: () => projectSettingsForm(['triggers']),
   effect: 'write',
   description: 'Make a start for a project, or change one by id. By an event of a connected service: give connection (its name), event (an id from the events of that service in service.list) and inputs (the fields of the event); the title and the description take {{event.path}} from the fields of what happened; the first check only remembers what is there, so nothing old starts a task. Or by schedule: at the times of the cron line (minute hour day month weekday, in the time of this machine) DuckDock creates a task with the given title and description and starts it on the given pipeline, or on the pipeline the project would choose. Only a person who manages DuckDock may: a schedule spends on its own.',
   input: z.object({

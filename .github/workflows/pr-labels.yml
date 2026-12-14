@@ -45,4 +45,15 @@ jobs:
               echo "removed $label"
             fi
           done
-          echo "type: ${type:-none}, label: ${wanted:-none}"
+          breaking=false
+          if printf '%s' "$TITLE" | grep -qE '^[a-z]+(\([^)]*\))?!: '; then breaking=true; fi
+          has_breaking=false
+          if printf '%s\n' "$current" | grep -qx breaking; then has_breaking=true; fi
+          if [ "$breaking" = true ] && [ "$has_breaking" = false ]; then
+            gh api --method POST "repos/$GH_REPO/issues/$PR/labels" -f "labels[]=breaking" > /dev/null
+            echo "added breaking"
+          elif [ "$breaking" = false ] && [ "$has_breaking" = true ]; then
+            gh api --method DELETE "repos/$GH_REPO/issues/$PR/labels/breaking" > /dev/null
+            echo "removed breaking"
+          fi
+          echo "type: ${type:-none}, label: ${wanted:-none}, breaking: $breaking"

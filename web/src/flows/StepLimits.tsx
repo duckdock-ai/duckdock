@@ -5,6 +5,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { INTERNET_OFF } from '../../../server/src/agents/internet.shared';
+import { MAX_SUBAGENTS } from '../../../server/src/agents/subagents.shared';
 import { soloAgent } from '../../../server/src/shapes/performers.shared';
 import type { StepLimits } from '../../../server/src/shapes/pipeline.shared';
 import { stepType } from '../platform/api';
@@ -108,6 +109,20 @@ function NetworkItem({ turn, reach, agent, step }: TurnProps) {
   );
 }
 
+const AS_AGENT = 'agent';
+function SubagentsItem({ step, agent, set }: Pick<Props, 'step' | 'agent'> & { set: (limits: StepLimits | undefined) => void }) {
+  const words = useT().flow.reach;
+  const limits = step.limits ?? {};
+  const counts = Array.from({ length: MAX_SUBAGENTS + 1 }, (_, n) => n);
+  const options = [{ value: AS_AGENT, label: words.subagentsAgent(agent?.subagents ?? 0) }, ...counts.map((n) => ({ value: String(n), label: n ? words.subagentsUpTo(n) : words.subagentsOff }))];
+  const choose = (value: string | null) => set(kept(!value || value === AS_AGENT ? without(limits, 'subagents') : { ...limits, subagents: Number(value) }));
+  return (
+    <ReachItem icon="agents" label={words.subagents}>
+      <Selector size="sm" label={words.subagents} isLabelHidden value={limits.subagents === undefined ? AS_AGENT : String(limits.subagents)} options={options} onChange={choose} />
+    </ReachItem>
+  );
+}
+
 export function StepReach({ step, agent, reach, set }: Props) {
   const t = useT();
   const words = t.flow.reach;
@@ -126,6 +141,7 @@ export function StepReach({ step, agent, reach, set }: Props) {
           : <Fixed text={words.browserMissing} />}
       </ReachItem>
       <NetworkItem step={step} agent={agent} reach={reach} turn={turn('network', LOCAL)} />
+      <SubagentsItem step={step} agent={agent} set={setLimits} />
       <ReachItem icon="memory" label={words.knowledge}>
         <Fixed text={readOnly ? words.knowledgeReads : words.knowledgeWrites} />
       </ReachItem>

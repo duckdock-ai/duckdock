@@ -7,7 +7,8 @@ import type { Dict } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
 import { parseSkills } from '../platform/SkillPicker';
 
-export type ReachAgent = Partial<Pick<Agent, 'browser' | 'skills' | 'read_only' | 'internet'>>;
+export type ReachAgent = Partial<Pick<Agent, 'browser' | 'skills' | 'read_only' | 'internet' | 'subagents'>>;
+export const subagentsOf = (step: Step, agent: ReachAgent | undefined): number => step.limits?.subagents ?? agent?.subagents ?? 0;
 export interface Reach { tools: { slug: string; name: string }[]; isolated: boolean; hosts: string[] }
 export interface Resource { key: string; icon: IconName; short: string; label: string; value: string; warn?: boolean }
 interface Step { kind: string; skills?: string[]; limits?: StepLimits }
@@ -50,6 +51,7 @@ export function stepResources(t: Dict, step: Step, agent: ReachAgent | undefined
     ...counted('skills', 'star', t.skills.title, stepSkills(step, agent)),
     ...counted('tools', 'tools', words.tools, allowedTools(step, reach).map((s) => s.name)),
     ...(agent.browser && step.limits?.browser !== 'off' ? [{ key: 'browser', icon: 'browser' as const, short: '', label: words.browser, value: words.browserOn }] : []),
+    ...(subagentsOf(step, agent) ? [{ key: 'subagents', icon: 'agents' as const, short: String(subagentsOf(step, agent)), label: words.subagents, value: words.subagentsUpTo(subagentsOf(step, agent)) }] : []),
     ...(reach ? [network(t, reach, offline(step, agent))] : []),
     { key: 'knowledge', icon: 'memory', short: '', label: words.knowledge, value: readOnly ? words.knowledgeReads : words.knowledgeWrites },
   ];

@@ -235,8 +235,16 @@ export function stepConnection(settings: Record<string, string> | undefined, aut
   return { ref: found?.id ?? asked, name: found?.name || settings?.[shownNameKey('connection')] || asked, viewer };
 }
 
-interface Asked { connection: string; viewer: string; method: Method; path: string; body?: string; product?: string | undefined }
-export async function signedReply({ connection, viewer, method, path, body, product }: Asked) {
+const REPLY_HEADERS = ['etag', 'last-modified', 'retry-after', 'x-poll-interval', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'ratelimit-remaining', 'ratelimit-reset', 'ratelimit-resettime'] as const;
+export type ReplyHeader = (typeof REPLY_HEADERS)[number];
+export type ReplyHeaders = Partial<Record<ReplyHeader, string>>;
+const REDIRECTS = { from: 300, to: 399 } as const;
+const isRedirect = (status: number): boolean => status >= REDIRECTS.from && status <= REDIRECTS.to && status !== HTTP.notModified;
+const headersOf = (reply: Response): ReplyHeaders => Object.fromEntries(REPLY_HEADERS.flatMap((name) => { const value = reply.headers.get(name); return value === null ? [] : [[name, value]]; }));
+
+interface Asked { connection: string; viewer: string; method: Method; path: string; body?: string; product?: string | undefined; headers?: Record<string, string> }
+export interface SignedReply { status: number; ok: boolean; text: string; headers: ReplyHeaders }
+export async function signedReply({ connection, viewer, method, path, body, product, headers }: Asked): Promise<SignedReply> {
     const c = findConnection(connection, viewer);
     const spec = c && serviceSpec(c.service);
     if (!c || !spec) throw new CommandError('not_found', m().connectionNotFound);
@@ -247,15 +255,16 @@ export async function signedReply({ connection, viewer, method, path, body, prod
     const url = new URL(`${base}${path}`);
     if (url.origin !== new URL(base).origin) throw new CommandError('invalid', m().serviceOtherAddress);
     const reply = await fetch(url, {
-      method, body: method === 'GET' ? undefined : body, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), redirect: 'error',
-      headers: { accept: 'application/json', 'user-agent': 'DuckDock', ...(body ? { 'content-type': 'application/json' } : {}), ...authHeaders(spec, given) },
+      method, body: method === 'GET' ? undefined : body, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), redirect: 'manual',
+      headers: { accept: 'application/json', 'user-agent': 'DuckDock', ...(body ? { 'content-type': 'application/json' } : {}), ...headers, ...authHeaders(spec, given) },
     }).catch((e: unknown) => { throw new CommandError('invalid', m().serviceNoReply(c.name, e instanceof Error ? e.message : String(e))); });
-    return { status: reply.status, ok: reply.ok, text: unsecret(await reply.text(), spec, given) };
+    if (isRedirect(reply.status)) throw new CommandError('invalid', m().serviceNoReply(c.name, m().serviceRedirected(reply.status)));
+    return { status: reply.status, ok: reply.ok, text: unsecret(await reply.text(), spec, given), headers: headersOf(reply) };
 }
 
 export async function signedRequest(asked: Asked) {
-  const { text, ...reply } = await signedReply(asked);
-  return { ...reply, body: text.slice(0, REPLY_CHARS), cut: text.length > REPLY_CHARS };
+  const { status, ok, text } = await signedReply(asked);
+  return { status, ok, body: text.slice(0, REPLY_CHARS), cut: text.length > REPLY_CHARS };
 }
 
 export const serviceOptions = define({

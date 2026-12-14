@@ -2,12 +2,17 @@ import type { Measured } from './contextUsage.js';
 import type { SkillRef } from './codexTools.js';
 import type { Effort } from '../../platform/effort.shared.js';
 import type { Pulse } from '../pulse.shared.js';
+import type { ModelErrorKind } from './duckdock/transcript.js';
+import type { SubagentSpend } from '../runSpend.js';
 export const SUMMARY_CHARS = 160;
 export const RESULT_TEXT_CHARS = 500;
 export const RESULT_OUTPUT_CHARS = 6000;
 export const NETWORK_ASK = 'SandboxNetworkAccess';
+export const MALFORMED_CALL = 'DuckDockMalformedCall';
 
-export interface GuardVerdict { allow: boolean; reason?: string }
+export interface GuardVerdict { allow: boolean; reason?: string; host?: string; note?: string; end?: string }
+export interface ToolOutcome { tool: string; input: Record<string, unknown>; ok: boolean; ms: number }
+export interface AfterVerdict { note?: string; end?: string }
 
 export type ToolSpec = ({ command: string; args: string[]; env?: Record<string, string> } | { type: 'http'; url: string; headers: Record<string, string> });
 
@@ -18,6 +23,8 @@ export interface NativeTool {
   inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] };
   run(args: Record<string, unknown>): string | Promise<string>;
 }
+
+export interface Inbox { take(): string[] }
 
 export interface RunSpec {
   cwd: string;
@@ -36,7 +43,13 @@ export interface RunSpec {
   env: Record<string, string>;
   tools: Record<string, ToolSpec>;
   withoutTools?: string[];
+  repoSettings?: boolean;
   guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
+  after?: (outcome: ToolOutcome) => AfterVerdict;
+  inbox?: Inbox;
+  asksPerson?: boolean;
+  waitsOnPerson?: () => boolean;
+  resumedAfterPerson?: boolean;
   isolation?: Isolation;
   plugins?: string[];
   pluginConfigs?: Record<string, { options: Record<string, unknown> }>;
@@ -46,21 +59,22 @@ export interface RunSpec {
 export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[] }
 
 export type AgentEvent =
-  | { type: 'started'; sessionId: string }
+  | { type: 'started'; sessionId: string; model?: string }
   | { type: 'message'; text: string }
   | { type: 'tool_call'; name: string; summary: string; id?: string; input?: unknown }
-  | { type: 'tool_result'; ok: boolean; text: string; id?: string; output?: string; images?: { type: string; data: string }[] }
+  | { type: 'tool_result'; ok: boolean; text: string; id?: string; output?: string; images?: { type: string; data: string }[]; ms?: number }
+  | { type: 'subagent'; spend: SubagentSpend }
   | { type: 'usage'; turns: number }
   | { type: 'limited'; until: number | null }
   | { type: 'pulse'; pulse: Pulse }
   | { type: 'compacted'; before: number; after: number }
   | { type: 'context'; measured: Measured }
-  | { type: 'finished'; ok: boolean; error?: string; outOfTurns?: boolean };
+  | { type: 'finished'; ok: boolean; error?: string; kind?: ModelErrorKind; outOfTurns?: boolean };
 
 export type AgentEventOf<K extends AgentEvent['type']> = Extract<AgentEvent, { type: K }>;
 export type AgentEventHandlers<C> = { [K in AgentEvent['type']]: (ev: AgentEventOf<K>, ctx: C) => void };
 const unhandled = (ev: never): never => { throw new Error(`Unknown agent event: ${JSON.stringify(ev)}`); };
-export const noAgentEvents: AgentEventHandlers<unknown> = { started: () => {}, message: () => {}, tool_call: () => {}, tool_result: () => {}, usage: () => {}, limited: () => {}, pulse: () => {}, compacted: () => {}, context: () => {}, finished: () => {} };
+export const noAgentEvents: AgentEventHandlers<unknown> = { started: () => {}, message: () => {}, tool_call: () => {}, tool_result: () => {}, usage: () => {}, limited: () => {}, pulse: () => {}, subagent: () => {}, compacted: () => {}, context: () => {}, finished: () => {} };
 
 export function handleAgentEvent<C>(handlers: AgentEventHandlers<C>, ev: AgentEvent, ctx: C): void {
   switch (ev.type) {
@@ -72,6 +86,7 @@ export function handleAgentEvent<C>(handlers: AgentEventHandlers<C>, ev: AgentEv
     case 'usage': return handlers.usage(ev, ctx);
     case 'limited': return handlers.limited(ev, ctx);
     case 'pulse': return handlers.pulse(ev, ctx);
+    case 'subagent': return handlers.subagent(ev, ctx);
     case 'compacted': return handlers.compacted(ev, ctx);
     case 'finished': return handlers.finished(ev, ctx);
     default: return unhandled(ev);
@@ -83,8 +98,12 @@ export interface AgentRuntime {
   label: string;
   forks?: boolean;
   ownTools?: boolean;
+  steers?: boolean;
   available(): Promise<boolean>;
+  refusal?(connectionId: string, model: string): Promise<string | null>;
   start(spec: RunSpec): AsyncIterable<AgentEvent>;
+  sessionFiles?(cwd: string, env: Record<string, string>): string[];
+  sandboxShuts?(env: Record<string, string>): string[];
 }
 
 export function summarize(input: unknown): string {

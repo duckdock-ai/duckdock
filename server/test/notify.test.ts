@@ -3,11 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { addEvent, addSkillChange, createPipeline, createProject, endRunRow, flowStore, getTask, listNotices, newId, RUN_KIND, saveMemory, setTask, startRunRow } from '../src/db.js';
+import { addEvent, addSkillChange, createPipeline, createProject, endRunRow, flowStore, getTask, listNotices, newId, RUN_KIND, confirmMemory, saveMemory, setTask, startRunRow } from '../src/db.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { notifySave, notifySettings } from '../src/notify/notifyCommands.js';
-import { digestOf, digestText, grounded } from '../src/notify/digest.js';
+import { digestBrief, digestOf, digestText, grounded } from '../src/notify/digest.js';
+import { waitingCount } from '../src/notify/report.shared.js';
 import { reportWeek } from '../src/notify/week.js';
 import { isQuiet } from '../src/people/notify.shared.js';
 import { SECOND_MS } from '../src/platform/units.js';
@@ -30,7 +31,7 @@ function stepped(taskId: string, steps: { name: string; kind: string; status: 'd
 
 function spent(taskId: string, kind: (typeof RUN_KIND)[keyof typeof RUN_KIND], tokens: number) {
   const id = newId();
-  startRunRow({ id, kind, projectId: project.id, taskId, agent: 'Coder', runtime: 'claude-code', connectionId: null });
+  startRunRow({ id, kind, projectId: project.id, taskId, agent: 'Coder', runtime: 'claude-code', model: '', connectionId: null });
   endRunRow(id, 'ok', { tokens_in: tokens, tokens_out: 0 });
 }
 
@@ -67,6 +68,19 @@ test('a task that waits, stops or finishes raises a notice of its kind', () => {
   const kinds = listNotices(50).filter((n) => n.task_id === task.id).map((n) => [n.kind, n.closed === null]);
   expect(kinds).toContainEqual(['stopped', false]);
   expect(kinds).toContainEqual(['merged', true]);
+});
+
+test('the digest counts knowledge waiting for confirmation among what waits, as the For me heading does', () => {
+  const before = digestOf('operator').knowledge;
+  const proposed = saveMemory({ project_id: project.id, kind: 'note', title: 'Deploys go out on Mondays', body: 'Learned from the chat.', author: 'Lead', origin: 'lead' });
+  saveMemory({ project_id: project.id, kind: 'note', title: 'Written by a person', body: 'Already theirs.', author: 'Anna', origin: 'person' });
+  const digest = digestOf('operator');
+  expect(digest.knowledge.map((page) => page.title)).toEqual([...before.map((page) => page.title), 'Deploys go out on Mondays']);
+  expect(waitingCount(digest)).toBe(digest.waiting.length + digest.questions.length + before.length + 1);
+  expect(digestBrief(digest)).toContain(`waiting for you ${waitingCount(digest)}`);
+  expect(digestText(digest)).toContain(`Knowledge waiting for confirmation: ${before.length + 1}`);
+  confirmMemory(proposed.id);
+  expect(digestOf('operator').knowledge).toEqual(before);
 });
 
 test('the digest and the week count finished, waiting, returned and failed work and tokens from the records', () => {

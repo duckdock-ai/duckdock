@@ -1,0 +1,84 @@
+import { useState } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { Markdown } from '@astryxdesign/core/Markdown';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { api, MOVER, moveTaskTo, reportOf, taskRoute, type State, type Task, type TaskEvent } from '../platform/api';
+import { MARKDOWN_PARTS } from '../platform/Formula';
+import { useT } from '../platform/i18n';
+import { moverName } from '../platform/Said';
+import { showView } from '../platform/route';
+import { lastMoveTo } from './StatusLine';
+import { EvidenceLine } from './EvidenceLine';
+import type { Act } from './taskActions';
+
+const ANSWER_ROWS = 2;
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1).replace(/\.$/, '')}.`;
+
+interface BarProps { task: Task; busy: boolean; act: Act }
+
+export function QuestionBar({ task, busy, act }: BarProps) {
+  const t = useT();
+  const [text, setText] = useState('');
+  const asked = reportOf(task).held?.text ?? '';
+  const send = () => { const said = text.trim(); if (!said) return; act(api(`/tasks/${task.id}/message`, 'POST', { text: said })); setText(''); };
+  return (
+    <div className="review-bar-box">
+      <div className="review-bar wait-bar" role="status">
+        <div className="review-bar-text">
+          <Text weight="medium">{t.moves.questionTitle}</Text>
+          {asked ? <Markdown density="compact" components={MARKDOWN_PARTS}>{asked}</Markdown> : <Text type="supporting" color="secondary">{t.moves.questionHow}</Text>}
+          <EvidenceLine evidence={task.evidence ?? []} />
+        </div>
+      </div>
+      <div className="decision-form decision-return">
+        <TextArea label={t.moves.answer} isLabelHidden rows={ANSWER_ROWS} value={text} onChange={setText} placeholder={t.moves.answerPlaceholder} />
+        <div className="row end"><Button size="sm" variant="primary" label={t.moves.answer} isDisabled={busy || !text.trim()} onClick={send} /></div>
+      </div>
+    </div>
+  );
+}
+
+export function HeldBar({ task, state, busy, act }: BarProps & { state: State }) {
+  const t = useT();
+  const held = reportOf(task).held;
+  const asks = !!held?.asks?.length;
+  const { agent } = taskRoute(task, state);
+  const title = asks ? t.moves.accessTitle : held?.turns ? t.moves.turnsTitle : t.moves.heldTitle;
+  return (
+    <div className="review-bar wait-bar" role="status">
+      <div className="review-bar-text">
+        <Text weight="medium">{title}</Text>
+        <Text type="supporting" color="secondary">{held?.text || t.task.answerHow}</Text>
+        <EvidenceLine evidence={task.evidence ?? []} />
+      </div>
+      {!asks && (
+        <div className="decision-actions">
+          {held?.turns && agent ? <Button size="sm" variant="ghost" label={t.moves.raiseLimit} onClick={() => showView('agents', agent.id)} /> : null}
+          <Button size="sm" variant="secondary" label={t.moves.toBacklog} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'backlog'))} />
+          <Button size="sm" variant="primary" label={t.moves.runAgain} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'ready'))} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function StoppedBar({ task, events, busy, act }: BarProps & { events: TaskEvent[] }) {
+  const t = useT();
+  const stop = lastMoveTo(events, 'blocked');
+  const held = reportOf(task).held?.text ?? '';
+  const why = (stop?.by === MOVER.dock ? held : '') || stop?.why || '';
+  const time = stop ? new Date(stop.event.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' }) : '';
+  return (
+    <div className="review-bar wait-bar stopped-bar" role="status">
+      <div className="review-bar-text">
+        <Text weight="medium">{stop ? t.moves.stoppedTitle(time, moverName(t, stop.by)) : t.moves.stoppedNow}</Text>
+        <Text type="supporting" color="secondary">{why ? `${sentence(why)} ${t.moves.stoppedHow}` : t.moves.stoppedHow}</Text>
+      </div>
+      <div className="decision-actions">
+        <Button size="sm" variant="secondary" label={t.moves.toBacklog} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'backlog'))} />
+        <Button size="sm" variant="primary" label={t.moves.runAgain} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'ready'))} />
+      </div>
+    </div>
+  );
+}

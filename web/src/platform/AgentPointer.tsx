@@ -1,25 +1,69 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointAct, PointKind } from '../../../server/src/platform/pointer.shared';
 import { useT } from './i18n';
+import { bandScroll, TRAVEL_MS } from './pace';
 
 const POINT = 'duckdock-point';
 const POINT_ATTR = 'data-point';
 const DOOR_ATTR = 'data-point-door';
 const FRESH_MS = 8000;
 const DWELL_MS = 2200;
-const TRAVEL_MS = 650;
 const LINGER_MS = 4000;
 const REACH = { x: 120, y: 36 };
 const RING_PAD = 4;
 const HOME = '.mainchat';
 
-export interface Aim { kind: PointKind; id: string; act: PointAct; text?: string; go?: () => void; shownFirst?: boolean; dwell?: number }
+export interface Aim { kind: PointKind; id: string; act: PointAct; text?: string; go?: () => void; after?: () => void; shownFirst?: boolean; dwell?: number | (() => number) }
 const keyOf = (kind: PointKind, id: string) => `${kind}:${id}`;
 export const pointMark = (kind: PointKind, id: string) => ({ [POINT_ATTR]: keyOf(kind, id) });
 export const pointDoor = (kind: PointKind) => ({ [DOOR_ATTR]: kind });
 export const pointAt = (aim: Aim) => window.dispatchEvent(new CustomEvent<Aim>(POINT, { detail: aim }));
+export const isMarked = (kind: PointKind, id: string) => document.querySelector(`[${POINT_ATTR}="${CSS.escape(keyOf(kind, id))}"]`) !== null;
 const find = (aim: Aim) => document.querySelector(`[${POINT_ATTR}="${CSS.escape(keyOf(aim.kind, aim.id))}"]`);
 const doorOf = (aim: Aim) => find(aim) ?? document.querySelector(`[${DOOR_ATTR}="${aim.kind}"]`);
+const SETTLED_FRAMES = 2;
+export const POINT_CLEAR = 'duckdock-point-clear';
+export const pointClear = () => window.dispatchEvent(new Event(POINT_CLEAR));
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dwellOf = (aim: Aim) => (typeof aim.dwell === 'function' ? aim.dwell() : aim.dwell ?? DWELL_MS);
+
+function scrollerOf(el: Element): HTMLElement | null {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && at.scrollHeight > at.clientHeight) return at;
+  }
+  return null;
+}
+function coveredTop(scroller: HTMLElement, top: number): number {
+  let covered = 0;
+  for (const one of scroller.querySelectorAll(':scope > *, :scope > * > *, :scope > * > * > *')) {
+    if (getComputedStyle(one).position !== 'sticky') continue;
+    const r = one.getBoundingClientRect();
+    if (r.top <= top + 1 && r.height > 0) covered = Math.max(covered, r.bottom - top);
+  }
+  return covered;
+}
+function scrollToBand(el: Element, settled: () => void): () => void {
+  const scroller = scrollerOf(el);
+  if (!scroller) { settled(); return () => undefined; }
+  const box = scroller.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const next = bandScroll({ top: box.top, height: scroller.clientHeight, scrollTop: scroller.scrollTop, covered: coveredTop(scroller, box.top) }, { top: r.top, height: r.height });
+  if (next === null) { settled(); return () => undefined; }
+  scroller.scrollTo({ top: next, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  let frame = 0;
+  let last = -1;
+  let still = 0;
+  const check = () => {
+    still = scroller.scrollTop === last ? still + 1 : 0;
+    last = scroller.scrollTop;
+    if (still >= SETTLED_FRAMES) { settled(); return; }
+    frame = requestAnimationFrame(check);
+  };
+  frame = requestAnimationFrame(check);
+  return () => cancelAnimationFrame(frame);
+}
+
 const queued = (waiting: Aim[], aim: Aim) => (aim.act === 'opens' ? [...waiting.filter((x, i) => i === 0 || x.act !== 'opens'), aim] : [...waiting, aim]);
 
 interface Parts { cursor: HTMLDivElement | null; ring: HTMLDivElement | null }
@@ -51,8 +95,10 @@ export function AgentPointer() {
   const ring = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onPoint = (e: Event) => setWaiting((w) => queued(w, (e as CustomEvent<Aim>).detail));
+    const onClear = () => setWaiting([]);
     window.addEventListener(POINT, onPoint);
-    return () => window.removeEventListener(POINT, onPoint);
+    window.addEventListener(POINT_CLEAR, onClear);
+    return () => { window.removeEventListener(POINT, onPoint); window.removeEventListener(POINT_CLEAR, onClear); };
   }, []);
   useEffect(() => {
     if (aim || !out) return undefined;
@@ -62,10 +108,12 @@ export function AgentPointer() {
   useEffect(() => {
     if (!aim) return undefined;
     const wanted = aim;
-    const asked = Date.now();
     let frame = 0;
     let rest: ReturnType<typeof setTimeout> | undefined;
     let arrive: ReturnType<typeof setTimeout> | undefined;
+    let reached: ReturnType<typeof setTimeout> | undefined;
+    let missing: ReturnType<typeof setTimeout> | undefined;
+    let unscroll: () => void = () => undefined;
     const next = () => { setLanded(false); setWaiting((w) => w.slice(1)); };
     const watcher = new MutationObserver(() => land());
     const come = (el: Element) => {
@@ -79,15 +127,19 @@ export function AgentPointer() {
     };
     function land() {
       const el = find(wanted);
-      if (!el) { if (Date.now() - asked > FRESH_MS) { watcher.disconnect(); next(); } return; }
+      if (!el) return;
       watcher.disconnect();
-      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      come(el);
-      setLanded(true);
-      follow(el);
-      rest = setTimeout(next, wanted.dwell ?? DWELL_MS);
+      clearTimeout(missing);
+      unscroll = scrollToBand(el, () => {
+        come(el);
+        setLanded(true);
+        follow(el);
+        reached = setTimeout(() => wanted.after?.(), TRAVEL_MS);
+        rest = setTimeout(next, dwellOf(wanted));
+      });
     }
-    const watch = () => { watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [POINT_ATTR] }); land(); };
+    const giveUp = () => { watcher.disconnect(); wanted.after?.(); next(); };
+    const watch = () => { missing = setTimeout(giveUp, FRESH_MS); watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [POINT_ATTR] }); land(); };
     const door = wanted.shownFirst && wanted.go ? doorOf(wanted) : null;
     if (door) {
       come(door);
@@ -96,7 +148,7 @@ export function AgentPointer() {
       if (!find(wanted)) wanted.go?.();
       watch();
     }
-    return () => { watcher.disconnect(); cancelAnimationFrame(frame); clearTimeout(rest); clearTimeout(arrive); };
+    return () => { watcher.disconnect(); unscroll(); cancelAnimationFrame(frame); clearTimeout(rest); clearTimeout(arrive); clearTimeout(reached); clearTimeout(missing); };
   }, [aim]);
   return (
     <div className={`agent-pointer${out ? ' on' : ''}${landed ? ' landed' : ''}`} aria-hidden>

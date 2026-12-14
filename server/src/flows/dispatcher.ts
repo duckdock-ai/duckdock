@@ -5,16 +5,17 @@ import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
 import { priorityRank, projectProperties, taskProps } from '../fields/properties.js';
 import { stepRun } from './stepRegistry.js';
-import { ends, holds, waits, RESULT, type Ended, type StepResult } from '../shapes/stepResult.shared.js';
-import { chainEdges, membersOf, standardRoute, stepType, PASS, authorType, type Performer, type StepType } from './steps.js';
+import { ends, holds, waits, RESULT, type Ended, type Held, type StepResult } from '../shapes/stepResult.shared.js';
+import { chainEdges, delivers, withMembers, membersOf, readingRoute, standardRoute, stepType, PASS, authorType, type Performer, type StepType } from './steps.js';
 import { ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
-import { addEvent, runningTasks, endRunRow, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, newId, noLayout, noteReport, readyTasks, waitsFor, END, setTask, START, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { addEvent, addTaskSpent, runningTasks, endRunRow, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
-import { setTaskPulse } from '../agents/pulse.js';
-import type { Pulse } from '../agents/pulse.shared.js';
+import { openingLine, setTaskPulse } from '../agents/pulse.js';
+import { runSpend } from '../agents/runSpend.js';
 import { gate, joinOf, memberFailed, memberStopped, recordOf, JOINED, REWORK, type Joined, type MemberEnd } from './group.js';
 import { markStepStart, stageAll } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
@@ -23,12 +24,15 @@ import { announce, when } from '../platform/lifecycle.js';
 import { entryOf, lineFrom, moveBy, outcomeKind, stageAt, type Move } from './route.js';
 import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from '../platform/units.js';
 import { flowOf, memberEnds, runEnds, stepBegins, stepEnds, stepFailed, stepSpent } from './flow.js';
-import { Active, AgentRun, Part, Place, stopRun, track, untrack } from './agentRun.js';
-import { conclude, verdictOf } from './agentEnd.js';
+import { Active, AgentRun, Part, Place, stopRun, track, unread, untrack } from './agentRun.js';
+import { conclude, judged } from './agentEnd.js';
+import { stepSettled } from './evidence.js';
+import { gateSettings, projectGateOf } from '../projects/projectGate.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
-import { readsOnly } from './agentLimits.js';
+import { heldForAsks, readsOnly } from './agentLimits.js';
+import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
@@ -113,12 +117,28 @@ function routeOf(task: Task): Pipeline {
   }
   const agent = getAgent(task.agent_id) ?? listAgents()[0];
   if (!agent) throw new Error(m().noAgents);
-  const ids = ['$check', '$human', '$delivery'];
-  const stages = standardRoute([{ id: '$agent', name: agent.name, agent_id: agent.id, kind: authorType() }], () => present(ids.shift(), 'step id'), m().stepNames);
+  const delivery = pullsOfTask(task.id).some((pull) => pull.origin === 'taken') ? stepType(STEP.pull) : undefined;
+  const settings = gateSettings(projectGateOf(getProject(task.project_id)?.gate ?? ''));
+  const built = agentRoute(agent, { answers: !!task.called_by, delivery });
+  const stages = built.map((stage) => (byHuman(stepType(stage.kind)) && Object.keys(settings).length ? { ...stage, settings: { ...stage.settings, ...settings } } : stage));
   return { id: '', name: '', purpose: '', stages, edges: chainEdges(stages), max_loops: 0, created: 0, layout: noLayout(), published_id: null, inputs: null };
 }
 
-function routeIfAny(task: Task): Pipeline | undefined {
+export function agentRoute(agent: Pick<Agent, 'id' | 'name' | 'read_only'>, route: { answers?: boolean; delivery?: StepType | undefined } = {}): Stage[] {
+  const solo = [{ id: '$agent', name: agent.name, agent_id: agent.id, kind: authorType() }];
+  const reads = agent.read_only === 1;
+  const ids = reads ? ['$human'] : ['$check', '$human', '$delivery'];
+  const next = () => present(ids.shift(), 'step id');
+  if (reads && route.answers) return solo;
+  return reads ? readingRoute(solo, next, m().stepNames) : standardRoute(solo, next, m().stepNames, route.delivery);
+}
+
+export function skipsDelivery(task: Task): boolean {
+  if (!task.branch) return false;
+  try { return withMembers(routeOf(task).stages).some(delivers); } catch { return false; }
+}
+
+export function routeIfAny(task: Task): Pipeline | undefined {
   if (task.pipeline_id) return flowOf(task);
   return task.stage_id && (getAgent(task.agent_id) ?? listAgents()[0]) ? routeOf(task) : undefined;
 }
@@ -140,7 +160,7 @@ const blocked = (taskId: string, e: unknown, runId: string | null = null) => {
   addEvent(taskId, 'system', 'dock', text, { runId });
   noteReport(taskId, { held: { ts: Date.now(), text } });
   stepEnds(taskId, { status: 'failed', note: text });
-  setTask(taskId, { status: 'blocked', activity: '' });
+  moveTask(taskId, m().whyFailed, { status: 'blocked', activity: '' });
   announce('taskFailed', { taskId, reason: text });
 };
 
@@ -149,6 +169,8 @@ type Outcome = Ended;
 export function stepsAhead(task: Task, project: Project): Stage[] {
   const pipeline = routeIfAny(task);
   const ahead: Stage[] = [];
+  const current = pipeline && stageAt(pipeline, task.stage_id);
+  if (current && !byHuman(stepType(current.kind))) return ahead;
   let at = pipeline ? lineFrom(pipeline.edges, task.stage_id ?? START, PASS) : undefined;
   for (let hops = 0; pipeline && at && at !== END && hops < pipeline.stages.length; hops++) {
     const stage = stageAt(pipeline, at);
@@ -173,6 +195,7 @@ async function runDock(taskId: string, project: Project, pipeline: Pipeline, sta
     const timeoutMs = policyOf(stage).timeoutMs || CHECK_TIMEOUT_MS;
     if (step.inWorktree && !task.worktree) setTask(taskId, await workplace(project, task), false);
     const result = await tried(taskId, stage, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs }));
+    if (!stepType(stage.kind)?.readOnly) await stepSettled(taskId, project, task.title);
     const now = getTask(taskId);
     if (now?.status === 'running') settle(now, at, hasFailed(stage, result) ? goesOn(stage, result.note ?? '') ?? result : result);
   } catch (e) {
@@ -215,10 +238,12 @@ async function tried(taskId: string, stage: Stage, once: () => Promise<StepResul
 
 const say = (taskId: string, runId: string | null, text: string) => addEvent(taskId, 'system', 'dock', text, { runId });
 
-function hold(taskId: string, runId: string | null, text: string, question = false) {
+function hold(taskId: string, runId: string | null, held: Omit<Held, 'kind'>) {
+  const { text, question, asks = [], turns } = held;
   say(taskId, runId, text);
-  noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}) } });
-  setTask(taskId, { status: 'review', activity: '' });
+  noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(asks.length ? { asks } : {}), ...(turns ? { turns } : {}) } });
+  moveTask(taskId, question ? m().whyAsks : turns ? m().whyTurns : m().whyHeld, { status: 'review', activity: '' });
+  announce('waitsForPerson', { taskId });
 }
 
 function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
@@ -230,19 +255,20 @@ function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
   if (waitsForPerson) {
     say(task.id, runId, m().waitsForPerson(next.name));
     stepBegins(task, pipeline, next, '');
-    setTask(task.id, { ...moved, status: 'review', wake: answerBy(next) });
+    moveTask(task.id, m().whyAtPerson(next.name), { ...moved, status: 'review', wake: answerBy(next) });
+    announce('waitsForPerson', { taskId: task.id });
     return;
   }
   if (result.outcome === PASS) say(task.id, runId, m().stagePassed(stage.name, next.name));
   else if (kind?.rework) say(task.id, runId, m().sentBack(stage.name, next.name, loops, pipeline.max_loops));
   else if (!result.note) say(task.id, runId, m().stepOutcome(stage.name, result.outcome, next.name));
-  setTask(task.id, { ...moved, status: 'ready' });
+  moveTask(task.id, m().whyNextStep(next.name), { ...moved, status: 'ready' });
 }
 
 function settle(task: Task, at: Place, result: StepResult) {
   switch (result.kind) {
     case RESULT.waits: setTask(task.id, { status: 'ready', wake: result.until, activity: m().waitingUntil(at.stage.name, result.until) }); result.afterwards?.(); return;
-    case RESULT.holds: stepEnds(task.id, { status: 'held', note: result.text }); hold(task.id, at.runId, result.text, result.question); return;
+    case RESULT.holds: stepEnds(task.id, { status: 'held', note: result.text }); hold(task.id, at.runId, result); return;
     case RESULT.ends: settleEnded(task, at, result); return;
     default: { const never: never = result; return never; }
   }
@@ -254,8 +280,8 @@ function settleEnded(task: Task, at: Place, result: Ended) {
   noteReport(task.id, { held: null });
   if (result.note) say(task.id, runId, result.note);
   const move = moveBy(pipeline, stage, result.outcome, task.loops, (step) => skipped(step, project));
-  if (move.kind === 'done') { setTask(task.id, { status: 'done', activity: '', stage_id: null }); finish(task.id); return; }
-  if (move.kind === 'stuck') { hold(task.id, runId, STUCK[move.why](stage.name, result.outcome, pipeline.max_loops)); return; }
+  if (move.kind === 'done') { moveTask(task.id, m().whyRouteDone, { status: 'done', activity: '', stage_id: null }); finish(task.id); return; }
+  if (move.kind === 'stuck') { hold(task.id, runId, { text: STUCK[move.why](stage.name, result.outcome, pipeline.max_loops) }); return; }
   handOver(task, at, result, move.next);
 }
 const STUCK: Record<Extract<Move, { kind: 'stuck' }>['why'], (step: string, outcome: string, max: number) => string> = {
@@ -269,23 +295,37 @@ function finish(taskId: string) {
   announce('runOver', { taskId, how: 'done' });
 }
 
-export function accept(task: Task, values?: Record<string, unknown>) {
+function personStepOf(task: Task) {
   const project = getProject(task.project_id);
   const route = project && routeIfAny(task);
   const stage = route && stageAt(route, task.stage_id);
+  return project && route && stage && byHuman(stepType(stage.kind)) ? { project, pipeline: route, stage } : null;
+}
+function nothingToDeliver(task: Task): boolean {
+  const held = taskReport(task).held;
+  return !!held && !held.question && !task.branch && !task.worktree;
+}
+export const awaitsDecision = (task: Task): boolean => task.status === 'review' && (personStepOf(task) !== null || nothingToDeliver(task));
+
+export function accept(task: Task, values?: Record<string, unknown>) {
+  if (!awaitsDecision(task)) throw new Error(m().notAtPersonStep);
+  const at = personStepOf(task);
   const output = values ? { output: values } : {};
-  if (project && route && stage && byHuman(stepType(stage.kind))) settle(task, { project, pipeline: route, stage, runId: null }, ends(PASS, { ...output }));
+  if (at) settle(task, { ...at, runId: null }, ends(PASS, output));
   else { stepEnds(task.id, { status: 'done', outcome: PASS, ...output }); setTask(task.id, { status: 'done', activity: '' }); finish(task.id); }
   tick();
 }
 
-const tokensOf = (pulse: Pulse | null | undefined) => ({ tokens_in: pulse?.input ?? 0, tokens_out: pulse?.tokens ?? 0, cache_read: pulse?.cacheRead ?? 0, cache_write: pulse?.cacheWrite ?? 0 });
 
-export function decisionForm(task: Task): Record<string, unknown> | null {
+export function personStage(task: Task): Stage | null {
   const route = routeIfAny(task);
   const stage = route && stageAt(route, task.stage_id);
-  if (!stage || !byHuman(stepType(stage.kind))) return null;
-  return readJson(stage.settings?.form ?? '', z.record(z.string(), z.unknown()).nullable(), null);
+  return stage && byHuman(stepType(stage.kind)) ? stage : null;
+}
+
+export function decisionForm(task: Task): Record<string, unknown> | null {
+  const stage = personStage(task);
+  return stage ? readJson(stage.settings?.form ?? '', z.record(z.string(), z.unknown()).nullable(), null) : null;
 }
 
 async function runTask(task: Task, project: Project) {
@@ -302,7 +342,7 @@ async function runTask(task: Task, project: Project) {
   }
   if (byDock(type)) { await runDock(task.id, project, pipeline, stage, fresh); return; }
   stepBegins(task, pipeline, stage, task.pending_input.trim(), fresh);
-  if (byHuman(type)) { setTask(task.id, { status: 'review', activity: '', wake: answerBy(stage) }); tick(); return; }
+  if (byHuman(type)) { moveTask(task.id, m().whyAtPerson(stage.name), { status: 'review', activity: '', wake: answerBy(stage) }); tick(); return; }
   await runAgent(task, { project, pipeline, stage }, type);
 }
 
@@ -323,27 +363,29 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType, 
   const { timeoutMs } = policyOf(step.stage);
   const limit = timeoutMs ? setTimeout(() => { state.timedOut = true; state.abort.abort(); }, timeoutMs) : undefined;
   track(task.id, state);
-  const run: AgentRun = { task, at: { ...step, runId }, type, state, pulse: null, ...(part ? { part } : {}), ok: false, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: '', closeBridge: () => {}, calls: new Map(), called: 0 };
+  const run: AgentRun = { task, at: { ...step, runId }, type, state, pulse: null, spend: runSpend(''), ...(part ? { part } : {}), ok: false, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: '', closeBridge: () => {}, calls: new Map(), called: 0 };
   try {
     const started = await startAgent(run);
     for await (const ev of started.stream) handleAgentEvent(onAgentEvent, ev, { run, started });
     remember(run, started);
-    if (started.port) await collectScreenshots(task.id, run.worktree).catch(() => {});
+    if (started.port && !run.inPlace) await collectScreenshots(task.id, run.worktree).catch(() => {});
   } catch (e) {
     run.error = e instanceof Error ? e.message : String(e);
     if (e instanceof ConnectionLimited) run.limited = true;
-    if (e instanceof ConnectionRefused) run.refused = e.message;
+    if (e instanceof ConnectionRefused || e instanceof PlaceRefused) run.refused = e.message;
   } finally {
-    const { cache_read, cache_write, ...tokens } = tokensOf(run.pulse);
+    const spent = run.spend.total();
+    const opening = openingLine(step.stage.name, run.pulse);
+    if (opening) console.log(`duckdock run ${runId}: ${opening}`);
     if (!part) setTaskPulse(task.id, null);
     clearTimeout(limit);
     if (state.timedOut) { run.ok = false; run.error = m().stepTimedOut(step.stage.name, timeoutMs / MINUTE_MS); }
     run.closeBridge();
     untrack(task.id, state);
-    endRunRow(runId, state.detached ? 'stopped' : run.ok ? 'ok' : 'error', { ...tokens, cache_read, cache_write });
-    const now = getTask(task.id);
-    if (now) setTask(task.id, { tokens_in: now.tokens_in + tokens.tokens_in, tokens_out: now.tokens_out + tokens.tokens_out }, false);
-    stepSpent(task.id, tokens);
+    unread(task.id, state);
+    endRunRow(runId, state.detached ? 'stopped' : run.ok ? 'ok' : 'error', spent, run.spend.model());
+    addTaskSpent(task.id, spent);
+    stepSpent(task.id, spent);
   }
   announceRunOver(run);
   return run;
@@ -356,12 +398,19 @@ async function limitLifts(run: AgentRun): Promise<number | null> {
   return agent ? limitLiftsAt(agent) : null;
 }
 
+function workSettled(run: AgentRun): Promise<void> {
+  const { task, at, outcome } = run;
+  if (stepType(at.stage.kind)?.readOnly || readsOnly(run)) return Promise.resolve();
+  return stepSettled(task.id, at.project, outcome.result?.summary || task.title);
+}
+
 async function afterRun(run: AgentRun) {
   const { task, at, state } = run;
   const now = getTask(task.id);
   if (!now) return;
   if (state.detached) { stepEnds(task.id, { status: 'stopped' }); setTask(task.id, { activity: '' }, false); return; }
-  if (run.outOfTurns) { settle(now, at, holds(m().turnsUsedUp(at.stage.name, run.outOfTurns))); return; }
+  if (run.parked) { settle(now, at, holds(m().spendParked(at.stage.name, run.parked))); return; }
+  if (run.outOfTurns) { settle(now, at, { ...holds(m().turnsUsedUp(at.stage.name, run.outOfTurns)), turns: run.outOfTurns }); return; }
   if (!run.ok && run.refused) { settle(now, at, holds(run.refused)); return; }
   if (!run.ok) {
     const lifts = await limitLifts(run);
@@ -376,7 +425,8 @@ async function afterRun(run: AgentRun) {
     if (on && still?.status === 'running') settle(still, at, on); else blocked(task.id, run.error, state.runId);
     return;
   }
-  await conclude(now, run)
+  await workSettled(run)
+    .then(() => conclude(now, run))
     .then((result) => { if (result) settle(getTask(task.id) ?? now, at, result); })
     .catch((e) => blocked(task.id, e, state.runId));
 }
@@ -394,8 +444,10 @@ async function memberEnd(task: Task, at: Omit<Place, 'runId'>, part: Part): Prom
   if (run.state.detached) return memberStopped();
   if (run.outOfTurns) return holds(m().turnsUsedUp(stage.name, run.outOfTurns));
   if (!run.ok) return memberFailed(run.error);
+  const asked = heldForAsks(run.outcome);
+  if (asked) return asked;
   if (run.outcome.question) return holds(m().agentAsks(run.outcome.question), true);
-  return verdictOf(task, run);
+  return judged(task, run);
 }
 
 async function runGroup(task: Task, at: Place, fresh: boolean) {
@@ -434,7 +486,7 @@ function groupJoined(end: GroupEnd, joined: Joined) {
   switch (joined.kind) {
     case JOINED.stopped: stepEnds(end.now.id, { status: 'stopped' }); setTask(end.now.id, { activity: '' }, false); return;
     case JOINED.failed: blocked(end.now.id, joined.text); return;
-    case JOINED.held: if (running(end)) settle(end.now, end.at, holds(joined.text, joined.question)); return;
+    case JOINED.held: if (running(end)) settle(end.now, end.at, holds(joined.text, joined.question, joined.asks)); return;
     case JOINED.passed: settleAnswered(end, ends(PASS)); return;
     case JOINED.rework: settleAnswered(end, ends(REWORK, { input: `${m().groupRemarks(end.stage.name)}\n\n${joined.remarks}` })); return;
     default: { const never: never = joined; return never; }

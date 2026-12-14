@@ -1,4 +1,4 @@
-import { getMemory, getMemoryVersion, listMemory, matchMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal } from '../db.js';
+import { getMemory, getMemoryVersion, listMemory, matchMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal, type Source } from '../db.js';
 import { propose, seenPage } from './proposals.js';
 import { collectionTable, describeCollection, pagePropsSet } from './pageProperties.js';
 import { agentActor, run } from '../platform/command.js';
@@ -47,18 +47,31 @@ export function treeOrder(entries: MemoryEntry[]): (MemoryEntry & { depth: numbe
 }
 
 const ATTACHED_LIMIT = 24_000;
-export function attachedPages(ids: string[]): string {
-  const pages = ids.map((id) => getMemory(id)).filter((e): e is MemoryEntry => !!e && e.status === 'active');
-  if (!pages.length) return '';
+function pagesWithin(pages: MemoryEntry[], limit: number): { whole: string[]; left: MemoryEntry[] } {
   const whole: string[] = [];
   const left: MemoryEntry[] = [];
   let used = 0;
   for (const page of pages) {
-    if (used + page.body.length > ATTACHED_LIMIT) { left.push(page); continue; }
+    if (used + page.body.length > limit) { left.push(page); continue; }
     used += page.body.length;
     whole.push(`## ${page.title} [${page.id}]\n${page.body}`);
   }
+  return { whole, left };
+}
+export function attachedPages(ids: string[]): string {
+  const pages = ids.map((id) => getMemory(id)).filter((e): e is MemoryEntry => !!e && e.status === 'active');
+  if (!pages.length) return '';
+  const { whole, left } = pagesWithin(pages, ATTACHED_LIMIT);
   return [m().memoryAttached, ...whole, left.length ? m().memoryAttachedLeft(left.map(line).join('\n')) : ''].filter(Boolean).join('\n\n');
+}
+
+const STANDARDS_LIMIT = 12_000;
+const SERVED_KINDS: readonly string[] = ['standard', 'gotcha'];
+export function standardsBrief(projectId: string): { text: string; ids: string[] } {
+  const pages = listMemory(projectId).filter((e) => SERVED_KINDS.includes(e.kind) && e.confirmed === 1 && e.status === 'active');
+  if (!pages.length) return { text: '', ids: [] };
+  const { whole, left } = pagesWithin(pages, STANDARDS_LIMIT);
+  return { text: [m().standardsBrief, ...whole, left.length ? m().standardsLeft(left.map(line).join('\n')) : ''].filter(Boolean).join('\n\n'), ids: pages.map((page) => page.id) };
 }
 
 export function memoryBrief(projectId: string, about = '', attached: string[] = []): string {
@@ -178,7 +191,7 @@ function proposePage(ctx: Pick<ToolContext, 'projectId' | 'author'> & { taskId: 
   try { return proposed(propose({ projectId: ctx.projectId, taskId: ctx.taskId, author: ctx.author, ...page, ...(id ? { id } : {}), ...(parent ? { parent } : {}), ...(reason ? { reason } : {}) })); } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
 const proposed = (p: Proposal) => m().memoryProposed(p.memory_id ?? p.id, p.title);
-export function editSection(ctx: Pick<ToolContext, 'projectId' | 'taskId' | 'author'> & { origin?: MemoryOrigin }, id: string, sectionId: string | undefined, heading: string | undefined, text: { body: string; reason?: string }): string {
+export function editSection(ctx: Pick<ToolContext, 'projectId' | 'taskId' | 'author'> & { origin?: MemoryOrigin; from?: Source }, id: string, sectionId: string | undefined, heading: string | undefined, text: { body: string; reason?: string }): string {
   const { projectId, author } = ctx;
   const { body } = text;
   const e = seenPage(id, ctx.taskId);
@@ -190,7 +203,7 @@ export function editSection(ctx: Pick<ToolContext, 'projectId' | 'taskId' | 'aut
   else if (heading?.trim()) sections.push({ id: '', heading: heading.trim(), body: body.trim() });
   else return `no section "${sectionId ?? ''}"; pass heading to add a new section. Sections: ${sections.map((s) => s.id).join(', ') || 'none'}`;
   if (ctx.taskId) return proposed(propose({ projectId, taskId: ctx.taskId, author, id: e.id, kind: e.kind, title: e.title, body: joinSections(sections), ...(text.reason ? { reason: text.reason } : {}) }));
-  const saved = saveMemory({ id: e.id, project_id: projectId, kind: e.kind, title: e.title, body: joinSections(sections), author, origin: ctx.origin ?? 'agent' });
+  const saved = saveMemory({ id: e.id, project_id: projectId, kind: e.kind, title: e.title, body: joinSections(sections), author, origin: ctx.origin ?? 'agent', ...(ctx.from ? { from: ctx.from } : {}) });
   return `saved ${saved.id} version ${saved.version}`;
 }
 
@@ -217,6 +230,7 @@ export interface ToolContext {
   worktree?: string;
   contract?: StepContract;
   stepTools?: string[];
+  only?: string[];
 }
 export interface StepContract { doubt: boolean; marks: boolean }
 export interface DockTool {

@@ -26,18 +26,22 @@ duckdock run project.create clone=owner/name
 
 ## What comes with it
 
-A new project comes with the **Regular task** pipeline as its default, and with the agents it needs, a coder
-and a reviewer:
+DuckDock comes with three worker agents and no pipeline. **Coder** changes code in the task's own copy and can
+open the app in a browser; **Reviewer** checks a change against the project's rules (and `REVIEW.md`, when the
+repository has one) and changes no files; **Researcher** answers questions, writes what it found to project
+knowledge and changes no code. The lead agent gives each task to the one that fits and says why. A task for
+Coder walks this route:
 
-<Route label="The Regular task pipeline">
-  <Step by="agent" name="Build" kind="work" />
+<Route label="A task for Coder">
+  <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="agent" name="Code review" kind="review" />
   <Step by="you" name="Acceptance" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
-Change it, or draw pipelines of your own: see [Pipelines](../concepts/pipelines.md) and
+A task for Reviewer or Researcher is the agent and your acceptance: it works in the project folder read-only,
+with no branch, and there is nothing to merge. When you want more steps (a second agent's review, CI, a pull
+request), build a pipeline with the lead agent or draw one: see [Pipelines](../concepts/pipelines.md) and
 [The pipeline editor](../concepts/pipeline-editor.md).
 
 ## Set the check and prepare commands

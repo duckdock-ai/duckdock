@@ -1,4 +1,5 @@
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
+import { anySpent, newOf, splitOf, weightedOf, type Billed } from '../../../server/src/shapes/tokens.shared';
 import { useNow } from './clock';
 import { useT, type Dict } from './i18n';
 import { HOUR_MS, MINUTE_MS, SECOND_MS } from './units';
@@ -10,10 +11,21 @@ function span(t: Dict, ms: number): string {
   return ms < HOUR_MS ? t.time.minutesSeconds(minutes, seconds) : t.time.hoursMinutes(Math.floor(ms / HOUR_MS), minutes);
 }
 
+const TENTHS = 1;
+export function tookText(t: Dict, ms: number): string {
+  if (ms < SECOND_MS) return t.time.millis(ms);
+  return ms < MINUTE_MS ? t.time.secondsTenths((ms / SECOND_MS).toFixed(TENTHS)) : span(t, ms);
+}
+
 export const compact = (t: Dict, n: number) => new Intl.NumberFormat(t.time.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 export const tokensCount = (t: Dict, n: number) => t.pulse.total(compact(t, n));
-export const spentOf = (spent: { tokens_in: number; tokens_out: number }) => spent.tokens_in + spent.tokens_out;
-export const tokensText = (t: Dict, spent: { tokens_in: number; tokens_out: number }) => (spent.tokens_in || spent.tokens_out ? t.pulse.spent(compact(t, spent.tokens_in), compact(t, spent.tokens_out)) : '');
+export const spentOf = (spent: Billed) => weightedOf(spent);
+export const tokensText = (t: Dict, spent: Billed) => (anySpent(spent) ? t.pulse.spent(compact(t, newOf(spent)), compact(t, spent.cache_read ?? 0), compact(t, spent.tokens_out)) : '');
+export function tokensDetail(t: Dict, spent: Billed): string {
+  if (!anySpent(spent)) return '';
+  const split = splitOf(spent);
+  return t.pulse.split(compact(t, split.fresh), compact(t, split.write), compact(t, split.read), compact(t, split.out));
+}
 
 function pulseText(t: Dict, pulse: Pulse, now: number): string {
   const tokens = compact(t, pulse.tokens);

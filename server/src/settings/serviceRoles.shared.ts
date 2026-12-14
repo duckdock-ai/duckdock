@@ -1,0 +1,12 @@
+export const SERVICE_ROLES = {
+  writing: { main: 'lead', account: true, runtime: 'claude-code', does: 'the writing help that rewrites a fragment of a knowledge page or a text field on request' },
+  digest: { main: 'lead', account: true, runtime: 'claude-code', does: 'the opening paragraph of the daily digest' },
+  improvement: { main: 'lead', account: true, runtime: 'claude-code', does: 'the improvement review that reads how the work of a project went and proposes changes to the harness' },
+  memory: { main: 'terms', account: true, runtime: 'claude-code', does: 'the background review of a conversation with the lead agent that keeps the standing facts said in it' },
+  lessons: { main: 'run', account: false, runtime: 'claude-code', does: 'the lesson review that reads the conversation of a task agent and works what it taught into skills; it continues the agent\'s own session on its account, so only the model changes, and on another model the conversation is not read from the cache' },
+  compaction: { main: 'run', account: true, runtime: 'duckdock', does: 'the account of the earlier work that DuckDock\'s own runtime writes when a run nears the window of its model' },
+} as const;
+export type ServiceRole = keyof typeof SERVICE_ROLES;
+export type ServiceMain = (typeof SERVICE_ROLES)[ServiceRole]['main'];
+export const SERVICE_ROLE_IDS = Object.keys(SERVICE_ROLES).filter((role): role is ServiceRole => role in SERVICE_ROLES);
+export const serviceKeys = (role: ServiceRole): { model: string; connection: string } => ({ model: `service_${role}_model`, connection: `service_${role}_connection` });

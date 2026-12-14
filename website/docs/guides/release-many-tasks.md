@@ -15,8 +15,8 @@ DuckDock does not replace your CI/CD. The release pipeline starts what you alrea
 ## Set it up once
 
 1. **Statuses.** In the project settings, under *Task statuses*, have a status where finished work waits,
-   such as "On staging" (state *Operator review* or *Done*), and one for what went out, such as "Released"
-   (state *Done*).
+   such as "On staging" (meaning *Needs you* or *Done*), and one for what went out, such as "Released"
+   (meaning *Done*).
 2. **The pipeline of your tasks** ends at that waiting status. For example: build → check → accept → merge →
    deploy to staging → a person step with the status "On staging".
 3. **The release pipeline.** Build it like any other. A typical one:

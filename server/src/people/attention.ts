@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
-import { addNotice, closeNotices, closeSubject, deleteNoticesOf, getConversation, getNotice, getProject, getTask, listEvents, listNotices, listTasks, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
+import { addChat, addNotice, closeNotices, currentConversation, closeSubject, deleteNoticesOf, getConversation, getNotice, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
-import { HOUR_MS } from '../platform/units.js';
+import { midnight, weekAgo } from '../platform/days.js';
 import { wasOwn } from './ownAction.js';
 import { authorOnly, waitingOf } from './waiting.js';
 import { notifySettingsOf, recipientsOf } from './notifySettings.js';
@@ -23,8 +23,7 @@ export type Rules = Record<string, { lead: boolean }>;
 
 const LISTED = 100;
 const TEXT_LIMIT = 400;
-const WAKE_DELAY_MS = 15_000;
-const WAKES_PER_HOUR = 12;
+const WAITING_BATCH_MS = 15_000;
 const BUDGET_NEAR_SHARE = 0.8;
 const PERCENT = 100;
 
@@ -52,24 +51,53 @@ function reason(task: Task): string {
   return [said?.text ?? '', account].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, TEXT_LIMIT);
 }
 
-const wakes = new Map<string, { timer: NodeJS.Timeout | null; pending: Notice[]; times: number[] }>();
-let wake: (projectId: string, text: string) => void = () => {};
-export function onWake(fn: typeof wake) { wake = fn; }
+export interface WaitingTask { id: string; title: string; kind: string }
+const batches = new Map<string, { timer: NodeJS.Timeout | null; pending: Notice[] }>();
+let waitingShown: (projectId: string, tasks: WaitingTask[]) => void = () => {};
+export function onWaiting(fn: typeof waitingShown) { waitingShown = fn; }
 
-function queueWake(notice: Notice) {
-  const state = wakes.get(notice.project_id) ?? { timer: null, pending: [], times: [] };
-  wakes.set(notice.project_id, state);
-  state.pending.push(notice);
-  state.timer ??= setTimeout(() => {
-    state.timer = null;
-    const now = Date.now();
-    state.times = state.times.filter((t) => now - t < HOUR_MS);
-    const still = state.pending.filter((n) => !getNotice(n.id)?.closed);
-    state.pending = [];
-    if (!still.length || state.times.length >= WAKES_PER_HOUR) return;
-    state.times.push(now);
-    wake(notice.project_id, m().leadWake(still.map((n) => m().leadWakeLine(n.task_id ?? '', n.title, m().noticeKinds[n.kind] ?? n.kind, n.text)).join('\n')));
-  }, WAKE_DELAY_MS);
+let handed: (task: Task) => string = () => '';
+export function onHanded(fn: typeof handed) { handed = fn; }
+
+let nudge: (projectId: string, text: string) => void = () => {};
+export function onNudge(fn: typeof nudge) { nudge = fn; }
+
+const MAX_DECIDED = 20;
+const decided = new Map<string, string[]>();
+export function noteDecided(projectId: string, line: string) { decided.set(projectId, [...(decided.get(projectId) ?? []), line].slice(-MAX_DECIDED)); }
+export function takeDecided(projectId: string): string[] {
+  const lines = decided.get(projectId) ?? [];
+  decided.delete(projectId);
+  return lines;
+}
+
+export function echoDecision(task: Task, line: string, goesOn: boolean) {
+  noteDecided(task.project_id, line);
+  addChat(task.project_id, 'system', line, task.conversation_id ? { conversationId: task.conversation_id } : {});
+  const here = !!task.conversation_id && currentConversation(task.project_id).id === task.conversation_id;
+  if (!goesOn || !here || !task.follow_up) return;
+  setTask(task.id, { follow_up: '' }, false);
+  nudge(task.project_id, m().leadFollowUp(line, task.follow_up, handed(task)));
+}
+
+const waitingTask = (n: Notice): WaitingTask => ({ id: n.task_id ?? '', title: n.title, kind: m().noticeKinds[n.kind] ?? n.kind });
+function showWaiting(notice: Notice) {
+  const batch = batches.get(notice.project_id) ?? { timer: null, pending: [] };
+  batches.set(notice.project_id, batch);
+  batch.pending.push(notice);
+  batch.timer ??= setTimeout(() => {
+    batch.timer = null;
+    const still = batch.pending.filter((n) => !getNotice(n.id)?.closed);
+    batch.pending = [];
+    if (still.length) waitingShown(notice.project_id, still.map(waitingTask));
+  }, WAITING_BATCH_MS);
+}
+
+export function leadMailbox(projectId: string): Notice[] {
+  const project = getProject(projectId);
+  if (!project) return [];
+  const rules = rulesOf(project);
+  return openNoticesOf(projectId).filter((n) => rules[n.kind]?.lead === true);
 }
 
 function kindOf(task: Task): TaskKind | null {
@@ -90,7 +118,7 @@ function onTask(task: Task) {
   if (!kind || !project || before === undefined || wasOwn(task.id)) return;
   const notice = addNotice({ project_id: project.id, task_id: task.id, subject: '', kind, title: task.title, text: reason(task), people: toWhom(task) });
   noticed(notice);
-  if (rulesOf(project)[kind]?.lead) queueWake(notice);
+  if (rulesOf(project)[kind]?.lead) showWaiting(notice);
 }
 
 export interface Raised { project_id: string; subject: string; kind: Exclude<NotifyKind, TaskKind>; title: string; text: string; people: string[] }
@@ -101,18 +129,25 @@ export function raise(given: Raised): Notice {
 }
 export const settle = (subject: string) => { for (const closed of closeSubject(subject)) noticed(closed); };
 
-const midnight = () => new Date().setHours(0, 0, 0, 0);
-function watchBudget(projectId: string | undefined) {
-  const project = projectId ? getProject(projectId) : undefined;
-  if (!project || project.daily_budget_tokens <= 0) return;
-  const spent = projectSpentSince(project.id, midnight());
-  const share = spent / project.daily_budget_tokens;
+interface BudgetWindow { subject: string; since: () => number; limit: (p: Project) => number; title: (project: string, percent: number) => string; text: (spent: number, limit: number) => string }
+const BUDGET_WINDOWS: BudgetWindow[] = [
+  { subject: 'budget', since: midnight, limit: (p) => p.daily_budget_tokens, title: (project, percent) => m().budgetNoticeTitle(project, percent), text: (spent, limit) => m().budgetNoticeText(spent, limit) },
+  { subject: 'budget-week', since: weekAgo, limit: (p) => p.weekly_budget_tokens, title: (project, percent) => m().weekBudgetNoticeTitle(project, percent), text: (spent, limit) => m().weekBudgetNoticeText(spent, limit) },
+];
+function watchWindow(project: Project, window: BudgetWindow) {
+  const limit = window.limit(project);
+  if (limit <= 0) return;
+  const spent = projectSpentSince(project.id, window.since());
+  const share = spent / limit;
   const level = share >= 1 ? 'spent' : share >= BUDGET_NEAR_SHARE ? 'near' : null;
   if (!level) return;
-  const subject = `budget:${level}`;
-  if (raisedSince(project.id, 'budget', midnight()).some((n) => n.subject === subject)) return;
-  const percent = Math.round(share * PERCENT);
-  raise({ project_id: project.id, subject, kind: 'budget', title: m().budgetNoticeTitle(project.name, percent), text: m().budgetNoticeText(spent, project.daily_budget_tokens), people: [] });
+  const subject = `${window.subject}:${level}`;
+  if (raisedSince(project.id, 'budget', window.since()).some((n) => n.subject === subject)) return;
+  raise({ project_id: project.id, subject, kind: 'budget', title: window.title(project.name, Math.round(share * PERCENT)), text: window.text(spent, limit), people: [] });
+}
+function watchBudget(projectId: string | undefined) {
+  const project = projectId ? getProject(projectId) : undefined;
+  if (project) for (const window of BUDGET_WINDOWS) watchWindow(project, window);
 }
 
 export function watchAttention() {

@@ -2,7 +2,7 @@ import { app, shell } from 'electron';
 import { autoUpdater, type UpdateInfo } from 'electron-updater';
 import type { UpdatePreferences, UpdateState } from './bridge.js';
 import { updateFeed } from './config.js';
-import { UPDATE_CHECK_INTERVAL_MS, UPDATE_START_DELAY_MS, UpdatePreferencesShape, checkAllowed, downloadOf, nextUpdateState, passiveCheckWanted, type UpdateEvent } from './updatePlan.js';
+import { UPDATE_CHECK_INTERVAL_MS, UPDATE_START_DELAY_MS, UpdatePreferencesShape, checkAllowed, downloadOf, nextUpdateState, passiveCheckWanted, updaterChannelOf, type UpdateEvent } from './updatePlan.js';
 
 const installsItself = process.platform !== 'darwin';
 
@@ -64,13 +64,16 @@ export function configureUpdates(input: unknown) {
   const before = preferences;
   preferences = next;
   if (state.kind === 'unconfigured') return;
-  autoUpdater.allowPrerelease = next.prerelease;
+  const { allowPrerelease, channel } = updaterChannelOf(next);
+  autoUpdater.channel = channel;
+  autoUpdater.allowPrerelease = allowPrerelease;
+  autoUpdater.allowDowngrade = false;
   if (!before) { schedulePassiveChecks(); return; }
-  if (before.prerelease !== next.prerelease) void checkUpdates();
+  if (before.preview !== next.preview) void checkUpdates();
   else if (!before.automatic && next.automatic) checkWhenDue();
 }
 
-export async function applyUpdate(): Promise<void> {
+export async function applyUpdate(handOff: () => void): Promise<void> {
   if (state.kind === 'available') await shell.openExternal(state.download);
-  else if (state.kind === 'ready') autoUpdater.quitAndInstall();
+  else if (state.kind === 'ready') { handOff(); autoUpdater.quitAndInstall(); }
 }

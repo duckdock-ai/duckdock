@@ -1,8 +1,9 @@
 import type { Connection } from '../db.js';
 import type { ModelPort } from './adapters/duckdock/transcript.js';
+import type { Billed } from '../shapes/tokens.shared.js';
 
 export interface Asked { system: string; prompt: string; model?: string | undefined; connectionId?: string | null }
-export interface Answered { text: string; spent: { tokens_in: number; tokens_out: number } }
+export interface Answered { text: string; spent: Billed }
 export interface ListedModel { id: string; name: string }
 export type Reached = Pick<Connection, 'auth' | 'secret' | 'base_url'>;
 export interface DirectApi {

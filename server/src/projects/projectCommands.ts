@@ -1,7 +1,10 @@
+import { projectGateShape } from './projectGate.js';
+import { riskPathsShape } from './riskPaths.js';
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { parseRules } from '../people/attention.js';
-import { CommandError, define, mayManage, run, type Actor } from '../platform/command.js';
+import { CommandError, define, isPerson, mayManage, run, type Actor } from '../platform/command.js';
+import { cutRules } from '../agents/adapters/projectRules.js';
 import { deleteProject, getProject, listTasks, updateProject } from '../db.js';
 import { ISOLATION } from '../shapes/isolation.shared.js';
 import { branchesOf } from '../platform/git.js';
@@ -14,6 +17,9 @@ import { projectStatusesSet } from '../fields/statuses.js';
 import { repositoryFacts } from './repository.js';
 import { carriedPath, MAX_CARRIED } from './carried.js';
 import { namedCommands } from './namedCommands.js';
+import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
+import { allowedHosts } from './hosts.js';
+import type { DraftForm } from '../platform/draft.shared.js';
 
 const MAX_ARCHIVE_DAYS = 365;
 
@@ -64,11 +70,11 @@ const hostRule = z.string().trim().toLowerCase().max(MAX_HOST_CHARS).regex(/^(\*
 export const projectRepository = define({
   name: 'project.repository',
   effect: 'read',
-  description: 'What the repository of a project says about itself: the remote address and its host, the default branch (the remote HEAD, else the configured or usual name), how far the base branch is ahead of and behind the remote as of the last fetch, and the prepare and check commands its files suggest (lock file, package scripts, Cargo, Go, Python, Makefile). Nothing is fetched and nothing is changed; accept a suggestion with project.update.',
+  description: 'What the repository of a project says about itself: the remote address and its host, the default branch (the remote HEAD, else the configured or usual name), how far the base branch is ahead of and behind the remote as of the last fetch, the prepare and check commands its files suggest (lock file, package scripts, Cargo, Go, Python, Makefile), and rules_cut: the instruction files (AGENTS.md or .claude/AGENTS.md, CLAUDE.md) too large for agents to read whole, with their size and how much agents read, in KB. Nothing is fetched and nothing is changed; accept a suggestion with project.update.',
   input: z.object({ id: z.string() }),
   run: async ({ id }, actor) => {
     const project = managed(id, actor);
-    return { ...(await repositoryFacts(project.repo_path, project.base_branch)), workspace: workspaceKind(project.repo_path) };
+    return { ...(await repositoryFacts(project.repo_path, project.base_branch)), workspace: workspaceKind(project.repo_path), rules_cut: cutRules(project.repo_path) };
   },
 });
 
@@ -84,25 +90,49 @@ export const projectBranches = define({
 });
 
 const ICON_LENGTH = 8;
-const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens'] as const;
+const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths'] as const;
 const unique = (list: string[]) => JSON.stringify([...new Set(list)]);
-interface Extras { isolation?: string; agents_start?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number }
-function extrasOf({ isolation, agents_start, hosts, carried, task_budget_tokens, daily_budget_tokens }: Extras) {
+interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
+function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens, weekly_budget_tokens, gate, risk_paths }: Extras) {
   return {
+    ...(gate ? { gate: JSON.stringify(gate) } : {}),
+    ...(risk_paths ? { risk_paths: JSON.stringify(risk_paths) } : {}),
     ...(isolation ? { isolation } : {}),
     ...(agents_start ? { agents_start } : {}),
+    ...(repo_settings ? { repo_settings } : {}),
     ...(hosts ? { hosts: unique(hosts) } : {}),
     ...(carried ? { carried: unique(carried) } : {}),
     ...(task_budget_tokens !== undefined ? { task_budget_tokens } : {}),
     ...(daily_budget_tokens !== undefined ? { daily_budget_tokens } : {}),
+    ...(weekly_budget_tokens !== undefined ? { weekly_budget_tokens } : {}),
   };
 }
 
+interface HostsGiven { id: string; hosts?: string[] | undefined; remove_hosts?: string[] | undefined }
+function hostsAfter({ id, hosts, remove_hosts }: HostsGiven): string[] | undefined {
+  if (!hosts && !remove_hosts) return undefined;
+  const project = getProject(id);
+  const gone = new Set(remove_hosts ?? []);
+  return [...new Set([...(project ? allowedHosts(project) : []), ...(hosts ?? [])])].filter((host) => !gone.has(host));
+}
+function settingsForm(input: HostsGiven & Record<string, unknown>): DraftForm {
+  const form = projectSettingsForm(Object.entries(input).filter(([key, value]) => key !== 'id' && value !== undefined).map(([key]) => (key === 'remove_hosts' ? 'hosts' : key)));
+  const after = hostsAfter(input);
+  const project = getProject(input.id);
+  if (!after || !project) return form;
+  return { ...form, change: { field: 'hosts', before: allowedHosts(project).join('\n'), after: after.join('\n') } };
+}
+
+const personsOnly = (given: unknown, actor: Actor) => { if (given !== undefined && !isPerson(actor)) throw new CommandError('forbidden', m().riskPlacesPersonOnly); };
+const trustByPerson = (repoSettings: string | undefined, actor: Actor) => { if (repoSettings !== undefined && (actor.kind === 'lead' || actor.kind === 'agent')) throw new CommandError('forbidden', m().onlyPersonRepoSettings); };
+
 export const projectUpdate = define({
   name: 'project.update',
-  touches: (given) => PROJECT_FIELDS.filter((field) => given[field] !== undefined).map((field) => ({ kind: 'setting' as const, id: field, act: 'changes' as const })),
+  lead: 'draft',
+  form: settingsForm,
+  touches: (given) => PROJECT_FIELDS.filter((field) => given[field] !== undefined || (field === 'hosts' && given.remove_hosts !== undefined)).map((field) => ({ kind: 'setting' as const, id: field, act: 'changes' as const })),
   effect: 'write',
-  description: 'Change the settings of a project: name, icon (one emoji shown beside the name; empty for none), slots (agents at once), archive_days (how long finished tasks stay on the board, 0 for always), base_branch, pipeline_id (null for none), check_command, carried (paths inside the repository that git ignores, such as .env, copied into the fresh working copy of every task before the prepare command; a path git does not ignore is not copied), task_budget_tokens and daily_budget_tokens (limits in tokens the model reported for one task and for the project per day, 0 for none; a run does not start past a limit), prepare_command (run once in the fresh working copy of every task before its first agent, for example to install dependencies; empty for none), isolation (on: the shell of an agent may write only inside the working copy of its task and reach only the hosts listed; off: no such limit), agents_start (on: subtasks a task agent proposes start at once within slots and budgets), hosts (names the shell of an isolated agent may reach, such as registry.npmjs.org or *.github.com), notify (for each kind of task notice: decision, question, stopped, merged, whether it wakes the lead agent, as {"decision": {"lead": true}}; how each person is told is their own notification settings), properties (of its tasks), links (to other projects), statuses (board columns). Only what is given changes.',
+  description: 'Change the settings of a project: name, icon (one emoji shown beside the name; empty for none), slots (agents at once), archive_days (how long finished tasks stay on the board, 0 for always), base_branch, pipeline_id (null for none), check_command, carried (paths git ignores, such as .env, copied into the fresh working copy of every task before the prepare command), task_budget_tokens, daily_budget_tokens and weekly_budget_tokens (weighted token limits per task, per day and per seven days, 0 for none; see spend.project), prepare_command (run once in the fresh working copy of every task before its first agent, for example to install dependencies; empty for none), isolation (on: the shell of an agent may write only inside the working copy of its task and reach only the hosts listed; off: no such limit), agents_start (on: subtasks a task agent proposes start at once within slots and budgets), repo_settings (on: agents also load .claude/settings.json of the repository, hooks included; off by default; only a person changes it), hosts (names to add to the hosts the shell of an isolated agent may reach, such as registry.npmjs.org or *.github.com), remove_hosts (names to take off that list), notify (for each kind of task notice: decision, question, stopped, merged, whether it wakes the lead agent, as {"decision": {"lead": true}}; how each person is told is their own notification settings), properties (of its tasks), links (to other projects), statuses (board columns). Only what is given changes.',
   input: z.object({
     id: z.string(),
     name: z.string().optional(),
@@ -115,18 +145,25 @@ export const projectUpdate = define({
     icon: z.string().transform((icon) => icon.trim().slice(0, ICON_LENGTH)).optional(),
     isolation: z.enum(ISOLATION).optional(),
     agents_start: z.enum(ISOLATION).optional(),
+    repo_settings: z.enum(ISOLATION).optional(),
     hosts: z.array(hostRule).max(MAX_HOSTS).optional(),
+    remove_hosts: z.array(hostRule).max(MAX_HOSTS).optional(),
     carried: z.array(carriedPath).max(MAX_CARRIED).optional(),
     commands: namedCommands.optional().describe('Named commands of the project a person starts with one click, such as a dev server: each has a name and a shell line. The whole list is replaced.'),
     task_budget_tokens: z.number().int().min(0).optional(),
     daily_budget_tokens: z.number().int().min(0).optional(),
+    weekly_budget_tokens: z.number().int().min(0).optional(),
     notify: z.record(z.string(), z.unknown()).optional(),
     properties: z.array(z.unknown()).optional(),
     links: z.array(z.unknown()).optional(),
     statuses: z.unknown().optional(),
+    risk_paths: riskPathsShape.optional().describe('Sensitive places of the project that raise the risk of a task touching them: a path pattern (* within a folder, ** across folders, e.g. billing/** or .github/workflows/*), the level (medium or high) and why. The whole list is replaced; only a person changes it.'),
+    gate: projectGateShape.optional().describe('The decision criteria of tasks without a pipeline, checked when such a task waits for a person to accept it: criteria in the form of a condition step (left, operator, right; left is usually a value such as {{evidence.check.status}} or {{evidence.review.open}}), combine (all or any) and block (true: the task cannot be accepted while unmet, except with a reason).'),
   }),
   run: async (input, actor) => {
     manage(actor);
+    trustByPerson(input.repo_settings, actor);
+    personsOnly(input.risk_paths, actor);
     const { id } = input;
     const repo = getProject(id)?.repo_path;
     if (input.base_branch && repo && !(await branchesOf(repo)).includes(input.base_branch)) throw new CommandError('invalid', m().noSuchBranch(input.base_branch));
@@ -140,7 +177,7 @@ export const projectUpdate = define({
       ...(input.check_command !== undefined ? { check_command: input.check_command } : {}),
       ...(input.prepare_command !== undefined ? { prepare_command: input.prepare_command } : {}),
       ...(input.icon !== undefined ? { icon: input.icon } : {}),
-      ...extrasOf(input),
+      ...extrasOf({ ...input, hosts: hostsAfter(input) }),
       ...(input.commands ? { commands: JSON.stringify(input.commands) } : {}),
       ...(input.notify !== undefined ? { notify: JSON.stringify(parseRules(input.notify)) } : {}),
       ...(input.properties !== undefined ? { properties: JSON.stringify(parseProperties(input.properties)) } : {}),

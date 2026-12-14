@@ -4,7 +4,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DUCKDOCK_HOME } from './home.js';
 import { keepFolder } from './folderHistory.js';
-import { git, inTurn } from './gitRun.js';
+import { asDuckDock, git, gitWith, inTurn } from './gitRun.js';
 import { forgetStepStart } from './stepStart.js';
 import { m } from './i18n.js';
 import { DAY_MS, SECOND_MS } from './units.js';
@@ -29,7 +29,7 @@ export async function inspectRepo(path: string): Promise<string> {
   return (await git(path, 'rev-parse', '--abbrev-ref', 'HEAD')).trim();
 }
 
-const TASK_BRANCHES = 'duckdock/';
+export const TASK_BRANCHES = 'duckdock/';
 export async function branchesOf(repoPath: string): Promise<string[]> {
   const listed = await git(repoPath, 'for-each-ref', '--format=%(refname:short)', 'refs/heads');
   return listed.split('\n').map((name) => name.trim()).filter((name) => name && !name.startsWith(TASK_BRANCHES));
@@ -100,11 +100,21 @@ export async function stageAll(project: GitProject, worktree: string): Promise<s
 
 export class MergeConflict extends Error {}
 
+export const COMMIT_SUBJECT_CHARS = 72;
+const subjectOf = (text: string): string => (text.split('\n').find((line) => line.trim())?.trim() ?? '').slice(0, COMMIT_SUBJECT_CHARS);
+export async function commitWork(worktree: string, message: string): Promise<boolean> {
+  return inTurn(worktree, async () => {
+    await git(worktree, 'add', '-A');
+    const staged = await git(worktree, 'diff', '--cached', '--name-only');
+    if (!staged.trim()) return false;
+    await gitWith(worktree, asDuckDock, ['commit', '--quiet', '-m', subjectOf(message) || message]);
+    return true;
+  });
+}
+
 export async function commitPending(task: GitTask): Promise<string> {
   if (!task.worktree || !task.branch || !existsSync(task.worktree)) throw new Error(m().noWorktree);
-  await git(task.worktree, 'add', '-A');
-  const staged = await git(task.worktree, 'diff', '--cached', '--name-only');
-  if (staged.trim()) await git(task.worktree, 'commit', '-m', task.title);
+  await commitWork(task.worktree, task.title);
   return task.worktree;
 }
 
@@ -172,9 +182,19 @@ const SNAPSHOT_REFS = 'refs/duckdock/snapshots';
 export const SNAPSHOT_DAYS = 30;
 export interface Snapshot { id: string; title: string; taken: number }
 
+const workingTree = (worktree: string): Promise<string> => inTurn(worktree, async () => { await git(worktree, 'add', '-A'); return (await git(worktree, 'write-tree')).trim(); });
 async function looseCommit(worktree: string, message: string): Promise<string> {
-  const tree = await inTurn(worktree, async () => { await git(worktree, 'add', '-A'); return (await git(worktree, 'write-tree')).trim(); });
-  return (await git(worktree, 'commit-tree', tree, '-p', 'HEAD', '-m', message)).trim();
+  return (await git(worktree, 'commit-tree', await workingTree(worktree), '-p', 'HEAD', '-m', message)).trim();
+}
+
+export interface Revision { head: string; tree: string; base: string; uncommitted: boolean }
+export async function revisionOf(project: Pick<GitProject, 'base_branch'>, worktree: string | null): Promise<Revision | null> {
+  if (!worktree || !existsSync(worktree)) return null;
+  const tree = await workingTree(worktree);
+  const head = (await git(worktree, 'rev-parse', 'HEAD')).trim();
+  const committed = (await git(worktree, 'rev-parse', 'HEAD^{tree}')).trim();
+  const base = (await git(worktree, 'rev-parse', '--verify', '--quiet', project.base_branch).catch(() => '')).trim();
+  return { head, tree, base, uncommitted: tree !== committed };
 }
 export async function snapshotWorktree(project: GitProject, task: GitTask): Promise<boolean> {
   const { worktree } = task;
@@ -204,19 +224,26 @@ export async function removeWorktree(project: GitProject, task: GitTask): Promis
   await forgetStepStart(project.repo_path, task.id);
 }
 
+export async function dropTaskCopy(project: GitProject, task: GitTask): Promise<void> {
+  await removeWorktree(project, task);
+  if (task.branch?.startsWith(TASK_BRANCHES)) await git(project.repo_path, 'branch', '-D', task.branch);
+}
 
-export interface MergeOutlook { behind: number; ahead: number; files: number; conflicts: string[] }
+
+export interface MergeOutlook { behind: number; ahead: number; files: number; conflicts: string[]; uncommitted: boolean }
 export async function mergeState(project: GitProject, task: GitTask, target = project.base_branch): Promise<MergeOutlook> {
   const { worktree } = task;
-  if (!worktree || !existsSync(worktree)) return { behind: 0, ahead: 0, files: 0, conflicts: [] };
+  if (!worktree || !existsSync(worktree)) return { behind: 0, ahead: 0, files: 0, conflicts: [], uncommitted: false };
   const tip = await looseCommit(worktree, 'state');
   const counted = async (range: string) => Number((await git(worktree, 'rev-list', '--count', range)).trim());
   const behind = await counted(`${tip}..${target}`);
   const ahead = await counted(`${target}..HEAD`);
   const files = (await git(worktree, 'diff', '--name-only', `${target}...${tip}`)).split('\n').filter(Boolean).length;
-  if (!behind) return { behind, ahead, files, conflicts: [] };
+  const treeOf = async (commit: string) => (await git(worktree, 'rev-parse', `${commit}^{tree}`)).trim();
+  const uncommitted = (await treeOf(tip)) !== (await treeOf('HEAD'));
+  if (!behind) return { behind, ahead, files, conflicts: [], uncommitted };
   const out = await new Promise<{ ok: boolean; text: string }>((resolve) => {
     execFile('git', ['merge-tree', '--write-tree', '--name-only', '--no-messages', target, tip], { cwd: worktree, maxBuffer: MERGE_TREE_OUTPUT_BYTES }, (err, stdout) => resolve({ ok: !err, text: stdout }));
   });
-  return { behind, ahead, files, conflicts: out.ok ? [] : out.text.split('\n').slice(1).map((l) => l.trim()).filter(Boolean) };
+  return { behind, ahead, files, conflicts: out.ok ? [] : out.text.split('\n').slice(1).map((l) => l.trim()).filter(Boolean), uncommitted };
 }

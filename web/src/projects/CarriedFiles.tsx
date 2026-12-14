@@ -1,3 +1,4 @@
+import { SettingGroup } from '../platform/SettingRows';
 import { useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { TextArea } from '@astryxdesign/core/TextArea';
@@ -14,9 +15,11 @@ export function CarriedFiles({ project, notify }: { project: Project; notify: (m
   const [paths, setPaths] = useState(stored);
   const save = () => api(`/projects/${project.id}`, 'PATCH', { carried: lines(paths) }).then(() => notify(t.carried.saved)).catch((e: Error) => notify(e.message));
   return (
-    <div className="transfer">
-      <TextArea label={t.carried.title} description={t.carried.hint} isOptional rows={ROWS} value={paths} onChange={(v) => setPaths(v ?? '')} placeholder={'.env\nconfig/local.json'} />
-      <div className="row"><Button variant="secondary" size="sm" label={t.common.save} isDisabled={lines(paths).join('\n') === stored} onClick={() => { void save(); }} /></div>
-    </div>
+    <SettingGroup title={t.carried.title} hint={t.carried.hint}>
+      <div className="set-free set-stack">
+        <TextArea label={t.carried.title} isLabelHidden isOptional rows={ROWS} value={paths} onChange={(v) => setPaths(v ?? '')} placeholder={'.env\nconfig/local.json'} />
+        <div className="row"><Button variant="secondary" size="sm" label={t.common.save} isDisabled={lines(paths).join('\n') === stored} onClick={() => { void save(); }} /></div>
+      </div>
+    </SettingGroup>
   );
 }

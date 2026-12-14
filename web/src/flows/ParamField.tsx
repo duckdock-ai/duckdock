@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Text } from '@astryxdesign/core/Text';
-import { STEP_VALUE } from '../../../server/src/shapes/stepValues.shared';
+import { EVIDENCE_DATA, EVIDENCE_VALUE, STEP_VALUE } from '../../../server/src/shapes/stepValues.shared';
 import { api, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { ExpressionEditor, type KnownPlace } from './ExpressionEditor';
@@ -22,7 +22,10 @@ export const holdsPlaces = (value: string) => value.includes(OPEN);
 function knownOf(sections: ValueSection[]): KnownPlace {
   const places = new Set(sections.flatMap((section) => section.items.map((item) => item.place.replace(/\s+/g, ''))));
   const steps = sections.flatMap((section) => section.items.filter((item) => item.place.startsWith(`${OPEN}${STEP_VALUE}.`)).map((item) => item.place.slice(0, -CLOSE.length)));
-  return (place) => places.has(place) || steps.some((step) => place.startsWith(`${step}.`));
+  const evidenceOf = (place: string): string[] => (place.startsWith(OPEN) && place.endsWith(CLOSE) ? place.slice(OPEN.length, -CLOSE.length).split('.') : []);
+  const kinds = new Set([...places].map(evidenceOf).filter((parts) => parts[0] === EVIDENCE_VALUE).map((parts) => parts[1]));
+  const evidenceData = (place: string) => { const [root, kind, data, field, ...rest] = evidenceOf(place); return root === EVIDENCE_VALUE && !!kind && kinds.has(kind) && data === EVIDENCE_DATA && !!field && /^[a-z][a-z0-9_]*$/.test(field) && !rest.length; };
+  return (place) => places.has(place) || steps.some((step) => place.startsWith(`${step}.`)) || evidenceData(place);
 }
 
 function useResult(text: string, task: Task | undefined): { shown: string; busy: boolean } | null {

@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import './core.js';
 import { orm } from './connection.js';
+import type { Billed } from '../shapes/tokens.shared.js';
 import { flowRuns, flowSteps, flowVersions, pipelines, tasks, type FlowRun, type FlowStep, type FlowVersion, type NewFlowStep } from './schema/index.js';
 
 export { RUN_STATES, STEP_STATES, type FlowRun, type FlowStep, type FlowVersion, type NewFlowStep } from './schema/index.js';
@@ -20,7 +21,7 @@ export const flowStore = {
   endStep(id: string, f: Pick<FlowStep, 'status' | 'outcome' | 'output' | 'note' | 'ended'>) { orm.update(flowSteps).set(f).where(eq(flowSteps.id, id)).run(); },
   moveRun: (id: string, versionId: string) => { orm.update(flowRuns).set({ version_id: versionId }).where(and(eq(flowRuns.id, id), isNull(flowRuns.ended))).run(); },
   addTry: (id: string) => { orm.update(flowSteps).set({ tries: sql`${flowSteps.tries} + 1` }).where(eq(flowSteps.id, id)).run(); },
-  addTokens: (id: string, spent: { tokens_in: number; tokens_out: number }) => { orm.update(flowSteps).set({ tokens_in: sql`${flowSteps.tokens_in} + ${spent.tokens_in}`, tokens_out: sql`${flowSteps.tokens_out} + ${spent.tokens_out}` }).where(eq(flowSteps.id, id)).run(); },
+  addTokens: (id: string, spent: Billed) => { orm.update(flowSteps).set({ tokens_in: sql`${flowSteps.tokens_in} + ${spent.tokens_in}`, tokens_out: sql`${flowSteps.tokens_out} + ${spent.tokens_out}`, cache_read: sql`${flowSteps.cache_read} + ${spent.cache_read ?? 0}`, cache_write: sql`${flowSteps.cache_write} + ${spent.cache_write ?? 0}`, cache_write_hour: sql`${flowSteps.cache_write_hour} + ${spent.cache_write_hour ?? 0}`, weighted: sql`${flowSteps.weighted} + ${spent.weighted ?? 0}` }).where(eq(flowSteps.id, id)).run(); },
   version: (id: string): FlowVersion | undefined => orm.select().from(flowVersions).where(eq(flowVersions.id, id)).get(),
   versionsOf: (flowId: string): FlowVersion[] => orm.select().from(flowVersions).where(eq(flowVersions.flow_id, flowId)).orderBy(desc(flowVersions.n)).all(),
   addVersion(v: FlowVersion) { orm.insert(flowVersions).values(v).run(); },

@@ -1,6 +1,8 @@
 import { StatusLine, WorkingDucks } from './StatusLine';
 import '../tasks/Release';
 import '../flows/Triggers';
+import '../flows/DecisionGate';
+import '../flows/Rules';
 import { showTheme } from '../platform/theme';
 import { PluginPage } from '../plugins/PluginPage';
 import { PluginSlot } from '../platform/slots';
@@ -18,6 +20,7 @@ import { ThemeButton } from './ThemeButton';
 import { CHARTS_CHANGED } from '../review/charts';
 import { ReviewPage } from '../review/ReviewPage';
 import { WeekPage } from '../projects/WeekPage';
+import { PULLS_CHANGED, PullRequests } from '../projects/PullRequests';
 import { GettingStarted } from './GettingStarted';
 import { FirstRun } from './FirstRun';
 import { INTRO_AGAIN } from '../platform/SetupChecklist';
@@ -25,14 +28,17 @@ import type { Leave } from './FirstRunFinish';
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { AgentPointer, pointAt } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
+import { placeOf, type DraftShown } from '../../../server/src/platform/draft.shared';
+import { DraftCard, draftArrived } from '../platform/drafts';
 import { EnvironmentMarks } from '../projects/Environments';
 import { FlowList } from '../flows/FlowList';
 import { Agents } from '../agents/Agents';
 import { flowEdited } from '../flows/agentEdits';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
-import { api, emitChat, emitTaskEvent, setProducts, setServices, setStepTypes, type Notice, type Pipeline, type PluginShown, type Project, type State, type StreamedEntities, type Task, type TaskAction } from '../platform/api';
+import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, setStepTypes, type Notice, type Pipeline, type PluginShown, type Project, type State, type StreamedEntities, type Task, type TaskAction } from '../platform/api';
 import { Board } from '../tasks/Board';
 import { ChatColumn } from '../chat/ChatColumn';
+import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
 import { Mine, waitingOnMe } from './Mine';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
@@ -42,7 +48,8 @@ import { UpdateNotice } from './UpdateNotice';
 import { emitPeople, Entrance, MeContext, Presence, useOwnPresence, useOwnWhereabouts, useSession, useWaitingPeople, type Session } from '../settings/People.ee';
 import { INDEX_CHANGED } from '../knowledge/SearchIndex';
 import { MemoryPage } from '../knowledge/Memory';
-import { showTask, useRoute, type Modal, type Route, type Section, type View } from '../platform/route';
+import { showTask, useRoute, SETTINGS_HOME, type Modal, type Place, type Route, type View } from '../platform/route';
+import { settingPart } from '../settings/settingsPlaces';
 import { PANEL_VIEWS } from '../../../server/src/platform/screens.shared';
 import { PanelBar, ProjectSwitch, useFollow, useLayout, useTabs, type Layout } from './Shell';
 import { sectionView, type PanelView } from '../../../server/src/platform/screens.shared';
@@ -50,7 +57,6 @@ import { deliver, received, type Shown, type StreamHandlers } from '../../../ser
 import { screenHeld } from '../platform/unsaved';
 import { personBusy, personTouched } from '../platform/attention';
 import { dictionaries, I18nProvider, useT, type Dict, type Language } from '../platform/i18n';
-import { useNow } from '../platform/clock';
 import { ProjectDialog } from '../projects/Modals';
 import { hostsView } from '../settings/HostOffer';
 import { PipelineEditor } from '../flows/PipelineEditor';
@@ -60,9 +66,9 @@ import { TaskPanel } from '../tasks/TaskPanel';
 
 
 const TOAST_MS = 7000;
-const CLOCK_TICK_MS = 5000;
 const SHOW = 'duckdock-show';
 const POINTED = 'duckdock-pointed';
+const DRAFTED = 'duckdock-drafted';
 function pointAtFlow(flow: Pipeline) {
   const first = flow.stages[0];
   if (first) window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail: { project_id: '', person: null, kind: 'step', id: first.id, act: 'changes', item: flow.id } }));
@@ -84,15 +90,19 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     people: emitPeople,
     show: (detail) => window.dispatchEvent(new CustomEvent<Shown>(SHOW, { detail })),
     point: (detail) => window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail })),
+    draft: (detail) => window.dispatchEvent(new CustomEvent<DraftShown>(DRAFTED, { detail })),
     conversations: announces('duckdock-conversations'),
-    chat: emitChat, chat_update: emitChat, chat_busy: emitChat, chat_queue: emitChat, chat_aside: emitChat, chat_cleared: emitChat, chat_draft: emitChat, chat_question: emitChat,
+    chat: emitChat, chat_update: emitChat, chat_busy: emitChat, chat_queue: emitChat, chat_returned: emitChat, chat_aside: emitChat, chat_cleared: emitChat, chat_draft: emitChat, chat_question: emitChat, chat_step: () => {},
+    here_line: () => {}, here_step: () => {}, here_busy: () => {}, here_live: () => {}, here_ask: () => {}, here_queue: () => {}, here_returned: () => {}, here_session: () => {},
     flow_edit: (edit) => { flowEdited(edit); pointAtFlow(edit.pipeline); load(); },
+    pulls: announces(PULLS_CHANGED),
+    asks: announces(ASKS_CHANGED),
   };
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;
 type Notify = (text: string, act?: () => void) => void;
-const RAIL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'customize'] as const;
-const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, code: t.code.tab, customize: t.app.tabCustomize });
+const RAIL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'customize'] as const;
+const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, pulls: t.pulls.tab, code: t.code.tab, customize: t.app.tabCustomize });
 const LANGUAGE_KEY = 'duckdock-language';
 function rememberedLanguage(): Language {
   const kept = localStorage.getItem(LANGUAGE_KEY);
@@ -149,10 +159,12 @@ function usePanelLayout(openTask: string | null) {
   const withPanel = () => { if (layout === 'chat') setLayout('split'); };
   const onTaskOpened = useEffectEvent(withPanel);
   useEffect(() => { if (openTask) onTaskOpened(); }, [openTask]);
+  const withChat = useEffectEvent(() => { if (layout === 'panel') setLayout('split'); });
+  useEffect(() => onChatLine(() => withChat()), []);
   return { layout, setLayout, withPanel };
 }
 
-function useAgentShows(me: string | null, language: Language, open: (shown: Shown) => void, notify: Notify): [boolean, (on: boolean) => void] {
+function useAgentShows(me: string | null, language: Language, open: (shown: Shown) => void, notify: Notify, withPanel: () => void): [boolean, (on: boolean) => void] {
   const [follow, setFollow] = useFollow();
   const onShow = useEffectEvent((shown: Shown) => {
     if (shown.person && shown.person !== me) return;
@@ -163,14 +175,29 @@ function useAgentShows(me: string | null, language: Language, open: (shown: Show
   const onPoint = useEffectEvent((at: Pointed) => {
     if ((at.person && at.person !== me) || !follow || screenHeld() || personBusy(WORK_AREA)) return;
     const home = HOME[at.kind];
-    pointAt({ kind: at.kind, id: at.id, act: at.act, ...(home ? { go: () => open({ project_id: at.project_id, person: at.person, task: null, ...home, ...(at.item ? { item: at.item } : {}) }) } : {}) });
+    const item = at.kind === 'setting' ? settingPart(at.id) ?? null : at.item;
+    pointAt({ kind: at.kind, id: at.id, act: at.act, ...(home ? { go: () => open({ project_id: at.project_id, person: at.person, task: null, ...home, ...(item ? { item } : {}) }) } : {}) });
+  });
+  const onDraft = useEffectEvent((shown: DraftShown) => {
+    if (shown.person && shown.person !== me) return;
+    const free = follow && !screenHeld() && !personBusy(WORK_AREA);
+    draftArrived(shown, free);
+    const place = shown.draft ? placeOf(shown.draft) : null;
+    if (!shown.draft) return;
+    if (!place) { withPanel(); return; }
+    const words = dictionaries[language];
+    const go = () => open({ project_id: shown.project_id, person: shown.person, task: null, ...place });
+    if (free) pointAt({ kind: 'view', id: place.view, act: 'opens', shownFirst: true, go, text: words.pointer.opens(words.chat.agent, viewLabels(words)[place.view]) });
+    else notify(words.drafts.shows(words.chat.agent), go);
   });
   useEffect(() => {
     const shows = (e: Event) => onShow((e as CustomEvent<Shown>).detail);
     const points = (e: Event) => onPoint((e as CustomEvent<Pointed>).detail);
+    const drafts = (e: Event) => onDraft((e as CustomEvent<DraftShown>).detail);
     window.addEventListener(SHOW, shows);
     window.addEventListener(POINTED, points);
-    return () => { window.removeEventListener(SHOW, shows); window.removeEventListener(POINTED, points); };
+    window.addEventListener(DRAFTED, drafts);
+    return () => { window.removeEventListener(SHOW, shows); window.removeEventListener(POINTED, points); window.removeEventListener(DRAFTED, drafts); };
   }, []);
   return [follow, setFollow];
 }
@@ -219,7 +246,6 @@ export function App() {
   const [session, reloadSession] = useSession();
   const { me, signedIn, waitingPeople } = usePerson(session, whereOf(route));
   const { state, load, online } = useServerState(signedIn, notify, reloadSession);
-  const now = useNow(CLOCK_TICK_MS, signedIn);
   const language = languageOf(state);
   useServerTheme(state);
   const loaded = state !== null;
@@ -229,14 +255,14 @@ export function App() {
   const setModal = (next: Modal) => go({ modal: next });
   const { layout, setLayout, withPanel } = usePanelLayout(openTask);
   const setView = (next: View) => { withPanel(); go({ view: next, task: null }); };
-  const openSettings = (section: Section) => { withPanel(); go({ view: sectionView(section), section, task: null }); };
+  const openSettings = (section: Place) => { withPanel(); go({ view: section === SETTINGS_HOME ? 'settings' : sectionView(section), section, item: null, task: null }); };
   const [tabs, closeTab] = useTabs(project?.id, view);
   const openNotice = (notice: Notice) => (notice.task_id ? showTask(notice.project_id, notice.task_id) : go({ ...(notice.project_id ? { project: notice.project_id } : {}), view: notice.kind === 'budget' ? 'week' : 'mine', task: null }));
   const notices = useNotices(me, openNotice, (n) => `${t.notices.kinds[n.kind] ?? n.kind}: ${n.title}`);
   useTabSignal(unreadOf(notices).length);
   usePlugins(state?.plugins ?? NO_PLUGINS, notify);
   const intro = useIntro(state, project, go, setLayout);
-  const [follow, setFollow] = useAgentShows(me, language, (shown) => { withPanel(); go({ ...(shown.project_id ? { project: shown.project_id } : {}), view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) }); }, notify);
+  const [follow, setFollow] = useAgentShows(me, language, (shown) => { withPanel(); go({ ...(shown.project_id ? { project: shown.project_id } : {}), view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) }); }, notify, withPanel);
 
   if (session && !session.signed_in) return <Entrance session={session} onIn={() => { reloadSession(); void load(); }} />;
   if (!state || !session) return <I18nProvider language={language}><BootScreen /></I18nProvider>;
@@ -263,11 +289,11 @@ export function App() {
           onView={fromRail((id: View) => (id === 'customize' ? openSettings('services') : setView(id)))}
         />
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
-        {project && side && side !== 'panel' && <ChatColumn project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} now={now} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
+        {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (
-          <Panel state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} now={now} notify={notify}>
+          <Panel state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
-              <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} now={now} notify={notify} onSession={() => { reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
+              <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
             </ScreenGuard>
           </Panel>
         )}
@@ -290,9 +316,9 @@ export function App() {
 interface PanelProps {
   state: State; project: Project | undefined; layout: Layout | null; onLayout: (next: Layout) => void;
   tabs: View[]; view: View; onPick: (view: View) => void; onClose: (view: View) => void; follow: boolean; onFollow: (on: boolean) => void;
-  now: number; notify: Notify; children: ReactNode;
+  notify: Notify; children: ReactNode;
 }
-function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, follow, onFollow, now, notify, children }: PanelProps) {
+function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, follow, onFollow, notify, children }: PanelProps) {
   const t = useT();
   const labels = viewLabels(t);
   const label = (v: View) => (isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : labels[v]);
@@ -302,11 +328,11 @@ function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, 
       {project && layout && (
         <PanelBar follow={follow} onFollow={onFollow} layout={layout} onLayout={onLayout} tabs={tabs} view={view} label={label} iconOf={iconOf} onPick={onPick} onClose={onClose}>
           <PluginSlot name="header-right" />
-          {layout === 'panel' && <EnvironmentMarks state={state} project={project} now={now} notify={notify} />}
+          {layout === 'panel' && <EnvironmentMarks state={state} project={project} notify={notify} />}
           <Presence running={runningBy(state.tasks)} viewName={(v) => { const known = PANEL_VIEWS.find((one) => one === v); return known ? labels[known] : isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : v; }} />
         </PanelBar>
       )}
-      <div className="panel-body work-area" onPointerDownCapture={personTouched} onKeyDownCapture={personTouched} onWheelCapture={personTouched}><PluginSlot name={`${view}:top`} />{children}<PluginSlot name={`${view}:bottom`} /></div>
+      <div className="panel-body work-area" onPointerDownCapture={personTouched} onKeyDownCapture={personTouched} onWheelCapture={personTouched}><PluginSlot name={`${view}:top`} /><DraftCard notify={notify} />{children}<PluginSlot name={`${view}:bottom`} /></div>
     </div>
   );
 }
@@ -341,7 +367,7 @@ interface RailProps {
   state: State; project: Project | undefined; view: View; lit: View | null; counts: RailCounts;
    layout: Layout | null; onLayout: (next: Layout) => void;
   notices: Notice[]; waitingPeople: number;
-  onView: (view: View) => void; onSettings: (section: Section) => void; onNotice: (notice: Notice) => void; onProject: (id: string) => void; onAddProject: () => void;
+  onView: (view: View) => void; onSettings: (section: Place) => void; onNotice: (notice: Notice) => void; onProject: (id: string) => void; onAddProject: () => void;
 }
 function Rail({ state, project, view, lit, counts, layout, onLayout, notices, waitingPeople, onView, onSettings, onNotice, onProject, onAddProject }: RailProps) {
   const t = useT();
@@ -358,7 +384,7 @@ function Rail({ state, project, view, lit, counts, layout, onLayout, notices, wa
       )}
       <ThemeButton />
       <NoticeBell notices={notices} state={state} onOpen={onNotice} />
-      <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : 'project')}>
+      <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : SETTINGS_HOME)}>
         <NavIcon name="settings" />{brokenConnection && <span className="rail-flag"><StatusDot variant="error" label={t.connections.failed} /></span>}
         {!brokenConnection && waitingPeople > 0 && <span className="bell-count">{waitingPeople}</span>}
       </button>
@@ -366,16 +392,17 @@ function Rail({ state, project, view, lit, counts, layout, onLayout, notices, wa
   );
 }
 
-const OF_PROJECT: View[] = ['memory', 'review', 'week'];
+const OF_PROJECT: View[] = ['memory', 'review', 'week', 'pulls'];
 function ProjectScreen({ project, tasks, route, go, notify }: { project: Project; tasks: Task[]; route: Route; go: Go; notify: Notify }) {
   const { view } = route;
   if (view === 'week') return <WeekPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'memory') return <MemoryPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
+  if (view === 'pulls') return <PullRequests key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
   return <ReviewPage key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
 }
 
 interface ScreenProps {
-  state: State; project: Project | undefined; tasks: Task[]; route: Route; go: Go; session: Session; now: number; notify: Notify;
+  state: State; project: Project | undefined; tasks: Task[]; route: Route; go: Go; session: Session; notify: Notify;
    onSession: () => void; onView: (view: View) => void; onAsk: () => void; onAddProject: () => void; intro: ReactNode; onIntro: () => void;
 }
 function pluginScreen(plugins: PluginShown[], view: View, page: PageProps, gone: string): ReactNode {
@@ -385,7 +412,7 @@ function pluginScreen(plugins: PluginShown[], view: View, page: PageProps, gone:
   return part || isPluginView(view) ? <div className="plugin-page-note"><Text color="secondary">{gone}</Text></div> : null;
 }
 
-function Screen({ state, project, tasks, route, go, session, now, notify, onSession, onView, onAsk, onAddProject, intro, onIntro }: ScreenProps) {
+function Screen({ state, project, tasks, route, go, session, notify, onSession, onView, onAsk, onAddProject, intro, onIntro }: ScreenProps) {
   const { view } = route;
   const t = useT();
   const language = languageOf(state);
@@ -396,13 +423,13 @@ function Screen({ state, project, tasks, route, go, session, now, notify, onSess
   if (plugged) return plugged;
   const own = project && <ProjectScreen project={project} tasks={tasks} route={route} go={go} notify={notify} />;
   if (own && OF_PROJECT.includes(view)) return own;
-  if (view === 'customize') return <CustomizePage state={state} project={project} section={route.section} onSection={(section) => go({ section })} notify={notify} />;
+  if (view === 'customize') return <CustomizePage state={state} project={project} section={route.section} item={route.item} onItem={(item) => go({ item })} notify={notify} />;
   if (view === 'settings') {
     return (
       <SettingsPage
-        state={state} project={project} section={route.section} language={language}
+        state={state} project={project} section={route.section} item={route.item} language={language}
         session={session} onSession={onSession}
-        onSection={(section) => go({ section })} onProject={(id) => { localStorage.setItem('duckdock.project', id); go({ project: id, section: 'project', task: null }); }} onLanguage={selectLanguage} onClose={() => onView('mine')} notify={notify}
+        onOpen={(section, item) => go({ section, item })} onProject={(id) => { localStorage.setItem('duckdock.project', id); go({ project: id, section: 'project', task: null }); }} onLanguage={selectLanguage} onClose={() => onView('mine')} notify={notify}
       />
     );
   }
@@ -412,7 +439,7 @@ function Screen({ state, project, tasks, route, go, session, now, notify, onSess
   if (view === 'pipelines' && !route.item) return <FlowList onAsk={askLead} state={state} project={project} onOpen={(id) => go({ item: id })} />;
   if (view === 'pipelines') return <PipelineEditor key={route.item ?? ''} state={state} project={project} flow={route.item} run={route.run} onRun={(run) => go({ run })} back={route.back} onClose={() => (route.back ? window.history.back() : go({ item: null, run: null }))} notify={notify} />;
   const setup = <GettingStarted stamp={setupStamp(state)} onAddProject={onAddProject} onSettings={(section) => go({ view: sectionView(section), section })} onKnowledge={() => go({ view: 'memory' })} onIntro={onIntro} notify={notify} />;
-  if (project) return <Work before={setup} board={view === 'board'} project={project} tasks={tasks} state={state} now={now} openTask={route.task} me={session.person?.id ?? null} onOpen={(id) => go({ task: id })} notify={notify} />;
+  if (project) return <Work before={setup} board={view === 'board'} project={project} tasks={tasks} state={state} openTask={route.task} me={session.person?.id ?? null} onOpen={(id) => go({ task: id })} notify={notify} />;
   return (
     <div className="setup-page">{intro}</div>
   );
@@ -421,10 +448,10 @@ function Screen({ state, project, tasks, route, go, session, now, notify, onSess
 const setupStamp = (state: State) => `${state.projects.length}:${state.connections.map((c) => `${c.id}${c.ok}`).join()}`;
 
 interface WorkProps {
-   before: ReactNode; board: boolean; project: Project; tasks: Task[]; state: State; now: number; openTask: string | null; me: string | null;
+   before: ReactNode; board: boolean; project: Project; tasks: Task[]; state: State; openTask: string | null; me: string | null;
   onOpen: (id: string | null) => void; notify: Notify;
 }
-function Work({ before, board, project, tasks, state, now, openTask, me, onOpen, notify }: WorkProps) {
+function Work({ before, board, project, tasks, state, openTask, me, onOpen, notify }: WorkProps) {
   const task = state.tasks.find((t) => t.id === openTask);
   const [drawerCameWith, setDrawerCameWith] = useState<string | null>(null);
   if (!task && drawerCameWith !== null) setDrawerCameWith(null);
@@ -432,8 +459,8 @@ function Work({ before, board, project, tasks, state, now, openTask, me, onOpen,
   return (
     <div className="work">
       {board
-        ? <Board project={project} tasks={tasks} state={state} now={now} openTask={openTask} onOpen={onOpen} notify={notify} />
-        : <Mine before={before} projectId={project.id} tasks={tasks.filter((x) => !x.archived)} state={state} now={now} openTask={openTask} me={me} onOpen={onOpen} notify={notify} />}
+        ? <Board project={project} tasks={tasks} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />
+        : <Mine before={before} projectId={project.id} tasks={tasks.filter((x) => !x.archived)} state={state} openTask={openTask} me={me} onOpen={onOpen} notify={notify} />}
       {task && <TaskPanel key={task.id} task={task} project={project} state={state} arriving={drawerCameWith === task.id} onArrived={() => setDrawerCameWith(DRAWER_SHOWN)} onOpen={onOpen} onClose={() => onOpen(null)} notify={notify} />}
     </div>
   );

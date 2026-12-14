@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 
 export const DUCK_BODY = 'M60 104c-24 0-42-16-42-38 0-24 18-42 42-42 10 0 18 3 24 7l8 13c6 7 10 16 10 26 0 20-18 34-42 34Z';
 export const DUCK_BILL = 'M84 31l18-3c3 0 4 3 2 5L92 44Z';
@@ -25,7 +25,7 @@ export type DuckFace = 'side' | 'three' | 'front';
 export interface DuckPose { face: DuckFace; mirror: boolean; tilt: number; stretch: number; billTurn: number }
 const STANDING: DuckPose = { face: 'side', mirror: false, tilt: 0, stretch: 0, billTurn: 0 };
 
-interface Props { size: number; feet?: boolean; tuft?: string; eye?: ReactNode; extra?: ReactNode; pose?: DuckPose; className?: string; style?: CSSProperties; label?: string }
+interface Props { size: number; feet?: boolean; tuft?: string; eye?: ReactNode; extra?: ReactNode; pose?: DuckPose; className?: string; style?: CSSProperties; label?: string; ref?: Ref<SVGSVGElement> }
 
 function shapeOf(pose: DuckPose) {
   const front = pose.face === 'front';
@@ -44,11 +44,11 @@ function Eyes({ pose, eye }: { pose: DuckPose; eye: ReactNode }) {
   return <g className="duck-eyes">{one}{pose.face === 'three' && <circle className="duck-eye far" cx={FAR_EYE.x} cy={FAR_EYE.y} r={FAR_EYE.r} />}</g>;
 }
 
-export function Duck({ size, feet = true, tuft = DUCK_TUFT, eye, extra, pose = STANDING, className = '', style, label }: Props) {
+export function Duck({ size, feet = true, tuft = DUCK_TUFT, eye, extra, pose = STANDING, className = '', style, label, ref }: Props) {
   const view = feet ? 'withFeet' : 'withoutFeet';
   const shape = shapeOf(pose);
   return (
-    <svg className={`duck ${className}`} viewBox={VIEW[view]} width={size} height={Math.round(size * RATIO[view])} style={style} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    <svg ref={ref} className={`duck ${className}`} viewBox={VIEW[view]} width={size} height={Math.round(size * RATIO[view])} style={style} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       <g transform={pose.mirror ? MIRROR : undefined}>
         <g transform={shape.shape}>
           <g className="duck-halo">

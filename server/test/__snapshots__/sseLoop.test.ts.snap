@@ -1,0 +1,136 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`the loop over anthropic server-sent events runs parallel calls, continues a cut answer and keeps the prompt prefix byte-stable 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": [
+        {
+          "cache_control": {
+            "type": "ephemeral",
+          },
+          "text": "Read a.ts and b.ts.",
+          "type": "text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "model": "m",
+  "stream": true,
+  "system": [
+    {
+      "cache_control": {
+        "type": "ephemeral",
+      },
+      "text": "You are a coding agent.",
+      "type": "text",
+    },
+  ],
+  "tools": [
+    {
+      "cache_control": {
+        "type": "ephemeral",
+      },
+      "description": "Read a file.",
+      "input_schema": {
+        "properties": {
+          "path": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "path",
+        ],
+        "type": "object",
+      },
+      "name": "Read",
+    },
+  ],
+}
+`;
+
+exports[`the loop over responses server-sent events runs parallel calls, continues a cut answer and keeps the prompt prefix byte-stable 1`] = `
+{
+  "include": [
+    "reasoning.encrypted_content",
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "Read a.ts and b.ts.",
+          "type": "input_text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "instructions": "You are a coding agent.",
+  "max_output_tokens": 1000,
+  "model": "m",
+  "store": false,
+  "stream": true,
+  "tools": [
+    {
+      "description": "Read a file.",
+      "name": "Read",
+      "parameters": {
+        "properties": {
+          "path": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "path",
+        ],
+        "type": "object",
+      },
+      "strict": false,
+      "type": "function",
+    },
+  ],
+}
+`;
+
+exports[`the loop over chat server-sent events runs parallel calls, continues a cut answer and keeps the prompt prefix byte-stable 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "You are a coding agent.",
+      "role": "system",
+    },
+    {
+      "content": "Read a.ts and b.ts.",
+      "role": "user",
+    },
+  ],
+  "model": "m",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
+  "tools": [
+    {
+      "function": {
+        "description": "Read a file.",
+        "name": "Read",
+        "parameters": {
+          "properties": {
+            "path": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "path",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;

@@ -1,7 +1,7 @@
-import { taskReport, type Task, type TaskReport } from '../db.js';
+import { taskReport, waitingOn, type Task, type TaskReport } from '../db.js';
 import { members, mode } from './people.ee.js';
 
-export const WAIT_KINDS = ['stopped', 'question', 'held', 'accept'] as const;
+export const WAIT_KINDS = ['stopped', 'question', 'held', 'accept', 'start'] as const;
 export type WaitKind = (typeof WAIT_KINDS)[number];
 type Audience = 'author' | 'managers';
 interface WaitRule { kind: WaitKind; when: (task: Task, report: TaskReport) => boolean; to: Audience[] }
@@ -11,6 +11,7 @@ const WAITS: WaitRule[] = [
   { kind: 'question', when: (task, report) => task.status === 'review' && report.held?.question === true, to: ['author'] },
   { kind: 'held', when: (task, report) => task.status === 'review' && !!report.held, to: ['author', 'managers'] },
   { kind: 'accept', when: (task) => task.status === 'review', to: ['author'] },
+  { kind: 'start', when: (task) => task.status === 'backlog' && waitingOn(task.id).some((asker) => !!asker.stage_id && asker.status !== 'done'), to: ['author', 'managers'] },
 ];
 
 export interface Waiting {
@@ -30,7 +31,7 @@ export function addressees(task: Pick<Task, 'author'>, to: Audience[]): string[]
 }
 
 export function waitingOf(task: Task): Waiting | null {
-  if (task.status !== 'review' && task.status !== 'blocked') return null;
+  if (task.status !== 'review' && task.status !== 'blocked' && task.status !== 'backlog') return null;
   const report = taskReport(task);
   const rule = WAITS.find((w) => w.when(task, report));
   return rule ? { kind: rule.kind, people: addressees(task, rule.to) } : null;

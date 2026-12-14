@@ -4,7 +4,7 @@ import { announce } from '../platform/bus.js';
 import { CommandError, define, personOf, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { chatShape, digestShape, notifySettingsOf, personKey, quietShape } from '../people/notifySettings.js';
-import { NOTIFY_CHANNELS, NOTIFY_KINDS } from '../people/notify.shared.js';
+import { NOTIFY_CHANNELS, NOTIFY_KINDS, offers } from '../people/notify.shared.js';
 import { viewerFor, chatConnections, chatTo } from './chatDelivery.js';
 import { rescheduleDigests } from './digest.js';
 
@@ -21,7 +21,7 @@ const shown = (person: string) => {
 export const notifySettings = define({
   name: 'notify.settings',
   effect: 'read',
-  description: 'How the person DuckDock talks to is told about events: for each kind (decision: a task waits for them to accept or decide; question: an agent asks them; stopped: a task was returned or failed; merged: a task finished or was merged; budget: a project passed most or all of its daily token limit; improvement: an improvement of the harness was proposed; digest: the daily summary) the channels inbox (the bell in DuckDock), desktop (a system notification while DuckDock is open in a browser or the app) and chat (a message to a connected chat service). Also quiet hours (desktop and chat stay silent then), the chat target and the daily digest plan.',
+  description: 'How the person DuckDock talks to is told about events: for each kind (decision: a task waits for them to accept or decide; question: an agent asks them; stopped: a task was returned or failed; merged: a task finished or was merged; budget: a project passed most or all of its daily token limit; improvement: an improvement of the harness was proposed; digest: the daily summary; permission: an agent outside a task asks to be allowed something and nobody answered at once) the channels inbox (the bell in DuckDock), desktop (a system notification while DuckDock is open in a browser or the app) and chat (a message to a connected chat service). Also quiet hours (desktop and chat stay silent then), the chat target and the daily digest plan.',
   input: z.object({}),
   run: (_input, actor) => shown(ownerOf(actor)),
 });
@@ -39,7 +39,10 @@ export const notifySave = define({
     const now = notifySettingsOf(person);
     if (input.chat?.connection && !chatConnections(viewerFor(person)).some((c) => c.id === input.chat?.connection || c.name.toLowerCase() === input.chat?.connection.toLowerCase())) throw new CommandError('invalid', m().notifyChatMissing);
     const kinds = { ...now.kinds };
-    for (const kind of NOTIFY_KINDS) kinds[kind] = { ...kinds[kind], ...input.kinds?.[kind] };
+    for (const kind of NOTIFY_KINDS) {
+      const asked = { ...kinds[kind], ...input.kinds?.[kind] };
+      kinds[kind] = { inbox: asked.inbox && offers(kind, 'inbox'), desktop: asked.desktop && offers(kind, 'desktop'), chat: asked.chat && offers(kind, 'chat') };
+    }
     notifyStore.save(person, {
       kinds: JSON.stringify(kinds),
       ...(input.quiet ? { quiet: JSON.stringify(input.quiet) } : {}),

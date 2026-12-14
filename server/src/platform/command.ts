@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { announce } from './bus.js';
 import type { PointAct, PointKind, Pointed } from './pointer.shared.js';
+import type { DraftForm } from './draft.shared.js';
 
 export type Actor =
   | { kind: 'operator'; person?: PersonRef }
-  | { kind: 'lead'; projectId: string; behalf?: PersonRef; mode?: LeadMode; reviewing?: boolean; agreed?: (command: string) => boolean }
+  | { kind: 'lead'; projectId: string; conversationId?: string; behalf?: PersonRef; mode?: LeadMode; reviewing?: boolean; agreed?: (command: string) => boolean; confirmed?: () => boolean; message?: () => number | undefined }
   | { kind: 'agent'; name: string; projectId: string; taskId: string | null }
-  | { kind: 'external'; name: string; person?: PersonRef };
+  | { kind: 'external'; name: string; person?: PersonRef }
+  | { kind: 'rule'; name: string; ruleId: string; projectId: string; by: string; decides: boolean; event: Record<string, string | number> };
 
 export const LEAD_MODES = ['read', 'ask', 'auto'] as const;
 export type LeadMode = (typeof LEAD_MODES)[number];
@@ -37,11 +39,16 @@ export interface Command<I, O> {
   run: (input: I, actor: Actor) => O;
   touches?(input: I, output: O): Touch[];
   lead?: Exclude<LeadUse, 'free'>;
+  rules?: Exclude<RuleUse, 'never'>;
+  form?: (input: I) => DraftForm;
 }
 
-export const LEAD_USES = ['free', 'ask', 'never'] as const;
+export const RULE_USES = ['free', 'decides', 'never'] as const;
+export type RuleUse = (typeof RULE_USES)[number];
+
+export const LEAD_USES = ['free', 'ask', 'draft', 'never'] as const;
 export type LeadUse = (typeof LEAD_USES)[number];
-export interface Listed { name: string; effect: Effect; description: string; lead: LeadUse; shape: () => unknown; problem: (input: unknown) => string | null; run: (input: unknown, actor: Actor) => unknown }
+export interface Listed { name: string; effect: Effect; description: string; lead: LeadUse; rules: RuleUse; shape: () => unknown; problem: (input: unknown) => string | null; form: (input: unknown) => DraftForm | null; run: (input: unknown, actor: Actor) => unknown }
 const registry = new Map<string, Listed>();
 export const commands = () => [...registry.values()];
 export const commandNamed = (name: string) => registry.get(name);
@@ -55,18 +62,36 @@ export function touched(actor: Actor, touches: Touch[]) {
 
 let forbids = () => 'forbidden';
 let readOnly = (name: string) => `read only: ${name}`;
-export function onForbid(text: () => string, onlyReads: (name: string) => string) { forbids = text; readOnly = onlyReads; }
+let draftOnly = (name: string) => `draft first: ${name}`;
+let ruleRefused = (name: string, use: RuleUse) => `a rule may not run ${name} (${use})`;
+export function onForbid(text: () => string, onlyReads: (name: string) => string, onlyDrafted: (name: string) => string, notForRules: (name: string, use: RuleUse) => string) { forbids = text; readOnly = onlyReads; draftOnly = onlyDrafted; ruleRefused = notForRules; }
 export const forbiddenText = () => forbids();
 
 export function define<I, O>(c: Command<I, O>): Command<I, O> {
-  registry.set(c.name, { name: c.name, effect: c.effect, description: c.description, lead: c.lead ?? (c.effect === 'destructive' ? 'ask' : 'free'), shape: () => z.toJSONSchema(c.input, { io: 'input' }), problem: (input) => inputProblem(c, input), run: (input, actor) => run(c, input, actor) });
+  registry.set(c.name, { name: c.name, effect: c.effect, description: c.description, lead: c.lead ?? (c.effect === 'destructive' ? 'ask' : 'free'), rules: c.rules ?? 'never', shape: () => z.toJSONSchema(c.input, { io: 'input' }), problem: (input) => inputProblem(c, input), form: (input) => formOf(c, input), run: (input, actor) => run(c, input, actor) });
   return c;
 }
 
 function leadMay(actor: Actor, name: string, effect: Effect, input: unknown): void {
-  if (actor.kind !== 'lead' || effect === 'read' || !actor.mode || actor.mode === 'auto') return;
+  if (actor.kind !== 'lead' || effect === 'read' || !actor.mode || actor.mode === 'auto' || actor.confirmed?.()) return;
   if (actor.mode === 'read') throw new CommandError('forbidden', readOnly(name));
   if (!actor.agreed?.(name)) throw new ConsentNeeded(name, input);
+}
+
+function formOf<I, O>(command: Command<I, O>, input: unknown): DraftForm | null {
+  if (!command.form) return null;
+  const parsed = command.input.safeParse(input);
+  return parsed.success ? command.form(parsed.data) : null;
+}
+
+export function leadDrafted(actor: Actor, command: { name: string; lead?: LeadUse }): void {
+  if (actor.kind === 'lead' && command.lead === 'draft' && !actor.confirmed?.()) throw new CommandError('forbidden', draftOnly(command.name));
+}
+
+function ruleMay(actor: Actor, command: { name: string; rules?: RuleUse }): void {
+  if (actor.kind !== 'rule') return;
+  const use = command.rules ?? 'never';
+  if (use === 'never' || (use === 'decides' && !actor.decides)) throw new CommandError('forbidden', ruleRefused(command.name, use));
 }
 
 function inputProblem<I, O>(command: Command<I, O>, input: unknown): string | null {
@@ -78,6 +103,8 @@ export function run<I, O>(command: Command<I, O>, input: unknown, actor: Actor):
   const parsed = command.input.safeParse(input);
   if (!parsed.success) throw new CommandError('invalid', inputProblem(command, input) ?? command.name);
   if (!allows(actor, command.effect)) throw new CommandError('forbidden', forbids());
+  leadDrafted(actor, command);
+  ruleMay(actor, command);
   leadMay(actor, command.name, command.effect, parsed.data);
   const output = command.run(parsed.data, actor);
   if (command.touches) touched(actor, command.touches(parsed.data, output));

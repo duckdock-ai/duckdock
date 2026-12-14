@@ -4,18 +4,25 @@ on:
   pull_request:
     paths: [install.sh, cli/**, package.json, bun.lock, .github/workflows/install.yml]
   push:
-    branches: [main]
+    branches: [main, 'release/**']
     paths: [install.sh, cli/**, package.json, bun.lock, .github/workflows/install.yml]
+  workflow_call:
+    inputs:
+      commit:
+        description: The commit to install; the release workflow passes its claimed commit.
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: install-${{ github.ref }}
-  cancel-in-progress: true
+  group: install-${{ github.event_name }}-${{ github.ref }}${{ inputs.commit && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   install:
+    name: Fresh install (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -23,12 +30,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+          no-cache: ${{ inputs.commit && 'true' || 'false' }}
       - name: Install from this commit into an empty folder
         env:
           DUCKDOCK_REPO: ${{ github.workspace }}
@@ -39,4 +50,60 @@ jobs:
       - name: The installed command answers
         run: |
           "$RUNNER_TEMP/bin/duckdock" --version
+          "$RUNNER_TEMP/bin/duckdock" --help
+
+  update:
+    name: Newest stable updated to this commit (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out the commit with every tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+          no-cache: ${{ inputs.commit && 'true' || 'false' }}
+      - name: Find the newest stable version
+        id: stable
+        run: |
+          newest="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+          echo "tag=$newest" >> "$GITHUB_OUTPUT"
+          echo "newest stable version: ${newest:-none}"
+      - name: Install the newest stable version with the install script it shipped
+        if: steps.stable.outputs.tag != ''
+        env:
+          STABLE: ${{ steps.stable.outputs.tag }}
+          DUCKDOCK_REPO: ${{ github.workspace }}
+          DUCKDOCK_DIR: ${{ runner.temp }}/duckdock
+        run: |
+          git show "$STABLE:install.sh" > "$RUNNER_TEMP/install-stable.sh"
+          sh "$RUNNER_TEMP/install-stable.sh" --version "$STABLE" --bin-dir "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/duckdock" --version
+      - name: Update that install to this commit with this install script
+        if: steps.stable.outputs.tag != ''
+        env:
+          DUCKDOCK_REPO: ${{ github.workspace }}
+          DUCKDOCK_DIR: ${{ runner.temp }}/duckdock
+        run: |
+          git branch -f installed HEAD
+          sh install.sh --version installed --bin-dir "$RUNNER_TEMP/bin"
+      - name: The updated command answers as this commit
+        if: steps.stable.outputs.tag != ''
+        run: |
+          expected="$(git rev-parse --short=7 HEAD)"
+          answer="$("$RUNNER_TEMP/bin/duckdock" --version)"
+          echo "$answer"
+          case "$answer" in
+            *"$expected"*) ;;
+            *) echo "::error title=Update did not land::the updated install answers $answer, not the commit $expected"; exit 1 ;;
+          esac
           "$RUNNER_TEMP/bin/duckdock" --help

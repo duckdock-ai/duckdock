@@ -29,7 +29,9 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { FormSetting } from './StartFormEditor';
+import { formSummary, StartFormEditor } from './StartFormEditor';
+import { SettingGroup, SettingLink, SettingRow } from '../platform/SettingRows';
+import { Switch } from '@astryxdesign/core/Switch';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -44,7 +46,8 @@ import { stageIn } from './flowGraph';
 import { FlowVersions } from './FlowVersions';
 import { useT } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
-import { useAgentEdits } from './agentEdits';
+import { useAgentEdits, useFlowDraft } from './agentEdits';
+import { DraftNote, draftAt, saveDraft, saveMark, useDraft, type Owned } from '../platform/drafts';
 import { StepAnswersProvider } from './StepValues';
 import { StepPanel } from './StepPanel';
 import { LinePanel } from './LinePanel';
@@ -282,7 +285,7 @@ function PurposeField({ id, kept, fail }: { id: string; kept: string; fail: (e: 
   const t = useT();
   const [purpose, setPurpose] = useState(kept);
   const keep = () => { if (purpose.trim() !== kept) api(`/pipelines/${id}`, 'PATCH', { purpose: purpose.trim() }).catch(fail); };
-  return <TextArea label={t.pipelines.purpose} description={t.pipelines.purposeHint} rows={PURPOSE_ROWS} maxLength={PURPOSE_CHARS} value={purpose} onChange={setPurpose} onBlur={keep} />;
+  return <TextArea label={t.pipelines.purpose} isLabelHidden rows={PURPOSE_ROWS} maxLength={PURPOSE_CHARS} value={purpose} onChange={setPurpose} onBlur={keep} />;
 }
 
 function FlowLacks({ lacks }: { lacks?: string[] | undefined }) {
@@ -293,29 +296,47 @@ function FlowLacks({ lacks }: { lacks?: string[] | undefined }) {
 
 function StartFormRow({ editor, projectId }: { editor: FlowEditor; projectId: string }) {
   const t = useT();
-  return <FormSetting label={t.form.startForm} form={editor.saved?.inputs ?? null} projectId={projectId} notify={(message) => editor.fail(new Error(message))} onSave={(next) => { api(`/pipelines/${editor.id}`, 'PATCH', { inputs: next }).catch(editor.fail); }} />;
+  const [open, setOpen] = useState(false);
+  const form = editor.saved?.inputs ?? null;
+  return (
+    <>
+      <SettingLink label={t.form.startForm} hint={t.form.startFormHint} value={formSummary(form ? JSON.stringify(form) : '', t.startForm.summary, t.lang)} onOpen={() => setOpen(true)} />
+      {open && <StartFormEditor form={form} projectId={projectId} title={t.form.startForm} notify={(message) => editor.fail(new Error(message))} onClose={() => setOpen(false)} onSave={(next) => { api(`/pipelines/${editor.id}`, 'PATCH', { inputs: next }).catch(editor.fail); }} />}
+    </>
+  );
 }
 
 function FlowSettings({ editor, project, flows, onClose }: { editor: FlowEditor; project?: Project; flows: Pipeline[]; onClose: () => void }) {
   const t = useT();
   const isDefault = !!project && !!editor.id && project.pipeline_id === editor.id;
+  const chart = () => { if (project) api<{ id: string }>(`/pipelines/${editor.id}/chart`, 'POST', { project_id: project.id }).then((page) => { location.assign(pageLink(project.id, page.id)); }).catch(editor.fail); };
   return (
-    <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={520} padding={4}>
-      <DialogHeader title={t.pipelines.tabSettings} onOpenChange={onClose} />
-      <div className="form-body">
-        <TextInput label={t.common.name} value={editor.name} onChange={editor.setName} />
-        {editor.id && <PurposeField key={editor.id} id={editor.id} kept={editor.saved?.purpose ?? ''} fail={editor.fail} />}
-        <NumberInput label={t.pipelines.maxLoops} description={t.pipelines.maxLoopsDescription} value={editor.maxLoops} onChange={editor.setMaxLoops} min={0} max={10} isIntegerOnly hasNumberSteppers width={220} />
-        {editor.id && (
-          <Selector
-            label={t.pipelines.failureFlow} description={t.pipelines.failureFlowHint} value={editor.saved?.failure_flow_id ?? ''}
-            options={[{ value: '', label: t.pipelines.failureFlowNone }, ...flows.filter((p) => p.id !== editor.id).map((p) => ({ value: p.id, label: p.name }))]}
-            onChange={(v) => { api(`/pipelines/${editor.id}`, 'PATCH', { failure_flow: v || null }).catch(editor.fail); }}
-          />
+    <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={640} maxHeight="90dvh" padding={4}>
+      <DialogHeader title={t.pipelines.tabSettings} subtitle={editor.name} onOpenChange={onClose} />
+      <div className="flow-settings">
+        <SettingGroup title={t.pipelines.aboutGroup}>
+          <SettingRow label={t.common.name}><TextInput label={t.common.name} isLabelHidden value={editor.name} onChange={editor.setName} /></SettingRow>
+          {editor.id && <SettingRow wide label={t.pipelines.purpose} hint={t.pipelines.purposeHint}><PurposeField key={editor.id} id={editor.id} kept={editor.saved?.purpose ?? ''} fail={editor.fail} /></SettingRow>}
+        </SettingGroup>
+        <SettingGroup title={t.pipelines.runsGroup}>
+          <SettingRow label={t.pipelines.maxLoops} hint={t.pipelines.maxLoopsDescription}><NumberInput label={t.pipelines.maxLoops} isLabelHidden value={editor.maxLoops} onChange={editor.setMaxLoops} min={0} max={10} isIntegerOnly hasNumberSteppers /></SettingRow>
+          {editor.id && (
+            <SettingRow label={t.pipelines.failureFlow} hint={t.pipelines.failureFlowHint}>
+              <Selector
+                label={t.pipelines.failureFlow} isLabelHidden value={editor.saved?.failure_flow_id ?? ''}
+                options={[{ value: '', label: t.pipelines.failureFlowNone }, ...flows.filter((p) => p.id !== editor.id).map((p) => ({ value: p.id, label: p.name }))]}
+                onChange={(v) => { api(`/pipelines/${editor.id}`, 'PATCH', { failure_flow: v || null }).catch(editor.fail); }}
+              />
+            </SettingRow>
+          )}
+          {editor.id && <StartFormRow editor={editor} projectId={project?.id ?? ''} />}
+        </SettingGroup>
+        {editor.id && project && (
+          <SettingGroup title={t.pipelines.projectGroup(project.name)}>
+            <SettingRow label={t.pipelines.defaultRow} hint={t.pipelines.defaultRowHint}><Switch label={t.pipelines.defaultRow} isLabelHidden value={isDefault} onChange={(on) => { api(`/projects/${project.id}`, 'PATCH', { pipeline_id: on ? editor.id : null }).catch(editor.fail); }} /></SettingRow>
+            <SettingLink label={t.pipelines.drawChart} hint={t.pipelines.drawChartHint} onOpen={chart} />
+          </SettingGroup>
         )}
-        {editor.id && <StartFormRow editor={editor} projectId={project?.id ?? ''} />}
-        {editor.id && project && <div className="row"><Button label={isDefault ? t.pipelines.unsetDefault(project.name) : t.pipelines.useAsDefault(project.name)} onClick={() => { api(`/projects/${project.id}`, 'PATCH', { pipeline_id: isDefault ? null : editor.id }).catch(editor.fail); }} /></div>}
-        {editor.id && project && <div className="row"><Button label={t.pipelines.drawChart} onClick={() => { api<{ id: string }>(`/pipelines/${editor.id}/chart`, 'POST', { project_id: project.id }).then((page) => { location.assign(pageLink(project.id, page.id)); }).catch(editor.fail); }} /><Text type="supporting" color="secondary">{t.pipelines.drawChartHint}</Text></div>}
       </div>
     </Dialog>
   );
@@ -340,7 +361,7 @@ function FlowCode({ editor, notify, onClose }: { editor: FlowEditor; notify: (m:
 }
 
 type Window = 'settings' | 'code' | 'walk';
-interface HeaderProps extends Props { editor: FlowEditor; onWindow: (w: Window) => void; agent: ReturnType<typeof useAgentEdits>; runsOpen: boolean; onRuns: () => void; shownRun: RunShown | null; trying: boolean; onTrying: () => void }
+interface HeaderProps extends Props { draft: Owned | null; editor: FlowEditor; onWindow: (w: Window) => void; agent: ReturnType<typeof useAgentEdits>; runsOpen: boolean; onRuns: () => void; shownRun: RunShown | null; trying: boolean; onTrying: () => void }
 
 function HeaderLine({ editor, agent, route }: { editor: FlowEditor; agent: ReturnType<typeof useAgentEdits>; route: string[] }) {
   const t = useT();
@@ -357,7 +378,23 @@ function HeaderLine({ editor, agent, route }: { editor: FlowEditor; agent: Retur
   return <Text type="supporting" color="secondary" maxLines={2}>{route.length ? t.pipelines.words(route.join(' → '), editor.maxLoops) : t.pipelines.wordsEmpty}</Text>;
 }
 
-function FlowHeader({ editor, state, project, back, onClose, notify, onWindow, agent, runsOpen, onRuns, shownRun, onRun, trying, onTrying }: HeaderProps) {
+function FlowSave({ draft, editor }: { draft: Owned | null; editor: FlowEditor }) {
+  const t = useT();
+  return draft ? null : <Button variant="primary" size="sm" label={t.common.save} isDisabled={!editor.dirty || !!editor.issue} onClick={editor.save} />;
+}
+
+function FlowDraftNote({ draft: owned, notify }: { draft: Owned | null; notify: (m: string) => void }) {
+  const t = useT();
+  if (!owned) return null;
+  const { draft } = owned;
+  return (
+    <DraftNote draft={draft} notify={notify}>
+      <span {...saveMark()}><Button variant="primary" size="sm" label={t.drafts.save} onClick={() => { saveDraft(draft).catch((e: Error) => notify(e.message)); }} /></span>
+    </DraftNote>
+  );
+}
+
+function FlowHeader({ draft, editor, state, project, back, onClose, notify, onWindow, agent, runsOpen, onRuns, shownRun, onRun, trying, onTrying }: HeaderProps) {
   const t = useT();
   const backLabel = back ? t.pipelines.backTo(back) : t.pipelines.backToBoard;
   const current = editor.saved;
@@ -404,8 +441,9 @@ function FlowHeader({ editor, state, project, back, onClose, notify, onWindow, a
         />
         {current && <IconButton variant={runsOpen ? 'secondary' : 'ghost'} size="sm" label={t.canvas.runs} tooltip={t.canvas.runsHint} icon={<NavIcon name="history" />} onClick={onRuns} />}
         {current && <Button variant={trying ? 'primary' : 'secondary'} size="sm" label={t.trial.open} tooltip={t.trial.openHint} icon={<NavIcon name="play" />} onClick={onTrying} />}
-        <Button variant="primary" size="sm" label={t.common.save} isDisabled={!editor.dirty || !!editor.issue} onClick={editor.save} />
+        <FlowSave draft={draft} editor={editor} />
       </div>
+      <FlowDraftNote draft={draft} notify={notify} />
       {shownRun ? <RunBanner run={shownRun} state={state} onClose={() => onRun?.(null)} /> : <HeaderLine editor={editor} agent={agent} route={route} />}
       <FlowLacks lacks={editor.saved?.lacks} />
     </header>
@@ -442,6 +480,8 @@ function Editor(props: Props) {
   const { state, project, notify } = props;
   const editor = useFlowEditor(state, project, notify, props.flow);
   const agent = useAgentEdits(editor, notify);
+  const draft = draftAt(useDraft(), 'pipelines', props.flow ?? null);
+  useFlowDraft(editor, draft);
   const [panel, setPanel] = useState(true);
   const [renaming, setRenaming] = useState<string | null>(null);
   const run = props.run ?? null;
@@ -460,7 +500,7 @@ function Editor(props: Props) {
   const shownRun = useRun(run, state, notify);
   return (
     <div className="editor">
-      <FlowHeader {...props} editor={editor} onWindow={setShown} agent={agent} runsOpen={runsOpen} onRuns={() => setRunsOpen(!runsOpen)} shownRun={run ? shownRun : null} trying={trying.on} onTrying={trying.toggle} />
+      <FlowHeader {...props} draft={draft} editor={editor} onWindow={setShown} agent={agent} runsOpen={runsOpen} onRuns={() => setRunsOpen(!runsOpen)} shownRun={run ? shownRun : null} trying={trying.on} onTrying={trying.toggle} />
       <div className={`editor-body${step || shownTrial ? ' with-step' : ''}${runs ? ' with-runs' : ''}`}>
         {run ? <RunCanvas run={shownRun} draft={draftOf(state, shownRun)} agents={state.agents} beside={!!runs} /> : <FlowCanvas editor={editor} state={state} project={project} picker={picker} stickies={stickies} groups={groups} trial={shownTrial} renaming={renaming} onRename={setRenaming} onOpenStep={() => setPanel(true)} />}
         {runs && <RunsPanel pipelineId={runs} state={state} picked={run} notify={notify} onPick={(id) => props.onRun?.(id)} onClose={() => setRunsOpen(false)} />}
@@ -470,7 +510,7 @@ function Editor(props: Props) {
       {agentWindow && (
         <AgentDialog
           agent={agentWindow === 'new' ? null : state.agents.find((a) => a.id === agentWindow) ?? null}
-          runtimes={state.runtimes} connections={state.connections} notify={notify}
+          state={state} notify={notify}
           onClose={() => setAgentWindow(null)}
           onSaved={(a) => { if (agentWindow === 'new' && step) editor.patch(step.id, { agent_id: a.id }); }}
         />

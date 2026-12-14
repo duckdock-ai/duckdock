@@ -1,10 +1,12 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import type { ContentBlock, ContentBlockParam, Message as SdkMessage, MessageCreateParamsNonStreaming, MessageParam, MessageStreamEvent, Tool, Usage as SdkUsage } from '@anthropic-ai/sdk/resources/messages';
-import type { Answer, Message, ModelLimits, Part, Stop, ToolDecl, TurnEvent, TurnRequest, Usage } from './adapters/duckdock/transcript.js';
+import type { Answer, CacheTtl, Message, Part, Stop, ToolDecl, TurnEvent, TurnRequest, Usage } from './adapters/duckdock/transcript.js';
+import { unguarded, type Quiet } from './modelRetry.js';
+import { anthropicThinking, UNKNOWN_SHAPE, type ModelShape } from './modelEffort.js';
 
-export const DEFAULT_OUTPUT_TOKENS = 16_000;
-export const OUTPUT_TOKENS_CAP = 32_000;
-const CACHE = { type: 'ephemeral' } as const;
+const SHORT_CACHE = { type: 'ephemeral' } as const;
+const LONG_TTL_PROVIDERS = new Set(['anthropic']);
+type CacheMark = { type: 'ephemeral'; ttl?: CacheTtl };
+export const cacheMark = (ttl: CacheTtl | undefined, shape: ModelShape): CacheMark => (ttl === '1h' && shape.provider && LONG_TTL_PROVIDERS.has(shape.provider) ? { type: 'ephemeral', ttl } : SHORT_CACHE);
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
 type ImageType = (typeof IMAGE_TYPES)[number];
 const imageType = (type: string): ImageType | undefined => IMAGE_TYPES.find((t) => t === type);
@@ -30,24 +32,26 @@ function partParams(part: Part): ContentBlockParam[] {
   }
 }
 
-function cached(block: ContentBlockParam): ContentBlockParam {
-  if (block.type === 'text' || block.type === 'image' || block.type === 'tool_use' || block.type === 'tool_result') return { ...block, cache_control: CACHE };
+function cached(block: ContentBlockParam, mark: CacheMark): ContentBlockParam {
+  if (block.type === 'text' || block.type === 'image' || block.type === 'tool_use' || block.type === 'tool_result') return { ...block, cache_control: mark };
   return block;
 }
 
-export function anthropicMessages(messages: Message[]): MessageParam[] {
+function markLast(content: ContentBlockParam[] | undefined, mark: CacheMark) {
+  const at = content?.findLastIndex((b) => b.type !== 'thinking') ?? -1;
+  const block = content?.[at];
+  if (content && block) content[at] = cached(block, mark);
+}
+
+export function anthropicMessages(messages: Message[], mark: CacheMark = SHORT_CACHE): MessageParam[] {
   const shaped = messages.map((m) => ({ role: m.role, content: m.parts.flatMap(partParams) })).filter((m) => m.content.length > 0);
-  const last = shaped.at(-1);
-  if (last) {
-    const at = last.content.findLastIndex((b) => b.type !== 'thinking');
-    const block = last.content[at];
-    if (block) last.content[at] = cached(block);
-  }
+  markLast(shaped.at(-1)?.content, mark);
+  markLast(shaped.slice(0, -1).findLast((m) => m.role === 'user')?.content, mark);
   return shaped;
 }
 
-function anthropicTools(tools: ToolDecl[]): Tool[] {
-  return tools.map((t, i) => ({ name: t.name, description: t.description, input_schema: { ...t.inputSchema }, ...(i === tools.length - 1 ? { cache_control: CACHE } : {}) }));
+function anthropicTools(tools: ToolDecl[], mark: CacheMark): Tool[] {
+  return tools.map((t, i) => ({ name: t.name, description: t.description, input_schema: { ...t.inputSchema }, ...(i === tools.length - 1 ? { cache_control: mark } : {}) }));
 }
 
 function partOf(block: ContentBlock): Part[] {
@@ -60,7 +64,8 @@ function partOf(block: ContentBlock): Part[] {
 export const anthropicUsage = (usage: SdkUsage): Usage => {
   const cacheRead = usage.cache_read_input_tokens ?? 0;
   const cacheWrite = usage.cache_creation_input_tokens ?? 0;
-  return { input: usage.input_tokens + cacheRead + cacheWrite, output: usage.output_tokens, cacheRead, cacheWrite };
+  const cacheWriteHour = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
+  return { input: usage.input_tokens + cacheRead + cacheWrite, output: usage.output_tokens, cacheRead, cacheWrite, ...(cacheWriteHour ? { cacheWriteHour } : {}) };
 };
 
 const LENGTH_STOPS = new Set(['max_tokens', 'model_context_window_exceeded']);
@@ -70,14 +75,15 @@ function stopOf(reason: string | null, parts: Part[]): Stop {
   return LENGTH_STOPS.has(reason ?? '') ? 'length' : 'done';
 }
 
-export function anthropicRequest(request: TurnRequest, output: number): MessageCreateParamsNonStreaming {
+export function anthropicRequest(request: TurnRequest, output: number, shape: ModelShape = UNKNOWN_SHAPE): MessageCreateParamsNonStreaming {
+  const mark = cacheMark(request.cacheTtl, shape);
   return {
     model: request.model,
     max_tokens: output,
-    system: [{ type: 'text', text: request.system, cache_control: CACHE }],
-    messages: anthropicMessages(request.messages),
-    ...(request.tools.length ? { tools: anthropicTools(request.tools) } : {}),
-    ...(request.effort ? { thinking: { type: 'adaptive' }, output_config: { effort: request.effort } } : {}),
+    system: [{ type: 'text', text: request.system, cache_control: mark }],
+    messages: anthropicMessages(request.messages, mark),
+    ...(request.tools.length ? { tools: anthropicTools(request.tools, mark) } : {}),
+    ...anthropicThinking(request.model, request.effort, output, shape),
   };
 }
 
@@ -85,9 +91,9 @@ export interface AnthropicStreams {
   messages: { stream(body: MessageCreateParamsNonStreaming, options: { signal: AbortSignal }): AsyncIterable<MessageStreamEvent> & { finalMessage(): Promise<SdkMessage> } };
 }
 
-export async function* anthropicTurn(client: AnthropicStreams, request: TurnRequest, output: number): AsyncGenerator<TurnEvent> {
-  const stream = client.messages.stream(anthropicRequest(request, output), { signal: request.signal });
-  for await (const ev of stream) {
+export async function* anthropicTurn(client: AnthropicStreams, request: TurnRequest, output: number, quiet: Quiet = unguarded, shape: ModelShape = UNKNOWN_SHAPE): AsyncGenerator<TurnEvent> {
+  const stream = client.messages.stream(anthropicRequest(request, output, shape), { signal: request.signal });
+  for await (const ev of quiet(stream)) {
     if (ev.type === 'message_delta') yield { kind: 'output', tokens: ev.usage.output_tokens };
     else if (ev.type === 'content_block_start' && ev.content_block.type === 'thinking') yield { kind: 'thinking', on: true };
     else if (ev.type === 'content_block_stop') yield { kind: 'thinking', on: false };
@@ -96,9 +102,4 @@ export async function* anthropicTurn(client: AnthropicStreams, request: TurnRequ
   const parts = final.content.flatMap(partOf);
   const answer: Answer = { message: { role: 'assistant', parts }, stop: stopOf(final.stop_reason, parts), refusal: final.stop_details?.explanation ?? '', usage: anthropicUsage(final.usage) };
   yield { kind: 'answer', answer };
-}
-
-export async function anthropicLimits(client: Anthropic, model: string): Promise<ModelLimits> {
-  const info = await client.models.retrieve(model).catch(() => null);
-  return { window: info?.max_input_tokens ?? null, output: Math.min(info?.max_tokens ?? DEFAULT_OUTPUT_TOKENS, OUTPUT_TOKENS_CAP) };
 }

@@ -33,7 +33,7 @@ A conversation with the lead agent has a mode, and only a person changes it:
 | Mode | What a command that changes data does |
 |---|---|
 | Look only | It is rejected. |
-| Ask me | It waits for your answer: once, until the conversation ends, or do not allow. |
+| Ask me | It waits for your answer: once, for this conversation, for the project, always for you, or do not allow. |
 | Auto | It follows the rules above. This is the default. |
 
 ## Task agents
@@ -45,12 +45,22 @@ performs it.
 |---|---|
 | `about` | One or two sentences on what work to give it. The lead agent chooses a worker by this, not by name. |
 | `read_only` | Forbids the agent to change project files on any step. The run gets the same limits as a review step. |
+| `subagents` | How many sub-agents one run may start, 0 to 6. Off (0) by default: every sub-agent reads the context again and multiplies the cost. When allowed, the agent is told to start them only when the task or the project's rules ask for it. |
 | `role` | A free caption for lists. It changes nothing. |
 | `max_turns` | The turn limit of the agent. |
 
-A new project comes with two agents for its default pipeline: a coder (80 turns) and a reviewer (40 turns,
-read only). Create more under *Agents*, or ask the lead agent. Each agent also has its model, its effort, its
+DuckDock comes with three agents: Coder (80 turns, browser on), Reviewer (40 turns, read only) and Researcher
+(40 turns, read only, writes only to project knowledge). The lead agent gives each task to one of them by its
+*about* line. A read-only agent given a task alone works in the project folder without a branch. Create more under *Agents*, or ask the lead agent. Each agent also has its model, its effort, its
 skills, whether it may use a browser, and optionally a connection of its own.
+
+An agent's page groups all of this into rows: **Who it is** (name and look, when to call, working rules),
+**How it works** (model, effort, runtime, how many at once, spend), **What it can do** (may change files,
+internet, browser, skills, connected services, MCP servers) and **Where it works** (its running tasks and the
+pipeline steps that name it). Each row shows its current value, and a row with an arrow opens its own page.
+**Give a task** starts a task that this agent performs alone. When the lead agent proposes an agent, its pointer
+opens each row it fills in, types the values on that row's page and comes back, and nothing is saved until you
+press **Create agent** or **Save**.
 
 ### The turn limit is a budget
 

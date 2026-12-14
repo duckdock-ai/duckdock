@@ -3,12 +3,13 @@ import { type StepType } from './steps.js';
 import { type RunOutcome } from './runtools.js';
 import { type ToolContext } from '../knowledge/memory.js';
 import { type AgentEvent, type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
-import { type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { getTask, setTask, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import type { Pulse } from '../agents/pulse.shared.js';
+import type { RunSpend } from '../agents/runSpend.js';
 
 export const agentSessions = z.record(z.string(), z.object({ id: z.string() }));
 type AgentSession = z.infer<typeof agentSessions>[string];
-export interface Active { abort: AbortController; runId: string; detached: boolean; timedOut: boolean }
+export interface Active { abort: AbortController; runId: string; detached: boolean; timedOut: boolean; inbox?: string[] }
 const active = new Map<string, Set<Active>>();
 export function track(taskId: string, state: Active) { active.set(taskId, (active.get(taskId) ?? new Set()).add(state)); }
 export function untrack(taskId: string, state: Active) {
@@ -24,6 +25,18 @@ export function stopRun(taskId: string) {
   }
   return all.length > 0;
 }
+const listening = (taskId: string) => [...(active.get(taskId) ?? [])].filter((a) => !a.detached && a.inbox);
+export const steerable = (taskId: string): boolean => listening(taskId).length > 0;
+export function steer(taskId: string, text: string): boolean {
+  const open = listening(taskId);
+  for (const a of open) a.inbox?.push(text);
+  return open.length > 0;
+}
+export function unread(taskId: string, state: Active) {
+  const left = state.inbox?.splice(0) ?? [];
+  const task = getTask(taskId);
+  if (left.length && task) setTask(taskId, { pending_input: [task.pending_input, ...left].filter(Boolean).join('\n\n') }, false);
+}
 export interface Place { project: Project; pipeline: Pipeline; stage: Stage; runId: string | null }
 interface ToolCall { id: number; detail: object }
 export interface AgentRun {
@@ -32,6 +45,8 @@ export interface AgentRun {
   type: StepType;
   state: Active;
   pulse: Pulse | null;
+  spend: RunSpend;
+  parked?: string;
   part?: Part;
   ok: boolean;
   error: string;
@@ -39,6 +54,7 @@ export interface AgentRun {
   outOfTurns?: number;
   outcome: RunOutcome;
   worktree: string;
+  inPlace?: boolean;
   closeBridge: () => void;
   calls: Map<string, ToolCall>;
   called: number;

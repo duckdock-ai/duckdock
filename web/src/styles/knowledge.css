@@ -231,3 +231,7 @@
 @media (prefers-reduced-motion: reduce) { .tex-field { animation: none; } .tex-view { transition: none; } }
 .unconfirmed { display: inline-flex; align-items: center; gap: var(--spacing-2); flex-wrap: wrap; }
 .tree-unconfirmed { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--color-text-warning); }
+.page-source { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--spacing-1); }
+.page-source .link { padding: 0; border: 0; background: none; font: inherit; color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-emphasized); text-underline-offset: 3px; cursor: pointer; }
+.page-source .link:hover { text-decoration-color: currentColor; }
+.memory-diff-head { align-items: baseline; margin-bottom: var(--spacing-2); }

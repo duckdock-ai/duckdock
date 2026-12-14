@@ -26,14 +26,14 @@ function tellTitleBar(window: BrowserWindow) {
   window.webContents.send(CHANNELS.titleBarChanged, titleBarNow(window));
 }
 
-export interface WindowHost { url: string; keepRunning: () => boolean }
+export interface WindowHost { origin: () => string | null; keepRunning: () => boolean }
 
-const sameOrigin = (target: string, origin: string) => {
+const sameOrigin = (target: string, origin: string | null) => {
+  if (origin === null) return false;
   try { return new URL(target).origin === origin; } catch { return false; }
 };
 
-export function openWindow(host: WindowHost, path = '/'): BrowserWindow {
-  const origin = new URL(host.url).origin;
+export function openWindow(host: WindowHost, address: string): BrowserWindow {
   const window = new BrowserWindow({
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
@@ -45,11 +45,12 @@ export function openWindow(host: WindowHost, path = '/'): BrowserWindow {
     webPreferences: { preload: join(app.getAppPath(), 'dist', 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (!sameOrigin(url, origin)) void shell.openExternal(url);
-    return { action: sameOrigin(url, origin) ? 'allow' : 'deny' };
+    const inside = sameOrigin(url, host.origin());
+    if (!inside) void shell.openExternal(url);
+    return { action: inside ? 'allow' : 'deny' };
   });
   window.webContents.on('will-navigate', (event, url) => {
-    if (sameOrigin(url, origin)) return;
+    if (sameOrigin(url, host.origin())) return;
     event.preventDefault();
     void shell.openExternal(url);
   });
@@ -57,17 +58,19 @@ export function openWindow(host: WindowHost, path = '/'): BrowserWindow {
     if (!host.keepRunning()) return;
     event.preventDefault();
     window.hide();
+    app.dock?.hide();
   });
   window.on('enter-full-screen', () => tellTitleBar(window));
   window.on('leave-full-screen', () => tellTitleBar(window));
   window.once('ready-to-show', () => window.show());
-  void window.loadURL(new URL(path, origin).toString());
+  void app.dock?.show();
+  void window.loadURL(address);
   return window;
 }
 
-export function showPath(window: BrowserWindow, host: WindowHost, path: string) {
-  const origin = new URL(host.url).origin;
-  if (path !== '/') void window.loadURL(new URL(path, origin).toString());
+export function showWindow(window: BrowserWindow, address: string | null) {
+  if (address !== null) void window.loadURL(address);
+  void app.dock?.show();
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();

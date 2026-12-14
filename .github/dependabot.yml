@@ -11,21 +11,42 @@ updates:
     labels:
       - dependencies
       - github-actions
+    cooldown:
+      default-days: 7
     groups:
       actions:
         update-types:
           - minor
           - patch
   - package-ecosystem: bun
-    directories:
-      - /
-      - /website
+    directory: /
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    cooldown:
+      default-days: 7
+    groups:
+      packages:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: bun
+    directory: /website
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
     groups:
       packages:
         update-types:

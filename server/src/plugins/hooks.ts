@@ -1,11 +1,13 @@
 import { onAnnounced } from '../platform/bus.js';
-import { when } from '../platform/lifecycle.js';
+import { whenTaskEvent } from '../platform/lifecycle.js';
+import { TASK_EVENT_NAMES, type TaskEventName } from '../shapes/taskEvents.shared.js';
 import { SECOND_MS } from '../platform/units.js';
 import { notePlugin } from './log.js';
 import { addFlowCheck, addTaskChangeCheck, addToolGuard, type FlowDraft, type TaskChange, type TaskChangeVerdict, type ToolCall, type ToolVerdict } from '../flows/extensionPoints.js';
 
-export const OBSERVED = ['task.changed', 'task.deleted', 'task.event', 'chat.message', 'flow.changed', 'run.over', 'task.failed'] as const;
-export type Observed = (typeof OBSERVED)[number];
+const CHANGES = ['task.changed', 'task.deleted', 'task.event', 'chat.message', 'flow.changed'] as const;
+export type Observed = (typeof CHANGES)[number] | TaskEventName;
+export const OBSERVED: readonly Observed[] = [...CHANGES, ...TASK_EVENT_NAMES];
 export const GUARDED = ['tool.call', 'flow.publish', 'task.change'] as const;
 export type Guarded = (typeof GUARDED)[number];
 
@@ -50,8 +52,7 @@ export function wireObservers(): void {
     chat: ({ message }) => tell('chat.message', { project_id: message.project_id, role: message.role, text: message.text }),
     flow_edit: ({ by, pipeline }) => tell('flow.changed', { id: pipeline.id, name: pipeline.name, by }),
   });
-  when('runOver', ({ taskId, how }) => tell('run.over', { task_id: taskId, how }));
-  when('taskFailed', ({ taskId, reason }) => tell('task.failed', { task_id: taskId, reason }));
+  whenTaskEvent((name, taskId, fields) => tell(name, { task_id: taskId, ...fields }));
 }
 
 function inTime<T>(work: Promise<T>): Promise<T> {
