@@ -870,6 +870,8 @@ const ru = {
   budgetSpent: (name: string, budget: number) => `Дневной лимит токенов подключения «${name}» (${budget.toLocaleString('ru')}) исчерпан. Задача продолжится завтра или после увеличения бюджета.`,
 
   deniedByPolicy: 'Запрещено политикой DuckDock',
+  mcpRateLimited: (seconds: number) => `Слишком много вызовов инструментов DuckDock подряд. Подожди ${seconds} с и повтори.`,
+  guardFailed: (why: string) => `Проверка вызова не сработала, поэтому DuckDock его не выполнил: ${why}`,
   denyGitPush: 'git push запрещён: изменения уходят из worktree только через ревью оператора',
   stepSettingChoice: (n: number, id: string, allowed: string) => `Шаг ${n}: у настройки ${id} допустимы только значения: ${allowed}.`,
   notFastForward: (into: string) => `${into} ушла вперёд после ветки задачи, перемотка невозможна. Выберите другой способ или подтяните ${into} в ветку задачи.`,
@@ -910,6 +912,7 @@ const ru = {
   riskDeleteOutside: 'удаляет файлы за пределами папки проекта',
   riskCiEdit: 'меняет CI или git-хуки: этот код потом запускается сам, с ключами CI',
   denyReadOnlyWrite: 'Этот шаг только читает файлы задачи: агент их не меняет и сообщает, что нашёл',
+  denyReadOnlyProcess: 'Этот шаг только читает файлы задачи, а start_process запускает команду вне песочницы шага: здесь он не работает. Нужную проверку выполни в Bash.',
   readOnlyBrief: 'Этот шаг только читает: файлы задачи ты не меняешь. Инструменты, которые меняют файлы, здесь отклоняются, поэтому не вызывай их; то, что нашёл, сообщи в итоге.',
   toolOfOtherStep: (tool: string, result: string) => `${tool} — инструмент шага другого вида, здесь он отклонён; итог этого шага сообщи через ${result}.`,
   denyOutsideWorktree: (path: string) => `Запись вне worktree запрещена: ${path}`,
@@ -2065,6 +2068,8 @@ const en: typeof ru = {
   budgetSpent: (name, budget) => `The daily token limit of connection "${name}" (${budget.toLocaleString('en')}) is used up. The task continues tomorrow or after the limit is raised.`,
 
   deniedByPolicy: 'Denied by DuckDock policy',
+  mcpRateLimited: (seconds) => `Too many DuckDock tool calls in a row. Wait ${seconds} s and try again.`,
+  guardFailed: (why) => `The check of this call failed, so DuckDock did not run it: ${why}`,
   denyGitPush: 'git push is denied: changes leave the worktree only through operator review',
   stepSettingChoice: (n, id, allowed) => `Step ${n}: the setting ${id} takes only: ${allowed}.`,
   notFastForward: (into) => `${into} moved on after the task branch, so it cannot fast-forward. Pick another method or bring ${into} into the task branch.`,
@@ -2105,6 +2110,7 @@ const en: typeof ru = {
   riskDeleteOutside: 'deletes files outside the project folder',
   riskCiEdit: 'changes CI or git hooks: that code later runs on its own, with the CI keys',
   denyReadOnlyWrite: 'This step only reads the task files: the agent does not change them and reports what it found',
+  denyReadOnlyProcess: 'This step only reads the task files, and start_process runs a command outside the step\'s sandbox, so it is not available here. Run the check you need with Bash.',
   readOnlyBrief: 'This step only reads: you do not change the task files. Tools that change files are refused here, so do not call them; report what you found at the end.',
   toolOfOtherStep: (tool, result) => `${tool} is a tool of another kind of step and is refused here; report the outcome of this step with ${result}.`,
   denyOutsideWorktree: (path) => `Writing outside the worktree is denied: ${path}`,

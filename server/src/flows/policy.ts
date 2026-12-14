@@ -10,10 +10,13 @@ import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type
 import { ownPorts } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
+import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 
 const PROTECTED = [/(^|\/)\.env(\.|$)/, /(^|\/)\.git\//, /(^|\/)id_(rsa|ed25519)/, /\.pem$/];
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', PATCH_TOOL]);
 export const fileWriters = (): string[] => [...WRITE_TOOLS];
+const HOST_COMMAND_TOOLS = new Set([`${DUCKDOCK_TOOL}start_process`]);
+const SHELL_TOOL = 'Bash';
 
 export const isolated = (project: { isolation: string }) => project.isolation !== 'off';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
@@ -185,7 +188,8 @@ export function guard(at: Guarded, tool: string, input: Record<string, unknown>)
     const refused = paths.map((raw) => writeVerdict(cwd, raw)).find((verdict) => verdict !== null);
     if (refused) return refused;
   }
-  if (tool === 'Bash') {
+  if (HOST_COMMAND_TOOLS.has(tool) && readOnly) return { allow: false, reason: m().denyReadOnlyProcess };
+  if (tool === SHELL_TOOL || HOST_COMMAND_TOOLS.has(tool)) {
     const denial = commandDenial(String(input.command ?? ''));
     if (denial) return { allow: false, reason: m()[denial] };
   }

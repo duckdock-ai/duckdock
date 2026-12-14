@@ -15,7 +15,7 @@ import { taskDiff } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { editSection, foundByMeaning, outline, readEntry, readSection } from '../knowledge/memory.js';
 import { placeMemory } from '../db.js';
-import { RPC_UNAUTHORIZED, serveMcp, type McpTool } from '../flows/bridge.js';
+import { overRate, RPC_UNAUTHORIZED, serveMcp, type McpTool } from '../flows/bridge.js';
 import { HTTP } from '../platform/http.js';
 
 const DIFF_LIMIT = 20000;
@@ -106,6 +106,7 @@ export const operatorTools: McpTool<Outside>[] = [
 ];
 
 const KEY = 'operator_key';
+const OPERATOR_CALLER = 'operator';
 export function operatorKey(rotate = false): string {
   let key = rotate ? undefined : getSetting(KEY);
   if (!key) { key = randomBytes(OPERATOR_KEY_BYTES).toString('hex'); setSetting(KEY, key); }
@@ -121,5 +122,5 @@ export async function handleOperator(c: Context): Promise<Response> {
   if (mode() === 'shared' ? !person : !same(given, operatorKey())) return c.json({ jsonrpc: '2.0', id: null, error: { code: RPC_UNAUTHORIZED, message: 'missing or wrong access key' } }, HTTP.unauthorized, { 'www-authenticate': 'Bearer' });
   const author = (c.req.header('x-duckdock-author') ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, MAX_AUTHOR_CHARS) || 'Claude Code';
   const outside: Outside = { kind: 'external', name: person?.name ?? author, ...(person ? { person } : {}) };
-  return serveMcp(c, operatorTools.filter((tool) => allows(outside, tool.effect ?? 'destructive')), outside, 'duckdock-operator');
+  return overRate(c, person?.id ?? OPERATOR_CALLER) ?? serveMcp(c, operatorTools.filter((tool) => allows(outside, tool.effect ?? 'destructive')), outside, 'duckdock-operator');
 }

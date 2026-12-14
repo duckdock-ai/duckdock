@@ -12,6 +12,11 @@ version is cut is in `RELEASING.md`.
   failing gets a note on the third failure in a row and ends the run on the twentieth. The spending of
   a task lists every run with its model, its tokens by kind, the time and failures of each tool, and
   what each sub-agent cost.
+- **Safety checks fail closed.** A plugin check that breaks, or a Claude Code guard hook that fails,
+  now refuses the call instead of letting it run. A review step, or any agent that may only read, is
+  write-protected by the system sandbox even in a project with isolation off, and it cannot start
+  host processes. Outside tool servers' read-only hints are not trusted, each tool server call has
+  its own time limit, and DuckDock's own tool servers limit how often one run or person calls them.
 - **Chat with the lead agent in a terminal.** `duckdock` with no command opens the project's
   conversation in the terminal: the answer as it is written, each step with ✓ or ✗, the agent's
   questions and drafts answered in place, a status line with the time, the model and the context.
