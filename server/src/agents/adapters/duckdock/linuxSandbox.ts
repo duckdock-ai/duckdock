@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import type { Isolation } from '../types.js';
 import { real } from './scope.js';
 import { BWRAP_MODE } from './bwrapRun.js';
+import { hasProgram, program } from './programs.js';
 
-export const BWRAP = 'bwrap';
 export const BWRAP_RUNNER = fileURLToPath(new URL('./bwrapRun.ts', import.meta.url));
 let runner: string[] = [BWRAP_RUNNER];
 export function runnerInBinary() { runner = [BWRAP_MODE]; }
@@ -46,7 +46,7 @@ export function bwrapArgs(isolation: Isolation, network: 'open' | 'local', fresh
   ];
 }
 
-const runs = (freshProc: boolean): boolean => spawnSync(BWRAP, [...baseOf(freshProc), ...NAMESPACES, '--unshare-net', 'true'], { timeout: PROBE_TIMEOUT_MS, stdio: 'ignore' }).status === 0;
+const runs = (freshProc: boolean): boolean => hasProgram('bwrap') && spawnSync(program('bwrap'), [...baseOf(freshProc), ...NAMESPACES, '--unshare-net', 'true'], { timeout: PROBE_TIMEOUT_MS, stdio: 'ignore' }).status === 0;
 
 export interface BwrapSetup { freshProc: boolean }
 let setup: BwrapSetup | null | undefined;
@@ -58,5 +58,5 @@ export function bwrapSetup(): BwrapSetup | null {
 export const bwrapReady = (): boolean => bwrapSetup() !== null;
 
 export function linuxConfined(command: string, isolation: Isolation, network: 'open' | 'local'): LinuxConfined {
-  return { file: process.execPath, args: [...runner, 'outer', command, ...bwrapArgs(isolation, network, bwrapSetup()?.freshProc)] };
+  return { file: program('self'), args: [...runner, 'outer', command, ...bwrapArgs(isolation, network, bwrapSetup()?.freshProc)] };
 }

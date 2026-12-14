@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { constants, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
+import { program } from './programs.js';
 
 export const BWRAP_MODE = 'bwrap-run';
 const LOOPBACK = '127.0.0.1';
@@ -39,7 +40,7 @@ function finish(child: ChildProcess, done: () => void) {
 function outer(command: string, bwrap: string[], self: string[]) {
   const port = bwrap.includes(NETWORK_OFF) ? proxyPort() : null;
   if (port === null) {
-    finish(spawn('bwrap', [...bwrap, '--', 'bash', '-c', command], { stdio: 'inherit' }), () => undefined);
+    finish(spawn(program('bwrap'), [...bwrap, '--', program('bash'), '-c', command], { stdio: 'inherit' }), () => undefined);
     return;
   }
   const folder = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'bwrap-'));
@@ -47,15 +48,16 @@ function outer(command: string, bwrap: string[], self: string[]) {
   const server = relay(() => connect(port, LOOPBACK));
   server.listen(socket, () => {
     const files = self.filter((part) => isAbsolute(part)).flatMap((file) => ['--ro-bind', file, file]);
-    const inside = ['--ro-bind', folder, folder, '--ro-bind', process.execPath, process.execPath, ...files];
-    const child = spawn('bwrap', [...bwrap, ...inside, '--', process.execPath, ...self, 'inner', socket, String(port), command], { stdio: 'inherit' });
+    const own = program('self');
+    const inside = ['--ro-bind', folder, folder, '--ro-bind', own, own, ...files];
+    const child = spawn(program('bwrap'), [...bwrap, ...inside, '--', own, ...self, 'inner', socket, String(port), command], { stdio: 'inherit' });
     finish(child, () => { server.close(); rmSync(folder, { recursive: true, force: true }); });
   });
 }
 
 function inner(socket: string, port: number, command: string) {
   const server = relay(() => connect(socket));
-  server.listen(port, LOOPBACK, () => finish(spawn('bash', ['-c', command], { stdio: 'inherit' }), () => server.close()));
+  server.listen(port, LOOPBACK, () => finish(spawn(program('bash'), ['-c', command], { stdio: 'inherit' }), () => server.close()));
 }
 
 export function runBwrap(argv: string[], self: string[]) {

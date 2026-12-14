@@ -4,8 +4,9 @@ import { z } from 'zod';
 import type { Isolation } from '../types.js';
 import { declared, FILE_BYTES } from './fileTools.js';
 import type { LoopTool, ToolAnswer } from './loop.js';
+import { allowedProgram, program } from './programs.js';
 import { confined, type Confined } from './sandbox.js';
-import type { Scope } from './scope.js';
+import { reach, type Scope } from './scope.js';
 import type { ProcessLog } from './shellReaper.js';
 
 export const DEFAULT_TIMEOUT_MS = 120_000;
@@ -28,7 +29,7 @@ export function shellEnv(place: ShellPlace): Record<string, string> {
 }
 
 export function commandOf(place: ShellPlace, command: string): Confined {
-  if (!place.isolation) return { file: 'bash', args: ['-c', command] };
+  if (!place.isolation) return { file: program('bash'), args: ['-c', command] };
   return confined(command, { ...place.isolation, write: [...place.isolation.write, place.scope.scratch] }, 'local');
 }
 
@@ -46,7 +47,9 @@ const inputClosedByCommand = (): void => undefined;
 
 function started(place: ShellPlace, command: string, keep: number): Proc {
   const how = commandOf(place, command);
-  const child = spawn(how.file, how.args, { cwd: place.scope.cwd, env: shellEnv(place), detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const file = allowedProgram(how.file);
+  const cwd = reach(place.scope, place.scope.cwd, true);
+  const child = spawn(file, how.args, { cwd, env: shellEnv(place), detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
   const proc: Proc = {
     child, unread: '', dropped: 0, code: null, exited: Promise.resolve(),
     running: () => child.exitCode === null && child.signalCode === null,
