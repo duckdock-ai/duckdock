@@ -65,7 +65,7 @@ jobs:
           bun scripts/version.ts verify "$CLAIM" --tree="$tree" --notes="$RUNNER_TEMP/notes.md"
       - name: Keep the release notes
         if: steps.record.outputs.kind == 'stable'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release-notes
           path: ${{ runner.temp }}/notes.md
@@ -123,7 +123,7 @@ jobs:
           upload-release-assets: false
           dependency-snapshot: false
       - name: Keep the bill of materials
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: sbom
           path: ${{ runner.temp }}/duckdock-${{ needs.intake.outputs.version }}.spdx.json
@@ -184,7 +184,7 @@ jobs:
         with:
           subject-checksums: ${{ runner.temp }}/packages/SHA256SUMS
       - name: Keep the files to release
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release-files
           path: ${{ runner.temp }}/packages
