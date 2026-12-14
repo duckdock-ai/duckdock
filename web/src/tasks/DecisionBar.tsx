@@ -9,6 +9,7 @@ import { useChangeTotals } from '../projects/Review';
 import { PullLink } from './Acceptance';
 import { decisionOutcome, mergesNext, middleCut, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
+import { EvidenceLine } from './EvidenceLine';
 
 const RETURN_ROWS = 2;
 
@@ -62,6 +63,7 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
             {clash && merge && <span className="decision-clash">{outlookLine(t, merge)}</span>}
             <Details task={task} merge={merge} />
           </span>
+          <EvidenceLine evidence={task.evidence ?? []} />
         </div>
         <div className="decision-actions">
           {totals && <Button size="sm" variant="ghost" label={t.task.decisionChanges} onClick={onReview} />}

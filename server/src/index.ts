@@ -15,6 +15,8 @@ import { processList, processLog, processPoll, processRemove, processRun, proces
 import { shownTrigger, watchTriggers } from './tasks/triggers.js';
 import { watchReleases } from './tasks/releases.js';
 import { newerPrompt, refreshSeededPrompts } from './agents/seededPrompts.js';
+import { seedEvidenceKinds } from './flows/evidence.js';
+import './flows/evidenceCommands.js';
 import './projects/files.js';
 import './projects/changes.js';
 import './plugins/core/index.js';
@@ -234,6 +236,7 @@ setInterval(tendSkills, ARCHIVE_SWEEP_MS).unref();
 setInterval(sweepImprovements, IMPROVE_SWEEP_MS).unref();
 setInterval(() => void watchEnvironments(), WATCH_MS).unref();
 refreshSeededPrompts();
+seedEvidenceKinds();
 void watchTriggers();
 watchReleases();
 resumeProcesses();

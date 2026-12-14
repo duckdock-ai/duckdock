@@ -1,0 +1,127 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
+import { git, repository, startInstance, until, type Instance } from './instance.js';
+
+const TEST_WITHIN_MS = 120_000;
+const WAIT_MS = 60_000;
+const idShape = z.object({ id: z.string() });
+const shownShape = z.object({ kind: z.string(), state: z.string(), open: z.number().nullable(), head: z.string(), uncommitted: z.boolean(), sources: z.array(z.string()) });
+const recordShape = z.object({ kind: z.string(), source: z.string(), status: z.string(), head: z.string(), tree: z.string(), base: z.string(), stale: z.number(), data: z.record(z.string(), z.unknown()) });
+const evidenceShape = z.object({ kinds: z.array(shownShape), records: z.array(recordShape) });
+const taskShape = z.object({ id: z.string(), status: z.string(), branch: z.string().nullable(), worktree: z.string().nullable(), evidence: z.array(shownShape).optional() });
+const stateShape = z.object({ tasks: z.array(taskShape) });
+const askedShape = z.object({ system: z.unknown().optional(), messages: z.array(z.object({ role: z.string(), content: z.unknown() })) });
+
+const sse = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+const opening = () => sse('message_start', { type: 'message_start', message: { id: 'msg', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } });
+const closing = (reason: string) => [sse('message_delta', { type: 'message_delta', delta: { stop_reason: reason, stop_sequence: null }, usage: { output_tokens: 5 } }), sse('message_stop', { type: 'message_stop' })].join('');
+const streamOf = (body: string) => new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+const said = (text: string) => streamOf([opening(), sse('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }), sse('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }), sse('content_block_stop', { type: 'content_block_stop', index: 0 }), closing('end_turn')].join(''));
+const calls = (name: string, input: object) => streamOf([opening(), sse('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: `call-${name}`, name, input: {} } }), sse('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }), sse('content_block_stop', { type: 'content_block_stop', index: 0 }), closing('tool_use')].join(''));
+const plainAnswer = (text: string) => Response.json({ id: 'msg', type: 'message', role: 'assistant', model: 'fake', content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } });
+
+const REVIEWED = 'Review the greeting';
+const GOALS = 'Write the hello file';
+const FINDINGS = [{ file: 'hello.txt', line: 1, severity: 'minor', text: 'Say hello in full' }, { file: 'hello.txt', severity: 'minor', text: 'End with a newline' }];
+const SCRIPTS: Record<string, (n: number) => Response> = {
+  [REVIEWED]: (n) => (n === 0 ? calls('submit_review', { verdict: 'pass', summary: 'The greeting is fine.', findings: FINDINGS }) : said('Done.')),
+  [GOALS]: (n) => (n === 0 ? calls('Write', { file_path: 'hello.txt', content: 'hello\n' }) : n === 1 ? calls('report_result', { summary: 'Wrote hello.txt.', criteria: [{ text: 'hello.txt says hello', met: true, evidence: 'hello.txt line 1' }] }) : said('Done.')),
+};
+const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
+const model = Bun.serve({
+  hostname: '127.0.0.1', port: 0,
+  fetch: async (req) => {
+    if (new URL(req.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
+    const asked = askedShape.parse(await req.json());
+    if (JSON.stringify(asked.system ?? '').includes('You are the doubter')) return plainAnswer('NOTHING');
+    const first = JSON.stringify(asked.messages[0]?.content ?? '');
+    const title = Object.keys(SCRIPTS).find((one) => first.includes(one));
+    const script = title ? SCRIPTS[title] : undefined;
+    return script ? script(answered(asked.messages)) : said('Done.');
+  },
+});
+
+let dock: Instance;
+let repo: string;
+let projectId: string;
+let coder: string;
+let reviewer: string;
+
+beforeAll(async () => {
+  dock = await startInstance();
+  repo = repository({ 'README.md': 'x\n' });
+  projectId = (await dock.call('project.create', { repo_path: repo, name: 'Evidence' }, idShape)).id;
+  await dock.call('project.update', { id: projectId, isolation: 'off', check_command: 'true' }, z.unknown());
+  const connection = (await dock.call('connection.create', { name: 'Fake model', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: `http://127.0.0.1:${model.port}`, models: 'fake' }, idShape)).id;
+  const db = new Database(join(dock.home, 'duckdock.db'));
+  db.run('UPDATE connections SET ok = 1, checked = ? WHERE id = ?', [Date.now(), connection]);
+  db.close();
+  await dock.call('settings.set', { doubt_connection: connection, doubt_model: 'fake' }, z.unknown());
+  coder = (await dock.call('agent.create', { name: 'Fake coder', runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
+  reviewer = (await dock.call('agent.create', { name: 'Fake reviewer', read_only: true, runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
+}, TEST_WITHIN_MS);
+afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); });
+
+const taskOf = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === id);
+const waiting = (id: string) => until(async () => { const task = await taskOf(id); return task?.status === 'review' ? task : undefined; }, WAIT_MS, 'the task to wait for the person');
+const evidenceOf = (taskId: string) => dock.call('evidence.of', { task_id: taskId }, evidenceShape);
+const kindOf = async (taskId: string, kind: string) => (await evidenceOf(taskId)).kinds.find((one) => one.kind === kind);
+
+async function started(name: string, steps: object[]) {
+  const pipeline = await dock.call('pipeline.save', { project_id: projectId, name, purpose: 'Evidence.', steps }, idShape);
+  const task = await dock.call('task.create', { project_id: projectId, title: name, pipeline: pipeline.id, start: true }, idShape);
+  return waiting(task.id);
+}
+
+test('the project check records evidence bound to the commit and tree of the task copy, shown in the task', async () => {
+  const task = await started('Checked once', [{ name: 'Write', type: 'command', settings: { command: 'echo one > a.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }]);
+  const { kinds, records } = await evidenceOf(task.id);
+  expect(kinds).toEqual([{ kind: 'check', state: 'passed', open: null, head: expect.any(String), uncommitted: true, sources: ['check'] }]);
+  const record = records[0];
+  expect(record?.head).toBe(git(repo, 'rev-parse', task.branch ?? '').trim());
+  expect(record?.base).toBe(git(repo, 'rev-parse', 'main').trim());
+  expect(record?.tree).toBe(git(task.worktree ?? '', 'write-tree').trim());
+  expect(record?.data.command).toBe('true');
+  expect(task.evidence?.map((one) => [one.kind, one.state])).toEqual([['check', 'passed']]);
+}, TEST_WITHIN_MS);
+
+test('a change after the check makes its evidence outdated, which is not passed', async () => {
+  const task = await started('Changed after', [{ name: 'Write', type: 'command', settings: { command: 'echo one > a.txt' } }, { name: 'Check', type: 'check' }, { name: 'Touch', type: 'command', settings: { command: 'echo two > b.txt' } }, { name: 'Agree', type: 'human' }]);
+  const shown = await kindOf(task.id, 'check');
+  expect(shown?.state).toBe('outdated');
+  expect((await evidenceOf(task.id)).records[0]?.stale).toBe(1);
+}, TEST_WITHIN_MS);
+
+test.if(sandboxReady())('a review records its verdict and findings as evidence, counted as open', async () => {
+  const task = await started(REVIEWED, [{ name: 'Write', type: 'command', settings: { command: 'echo hi > hello.txt' } }, { name: 'Check', type: 'check' }, { name: 'Look', type: 'review', agent: reviewer }, { name: 'Agree', type: 'human' }]);
+  const review = await kindOf(task.id, 'review');
+  expect(review).toMatchObject({ state: 'passed', open: 2, sources: ['review'] });
+  const record = (await evidenceOf(task.id)).records.find((one) => one.kind === 'review');
+  expect(record?.data.findings).toEqual(FINDINGS.map((one) => ({ line: null, ...one, state: 'open' })));
+}, TEST_WITHIN_MS);
+
+test('a worker answering the criteria records the goals of the task, and a task without a review step shows no review', async () => {
+  const made = await dock.call('task.create', { project_id: projectId, title: GOALS, description: 'Write hello.txt.', agent_id: coder, criteria: ['hello.txt says hello'], start: true }, idShape);
+  const task = await waiting(made.id);
+  expect(task.evidence?.map((one) => [one.kind, one.state, one.open])).toEqual([['check', 'passed', null], ['goals', 'passed', 0]]);
+  await dock.call('doubt.ask', { task_id: task.id, claim: 'hello.txt says hello' }, z.unknown());
+  const goals = await kindOf(task.id, 'goals');
+  expect(goals).toMatchObject({ state: 'passed', sources: ['doubter', 'worker'] });
+}, TEST_WITHIN_MS);
+
+test('a kind of evidence is data: a team adds one, it shows as missing until recorded, and a shipped one stays', async () => {
+  const task = await started('Scanned', [{ name: 'Write', type: 'command', settings: { command: 'echo s > s.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }]);
+  const kind = await dock.call('evidence.kind_save', { key: 'security', name: 'Security', applies: 'always' }, idShape);
+  expect(await kindOf(task.id, 'security')).toMatchObject({ state: 'missing', open: null });
+  await dock.call('evidence.record', { task_id: task.id, kind: 'security', status: 'failed', data: { secrets: 1 } }, z.unknown());
+  expect(await kindOf(task.id, 'security')).toMatchObject({ state: 'failed', sources: ['person'] });
+  await expect(dock.call('evidence.record', { task_id: task.id, kind: 'nonexistent', status: 'passed' }, z.unknown())).rejects.toThrow('400');
+  const shipped = (await dock.call('evidence.kinds', {}, z.array(z.object({ id: z.string(), key: z.string() })))).find((one) => one.key === 'check');
+  await expect(dock.call('evidence.kind_remove', { id: shipped?.id ?? '' }, z.unknown())).rejects.toThrow('409');
+  await dock.call('evidence.kind_save', { id: kind.id, off: true }, z.unknown());
+  expect(await kindOf(task.id, 'security')).toBeUndefined();
+}, TEST_WITHIN_MS);

@@ -19,5 +19,6 @@ import { migration as m16 } from './migrations/20261214054929_knowledge_provenan
 import { migration as m17 } from './migrations/20261214082845_agent_seed.js';
 import { migration as m18 } from './migrations/20261214100549_cache_write_hour.js';
 import { migration as m19 } from './migrations/20261214113619_change.js';
+import { migration as m20 } from './migrations/20261214124935_evidence.js';
 
-export const MIGRATIONS: Migration[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19];
+export const MIGRATIONS: Migration[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20];

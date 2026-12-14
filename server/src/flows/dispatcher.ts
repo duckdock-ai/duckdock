@@ -24,7 +24,8 @@ import { entryOf, lineFrom, moveBy, outcomeKind, stageAt, type Move } from './ro
 import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from '../platform/units.js';
 import { flowOf, memberEnds, runEnds, stepBegins, stepEnds, stepFailed, stepSpent } from './flow.js';
 import { Active, AgentRun, Part, Place, stopRun, track, unread, untrack } from './agentRun.js';
-import { conclude, verdictOf } from './agentEnd.js';
+import { conclude, judged } from './agentEnd.js';
+import { evidenceMoved } from './evidence.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
@@ -121,7 +122,7 @@ function routeOf(task: Task): Pipeline {
   return { id: '', name: '', purpose: '', stages, edges: chainEdges(stages), max_loops: 0, created: 0, layout: noLayout(), published_id: null, inputs: null };
 }
 
-function routeIfAny(task: Task): Pipeline | undefined {
+export function routeIfAny(task: Task): Pipeline | undefined {
   if (task.pipeline_id) return flowOf(task);
   return task.stage_id && (getAgent(task.agent_id) ?? listAgents()[0]) ? routeOf(task) : undefined;
 }
@@ -178,6 +179,7 @@ async function runDock(taskId: string, project: Project, pipeline: Pipeline, sta
     const timeoutMs = policyOf(stage).timeoutMs || CHECK_TIMEOUT_MS;
     if (step.inWorktree && !task.worktree) setTask(taskId, await workplace(project, task), false);
     const result = await tried(taskId, stage, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs }));
+    await evidenceMoved(taskId, project);
     const now = getTask(taskId);
     if (now?.status === 'running') settle(now, at, hasFailed(stage, result) ? goesOn(stage, result.note ?? '') ?? result : result);
   } catch (e) {
@@ -395,7 +397,8 @@ async function afterRun(run: AgentRun) {
     if (on && still?.status === 'running') settle(still, at, on); else blocked(task.id, run.error, state.runId);
     return;
   }
-  await conclude(now, run)
+  await evidenceMoved(task.id, at.project)
+    .then(() => conclude(now, run))
     .then((result) => { if (result) settle(getTask(task.id) ?? now, at, result); })
     .catch((e) => blocked(task.id, e, state.runId));
 }
@@ -416,7 +419,7 @@ async function memberEnd(task: Task, at: Omit<Place, 'runId'>, part: Part): Prom
   if (run.outcome.denials.length) return holds(m().agentDenialsHeld(run.outcome.denials), true, [], run.outcome.denials);
   if (run.outcome.hosts.length) return holds(m().agentAsksHosts(run.outcome.hosts), true, run.outcome.hosts);
   if (run.outcome.question) return holds(m().agentAsks(run.outcome.question), true);
-  return verdictOf(task, run);
+  return judged(task, run);
 }
 
 async function runGroup(task: Task, at: Place, fresh: boolean) {

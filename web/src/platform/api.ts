@@ -86,6 +86,8 @@ export function storyProgress(story: Pick<Task, 'id'>, tasks: Task[]) { const ow
 export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>, tasks: Task[]): Task[] => needsOf(task).flatMap((id) => tasks.filter((t) => t.id === id && !waitEnds(task, t)));
 export const isStopped = (task: Pick<Task, 'status'>): boolean => task.status === STOPPED_STATUS;
 export const answersFor = (task: Pick<Task, 'called_by' | 'pipeline_id'>, tasks: Task[]): Task | undefined => (task.called_by && !task.pipeline_id ? tasks.find((one) => one.id === task.called_by) : undefined);
+export type EvidenceState = 'passed' | 'failed' | 'outdated' | 'missing';
+export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[] }
 export interface TaskBadge { plugin: string; id: string; text: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple' }
 export interface TaskAction { plugin: string; id: string; label: string; command: string; icon: string }
 export interface Task { pages?: string; inputs?: string; called_by?: string | null; wake?: number | null; badges?: TaskBadge[];
@@ -109,6 +111,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   author?: string; author_name?: string;
   waiting?: { kind: WaitKind; people: string[] } | null;
   decides?: boolean;
+  evidence?: EvidenceShown[];
   agent_id: string | null; branch: string | null; delivered?: string; conversation_id?: string | null; follow_up?: string; session_id: string | null; pending_input: string;
   activity: string; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
   pipeline_id: string | null; stage_id: string | null; loops: number; version_id?: string | null;
