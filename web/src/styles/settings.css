@@ -430,3 +430,9 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .set-more { padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .set-more:hover { color: var(--color-accent); }
 .pref-rows .transfer { padding: 0; border: 0; border-radius: 0; background: none; }
+
+.perm-rule-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-2); }
+.perm-template { display: flex; align-items: center; gap: var(--spacing-2); }
+.perm-template > :first-child { flex: 1; min-width: 0; }
+.perm-add { display: flex; justify-content: flex-end; padding: var(--spacing-3) 0; }
+.perm-empty { padding: var(--spacing-3) 0; }

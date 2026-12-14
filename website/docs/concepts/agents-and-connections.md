@@ -33,7 +33,7 @@ A conversation with the lead agent has a mode, and only a person changes it:
 | Mode | What a command that changes data does |
 |---|---|
 | Look only | It is rejected. |
-| Ask me | It waits for your answer: once, until the conversation ends, or do not allow. |
+| Ask me | It waits for your answer: once, for this conversation, for the project, always for you, or do not allow. |
 | Auto | It follows the rules above. This is the default. |
 
 ## Task agents

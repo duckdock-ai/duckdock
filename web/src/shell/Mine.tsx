@@ -20,6 +20,7 @@ import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
 import { DigestCard } from './Digest';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
 import { showTask, showView } from '../platform/route';
+import { AskList, usePermissions } from '../platform/AskCard';
 
 const RECENT_MS = 604_800_000;
 const RECENT_TICK_MS = 3_600_000;
@@ -78,7 +79,7 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
         <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={1}>{gist(task)}</Text></span>
       </summary>
       <div className="ask-card-body">
-        <Account task={task} />
+        <Account task={task} notify={notify} />
         {actions.accept && <AcceptNotes task={task} merge={merge} />}
         <TextArea label={words.reply} isLabelHidden placeholder={words.placeholder} value={text} onChange={setText} rows={2} />
         <footer className="ask-card-foot">
@@ -105,7 +106,8 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
   const pages = useWaitingPages(projectId);
   const pulls = usePullWaits(projectId);
-  const waits = needs.length + pages.length + pulls.length;
+  const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && (!me || !ask.person || ask.person === me || scope === 'team'));
+  const waits = needs.length + pages.length + pulls.length + questions.length;
   const now = useNow(RECENT_TICK_MS);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
 
@@ -124,6 +126,13 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
       </header>
 
       <DigestCard here={projectId} onOpen={(ref) => (ref.project_id === projectId ? onOpen(ref.id) : showTask(ref.project_id, ref.id))} onWeek={() => showView('week')} notify={notify} />
+
+      {questions.length > 0 && (
+        <section className="mine-part" aria-label={t.asks.forMe}>
+          <header><Text weight="semibold">{t.asks.forMe}</Text><Text color="secondary" hasTabularNumbers>{questions.length}</Text></header>
+          <AskList asks={questions} notify={notify} />
+        </section>
+      )}
 
       <section className="mine-part" aria-label={t.mine.needs}>
         {!waits && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}

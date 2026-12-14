@@ -41,8 +41,7 @@ import { ChatComposer, ChatLayout, ChatMessageList, ChatSystemMessage } from '@a
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
-import { HostAsk } from './HostAsk';
-import { DenialAsk } from './DenialAsk';
+import { AskList, usePermissions } from '../platform/AskCard';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
@@ -58,14 +57,19 @@ import { Resizer } from '../platform/Resizer';
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
 
 const ACCOUNT_AT: readonly string[] = ['review', 'blocked', 'done'];
-export function Account({ task }: { task: Task }) {
+function TaskAsks({ task, notify }: { task: Task; notify: (m: string) => void }) {
+  const list = usePermissions(task.project_id);
+  return <AskList asks={(list?.open ?? []).filter((ask) => ask.task_id === task.id)} notify={notify} />;
+}
+
+export function Account({ task, notify }: { task: Task; notify: (m: string) => void }) {
   const t = useT();
   const { work, review, held } = reportOf(task);
   if (!ACCOUNT_AT.includes(task.status) || (!work && !review && !held)) return null;
   const waits = task.status !== 'done' && held;
   return (
     <section className={`account${task.status === 'blocked' ? ' stopped' : ''}`} aria-label={t.task.account}>
-      {waits && <div className="account-part"><Text type="label">{task.status === 'blocked' ? t.task.accountStopped : t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown><HostAsk task={task} /><DenialAsk task={task} /></div>}
+      {waits && <div className="account-part"><Text type="label">{task.status === 'blocked' ? t.task.accountStopped : t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown>{task.status === 'review' && <TaskAsks task={task} notify={notify} />}</div>}
       {work && (
         <div className="account-part">
           <Text type="label">{t.task.accountWork(work.by)}</Text>
@@ -546,7 +550,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <Account task={task} />}
+          {tab === OVERVIEW && <Account task={task} notify={notify} />}
           {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} act={act} notify={notify} />}
           {tab === OVERVIEW && !story && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === 'chat' && <TaskChat task={task} feed={feed} act={act} onStop={stop} />}

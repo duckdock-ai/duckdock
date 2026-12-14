@@ -33,6 +33,7 @@ import { chooseDraftPace, DRAFT_PACES, usePaceChoice } from '../platform/drafts'
 import { AccountsPanel } from '../projects/Accounts';
 import { PeoplePanel, type Session } from './People.ee';
 import { ModelsPanel } from './Models';
+import { PermissionsPanel } from './Permissions';
 import { ServicesPanel } from './Services';
 import { SkillsPanel } from './Skills';
 import type { Section } from '../platform/route';
@@ -88,6 +89,7 @@ export function SettingsPage({ state, project, section, item, language, session,
       {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
       {section === 'accounts' && <AccountsPanel notify={notify} />}
       {section === 'models' && <ModelsPanel connections={state.connections} agents={state.agents} notify={notify} />}
+      {section === 'permissions' && <PermissionsPanel project={project} notify={notify} />}
     </SettingsFrame>
   );
 }
