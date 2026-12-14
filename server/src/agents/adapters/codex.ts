@@ -19,6 +19,7 @@ import { confined, sandboxReady, shellLine } from './duckdock/sandbox.js';
 import { proxyEnv } from './duckdock/shellTool.js';
 import type { Pulse } from '../pulse.shared.js';
 import { NETWORK_ASK, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type Isolation, type RunSpec, SANDBOXED_NEEDS, type RuntimeNeed } from './types.js';
+import { programRuns } from '../../people/auth.js';
 
 const STDERR_TAIL_CHARS = 2000;
 const CODEX_SHELL = 'Bash';
@@ -180,7 +181,7 @@ const codexMeets = (need: RuntimeNeed): boolean => (need === 'guard' ? Bun.which
 export const codex: AgentRuntime = {
   id: 'codex',
   label: 'Codex CLI',
-  available: async () => Bun.which('codex') !== null,
+  available: () => programRuns('codex'),
   meets: codexMeets,
   sessionFiles: (_cwd, env) => [codexHome(env)],
 

@@ -21,7 +21,7 @@ import { contractRefusal } from '../agents/adapters/contract.js';
 import { addEvent, getAgent, getTask, inputLeft, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
 import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
-import { connectionEnv, modelFor, requireConnection } from '../agents/connections.js';
+import { connectionEnv, placeAgent } from '../agents/connections.js';
 import { refuseShutPlace } from './policy.js';
 import { dropWorktree, ensureWorktree, markStepStart } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
@@ -38,18 +38,16 @@ async function performerOf(run: AgentRun) {
   const { task, at: { stage }, state } = run;
   const agent = getAgent(stage.agent_id);
   if (!agent) throw new Error(m().stageHasNoAgent(stage.name));
-  const runtime = runtimes[agent.runtime];
-  if (!runtime) throw new Error(m().unknownRuntime(agent.runtime));
-  if (!(await runtime.available())) throw new Error(m().runtimeMissing(runtime.label));
   const refusal = overBudget(run.at.project, task);
   if (refusal) throw new Error(refusal);
-  const connection = await requireConnection(agent);
-  const refused = contractRefusal(runtime, needsOf(run)) ?? await runtime.refusal?.(connection.id, modelFor(connection, agent.model));
+  const { connection, runtime: runtimeId, model } = await placeAgent(agent);
+  const runtime = runtimes[runtimeId];
+  if (!runtime) throw new Error(m().unknownRuntime(runtimeId));
+  const refused = contractRefusal(runtime, needsOf(run)) ?? await runtime.refusal?.(connection.id, model);
   if (refused) throw new Error(refused);
-  const model = modelFor(connection, agent.model);
   run.spend.ranOn(model);
-  startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: agent.runtime, model, connectionId: connection.id });
-  return { agent, runtime, connection };
+  startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: runtimeId, model, connectionId: connection.id });
+  return { agent, runtime, connection, model };
 }
 const pageIds = z.array(z.string());
 function noteCarried(task: Task, { copied, skipped }: { copied: string[]; skipped: string[] }) {
@@ -107,7 +105,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const { task, at: { project, stage }, state: { runId } } = run;
   const inPipeline = !!task.pipeline_id;
   const isReview = run.type.readOnly === true;
-  const { agent, runtime, connection } = await performerOf(run);
+  const { agent, runtime, connection, model } = await performerOf(run);
 
   const { worktree, branch } = await copyFor(run);
   refuseShutPlace(runtime, worktree, connectionEnv(connection), runIsolated(run));
@@ -147,7 +145,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     images,
     prompt: brief ? `${brief}\n\n---\n\n${prompt}` : prompt,
     systemPrompt: runSystemPrompt(agent.prompt, isReview, contractOf(stage), readsOnly(run)),
-    model: modelFor(connection, agent.model),
+    model,
     ...effortOfRun(agent),
     maxTurns: agent.max_turns,
     sessionId,

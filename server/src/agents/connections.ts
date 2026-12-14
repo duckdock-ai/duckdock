@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { query } from './claudeCode.js';
 import { getConnection, listConnections, setConnection, spentToday, type Agent, type Connection } from '../db.js';
 import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
-import { accounts, claudeSignedIn, programOf, settingsAt } from '../people/auth.js';
+import { accounts, claudeSignedIn, installHint, programOf, programRuns, settingsAt, type Provider } from '../people/auth.js';
 import { z } from 'zod';
 import { m } from '../platform/i18n.js';
-import { failureOf, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
+import { failureOf, LEAD_RUNTIME, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
 import { ModelError, type ModelErrorKind } from './adapters/duckdock/transcript.js';
 import type { AgentEventOf } from './adapters/types.js';
-import { directApiOf, DUCKDOCK_RUNTIME } from './directApi.js';
+import { directApiOf, DUCKDOCK_RUNTIME, type DirectApi } from './directApi.js';
 import { present } from '../platform/present.shared.js';
 
 const KEY_BYTES = 32;
@@ -80,9 +80,14 @@ export function modelFor(c: Connection | undefined, wanted: string): string {
 const exec = (program: () => string, args: string[]) => new Promise<string>((resolve, reject) =>
   execFile(program(), args, { timeout: 15000 }, (err, stdout) => (err ? reject(err) : resolve(stdout.trim()))));
 
+const PROGRAMS: Record<string, { program: Provider; name: string }> = { 'claude-code': { program: 'claude', name: 'Claude Code' }, codex: { program: 'codex', name: 'Codex' } };
+export const runtimeRuns = (runtime: string): Promise<boolean> => { const own = PROGRAMS[runtime]; return own ? programRuns(own.program) : Promise.resolve(true); };
+const programMissing = (runtime: string): string => { const own = PROGRAMS[runtime]; return own ? m().programMissing(own.name, installHint(own.program)) : m().unknownRuntime(runtime); };
+
 async function cliInfo(c: Connection): Promise<{ version: string; account: string }> {
-  if (c.runtime === DUCKDOCK_RUNTIME) return { version: '', account: '' };
-  const version = await exec(programOf(c.runtime === 'codex' ? 'codex' : 'claude'), ['--version']).catch(() => '');
+  const own = PROGRAMS[c.runtime];
+  if (!own) return { version: '', account: '' };
+  const version = await exec(programOf(own.program), ['--version']).catch(() => '');
   let account = '';
   if (c.runtime === 'claude-code' && c.auth === 'local' && version) {
     account = await claudeSignedIn(c.config_dir).then((signedIn) => signedIn.account, () => '');
@@ -94,6 +99,7 @@ const LOCAL_PROBE_MS = 1500;
 const REACH_MS = 5000;
 const answers = (url: string, within: number) => fetch(url, { signal: AbortSignal.timeout(within) }).then(() => true, () => false);
 class Unreachable extends Error {}
+class Missing extends Error {}
 
 const listed = z.object({ data: z.array(z.object({ id: z.string() })) }).transform((l) => l.data.map((x) => x.id));
 const tagged = z.object({ models: z.array(z.object({ name: z.string() })) }).transform((l) => l.models.map((x) => x.name));
@@ -110,24 +116,26 @@ export async function servedModels(baseUrl: string, secret: string): Promise<str
   throw new Error(reached ? m().noModelList : m().nothingListens(baseUrl));
 }
 
-async function probeDirect(c: Connection): Promise<void> {
-  const api = directApiOf(c);
-  const model = modelIds(c.models)[0];
+const PROBE_PROMPT = 'Reply with the single word OK.';
+const servedModel = async (c: Connection, api: DirectApi): Promise<string> => modelIds(c.models)[0] ?? (await api.listed(c))[0]?.id ?? '';
+
+async function probeDirect(c: Connection, api: DirectApi): Promise<void> {
+  const model = await servedModel(c, api);
   if (!model) throw new Error(m().endpointModelRequired);
-  if (!api) throw new Error(m().needsDirectApi);
-  await api.ask(c, { system: 'Answer briefly.', prompt: 'Reply with the single word OK.' }, model);
+  await api.ask(c, { system: 'Answer briefly.', prompt: PROBE_PROMPT }, model);
 }
 
 export const codexProbeEnv = (c: Connection): Record<string, string> => agentEnv(connectionEnv(c));
 
-async function probe(c: Connection): Promise<void> {
+async function probe(c: Connection, runs: boolean): Promise<void> {
   if (c.auth === 'endpoint' && !(await answers(c.base_url, REACH_MS))) throw new Unreachable(m().nothingListens(c.base_url));
-  if (c.runtime === DUCKDOCK_RUNTIME) {
-    await probeDirect(c);
-    return;
-  }
+  const api = directApiOf(c);
+  if (api) await probeDirect(c, api);
+  else if (c.runtime === DUCKDOCK_RUNTIME) throw new Error(m().needsDirectApi);
+  if (c.runtime === DUCKDOCK_RUNTIME || (api && !runs)) return;
+  if (!runs) throw new Missing(programMissing(c.runtime));
   if (c.runtime === 'codex') {
-    await new Promise<void>((resolve, reject) => execFile('codex', ['exec', '--json', 'Reply with the single word OK.'],
+    await new Promise<void>((resolve, reject) => execFile('codex', ['exec', '--json', PROBE_PROMPT],
       { timeout: PROBE_TIMEOUT_MS, env: codexProbeEnv(c) }, (err, _out, stderr) => (err ? reject(new Error(stderr.trim().slice(-PROBE_ERROR_CHARS) || err.message)) : resolve())));
     return;
   }
@@ -135,7 +143,7 @@ async function probe(c: Connection): Promise<void> {
   const timer = setTimeout(() => abort.abort(), PROBE_TIMEOUT_MS);
   try {
     for await (const msg of query({
-      prompt: 'Reply with the single word OK.',
+      prompt: PROBE_PROMPT,
       options: { abortController: abort, maxTurns: 1, settingSources: [], allowedTools: [], env: agentEnv(connectionEnv(c)) },
     })) {
       if (msg.type === 'result') {
@@ -167,10 +175,10 @@ export function checkConnection(id: string): Promise<Connection> {
     let ok = true;
     let detail = account;
     let reason = '';
-    try { await probe(c); } catch (e) {
+    try { await probe(c, !PROGRAMS[c.runtime] || !!version); } catch (e) {
       ok = false;
       detail = (e instanceof Error ? e.message : String(e)).slice(0, DETAIL_CHARS);
-      reason = e instanceof Unreachable ? 'unreachable' : errorFailure(e);
+      reason = e instanceof Unreachable ? 'unreachable' : e instanceof Missing ? 'missing' : errorFailure(e);
     }
     const limited = reason === LIMIT_REASON;
     return present(setConnection(id, { checked: Date.now(), ok: ok || limited ? 1 : 0, detail, version, reason, account, ...(ok ? { limited_until: null } : {}) }), 'connection');
@@ -222,6 +230,28 @@ export async function requireConnection(agent: Agent): Promise<Connection> {
   }
   throw pool.some((c) => limitedUntil(c)) ? new ConnectionLimited(refusal) : new ConnectionRefused(refusal);
 }
+
+export interface Place { connection: Connection; runtime: string; model: string }
+async function runtimeFor(c: Connection, wanted: string): Promise<string | null> {
+  for (const runtime of new Set([wanted, c.runtime, DUCKDOCK_RUNTIME])) if (serves(c, runtime) && await runtimeRuns(runtime)) return runtime;
+  return null;
+}
+const workingElsewhere = (agent: Agent) => listConnections().find((c) => c.ok && !limitedUntil(c) && !serves(c, agent.runtime));
+
+export async function placeAgent(agent: Agent): Promise<Place> {
+  const connection = await requireConnection(agent).catch((e: unknown) => {
+    const other = e instanceof ConnectionRefused && !getConnection(agent.connection_id) ? workingElsewhere(agent) : undefined;
+    if (!other) throw e;
+    return other;
+  });
+  const runtime = await runtimeFor(connection, agent.runtime);
+  if (!runtime) throw new ConnectionRefused(programMissing(connection.runtime));
+  if (runtime === agent.runtime) return { connection, runtime, model: modelFor(connection, agent.model) };
+  const api = directApiOf(connection);
+  return { connection, runtime, model: api && runtime === DUCKDOCK_RUNTIME ? await servedModel(connection, api) : modelIds(connection.models)[0] ?? '' };
+}
+
+export const servesLead = (c: Connection): boolean => serves(c, LEAD_RUNTIME);
 
 export function limitLiftsAt(agent: Agent): number | null {
   const pool = poolOf(agent);
