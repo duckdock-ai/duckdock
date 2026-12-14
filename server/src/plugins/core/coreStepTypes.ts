@@ -1,3 +1,4 @@
+import { KEPT_BRANCH, KEPT_BRANCH_SETTING } from '../../shapes/keptBranch.shared.js';
 import { STEP } from '../../shapes/steps.shared.js';
 import { MERGE_METHODS } from '../../platform/merge.shared.js';
 import { ACTION_INPUT } from '../../services/services.shared.js';
@@ -44,6 +45,7 @@ const DECISION_NAMES: StepSetting[] = [
   { id: 'criteria', pick: 'checks', does: 'The decision criteria: checks over the evidence and the task\'s values, such as {{evidence.check.status}} equals passed, that must hold to accept; without the evidence a criterion is not met.' },
   { id: 'criteria_combine', choices: COMBINE, fallback: 'all', does: 'Whether every criterion must hold or any one.' },
   { id: 'criteria_block', choices: SWITCH, fallback: 'off', does: 'on: the task cannot be accepted while the criteria do not hold, unless a person accepts anyway with a reason.' },
+  { id: KEPT_BRANCH_SETTING, choices: KEPT_BRANCH, fallback: KEPT_BRANCH[0], does: 'snapshot: when nothing is delivered after this step, accepting removes the task branch and keeps a snapshot of the work for 30 days; keep leaves the branch.' },
 ];
 
 const WATCH_STEP_SETTINGS: StepSetting[] = [

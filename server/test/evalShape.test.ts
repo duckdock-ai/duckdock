@@ -3,7 +3,7 @@ import { nothingMade, type GradeContext } from '../../evals/src/lib/grade.js';
 import { suite } from '../../evals/src/shape/index.js';
 
 const FULL = 1;
-const contextOf = (given: Partial<GradeContext>): GradeContext => ({ checkout: '', changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, made: nothingMade(), ...given });
+const contextOf = (given: Partial<GradeContext>): GradeContext => ({ checkout: '', changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, drafts: [], made: nothingMade(), ...given });
 
 test('the shape suite has the fourteen cases and each grader gives its reference the full score', async () => {
   expect(suite).toHaveLength(14);
