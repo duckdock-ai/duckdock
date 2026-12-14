@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { define, type Actor } from '../platform/command.js';
+import { define, personOf, type Actor } from '../platform/command.js';
+import { applyTemplate, DEFAULT_TEMPLATE, PLAIN_FOLDER_TEMPLATE } from '../flows/permissionTemplates.js';
 import { createProject, getProject, updateProject } from '../db.js';
 import { inspectRepo } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
@@ -23,18 +24,20 @@ async function cloned(address: string, connection: string | undefined, actor: Ac
   return clone(url, access.env).catch((e: unknown) => { throw new Error(access.hide(e instanceof Error ? e.message : String(e))); });
 }
 
-async function placeOf(from: Source, name: string, actor: Actor): Promise<string> {
-  if (from.own) return ownWorkspace(name);
-  if (from.clone) return cloned(from.clone, from.connection, actor);
+interface Placed { folder: string; plain: boolean }
+async function placeOf(from: Source, name: string, actor: Actor): Promise<Placed> {
+  if (from.own) return { folder: await ownWorkspace(name), plain: false };
+  if (from.clone) return { folder: await cloned(from.clone, from.connection, actor), plain: false };
   const folder = (from.repo_path ?? '').trim().replace(/\/+$/, '');
-  if (from.init) await initRepo(folder);
-  else if (!existsSync(join(folder, '.git')) && !(await inspectRepo(folder).then(() => true, () => false))) await startHistory(folder);
-  return folder;
+  if (from.init) { await initRepo(folder); return { folder, plain: false }; }
+  if (existsSync(join(folder, '.git')) || (await inspectRepo(folder).then(() => true, () => false))) return { folder, plain: false };
+  await startHistory(folder);
+  return { folder, plain: true };
 }
 
-async function repoOf(from: Source, actor: Actor, name = ''): Promise<{ repo_path: string; base_branch: string }> {
-  const repo_path = await placeOf(from, name, actor);
-  return { repo_path, base_branch: await inspectRepo(repo_path) };
+async function repoOf(from: Source, actor: Actor, name = ''): Promise<{ repo_path: string; base_branch: string; plain: boolean }> {
+  const { folder, plain } = await placeOf(from, name, actor);
+  return { repo_path: folder, base_branch: await inspectRepo(folder), plain };
 }
 
 export const projectCreate = define({
@@ -45,10 +48,11 @@ export const projectCreate = define({
   run: (input, actor) => {
     manage(actor);
     return orRefuse(async () => {
-      const { repo_path, base_branch } = await repoOf(input, actor, input.name);
+      const { repo_path, base_branch, plain } = await repoOf(input, actor, input.name);
       const project = createProject({ name: input.name || (input.own ? m().ownWorkspace : repo_path.split('/').pop() ?? ''), repo_path, base_branch, slots: input.slots || DEFAULT_SLOTS });
       addBugsView(project.id);
       updateProject(project.id, { properties: JSON.stringify(defaultProperties()) });
+      applyTemplate(project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
       return getProject(project.id) ?? project;
     });
   },
@@ -62,8 +66,10 @@ export const projectImport = define({
   run: (input, actor) => {
     manage(actor);
     return orRefuse(async () => {
-      const { repo_path, base_branch } = await repoOf(input, actor);
-      return importProject(input.archive, repo_path, base_branch, input.name, parseParts(input.parts));
+      const { repo_path, base_branch, plain } = await repoOf(input, actor);
+      const report = await importProject(input.archive, repo_path, base_branch, input.name, parseParts(input.parts));
+      applyTemplate(report.project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
+      return report;
     });
   },
 });

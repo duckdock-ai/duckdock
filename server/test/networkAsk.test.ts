@@ -9,8 +9,8 @@ import { conclude } from '../src/flows/agentEnd.js';
 import { NETWORK_ASK } from '../src/agents/adapters/types.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { run } from '../src/platform/command.js';
-import { taskAccess } from '../src/tasks/taskCommands.js';
-import { createProject, createTask, getProject, getTask, listEvents, noteReport, setTask, taskReport, type Stage, type Task } from '../src/db.js';
+import { askAnswer } from '../src/flows/permissionCommands.js';
+import { createProject, createTask, getProject, getTask, listEvents, livePermissionRules, noteReport, openAsksOfTask, setTask, type Stage, type Task } from '../src/db.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-network-ask-'));
@@ -24,9 +24,12 @@ function runOf(task: Task): AgentRun {
   return { task, at, type: { readOnly: true } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
 
-function holdAsDispatcherDoes(task: Task, hosts: string[]) {
-  noteReport(task.id, { held: { ts: Date.now(), text: 'asks', question: true, hosts } });
+async function heldAsking(task: Task, hosts: string[]): Promise<Record<string, string>> {
+  const asking = runOf(task);
+  for (const host of hosts) await guardOf(asking)(NETWORK_ASK, { host }, false);
+  noteReport(task.id, { held: { ts: Date.now(), text: 'asks', question: true, asks: asking.outcome.asks } });
   setTask(task.id, { status: 'review' });
+  return Object.fromEntries(openAsksOfTask(task.id).map((ask) => [ask.subject, ask.id]));
 }
 
 test('a refused host becomes a request to the person, and the agent is told to stop instead of working around it', async () => {
@@ -36,38 +39,39 @@ test('a refused host becomes a request to the person, and the agent is told to s
   const refused = await guard(NETWORK_ASK, { host: 'github.com' }, false);
   expect(refused.allow).toBe(false);
   expect(refused.reason).toContain('End your turn now');
-  expect(agentRun.outcome.hosts).toEqual(['github.com']);
+  expect(openAsksOfTask(task.id).map((ask) => [ask.kind, ask.subject])).toEqual([['host', 'github.com']]);
+  expect(agentRun.outcome.asks).toEqual(openAsksOfTask(task.id).map((ask) => ask.id));
   const after = await guard('Bash', { command: 'find ~ -name reference' }, true);
   expect(after.allow).toBe(false);
   expect(after.reason).toContain('github.com');
   const held = await conclude(task, agentRun);
-  expect(held).toEqual(expect.objectContaining({ kind: RESULT.holds, question: true, hosts: ['github.com'] }));
+  expect(held).toEqual(expect.objectContaining({ kind: RESULT.holds, question: true, asks: agentRun.outcome.asks }));
 });
 
 test('allowing for the task opens the host for the next run of that task only and resumes it', async () => {
   const task = createTask({ project_id: project.id, title: 'Clone it' });
-  holdAsDispatcherDoes(task, ['github.com']);
-  await run(taskAccess, { id: task.id, host: 'github.com', choice: 'task' }, operator);
+  const asked = await heldAsking(task, ['github.com']);
+  await run(askAnswer, { id: asked['github.com'], choice: 'task' }, operator);
   const now = getTask(task.id) ?? task;
   expect(now.status).not.toBe('review');
-  expect(listEvents(task.id).some((one) => one.text.includes('opened github.com for this task'))).toBe(true);
+  expect(listEvents(task.id).some((one) => one.text.includes('allowed: github.com (for this task)'))).toBe(true);
   expect(hostsFor(runOf(now))).toContain('github.com');
   expect(await guardOf(runOf(now))(NETWORK_ASK, { host: 'github.com' }, false)).toEqual({ allow: true });
   expect(hostsFor(runOf(createTask({ project_id: project.id, title: 'Another' })))).not.toContain('github.com');
 });
 
-test('allowing for the project adds the host to the project, refusing keeps it closed without asking again', async () => {
+test('allowing for the project makes a project rule, refusing keeps it closed without asking again', async () => {
   const task = createTask({ project_id: project.id, title: 'Two hosts' });
-  holdAsDispatcherDoes(task, ['registry.npmjs.org', 'example.com']);
-  await run(taskAccess, { id: task.id, host: 'registry.npmjs.org', choice: 'project' }, operator);
+  const asked = await heldAsking(task, ['registry.npmjs.org', 'example.com']);
+  await run(askAnswer, { id: asked['registry.npmjs.org'], choice: 'project' }, operator);
   expect(getTask(task.id)?.status).toBe('review');
-  expect(getProject(project.id)?.hosts).toContain('registry.npmjs.org');
-  await run(taskAccess, { id: task.id, host: 'example.com', choice: 'refuse' }, operator);
+  expect(livePermissionRules().some((rule) => rule.kind === 'host' && rule.scope === 'project' && rule.scope_id === project.id && rule.pattern === 'registry.npmjs.org' && rule.origin === 'answer')).toBe(true);
+  expect(hostsFor(runOf(createTask({ project_id: project.id, title: 'Next' })))).toContain('registry.npmjs.org');
+  await run(askAnswer, { id: asked['example.com'], choice: 'refuse' }, operator);
   const now = getTask(task.id) ?? task;
   expect(now.status).not.toBe('review');
-  expect(taskReport(now).access?.refused).toEqual(['example.com']);
   const again = runOf(now);
   expect((await guardOf(again)(NETWORK_ASK, { host: 'example.com' }, false)).reason).toContain('refused');
-  expect(again.outcome.hosts).toEqual([]);
-  expect(() => run(taskAccess, { id: now.id, host: 'example.com', choice: 'task' }, operator)).toThrow();
+  expect(again.outcome.asks).toEqual([]);
+  expect(() => run(askAnswer, { id: asked['example.com'] ?? '', choice: 'task' }, operator)).toThrow();
 });

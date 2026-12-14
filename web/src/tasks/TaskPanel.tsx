@@ -40,8 +40,7 @@ import { ChatComposer, ChatLayout, ChatMessageList, ChatSystemMessage } from '@a
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
-import { HostAsk } from './HostAsk';
-import { DenialAsk } from './DenialAsk';
+import { AskList, usePermissions } from '../platform/AskCard';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
@@ -56,22 +55,27 @@ import { Blob, lookOf } from '../agents/Blob';
 import { showTask } from '../platform/route';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { Resizer } from '../platform/Resizer';
+import { reasonOf } from './decision';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
 
 const ACCOUNT_AT: readonly string[] = ['review', 'blocked', 'done'];
+function TaskAsks({ task, notify }: { task: Task; notify: (m: string) => void }) {
+  const list = usePermissions(task.project_id);
+  return <AskList asks={(list?.open ?? []).filter((ask) => ask.task_id === task.id)} notify={notify} />;
+}
 function accessAsked(task: Task) {
   const held = reportOf(task).held;
-  return task.status === 'review' && held && (held.hosts?.length || held.denials?.length) ? held : null;
+  return task.status === 'review' && held?.asks?.length ? held : null;
 }
-export function Account({ task }: { task: Task }) {
+export function Account({ task, notify }: { task: Task; notify: (m: string) => void }) {
   const t = useT();
   const { work, review } = reportOf(task);
   const waits = accessAsked(task);
   if (!ACCOUNT_AT.includes(task.status) || (!work && !review && !waits)) return null;
   return (
     <section className="account" aria-label={t.task.account}>
-      {waits && <div className="account-part"><Text type="label">{t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown><HostAsk task={task} /><DenialAsk task={task} /></div>}
+      {waits && <div className="account-part"><Text type="label">{t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown><TaskAsks task={task} notify={notify} /></div>}
       {work && (
         <div className="account-part">
           <Text type="label">{t.task.accountWork(work.by)}</Text>
@@ -328,8 +332,7 @@ function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'ta
   const [values, setValues] = useState<FieldValues | null>(null);
   const answers = values ?? startingValues(fieldsOf(form, t.lang));
   const missing = form ? missingOf(fieldsOf(form, t.lang), answers) : undefined;
-  const held = task.gate?.state === 'unsatisfied' && task.gate.blocks;
-  const approve = (reason?: string) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', { ...(form ? { values: answers } : {}), ...(reason ? (held ? { override: reason } : { why: reason }) : {}) })));
+  const approve = (reason?: string) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', { ...(form ? { values: answers } : {}), ...(reason ? reasonOf(task.gate, reason) : {}) })));
   return (
     <DecisionBar task={task} merge={merge} label={label} busy={busy} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
       {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
@@ -378,7 +381,7 @@ function AcceptedBar({ task, project, busy, act }: Pick<Props, 'task' | 'project
 function WaitBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { busy: boolean; act: Act; onReview: () => void }) {
   if (task.decides) return <ReviewBar task={task} state={state} busy={busy} act={act} onReview={onReview} notify={notify} />;
   const held = reportOf(task).held;
-  if (held?.question && !held.hosts?.length && !held.denials?.length) return <QuestionBar task={task} busy={busy} act={act} />;
+  if (held?.question && !held.asks?.length) return <QuestionBar task={task} busy={busy} act={act} />;
   return <HeldBar task={task} state={state} busy={busy} act={act} />;
 }
 
@@ -556,7 +559,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <Account task={task} />}
+          {tab === OVERVIEW && <Account task={task} notify={notify} />}
           {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} act={act} notify={notify} />}
           {tab === OVERVIEW && !story && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} act={act} onStop={stop} />}

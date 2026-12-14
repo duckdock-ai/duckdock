@@ -24,7 +24,7 @@ function kindsOf(raw: string): KindRules {
     const base = DEFAULT_KIND_RULES[kind];
     return { inbox: given?.inbox ?? base.inbox, desktop: given?.desktop ?? base.desktop, chat: given?.chat ?? base.chat };
   };
-  return { decision: pick('decision'), question: pick('question'), stopped: pick('stopped'), merged: pick('merged'), budget: pick('budget'), improvement: pick('improvement'), digest: pick('digest'), answered: pick('answered') };
+  return { decision: pick('decision'), question: pick('question'), stopped: pick('stopped'), merged: pick('merged'), budget: pick('budget'), improvement: pick('improvement'), digest: pick('digest'), answered: pick('answered'), permission: pick('permission') };
 }
 
 export function settingsFrom(row: NotifySettingsRow | undefined): NotifySettings {

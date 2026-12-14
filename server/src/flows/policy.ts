@@ -41,10 +41,11 @@ export function browserOrigins(hosts: string[]): string[] {
   return [...LOCAL_HOSTS.filter((h) => !h.includes(':')), ...named].flatMap((h) => [`http://${h}:*`, `https://${h}:*`]);
 }
 
+const hostNameOf = (host: string) => host.toLowerCase().replace(/:\d+$/, '');
+export const hostRuleMatches = (host: string, rule: string): boolean => { const name = hostNameOf(host); return rule.startsWith('*.') ? name.endsWith(rule.slice(1)) : name === rule; };
 export function hostAllowed(host: string, allowed: string[]): boolean {
-  const name = host.toLowerCase().replace(/:\d+$/, '');
-  if (LOCAL_HOSTS.includes(name)) return true;
-  return allowed.some((rule) => (rule.startsWith('*.') ? name.endsWith(rule.slice(1)) : name === rule));
+  if (LOCAL_HOSTS.includes(hostNameOf(host))) return true;
+  return allowed.some((rule) => hostRuleMatches(host, rule));
 }
 
 export const realOf = real;

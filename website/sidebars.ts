@@ -30,6 +30,7 @@ const sidebars: SidebarsConfig = {
         'concepts/knowledge',
         'concepts/skills-and-plugins',
         'concepts/isolation',
+        'concepts/permissions',
       ],
     },
     {

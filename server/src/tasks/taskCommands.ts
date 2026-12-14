@@ -10,9 +10,8 @@ import { stepType } from '../flows/steps.js';
 import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps } from '../fields/properties.js';
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
-import { CommandError, actorName, define, personOf, run } from '../platform/command.js';
-import { projectUpdate } from '../projects/projectCommands.js';
-import { STATUSES, addChat, addEvent, noteReport, taskReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, movedBy, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
+import { CommandError, actorName, define, personOf } from '../platform/command.js';
+import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, movedBy, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
 import { steer, stopRun } from '../flows/agentRun.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
@@ -114,6 +113,7 @@ export const taskCancelFollowUp = define({
 
 export const taskCreate = define({
   name: 'task.create',
+  rules: 'free',
   effect: 'write',
   description: 'Create a task in a project. It lands in the backlog; start: true queues it for the dispatcher at once. pages: ids of knowledge pages put into the prompt of the task agent in full.',
   input: z.object({
@@ -282,6 +282,7 @@ function ownRoute(id: string, actor: Actor): Task {
 
 export const taskMessage = define({
   name: 'task.message',
+  rules: 'free',
   touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
   effect: 'write',
   description: "Send a message to a task's agent: an answer, a clarification or a rework request. It continues the agent's session; a task that is not running is queued.",
@@ -313,66 +314,10 @@ export const taskSteer = define({
   },
 });
 
-function toldAgent(task: Task, actor: Actor, told: string, goesOn: boolean): Task {
-  addEvent(task.id, 'user', signed(actor), told);
-  movedBy(task.id, { by: moverOf(actor), why: m().whyMessage }, () => setTask(task.id, { pending_input: [task.pending_input, told].filter(Boolean).join('\n\n'), ...(goesOn ? { status: 'ready' } : {}) }));
-  queueChanged();
-  return present(getTask(task.id), 'task');
-}
-
-export const ACCESS_CHOICES = ['task', 'project', 'refuse'] as const;
-export const taskAccess = define({
-  name: 'task.access',
-  touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
-  effect: 'write',
-  description: "Answer a task agent's request to reach an internet host its project does not list: task opens it for this task only, project adds it to the project's hosts, refuse keeps it closed for this task. When no request is left open, the agent continues in its session.",
-  input: z.object({ id: z.string(), host: z.string().trim().min(1), choice: z.enum(ACCESS_CHOICES) }),
-  run: async (input, actor): Promise<Task> => {
-    const task = ownRoute(input.id, actor);
-    const report = taskReport(task);
-    const asked = report.held?.hosts ?? [];
-    if (task.status !== 'review' || !report.held || !asked.includes(input.host)) throw new CommandError('conflict', m().hostNotAsked(input.host));
-    const project = getProject(task.project_id);
-    if (input.choice === 'project' && project) await run(projectUpdate, { id: project.id, hosts: [input.host] }, actor);
-    const access = report.access ?? { allowed: [], refused: [] };
-    const told = { task: m().hostAllowedTask, project: m().hostAllowedProject, refuse: m().hostRefused }[input.choice](input.host);
-    const left = asked.filter((host) => host !== input.host);
-    noteReport(task.id, {
-      held: { ...report.held, hosts: left },
-      access: { allowed: input.choice === 'task' ? [...access.allowed, input.host] : access.allowed, refused: input.choice === 'refuse' ? [...access.refused, input.host] : access.refused },
-    });
-    return toldAgent(task, actor, told, !left.length);
-  },
-});
-
-export const DENIAL_CHOICES = ['continue', 'return', 'stop'] as const;
-const MAX_NOTE_CHARS = 4_000;
-export const taskDenied = define({
-  name: 'task.denied',
-  lead: 'ask',
-  touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
-  effect: 'write',
-  description: "Decide about a task DuckDock stopped because its agent's actions were refused again and again: continue lets the agent go on in its session with the count started again, return sends it back to the agent with the note, stop leaves the task stopped with its working copy.",
-  input: z.object({ id: z.string(), choice: z.enum(DENIAL_CHOICES), note: z.string().trim().max(MAX_NOTE_CHARS).optional() }),
-  run: (input, actor): Task => {
-    const task = ownRoute(input.id, actor);
-    const report = taskReport(task);
-    if (task.status !== 'review' || !report.held?.denials?.length) throw new CommandError('conflict', m().denialsNotHeld);
-    if (input.choice === 'return' && !input.note) throw new CommandError('invalid', m().denialsNoteRequired);
-    noteReport(task.id, { held: null });
-    if (input.choice === 'stop') {
-      addEvent(task.id, 'user', signed(actor), m().denialsStopped);
-      movedBy(task.id, { by: moverOf(actor), why: m().whyStopped }, () => setTask(task.id, { status: 'blocked', activity: '' }));
-      return present(getTask(task.id), 'task');
-    }
-    const told = input.choice === 'return' ? m().denialsReturned(input.note ?? '') : m().denialsContinue;
-    return toldAgent(task, actor, told, true);
-  },
-});
-
 const MAX_COMMENT_CHARS = 4_000;
 export const taskComment = define({
   name: 'task.comment',
+  rules: 'free',
   touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
   effect: 'write',
   description: "Leave a comment on a task for the people working with it: a note, a question to a colleague, a link. Unlike task.message it does not wake or redirect the task's agent; the agent sees the latest comments the next time it starts on the task.",
@@ -405,6 +350,7 @@ export const taskRunFrom = define({
 
 export const taskStop = define({
   name: 'task.stop',
+  rules: 'free',
   effect: 'destructive',
   description: 'Stop the agent that is working on the task. The task stays, with its worktree.',
   input: z.object({ id: z.string() }),

@@ -6,7 +6,12 @@ import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { MALFORMED_CALL, NETWORK_ASK, summarize, type GuardVerdict, type RunSpec } from '../agents/adapters/types.js';
-import { addEvent, getAgent, getTask, taskReport, type Agent, type Stage } from '../db.js';
+import { addEvent, getAgent, getAsk, livePermissionRulesOf, type Agent, type Stage } from '../db.js';
+import { holds, type Held } from '../shapes/stepResult.shared.js';
+import { openAsk, personKey } from './asks.js';
+import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
+import { actionsOf } from './permissionActions.js';
+import type { RunOutcome } from './runtools.js';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import { freePort } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
@@ -26,17 +31,48 @@ const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(
 const isolatedByStep = (stage: Stage) => offline(stage) || onlyReads(stage);
 const localOnly = (run: AgentRun) => offline(run.at.stage);
 const asksForHosts = (run: AgentRun) => !localOnly(run) && isolated(run.at.project);
-const NO_ACCESS = { allowed: [], refused: [] };
-const accessOf = (run: AgentRun) => taskReport(getTask(run.task.id) ?? run.task).access ?? NO_ACCESS;
+const ANY = '*';
+const scopedOf = (run: AgentRun): Scoped => ({
+  project: run.at.project.id, person: personKey(run.task.author), step: `${run.at.pipeline.id}/${run.at.stage.id}`, agent: run.at.stage.agent_id ?? '', task: run.task.id, session: '',
+});
+const whereOf = (run: AgentRun) => ({ folder: run.worktree, boxed: isolated(run.at.project) || isolatedByStep(run.at.stage) });
+const allowedByRules = (run: AgentRun): string[] =>
+  livePermissionRulesOf('host', scopesOf(scopedOf(run))).filter((rule) => rule.effect === 'allow' && rule.pattern !== ANY && !rule.once).map((rule) => rule.pattern);
 export function hostsFor(run: AgentRun): string[] | null {
   if (localOnly(run)) return [];
-  return isolated(run.at.project) ? [...allowedHosts(run.at.project), ...accessOf(run).allowed] : null;
+  return isolated(run.at.project) ? [...allowedHosts(run.at.project), ...allowedByRules(run)] : null;
+}
+function asked(run: AgentRun, kind: string, subject: string, decision: Extract<Decision, { effect: 'ask' }>, why = ''): string {
+  const ask = openAsk({
+    kind, asker: 'task', subject, risk: decision.risk, why, place: run.worktree, project_id: run.at.project.id, task_id: run.task.id, run_id: run.state.runId,
+    agent: run.at.stage.name, person: run.task.author || null, patterns: decision.patterns,
+  });
+  if (!run.outcome.asks.includes(ask.id)) run.outcome.asks.push(ask.id);
+  return ask.id;
 }
 function askedHost(run: AgentRun, host: string, refused: GuardVerdict): GuardVerdict {
   if (!asksForHosts(run)) return refused;
-  if (accessOf(run).refused.includes(host)) return { allow: false, reason: m().hostRefused(host) };
-  if (!run.outcome.hosts.includes(host)) run.outcome.hosts.push(host);
+  const decision = decide({ kind: 'host', subject: host, where: whereOf(run), scoped: scopedOf(run) });
+  if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
+  if (decision.effect === 'allow') return { allow: true };
+  asked(run, 'host', host, decision);
   return { allow: false, reason: m().hostAsked(host) };
+}
+function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
+  for (const action of actionsOf(tool, input, run.worktree)) {
+    const decision = decide({ kind: action.kind, subject: action.subject, where: whereOf(run), scoped: scopedOf(run) });
+    if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
+    if (decision.effect === 'ask') {
+      asked(run, action.kind, action.subject, decision, action.why);
+      return { allow: false, reason: m().ask.asked(action.subject) };
+    }
+  }
+  return { allow: true };
+}
+const subjectsOf = (ids: string[]) => ids.flatMap((id) => getAsk(id)?.subject ?? []);
+export function heldForAsks(outcome: Pick<RunOutcome, 'asks' | 'pausedFor'>): Held | null {
+  if (outcome.pausedFor.length) return holds(m().agentDenialsHeld(outcome.pausedFor), true, outcome.asks);
+  return outcome.asks.length ? holds(m().ask.held(subjectsOf(outcome.asks)), true, outcome.asks) : null;
 }
 export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort'> {
   const effort = effortOf(agent.effort);
@@ -55,10 +91,10 @@ export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
 
 const SUBAGENT_TOOL = 'Agent';
 export const subagentsOf = (run: AgentRun): number => run.at.stage.limits?.subagents ?? getAgent(run.at.stage.agent_id)?.subagents ?? 0;
-interface PersonWaitRun { at: { pipeline: Pick<AgentRun['at']['pipeline'], 'stages' | 'edges'>; stage: Stage }; outcome: Pick<AgentRun['outcome'], 'question' | 'hosts' | 'denials'> }
+interface PersonWaitRun { at: { pipeline: Pick<AgentRun['at']['pipeline'], 'stages' | 'edges'>; stage: Stage }; outcome: Pick<AgentRun['outcome'], 'question' | 'asks'> }
 export function personWaits(run: PersonWaitRun, resumedAfterPerson: boolean): () => boolean {
   const fromStart = resumedAfterPerson || personAfter(run.at.pipeline, run.at.stage);
-  return () => fromStart || !!run.outcome.question || run.outcome.hosts.length > 0 || run.outcome.denials.length > 0;
+  return () => fromStart || !!run.outcome.question || run.outcome.asks.length > 0;
 }
 export function withoutToolsOf(run: AgentRun): Pick<RunSpec, 'withoutTools'> {
   return subagentsOf(run) ? {} : { withoutTools: [SUBAGENT_TOOL] };
@@ -110,21 +146,23 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation']): RunSpe
   const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
     const own = (counted ? subagents(tool) : null) ?? guard(at, tool, toolInput);
     if (own.host) return told(tool, askedHost(run, own.host, own));
-    if (run.outcome.hosts.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().hostAskPending(run.outcome.hosts) });
+    if (run.outcome.asks.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().ask.pending(subjectsOf(run.outcome.asks)) });
     if (!own.allow || !counted) return told(tool, own);
-    return told(tool, await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input: toolInput, agent, who: 'task', project_id: task.project_id, task_id: task.id }));
+    const plugin = await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input: toolInput, agent, who: 'task', project_id: task.project_id, task_id: task.id });
+    return told(tool, plugin.allow ? permitted(run, tool, toolInput) : plugin);
   };
   const denials = denialCount();
   return async (tool, toolInput, counted) => {
     if (tool === MALFORMED_CALL) return malformedVerdict(repeats, toolInput, told);
-    if (run.outcome.denials.length) return { allow: false, reason: m().denialsPaused };
+    if (run.outcome.pausedFor.length) return { allow: false, reason: m().denialsPaused };
     const repeat = counted ? repeats.check(tool, toolInput) : {};
     const verdict = repeat.stop ? told(tool, repeat.stop) : await judged(tool, toolInput, counted);
-    if (!counted || run.outcome.hosts.length) return verdict;
+    if (!counted || run.outcome.asks.length) return verdict;
     if (verdict.allow) { denials.allowed(); return repeat.note ? { ...verdict, note: repeat.note } : verdict; }
     const paused = denials.denied(`${tool} ${summarize(toolInput)} — ${verdict.reason ?? m().deniedByPolicy}`);
     if (!paused) return verdict;
-    run.outcome.denials = paused;
+    run.outcome.pausedFor = paused;
+    asked(run, 'pause', paused.join('\n'), { effect: 'ask', risk: '', patterns: null });
     return { allow: false, reason: `${verdict.reason ?? m().deniedByPolicy}\n\n${m().denialsPaused}` };
   };
 }

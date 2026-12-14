@@ -1,5 +1,5 @@
 import { deliver, type StreamHandlers } from '../../../server/src/platform/stream.shared.js';
-import { stepOf, type HereAnswer, type HereAsk, type HereLineShown, type HereLive, type HereNow, type HereStep } from '../../../server/src/here/here.shared.js';
+import { HERE_REFUSE, stepOf, type HereAsk, type HereLineShown, type HereLive, type HereNow, type HereStep } from '../../../server/src/here/here.shared.js';
 import { theme } from '../lib/output.js';
 import type { Entities, Event } from '../chat/client.js';
 import type { Key, KeyName } from '../chat/keys.js';
@@ -169,7 +169,7 @@ export class HereSession {
 
   private async escape() {
     const ask = this.asking;
-    if (ask) { this.asking = null; this.noting = false; await here.answer(this.id, ask.id, 'deny', '').catch((e) => this.fail(e)); return; }
+    if (ask) { this.asking = null; this.noting = false; await here.answer(ask.id, HERE_REFUSE, '').catch((e) => this.fail(e)); return; }
     if (this.talk.busy) await here.stop(this.id).catch((e) => this.fail(e));
   }
 
@@ -188,17 +188,17 @@ export class HereSession {
     this.composer.take();
     if (parsed.kind === 'slash') { await hereSlash(this, parsed.name, parsed.args).catch((e) => this.fail(e)); return; }
     const ask = this.asking;
-    if (ask && this.noting) { await this.reply(ask, 'deny', text); return; }
-    const reply = ask ? replyOf(ask.kind, text) : { kind: 'message' as const };
+    if (ask && this.noting) { await this.reply(ask, HERE_REFUSE, text); return; }
+    const reply = ask ? replyOf(ask, text) : { kind: 'message' as const };
     if (ask && reply.kind === 'note') { this.noting = true; this.talk.print([theme.muted(w().here.notePrompt)]); return; }
     if (ask && reply.kind === 'answer') { await this.reply(ask, reply.answer, ''); return; }
     await here.send(this.id, text, false).then(() => { if (ask) this.talk.print([theme.muted(`  ${w().here.queuedWhileAsking}`)]); }, (e) => { this.composer.putBack(text); this.fail(e); });
   }
 
-  private async reply(ask: HereAsk, answer: HereAnswer, note: string) {
+  private async reply(ask: HereAsk, answer: string, note: string) {
     this.asking = null;
     this.noting = false;
-    this.talk.print([`${theme.bill('?')} ${theme.muted(w().here.answered(note || optionLabel(ask.kind, answer)))}`]);
-    await here.answer(this.id, ask.id, answer, note).catch((e) => this.fail(e));
+    this.talk.print([`${theme.bill('?')} ${theme.muted(w().here.answered(note || optionLabel(ask, answer)))}`]);
+    await here.answer(ask.id, answer, note).catch((e) => this.fail(e));
   }
 }

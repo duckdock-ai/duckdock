@@ -9,8 +9,8 @@ import { conclude } from '../src/flows/agentEnd.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { run } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
-import { taskDenied } from '../src/tasks/taskCommands.js';
-import { createProject, createTask, getProject, getTask, listEvents, noteReport, setTask, taskReport, type Stage, type Task } from '../src/db.js';
+import { askAnswer } from '../src/flows/permissionCommands.js';
+import { createProject, createTask, getProject, getTask, listEvents, noteReport, openAsksOfTask, setTask, taskReport, type Stage, type Task } from '../src/db.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-denial-pause-'));
@@ -25,9 +25,13 @@ function runOf(task: Task): AgentRun {
   const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
   return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
-function holdAsDispatcherDoes(task: Task, denials: string[]) {
-  noteReport(task.id, { held: { ts: Date.now(), text: 'refused again and again', question: true, denials } });
+async function pausedAsk(task: Task): Promise<string> {
+  const paused = runOf(task);
+  const guard = guardOf(paused);
+  for (let i = 0; i < DENIALS_IN_A_ROW; i += 1) await guard('Bash', PUSH, true);
+  noteReport(task.id, { held: { ts: Date.now(), text: 'refused again and again', question: true, asks: paused.outcome.asks } });
   setTask(task.id, { status: 'review' });
+  return paused.outcome.asks[0] ?? '';
 }
 
 test(`${DENIALS_IN_A_ROW} refusals in a row stop the run and hold the task with the refused actions`, async () => {
@@ -35,14 +39,15 @@ test(`${DENIALS_IN_A_ROW} refusals in a row stop the run and hold the task with 
   const agentRun = runOf(task);
   const guard = guardOf(agentRun);
   for (let i = 1; i < DENIALS_IN_A_ROW; i += 1) expect((await guard('Bash', PUSH, true)).reason).toBe(m().denyGitPush);
-  expect(agentRun.outcome.denials).toEqual([]);
+  expect(agentRun.outcome.pausedFor).toEqual([]);
   const last = await guard('Bash', PUSH, true);
   expect(last.reason).toContain(m().denialsPaused);
-  expect(agentRun.outcome.denials).toHaveLength(DENIALS_IN_A_ROW);
-  expect(agentRun.outcome.denials[0]).toContain('git -C . push origin main');
+  expect(agentRun.outcome.pausedFor).toHaveLength(DENIALS_IN_A_ROW);
+  expect(agentRun.outcome.pausedFor[0]).toContain('git -C . push origin main');
   expect((await guard('Read', { file_path: join(copy, 'a.txt') }, true)).reason).toBe(m().denialsPaused);
   const held = await conclude(task, agentRun);
-  expect(held).toEqual(expect.objectContaining({ kind: RESULT.holds, question: true, denials: agentRun.outcome.denials }));
+  expect(held).toEqual(expect.objectContaining({ kind: RESULT.holds, question: true, asks: agentRun.outcome.asks }));
+  expect(openAsksOfTask(task.id).map((ask) => ask.kind)).toEqual(['pause']);
 });
 
 test(`an allowed action resets the run of refusals, but ${DENIALS_IN_ALL} in all still stop the run`, async () => {
@@ -52,29 +57,28 @@ test(`an allowed action resets the run of refusals, but ${DENIALS_IN_ALL} in all
     await guard('Bash', PUSH, true);
     if (i % (DENIALS_IN_A_ROW - 1) === 0) expect((await guard('Bash', LOOK, true)).allow).toBe(true);
   }
-  expect(agentRun.outcome.denials).toEqual([]);
+  expect(agentRun.outcome.pausedFor).toEqual([]);
   await guard('Bash', PUSH, true);
-  expect(agentRun.outcome.denials.length).toBeGreaterThan(0);
+  expect(agentRun.outcome.pausedFor.length).toBeGreaterThan(0);
 });
 
 test('the person continues, returns with a note or stops a held task', async () => {
   const going = createTask({ project_id: project.id, title: 'Continue' });
-  holdAsDispatcherDoes(going, ['Bash git push — refused']);
-  await run(taskDenied, { id: going.id, choice: 'continue' }, operator);
+  await run(askAnswer, { id: await pausedAsk(going), choice: 'once' }, operator);
   expect(getTask(going.id)?.status).not.toBe('review');
   expect(listEvents(going.id).some((one) => one.text === m().denialsContinue)).toBe(true);
   expect(taskReport(getTask(going.id) ?? going).held).toBeNull();
 
   const back = createTask({ project_id: project.id, title: 'Return' });
-  holdAsDispatcherDoes(back, ['Bash git push — refused']);
-  expect(() => run(taskDenied, { id: back.id, choice: 'return' }, operator)).toThrow(m().denialsNoteRequired);
-  await run(taskDenied, { id: back.id, choice: 'return', note: 'Open a pull request instead.' }, operator);
+  const backAsk = await pausedAsk(back);
+  expect(() => run(askAnswer, { id: backAsk, choice: 'refuse' }, operator)).toThrow(m().denialsNoteRequired);
+  await run(askAnswer, { id: backAsk, choice: 'refuse', note: 'Open a pull request instead.' }, operator);
   expect(listEvents(back.id).some((one) => one.text.includes('Open a pull request instead.'))).toBe(true);
 
   const stopped = createTask({ project_id: project.id, title: 'Stop' });
-  holdAsDispatcherDoes(stopped, ['Bash git push — refused']);
-  await run(taskDenied, { id: stopped.id, choice: 'stop' }, operator);
+  const stopAsk = await pausedAsk(stopped);
+  await run(askAnswer, { id: stopAsk, choice: 'stop' }, operator);
   expect(getTask(stopped.id)?.status).toBe('blocked');
   expect(listEvents(stopped.id).some((one) => one.text === m().denialsStopped)).toBe(true);
-  expect(() => run(taskDenied, { id: stopped.id, choice: 'continue' }, operator)).toThrow(m().denialsNotHeld);
+  expect(() => run(askAnswer, { id: stopAsk, choice: 'once' }, operator)).toThrow(m().ask.notOpen);
 });

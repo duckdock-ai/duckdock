@@ -34,6 +34,7 @@ export interface Command<I, O> {
   run: (input: I, actor: Actor) => O;
   touches?(input: I, output: O): Touch[];   // what it changed, for the trail
   lead?: 'ask' | 'never';                   // whether the lead agent asks the person first, or may not run it
+  rules?: 'free' | 'decides';              // whether a project's rules may run it; decides: only a rule allowed to decide
 }
 ```
 

@@ -3,7 +3,7 @@ import { sep } from 'node:path';
 import { z } from 'zod';
 import { runtimes } from '../agents/adapters/index.js';
 import { real } from '../agents/adapters/duckdock/scope.js';
-import { createHereSession, getConnection, getHereSession, getProject, hereLinesOf, lastHereSession, listProjects, setHereSession, HERE_MODES, type HereSession, type Project } from '../db.js';
+import { createHereSession, getAsk, getConnection, getHereSession, getProject, hereLinesOf, lastHereSession, listProjects, setHereSession, HERE_MODES, type HereSession, type Project } from '../db.js';
 import { CommandError, define, mayManage, run, type Actor } from '../platform/command.js';
 import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
@@ -13,10 +13,12 @@ import { runCheck } from '../flows/stepPolicy.js';
 import { isolated, sandboxRefusal } from '../flows/policy.js';
 import { connectionEnv } from '../agents/connections.js';
 import { taskCreate } from '../tasks/taskCommands.js';
-import { ASK_ANSWERS, type HereNow, type HereSessionShown } from './here.shared.js';
+import type { HereNow, HereSessionShown } from './here.shared.js';
 import { digestOf } from './digest.js';
 import { hereAgent, sayLine, shownLine, startHereTurn } from './hereRun.js';
-import { askOf, cutTurn, enqueue, isBusy, liveOf, queueOf, returnQueue, settleAsk } from './hereState.js';
+import { askOf, cutTurn, enqueue, isBusy, liveOf, queueOf, returnQueue, settleWaiting, showAsk } from './hereState.js';
+import { when } from '../platform/lifecycle.js';
+import { toldOf } from '../flows/asks.js';
 
 const SHOWN_LINES = 200;
 const GIT_MS = 15_000;
@@ -123,19 +125,6 @@ export const hereStop = define({
   run: (input, actor) => { person(actor); const returned = returnQueue(input.id); return { stopped: cutTurn(input.id, 'stop'), returned }; },
 });
 
-export const hereAnswer = define({
-  name: 'here.answer', effect: 'write', lead: 'never',
-  description: 'Answer the open question of a folder session: an edit or a command to approve (once, always, deny), or a host (once, project, deny). `note` goes to the agent with a refusal.',
-  input: z.object({ id: z.string(), ask_id: z.string(), answer: z.enum(['once', 'always', 'project', 'deny']), note: z.string().default('') }),
-  run: (input, actor) => {
-    person(actor);
-    const ask = askOf(input.id);
-    if (!ask || ask.id !== input.ask_id) throw new CommandError('conflict', m().here.noQuestion);
-    if (!ASK_ANSWERS[ask.kind].includes(input.answer)) throw new CommandError('invalid', m().here.badAnswer);
-    return { ok: settleAsk(input.id, { answer: input.answer, note: input.note }, input.ask_id) };
-  },
-});
-
 export const hereSet = define({
   name: 'here.set', effect: 'write', lead: 'never',
   description: 'Change a folder session for its next turn: the approval mode (ask, edits, all), the runtime, the model or the connection. A new runtime or connection starts a new conversation with the agent.',
@@ -213,3 +202,17 @@ export const hereReview = define({
     return { ok: true };
   },
 });
+
+function resumeAfterAnswer(askId: string): void {
+  if (settleWaiting(askId)) return;
+  const ask = getAsk(askId);
+  const session = ask?.session_id ? getHereSession(ask.session_id) : undefined;
+  if (!ask || ask.asker !== 'here' || !session) return;
+  showAsk(session.id);
+  if (ask.status !== 'answered' || !ask.choice) return;
+  const told = toldOf(ask, ask.choice, ask.note);
+  if (isBusy(session.id)) { enqueue(session.id, told, false); return; }
+  const agent = hereAgent(session);
+  if (agent) void startHereTurn({ session, text: told, actor: { kind: 'operator' }, agent, readOnly: false, keepSession: true, said: 'agent' });
+}
+when('askAnswered', ({ askId }) => resumeAfterAnswer(askId));

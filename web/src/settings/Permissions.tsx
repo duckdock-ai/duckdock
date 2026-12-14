@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Button } from '@astryxdesign/core/Button';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { command, type AskShown, type PermissionRule, type Project } from '../platform/api';
+import { AskList, askHeadline, choiceLabel, usePermissions } from '../platform/AskCard';
+import { agoText, useAgo } from '../platform/PullRow';
+import { SettingDisclosure, SettingGroup, SettingRow } from '../platform/SettingRows';
+import { useT, type Dict } from '../platform/i18n';
+
+const TEMPLATES = ['strict', 'normal', 'trusted'] as const;
+const KINDS = ['command', 'edit', 'host', 'tool', 'app'] as const;
+const EFFECTS = ['ask', 'deny', 'allow'] as const;
+const SCOPES = ['project', 'person', 'workspace'] as const;
+const PLACES = ['any', 'inside', 'outside'] as const;
+const TONES = { allow: 'green', ask: 'blue', deny: 'red' } as const;
+
+const word = (words: Record<string, string>, key: string) => Object.entries(words).find(([one]) => one === key)?.[1] ?? key;
+const options = (keys: readonly string[], words: Record<string, string>) => keys.map((value) => ({ value, label: word(words, value) }));
+
+function ruleHint(t: Dict, rule: PermissionRule, now: number): string {
+  const origin = rule.origin === 'answer' ? t.permissions.byAnswer(rule.by) : rule.origin === 'set' ? t.permissions.byPerson(rule.by) : '';
+  const used = rule.last_used ? t.permissions.lastUsed(agoText(rule.last_used, now, t)) : rule.origin === 'template' ? '' : t.permissions.neverUsed;
+  return [word(t.permissions.kinds, rule.kind), word(t.permissions.places, rule.place), word(t.permissions.scopes, rule.scope), origin, used, rule.risk].filter(Boolean).join(' · ');
+}
+
+function RuleRow({ rule, notify }: { rule: PermissionRule; notify: (m: string) => void }) {
+  const t = useT();
+  const now = useAgo();
+  const [busy, setBusy] = useState(false);
+  const revoke = () => { setBusy(true); command('permission.rule_revoke', { id: rule.id }).then(() => notify(t.permissions.revoked), (e: Error) => notify(e.message)).finally(() => setBusy(false)); };
+  return (
+    <SettingRow label={rule.pattern} hint={ruleHint(t, rule, now)}>
+      <span className="perm-rule-end">
+        <Badge variant={TONES[rule.effect]} label={word(t.permissions.effects, rule.effect)} />
+        <Button size="sm" variant="ghost" label={t.permissions.revoke} isLoading={busy} onClick={revoke} />
+      </span>
+    </SettingRow>
+  );
+}
+
+function AnswerRow({ ask, revoked }: { ask: AskShown; revoked: boolean }) {
+  const t = useT();
+  const now = useAgo();
+  const said = ask.status === 'withdrawn' ? t.permissions.withdrawn : t.permissions.answeredBy(ask.answered_by, choiceLabel(t, ask, ask.choice ?? ''));
+  const hint = [askHeadline(t, ask), said, ask.answered_at ? agoText(ask.answered_at, now, t) : '', ask.note, revoked ? t.permissions.revoked : ''].filter(Boolean).join(' · ');
+  return <SettingRow label={ask.subject} hint={hint}><span className="perm-rule-end"><Badge variant={ask.choice === 'refuse' || ask.choice === 'stop' ? 'red' : 'gray'} label={choiceLabel(t, ask, ask.choice ?? ask.status)} /></span></SettingRow>;
+}
+
+function TemplateChoice({ project, current, notify }: { project: Project; current: string; notify: (m: string) => void }) {
+  const t = useT();
+  const [chosen, setChosen] = useState(current || 'normal');
+  const [busy, setBusy] = useState(false);
+  const apply = () => {
+    setBusy(true);
+    command('permission.template_apply', { project_id: project.id, template: chosen }).then(() => notify(t.permissions.applied(word(t.permissions.templates, chosen))), (e: Error) => notify(e.message)).finally(() => setBusy(false));
+  };
+  return (
+    <SettingRow label={`${t.permissions.template}: ${word(t.permissions.templates, current)}`} hint={t.permissions.templateHint}>
+      <span className="perm-template">
+        <Selector label={t.permissions.template} isLabelHidden options={options(TEMPLATES, t.permissions.templates)} value={chosen} onChange={(v) => setChosen(v ?? chosen)} />
+        <Button size="sm" variant="secondary" label={t.permissions.apply} isLoading={busy} isDisabled={chosen === current} onClick={apply} />
+      </span>
+    </SettingRow>
+  );
+}
+
+function NewRule({ project, notify }: { project: Project; notify: (m: string) => void }) {
+  const t = useT();
+  const [kind, setKind] = useState<string>('command');
+  const [pattern, setPattern] = useState('');
+  const [effect, setEffect] = useState<string>('ask');
+  const [scope, setScope] = useState<string>('project');
+  const [place, setPlace] = useState<string>('any');
+  const [busy, setBusy] = useState(false);
+  const add = () => {
+    setBusy(true);
+    command('permission.rule_set', { kind, pattern: pattern.trim(), effect, scope, scope_id: scope === 'project' ? project.id : '', place })
+      .then(() => { setPattern(''); notify(t.permissions.added); }, (e: Error) => notify(e.message)).finally(() => setBusy(false));
+  };
+  return (
+    <SettingDisclosure title={t.permissions.add} hint={t.permissions.patternHint}>
+      <SettingRow label={t.permissions.kind}><Selector label={t.permissions.kind} isLabelHidden options={options(KINDS, t.permissions.kinds)} value={kind} onChange={(v) => setKind(v ?? kind)} /></SettingRow>
+      <SettingRow label={t.permissions.pattern}><TextInput label={t.permissions.pattern} isLabelHidden value={pattern} onChange={setPattern} /></SettingRow>
+      <SettingRow label={t.permissions.effect}><Selector label={t.permissions.effect} isLabelHidden options={options(EFFECTS, t.permissions.effects)} value={effect} onChange={(v) => setEffect(v ?? effect)} /></SettingRow>
+      <SettingRow label={t.permissions.scope}><Selector label={t.permissions.scope} isLabelHidden options={options(SCOPES, t.permissions.scopes)} value={scope} onChange={(v) => setScope(v ?? scope)} /></SettingRow>
+      <SettingRow label={t.permissions.place}><Selector label={t.permissions.place} isLabelHidden options={options(PLACES, t.permissions.places)} value={place} onChange={(v) => setPlace(v ?? place)} /></SettingRow>
+      <div className="perm-add"><Button variant="primary" size="sm" label={t.permissions.save} isLoading={busy} isDisabled={!pattern.trim()} onClick={add} /></div>
+    </SettingDisclosure>
+  );
+}
+
+export function PermissionsPanel({ project, notify }: { project: Project | undefined; notify: (m: string) => void }) {
+  const t = useT();
+  const list = usePermissions(project?.id ?? null);
+  if (!list) return null;
+  const fromTemplate = list.rules.filter((rule) => rule.origin === 'template');
+  const own = list.rules.filter((rule) => rule.origin !== 'template');
+  const live = new Set(list.rules.map((rule) => rule.ask_id).filter(Boolean));
+  return (
+    <>
+      <SettingGroup title={t.permissions.open}>
+        {list.open.length ? <div className="set-free"><AskList asks={list.open} notify={notify} /></div> : <div className="perm-empty"><Text color="secondary">{t.permissions.openEmpty}</Text></div>}
+      </SettingGroup>
+      <SettingGroup title={t.permissions.rules}>
+        {project && <TemplateChoice key={list.template} project={project} current={list.template} notify={notify} />}
+        {own.map((rule) => <RuleRow key={rule.id} rule={rule} notify={notify} />)}
+        {!own.length && !fromTemplate.length && <div className="perm-empty"><Text color="secondary">{t.permissions.rulesEmpty}</Text></div>}
+      </SettingGroup>
+      {fromTemplate.length > 0 && (
+        <SettingDisclosure title={t.permissions.fromTemplate(word(t.permissions.templates, list.template), fromTemplate.length)}>
+          {fromTemplate.map((rule) => <RuleRow key={rule.id} rule={rule} notify={notify} />)}
+        </SettingDisclosure>
+      )}
+      {project && <NewRule project={project} notify={notify} />}
+      <SettingGroup title={t.permissions.answered}>
+        {list.answered.length ? list.answered.map((ask) => <AnswerRow key={ask.id} ask={ask} revoked={!!ask.rule_id && ask.choice !== 'once' && !live.has(ask.id)} />) : <div className="perm-empty"><Text color="secondary">{t.permissions.answeredEmpty}</Text></div>}
+      </SettingGroup>
+    </>
+  );
+}
