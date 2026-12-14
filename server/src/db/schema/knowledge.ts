@@ -106,24 +106,50 @@ export const memoryProposals = sqliteTable('memory_proposals', {
   index('memory_proposals_task').on(table.task_id, table.status),
 ]);
 
-export const memoryChunks = sqliteTable('memory_chunks', {
+export const KNOWLEDGE_SOURCES = ['pages', 'documents', 'tasks', 'conversations'] as const;
+export type KnowledgeSourceId = (typeof KNOWLEDGE_SOURCES)[number];
+
+export const knowledgeChunks = sqliteTable('knowledge_chunks', {
     id: integer().primaryKey({ autoIncrement: true }),
-    memory_id: text().notNull().references((): AnySQLiteColumn => memory.id, { onDelete: 'cascade' }),
-    project_id: text().notNull(),
+    project_id: projectId(),
+    source: text().$type<KnowledgeSourceId>().notNull(),
+    ref: text().notNull(),
     section: text().notNull().default(''),
     part: integer().notNull().default(0),
     title: text().notNull().default(''),
     heading: text().notNull().default(''),
     text: text().notNull().default(''),
+    pages: text().notNull().default(''),
+    changed: integer().notNull().default(0),
+    flag: text().notNull().default(''),
     hash: text().notNull(),
     model: text().notNull().default(''),
     embedding: blob({ mode: 'buffer' }),
     terms: text().notNull().default(''),
     terms_by: text().notNull().default(''),
 }, (table) => [
-  index('memory_chunks_page').on(table.memory_id),
-  index('memory_chunks_project').on(table.project_id),
+  index('knowledge_chunks_ref').on(table.source, table.ref),
+  index('knowledge_chunks_project').on(table.project_id),
 ]);
+
+export const KNOWLEDGE_ITEM_STATES = ['indexed', 'skipped'] as const;
+export type KnowledgeItemState = (typeof KNOWLEDGE_ITEM_STATES)[number];
+export const knowledgeItems = sqliteTable('knowledge_items', {
+    project_id: projectId(),
+    source: text().$type<KnowledgeSourceId>().notNull(),
+    ref: text().notNull(),
+    version: text().notNull(),
+    format: text().notNull().default(''),
+    state: text().$type<KnowledgeItemState>().notNull().default('indexed'),
+    reason: text().notNull().default(''),
+    detail: text().notNull().default(''),
+    pages: integer().notNull().default(0),
+    chars: integer().notNull().default(0),
+    indexed: integer().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.project_id, table.source, table.ref] }),
+]);
+
 
 export const embeddingCache = sqliteTable('embedding_cache', {
     embedder: text().notNull(),
@@ -138,6 +164,7 @@ export const embeddingCache = sqliteTable('embedding_cache', {
 export type Proposal = typeof memoryProposals.$inferSelect;
 export type SkillChange = typeof skillChanges.$inferSelect;
 export type SkillUsage = typeof skillUsage.$inferSelect;
-export type Chunk = typeof memoryChunks.$inferSelect;
+export type Chunk = typeof knowledgeChunks.$inferSelect;
+export type KnowledgeItem = typeof knowledgeItems.$inferSelect;
 export type MemoryEntry = typeof memory.$inferSelect;
 export type MemoryVersion = typeof memoryVersions.$inferSelect;

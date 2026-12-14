@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto';
-import { everyMemory, getMemory, getSetting, matchChunks, replaceChunks, setSetting, type ChunkDraft, type FoundChunk, type MemoryEntry } from '../db.js';
+import { dropRef, everyMemory, getMemory, getSetting, matchChunks, replaceChunks, setSetting, type ChunkDraft, type FoundChunk, type KnowledgeSourceId, type MemoryEntry } from '../db.js';
 import { onAnnounced } from '../platform/bus.js';
 import { splitSections, type Section } from './sections.shared.js';
 
-const CHUNKER = '3';
+export const CHUNKER = '3';
 const CHUNKER_KEY = 'knowledge_chunker';
 const CHUNK_TOKENS = 400;
 const OVERLAP_TOKENS = 80;
 const ASCII_LIMIT = 128;
 const ASCII_TOKEN = 0.25;
 
-const hashOf = (...parts: string[]) => createHash('sha256').update(parts.join('\u0000')).digest('hex');
+export const hashOf = (...parts: string[]) => createHash('sha256').update(parts.join('\u0000')).digest('hex');
 
 export function tokensOf(text: string): number {
   let tokens = 0;
@@ -93,6 +93,7 @@ function parts(section: Section): Part[] {
   return out;
 }
 
+export const chunkText = (body: string): string[] => pieces(body.trim());
 export function chunkBody(title: string, body: string): ChunkDraft[] {
   return splitSections(body).flatMap((section) => parts(section).flatMap((part) => pieces(part.body).map((text) => ({ heading: part.heading, text }))).map(({ heading, text }, part) => ({ section: section.id, part, heading, text, hash: hashOf(title, heading, text) })));
 }
@@ -101,20 +102,22 @@ export function chunkPage(e: Pick<MemoryEntry, 'title' | 'body'>): ChunkDraft[] 
   return drafts.length ? drafts : [{ section: '', part: 0, heading: '', text: '', hash: hashOf(e.title) }];
 }
 
+const PAGES = 'pages';
+const indexEntry = (e: MemoryEntry) => replaceChunks({ project_id: e.project_id, source: PAGES, ref: e.id, title: e.title, changed: e.updated }, chunkPage(e));
 export function indexPage(id: string): void {
   const e = getMemory(id);
-  if (e) replaceChunks(e, chunkPage(e));
+  if (e) indexEntry(e); else dropRef(PAGES, id);
 }
 
-export function searchChunks(projectId: string, stems: string[], limit: number): FoundChunk[] {
-  const every = matchChunks(projectId, stems.join(' AND '), limit);
+export function searchChunks(projectId: string, stems: string[], limit: number, sources: KnowledgeSourceId[] = []): FoundChunk[] {
+  const every = matchChunks(projectId, stems.join(' AND '), limit, sources);
   if (every.length >= limit || stems.length === 1) return every;
-  const some = matchChunks(projectId, stems.join(' OR '), limit).filter((c) => !every.some((x) => x.id === c.id));
+  const some = matchChunks(projectId, stems.join(' OR '), limit, sources).filter((c) => !every.some((x) => x.id === c.id));
   return [...every, ...some].slice(0, limit);
 }
 
 if (getSetting(CHUNKER_KEY) !== CHUNKER) {
-  for (const e of everyMemory()) replaceChunks(e, chunkPage(e));
+  for (const e of everyMemory()) indexEntry(e);
   setSetting(CHUNKER_KEY, CHUNKER);
 }
 onAnnounced({ memory: (e) => { if (e.id) indexPage(e.id); } });

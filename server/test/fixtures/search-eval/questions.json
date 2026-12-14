@@ -894,6 +894,126 @@
      ]
     }
    ]
+  },
+  {
+   "ask": "why did we stop using Redis for sessions?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Drop the Redis cache for sessions"
+    }
+   ]
+  },
+  {
+   "ask": "какая задача убрала экспорт в XML и почему?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Remove the legacy XML export"
+    }
+   ]
+  },
+  {
+   "ask": "which task added limits on how often the API can be called?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Rate limit the public API"
+    }
+   ]
+  },
+  {
+   "ask": "почему отказались от SMS для второго фактора?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Добавить двухфакторный вход"
+    }
+   ]
+  },
+  {
+   "ask": "where are invoice files stored now?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Move invoice PDFs to object storage"
+    }
+   ]
+  },
+  {
+   "ask": "кто и почему вернул задачу про счета на доработку?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Move invoice PDFs to object storage"
+    }
+   ]
+  },
+  {
+   "ask": "which mail service do we use now and why did we change it?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Switch the e-mail provider"
+    }
+   ]
+  },
+  {
+   "ask": "what did we decide about pushing notifications to the browser?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Notifications in the browser"
+    }
+   ]
+  },
+  {
+   "ask": "что мы решили про хранение вложений к задачам?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Хранение вложений"
+    }
+   ]
+  },
+  {
+   "ask": "what did we decide last week about the release schedule?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Release cadence"
+    }
+   ]
+  },
+  {
+   "ask": "когда переносить аналитику с основной базы?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Analytics database"
+    }
+   ]
+  },
+  {
+   "ask": "кто утверждает релиз?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Release cadence"
+    }
+   ]
   }
  ],
  "starts": [
@@ -1044,6 +1164,40 @@
      ]
     }
    ]
+  }
+ ],
+ "hints": [
+  {
+   "first": "Let's design how notifications reach the browser",
+   "answer": "Notifications in the browser"
+  },
+  {
+   "first": "Нужно решить, где лежат файлы задач",
+   "answer": "Хранение вложений"
+  },
+  {
+   "first": "Plan the next release and its date",
+   "answer": "Release cadence"
+  },
+  {
+   "first": "Отчёты тормозят, может пора вынести аналитику?",
+   "answer": "Analytics database"
+  },
+  {
+   "first": "Fix the typo on the pricing page",
+   "answer": ""
+  },
+  {
+   "first": "Добавь тёмную тему в настройки",
+   "answer": ""
+  },
+  {
+   "first": "Write unit tests for the cart total",
+   "answer": ""
+  },
+  {
+   "first": "Переименуй кнопку «Сохранить» в «Готово»",
+   "answer": ""
   }
  ]
 }

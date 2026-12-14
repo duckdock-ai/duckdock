@@ -32,6 +32,7 @@ import { toolAllowed } from '../plugins/hooks.js';
 import { admitInput, changeInputs, inputByRequest, putInputsFirst, queuedInputs, startedInputs, unknownInputs } from '../db.js';
 import { currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
 import { memoryBrief } from '../knowledge/memory.js';
+import { earlierHint } from '../knowledge/history.js';
 import { proseRulesText } from '../platform/prose.js';
 import { Turn, saveImages } from './chatTurn.js';
 import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInputs.js';
@@ -146,7 +147,8 @@ async function answered(at: Answering, spend: Spend): Promise<Worked> {
   const say = (role: 'agent' | 'thinking' | 'tool', text: string) => addChat(project.id, role, text, { conversationId: conversation.id });
   const ran = turn.bare ? [] : ranSinceAnswer(project.id);
   const tools = toolParts(dockTools(project, turn, abort.signal, conversation), place.runtime.ownTools === true);
-  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, turn, ran) };
+  const earlier = turn.bare || conversation.session_id ? '' : await earlierHint(project.id, turn.text, conversation.id);
+  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, turn, ran, earlier) };
   const halt = new AbortController();
   const spec: RunSpec = { ...leadSpec({ ...at, turn: prompt, tools }), ...inboxOf(project, turn), streams: true, halt: halt.signal };
   try { return await listened(at, { spec, say, spend, halt, bare: turn.bare }); } finally { tools.close(); cutting.delete(project.id); }
@@ -336,10 +338,10 @@ function takeLeading(projectId: string, like: Turn, steered = false): Turn[] {
   return mine.map(turnOf);
 }
 
-function turnText(project: Project, turn: Turn, before: string[]): string {
+function turnText(project: Project, turn: Turn, before: string[], earlier = ''): string {
   const conversation = currentConversation(project.id);
   const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id) });
-  return [...context, ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
+  return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
 }
 type Cut = 'steer' | 'stop';
 const cutting = new Map<string, (why: Cut) => void>();

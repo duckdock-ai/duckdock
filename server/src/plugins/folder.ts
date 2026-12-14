@@ -9,7 +9,7 @@ import { DUCKDOCK_HOME } from '../platform/home.js';
 import { CommandError, define, mayManage, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { listOf, parseJson, readJson } from '../platform/stored.js';
-import { drop, mount, note, pluginNamed, plugins, unmount, type Mounted } from './host.js';
+import { drop, mount, noParts, note, pluginNamed, plugins, unmount, type Mounted } from './host.js';
 import { PLUGIN_API, type Plugin } from './plugin.js';
 import { pluginLog } from './log.js';
 import { dataWithoutPlugin } from './pluginData.js';
@@ -77,7 +77,7 @@ export function found(): Found[] {
   return readdirSync(dir, { withFileTypes: true }).filter((d) => !d.name.startsWith('.') && existsSync(join(dir, d.name, MANIFEST))).map((d) => described(join(dir, d.name), d.name));
 }
 
-const record = (id: string, name: string, version: string, state: Mounted['state'], error: string): Mounted => ({ id, name, version, source: 'folder', state, error, steps: [], performs: [], services: [], commands: [], tools: [], hooks: [], tasks: [], settings: false, store: false });
+const record = (id: string, name: string, version: string, state: Mounted['state'], error: string): Mounted => ({ id, name, version, source: 'folder', state, error, ...noParts() });
 
 let loads = 0;
 export async function load(folder: string, described: Manifest): Promise<Mounted> {

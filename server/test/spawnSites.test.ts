@@ -25,6 +25,7 @@ const KNOWN: Record<string, string> = {
   'agents/connections.ts': 'version and sign-in checks of agent programs',
   'people/auth.ts': 'sign-in programs the operator starts',
   'knowledge/skillInstall.ts': 'git clone of a skill the operator installs',
+  'knowledge/documents.ts': 'git reads of the documents of a project on its main branch, as bytes, which the text runner cannot carry',
   'plugins/standard/upload.ts': 'converts a file the person uploaded',
 };
 

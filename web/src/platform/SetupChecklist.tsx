@@ -37,25 +37,13 @@ function CommandFix({ command, label, onChecked }: { command: string; label: str
   );
 }
 
-function SettingFix({ fix, onChecked }: { fix: Extract<SetupFix, { kind: 'setting' }>; onChecked: () => void }) {
+function ActionFix({ label, act, onChecked }: { label: string; act: () => Promise<unknown>; onChecked: () => void }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
-  const turnOn = () => { setBusy(true); setFailed(''); api('/settings', 'PATCH', { [fix.key]: fix.value }).then(onChecked).catch((e: Error) => setFailed(e.message)).finally(() => setBusy(false)); };
+  const go = () => { setBusy(true); setFailed(''); act().then(onChecked).catch((e: Error) => setFailed(e.message)).finally(() => setBusy(false)); };
   return (
     <div className="setup-fix">
-      <Button size="sm" variant="primary" label={fix.label} isLoading={busy} isDisabled={busy} onClick={turnOn} />
-      {failed && <span className="setup-result bad">{failed}</span>}
-    </div>
-  );
-}
-
-function RunFix({ fix, onChecked }: { fix: Extract<SetupFix, { kind: 'run' }>; onChecked: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState('');
-  const runIt = () => { setBusy(true); setFailed(''); api(`/commands/${encodeURIComponent(fix.name)}`, 'POST', fix.input).then(onChecked).catch((e: Error) => setFailed(e.message)).finally(() => setBusy(false)); };
-  return (
-    <div className="setup-fix">
-      <Button size="sm" variant="primary" label={fix.label} isLoading={busy} isDisabled={busy} onClick={runIt} />
+      <Button size="sm" variant="primary" label={label} isLoading={busy} isDisabled={busy} onClick={go} />
       {failed && <span className="setup-result bad">{failed}</span>}
     </div>
   );
@@ -79,8 +67,8 @@ function Items({ items, onChecked }: { items: SetupItem[]; onChecked: () => void
 }
 
 function Fix({ fix, onChecked }: { fix: SetupFix; onChecked: () => void }) {
-  if (fix.kind === 'setting') return <SettingFix fix={fix} onChecked={onChecked} />;
-  if (fix.kind === 'run') return <RunFix fix={fix} onChecked={onChecked} />;
+  if (fix.kind === 'setting') return <ActionFix label={fix.label} act={() => api('/settings', 'PATCH', { [fix.key]: fix.value })} onChecked={onChecked} />;
+  if (fix.kind === 'run') return <ActionFix label={fix.label} act={() => api(`/commands/${encodeURIComponent(fix.name)}`, 'POST', fix.input)} onChecked={onChecked} />;
   return <CommandFix command={fix.command} label={fix.label} onChecked={onChecked} />;
 }
 

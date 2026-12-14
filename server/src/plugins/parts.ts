@@ -1,7 +1,7 @@
 import { getSetting, setSetting } from '../db.js';
 import { listOf, readJson } from '../platform/stored.js';
 import { z } from 'zod';
-import { mount, note, pluginNamed, unmount, type Mounted } from './host.js';
+import { mount, noParts, note, pluginNamed, unmount, type Mounted } from './host.js';
 import { definePlugin, type Plugin } from './plugin.js';
 import type { PluginTab, PluginUi } from './ui.shared.js';
 
@@ -18,7 +18,7 @@ const PARTS: Part[] = [
 
 const off = (): string[] => readJson(getSetting(PARTS_OFF) ?? '[]', listOf(z.string()), []);
 const partNamed = (id: string) => PARTS.find((part) => part.plugin.id === id);
-const idle = (part: Part): Mounted => ({ id: part.plugin.id, name: part.plugin.name ?? part.plugin.id, version: '', source: 'part', state: 'off', error: '', steps: [], performs: [], services: [], commands: [], tools: [], hooks: [], tasks: [], settings: false, store: false });
+const idle = (part: Part): Mounted => ({ id: part.plugin.id, name: part.plugin.name ?? part.plugin.id, version: '', source: 'part', state: 'off', error: '', ...noParts() });
 
 export function mountParts(): void {
   const stopped = off();

@@ -4,7 +4,7 @@ import { createConnection, createProject, saveMemory, setSetting } from '../src/
 import '../src/knowledge/chunks.js';
 import { fillEmbeddings, indexStatus } from '../src/knowledge/embeddings.js';
 import { knowledgeVectors } from '../src/knowledge/indexCommands.js';
-import { searchByMeaning } from '../src/knowledge/memory.js';
+import { searchKnowledge } from '../src/knowledge/search.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { embedderSettings } from '../src/settings/config.js';
 
@@ -75,7 +75,7 @@ test('when the service is down nothing is marked refused and the search says it 
   const status = indexStatus(project.id);
   expect(status.error).not.toBe('');
   expect(status.refused).toBe(0);
-  const { note } = await searchByMeaning(project.id, 'deploy');
+  const { note } = await searchKnowledge(project.id, 'deploy');
   expect(note).not.toBe('');
 });
 

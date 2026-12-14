@@ -1,6 +1,6 @@
 import { indexStatus } from '../knowledge/embeddings.js';
-import { knowledgeEmbedders, knowledgeVectors } from '../knowledge/indexCommands.js';
-import { searchByMeaning } from '../knowledge/memory.js';
+import { knowledgeDocuments, knowledgeDocumentsList, knowledgeEmbedders, knowledgeVectors } from '../knowledge/indexCommands.js';
+import { searchKnowledge } from '../knowledge/search.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Hono } from 'hono';
@@ -27,8 +27,10 @@ export function knowledgeRoutes(app: Hono<Env>): void {
   app.get('/api/projects/:id/memory', (c) => c.json(sourcedPages(c.req.param('id'))));
   app.get('/api/knowledge/embedders', async (c) => command(c, knowledgeEmbedders, { connection_id: c.req.query('connection') ?? '' }));
   app.post('/api/knowledge/vectors', async (c) => command(c, knowledgeVectors, await body(c)));
+  app.get('/api/projects/:id/knowledge/documents', (c) => command(c, knowledgeDocumentsList, { project_id: c.req.param('id') }));
+  app.put('/api/projects/:id/knowledge/documents', async (c) => command(c, knowledgeDocuments, { ...(await body(c)), project_id: c.req.param('id') }));
   app.get('/api/projects/:id/memory/index', (c) => c.json(indexStatus(c.req.param('id'))));
-  app.get('/api/projects/:id/memory/search', async (c) => { const { found, note } = await searchByMeaning(c.req.param('id'), c.req.query('q') ?? ''); return c.json({ note, found: found.map((f) => ({ id: f.entry.id, section: f.section, heading: f.heading })) }); });
+  app.get('/api/projects/:id/memory/search', async (c) => { const { found, note } = await searchKnowledge(c.req.param('id'), c.req.query('q') ?? '', { sources: ['pages'] }); return c.json({ note, found: found.map((f) => ({ id: f.ref, section: f.section, heading: f.heading })) }); });
   app.post('/api/projects/:id/memory', async (c) => {
     const input = { ...(await body(c)), project_id: c.req.param('id') };
     try { return await command(c, memorySave, input); }

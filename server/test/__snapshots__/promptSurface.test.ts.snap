@@ -907,11 +907,21 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "conversations_search",
   },
   {
-    "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning. A hit names the section that matched.",
+    "description": "Search what the project knows: the knowledge pages, the documents of the repository, past tasks and earlier conversations, by words and, when search by meaning is set up, by meaning. A finding names its id, whether it is a rule, a note or history, and the section or page that matched.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "query": {
+          "type": "string",
+        },
+        "source": {
+          "description": "Search only this kind of knowledge",
+          "enum": [
+            "pages",
+            "documents",
+            "tasks",
+            "conversations",
+          ],
           "type": "string",
         },
       },
@@ -924,11 +934,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "memory_search",
   },
   {
-    "description": "Read one memory entry in full by its id. After the text come the entries under it, the entries it links to and the entries that link to it.",
+    "description": "Read one finding in full by its id: a knowledge page (after its text come the entries under it, the entries it links to and the entries that link to it), a document of the repository, a past task or an earlier conversation. Pass section to read only that part.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "id": {
+          "type": "string",
+        },
+        "section": {
           "type": "string",
         },
       },
@@ -1887,12 +1900,22 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
 {
   "review": [
     {
-      "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning; best matches first. Returns ids, titles, the section that matched with its passage, and the entries one link away. Pass the section id to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
+      "description": "Search what the project knows, by words and, when search by meaning is set up, by meaning; best matches first. It searches pages (knowledge pages: the plan, decisions, notes, standards and gotchas people and agents wrote); documents (documents of the repository (README, docs/ and the folders the project names, in any format DuckDock reads, PDF and Word included) as they are on the main branch); tasks (past tasks of the project: what was asked, the reports and hand-offs, the review, the decisions and what people said); conversations (earlier conversations with the lead agent: what people asked, the answers, what was decided and saved). Returns for each finding its id in brackets, its title, whether it is a rule, a note or history, the section or page that matched with its passage, and for pages the entries one link away. Pass the id and the section to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
       "effect": null,
       "input": {
         "properties": {
           "query": {
             "description": "What you are looking for: words or a question, in any language. Sections that have all the words come first, then those with some of them, merged with the matches by meaning when that is set up.",
+            "type": "string",
+          },
+          "source": {
+            "description": "Search only this kind of knowledge; leave out to search all of them",
+            "enum": [
+              "pages",
+              "documents",
+              "tasks",
+              "conversations",
+            ],
             "type": "string",
           },
         },
@@ -1905,15 +1928,16 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "memory_search",
     },
     {
-      "description": "Read a memory entry by its id. For a long entry call memory_outline first and pass \`section\` to read only the part you need.",
+      "description": "Read a finding by its id: a knowledge page, a document of the repository, a past task or an earlier conversation. For a long one call memory_outline first and pass \`section\` to read only the part you need.",
       "effect": null,
       "input": {
         "properties": {
           "id": {
+            "description": "The id in brackets from memory_search, the index or the start of the task",
             "type": "string",
           },
           "section": {
-            "description": "Section id from memory_outline",
+            "description": "Section id from memory_outline or memory_search",
             "type": "string",
           },
         },
@@ -1926,7 +1950,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "memory_read",
     },
     {
-      "description": "List the sections of a memory entry: section ids, headings, sizes and the first line of each. Cheap; use it before reading or editing a long entry.",
+      "description": "List the sections of a finding: section ids, headings or pages, sizes and the first line of each. Cheap; use it before reading or editing a long one.",
       "effect": null,
       "input": {
         "properties": {
@@ -2919,12 +2943,22 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
   ],
   "work": [
     {
-      "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning; best matches first. Returns ids, titles, the section that matched with its passage, and the entries one link away. Pass the section id to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
+      "description": "Search what the project knows, by words and, when search by meaning is set up, by meaning; best matches first. It searches pages (knowledge pages: the plan, decisions, notes, standards and gotchas people and agents wrote); documents (documents of the repository (README, docs/ and the folders the project names, in any format DuckDock reads, PDF and Word included) as they are on the main branch); tasks (past tasks of the project: what was asked, the reports and hand-offs, the review, the decisions and what people said); conversations (earlier conversations with the lead agent: what people asked, the answers, what was decided and saved). Returns for each finding its id in brackets, its title, whether it is a rule, a note or history, the section or page that matched with its passage, and for pages the entries one link away. Pass the id and the section to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
       "effect": null,
       "input": {
         "properties": {
           "query": {
             "description": "What you are looking for: words or a question, in any language. Sections that have all the words come first, then those with some of them, merged with the matches by meaning when that is set up.",
+            "type": "string",
+          },
+          "source": {
+            "description": "Search only this kind of knowledge; leave out to search all of them",
+            "enum": [
+              "pages",
+              "documents",
+              "tasks",
+              "conversations",
+            ],
             "type": "string",
           },
         },
@@ -2937,15 +2971,16 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "memory_search",
     },
     {
-      "description": "Read a memory entry by its id. For a long entry call memory_outline first and pass \`section\` to read only the part you need.",
+      "description": "Read a finding by its id: a knowledge page, a document of the repository, a past task or an earlier conversation. For a long one call memory_outline first and pass \`section\` to read only the part you need.",
       "effect": null,
       "input": {
         "properties": {
           "id": {
+            "description": "The id in brackets from memory_search, the index or the start of the task",
             "type": "string",
           },
           "section": {
-            "description": "Section id from memory_outline",
+            "description": "Section id from memory_outline or memory_search",
             "type": "string",
           },
         },
@@ -2958,7 +2993,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "memory_read",
     },
     {
-      "description": "List the sections of a memory entry: section ids, headings, sizes and the first line of each. Cheap; use it before reading or editing a long entry.",
+      "description": "List the sections of a finding: section ids, headings or pages, sizes and the first line of each. Cheap; use it before reading or editing a long one.",
       "effect": null,
       "input": {
         "properties": {

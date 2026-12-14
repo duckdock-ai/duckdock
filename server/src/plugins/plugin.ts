@@ -11,6 +11,7 @@ import type { PluginState } from './state.js';
 import type { StepRun, StepType } from '../flows/stepRegistry.js';
 import type { ProductSpec, ServiceSpec } from '../services/services.shared.js';
 import type { TaskActionSpec, TaskBadgeSpec, TaskFieldSpec } from '../fields/taskExtensions.js';
+import type { DocumentParser } from '../knowledge/documentParsers.js';
 
 export const PLUGIN_API = 1;
 
@@ -42,6 +43,7 @@ export interface PluginApi {
   setTaskField(taskId: string, id: string, value: unknown): void;
   taskAction(spec: TaskActionSpec): void;
   taskBadge(spec: TaskBadgeSpec): void;
+  documentParser(spec: DocumentParser): void;
   on(event: Observed, observer: (payload: Record<string, unknown>) => unknown): void;
   guard<K extends Guarded>(event: K, policy: GuardShapes[K]): void;
   settings(schema: z.ZodObject): void;

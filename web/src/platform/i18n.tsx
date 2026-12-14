@@ -88,6 +88,7 @@ const ru = {
       tools: (n: number) => `инструментов: ${n}`,
       commands: (n: number) => `команд: ${n}`,
       hooks: (n: number) => `правил и подписок: ${n}`,
+      formats: (list: string) => `читает файлы ${list}`,
     },
   },
   status: {
@@ -481,7 +482,7 @@ const ru = {
   pluginDetail: {
     repository: 'Репозиторий', docs: 'Документация', license: 'Лицензия', installed: 'Установлен', commit: 'Проверенный коммит', related: 'Похожие', turnedOn: 'Включён',
     hint: 'Перед установкой посмотрите исходники. Изменения подхватят новые запуски агентов.',
-    parts: { steps: 'Шаги', tools: 'Инструменты агентов', commands: 'Команды', hooks: 'Хуки', tasks: 'Расширения задач', services: 'Сервисы', performs: 'Исполнители шагов' },
+    parts: { steps: 'Шаги', tools: 'Инструменты агентов', commands: 'Команды', hooks: 'Хуки', tasks: 'Расширения задач', services: 'Сервисы', performs: 'Исполнители шагов', formats: 'Форматы документов' },
   },
   pluginsPage: {
     title: 'Плагины', subtitle: 'Всё, что расширяет агентов: плагины, навыки и коннекторы MCP. Ставьте из маркетплейсов, MCP Registry или из файла.',
@@ -1489,6 +1490,13 @@ const ru = {
       serviceDown: (why: string) => `Подключение не отвечает: ${why}. Запустите службу или проверьте подключение.`,
       noEmbedders: (name: string) => `Подключение не отдаёт ни одной модели векторов. Проверенная для русского и английского — ${name}: выполните «ollama pull ${name}» и нажмите «Обновить».`,
       refresh: 'Обновить', checking: 'Проверяю модель…',
+      documents: {
+        title: 'Искать в документах репозитория', about: (formats: string) => `Файлы остаются в репозитории и читаются с основной ветки; AGENTS.md и CLAUDE.md не берутся — агенты получают их как правила. Форматы: ${formats}.`,
+        globs: 'Какие файлы', globsHint: 'Маски от корня репозитория, по одной в строке: README*, docs/**, specs/**/*.pdf.', apply: 'Применить', saving: 'Читаю файлы…',
+        found: (indexed: number, skipped: number) => `В поиске файлов: ${indexed}${skipped ? `, не вошли: ${skipped}` : ''}.`, none: 'Под эти маски не попал ни один файл, который DuckDock умеет читать.',
+        indexed: 'в поиске', pages: (n: number) => `стр.: ${n}`, chars: (size: string) => `${size} знаков`,
+        reasons: { no_text: 'скан без текста', encrypted: 'под паролем', failed: 'не читается', empty: 'пустой', too_large: 'больше 20 МБ' },
+      },
     },
     home: {
       cards: { note: 'Факт о проекте, который дорого выяснять заново', decision: 'Что выбрали и почему', standard: 'Как команда пишет код', gotcha: 'Что ломалось и почему', diagram: 'Блоки и связи на холсте', area: 'Место для страниц по одной теме', plan: 'Цели, устройство и правила проекта' },
@@ -2281,7 +2289,7 @@ const en: Dict = {
   pluginDetail: {
     repository: 'Repository', docs: 'Documentation', license: 'License', installed: 'Installed', commit: 'Reviewed commit', related: 'More like this', turnedOn: 'On',
     hint: 'Review the source before installing. Changes apply to new agent runs.',
-    parts: { steps: 'Steps', tools: 'Agent tools', commands: 'Commands', hooks: 'Hooks', tasks: 'Task extensions', services: 'Services', performs: 'Step performers' },
+    parts: { steps: 'Steps', tools: 'Agent tools', commands: 'Commands', hooks: 'Hooks', tasks: 'Task extensions', services: 'Services', performs: 'Step performers', formats: 'Document formats' },
   },
   pluginsPage: {
     title: 'Plugins', subtitle: 'Everything that extends your agents: plugins, skills and MCP connectors. Install from marketplaces, the MCP Registry or a file.',
@@ -2381,6 +2389,7 @@ const en: Dict = {
       tools: (n: number) => `tools: ${n}`,
       commands: (n: number) => `commands: ${n}`,
       hooks: (n: number) => `rules and listeners: ${n}`,
+      formats: (list: string) => `reads ${list} files`,
     },
   },
   status: {
@@ -3714,6 +3723,13 @@ const en: Dict = {
       serviceDown: (why) => `The connection does not answer: ${why}. Start the service or check the connection.`,
       noEmbedders: (name) => `The connection serves no embedding model. The proven one for Russian and English is ${name}: run "ollama pull ${name}" and press Refresh.`,
       refresh: 'Refresh', checking: 'Checking the model…',
+      documents: {
+        title: 'Search the documents of the repository', about: (formats) => `The files stay in the repository and are read from the main branch; AGENTS.md and CLAUDE.md are not taken, agents get them as rules. Formats: ${formats}.`,
+        globs: 'Which files', globsHint: 'Masks from the root of the repository, one per line: README*, docs/**, specs/**/*.pdf.', apply: 'Apply', saving: 'Reading the files…',
+        found: (indexed, skipped) => `Files in search: ${indexed}${skipped ? `, left out: ${skipped}` : ''}.`, none: 'No file DuckDock can read matches these masks.',
+        indexed: 'in search', pages: (n) => `${n} pages`, chars: (size) => `${size} characters`,
+        reasons: { no_text: 'scan without text', encrypted: 'password protected', failed: 'unreadable', empty: 'empty', too_large: 'over 20 MB' },
+      },
     },
     home: {
       cards: { note: 'A fact about the project that is costly to rediscover', decision: 'What was chosen and why', standard: 'How the team writes code', gotcha: 'What broke before and why', diagram: 'Blocks and links on a canvas', area: 'A place for pages on one subject', plan: 'The goals, design and rules of the project' },

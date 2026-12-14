@@ -117,6 +117,11 @@ export function branchConversation(from: Conversation, { title, session_id, sess
   announce({ type: 'conversations', project_id: from.project_id });
   return getConversation(branch.id) ?? branch;
 }
+const HISTORY_ROLES: ChatMessage['role'][] = ['user', 'agent', 'decision', 'knowledge'];
+export function conversationLines(conversationId: string): ChatMessage[] {
+  const c = getConversation(conversationId);
+  return orm.select().from(chat).where(and(eq(chat.conversation_id, conversationId), inArray(chat.role, HISTORY_ROLES), c?.rewound ? lt(chat.id, c.rewound) : undefined)).orderBy(asc(chat.id)).all();
+}
 export const getChatMessage = (id: number): ChatMessage | undefined => orm.select().from(chat).where(eq(chat.id, id)).get();
 export function setChatOutcome(id: number, outcome: string): ChatMessage | undefined {
   const message = orm.update(chat).set({ outcome }).where(eq(chat.id, id)).returning().get();

@@ -21,7 +21,7 @@ export function ownView(t: Dict, plugin: PluginShown): DetailView {
   const parts = [
     { title: t.pluginDetail.parts.steps, items: plugin.steps }, { title: t.pluginDetail.parts.tools, items: plugin.tools }, { title: t.pluginDetail.parts.commands, items: plugin.commands },
     { title: t.pluginDetail.parts.hooks, items: plugin.hooks }, { title: t.pluginDetail.parts.tasks, items: plugin.tasks ?? [] }, { title: t.pluginDetail.parts.services, items: plugin.services },
-    { title: t.pluginDetail.parts.performs, items: plugin.performs },
+    { title: t.pluginDetail.parts.performs, items: plugin.performs }, { title: t.pluginDetail.parts.formats, items: plugin.formats ?? [] },
   ];
   return { kind: 'duckdock', id: plugin.id, name: plugin.name, version: plugin.version, description: plugin.about, described: plugin.described, badges: [plugin.source === 'folder' ? t.pluginsPage.duckdock : t.pluginsPage.shipped], parts };
 }

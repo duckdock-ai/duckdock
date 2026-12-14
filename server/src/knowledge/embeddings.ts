@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { embedderSettings } from '../settings/config.js';
-import { cachedVectors, chunkStats, embeddedChunks, getConnection, keepVector, listConnections, markRefused, pendingChunks, saveEmbedding, trimVectorCache, type Chunk, type ChunkStats, type Connection } from '../db.js';
+import { cachedVectors, chunkStats, type KnowledgeSourceId, embeddedChunks, getConnection, keepVector, listConnections, markRefused, pendingChunks, saveEmbedding, trimVectorCache, type Chunk, type ChunkStats, type Connection } from '../db.js';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { cache } from '../platform/cache.js';
 import { NO_KEY, open } from '../agents/connections.js';
@@ -117,15 +117,15 @@ export function fillEmbeddings(): Promise<void> {
   return filling.running;
 }
 
-interface Matrix { ids: number[]; norms: Float32Array; vectors: Float32Array[] }
+interface Matrix { ids: number[]; sources: KnowledgeSourceId[]; norms: Float32Array; vectors: Float32Array[] }
 const matrices = cache<Matrix>({ name: 'knowledge.vectors', maxEntries: PROJECTS_IN_MEMORY, dropOn: (drop) => ({ knowledge_index: () => drop(), memory: () => drop(), state: () => drop() }) });
 const normOf = (v: Float32Array) => { let sum = 0; for (const x of v) sum += x * x; return Math.sqrt(sum); };
 function matrixOf(projectId: string, key: string): Matrix {
   const id = `${projectId}:${key}`;
   const held = matrices.get(id);
   if (held) return held;
-  const rows = embeddedChunks(projectId, key).flatMap((c) => (c.embedding ? [{ id: c.id, vector: toVector(c.embedding) }] : []));
-  return matrices.set(id, { ids: rows.map((r) => r.id), vectors: rows.map((r) => r.vector), norms: Float32Array.from(rows.map((r) => normOf(r.vector))) });
+  const rows = embeddedChunks(projectId, key).flatMap((c) => (c.embedding ? [{ id: c.id, source: c.source, vector: toVector(c.embedding) }] : []));
+  return matrices.set(id, { ids: rows.map((r) => r.id), sources: rows.map((r) => r.source), vectors: rows.map((r) => r.vector), norms: Float32Array.from(rows.map((r) => normOf(r.vector))) });
 }
 function dot(a: Float32Array, b: Float32Array): number {
   let sum = 0;
@@ -134,17 +134,19 @@ function dot(a: Float32Array, b: Float32Array): number {
 }
 
 export interface Near { id: number; near: number }
-export async function nearestChunks(projectId: string, query: string, limit: number): Promise<Near[]> {
+export async function nearestChunks(projectId: string, query: string, limit: number, only: KnowledgeSourceId[] = []): Promise<Near[]> {
   const embedder = embedderNow();
   if (!embedder) return [];
   const [asked] = await embedWith(embedder, [query]);
   if (!asked) return [];
   const askedNorm = normOf(asked);
-  const { ids, vectors, norms } = matrixOf(projectId, embedder.key);
+  const { ids, sources, vectors, norms } = matrixOf(projectId, embedder.key);
   const scored: Near[] = [];
   vectors.forEach((vector, i) => {
     const norm = norms[i] ?? 0;
     const id = ids[i];
+    const source = sources[i];
+    if (only.length && (!source || !only.includes(source))) return;
     if (id !== undefined && vector.length === asked.length && norm && askedNorm) scored.push({ id, near: dot(asked, vector) / (norm * askedNorm) });
   });
   return scored.sort((a, b) => b.near - a.near).slice(0, limit);

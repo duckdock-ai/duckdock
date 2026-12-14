@@ -26,6 +26,7 @@ export const addsOf = (t: Dict, p: PluginShown) => [
   p.commands.length ? t.plugins.adds.commands(p.commands.length) : '',
   p.hooks.length ? t.plugins.adds.hooks(p.hooks.length) : '',
   p.tasks?.length ? t.plugins.adds.tasks(p.tasks.length) : '',
+  p.formats?.length ? t.plugins.adds.formats(p.formats.join(', ')) : '',
 ].filter(Boolean).join(' · ');
 
 const textOf = (value: unknown) => (value === undefined || value === null ? '' : String(value));

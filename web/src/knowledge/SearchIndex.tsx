@@ -8,6 +8,7 @@ import { api } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { KIB, MIB } from '../platform/units';
 import { modelOptions, useModels } from '../platform/useModels';
+import { SearchDocuments } from './SearchDocuments';
 
 export const INDEX_CHANGED = 'duckdock-knowledge-index';
 const VECTORS_CONNECTION = 'knowledge_embed_connection';
@@ -84,7 +85,7 @@ function IndexFacts({ status }: { status: Status }) {
   );
 }
 
-function SearchSetup({ status, onClose, notify }: { status: Status; onClose: () => void; notify: (m: string) => void }) {
+function SearchSetup({ projectId, status, onClose, notify }: { projectId: string; status: Status; onClose: () => void; notify: (m: string) => void }) {
   const t = useT();
   const words = t.memory.index;
   const [connection, setConnection] = useState('');
@@ -112,6 +113,7 @@ function SearchSetup({ status, onClose, notify }: { status: Status; onClose: () 
       <DialogHeader title={words.title} subtitle={words.about} onOpenChange={onClose} />
       <div className="form-body">
         <IndexFacts status={status} />
+        <SearchDocuments projectId={projectId} notify={notify} />
         {offered?.length
           ? <Selector label={words.termsModel} description={words.termsHint} options={modelOptions(offered, terms, words.termsOff)} value={terms} onChange={(v) => setTerms(v ?? '')} />
           : <TextInput label={words.termsModel} description={words.termsHint} placeholder="haiku" value={terms} onChange={(v) => setTerms(v.trim())} />}
@@ -147,7 +149,7 @@ export function SearchIndex({ projectId, notify }: { projectId: string; notify: 
         <span className="index-dot" aria-hidden="true" />
         <span>{parts.join(' · ')}</span>
       </button>
-      {open && <SearchSetup status={status} onClose={() => { setOpen(false); load(); }} notify={notify} />}
+      {open && <SearchSetup projectId={projectId} status={status} onClose={() => { setOpen(false); load(); }} notify={notify} />}
     </>
   );
 }
