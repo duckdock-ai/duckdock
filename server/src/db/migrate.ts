@@ -20,15 +20,37 @@ export const appliedMigrations = (db: Database, journal = CORE_LEDGER.journal): 
   return appliedIn(db, journal);
 };
 
-function apply(db: Database, step: JournaledStep, ledger: Ledger) {
+interface BrokenLink { table: string; parent: string }
+
+const linksOn = (db: Database) => (db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number } | null)?.foreign_keys === 1;
+
+function checkLinks(db: Database) {
+  const broken = db.prepare('PRAGMA foreign_key_check').all() as BrokenLink[];
+  if (!broken.length) return;
+  const pairs = [...new Set(broken.map((link) => `${link.table} -> ${link.parent}`))];
+  throw new Error(`rows point at rows that are gone: ${pairs.join(', ')}`);
+}
+
+function applyInTransaction(db: Database, step: JournaledStep, ledger: Ledger) {
   db.exec('BEGIN');
   try {
     step.apply(db);
+    checkLinks(db);
     db.prepare(`INSERT INTO ${ledger.journal} (id, applied) VALUES (?, ?)`).run(step.id, Date.now());
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');
     throw new Error(ledger.failed(step.id, e instanceof Error ? e.message : String(e)));
+  }
+}
+
+function apply(db: Database, step: JournaledStep, ledger: Ledger) {
+  const linked = linksOn(db);
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    applyInTransaction(db, step, ledger);
+  } finally {
+    if (linked) db.exec('PRAGMA foreign_keys = ON');
   }
 }
 
