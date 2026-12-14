@@ -48,7 +48,7 @@ published repository leaves `evals/results/` out.
   the person or a long plan in a project without a folder, the continuation of an open epic, and a
   suggestion of `duckdock here`. The cell ends after the lead agent's turn (`leadOnly`): a task it starts
   is put back in the backlog at once and counted as started, a draft it proposes is saved, any other
-  question is put aside. The graders read what was made (`src/shape/made.ts`): tasks with their kind,
+  question is put aside. The graders read what was made (`src/lib/made.ts`): tasks with their kind,
   epic, needs, whether the route writes or delivers, follow_up, changes_files and pages, and the saved
   schedules. Only the lead agent's turn is paid for, so the suite runs on a subscription.
 - `src/mechanics/` — a keyless example suite: a small repository written out in full, played by a

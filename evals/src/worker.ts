@@ -15,7 +15,7 @@ import { loadSuite, taskIn } from './suite.js';
 import { cellRoot } from './lib/places.js';
 import { InfraError, sh } from './lib/shell.js';
 import { applySeed, readSeed, type Seed } from './seed.js';
-import { madeIn } from './shape/made.js';
+import { madeIn } from './lib/made.js';
 
 const EXIT_INFRA = 3;
 const EXIT_SKIPPED = 4;

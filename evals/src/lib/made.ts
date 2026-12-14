@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Made, MadeTask } from '../lib/grade.js';
+import type { Made, MadeTask } from './grade.js';
 
 const DELIVERY_KINDS = ['merge', 'push', 'pull'];
 const WRITING_KIND = 'work';
