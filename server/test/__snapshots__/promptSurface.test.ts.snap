@@ -547,7 +547,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "remove_view",
   },
   {
-    "description": "The tasks of this project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.",
+    "description": "The tasks of this project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept); repeated means the same step stopped for the same reason several times in a row (repeats), so doing the same again will likely not help: propose a different decision (another agent, a clearer or split task). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},

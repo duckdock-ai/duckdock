@@ -23,7 +23,7 @@ import { HOUR_MS, MINUTE_MS, SECOND_MS } from './units';
 const STALLED_AFTER_MS = 180_000;
 
 export type Status = TaskState;
-export type WaitKind = 'question' | 'accept' | 'held' | 'stopped' | 'start';
+export type WaitKind = 'repeated' | 'question' | 'accept' | 'held' | 'stopped' | 'start';
 export type ImprovementKind = 'pipeline' | 'purpose' | 'prompt' | 'skill' | 'tools' | 'missing' | 'rule';
 export type ImprovementState = 'open' | 'accepted' | 'rejected' | 'failed';
 export type ImprovementEval = 'none' | 'needed' | 'better' | 'same' | 'worse';
@@ -129,7 +129,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   skips_delivery?: boolean;
   origin?: string;
   agent_id: string | null; branch: string | null; delivered?: string; conversation_id?: string | null; follow_up?: string; session_id: string | null; pending_input: string;
-  activity: string; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
+  activity: string; problem_id?: string | null; hold_repeats: number; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
   pipeline_id: string | null; stage_id: string | null; loops: number; version_id?: string | null;
   skills: string;
   props: string;

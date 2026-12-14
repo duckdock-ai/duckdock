@@ -38,6 +38,7 @@ import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
 import { joinOpenProblem, runFailedOf } from './systemProblems.js';
+import { HOLDS_FORGOTTEN, noteHold } from './holdRepeats.js';
 import { MEMORY_RECHECK_MS, machineNow, machineWait, noteMachineLoad, type Machine, type MachineWait, type MachineWork } from './machineSlots.js';
 
 export const stepErrorInput = (step: string, error: string) => `The previous step "${step}" failed with this error:\n${error}\n\nFind the cause and do what this step is for.`;
@@ -223,6 +224,7 @@ const blocked = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, e
   addEvent(taskId, 'system', 'dock', text, { runId });
   noteReport(taskId, { held: { ts: Date.now(), text } });
   stepEnds(taskId, { status: 'failed', note: text });
+  noteHold(taskId, at.stage.id, text);
   moveTask(taskId, m().whyFailed, { status: 'blocked', activity: '' });
   announce('taskFailed', { taskId, reason: text });
 };
@@ -308,10 +310,11 @@ async function tried(taskId: string, at: Place, state: Active, once: () => Promi
 
 const say = (taskId: string, runId: string | null, text: string) => addEvent(taskId, 'system', 'dock', text, { runId });
 
-function hold(taskId: string, runId: string | null, held: Omit<Held, 'kind'>) {
+function hold(taskId: string, at: Pick<Place, 'stage' | 'runId'>, held: Omit<Held, 'kind'>) {
   const { text, question, asks = [], turns } = held;
-  say(taskId, runId, text);
+  say(taskId, at.runId, text);
   noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(asks.length ? { asks } : {}), ...(turns ? { turns } : {}) } });
+  noteHold(taskId, at.stage.id, text);
   moveTask(taskId, question ? m().whyAsks : turns ? m().whyTurns : m().whyHeld, { status: 'review', activity: '' });
   announce('waitsForPerson', { taskId });
 }
@@ -321,7 +324,7 @@ function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
   const kind = outcomeKind(stage, result.outcome);
   const loops = task.loops + (kind?.rework ? 1 : 0);
   const waitsForPerson = byHuman(stepType(next.kind));
-  const moved = { stage_id: next.id, loops, activity: '', wake: null, ...(result.input ? { pending_input: inputAdded(task.id, result.input) } : {}) };
+  const moved = { stage_id: next.id, loops, activity: '', wake: null, ...(next.id === stage.id ? {} : HOLDS_FORGOTTEN), ...(result.input ? { pending_input: inputAdded(task.id, result.input) } : {}) };
   if (waitsForPerson) {
     say(task.id, runId, m().waitsForPerson(next.name));
     stepBegins(task, pipeline, next, '');
@@ -341,7 +344,7 @@ function settle(given: Task, at: Place, result: StepResult) {
   const task = getTask(given.id) ?? given;
   switch (result.kind) {
     case RESULT.waits: setTask(task.id, { ...(result.stays ? {} : { status: 'ready' as const }), wake: result.until, activity: m().waitingUntil(at.stage.name, result.until) }); result.afterwards?.(); return;
-    case RESULT.holds: stepEnds(task.id, { status: 'held', note: result.text }); hold(task.id, at.runId, result); return;
+    case RESULT.holds: stepEnds(task.id, { status: 'held', note: result.text }); hold(task.id, at, result); return;
     case RESULT.ends: settleEnded(task, at, result); return;
     default: { const never: never = result; return never; }
   }
@@ -354,7 +357,7 @@ function settleEnded(task: Task, at: Place, result: Ended) {
   if (result.note) say(task.id, runId, result.note);
   const move = moveBy(pipeline, stage, result.outcome, task.loops, (step) => skipped(step, project));
   if (move.kind === 'done') { moveTask(task.id, m().whyRouteDone, { status: 'done', activity: '', stage_id: null }); finish(task.id); return; }
-  if (move.kind === 'stuck') { hold(task.id, runId, { text: STUCK[move.why](stage.name, result.outcome, pipeline.max_loops) }); return; }
+  if (move.kind === 'stuck') { hold(task.id, at, { text: STUCK[move.why](stage.name, result.outcome, pipeline.max_loops) }); return; }
   const next = move.kind === 'fork' ? move.join : move.next;
   if (arrivesAt(task, next)) { arrive(task, next, result.outcome, result.input); finish(task.id); return; }
   handOver(task, at, result, next);
@@ -366,6 +369,7 @@ const STUCK: Record<Extract<Move, { kind: 'stuck' }>['why'], (step: string, outc
 };
 
 function finish(taskId: string) {
+  setTask(taskId, HOLDS_FORGOTTEN, false);
   runEnds(taskId, 'done');
   announce('runOver', { taskId, how: 'done' });
 }
