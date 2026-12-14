@@ -1,5 +1,5 @@
 .pulls { height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--spacing-4); padding: var(--spacing-5) var(--spacing-6) var(--spacing-8); }
-.pulls > * { width: 100%; max-width: 1040px; margin-inline: auto; }
+.pulls > :not([data-astryx-layer-root]) { width: 100%; max-width: 1040px; margin-inline: auto; }
 .pulls-top { display: flex; align-items: center; gap: var(--spacing-2); flex-wrap: wrap; }
 .pulls-sync { display: flex; align-items: center; gap: var(--spacing-1) var(--spacing-4); flex-wrap: wrap; }
 .pulls-sync .spacer { flex: 1; }
