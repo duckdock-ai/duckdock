@@ -1,6 +1,7 @@
 export type Language = 'ru' | 'en';
 export const LANGUAGES: Language[] = ['ru', 'en'];
 export interface StepLimits { started: string; turns: number; minutes: number; budget: number; left: number }
+export interface OpenEpicWords { title: string; id: string; done: number; all: number; running: string[]; waiting: string[]; days: number }
 
 const ru = {
   operator: 'оператор',
@@ -759,6 +760,8 @@ const ru = {
   criteriaTitle: 'Критерии приёмки',
   reportBrief: (summary: string, unmet: number, unfinished: string) => `${unmet ? `Не выполнено критериев: ${unmet}. ` : ''}Отчёт исполнителя: ${summary}${unfinished ? ` Не закончено: ${unfinished}` : ''}`,
   epicBrief: (title: string) => `Задача — часть эпика «${title}».`,
+  openEpics: (epics: string, more: number) => `Открытые эпики: ${epics}${more ? `; и ещё ${more}` : ''}.`,
+  openEpic: (e: OpenEpicWords) => `«${e.title}» (id ${e.id}; готово ${e.done} из ${e.all}${e.running.length ? `; идёт: ${e.running.map((t) => `«${t}»`).join(', ')}` : ''}${e.waiting.length ? `; ждёт вас: ${e.waiting.map((t) => `«${t}»`).join(', ')}` : ''}; последнее движение ${e.days === 0 ? 'сегодня' : `${e.days} дн. назад`})`,
   needMissing: (id: string) => `Задачи ${id}, которую нужно ждать, нет`,
   needCircle: (task: string, other: string) => `«${task}» не может ждать «${other}»: та сама ждёт эту задачу, напрямую или через другие`,
   agentsMoveHere: (from: string, to: string) => `Из «${from}» в «${to}» задачу переносят агенты и DuckDock, не вы.`,
@@ -2040,6 +2043,8 @@ const en: typeof ru = {
   criteriaTitle: 'Acceptance criteria',
   reportBrief: (summary, unmet, unfinished) => `${unmet ? `Criteria not met: ${unmet}. ` : ''}The worker's report: ${summary}${unfinished ? ` Not finished: ${unfinished}` : ''}`,
   epicBrief: (title) => `The task is part of the epic "${title}".`,
+  openEpics: (epics, more) => `Open epics: ${epics}${more ? `; and ${more} more` : ''}.`,
+  openEpic: (e) => `"${e.title}" (id ${e.id}; ${e.done}/${e.all} done${e.running.length ? `; running: ${e.running.map((t) => `"${t}"`).join(', ')}` : ''}${e.waiting.length ? `; waiting for you: ${e.waiting.map((t) => `"${t}"`).join(', ')}` : ''}; last move ${e.days === 0 ? 'today' : e.days === 1 ? '1 day ago' : `${e.days} days ago`})`,
   needMissing: (id) => `There is no task ${id} to wait for`,
   needCircle: (task, other) => `"${task}" cannot wait for "${other}": that one waits for this task, directly or through others`,
   agentsMoveHere: (from, to) => `Agents and DuckDock move tasks from "${from}" to "${to}", not you.`,
