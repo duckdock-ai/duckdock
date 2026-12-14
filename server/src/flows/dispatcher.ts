@@ -37,6 +37,8 @@ import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
 
 const sleeps = (task: Task) => !!task.wake && task.wake > Date.now();
+const waitsHere = (task: Task) => task.status === 'running' && !!task.wake;
+const waitingHere = () => listProjects().flatMap((p) => runningTasks(p.id)).filter(waitsHere);
 let wakeTimer: ReturnType<typeof setTimeout> | undefined;
 const answerBy = (stage: Stage) => (stage.policy?.answer_hours ? Date.now() + stage.policy.answer_hours * HOUR_MS : null);
 const awaitingAnswer = () => listTasks().filter((t) => t.status === 'review' && !!t.wake);
@@ -51,7 +53,7 @@ function noAnswers() {
 }
 function wakeAtNext() {
   clearTimeout(wakeTimer);
-  const next = [...listProjects().flatMap((p) => readyTasks(p.id)).filter(sleeps), ...awaitingAnswer()].map((t) => t.wake ?? 0).sort((a, b) => a - b)[0];
+  const next = [...listProjects().flatMap((p) => readyTasks(p.id)).filter(sleeps), ...awaitingAnswer(), ...waitingHere()].map((t) => t.wake ?? 0).sort((a, b) => a - b)[0];
   if (next) wakeTimer = setTimeout(tick, Math.min(next - Date.now(), DAY_MS));
 }
 
@@ -72,13 +74,26 @@ function aloneAt(task: Task, running: boolean): string[] {
   } catch { return []; }
 }
 
+function wakeHere(p: Project, taken: Record<Performer, number>, places: Record<Performer, number>) {
+  for (const t of runningTasks(p.id).filter((one) => waitsHere(one) && !sleeps(one))) {
+    const work = workOf(t);
+    if (taken[work] + 1 > places[work]) continue;
+    taken[work] += 1;
+    const woken = setTask(t.id, { wake: null }, false) ?? t;
+    const stage = stageAt(routeIfAny(woken) ?? { stages: [] }, woken.stage_id);
+    if (stage) addEvent(t.id, 'system', 'dock', m().wokeToCheck(stage.name));
+    void runTask(woken, p);
+  }
+}
+
 export function tick() {
   noAnswers();
   wakeAtNext();
   for (const p of listProjects()) {
     const places = placesFor(p);
     const taken: Record<Performer, number> = { agent: 0, dock: 0, human: 0 };
-    for (const t of runningTasks(p.id)) taken[workOf(t)] += 1;
+    for (const t of runningTasks(p.id).filter((one) => !waitsHere(one))) taken[workOf(t)] += 1;
+    wakeHere(p, taken, places);
     const schema = projectProperties(p);
     const waiting = readyTasks(p.id).filter((task) => !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, rank: priorityRank(schema, taskProps(task)) })).sort((a, b) => a.rank - b.rank);
     const held = new Set(runningTasks(p.id).flatMap((t) => aloneAt(t, true)));
@@ -254,7 +269,7 @@ function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
 
 function settle(task: Task, at: Place, result: StepResult) {
   switch (result.kind) {
-    case RESULT.waits: setTask(task.id, { status: 'ready', wake: result.until, activity: m().waitingUntil(at.stage.name, result.until) }); result.afterwards?.(); return;
+    case RESULT.waits: setTask(task.id, { ...(result.stays ? {} : { status: 'ready' as const }), wake: result.until, activity: m().waitingUntil(at.stage.name, result.until) }); result.afterwards?.(); return;
     case RESULT.holds: stepEnds(task.id, { status: 'held', note: result.text }); hold(task.id, at.runId, result); return;
     case RESULT.ends: settleEnded(task, at, result); return;
     default: { const never: never = result; return never; }

@@ -105,6 +105,18 @@ test('a council forks to three proposers at once, judges see the proposals blind
   expect(final).toContain('I vote for A.');
 }, TEST_WITHIN_MS);
 
+const eventShape = z.array(z.object({ kind: z.string(), detail: z.string().nullish() }));
+const movesOf = async (id: string) => (await dock.get(`/api/tasks/${id}/events`, eventShape)).filter((one) => one.kind === 'status').map((one) => z.object({ from: z.string(), to: z.string() }).parse(JSON.parse(one.detail ?? '{}')));
+
+test('a task that waits for its branches stays in progress instead of moving back to the queue on every wake', async () => {
+  const stages = [{ id: 'one', name: 'One', kind: 'command', settings: { command: 'sleep 1' } }, { id: 'two', name: 'Two', kind: 'command', settings: { command: 'sleep 2' } }, { id: 'met', name: 'Met', kind: 'join' }];
+  const edges = [{ from: '$start', to: 'one', on: 'pass' }, { from: '$start', to: 'two', on: 'pass' }, { from: 'one', to: 'met', on: 'pass' }, { from: 'one', to: '$end', on: 'fail' }, { from: 'two', to: 'met', on: 'pass' }, { from: 'two', to: '$end', on: 'fail' }, { from: 'met', to: '$end', on: 'pass' }];
+  const flow = await dock.call('pipeline.graph', { name: 'Steady', ...graphOf(stages, edges) }, idShape);
+  const task = await dock.call('task.create', { project_id: projectId, title: 'Wait steadily', pipeline: flow.id, start: true }, idShape);
+  await done(task.id);
+  expect((await movesOf(task.id)).map((one) => `${one.from}>${one.to}`)).toEqual(['backlog>ready', 'ready>running', 'running>done']);
+}, TEST_WITHIN_MS);
+
 test('a branch that ends before the join reaches it as skipped, and the join does not wait for it', async () => {
   const stages = [{ id: 'gate', name: 'Gate', kind: 'condition', settings: { checks: JSON.stringify([{ left: '{{task.title}}', operator: 'equals', right: 'never' }]) } }, { id: 'echo', name: 'Echo', kind: 'command', settings: { command: 'true' } }, { id: 'meet', name: 'Meet', kind: 'join' }];
   const edges = [{ from: '$start', to: 'gate', on: 'pass' }, { from: '$start', to: 'echo', on: 'pass' }, { from: 'gate', to: 'meet', on: 'pass' }, { from: 'gate', to: '$end', on: 'no' }, { from: 'echo', to: 'meet', on: 'pass' }, { from: 'echo', to: '$end', on: 'fail' }, { from: 'meet', to: '$end', on: 'pass' }];

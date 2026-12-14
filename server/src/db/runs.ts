@@ -1,5 +1,5 @@
 import { redacted } from '../platform/redact.js';
-import { and, count, desc, eq, gt, gte, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, isNull, ne, sql } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
 import './core.js';
@@ -71,7 +71,7 @@ export const taskSpentWeighted = (taskId: string): number => orm.select({ tokens
 export const projectSpentSince = (projectId: string, since: number): number => orm.select({ tokens: SUM_WEIGHTED }).from(runs).where(and(eq(runs.project_id, projectId), gte(runs.started, since))).get()?.tokens ?? 0;
 const MAX_RESUMES = 3;
 export function recoverInterrupted() {
-  const stuck: Task[] = orm.select().from(tasks).where(eq(tasks.status, 'running')).all();
+  const stuck: Task[] = orm.select().from(tasks).where(and(eq(tasks.status, 'running'), isNull(tasks.wake))).all();
   orm.update(runs).set({ status: 'interrupted', ended: Date.now() }).where(eq(runs.status, 'running')).run();
   for (const t of stuck) {
     const cuts = orm.select({ n: COUNT }).from(runs).where(and(eq(runs.task_id, t.id), eq(runs.status, 'interrupted'))).get()?.n ?? 0;
