@@ -35,6 +35,7 @@ import './here/hereCommands.js';
 import './plugins/standard/upload.js';
 import './admin/measureCommands.js';
 import './improve/improvements.js';
+import './improve/problems.js';
 import { IMPROVE_SWEEP_MS, sweepImprovements } from './improve/review.js';
 import { DEFAULT_THEME, THEME_SETTING } from './platform/theme.shared.js';
 import { desktopUpdates, setupLater } from './settings/config.js';

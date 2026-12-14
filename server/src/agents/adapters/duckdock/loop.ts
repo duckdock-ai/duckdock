@@ -51,6 +51,7 @@ export interface LoopSpec {
   compactor?: Compactor | undefined;
   streams?: boolean | undefined;
   compactOnly?: boolean | undefined;
+  elapsed?: (() => string) | undefined;
 }
 export interface Compactor { port: ModelPort; model: string; output: number }
 
@@ -235,6 +236,8 @@ async function* settle(run: Run, answer: Answer): AsyncGenerator<AgentEvent, Fin
         run.noticed = true;
         parts.push({ type: 'text', text: m().turnsNotice(run.turns, run.spec.maxTurns) });
       }
+      const elapsed = run.spec.elapsed?.() ?? '';
+      if (elapsed) parts.push({ type: 'text', text: elapsed });
       remember(run, { role: 'user', parts });
       return run.ended ? failed(run.ended) : null;
     }

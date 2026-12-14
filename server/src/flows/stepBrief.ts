@@ -4,7 +4,9 @@ import { readJson } from '../platform/stored.js';
 import { projectProperties, readableProps } from '../fields/properties.js';
 import { taskValues } from '../fields/taskExtensions.js';
 import { type StepContract } from '../knowledge/memory.js';
-import { getAgent, getTask, listEvents, taskCriteria, type Stage, type Task } from '../db.js';
+import { getAgent, getTask, listEvents, taskCriteria, taskSpentWeighted, type Stage, type Task } from '../db.js';
+import { policyOf } from './stepPolicy.js';
+import { MINUTE_MS } from '../platform/units.js';
 import { stageAll } from '../platform/git.js';
 import { getLanguage, m } from '../platform/i18n.js';
 import { COMMENT } from '../shapes/taskComments.shared.js';
@@ -35,10 +37,17 @@ function outputBrief(form: Record<string, unknown> | null, language: string): st
   const fields = fieldsOf(form, language);
   return fields.length ? m().outputAsked(fields.map((field) => `- ${field.id} (${field.kind}${field.required ? ', required' : ''}): ${field.title}${field.description ? ` — ${field.description}` : ''}`).join('\n')) : '';
 }
-export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | null): Promise<string> {
+const startedAt = (at: number): string => { const day = new Date(at); return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')} ${String(day.getHours()).padStart(2, '0')}:${String(day.getMinutes()).padStart(2, '0')}`; };
+export function limitsLine(run: Pick<AgentRun, 'task' | 'at'>, turns: number, at: number): string {
+  const budget = run.at.project.task_budget_tokens;
+  return m().stepLimits({ started: startedAt(at), turns, minutes: policyOf(run.at.stage).timeoutMs / MINUTE_MS, budget, left: budget > 0 ? Math.max(0, budget - taskSpentWeighted(run.task.id)) : 0 });
+}
+export interface Shown { turns: number; at: number }
+export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | null, shown: Shown): Promise<string> {
   const { task, at: { project }, type } = run;
   const stated = Object.entries(readableProps(projectProperties(project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
-  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage())].filter(Boolean).join('\n\n');
+  const limits = sessionId ? '' : limitsLine(run, shown.turns, shown.at);
+  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage()), limits].filter(Boolean).join('\n\n');
   const notes = takeNotes(task.id, [run.at.stage.name, getAgent(run.at.stage.agent_id)?.name ?? '']);
   const input = [notes, fresh.pending_input.trim()].filter(Boolean).join('\n\n');
   if (type.readOnly !== true) return sessionId ? input || m().workContinue : m().workFirst(fresh.title, described, input);

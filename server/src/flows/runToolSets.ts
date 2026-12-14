@@ -1,6 +1,6 @@
 import type { RunRole, ToolContext } from '../knowledge/memory.js';
 
-const WORKING_SET: readonly string[] = ['report_result', 'submit_review', 'ask_operator', 'block_task', 'leave_note', 'propose_task', 'memory_search', 'memory_read'];
+const WORKING_SET: readonly string[] = ['report_result', 'submit_review', 'ask_operator', 'report_problem', 'block_task', 'leave_note', 'propose_task', 'memory_search', 'memory_read'];
 export const STEP_RESULT: Record<RunRole, string> = { work: 'report_result', review: 'submit_review' };
 const LINKED_ONLY = ['linked_files', 'linked_read', 'linked_search', 'linked_knowledge'];
 

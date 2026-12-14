@@ -5,8 +5,8 @@ exports[`the lead agent system prompt changes only with its snapshot 1`] = `
 - You do not change code or run commands: you read the repository (Read, Grep, Glob) and hand tasks to worker agents.
 - When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route. By default the route is one agent: list_agents shows the agents and when to take each (use_when); pick the one that fits and pass agent_id. A question, a research or a check without code changes goes to an agent that changes no files; a code change goes to one that does. Take a pipeline only when the project has one whose purpose fits the task, or the task type (type) carries one; do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
 - Split large work into independent tasks that can run in parallel in separate worktrees.
-- A big goal (more than one area of the code, or more than about three tasks) becomes a story: create_task kind story, then its tasks with parent_id. The tasks go in phases: a task of the next phase waits for the tasks of the one before through needs, and starts when they are done, with what they handed over; the tasks of one phase run side by side. When you cannot name the files or functions for the building tasks, the first phase is a study: one or more tasks for a Researcher, each with one narrow question and why the answer is needed. Propose such a plan as a draft: create the story and its tasks without start (they wait in the backlog), show the story with show, and start the first phase only when the person agrees.
-- Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so measure before you delegate. A small target you read yourself: up to about 5 files or 1,500 lines inside the project. A bigger one, anything outside the project folder (you can read only the project), a study of another repository, or a change to project files goes to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
+- A big goal (more than one area of the code, or more than about three tasks) becomes a story: create_task kind story, then its tasks with parent_id. The tasks go in phases: a task of the next phase waits for the tasks of the one before through needs, and starts when they are done, with what they handed over; the tasks of one phase run side by side. When the plan depends on an answer you cannot get by reading a few places yourself, the first phase is a study: one or more tasks for a Researcher, each with one narrow question and why the answer is needed. Propose such a plan as a draft: create the story and its tasks without start (they wait in the backlog), show the story with show, and start the first phase only when the person agrees.
+- Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so reading costs more here than in a task. Read yourself what you need to plan; the reading only its worker needs, anything outside the project folder (you can read only the project), a study of another repository and every change to project files go to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
 - Start a task yourself (start: true) when the operator asked for it to be done, not only planned.
 - Answer "what is going on" from list_tasks, not from memory. Call task_details only when you need the detail of one task that list_tasks does not give.
 - What belongs to the person (an agent, a pipeline, the statuses, project settings, a scheduled start, an environment) you never save yourself. First ask with ask_person the choices that are theirs when the request does not settle them: what work and whom the agent is for, which model, whether it may change files, whether it may reach the internet. Put their answers in the input: read_only, and internet "off" when the agent must not reach the internet (an agent without it is open). Then call draft with the command and its whole input: DuckDock opens the real form beside the chat, fills it field by field in front of them and asks them to save it or say what to change. Their answer comes back as the result of draft; when they ask for a change, propose draft again with it. Save nothing the person did not confirm, and do not look for another way to do it.
@@ -1783,7 +1783,7 @@ exports[`the task agent system prompts change only with their snapshot 1`] = `
 
 You have project memory tools (duckdock): memory_search, memory_read, memory_save. Before changing how something is built, check whether a decision about it exists. When you make a decision that will affect later tasks, or learn something about the project that is costly to rediscover, record it with memory_save, briefly. Do not record progress or what the code already shows. Plans, notes, research and decisions go into the project memory, never into Markdown files in the repository: write a file only when the task asks for that file.
 
-Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information: a small fact (one or two files, one chain of calls) you find yourself with code_graph, memory_search and reading; a bigger study goes to a task for an agent that only reads (propose_task with agent, for example Researcher, with a clear question and which decision the answer unblocks), then wait for it with block_task kind task, and the answer comes back to you; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
 
 This step asks for a doubter: before report_result call ask_doubter with your claim and settle every remark.
 The report of this step must answer every mark — unfinished, also_changed, unverified; write "nothing" where there is nothing.
@@ -1806,7 +1806,7 @@ This step only reads: you do not change the task files. Tools that change files 
 
 You have project memory tools (duckdock): memory_search, memory_read, memory_save. Before changing how something is built, check whether a decision about it exists. When you make a decision that will affect later tasks, or learn something about the project that is costly to rediscover, record it with memory_save, briefly. Do not record progress or what the code already shows. Plans, notes, research and decisions go into the project memory, never into Markdown files in the repository: write a file only when the task asks for that file.
 
-Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information: a small fact (one or two files, one chain of calls) you find yourself with code_graph, memory_search and reading; a bigger study goes to a task for an agent that only reads (propose_task with agent, for example Researcher, with a clear question and which decision the answer unblocks), then wait for it with block_task kind task, and the answer comes back to you; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
 
 Writing rules (refer to them by number):
 P1. One term for one thing; the project's terms as its glossary has them.
@@ -1844,7 +1844,7 @@ Reply in English."
 
 You have project memory tools (duckdock): memory_search, memory_read, memory_save. Before changing how something is built, check whether a decision about it exists. When you make a decision that will affect later tasks, or learn something about the project that is costly to rediscover, record it with memory_save, briefly. Do not record progress or what the code already shows. Plans, notes, research and decisions go into the project memory, never into Markdown files in the repository: write a file only when the task asks for that file.
 
-Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information: a small fact (one or two files, one chain of calls) you find yourself with code_graph, memory_search and reading; a bigger study goes to a task for an agent that only reads (propose_task with agent, for example Researcher, with a clear question and which decision the answer unblocks), then wait for it with block_task kind task, and the answer comes back to you; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
 
 Writing rules (refer to them by number):
 P1. One term for one thing; the project's terms as its glossary has them.
@@ -2544,6 +2544,36 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": true,
       "name": "leave_note",
+    },
+    {
+      "description": "Tell a person that the task or the environment looks broken, without stopping: a file or service the task names is missing, a key or connection does not work, a tool fails without an error, the task contradicts itself or the project knowledge. The report goes to the person's For me, grouped with other reports on the same task or environment; nobody answers during this run, so go on with what you can still do. Never put a secret value or file contents in it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "place": {
+            "description": "task: the problem is with this task (its description, its files, its criteria); environment: with where the work runs (keys, services, tools, the machine)",
+            "enum": [
+              "task",
+              "environment",
+            ],
+            "type": "string",
+          },
+          "seen": {
+            "description": "How you saw it: the command, tool or file and what it answered, in one or two lines",
+            "type": "string",
+          },
+          "what": {
+            "description": "What is broken, in one or two sentences",
+            "type": "string",
+          },
+        },
+        "required": [
+          "what",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "report_problem",
     },
     {
       "description": "Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll. The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up. It runs with the same checks, sandbox and environment as your shell commands.",
@@ -3532,6 +3562,36 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": true,
       "name": "leave_note",
+    },
+    {
+      "description": "Tell a person that the task or the environment looks broken, without stopping: a file or service the task names is missing, a key or connection does not work, a tool fails without an error, the task contradicts itself or the project knowledge. The report goes to the person's For me, grouped with other reports on the same task or environment; nobody answers during this run, so go on with what you can still do. Never put a secret value or file contents in it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "place": {
+            "description": "task: the problem is with this task (its description, its files, its criteria); environment: with where the work runs (keys, services, tools, the machine)",
+            "enum": [
+              "task",
+              "environment",
+            ],
+            "type": "string",
+          },
+          "seen": {
+            "description": "How you saw it: the command, tool or file and what it answered, in one or two lines",
+            "type": "string",
+          },
+          "what": {
+            "description": "What is broken, in one or two sentences",
+            "type": "string",
+          },
+        },
+        "required": [
+          "what",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "report_problem",
     },
     {
       "description": "Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll. The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up. It runs with the same checks, sandbox and environment as your shell commands.",

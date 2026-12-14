@@ -5,6 +5,13 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **Agents see their real limits.** An agent's first message names when the step started, its turns,
+  the step timeout and what is left of the task's token budget; about every ten minutes it is told how
+  much time has passed.
+- **Agents report a broken task or environment without stopping.** `report_problem` is there for every
+  agent; the reports reach *For me*, grouped per task and for the environment, with repeats counted.
+- **Delegation when it pays off.** Workers and the lead agent read what they need themselves and hand a
+  study away only when it is a separate question, instead of a fixed count of files.
 - **Spending limits hold during a run.** A run that crosses the task, daily or new weekly limit stops at
   its next tool call, and the task waits for you with the reason and its session kept. Tokens of
   sub-agents count toward the limits, and each run is weighed by the price of the model it ran on.

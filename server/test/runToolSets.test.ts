@@ -7,6 +7,7 @@ import type { ToolContext } from '../src/knowledge/memory.js';
 import type { Skill } from '../src/knowledge/skills.js';
 import '../src/tasks/taskTools.js';
 import { m } from '../src/platform/i18n.js';
+import '../src/improve/problems.js';
 
 const base: ToolContext = { projectId: 'p', taskId: 't', author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome() };
 const reviewer: ToolContext = { ...base, readOnly: true, role: 'review' };
@@ -14,7 +15,7 @@ const skill: Skill = { name: 'doubt', description: '', scope: 'bundled', origin:
 const loaded = (ctx: ToolContext) => runToolsOf(ctx).filter((tool) => tool.loaded).map((tool) => tool.name).sort();
 const offered = (ctx: ToolContext) => runToolsOf(ctx).map((tool) => tool.name);
 
-const WORKING_SET = ['ask_operator', 'block_task', 'leave_note', 'memory_read', 'memory_search', 'propose_task', 'report_result', 'submit_review'];
+const WORKING_SET = ['ask_operator', 'block_task', 'leave_note', 'memory_read', 'memory_search', 'propose_task', 'report_problem', 'report_result', 'submit_review'];
 
 test('a work step and a review step start with one working set loaded, so both send the same tool list, and keep the rest of their tools deferred behind tool search', () => {
   expect(loaded(base)).toEqual(WORKING_SET);
