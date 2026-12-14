@@ -1,7 +1,7 @@
 import { type StepResult, type Waiting, ends, holds, waits } from '../shapes/stepResult.shared.js';
 import { stepType, PASS } from './steps.js';
 import { BLOCK, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
-import { addEvent, getTask, noteReport, setTask, type Project, type Task } from '../db.js';
+import { addEvent, evidenceOfTask, getTask, noteReport, setTask, type Project, type Task } from '../db.js';
 import { endingOf, handTo } from './handoff.js';
 import { waitEnds } from '../shapes/pipeline.shared.js';
 import { MINUTE_MS } from '../platform/units.js';
@@ -12,6 +12,9 @@ import { addedComments } from './noComments.js';
 import { AgentRun } from './agentRun.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
+import { z } from 'zod';
+import { readJson } from '../platform/stored.js';
+import { proposeGotcha, type SettledFinding } from '../knowledge/fromFindings.js';
 
 function readVerdict(text: string): Verdict | null {
   const said = [...text.matchAll(/VERDICT:\s*(\w+)/gi)].at(-1)?.[1]?.toLowerCase();
@@ -116,9 +119,17 @@ const reviewOf = (run: AgentRun) => {
   return run.outcome.review ?? (spoken ? { verdict: spoken, summary: run.lastMessage, findings: [] } : null);
 };
 
+const findingShape = z.object({ findings: z.array(z.object({ file: z.string(), line: z.number().nullable(), severity: z.string(), text: z.string() })).default([]) });
+const lastFindings = (taskId: string, step: string): SettledFinding[] => {
+  const last = evidenceOfTask(taskId).find((row) => row.kind === EVIDENCE_KIND.review && row.step === step);
+  return last?.status === 'failed' ? readJson(last.data, findingShape, { findings: [] }).findings : [];
+};
+
 export async function judged(task: Task, run: AgentRun): Promise<Exclude<StepResult, Waiting>> {
   const review = reviewOf(run);
   if (review && run.at.stage.kind === STEP.review) {
+    const settled = review.verdict === PASS ? lastFindings(task.id, run.at.stage.name) : [];
+    if (settled.length) proposeGotcha(getTask(task.id) ?? task, run.at.stage.name, settled);
     const findings = review.findings.map((one) => ({ ...one, state: 'open' }));
     await recordEvidence({ task: getTask(task.id) ?? task, project: run.at.project, kind: EVIDENCE_KIND.review, step: run.at.stage.name, source: EVIDENCE_SOURCE.review, status: review.verdict === PASS ? 'passed' : 'failed', data: { verdict: review.verdict, summary: review.summary.slice(0, REPORT_SUMMARY_CHARS), findings, [OPEN_FIELD]: findings.length } });
   }

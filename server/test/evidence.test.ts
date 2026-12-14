@@ -14,7 +14,7 @@ const recordShape = z.object({ kind: z.string(), source: z.string(), status: z.s
 const evidenceShape = z.object({ kinds: z.array(shownShape), records: z.array(recordShape) });
 const taskShape = z.object({ id: z.string(), status: z.string(), branch: z.string().nullable(), worktree: z.string().nullable(), evidence: z.array(shownShape).optional() });
 const stateShape = z.object({ tasks: z.array(taskShape) });
-const askedShape = z.object({ system: z.unknown().optional(), messages: z.array(z.object({ role: z.string(), content: z.unknown() })) });
+const askedShape = z.object({ system: z.unknown().optional(), tools: z.array(z.object({ name: z.string() })).optional(), messages: z.array(z.object({ role: z.string(), content: z.unknown() })) });
 
 const sse = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 const opening = () => sse('message_start', { type: 'message_start', message: { id: 'msg', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } });
@@ -27,11 +27,26 @@ const plainAnswer = (text: string) => Response.json({ id: 'msg', type: 'message'
 const REVIEWED = 'Review the greeting';
 const GOALS = 'Write the hello file';
 const PLAIN_ROUTE = 'Write the plain file';
+const REVIEW_TWICE = 'Review until the name is right';
+const SERVED = 'Write the served file';
+const firstAsked = new Map<string, string>();
 const FINDINGS = [{ file: 'hello.txt', line: 1, severity: 'minor', text: 'Say hello in full' }, { file: 'hello.txt', severity: 'minor', text: 'End with a newline' }];
 const SCRIPTS: Record<string, (n: number) => Response> = {
   [REVIEWED]: (n) => (n === 0 ? calls('submit_review', { verdict: 'pass', summary: 'The greeting is fine.', findings: FINDINGS }) : said('Done.')),
   [PLAIN_ROUTE]: (n) => (n === 0 ? calls('Write', { file_path: 'plain.txt', content: 'plain\n' }) : n === 1 ? calls('report_result', { summary: 'Wrote plain.txt.' }) : said('Done.')),
   [GOALS]: (n) => (n === 0 ? calls('Write', { file_path: 'hello.txt', content: 'hello\n' }) : n === 1 ? calls('report_result', { summary: 'Wrote hello.txt.', criteria: [{ text: 'hello.txt says hello', met: true, evidence: 'hello.txt line 1' }] }) : said('Done.')),
+};
+const writeAgain = (messages: z.infer<typeof askedShape>['messages']): Response => {
+  const lastSaid = JSON.stringify(messages.filter((one) => one.role === 'assistant').at(-1)?.content ?? '');
+  if (!JSON.stringify(messages.at(-1)?.content ?? '').includes('tool_result')) return calls('Write', { file_path: 'r2.txt', content: `round ${messages.length}\n` });
+  return lastSaid.includes('report_result') ? said('Done.') : calls('report_result', { summary: 'Wrote r2.txt.' });
+};
+const reviewTwice = (messages: z.infer<typeof askedShape>['messages']): Response => {
+  if (JSON.stringify(messages.at(-1)?.content ?? '').includes('tool_result')) return said('Done.');
+  const rounds = messages.filter((one) => one.role === 'assistant' && JSON.stringify(one.content).includes('submit_review')).length;
+  return rounds === 0
+    ? calls('submit_review', { verdict: 'changes', summary: 'The file name is unclear.', findings: [{ file: 'r2.txt', line: 1, severity: 'major', text: 'Name the output file after what it holds' }] })
+    : calls('submit_review', { verdict: 'pass', summary: 'Fixed.' });
 };
 const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
 const model = Bun.serve({
@@ -41,6 +56,8 @@ const model = Bun.serve({
     const asked = askedShape.parse(await req.json());
     if (JSON.stringify(asked.system ?? '').includes('You are the doubter')) return plainAnswer('NOTHING');
     const first = JSON.stringify(asked.messages[0]?.content ?? '');
+    if (first.includes(SERVED) && !firstAsked.has(SERVED)) firstAsked.set(SERVED, first);
+    if (first.includes(REVIEW_TWICE)) return asked.tools?.some((one) => one.name === 'submit_review') ? reviewTwice(asked.messages) : writeAgain(asked.messages);
     const title = Object.keys(SCRIPTS).find((one) => first.includes(one));
     const script = title ? SCRIPTS[title] : undefined;
     return script ? script(answered(asked.messages)) : said('Done.');
@@ -230,4 +247,21 @@ test('a task without a pipeline is held by the project gate', async () => {
   await waiting(made.id);
   expect((await gateOfTask(made.id))?.gate).toMatchObject({ state: 'unsatisfied', blocks: true, checks: [{ value: 'passed', passed: true }, { value: 'missing', passed: false }] });
   await expect(dock.call('task.approve', { id: made.id }, z.unknown())).rejects.toThrow('409');
+}, TEST_WITHIN_MS);
+
+const proposalShape = z.array(z.object({ kind: z.string(), title: z.string(), body: z.string(), status: z.string() }));
+
+test.if(sandboxReady())('review findings settled in a later round are proposed as a gotcha page of the task', async () => {
+  const task = await started(REVIEW_TWICE, [{ name: 'Write', type: 'work', agent: coder }, { name: 'Check', type: 'check' }, { name: 'Look', type: 'review', agent: reviewer }, { name: 'Agree', type: 'human' }]);
+  const proposals = await dock.get(`/api/tasks/${task.id}/proposals`, proposalShape);
+  expect(proposals).toEqual([expect.objectContaining({ kind: 'gotcha', status: 'open', title: 'Gotcha: Name the output file after what it holds' })]);
+  expect(proposals[0]?.body).toContain('`r2.txt:1`');
+}, TEST_WITHIN_MS);
+
+test('a confirmed standard reaches the worker before it starts', async () => {
+  await dock.call('memory.save', { project_id: projectId, kind: 'standard', title: 'Files end with a newline', body: 'Every text file ends with exactly one newline.' }, z.unknown());
+  const made = await dock.call('task.create', { project_id: projectId, title: SERVED, description: 'Write served.txt.', agent_id: coder, start: true }, idShape);
+  await waiting(made.id);
+  const first = firstAsked.get(SERVED) ?? '';
+  expect(first).toContain('Every text file ends with exactly one newline.');
 }, TEST_WITHIN_MS);
