@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: What to do when DuckDock does not start, a connection fails, an agent does not run or a task waits, and answers to common questions.
+description: What to do when DuckDock does not start, a connection fails, an agent does not run or a task waits.
 ---
 
 # Troubleshooting
@@ -28,14 +28,20 @@ state you see.
 | The data folder cannot be written | `duckdock doctor` names the folder. Fix its owner or rights, or set `DUCKDOCK_HOME` to a folder you own. |
 | "This database was written by a newer DuckDock" | The data folder was used by a newer version. Update DuckDock, or restore a copy made before the update from `backups/`. See [Upgrades of the database](./configuration.md#upgrades-of-the-database). |
 | "Database migration … failed and was rolled back" | Nothing was changed. Report it with the log; meanwhile run the previous version on a copy of the data folder. |
-| The desktop app says "DuckDock did not start" | It shows the last lines of the server's log. The causes are the same as above. |
 | `duckdock: command not found` | The installer links the command into Bun's folder of programs. Add `~/.bun/bin` to your PATH, or run `bun duckdock …` in the checkout. |
 | The commands `projects`, `tasks`, `task …` are missing | They come from the running DuckDock and appear only when it answers. Start it with `duckdock server start` or `duckdock server run`. |
 
-## The app does not open (macOS, Windows, Linux)
+## The desktop app
 
-The builds are not signed yet. Follow [Opening an unsigned build](../getting-started/desktop.md#opening-an-unsigned-build).
-On Linux, an AppImage that does not start may need `libfuse2`.
+| What you see | What to do |
+|---|---|
+| <Label>DuckDock did not start</Label> | The server didn't answer when the app opened. The window shows the last lines of its log; the causes are the ones above. |
+| <Label>DuckDock's server stopped</Label> | The server stopped while the app was open. Your tasks and settings are safe. Press <Label>Restart</Label>, or <Label>Open log</Label> to see why it stopped. |
+| The app asks before quitting | Agents are still working or the lead agent is still answering. <Label>Quit anyway</Label> stops them mid-task; <Label>Keep running</Label> leaves the app open. |
+| The app does not open the first time | The builds are not signed yet. Follow [Opening an unsigned build](../getting-started/desktop.md#opening-an-unsigned-build). On Linux, an AppImage that does not start may need `libfuse2`. |
+
+The desktop app keeps its server on the same port between starts, so links to it keep working. If that port
+is taken, it picks a new one and keeps that.
 
 ## A connection does not work
 
@@ -44,47 +50,52 @@ one of these reasons:
 
 | Reason | What to do |
 |---|---|
-| Sign-in needed | The sign-in expired or was never made. Open the connection and sign in again; for a program such as Claude Code, sign in to it in a terminal first. |
-| Key rejected | The provider did not accept the key or token. Replace it. |
-| Billing problem | The provider reports a balance or payment limit. Check the account with the provider. |
-| Limit reached | The provider does not take requests for now. Wait, or connect another one. See [Provider limits](../guides/provider-limits.md). |
-| Server unreachable | Check the address and that the server runs: `ollama serve`, LM Studio's server switched on. |
-| No reply | The model did not reply in time. Check again. |
-| Model not found | The server does not know this model. Correct the list of models of the connection. |
-| Not working | The details under the reason say what the provider answered. |
+| <Label>Sign-in needed</Label> | The sign-in expired or was never made. Open the connection and sign in again; for a program such as Claude Code, sign in to it in a terminal first. |
+| <Label>Key rejected</Label> | The provider did not accept the key or token. Replace it. |
+| <Label>Billing problem</Label> | The provider reports a balance or payment limit. Check the account with the provider. |
+| <Label>Limit reached</Label> | The provider does not take requests for now. Wait, or connect another one. See [Provider limits](../guides/provider-limits.md). |
+| <Label>Server unreachable</Label> | Check the address and that the server runs: `ollama serve`, LM Studio's server switched on. |
+| <Label>No reply</Label> | The model did not reply in time. Check again. |
+| <Label>Model not found</Label> | The server does not know this model. Correct the list of models of the connection. |
+| <Label>Not working</Label> | The details under the reason say what the provider answered. |
 
-A subscription sign-in (Claude, ChatGPT) works through its own program on this machine. API keys work through
-any runtime; see [Runtimes](../concepts/agents-and-connections.md#runtimes).
+A Claude subscription works only through the Claude Code runtime, and a ChatGPT sign-in only through Codex.
+API keys and your own addresses also work with DuckDock's own runtime. See
+[Providers and local models](../guides/providers-and-local-models.md).
 
 ## An agent does not run
 
 | What you see | What to do |
 |---|---|
-| The task waits, and no model is connected | Connect one under *Models*. Agents wait for a working connection. |
-| The agent run ends because the sandbox could not start | With isolation on, the shell of a task agent runs in the sandbox of the operating system, and the run does not go without it. The sandbox is available on macOS and Linux. Install what the error names, or, knowingly, turn isolation off for the project. See [Sandbox and isolation](../concepts/isolation.md). |
-| A network request of an agent is refused | The host is not on the project's list. Add it to *allowed hosts* in the project settings; the refusal is in the task's feed. |
-| The step stopped at the turn limit | That is the step's budget, not a failure. Start the task again: it continues in the same session. Raise the agent's turn limit if it happens often. |
-| The run does not start because of the spending limit | The task or the project reached its limit in tokens. Raise it in the project settings, or wait for the next day. |
+| The task waits, and no model is connected | Connect one in <Label>Settings › Models</Label>. Agents wait for a working connection. |
+| "This step needs a sandbox" | With isolation on, the shell of a task agent runs in a sandbox, and the run never goes without it. On Linux, install bubblewrap (`bwrap`) with user namespaces allowed. Or, knowingly, turn isolation off for the project, or give the agent the Claude Code runtime. See [Sandbox and isolation](../concepts/isolation.md#the-sandbox-on-each-system). |
+| "The DuckDock runtime works with an API key or an own model address" | The agent is on DuckDock's own runtime, and its connection is a subscription sign-in. Give the agent the Claude Code or Codex runtime, or a connection with a key or an address. |
+| "DuckDock did not start the work: the model runs with a context of … tokens" | A local model's window is under 32,768 tokens. Raise it (Ollama: `num_ctx` or `OLLAMA_CONTEXT_LENGTH`; LM Studio: *Context Length*) and reload the model, or choose a larger one. See [The minimum window](../guides/providers-and-local-models.md#the-minimum-window). |
+| <Label>The agent wants to reach registry.npmjs.org</Label>, or another host | The host isn't on the project's list. Answer in the task: <Label>Allow for this task</Label>, <Label>Allow for the project</Label> or <Label>Refuse</Label>. See [When an agent needs a host that isn't listed](../concepts/isolation.md#when-an-agent-needs-a-host-that-isnt-listed). |
+| The task stopped after refused actions | The agent's actions were refused 3 times in a row or 20 in all. Read the refused actions in the task, then choose <Label>Continue</Label>, <Label>Return with a note</Label> or <Label>Stop</Label>. |
+| The step stopped at the turn limit | That is the step's budget, not a failure. Start the task again: it continues in the same session. Raise the agent's <Label>Turn limit</Label> if it happens often. |
+| The run does not start because of a token limit | The task or the project reached its limit. Raise it in the project settings, or wait for the next day. Past the project's daily limit the lead agent doesn't answer either. |
+| The model call failed after retries | The task's feed names the kind of failure and quotes the provider. See [When a model call fails](../guides/providers-and-local-models.md#when-a-model-call-fails). |
 
 ## A task waits or stops
 
 | What you see | What to do |
 |---|---|
-| *Needs you* | An agent asked a question, a person step was reached, an outcome has no line, or DuckDock could not go further. The task's report says which. |
-| The *Project check* step was passed by, and broken code reached review | The project has no check command, so the step has nothing to run. Set one in the project settings; DuckDock suggests it from the repository. |
+| <Label>Needs you</Label> | An agent asked a question, the work waits for your decision, a person step was reached, an outcome has no line, or DuckDock could not go further. The task says which. |
+| The <Label>Project check</Label> step was passed by, and broken code reached review | The project has no check command, so the step has nothing to run. Set one in the project settings; DuckDock suggests it from the repository. |
 | The agent cannot run the tests | Set the prepare command (for example `bun install` or `npm ci`) so dependencies are installed in every new working copy. |
 | Files such as `.env` are missing in the working copy | Add their paths to the project's carried files. Only files git ignores are carried. |
 | The pull request or CI step waits | The `gh` program is not installed on the machine DuckDock runs on, or nothing gives it access. Install `gh`, then connect GitHub in DuckDock (the task author's own connection or a shared one is used), or run `gh auth login`. See [Code hosts and services](../using/code-hosts-and-services.md). |
 | The model check step waits | The model check needs Java 11 or newer, from your system or `JAVA_HOME`. The step's panel installs the checker program with one button. |
 | The merge step waits | Your own checkout stands on the target branch and has changes that overlap the merge. Commit or put them aside, then run the step again. |
-| The rework rounds are used up | The reviewer and the worker did not agree within the pipeline's `max_loops`. Read the last review and decide. |
+| The rework rounds are used up | The reviewer and the worker did not agree within the pipeline's <Label>Revision rounds</Label>. Read the last review and decide. |
 
 ## A code host does not work
 
 | What you see | What to do |
 |---|---|
-| *DuckDock cannot reach this repository* | The DuckDock app is not installed on that repository, or you did not choose it. Press **Add it on GitHub** (or **Change repositories** in the connection) and tick it. |
-| *Reconnect required* | The access expired or was revoked. Press **Reconnect**: GitHub or GitLab shows a code again, and the chosen repositories stay as they are. |
+| <Label>DuckDock cannot reach this repository</Label> | The DuckDock app is not installed on that repository, or you did not choose it. Press <Label>Add it on GitHub</Label> (or <Label>Change repositories</Label> in the connection) and tick it. |
+| <Label>Reconnect required</Label> | The access expired or was revoked. Press <Label>Reconnect</Label>: GitHub or GitLab shows a code again, and the chosen repositories stay as they are. |
 | A push fails though the connection works | Knowing your account does not prove write access. Check that you, and the app, may push to that repository. |
 | GitLab reaches more projects than you want | A GitLab sign-in sees every project you can reach. To limit it, paste a project or group access token instead. |
 
@@ -92,8 +103,9 @@ any runtime; see [Runtimes](../concepts/agents-and-connections.md#runtimes).
 
 The server listens on this machine only. To open the interface from another machine, start DuckDock with
 `--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name in
-`DUCKDOCK_ALLOWED_HOSTS`. Open DuckDock to people by invite first: otherwise everyone who reaches it is its
-operator. `duckdock doctor` warns about that.
+`DUCKDOCK_ALLOWED_HOSTS` (names separated by commas). Open DuckDock to people by invite first: otherwise
+everyone who reaches it is its operator. `duckdock server run` refuses to listen beyond this machine until
+then, and `duckdock doctor` warns about it.
 
 ## Questions
 

@@ -16,7 +16,7 @@ A limited connection carries a time: *limited until*. Two sources set it.
 
 | Source | What it tells |
 |---|---|
-| The runtime, during a run | An event that the provider refused the request by limit, with the reset time when the provider gives one. |
+| The runtime, during a run | An event that the provider refused the request by limit, with the reset time when the provider gives one. On the DuckDock runtime, a short rate limit is retried first; only a limit that resets later than in a minute ends the turn as limited (see [Providers and local models](./providers-and-local-models.md#when-a-model-call-fails)). |
 | Plan usage | A usage window that is used up completely. |
 
 When a run fails with the reason *limit* and no reset time came with it, DuckDock reads the plan usage again
@@ -64,8 +64,9 @@ stopped for a person.
   one on the machine. With two connections of one provider, work moves to the other when one is limited. See
   [A second account](../concepts/agents-and-connections.md#a-second-account).
 - **Check the connection** after the provider lets you in again. A successful check lifts the limit at once.
-- **Look at the usage.** The connection's card shows the *5 hours* and *week* windows with how much is left
-  and when they reset.
+- **Look at the usage.** The connection's card in <Label>Settings › Models</Label> shows the
+  <Label>5 hours</Label> and <Label>Week</Label> windows with how much is left and when they reset. A limited
+  connection shows until when.
 
 ## Limits that are yours, not the provider's
 
@@ -73,8 +74,8 @@ Three other things stop a run before it starts. They look similar and are not th
 
 | What | Where it is set | What happens |
 |---|---|---|
-| The spending limit of a task or of a project per day | [Project settings](../concepts/projects.md#spending-limits) | The run does not start; the task stops with an explanation and waits for a person. |
-| The daily budget of a connection | The connection | The connection is not given to an agent; the run moves to the next one that fits. |
+| The token limit of a task, or of a project per day | [Project settings](../concepts/projects.md#spending-limits) | The run does not start; the task stops with an explanation and waits for a person. Past the daily limit the lead agent doesn't answer either, until the next day or until the limit is raised. The limits count tokens weighted by price; see [Tokens and spend](../concepts/tokens-and-spend.md). |
+| <Label>Daily token limit</Label> of a connection | The connection | The connection is not given to an agent; the run moves to the next one that fits. |
 | The turn limit of an agent | The agent | The step goes on hold with the session kept; a repeated start continues from the same place. |
 
 ## Sign-in expiry
