@@ -24,6 +24,7 @@ import { run as command } from '../src/platform/command.js';
 import { createProject, createTask, getProject, type Stage } from '../src/db.js';
 import { m } from '../src/platform/i18n.js';
 import '../src/tasks/taskTools.js';
+import '../src/improve/problems.js';
 import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 import { runSpend } from '../src/agents/runSpend.js';
 
