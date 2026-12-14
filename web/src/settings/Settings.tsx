@@ -1,11 +1,14 @@
-import { spentOf } from '../platform/PulseNote';
+import { spentOf, tokensCount } from '../platform/PulseNote';
+import { Badge } from '@astryxdesign/core/Badge';
+import { ISOLATION_OFF } from '../projects/Isolation';
+import { AGENTS_START_ON } from '../projects/AgentsStart';
 import { AgentsStartSettings } from '../projects/AgentsStart';
 import { RepoSettingsTrust } from '../projects/RepoSettings';
 import { SaveBar, SettingDisclosure, SettingGroup, SettingRow } from '../platform/SettingRows';
 import { SettingsFrame, SettingsHome, useLanding, type Crumb, type HomeGroup, type SearchEntry } from './SettingsFrame';
 import { APP_GROUPS, PART_ICONS, PROJECT_GROUPS, PROJECT_PARTS, PROJECTS_ROWS, SECTION_ICONS, SETTING_MARKS, partOf, sectionTitle, type ProjectPart } from './settingsPlaces';
 import { IntroductionSettings } from './Introduction';
-import { showProjectSettings, showSection, showSettingsHome, showSettingsPlace, SETTINGS_HOME, type Place } from '../platform/route';
+import { showView, showProjectSettings, showSection, showSettingsHome, showSettingsPlace, SETTINGS_HOME, type Place } from '../platform/route';
 import { useBranches } from '../platform/useBranches';
 import { PageIcon } from '../knowledge/PageIcon';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
@@ -271,7 +274,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
   const saveBar = <SaveBar dirty={dirty} canSave={!!name.trim() && !!branch.trim()} label={t.settings.unsaved} saveLabel={t.common.save} onSave={save} />;
   if (!part) {
     return (
-      <SettingsFrame trail={[home, { label: t.settings.projectSettings }]} title={project.name} lead={t.settings.leads.project ?? ''} aside={others} search={search}>
+      <SettingsFrame trail={[home, { label: t.settings.projectSettings }]} title={project.name} {...projectHero(t, project, state, others)} lead={t.settings.leads.project ?? ''} search={search}>
         <ProjectHome project={project} open={open} />
         {saveBar}
       </SettingsFrame>
@@ -285,9 +288,30 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
   );
 }
 
+const projectHero = (t: Dict, project: Project, state: State, others: ReactNode) => ({
+  icon: project.icon ? <span className="set-hero-glyph" aria-hidden="true">{project.icon}</span> : undefined,
+  badge: <ProjectBadge project={project} state={state} />,
+  aside: <span className="agent-actions">{others}<Button variant="primary" size="sm" label={t.settings.openBoard} onClick={() => showView('board')} /></span>,
+});
+
+function ProjectBadge({ project, state }: { project: Project; state: State }) {
+  const t = useT();
+  const running = state.tasks.filter((task) => task.project_id === project.id && task.status === 'running').length;
+  return <Badge variant={running ? 'info' : 'neutral'} label={running ? t.settings.runningNow(running) : t.settings.idleNow} />;
+}
+
 function ProjectHome({ project, open }: { project: Project; open: Open }) {
   const t = useT();
-  const meta: Partial<Record<ProjectPart, ReactNode>> = { basics: project.base_branch, code: project.check_command ? <code>{project.check_command}</code> : undefined };
+  const statuses = statusesOf(project).length;
+  const fields = schemaOf(project).length;
+  const meta: Partial<Record<ProjectPart, ReactNode>> = {
+    basics: t.settings.basicsMeta(project.base_branch, project.slots),
+    code: project.check_command ? <code>{project.check_command}</code> : undefined,
+    access: project.isolation === ISOLATION_OFF ? t.settings.notIsolated : t.settings.isolated,
+    automation: project.agents_start === AGENTS_START_ON ? t.settings.startOnTheirOwn : t.settings.startByHand,
+    fields: t.settings.fieldsMeta(statuses, fields),
+    spending: project.daily_budget_tokens ? t.settings.dayLimitMeta(tokensCount(t, project.daily_budget_tokens)) : t.settings.noLimitMeta,
+  };
   const groups: HomeGroup[] = PROJECT_GROUPS.map((group) => ({
     key: group.id, title: t.settings.projectGroups[group.id].title, hint: t.settings.projectGroups[group.id].hint,
     rows: group.parts.map((part) => ({ key: part, icon: PART_ICONS[part], title: t.settings.projectParts[part], hint: t.settings.partHints[part], meta: meta[part], open: () => open('project', part) })),
