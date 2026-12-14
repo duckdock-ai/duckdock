@@ -7,7 +7,8 @@ import './core.js';
 import { orm } from './connection.js';
 import { getTask, setTask } from './tasks.js';
 import { addSpent } from '../shapes/tokens.shared.js';
-import { RUN_KIND, events, runs, tasks, type TaskEvent } from './schema/index.js';
+import { RUN_KIND, events, prompts, runs, tasks, type TaskEvent } from './schema/index.js';
+import { createHash } from 'node:crypto';
 
 const SUM_IN = sql<number>`COALESCE(SUM(${runs.tokens_in}), 0)`.mapWith(Number);
 const SUM_OUT = sql<number>`COALESCE(SUM(${runs.tokens_out}), 0)`.mapWith(Number);
@@ -61,6 +62,13 @@ export function countRunDetail(id: string, key: string, by = 1) {
   const details = runDetailsOf(row);
   orm.update(runs).set({ details: JSON.stringify({ ...details, [key]: (details[key] ?? 0) + by }) }).where(eq(runs.id, id)).run();
 }
+export function setRunPrompt(id: string, text: string): string {
+  const hash = createHash('sha256').update(text).digest('hex');
+  orm.insert(prompts).values({ hash, text, created: Date.now() }).onConflictDoNothing().run();
+  orm.update(runs).set({ prompt_hash: hash }).where(eq(runs.id, id)).run();
+  return hash;
+}
+export const promptText = (hash: string): string | undefined => orm.select({ text: prompts.text }).from(prompts).where(eq(prompts.hash, hash)).get()?.text;
 export function setRunModel(id: string, model: string) {
   if (model) orm.update(runs).set({ model }).where(eq(runs.id, id)).run();
 }
@@ -85,7 +93,7 @@ export const projectSpend = (projectId: string, since: number): KindSpend[] => b
 export interface ModelSpend extends Spent { model: string; runs: number }
 export const projectSpendByModel = (projectId: string, since: number): ModelSpend[] => orm.select({ model: runs.model, runs: COUNT, ...SPENT }).from(runs).where(and(eq(runs.project_id, projectId), gte(runs.started, since))).groupBy(runs.model).orderBy(desc(SUM_WEIGHTED)).all();
 export type RunRow = typeof runs.$inferSelect;
-export const runRowsOf = (taskId: string): RunRow[] => orm.select().from(runs).where(eq(runs.task_id, taskId)).orderBy(runs.started).all();
+export const runRowsOf = (taskId: string): RunRow[] => orm.select().from(runs).where(eq(runs.task_id, taskId)).orderBy(runs.started, sql`rowid`).all();
 export interface PersonSpend { person_id: string; tokens: number; cached: number; runs: number }
 const SUM_ALL = sql<number>`COALESCE(SUM(${runs.tokens_in} + ${runs.tokens_out}), 0)`.mapWith(Number);
 const SUM_COUNTED = sql<number>`COALESCE(SUM(${runs.tokens_in} - ${runs.cache_read} + ${runs.tokens_out}), 0)`.mapWith(Number);

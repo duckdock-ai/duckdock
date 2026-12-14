@@ -443,13 +443,15 @@ function workSettled(run: AgentRun): Promise<void> {
   return stepSettled(task.id, at.project, stepCommitWriter({ projectId: at.project.id, taskId: task.id, title: task.title, step: at.stage.name, summary: outcome.result?.summary ?? '' }));
 }
 
+const turnsHeld = (stage: string, turns: number, summary: string): string => [m().turnsUsedUp(stage, turns), summary ? m().turnsSummary(summary) : ''].filter(Boolean).join('\n\n');
+
 async function afterRun(run: AgentRun) {
   const { task, at, state } = run;
   const now = getTask(task.id);
   if (!now) return;
   if (state.detached) { stepEnds(task.id, { status: 'stopped' }); return; }
   if (run.parked) { settle(now, at, holds(m().spendParked(at.stage.name, run.parked))); return; }
-  if (run.outOfTurns) { settle(now, at, { ...holds(m().turnsUsedUp(at.stage.name, run.outOfTurns)), turns: run.outOfTurns }); return; }
+  if (run.outOfTurns) { settle(now, at, { ...holds(turnsHeld(at.stage.name, run.outOfTurns, run.turnsSummary ?? '')), turns: run.outOfTurns }); return; }
   if (!run.ok && run.refused) { settle(now, at, holds(run.refused)); return; }
   if (!run.ok) {
     const lifts = await limitLifts(run);

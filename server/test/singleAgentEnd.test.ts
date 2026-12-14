@@ -10,7 +10,7 @@ const TEST_WITHIN_MS = 120_000;
 const WAIT_MS = 60_000;
 const idShape = z.object({ id: z.string() });
 const reportShape = z.object({ decided: z.object({ kind: z.string(), text: z.string() }).nullish(), held: z.object({ text: z.string(), question: z.boolean().optional() }).nullish() });
-const taskShape = z.object({ id: z.string(), status: z.string(), decides: z.boolean().optional(), stage_id: z.string().nullable(), branch: z.string().nullable(), worktree: z.string().nullable(), report: z.string(), ahead: z.array(z.object({ kind: z.string() })).optional() });
+const taskShape = z.object({ id: z.string(), status: z.string(), decides: z.boolean().optional(), evidence: z.array(z.object({ kind: z.string(), state: z.string(), open: z.number().nullable() })).optional(), stage_id: z.string().nullable(), branch: z.string().nullable(), worktree: z.string().nullable(), report: z.string(), ahead: z.array(z.object({ kind: z.string() })).optional() });
 const stateShape = z.object({ tasks: z.array(taskShape), agents: z.array(z.object({ name: z.string(), read_only: z.number(), browser: z.number() })), pipelines: z.array(z.unknown()) });
 const chatShape = z.object({ messages: z.array(z.object({ role: z.string(), text: z.string() })) });
 const askedShape = z.object({ messages: z.array(z.object({ role: z.string(), content: z.unknown() })) });
@@ -29,12 +29,17 @@ const ASKS = 'Greet in another language';
 const IN_TEXT = 'Review the readme in words';
 const NOT_MET = 'Check the readme against the rules';
 const SAID_IN_TEXT = 'The readme is short and correct. Nothing to change.';
+const OUT_OF_TURNS = 'Read everything there is';
+const WHERE_STOPPED = 'Read README.md. Left: the rest of the files.';
+const CLAIMS = 'Claim more than was done';
 const report = (summary: string) => calls('report_result', { summary });
 const SCRIPTS: Record<string, ((n: number) => Response)> = {
   [RESEARCH]: (n) => (n === 0 ? report('The readme is at the root.') : said('Done.')),
   [WRITE]: (n) => (n === 0 ? calls('Write', { file_path: 'greeting.txt', content: 'hello\n' }) : n === 1 ? report('Added greeting.txt.') : said('Done.')),
   [NOTHING]: (n) => (n === 0 ? report('Nothing needed a change.') : said('Done.')),
   [IN_TEXT]: () => said(SAID_IN_TEXT),
+  [OUT_OF_TURNS]: (n) => (n === 0 ? calls('Read', { file_path: 'README.md' }) : said(WHERE_STOPPED)),
+  [CLAIMS]: (n) => (n === 0 ? calls('Write', { file_path: 'claimed.txt', content: 'yes\n' }) : n === 1 ? calls('report_result', { summary: 'Wrote two files and proposed a task.', created_tasks: ['no-such-task'], changed_files: ['claimed.txt', 'ghost.txt'] }) : said('Done.')),
   [NOT_MET]: (n) => (n === 0 ? calls('report_result', { summary: 'The readme has no install steps.', criteria: [{ text: 'The readme has install steps', met: false, evidence: 'README.md has one line' }] }) : said('Done.')),
   [ASKS]: (n) => (n === 0 ? calls('ask_operator', { question: 'Which language?' }) : n === 1 ? said('I wait for the answer.') : n === 2 ? report('Greets in Spanish.') : said('Done.')),
 };
@@ -58,6 +63,7 @@ let repo: string;
 let projectId: string;
 let coder: string;
 let researcher: string;
+let brief: string;
 
 beforeAll(async () => {
   dock = await startInstance();
@@ -69,6 +75,7 @@ beforeAll(async () => {
   db.run('UPDATE connections SET ok = 1, checked = ? WHERE id = ?', [Date.now(), connection]);
   db.close();
   coder = (await dock.call('agent.create', { name: 'Fake coder', runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
+  brief = (await dock.call('agent.create', { name: 'Fake brief coder', runtime: 'duckdock', connection_id: connection, model: 'fake', max_turns: 1 }, idShape)).id;
   researcher = (await dock.call('agent.create', { name: 'Fake researcher', read_only: true, runtime: 'duckdock', connection_id: connection, model: 'fake' }, idShape)).id;
 }, TEST_WITHIN_MS);
 afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); });
@@ -169,4 +176,22 @@ test.if(sandboxReady())('a read-only agent that finds a criterion not met hands 
   expect(asked.get(NOT_MET)).toBe(2);
   const events = await dock.get(`/api/tasks/${task.id}/events`, z.array(z.object({ kind: z.string(), text: z.string() })));
   expect(events.some((e) => e.text.includes('sent them back to it once'))).toBe(false);
+}, TEST_WITHIN_MS);
+
+test('a coder out of turns is asked once where it stopped, and its words are in what the task waits on', async () => {
+  const task = await dock.call('task.create', { project_id: projectId, title: OUT_OF_TURNS, description: 'Read the files.', agent_id: brief, start: true }, idShape);
+  const waits = await waiting(task.id);
+  expect(decidedOf(waits).held?.text).toContain(WHERE_STOPPED);
+  expect(asked.get(OUT_OF_TURNS)).toBe(2);
+}, TEST_WITHIN_MS);
+
+test('what a report names as created or changed is checked, and what is not there is shown, not hidden', async () => {
+  const task = await dock.call('task.create', { project_id: projectId, title: CLAIMS, description: 'Write claimed.txt.', agent_id: coder, start: true }, idShape);
+  const waits = await waiting(task.id);
+  expect(waits.evidence?.find((one) => one.kind === 'links')).toEqual({ kind: 'links', state: 'failed', open: 2 });
+  const events = await dock.get(`/api/tasks/${task.id}/events`, z.array(z.object({ kind: z.string(), text: z.string() })));
+  const flagged = events.find((e) => e.text.startsWith('The report names what is not there'))?.text ?? '';
+  expect(flagged).toContain('no-such-task');
+  expect(flagged).toContain('ghost.txt');
+  expect(flagged).not.toContain('claimed.txt');
 }, TEST_WITHIN_MS);

@@ -6,7 +6,7 @@ import { readJson } from '../platform/stored.js';
 import { checksOf, passes, type Check } from '../shapes/condition.shared.js';
 import { announce } from '../platform/lifecycle.js';
 
-export const EVIDENCE_KIND = { review: 'review', check: 'check', goals: 'goals', risk: 'risk' } as const;
+export const EVIDENCE_KIND = { review: 'review', check: 'check', goals: 'goals', risk: 'risk', links: 'links' } as const;
 export const EVIDENCE_SOURCE = { review: 'review', check: 'check', worker: 'worker', doubter: 'doubter', person: 'person', risk: 'risk' } as const;
 export const OPEN_FIELD = 'open';
 const YES = 'yes';
@@ -16,6 +16,7 @@ const SHIPPED: { key: string; applies: Check[]; counts: string; shows: string }[
   { key: EVIDENCE_KIND.check, applies: [hasStep('check')], counts: '', shows: '' },
   { key: EVIDENCE_KIND.goals, applies: [hasStep('work'), { left: '{{task.criteria}}', operator: 'greater', right: '0' }], counts: OPEN_FIELD, shows: '' },
   { key: EVIDENCE_KIND.risk, applies: [{ left: '{{evidence.risk.status}}', operator: 'not_equals', right: 'missing' }], counts: '', shows: 'places' },
+  { key: EVIDENCE_KIND.links, applies: [{ left: '{{evidence.links.status}}', operator: 'not_equals', right: 'missing' }], counts: OPEN_FIELD, shows: '' },
 ];
 
 export function seedEvidenceKinds(): void {

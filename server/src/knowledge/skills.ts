@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { delimiter, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { getSetting, setSetting, skillUsage, type SkillUsage } from '../db.js';
+import { referencedSkills } from '../db/skillNames.js';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import { SERVER_FILES } from '../platform/serverFiles.js';
 import { DAY_MS } from '../platform/units.js';
@@ -69,7 +70,8 @@ function idleDays(skill: Found, usage: SkillUsage | undefined, now: number): num
 }
 
 export function archiveUnusedSkills(now = Date.now()): string[] {
-  const unused = listSkills(undefined, now).filter((s) => s.learned && s.enabled && !s.pinned && s.idle >= ARCHIVE_AFTER_DAYS).map((s) => s.name);
+  const kept = referencedSkills();
+  const unused = listSkills(undefined, now).filter((s) => s.learned && s.enabled && !s.pinned && !kept.has(s.name) && s.idle >= ARCHIVE_AFTER_DAYS).map((s) => s.name);
   for (const name of unused) setSkillEnabled(name, false, true);
   return unused;
 }
@@ -128,10 +130,11 @@ export function listSkills(repoPath?: string, now = Date.now()): (Skill & { idle
   const pinned = skillsPinned();
   const used = new Map(skillUsage().map((u) => [u.skill, u]));
   const archived = skillsArchived();
+  const kept = referencedSkills();
   const told = (s: Found) => {
     const idle = s.learned ? idleDays(s, used.get(s.name), now) : 0;
     const enabled = !off.includes(s.name);
-    return { ...s, enabled, pinned: pinned.includes(s.name), loaded: used.get(s.name)?.loaded ?? 0, lastLoaded: used.get(s.name)?.last_loaded ?? null, idle, stale: enabled && !pinned.includes(s.name) && idle >= STALE_AFTER_DAYS, archived: archived.includes(s.name) };
+    return { ...s, enabled, pinned: pinned.includes(s.name), loaded: used.get(s.name)?.loaded ?? 0, lastLoaded: used.get(s.name)?.last_loaded ?? null, idle, stale: enabled && !pinned.includes(s.name) && !kept.has(s.name) && idle >= STALE_AFTER_DAYS, archived: archived.includes(s.name) };
   };
   return all.filter((s) => (seen.has(s.name) ? false : (seen.add(s.name), true))).sort((a, b) => a.name.localeCompare(b.name)).map(told);
 }

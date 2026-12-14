@@ -95,9 +95,16 @@ export const runs = sqliteTable('runs', {
     model: text().notNull().default(''),
     weighted: integer().notNull().default(0),
     details: text().notNull().default('{}'),
+    prompt_hash: text().notNull().default(''),
 }, (table) => [
   index('runs_project').on(table.project_id, table.started),
 ]);
+
+export const prompts = sqliteTable('prompts', {
+    hash: text().primaryKey(),
+    text: text().notNull(),
+    created: integer().notNull(),
+});
 
 export const events = sqliteTable('events', {
     id: integer().primaryKey({ autoIncrement: true }),

@@ -13,6 +13,7 @@ import { AgentRun, goAgain } from './agentRun.js';
 import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
+import { reportLinksChecked } from './reportLinks.js';
 import { proposeGotcha, type SettledFinding } from '../knowledge/fromFindings.js';
 
 export const reviewerRemarks = (stage: string, text: string) => `Review findings (step "${stage}"). Fix them:\n\n${text}`;
@@ -90,6 +91,7 @@ export async function conclude(task: Task, run: AgentRun): Promise<StepResult | 
     noteReport(task.id, { work: { by: stage.name, ts: Date.now(), ...outcome.result } });
     addEvent(task.id, 'agent', stage.name, formatResult(outcome.result), { runId });
     await goalsAnswered(task, run);
+    await reportLinksChecked(task, run);
   }
   if (outcome.review) noteReport(task.id, { review: { by: stage.name, ts: Date.now(), verdict: outcome.review.verdict, summary: outcome.review.summary, findings: outcome.review.findings.length } });
   if (saidMore(task.id)) { goAgain(task.id, run.at); return null; }

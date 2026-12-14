@@ -19,6 +19,7 @@ export interface RunRecord {
   id: string; kind: string; agent: string; runtime: string; model: string; status: string; started: number; ended: number | null;
   tokens: { tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; cache_write_hour: number; fresh: number; weighted: number };
   tools: ToolTime[]; failed_calls: FailedCall[]; subagents: SubagentRecord[]; details: RunDetails;
+  prompt_hash: string; prompt_changed: boolean;
 }
 
 function toolTimes(calls: { detail: z.infer<typeof toolDetail> }[]): ToolTime[] {
@@ -34,7 +35,12 @@ function toolTimes(calls: { detail: z.infer<typeof toolDetail> }[]): ToolTime[] 
   return [...by.values()].sort((a, b) => b.ms_total - a.ms_total);
 }
 
-function recordOf(run: RunRow, events: TaskEvent[]): RunRecord {
+function promptChanged(run: RunRow, before: RunRow[]): boolean {
+  const last = before.findLast((one) => one.agent_name === run.agent_name && one.kind === run.kind && one.prompt_hash);
+  return !!run.prompt_hash && !!last && last.prompt_hash !== run.prompt_hash;
+}
+
+function recordOf(run: RunRow, events: TaskEvent[], before: RunRow[]): RunRecord {
   const calls = events.filter((e) => e.kind === TOOL_EVENT).flatMap((e) => { const detail = readJson(e.detail, toolDetail); return detail ? [{ event: e, detail }] : []; });
   const failed = calls.filter((c) => c.detail.ok === false).map((c) => ({ tool: c.detail.tool, call: c.event.text, ms: c.detail.ms ?? null, output: (c.detail.output ?? '').slice(0, FAILED_OUTPUT_CHARS) }));
   const subagents = events.filter((e) => e.kind === SUBAGENT_EVENT).flatMap((e) => { const one = readJson(e.detail, subagentDetail); return one ? [one] : []; });
@@ -43,10 +49,12 @@ function recordOf(run: RunRow, events: TaskEvent[]): RunRecord {
     id: run.id, kind: run.kind, agent: run.agent_name, runtime: run.runtime, model: run.model, status: run.status, started: run.started, ended: run.ended,
     tokens: { tokens_in: run.tokens_in, tokens_out: run.tokens_out, cache_read: run.cache_read, cache_write: run.cache_write, cache_write_hour: run.cache_write_hour, fresh, weighted: run.weighted },
     tools: toolTimes(calls), failed_calls: failed, subagents, details: runDetailsOf(run),
+    prompt_hash: run.prompt_hash, prompt_changed: promptChanged(run, before),
   };
 }
 
 export function runRecords(taskId: string): RunRecord[] {
   const events = listEvents(taskId);
-  return runRowsOf(taskId).map((run) => recordOf(run, events.filter((e) => e.run_id === run.id)));
+  const rows = runRowsOf(taskId);
+  return rows.map((run, at) => recordOf(run, events.filter((e) => e.run_id === run.id), rows.slice(0, at)));
 }

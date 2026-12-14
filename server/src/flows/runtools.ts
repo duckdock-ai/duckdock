@@ -29,14 +29,17 @@ export interface RunOutcome {
   proposed: number;
   loaded: string[];
   saved: string[];
+  claimed: Claimed;
 }
-export const emptyOutcome = (): RunOutcome => ({ review: null, result: null, files: [], question: '', asks: [], pausedFor: [], blocked: null, proposed: 0, loaded: [], saved: [] });
+export interface Claimed { tasks: string[]; files: string[] }
+export const emptyOutcome = (): RunOutcome => ({ review: null, result: null, files: [], question: '', asks: [], pausedFor: [], blocked: null, proposed: 0, loaded: [], saved: [], claimed: { tasks: [], files: [] } });
 export const BLOCK = { task: 'task', access: 'access', later: 'later' } as const;
 export type Blocked = { kind: typeof BLOCK.task; text: string; task: string } | { kind: typeof BLOCK.access; text: string } | { kind: typeof BLOCK.later; text: string; minutes: number };
 
 export const REPORT_SUMMARY_CHARS = 1200;
 export const REPORT_TEXT_CHARS = 1200;
 export const REPORT_LIST_ITEMS = 12;
+export const CLAIMS_LISTED = 100;
 const cutText = (text: string, chars: number) => (text.length > chars ? `${text.slice(0, chars)}…` : text);
 const capOf = (data: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(data).map(([key, value]) => [key, capped(value)]));
 function capped(value: unknown): unknown {
@@ -95,20 +98,24 @@ function contractRefusal(args: Record<string, unknown>, ctx: ToolContext): strin
   return '';
 }
 
+const strings = (value: unknown): string[] => [...new Set((Array.isArray(value) ? value : []).map(str).filter(Boolean))].slice(0, CLAIMS_LISTED);
+
 const reportResult: DockTool = {
   name: 'report_result',
   roles: ['work'],
-  description: 'Report what you did when the work is finished. The summary is what the reviewer and the operator read first. List the checks you actually ran (tests, type check, build) and whether each passed; DuckDock runs the project check itself afterwards, so report honestly.',
+  description: 'Report what you did when the work is finished; the summary is read first. List the checks you actually ran (tests, type check, build) and whether each passed: DuckDock runs the project check itself afterwards.',
   inputSchema: {
     type: 'object',
     properties: {
       summary: { type: 'string', description: `What changed and why, briefly (≤${REPORT_SUMMARY_CHARS} chars)` },
       checks: { type: 'array', items: { type: 'object', properties: { command: { type: 'string' }, passed: { type: 'boolean' } }, required: ['command', 'passed'] } },
-      criteria: { type: 'array', description: 'One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly; an unmet criterion with a reason is worth more than a claim nobody can check.', items: { type: 'object', properties: { text: { type: 'string', description: 'The criterion, as given' }, met: { type: 'boolean' }, evidence: { type: 'string' } }, required: ['text', 'met'] } },
-      unfinished: { type: 'string', description: 'Only when you could not finish: where you stopped, what is already done, and what is needed to go on. Whoever picks the task up next starts from this.' },
-      also_changed: { type: 'string', description: 'What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised by it. Leave out when nothing.' },
+      criteria: { type: 'array', description: 'One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.', items: { type: 'object', properties: { text: { type: 'string', description: 'The criterion, as given' }, met: { type: 'boolean' }, evidence: { type: 'string' } }, required: ['text', 'met'] } },
+      unfinished: { type: 'string', description: 'Only when you could not finish: where you stopped, what is done and what is needed to go on.' },
+      also_changed: { type: 'string', description: 'What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised. Leave out when nothing.' },
       unverified: { type: 'string', description: 'What you state but could not check yourself (no test for it, could not run it, guessed from the code). Leave out when you checked everything.' },
       data: { type: 'object', description: 'Results for a task that waits for yours. When your brief asks for data: exactly its fields; a file field takes the attach_file id.' },
+      created_tasks: { type: 'array', items: { type: 'string' }, description: 'Ids of tasks you proposed' },
+      changed_files: { type: 'array', items: { type: 'string' }, description: 'Paths you changed' },
     },
     required: ['summary'],
   },
@@ -128,6 +135,7 @@ const reportResult: DockTool = {
       return str(item.text) ? [{ text: str(item.text), met: item.met === true, evidence: str(item.evidence) }] : [];
     });
     const summary = cutText(str(args.summary), REPORT_SUMMARY_CHARS);
+    ctx.outcome.claimed = { tasks: strings(args.created_tasks), files: strings(args.changed_files) };
     ctx.outcome.result = { summary, checks, criteria, unfinished: str(args.unfinished), ...(str(args.also_changed) ? { alsoChanged: str(args.also_changed) } : {}), ...(str(args.unverified) ? { unverified: str(args.unverified) } : {}), ...(data ? { data } : {}) };
     const found = proseFindings([args.summary, args.unfinished, args.also_changed, args.unverified].filter((one) => typeof one === 'string').join('\n'));
     const cut = summary !== str(args.summary) || (!ctx.output && isRecord(args.data) && JSON.stringify(data) !== JSON.stringify(args.data));
