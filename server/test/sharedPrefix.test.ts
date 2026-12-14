@@ -15,7 +15,7 @@ import type { RunSpec } from '../src/agents/adapters/types.js';
 import { runSystemPrompt } from '../src/flows/agentStart.js';
 import { guardOf, withoutToolsOf } from '../src/flows/agentLimits.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
-import { runToolsOf } from '../src/flows/bridge.js';
+import { runToolParts, runToolsOf } from '../src/flows/bridge.js';
 import { fileWriters } from '../src/flows/policy.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
@@ -181,4 +181,12 @@ test('a step tool of another role is listed for every role and refused when a ru
   expect(verdict?.loaded && report?.loaded).toBe(true);
   expect(Promise.resolve().then(() => toolOf(roles.reviewer, 'report_result')?.run({ summary: 'done' }, roles.reviewer.ctx))).rejects.toThrow(m().toolOfOtherStep('report_result', 'submit_review'));
   expect(Promise.resolve().then(() => toolOf(roles.coder, 'submit_review')?.run({ verdict: 'pass' }, roles.coder.ctx))).rejects.toThrow(m().toolOfOtherStep('submit_review', 'report_result'));
+});
+
+const nativeOf = (role: Role) => runToolParts(role.ctx, true).native.map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }));
+test('the Coder and the Reviewer of one project give DuckDock\'s own runtime the same tools, and a tool of the other role is refused when called', async () => {
+  expect(sha(nativeOf(roles.reviewer))).toBe(sha(nativeOf(roles.coder)));
+  expect(sha(nativeOf(roles.researcher))).toBe(sha(nativeOf(roles.coder)));
+  const report = runToolParts(roles.reviewer.ctx, true).native.find((tool) => tool.name === 'report_result');
+  expect(await Promise.resolve().then(() => report?.run({})).then(() => 'ran', (e: unknown) => String(e))).toContain('submit_review');
 });

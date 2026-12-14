@@ -129,8 +129,9 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   run.closeBridge = own.close;
   const pages = [...new Set([...readJson(fresh.pages, pageIds, []), ...linkedPages(fresh.description)])];
   const standards = standardsBrief(project.id);
-  const known = sessionId ? [] : [standards.text, attachedPages(pages), memoryBrief(project.id, `${fresh.title}\n${fresh.description}`, [...pages, ...standards.ids])];
-  const runContext = [rulePages(agent.prompt, project.id), ...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(skills), linkedPrompt(linked)];
+  const known = sessionId ? [] : [attachedPages(pages), memoryBrief(project.id, `${fresh.title}\n${fresh.description}`, [...pages, ...standards.ids])];
+  const standing = [standards.text, rulePages(agent.prompt, project.id), ...projectGuides(worktree, agent.name)];
+  const runContext = [environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(skills), linkedPrompt(linked)];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
   const images = sessionId ? [] : picturesIn(fresh.description);
   if (images.length) prompt = `${prompt}\n\n${m().picturesAttached(images.length)}`;
@@ -144,7 +145,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     native: own.native,
     images,
     prompt: brief ? `${brief}\n\n---\n\n${prompt}` : prompt,
-    systemPrompt: runSystemPrompt(agent.prompt, isReview, contractOf(stage), readsOnly(run)),
+    systemPrompt: [runSystemPrompt(agent.prompt, isReview, contractOf(stage), readsOnly(run)), ...standing].filter(Boolean).join('\n\n'),
     model: modelFor(connection, agent.model),
     ...effortOfRun(agent),
     maxTurns: agent.max_turns,

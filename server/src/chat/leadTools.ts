@@ -30,17 +30,30 @@ function shownInput(input: unknown): string {
 }
 const placeOf = ({ project, turn, signal }: Pick<Desk, 'project' | 'turn' | 'signal'>, conversationId: string): ConsentPlace => ({ project, asked: turn.asked === true, sender: turn.sender, signal, conversationId });
 
+const SENTENCE_END = /[.!?](?=\s|$)/;
+export const firstSentence = (text: string): string => { const end = SENTENCE_END.exec(text); return end ? text.slice(0, end.index + 1) : text; };
+
+export function commandNames(listed: Listed[]): Record<string, string[]> {
+  const areas: Record<string, string[]> = {};
+  for (const one of listed) {
+    const area = one.name.split('.')[0] ?? one.name;
+    (areas[area] ??= []).push(one.name);
+  }
+  return areas;
+}
+
 function commandTools(desk: Desk) {
   const { tool } = desk;
   const open = () => commands().filter((c) => c.lead !== 'never');
   return [
-    tool('commands', 'Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives name, effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and what it does. Narrow the list with a word. Prefer a dedicated tool when one fits; use these for the rest.', { about: z.string().optional().describe('A word to look for in names and descriptions') }, async ({ about }) => {
-      const word = about?.toLowerCase();
-      return text(open().filter((c) => !word || c.name.toLowerCase().includes(word) || c.description.toLowerCase().includes(word)).map((c) => ({ name: c.name, effect: c.effect, asks_person: c.lead === 'ask', draft: c.lead === 'draft' || undefined, does: c.description })));
+    tool('commands', 'Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Without a word: every command name by area. With a word: the commands whose name or description has it, each with its effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and the first sentence of what it does; command_shape gives the rest. Prefer a dedicated tool when one fits; use these for the rest.', { about: z.string().optional().describe('A word to look for in names and descriptions') }, async ({ about }) => {
+      const word = about?.trim().toLowerCase();
+      if (!word) return text(commandNames(open()));
+      return text(open().filter((c) => c.name.toLowerCase().includes(word) || c.description.toLowerCase().includes(word)).map((c) => ({ name: c.name, effect: c.effect, asks_person: c.lead === 'ask', draft: c.lead === 'draft' || undefined, does: firstSentence(c.description) })));
     }),
-    tool('command_shape', 'The input one command takes, as a JSON schema. Read it before running a command for the first time.', { name: z.string() }, async ({ name }) => {
+    tool('command_shape', 'What one command does in full and the input it takes, as a JSON schema. Read it before running a command for the first time.', { name: z.string() }, async ({ name }) => {
       const command = open().find((c) => c.name === name);
-      return text(command ? command.shape() : m().noSuchCommand(name));
+      return text(command ? { does: command.description, input: command.shape() } : m().noSuchCommand(name));
     }),
     tool('command', 'Run one command of DuckDock by name with its input. A command that removes something is put before the person first; if they refuse, do not try another way. A command marked draft is not run here: propose it with draft.', { name: z.string(), input: z.record(z.string(), z.unknown()).optional() }, async ({ name, input }) => {
       const command = commandNamed(name);
