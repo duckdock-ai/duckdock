@@ -118,6 +118,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   pulls?: PullShown[];
   watch?: WatchShown | null;
   accept_label?: string;
+  kept_branch?: string;
   return_label?: string;
   archived?: number | null;
   author?: string; author_name?: string;
