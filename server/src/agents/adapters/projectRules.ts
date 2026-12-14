@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { m } from '../../platform/i18n.js';
 import { real } from './duckdock/scope.js';
 import { shellPieces } from '../../platform/shellWords.js';
+import type { KnowledgeGiven, NearKnowledge } from './types.js';
 
 export const MAX_RULES_BYTES = 40_000;
 const BYTES_PER_KB = 1000;
@@ -124,6 +125,14 @@ export function nearRulesOnce(cwd: string, reads: ReadsItself): RulesGiven {
   const given = new Set<string>();
   return {
     touched: (input) => near(touchedPaths(input)).filter((file) => !given.has(file.path)).map((file) => { given.add(file.path); return rulesText(file); }).join('\n\n'),
+    forget: () => given.clear(),
+  };
+}
+
+export function knowledgeOnce(near: NearKnowledge | undefined): KnowledgeGiven {
+  const given = new Set<string>();
+  return {
+    touched: (input) => (near ? near(touchedPaths(input), (key) => given.has(key)) : []).map((known) => { given.add(known.key); return known.text; }).join('\n\n'),
     forget: () => given.clear(),
   };
 }

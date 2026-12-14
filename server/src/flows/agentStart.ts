@@ -15,6 +15,7 @@ import { linkedPages } from '../knowledge/links.shared.js';
 import { projectGuides } from './projectGuides.js';
 import { proseRulesText } from '../platform/prose.js';
 import { refreshDocuments } from '../knowledge/documents.js';
+import { knowledgeNear } from '../knowledge/nearFiles.js';
 import { taskFamilyRefs } from '../knowledge/history.js';
 import { attachedPages, memoryBriefFor, rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
@@ -152,6 +153,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const spec: RunSpec = {
     cwd: worktree,
     taskId: task.id,
+    nearKnowledge: knowledgeNear(project.id, worktree),
     connectionId: connection.id,
     native: own.native,
     images,

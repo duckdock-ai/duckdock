@@ -31,6 +31,8 @@ export interface NativeTool {
 
 export interface Inbox { take(): Steered[] }
 
+export type NearKnowledge = (paths: string[], given: (key: string, text: string) => boolean) => { key: string; text: string }[];
+export interface KnowledgeGiven { touched(input: Record<string, unknown>): string; forget(): void }
 export interface RunSpec {
   cwd: string;
   taskId?: string | null;
@@ -60,6 +62,8 @@ export interface RunSpec {
   withoutTools?: string[];
   repoSettings?: boolean;
   rulesGiven?: RulesGiven;
+  nearKnowledge?: NearKnowledge;
+  knowledgeGiven?: KnowledgeGiven;
   guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
   after?: (outcome: ToolOutcome) => AfterVerdict;
   inbox?: Inbox;

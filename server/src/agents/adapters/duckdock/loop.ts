@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Effort } from '../../../platform/effort.shared.js';
 import { m } from '../../../platform/i18n.js';
-import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AfterVerdict, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox, type Steered, type ToolOutcome } from '../types.js';
+import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AfterVerdict, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox, type NearKnowledge, type Steered, type ToolOutcome } from '../types.js';
 import { noticeDue } from '../turnsNotice.js';
 import { rulesText, touchedPaths, type NearRules } from '../projectRules.js';
 import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS, windowRefusal } from './compaction.js';
@@ -55,6 +55,7 @@ export interface LoopSpec {
   compactOnly?: boolean | undefined;
   elapsed?: (() => string) | undefined;
   nearRules?: NearRules | undefined;
+  nearKnowledge?: NearKnowledge | undefined;
 }
 export interface Compactor { port: ModelPort; model: string; output: number }
 
@@ -234,11 +235,13 @@ function askedAgain(run: Run): Finished | null {
 
 const textsOf = (context: Message[]): string[] => context.flatMap((message) => (message.role === 'user' ? message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])) : []));
 function rulesNear(run: Run, calls: ToolCall[]): string {
-  if (!run.spec.nearRules || !calls.length) return '';
-  const files = run.spec.nearRules(calls.flatMap((call) => touchedPaths(call.input)));
-  if (!files.length) return '';
+  if (!calls.length) return '';
+  const paths = calls.flatMap((call) => touchedPaths(call.input));
   const given = textsOf(run.context);
-  return files.map(rulesText).filter((text) => !given.some((one) => one.includes(text))).join('\n\n');
+  const seen = (text: string) => given.some((one) => one.includes(text));
+  const rules = (run.spec.nearRules?.(paths) ?? []).map(rulesText).filter((text) => !seen(text));
+  const known = (run.spec.nearKnowledge?.(paths, (_, text) => seen(text)) ?? []).map((one) => one.text);
+  return [...rules, ...known].join('\n\n');
 }
 
 async function* settle(run: Run, answer: Answer): AsyncGenerator<AgentEvent, Finished | null> {
