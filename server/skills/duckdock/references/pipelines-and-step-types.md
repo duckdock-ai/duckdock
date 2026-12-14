@@ -108,13 +108,12 @@ A pipeline is a graph of steps. Each step has a type: who performs it (an agent,
 and with which outcomes it can end. A line leads out of a step by an outcome. The dispatcher only interprets
 the graph: it starts the performer of the current step and follows the line of its outcome.
 
-<Route label="A pipeline with a merge after acceptance">
-  <Step by="agent" name="Build" kind="work" />
-  <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="agent" name="Code review" kind="review" />
-  <Step by="you" name="Acceptance" kind="human" />
-  <Step by="DuckDock" name="Merge" kind="merge" />
-</Route>
+A pipeline with a merge after acceptance:
+- Build (`work`), by agent
+- Project check (`check`), by DuckDock
+- Code review (`review`), by agent
+- Acceptance (`human`), by you
+- Merge (`merge`), by DuckDock
 
 Every step type is described in Step types.
 

@@ -30,17 +30,15 @@ Agents and connections.
 A new project has no pipeline. A task without a pipeline goes to one agent and walks a short route that
 DuckDock puts together for it:
 
-<Route label="A task for an agent that changes files">
-  <Step by="agent" name="Coder" kind="work" />
-  <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="you" name="Your decision" kind="human" />
-  <Step by="DuckDock" name="Merge" kind="merge" />
-</Route>
+A task for an agent that changes files:
+- Coder (`work`), by agent
+- Project check (`check`), by DuckDock
+- Your decision (`human`), by you
+- Merge (`merge`), by DuckDock
 
-<Route label="A task for a read-only agent">
-  <Step by="agent" name="Researcher" kind="work" />
-  <Step by="you" name="Your decision" kind="human" />
-</Route>
+A task for a read-only agent:
+- Researcher (`work`), by agent
+- Your decision (`human`), by you
 
 The project check runs the project's check command; with no command set, it passes with a note that no check
 is set. A failed check, or a return by a person, sends the work back to the agent. After two such rounds
@@ -489,15 +487,14 @@ project without environments it is passed by.
 
 A pipeline that delivers to a local stack can end this way:
 
-<Route label="A pipeline that refreshes the environment">
-  <Step by="agent" name="Build" kind="work" />
-  <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="agent" name="Architecture and quality" kind="review" />
-  <Step by="agent" name="Knowledge update" kind="knowledge" />
-  <Step by="you" name="Acceptance" kind="human" />
-  <Step by="DuckDock" name="Merge" kind="merge" />
-  <Step by="DuckDock" name="Environment refresh" kind="environment" />
-</Route>
+A pipeline that refreshes the environment:
+- Build (`work`), by agent
+- Project check (`check`), by DuckDock
+- Architecture and quality (`review`), by agent
+- Knowledge update (`knowledge`), by agent
+- Acceptance (`human`), by you
+- Merge (`merge`), by DuckDock
+- Environment refresh (`environment`), by DuckDock
 
 ### What is not built
 

@@ -34,6 +34,9 @@ const LOCAL_LINK = /\[([^\]]+)\]\((?!https?:)[^)]*\)/g;
 const ADMONITION_OPEN = /^:::\w+ ?(.*)$/;
 const ADMONITION_CLOSE = /^:::\s*$/;
 const FENCE = /^```/;
+const ROUTE_OPEN = /^<Route label="([^"]*)">$/;
+const ROUTE_CLOSE = /^<\/Route>$/;
+const ROUTE_STEP = /^<Step by="([^"]*)" name="([^"]*)" kind="([^"]*)" \/>$/;
 
 const slug = (title: string) => title.toLowerCase().replace(/[`*]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
 
@@ -42,7 +45,11 @@ function plain(markdown: string): string {
   return markdown.split('\n').flatMap((line) => {
     if (FENCE.test(line)) fenced = !fenced;
     if (fenced || FENCE.test(line)) return [line];
-    if (ADMONITION_CLOSE.test(line)) return [];
+    if (ADMONITION_CLOSE.test(line) || ROUTE_CLOSE.test(line.trim())) return [];
+    const route = ROUTE_OPEN.exec(line.trim());
+    if (route) return [`${route[1] ?? ''}:`];
+    const step = ROUTE_STEP.exec(line.trim());
+    if (step) return [`- ${step[2] ?? ''} (\`${step[3] ?? ''}\`), by ${step[1] ?? ''}`];
     const admonition = ADMONITION_OPEN.exec(line);
     if (admonition) return admonition[1] ? [`**${admonition[1]}.**`] : [];
     const heading = HEADING.exec(line);

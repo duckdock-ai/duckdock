@@ -8,15 +8,14 @@ on it, and a person decides after they pass.
 A project has no pipeline by default: a task goes to one agent, and a Coder task ends with your decision and a
 local merge. Build this pipeline when you want the pull request and CI on the way.
 
-<Route label="A pipeline through a pull request and CI checks">
-  <Step by="agent" name="Build" kind="work" />
-  <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="DuckDock" name="Pull request" kind="pull" />
-  <Step by="DuckDock" name="CI checks" kind="checks" />
-  <Step by="you" name="Acceptance" kind="human" />
-  <Step by="DuckDock" name="Merge" kind="merge" />
-  <Step by="DuckDock" name="Push" kind="push" />
-</Route>
+A pipeline through a pull request and CI checks:
+- Build (`work`), by agent
+- Project check (`check`), by DuckDock
+- Pull request (`pull`), by DuckDock
+- CI checks (`checks`), by DuckDock
+- Acceptance (`human`), by you
+- Merge (`merge`), by DuckDock
+- Push (`push`), by DuckDock
 
 ### Before you start
 
@@ -100,12 +99,11 @@ Instead of waiting for the checks once, a pipeline can keep the request healthy 
 template *Code → PR → watch* (*Pipelines → New pipeline → From a template*, or `pipeline.from_template` with
 the key `code_pr_watch`) is made of four ordinary steps:
 
-<Route label="Code, pull request and a watch">
-  <Step by="agent" name="Code" kind="work" />
-  <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="DuckDock" name="Pull request" kind="pull" />
-  <Step by="DuckDock" name="Watch the pull request" kind="watch" />
-</Route>
+Code, pull request and a watch:
+- Code (`work`), by agent
+- Project check (`check`), by DuckDock
+- Pull request (`pull`), by DuckDock
+- Watch the pull request (`watch`), by DuckDock
 
 After the request is open the task waits at the watch step. It wakes only
 when the request changes: a failed check, a new remark from someone who can write to the repository, a
