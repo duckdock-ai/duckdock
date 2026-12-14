@@ -5,7 +5,8 @@ import { taskChanges } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { AgentRun } from './agentRun.js';
-import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
+import { EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
+import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 
 export const PROPOSED_DETAIL = 'proposed';
 const proposedShape = z.object({ [PROPOSED_DETAIL]: z.string() });

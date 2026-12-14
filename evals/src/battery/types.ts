@@ -26,6 +26,7 @@ export interface BatteryTask {
   knowledge: KnowledgeSeed[];
   pipelines: PipelineSeed[];
   routeOnly: boolean;
+  draftOnly?: boolean;
   timeoutMs: number;
   grade: (context: GradeContext) => Promise<Grade>;
   reference: Reference;

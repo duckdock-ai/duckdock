@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hostEnv, sh } from './shell.js';
+import type { DraftCall } from '../record.js';
 
 const TEST_TIMEOUT_MS = 180_000;
 const PASSED = /^\(pass\) (.+?)(?: \[[\d.]+m?s\])?$/;
@@ -16,6 +17,7 @@ export interface GradeContext {
   answer: string;
   tasksCreated: number;
   tools: Record<string, number>;
+  drafts: DraftCall[];
 }
 
 export interface Grade { score: number; notes: string[] }

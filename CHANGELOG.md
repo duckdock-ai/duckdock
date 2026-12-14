@@ -5,6 +5,10 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **The lead agent knows DuckDock itself.** It reads the built-in skill `duckdock`, references made from
+  this documentation and the step types, before it proposes a pipeline, a rule, a permission or a kind of
+  evidence, and `list_workflow` says what every step type and setting means. An agent on a pipeline step
+  is told the step it is on and the steps after it.
 - **Agents see their real limits.** An agent's first message names when the step started, its turns,
   the step timeout and what is left of the task's token budget; about every ten minutes it is told how
   much time has passed.

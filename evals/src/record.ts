@@ -11,9 +11,12 @@ export type StartingContext = z.infer<typeof contextShape>;
 export const lessonsShape = z.object({ runs: z.number(), saved: z.array(z.string()), nothing: z.number(), changes: z.array(z.string()) });
 export const noLessons = (): z.infer<typeof lessonsShape> => ({ runs: 0, saved: [], nothing: 0, changes: [] });
 
+export const draftCallShape = z.object({ command: z.string(), input: z.record(z.string(), z.unknown()) });
+export type DraftCall = z.infer<typeof draftCallShape>;
+
 export const SKIPPED_FILE = 'skipped.runtimes';
 
-export const OUTCOMES = ['done', 'review_loop', 'blocked', 'timeout', 'no_task', 'route_only', 'infra'] as const;
+export const OUTCOMES = ['done', 'review_loop', 'blocked', 'timeout', 'no_task', 'route_only', 'drafted', 'no_draft', 'infra'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export const recordShape = z.object({
@@ -50,6 +53,7 @@ export const recordShape = z.object({
   answer: z.string(),
   contexts: z.record(z.string(), contextShape).default({}),
   lessons: lessonsShape.default(noLessons),
+  drafts: z.array(draftCallShape).default([]),
 });
 export type CellRecord = z.infer<typeof recordShape>;
 

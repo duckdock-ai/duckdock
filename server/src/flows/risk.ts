@@ -4,7 +4,8 @@ import { CommandError, define } from '../platform/command.js';
 import { taskChanges } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { globMatches, riskPathsOf } from '../projects/riskPaths.js';
-import { EVIDENCE_KIND, EVIDENCE_SOURCE, recordEvidence } from './evidence.js';
+import { EVIDENCE_SOURCE, recordEvidence } from './evidence.js';
+import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 
 export const evidenceAssessRisk = define({
   name: 'evidence.assess_risk',

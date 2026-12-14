@@ -21,7 +21,7 @@ import { serviceSpec } from '../services/serviceRegistry.js';
 import { authorService } from '../services/services.shared.js';
 import { extensionFlowProblems, type FlowDraft } from './extensionPoints.js';
 import { chainTarget, PASS, stepType, stepTypes, type StepType, chainEdges } from './steps.js';
-import { stepRun, type StepSetting } from './stepRegistry.js';
+import { describeStepType, stepRun, type StepSetting } from './stepRegistry.js';
 import { lineId } from '../shapes/fork.shared.js';
 import { groupsChecked } from './groupCommands.js';
 import type { StepPins } from '../shapes/trial.shared.js';
@@ -156,7 +156,7 @@ const stepInput = z.object({
 });
 type StepInput = z.infer<typeof stepInput>;
 
-export const describeStepTypes = () => stepTypes().map((t) => `${t.id}: performed by ${t.performer}${t.readOnly ? ' (read-only)' : ''}; outcomes: ${t.outcomes.map((o) => `${o.id} → ${o.to}${o.rework ? ' (counts as a rework round)' : ''}`).join(', ')}${t.settings?.length ? `; settings: ${t.settings.map((x) => `${x.id}${x.required ? ' (required)' : ''}`).join(', ')}` : ''}`).join('\n');
+export const describeStepTypes = () => stepTypes().map(describeStepType).join('\n');
 
 export function describePipeline(p: Pipeline): string {
   const agents = new Map(listAgents().map((a) => [a.id, a.name]));

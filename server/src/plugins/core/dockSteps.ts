@@ -27,7 +27,8 @@ import { NO_ACCESS } from '../../services/hostAccess.js';
 import { checkFailedInput, policyOf, runCheck } from '../../flows/stepPolicy.js';
 import { folderConfinement } from '../../flows/confinement.js';
 import { watchStep } from '../../hosting/watch.js';
-import { EVIDENCE_KIND, EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
+import { EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
+import { EVIDENCE_KIND } from '../../shapes/evidence.shared.js';
 
 export const mergeConflictInput = (base: string) => `While you worked, branch ${base} moved ahead and your changes conflict with it. Run \`git merge ${base}\` in the worktree, resolve the conflicts so that both the changes from ${base} and your task survive, finish the merge with a commit and check that the project builds.`;
 
