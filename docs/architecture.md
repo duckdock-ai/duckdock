@@ -52,7 +52,7 @@ The rules that follow from this:
 - **A collection item is a page.** Properties on top, the document below. A task description and a Knowledge entry are edited with one editor and stored the same way.
 - **A board is a view, not an entity.** A project has one collection of tasks and any number of saved views: a board by pipeline steps, a table, a "mine" list.
 - **A person and an agent are one type of actor.** Assignment, mention, presence and history work with an actor and do not distinguish who it is.
-- **Engine states are few and fixed:** queued, running, waiting for a person, done, stopped. Steps come from the pipeline, statuses from the project settings.
+- **Engine states are few and fixed:** backlog, queued, running, waiting for a person, stopped, done. Steps come from the pipeline, statuses from the project settings.
 
 ## Layers of code
 
@@ -98,10 +98,11 @@ Every change is a named command. The definition is in `server/src/platform/comma
 
 ```ts
 type Actor =
-  | { kind: 'operator' }
-  | { kind: 'lead'; projectId: string }
+  | { kind: 'operator'; person? }
+  | { kind: 'lead'; projectId: string; mode?: 'read' | 'ask' | 'auto' }
   | { kind: 'agent'; name: string; projectId: string; taskId: string | null }
-  | { kind: 'external'; name: string };
+  | { kind: 'external'; name: string; person? }
+  | { kind: 'rule'; name: string; ruleId: string; projectId: string; decides: boolean };
 
 interface Command<I, O> {
   name: string;                 // 'task.create'
@@ -109,6 +110,8 @@ interface Command<I, O> {
   description: string;          // for tool lists
   input: z.ZodType<I>;          // the only check of the input
   run: (input: I, actor: Actor) => O;
+  lead?: 'ask' | 'draft' | 'never'; // what the lead agent may do with it; without it, free (destructive: ask)
+  rules?: 'free' | 'decides';   // whether a rule may run it; without it, never
 }
 ```
 
@@ -139,9 +142,9 @@ The engine keeps what is common to all steps: the queue and slots, the working c
 
 ### Task status
 
-The engine has six task states (`Status`): by them it decides what to do. The statuses a person sees are project data (`server/src/fields/statuses.ts`): a name, a colour and the engine state the status stands for. The columns of the board are the project statuses in order; by default Backlog, Queued, In progress, Needs you (waiting for the person's decision or answer), Stopped and Done, each always in its place. Every part of the interface, the hints and the command line call a state by that one word. A task in a pipeline shows its current step as a label on its card or row, not as a column; grouping the board by the steps of the project's pipeline stays an option of the board's Display menu (`web/src/tasks/Board.tsx`, `planOf` derives the columns for the board and the table alike).
+The engine has six task states (`Status`, listed once in `server/src/shapes/taskStates.shared.ts` and read by storage, the moves, the status editor and the interface): by them it decides what to do. The statuses a person sees are project data (`server/src/fields/statuses.ts`): a name, a colour and the engine state the status stands for. The columns of the board are the project statuses in order; by default Backlog, Queued, In progress, Needs you (waiting for the person's decision or answer), Stopped and Done, each always in its place. Every part of the interface, the hints and the command line call a state by that one word. A task in a pipeline shows its current step as a label on its card or row, not as a column; grouping the board by the steps of the project's pipeline stays an option of the board's Display menu (`web/src/tasks/Board.tsx`, `planOf` derives the columns for the board and the table alike).
 
-A status is not stored in the task but computed (`statusOf`): if the pipeline step the task stands on names a status, that one is shown; otherwise the first project status for the state of the task. Rules of transition between statuses are not set separately: transitions are the edges of the pipeline by step outcomes. Statuses are changed by the command `project.statuses`.
+A status is not stored in the task but computed (`statusOf`): if the pipeline step the task stands on names a status and the task is at that step (ready, running or waiting for a person: `namedByStep`), that one is shown; otherwise the first project status for the state of the task. Rules of transition between statuses are not set separately: transitions are the edges of the pipeline by step outcomes. Statuses are changed by the command `project.statuses`.
 
 Every change of a task's state is written to its history as an event of the kind `status` with who moved it, from which state to which and why (`noteMove` in `db/tasks.ts`, the only writer, called by `setTask` and `claimTask`). Who is DuckDock unless the change runs inside `movedBy`: a command that moves a task on behalf of a person or the lead agent wraps its change in it, and the first state change inside takes that mover; a move DuckDock makes for a reason uses `moveTask` with the reason. Which moves a person may make is one rule shared by the command and the board (`shapes/taskMoves.shared.ts`): between Backlog and Queued, from Stopped or Needs you back to work or to the backlog, a running task to the backlog or to Stopped, and anything into Done by hand; In progress and Needs you are only DuckDock's. The lead agent may move a task only between Backlog and Queued. A move into Done that skips a merge or a pull request still ahead (`skipsDelivery`) is marked in the history and in the task's account, so a task closed by hand never looks merged. A task remembers who created it (`origin`: the actor kind), so a task the lead agent made carries the mark on its card. The route of a task with one agent is built by `agentRoute` and served with every agent, so the new-task form and the card show "Coder → you → Merge" before anything runs.
 
