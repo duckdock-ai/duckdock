@@ -217,6 +217,7 @@ export interface ToolContext {
   worktree?: string;
   contract?: StepContract;
   stepTools?: string[];
+  only?: string[];
 }
 export interface StepContract { doubt: boolean; marks: boolean }
 export interface DockTool {

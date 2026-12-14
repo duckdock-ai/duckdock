@@ -5,6 +5,11 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **Chat with the lead agent in a terminal.** `duckdock` with no command opens the project's
+  conversation in the terminal: the answer as it is written, each step with ✓ or ✗, the agent's
+  questions and drafts answered in place, a status line with the time, the model and the context.
+  Enter queues a message while the agent works, Tab sends it at once, Esc stops; `/tasks`, `/board`,
+  `/approve`, `/return`, `/model` and `/help` reach the rest. It works against a remote DuckDock too.
 - **The desktop app updates itself.** It looks for a new version in the newest GitHub release a few
   seconds after it starts and then once a day. *Settings → General → Updates* shows the version, the
   state of the check or the download, **Check for updates**, **Check automatically** and **Get preview

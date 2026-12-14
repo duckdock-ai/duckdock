@@ -38,6 +38,7 @@ export * from './db/processes.js';
 export * from './db/improvements.js';
 export * from './db/signals.js';
 export * from './db/reports.js';
+export * from './db/here.js';
 
 if (!listConnections().length) createConnection({ name: 'Claude Code', runtime: 'claude-code', provider: signInProvider('claude-code', 'local') });
 const CODER_TURNS = 80;
