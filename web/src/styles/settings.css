@@ -446,3 +446,4 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .set-more:hover { color: var(--color-accent); }
 .pref-rows .transfer { padding: 0; border: 0; border-radius: 0; background: none; }
 .set-stack { display: flex; flex-direction: column; gap: var(--spacing-3); }
+.pref-rows > :is(.pref-row, .pref-link, .set-free) + .set-free, .pref-rows > .set-free + .pref-row { border-top: var(--border-width) solid var(--color-border); }
