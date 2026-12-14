@@ -7,7 +7,7 @@ import { CommandError, define, isPerson, personOf, run, type Actor, type PersonR
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
-import { memoryBrief } from '../knowledge/memory.js';
+import { memoryBriefFor } from '../knowledge/memory.js';
 import { memorySave, memorySection } from '../knowledge/memoryCommands.js';
 import { aboutPerson, personNoteAdd, personNoteRemove } from './personNotes.js';
 import { leadOverBudget } from '../projects/budget.js';
@@ -62,7 +62,7 @@ function applied(project: Project, said: Facts, actor: Actor): { notes: string[]
 
 async function reviewed(project: Project, conversation: Conversation, lines: ChatMessage[], sender?: PersonRef): Promise<{ said: Facts; tokens: number }> {
   const transcript = transcriptOf(lines);
-  const prompt = [aboutPerson(sender), memoryBrief(project.id, transcript), `<conversation>\n${transcript}\n</conversation>`].filter(Boolean).join('\n\n');
+  const prompt = [aboutPerson(sender), await memoryBriefFor(project.id, transcript), `<conversation>\n${transcript}\n</conversation>`].filter(Boolean).join('\n\n');
   const role = serviceRun('memory');
   try {
     const answer = await askService({ kind: RUN_KIND.memory, projectId: project.id, agent: MEMORY_AGENT, person: sender?.id }, { system: SYSTEM, prompt, model: role.model, connectionId: role.connectionId });

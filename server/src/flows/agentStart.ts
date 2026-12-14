@@ -14,7 +14,7 @@ import { DUCKDOCK_SERVER } from '../platform/toolServer.js';
 import { linkedPages } from '../knowledge/links.shared.js';
 import { projectGuides } from './projectGuides.js';
 import { proseRulesText } from '../platform/prose.js';
-import { attachedPages, memoryBrief, rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
+import { attachedPages, memoryBriefFor, rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
@@ -137,7 +137,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   run.closeBridge = own.close;
   const pages = [...new Set([...readJson(fresh.pages, pageIds, []), ...linkedPages(fresh.description)])];
   const standards = standardsBrief(project.id);
-  const known = sessionId ? [] : [attachedPages(pages), memoryBrief(project.id, `${fresh.title}\n${fresh.description}`, [...pages, ...standards.ids])];
+  const known = sessionId ? [] : [attachedPages(pages), await memoryBriefFor(project.id, `${fresh.title}\n${fresh.description}`, [...pages, ...standards.ids])];
   const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(skills), linkedPrompt(linked)];
   const projectText = [rulePages(agent.prompt, project.id), standards.text];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');

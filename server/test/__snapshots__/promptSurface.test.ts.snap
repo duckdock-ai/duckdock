@@ -1892,7 +1892,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "input": {
         "properties": {
           "query": {
-            "description": "Words that must all occur",
+            "description": "What you are looking for: words or a question, in any language. Sections that have all the words come first, then those with some of them, merged with the matches by meaning when that is set up.",
             "type": "string",
           },
         },
@@ -2924,7 +2924,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "input": {
         "properties": {
           "query": {
-            "description": "Words that must all occur",
+            "description": "What you are looking for: words or a question, in any language. Sections that have all the words come first, then those with some of them, merged with the matches by meaning when that is set up.",
             "type": "string",
           },
         },

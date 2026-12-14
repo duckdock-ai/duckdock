@@ -1,4 +1,4 @@
-import { getMemory, getMemoryVersion, listMemory, matchMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal, type Source } from '../db.js';
+import { getMemory, getMemoryVersion, listMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal, type Source } from '../db.js';
 import { propose, seenPage } from './proposals.js';
 import { collectionTable, describeCollection, pagePropsSet } from './pageProperties.js';
 import { agentActor, run } from '../platform/command.js';
@@ -75,18 +75,20 @@ export function standardsBrief(projectId: string): { text: string; ids: string[]
   return { text: [m().standardsBrief, ...whole, left.length ? m().standardsLeft(left.map(line).join('\n')) : ''].filter(Boolean).join('\n\n'), ids: pages.map((page) => page.id) };
 }
 
-export function memoryBrief(projectId: string, about = '', attached: string[] = []): string {
+export function memoryBrief(projectId: string, related: Found[] = [], attached: string[] = []): string {
   const entries = listMemory(projectId).filter((e) => e.status === 'active' && !attached.includes(e.id));
   if (!entries.length) return '';
   const plan = entries.find((e) => e.kind === 'plan');
-  const near = (about ? relevantTo(projectId, about) : []).filter((e) => !attached.includes(e.id));
-  const rest = treeOrder(entries.filter((e) => e.kind !== 'plan' && !near.some((x) => x.id === e.id))).slice(0, LISTED);
+  const rest = treeOrder(entries.filter((e) => e.kind !== 'plan' && !related.some((x) => x.entry.id === e.id))).slice(0, LISTED);
   const parts = [m().memoryHeader];
-  if ([...(plan ? [plan] : []), ...near, ...rest].some((e) => !e.confirmed)) parts.push(m().memoryUnconfirmedNote);
+  if ([...(plan ? [plan] : []), ...related.map((x) => x.entry), ...rest].some((e) => !e.confirmed)) parts.push(m().memoryUnconfirmedNote);
   if (plan) parts.push(`## ${plan.title}${unconfirmed(plan)}\n${plan.body.length > PLAN_LIMIT ? `${plan.body.slice(0, PLAN_LIMIT)}\n… (memory_read ${plan.id})` : plan.body}`);
-  if (near.length) parts.push(`${m().memoryRelevant}\n${near.map((e) => `- [${e.id}] ${e.kind}: ${e.title}${unconfirmed(e)} — ${plain(e.body).replace(/\s+/g, ' ').slice(0, GIST)}`).join('\n')}`);
+  if (related.length) parts.push(`${m().memoryRelevant}\n${related.map(pointer).join('\n')}`);
   if (rest.length) parts.push(`${m().memoryIndex}\n${rest.map(line).join('\n')}`);
   return parts.join('\n\n');
+}
+export async function memoryBriefFor(projectId: string, about: string, attached: string[] = []): Promise<string> {
+  return memoryBrief(projectId, await relevantTo(projectId, about, attached), attached);
 }
 
 const FOUND = 8;
@@ -134,7 +136,7 @@ function related(e: MemoryEntry, all: MemoryEntry[]): string {
   return near.length ? `linked: ${near.map((x) => `[${x.id}] ${x.title}`).join('; ')}` : '';
 }
 export function foundEntry(f: Found, query: string, all: MemoryEntry[] = listMemory(f.entry.project_id)) {
-  return { id: f.entry.id, kind: f.entry.kind, title: f.entry.title, section: f.section, heading: f.heading, passage: passage(f.text, query), linked: related(f.entry, all) };
+  return { id: f.entry.id, kind: f.entry.kind, title: f.entry.title, trust: trustOf(f.entry), section: f.section, heading: f.heading, passage: passage(f.text, query), linked: related(f.entry, all) };
 }
 const RANK_DAMPING = 60;
 const rankScore = (place: number) => 1 / (RANK_DAMPING + place + 1);
@@ -159,20 +161,25 @@ export async function searchByMeaning(projectId: string, query: string, limit = 
   return { found: [...scores.values()].sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.hit), note: '' };
 }
 
-const hitsText = (hits: Found[], query: string, all: MemoryEntry[]) => hits.map((hit) => {
+export type Trust = 'rule' | 'note' | 'outside';
+export const trustOf = (e: MemoryEntry): Trust => (e.confirmed ? 'rule' : 'note');
+const TRUST_LABELS = 'rule: confirmed by a person, follow it. note: not confirmed by a person, check it against the code and the task.';
+const pointer = (f: Found) => `- [${f.entry.id}] ${f.entry.kind}: ${f.entry.title}${f.heading ? ` › ${f.heading}` : ''} (${trustOf(f.entry)}) — ${plain(f.text).replace(/\s+/g, ' ').trim().slice(0, GIST)}`;
+export const hitsText = (hits: Found[], query: string, all: MemoryEntry[]): string => (hits.length ? [TRUST_LABELS, ...hits.map((hit) => {
   const f = foundEntry(hit, query, all);
-  return [`[${f.id}] ${f.kind}: ${f.title}`, f.heading ? `section ${f.section}: ${f.heading}` : '', f.passage, f.linked].filter(Boolean).join('\n');
-}).join('\n\n');
-export const foundText = (projectId: string, query: string, limit?: number): string => hitsText(searchMemory(projectId, query, limit), query, listMemory(projectId));
+  return [`[${f.id}] ${f.kind}: ${f.title} (${f.trust})`, f.heading ? `section ${f.section}: ${f.heading}` : '', f.passage, f.linked].filter(Boolean).join('\n');
+})].join('\n\n') : '');
 export async function foundByMeaning(projectId: string, query: string, limit?: number): Promise<string> {
   const { found, note } = await searchByMeaning(projectId, query, limit);
   return [hitsText(found, query, listMemory(projectId)) || m().memoryNothing, note].filter(Boolean).join('\n\n');
 }
 
-function relevantTo(projectId: string, about: string): MemoryEntry[] {
+const LEFT_OUT_OF_RELATED: readonly string[] = ['plan', 'area'];
+async function relevantTo(projectId: string, about: string, attached: string[]): Promise<Found[]> {
   const words = wordsOf(about).filter((w) => w.length >= MIN_TASK_WORD).slice(0, TASK_WORDS);
   if (!words.length) return [];
-  return matchMemory(projectId, words.map(stem).join(' OR '), RELEVANT * 2).filter((e) => e.status === 'active' && e.kind !== 'plan' && e.kind !== 'area').slice(0, RELEVANT);
+  const { found } = await searchByMeaning(projectId, words.join(' '), RELEVANT * 2);
+  return found.filter((f) => f.entry.status === 'active' && !LEFT_OUT_OF_RELATED.includes(f.entry.kind) && !attached.includes(f.entry.id)).slice(0, RELEVANT);
 }
 
 export function outline(e: MemoryEntry): string {
@@ -248,7 +255,7 @@ export const memoryTools: DockTool[] = [
   {
     name: 'memory_search',
     description: 'Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning; best matches first. Returns ids, titles, the section that matched with its passage, and the entries one link away. Pass the section id to memory_read to read only that part. Use before designing or changing anything that may already be decided.',
-    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Words that must all occur' } }, required: ['query'] },
+    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'What you are looking for: words or a question, in any language. Sections that have all the words come first, then those with some of them, merged with the matches by meaning when that is set up.' } }, required: ['query'] },
     run: ({ query }, ctx) => foundByMeaning(ctx.projectId, String(query ?? '')),
   },
   {

@@ -4,7 +4,7 @@ import { createProject, saveMemory, setSetting, type MemoryEntry } from '../db.j
 import './chunks.js';
 import { fillEmbeddings, indexStatus } from './embeddings.js';
 import { fillTerms } from './terms.js';
-import { foundByMeaning, memoryBrief, searchByMeaning, type Found } from './memory.js';
+import { foundByMeaning, memoryBriefFor, searchByMeaning, type Found } from './memory.js';
 import { parseJson } from '../platform/stored.js';
 import { m } from '../platform/i18n.js';
 
@@ -72,7 +72,7 @@ const RELATED_LINE = /^- \[([^\]]+)\]/;
 async function startHits(projectId: string, titles: Map<string, string>): Promise<{ hits: number; asked: number }> {
   let hits = 0;
   for (const start of starts) {
-    const brief = memoryBrief(projectId, start.title);
+    const brief = await memoryBriefFor(projectId, start.title);
     const heading = m().memoryRelevant.split('\n')[0] ?? '';
     const related = brief.split('\n\n').find((part) => part.startsWith(heading)) ?? '';
     const ids = related.split('\n').map((line) => RELATED_LINE.exec(line)?.[1]).filter((id): id is string => !!id);
