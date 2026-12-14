@@ -463,3 +463,4 @@ button.signin-link:hover { color: var(--color-text-primary); }
 
 .rule-set-open { display: flex; flex-direction: column; gap: var(--spacing-3); }
 .rule-set-actions { gap: var(--spacing-2); flex-wrap: wrap; }
+.rules-groups { display: flex; flex-direction: column; gap: var(--spacing-5); }

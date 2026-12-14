@@ -130,7 +130,7 @@ export function RuleSettings({ project, state, notify }: SettingsPartProps) {
   const owner = { project_id: project.id };
   const [adding, setAdding] = useState(false);
   return (
-    <>
+    <div className="rules-groups">
       <SettingGroup title={t.rules.title} hint={t.rules.hint}>
         {rules.map((rule) => (
           <RuleRow key={`${rule.id}-${rule.position}-${rule.off ? 1 : 0}`} rule={rule} owner={owner} state={state} offered={offered} report={report?.rules.find((one) => one.id === rule.id)} days={report?.days} notify={notify} onDone={load} />
@@ -143,7 +143,7 @@ export function RuleSettings({ project, state, notify }: SettingsPartProps) {
       </SettingGroup>
       <RuleSets project={project} state={state} offered={offered} notify={notify} onUsed={load} />
       <RiskPlaces project={project} notify={notify} />
-    </>
+    </div>
   );
 }
 
