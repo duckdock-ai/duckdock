@@ -8,14 +8,23 @@ applied by `scripts/repo-settings.ts`.
 ## Required to merge into `main` and `release/*`
 
 The ruleset **main: history and checks**, which covers `main` and every `release/*` branch, requires
-three names. `scripts/repo-settings.ts` reads each one
-from the workflow file, so renaming a job or the status renames the requirement the next time it runs.
+two names. `scripts/repo-settings.ts` reads each one from the workflow file, so renaming a job renames
+the requirement the next time it runs.
 
 | Check | Workflow | What it means |
 |---|---|---|
 | **All checks pass** | `check.yml`, job `gate` | Every job of the gate succeeded. |
 | **Commit messages** | `pr-title.yml`, job `commits` | The title, the description and every commit follow `AGENTS.md`. |
-| **CLA Check** | `cla.yml`, the status `STATUS_CONTEXT` | Every author signed the contributor licence agreement or belongs to the project. |
+
+**CLA Check** (`cla.yml`) is not required: the workflow is turned off in the repository, so it posts no
+status.
+
+The ruleset **main: pull requests** asks for one approval by a code owner, given after the last push,
+with every conversation resolved. The ruleset **main: code scanning**, on `main` only, blocks a pull
+request whose CodeQL results add an alert of high or critical security severity or of error level; see
+[Code scanning alerts](#code-scanning-alerts). It covers only `main` because CodeQL's default setup is
+not known to analyse pull requests into `release/*`, and a rule waiting for results that never come
+would block a hotfix.
 
 ## On pull requests
 
@@ -23,15 +32,17 @@ from the workflow file, so renaming a job or the status renames the requirement 
 |---|---|---|---|
 | `check.yml` | every pull request, every push to `main` or `release/*`, called by `release.yml` on the claimed commit | The gate (`bun run check`) as parallel jobs: types; lint, copies, layers, version; migrations, schema, proofs; server tests (a file that fails is run once more and reported as flaky); the interface build; actionlint over the workflows with `.github/actionlint.yaml`. The job **All checks pass** collects them. | yes, **All checks pass** |
 | `pr-title.yml` | a pull request is opened, edited, pushed or reopened | `bun scripts/commit-message.ts` over the title, the description and every commit. | yes, **Commit messages** |
-| `cla.yml` | a pull request is opened, pushed or reopened; a comment on a pull request that signs or starts with `/cla-check`; by hand with a pull request number | See [The contributor licence agreement](#the-contributor-licence-agreement). | yes, **CLA Check** |
-| `pr-labels.yml` | a pull request is opened, edited or reopened | Gives the pull request the label of the type in its title (`feat` → `feature`, `fix` → `fix`, `docs` → `docs`) and takes the others away, so the notes `.github/release.yml` generates sort it. | no |
+| `cla.yml` | turned off in the repository; when on: a pull request is opened, pushed or reopened; a comment on a pull request that signs or starts with `/cla-check`; by hand with a pull request number | See [The contributor licence agreement](#the-contributor-licence-agreement). | no |
+| `dependabot-auto-merge.yml` | a pull request Dependabot opened or pushed to | When the update is a group of minor and patch versions (`dependabot/fetch-metadata`), turns on auto-merge by squash. It never approves: the pull request still waits for the code owner's approval and every required check. The merge is made with the workflow's token, so it starts no `push` workflow on `main`; the next canary and the weekly scans cover that commit. | no |
+| `pr-labels.yml` | a pull request is opened, edited or reopened | Gives the pull request the label of the type in its title (`feat` → `feature`, `fix` → `fix`, `docs` → `docs`) and takes the others away, and the label `breaking` while the title has `!` after its type, so the notes `.github/release.yml` generates sort it (breaking changes first). | no |
 | `desktop.yml` | pull requests that touch `desktop/`, the manifests or the lockfile; every push to `main` or `release/*`; called by `release.yml` | Packages the app unsigned on macOS, Windows and Linux, installs each package silently and starts the installed server on a throwaway data folder. Called by `release.yml` it builds the claimed commit, only the platforms the claim's parts ask for, stamps the release or canary version and writes the update descriptions of the channel (`latest*.yml` or `canary*.yml`). | no |
 | `docs-site.yml` | pull requests and pushes that touch `website/`; by hand | Typechecks and builds the docs site. By hand on `main`, with the variable `DOCS_DEPLOY` set to `on`, it also publishes to GitHub Pages. | no |
 | `install.yml` | pull requests and pushes to `main` or `release/*` that touch `install.sh`, `cli/`, the manifest or the lockfile; called by `release.yml` on the claimed commit | On Linux and macOS: installs the commit into an empty folder and runs the installed command; installs the newest stable version with the install script it shipped and updates it to the commit, which must then answer as that commit. | no |
 
 ## The contributor licence agreement
 
-`cla.yml` replaces a CLA app with the repository's own check.
+`cla.yml` replaces a CLA app with the repository's own check. The workflow is turned off in the
+repository and **CLA Check** is not a required check; what follows is what it does when it is on.
 
 - **Who signs.** The person who opened the pull request and the author of every commit, once each. Bots
   do not sign. Members of the `duckdock-ai` organisation and people with write access to the repository
@@ -43,8 +54,7 @@ from the workflow file, so renaming a job or the status renames the requirement 
 - **The record.** A signature is written to the branch `cla-signatures` as `signatures/<GitHub user
   id>.json`: the login, the pull request, the link to the comment, the time and the blob of
   `CONTRIBUTOR_LICENSE_AGREEMENT.md` that was signed. A later pull request of the same person finds it
-  there. Only the workflow (and an admin) may write that branch: the ruleset **cla signatures: written by
-  the workflow**.
+  there. Only the workflow (and an admin) may write that branch: the ruleset **cla signatures: kept**.
 - **The result.** A commit status **CLA Check** on the head of the pull request, success or failure with
   the reason; one comment that is edited in place, posted only when something is missing; the label
   `cla-signed` while the check passes.
@@ -78,15 +88,34 @@ gh attestation verify <downloaded file> --repo duckdock-ai/duckdock
 |---|---|---|---|
 | `stale.yml` | weekdays at 09:17 UTC; by hand, dry by default | Only pull requests with the label `waiting-for-author` (a maintainer asked for changes) or `stale`: after 30 quiet days it adds `stale` and says so, 14 days later it closes the pull request with a note on how to come back. Any activity removes `stale`. Issues and pull requests that wait on a maintainer are never touched. | no |
 | `scorecard.yml` | every push to `main`, weekly, a change of branch protection, by hand | OpenSSF Scorecard: pinned actions, token permissions, branch protection, dangerous workflow patterns. Results go to the Security tab and to the public Scorecard API. Runs only in `duckdock-ai/duckdock`. | no |
+| `osv-scanner.yml` | Mondays at 09:00 UTC; a push to `main` that changes `bun.lock` or `website/bun.lock`; by hand | Looks up every locked dependency of both lockfiles in the OSV database through the reusable workflow `google/osv-scanner-action`. Reports only (`fail-on-vuln: false`); results go to the Security tab. | no |
 
 CodeQL runs as GitHub's default setup (JavaScript, TypeScript and the workflows themselves), turned on by
-`scripts/repo-settings.ts`; it has no workflow file. Dependabot's configuration is `.github/dependabot.yml`.
+`scripts/repo-settings.ts`; it has no workflow file. Dependabot's configuration is `.github/dependabot.yml`:
+weekly, minor and patch versions grouped, and a new version is proposed only seven days after it was
+published (`cooldown`), so a poisoned release has time to be found first. Security updates do not wait.
+
+## Code scanning alerts
+
+An alert on the Security tab is fixed or dismissed; it is never left open to be ignored.
+
+- **Fixed** is the normal way: the change that removes the cause closes the alert on its next analysis.
+- **Dismissed** needs a comment that names why the code is safe: the condition or the line that makes
+  the finding impossible here (for example, which trigger and which check admit the only input that
+  reaches the step). "False positive" or "used in tests" without that reason is not a dismissal.
+- **Won't fix** also links the issue that tracks it.
+- For a Scorecard token-permission alert, the comment names the job and the write it needs, and why a
+  narrower permission does not do it.
+- Scorecard findings are reviewed by these rules but do not block a merge; CodeQL findings of high
+  security severity or of error level block it through **main: code scanning**.
 
 ## Rules every workflow follows
 
 - Third-party actions are pinned to a full commit SHA, and the repository refuses unpinned ones
-  (`sha_pinning_required`). Only GitHub's own actions and the owners `scripts/repo-settings.ts` finds in
-  these files are allowed to run; a new action is added by using it here and running the script again.
+  (`sha_pinning_required`). Only GitHub's own actions and the actions `scripts/repo-settings.ts` finds in
+  these files are allowed to run, together with the actions a reusable workflow used here calls (the
+  script reads that workflow at its pinned commit); a new action is added by using it here and running
+  the script again.
 - `permissions` are read-only at the top; a job asks for the writes it needs.
 - `actions/checkout` keeps no credentials (`persist-credentials: false`).
 - A value from an event reaches a shell only through `env`, never inside `run:` as `${{ }}`.

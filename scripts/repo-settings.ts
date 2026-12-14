@@ -17,6 +17,10 @@ const CANARY_TAGS = 'refs/tags/v*-canary.*';
 const RELEASE_BRANCHES = 'refs/heads/release/*';
 const RELEASE_ENVIRONMENT = 'release';
 const RELEASE_CONTROLLER_BRANCH = 'main';
+const CODE_SCANNING_TOOL = 'CodeQL';
+const GITHUB_OWNERS = ['actions', 'github'];
+const ACTION_USE = /uses:\s*([\w.-]+)\/([\w.-]+)((?:\/[\w.-]+)*)@([\w.-]+)/g;
+const REUSABLE_WORKFLOW = /^\/\.github\/workflows\/[\w.-]+\.ya?ml$/;
 const TOPICS = ['ai-agents', 'coding-agents', 'developer-tools', 'claude-code', 'task-board', 'self-hosted'];
 const LABELS = [
   { name: 'feature', color: '1f883d', description: 'Something new a person can do' },
@@ -28,6 +32,12 @@ const LABELS = [
   { name: 'cla-signed', color: '0e8a16', description: 'Every author signed the contributor licence agreement' },
   { name: 'waiting-for-author', color: 'fbca04', description: 'A maintainer asked for changes; closes after a quiet month and two weeks' },
   { name: 'stale', color: 'd4c5f9', description: 'Waited 30 days for its author; closes in 14 more' },
+  { name: 'breaking', color: 'b60205', description: 'Changes something people rely on; the title has ! after its type' },
+  { name: 'bug', color: 'd73a4a', description: 'A report that something does not work' },
+  { name: 'needs-repro', color: 'f9d0c4', description: 'A maintainer has not seen it happen yet' },
+  { name: 'waiting-for-reporter', color: 'fef2c0', description: 'A maintainer asked the reporter for more' },
+  { name: 'good first issue', color: '7057ff', description: 'Small and well described; a good start' },
+  { name: 'help wanted', color: '008672', description: 'Agreed and open for anyone to take' },
 ];
 
 const REPOSITORY = /^github:([\w.-]+\/[\w.-]+)$/;
@@ -87,13 +97,28 @@ function requiredChecks(): string[] {
   return [jobName(CHECK_WORKFLOW, GATE_JOB), jobName(TITLE_WORKFLOW, TITLE_JOB)];
 }
 
+type ActionUse = { owner: string; name: string; path: string; ref: string };
+
+function actionUses(yaml: string): ActionUse[] {
+  return [...yaml.matchAll(ACTION_USE)].flatMap(([, owner, name, path, ref]) => (owner && name && ref ? [{ owner, name, path: path ?? '', ref }] : []));
+}
+
+function reusableWorkflowSource(use: ActionUse): string {
+  const file = `/repos/${use.owner}/${use.name}/contents${use.path}?ref=${use.ref}`;
+  return Buffer.from(text(fields(gh('GET', file), file).content), 'base64').toString('utf8');
+}
+
 function thirdPartyActions(): string[] {
   const found = new Set<string>();
-  for (const file of readdirSync(GITHUB, { recursive: true })) {
-    if (!/\.ya?ml$/.test(String(file))) continue;
-    for (const [, owner, name, workflow] of readFileSync(join(GITHUB, String(file)), 'utf8').matchAll(/uses:\s*([\w.-]+)\/([\w.-]+)(\/\.github\/workflows\/[\w./-]+)?[^@\s]*@/g)) {
-      if (owner && name && owner !== 'actions' && owner !== 'github') found.add(`${owner}/${name}${workflow ?? ''}@*`);
-    }
+  const opened = new Set<string>();
+  const pending = readdirSync(GITHUB, { recursive: true }).map(String).filter((file) => /\.ya?ml$/.test(file)).flatMap((file) => actionUses(readFileSync(join(GITHUB, file), 'utf8')));
+  for (let use = pending.shift(); use; use = pending.shift()) {
+    if (GITHUB_OWNERS.includes(use.owner)) continue;
+    found.add(`${use.owner}/${use.name}${use.path}@*`);
+    const pinned = `${use.owner}/${use.name}${use.path}@${use.ref}`;
+    if (!REUSABLE_WORKFLOW.test(use.path) || opened.has(pinned)) continue;
+    opened.add(pinned);
+    pending.push(...actionUses(reusableWorkflowSource(use)));
   }
   return [...found].sort();
 }
@@ -147,6 +172,13 @@ function labels() {
     else if (apply) call('POST', `${base}/labels`, label);
     else say('POST', `${base}/labels  (or PATCH ${base}/labels/${label.name} when it exists)`, label);
   }
+  if (!apply) { say('DELETE', `${base}/labels/<each label not listed above that no open issue or pull request carries>`); return; }
+  const managed = new Set(LABELS.map((label) => label.name));
+  for (const name of existing.filter((one) => !managed.has(one))) {
+    const carriers = rows(gh('GET', `${base}/issues?state=open&per_page=1&labels=${encodeURIComponent(name)}`), name);
+    if (carriers.length > 0) process.stdout.write(`\nkept the label "${name}": an open issue or pull request carries it; take it off or add it to LABELS\n`);
+    else call('DELETE', `${base}/labels/${encodeURIComponent(name)}`);
+  }
 }
 
 function releaseEnvironment() {
@@ -196,7 +228,15 @@ function rulesets() {
     enforcement: 'active',
     bypass_actors: admins,
     conditions: mainBranch,
-    rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 1, require_code_owner_review: true, dismiss_stale_reviews_on_push: true, require_last_push_approval: false, required_review_thread_resolution: true, allowed_merge_methods: ['squash'] } }],
+    rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 1, require_code_owner_review: true, dismiss_stale_reviews_on_push: true, require_last_push_approval: true, require_extra_approval_for_unattributed_changes: true, required_review_thread_resolution: true, allowed_merge_methods: ['squash'] } }],
+  });
+  upsert(list, item, 'main: code scanning', {
+    name: 'main: code scanning',
+    target: 'branch',
+    enforcement: 'active',
+    bypass_actors: [],
+    conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } },
+    rules: [{ type: 'code_scanning', parameters: { code_scanning_tools: [{ tool: CODE_SCANNING_TOOL, security_alerts_threshold: 'high_or_higher', alerts_threshold: 'errors' }] } }],
   });
   upsert(list, item, 'cla signatures: kept', {
     name: 'cla signatures: kept',
