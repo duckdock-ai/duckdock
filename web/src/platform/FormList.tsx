@@ -1,6 +1,6 @@
+import { SettingGroup } from './SettingRows';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
-import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useT } from './i18n';
 
@@ -8,12 +8,12 @@ interface ListProps { title: string; hint: string; addLabel: string; children: R
 export function FormList({ title, hint, addLabel, children, blank }: ListProps) {
   const [adding, setAdding] = useState(false);
   return (
-    <div className="transfer">
-      <Text type="label">{title}</Text>
-      <Text type="supporting" color="secondary">{hint}</Text>
-      {children}
-      {adding ? blank(() => setAdding(false)) : <div><Button size="sm" variant="secondary" label={addLabel} onClick={() => setAdding(true)} /></div>}
-    </div>
+    <SettingGroup title={title} hint={hint}>
+      <div className="set-free set-stack">
+        {children}
+        {adding ? blank(() => setAdding(false)) : <div><Button size="sm" variant="secondary" label={addLabel} onClick={() => setAdding(true)} /></div>}
+      </div>
+    </SettingGroup>
   );
 }
 

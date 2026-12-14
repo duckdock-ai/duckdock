@@ -1,3 +1,4 @@
+import { SettingGroup } from '../platform/SettingRows';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
@@ -40,24 +41,24 @@ export function LicenseCard({ license, seats, manage, notify, onChanged }: { lic
   const remove = async () => { if (await ask(words.removeConfirm, words.remove)) api('/license', 'DELETE').then(onChanged).catch((e: Error) => notify(e.message)); };
   if (license.state === 'valid') {
     return (
-      <div className="transfer">
-        <div className="row"><Text type="label">{words.title}</Text><Badge variant="green" label={license.plan} /></div>
-        <Text type="supporting" color="secondary">{words.valid(license.holder, until)}</Text>
-        <Text type="supporting" color="secondary">{limit === undefined ? words.seatsAny(seats) : words.seats(seats, limit)}</Text>
-        {manage && !license.given && <div><Button size="sm" variant="ghost" label={words.remove} onClick={() => void remove()} /></div>}
-        {license.given && <Text type="supporting" color="secondary">{words.fromEnv}</Text>}
-      </div>
+      <SettingGroup title={words.title} hint={words.valid(license.holder, until)} badge={<Badge variant="green" label={license.plan} />}>
+        <div className="set-free set-stack">
+          <Text type="supporting" color="secondary">{limit === undefined ? words.seatsAny(seats) : words.seats(seats, limit)}</Text>
+          {manage && !license.given && <div><Button size="sm" variant="ghost" label={words.remove} onClick={() => void remove()} /></div>}
+          {license.given && <Text type="supporting" color="secondary">{words.fromEnv}</Text>}
+        </div>
+      </SettingGroup>
     );
   }
   return (
-    <div className="transfer license-offer">
-      <div className="row"><Text type="label">{words.teamsTitle}</Text><Badge variant="gray" label={license.plan} /></div>
-      <Text type="supporting" color="secondary">{words.teamsText}</Text>
-      <ul className="license-gives">{words.gives.map((line) => <li key={line}>{line}</li>)}</ul>
-      {license.state === 'expired' && <small className="note-warning">{words.expired(license.holder, until)}</small>}
-      {license.state === 'invalid' && <small className="note-error">{words.invalid}</small>}
-      {manage && !license.given && <Enter onDone={onChanged} notify={notify} />}
-      {license.given && <Text type="supporting" color="secondary">{words.fromEnv}</Text>}
-    </div>
+    <SettingGroup title={words.teamsTitle} hint={words.teamsText} badge={<Badge variant="gray" label={license.plan} />}>
+      <div className="set-free set-stack license-offer">
+        <ul className="license-gives">{words.gives.map((line) => <li key={line}>{line}</li>)}</ul>
+        {license.state === 'expired' && <small className="note-warning">{words.expired(license.holder, until)}</small>}
+        {license.state === 'invalid' && <small className="note-error">{words.invalid}</small>}
+        {manage && !license.given && <Enter onDone={onChanged} notify={notify} />}
+        {license.given && <Text type="supporting" color="secondary">{words.fromEnv}</Text>}
+      </div>
+    </SettingGroup>
   );
 }

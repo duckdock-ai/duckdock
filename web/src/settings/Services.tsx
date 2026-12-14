@@ -8,8 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { OWN_OAUTH, OWN_SERVICE, wordsIn, type ServiceCategory, type ServiceField, type ServiceSpec, type ServiceValues } from '../../../server/src/services/services.shared';
-import { api, partsOf, services, type Pipeline, type ServiceConnection, type ToolServer } from '../platform/api';
-import { ConnectionPanel } from './ConnectionPanel';
+import { api, partsOf, services, type ServiceConnection, type ToolServer } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 
 type Notify = (m: string) => void;
@@ -171,14 +170,14 @@ const canOf = (t: Dict, spec: ServiceSpec) => {
 const matches = (wanted: string, ...texts: string[]) => !wanted || texts.some((text) => text.toLowerCase().includes(wanted));
 type Shown = 'all' | 'connected' | 'free';
 
-function ServiceSections({ connections, wanted, shown, open }: { connections: ServiceConnection[]; wanted: string; shown: Shown; open: (o: Opened) => void }) {
+function ServiceSections({ connections, wanted, shown, open, onConnection }: { connections: ServiceConnection[]; wanted: string; shown: Shown; open: (o: Opened) => void; onConnection: (id: string) => void }) {
   const t = useT();
   const specOf = (id: string) => services().find((s) => s.id === id);
   const connectedRows: RowSpec[] = [...connections].sort(brokenFirst).flatMap((c) => {
     const spec = specOf(c.service);
     if (!spec || !matches(wanted, c.name, nameOf(t, spec))) return [];
     const failed = stateOf(c) === 'failed';
-    return [{ key: c.id, icon: spec.icon, name: c.name, sub: [nameOf(t, spec), c.shared ? t.services.sharedConn : t.services.yourConn, when(t, c.checked)].filter(Boolean).join(' · '), state: { kind: stateOf(c), label: stateText(t, c) }, ...(failed ? { note: wordsOf(t, c.reason).fix } : {}), action: { label: failed ? t.services.fix : t.services.manage, run: () => open({ spec, current: c }) } }];
+    return [{ key: c.id, icon: spec.icon, name: c.name, sub: [nameOf(t, spec), c.shared ? t.services.sharedConn : t.services.yourConn, when(t, c.checked)].filter(Boolean).join(' · '), state: { kind: stateOf(c), label: stateText(t, c) }, ...(failed ? { note: wordsOf(t, c.reason).fix } : {}), action: { label: failed ? t.services.fix : t.services.manage, run: () => onConnection(c.id) } }];
   });
   const free = services().filter((s) => matches(wanted, nameOf(t, s), canOf(t, s)));
   const rowOf = (spec: ServiceSpec): RowSpec => ({ key: spec.id, icon: spec.icon, name: nameOf(t, spec), sub: spec.id === OWN_SERVICE ? t.services.ownHint : spec.id === OWN_OAUTH ? t.services.ownOauthHint : spec.about ? wordsIn(spec.about, t.lang) : canOf(t, spec), action: { label: t.models.connectShort, run: () => open({ spec }) } });
@@ -209,14 +208,13 @@ function ToolSections({ servers, wanted, open, notify }: { servers: ToolServer[]
   );
 }
 
-function SpecDialog({ opened, connections, pipelines, onClose, notify }: { opened: Editing; connections: ServiceConnection[]; pipelines: Pipeline[]; onClose: () => void; notify: Notify }) {
-  const { spec, current } = opened;
-  if (current) return <ConnectionPanel key={current.id} spec={spec} connection={connections.find((c) => c.id === current.id) ?? current} connections={connections} pipelines={pipelines} onClose={onClose} notify={notify} />;
+function SpecDialog({ opened, connections, onClose, notify }: { opened: Editing; connections: ServiceConnection[]; onClose: () => void; notify: Notify }) {
+  const { spec } = opened;
   if (spec.id === 'github' || spec.id === 'gitlab') return <HostDialog key={spec.id} service={spec.id} site="" own={false} onClose={onClose} notify={notify} />;
   return <ServiceDialog key={spec.id} editing={opened} connections={connections} onClose={onClose} notify={notify} />;
 }
 
-export function ServicesPanel({ connections, servers, pipelines, notify }: { connections: ServiceConnection[]; servers: ToolServer[]; pipelines: Pipeline[]; notify: Notify }) {
+export function ServicesPanel({ connections, servers, onConnection, notify }: { connections: ServiceConnection[]; servers: ToolServer[]; onConnection: (id: string) => void; notify: Notify }) {
   const t = useT();
   const [opened, setOpened] = useState<Opened | null>(null);
   const [tab, setTab] = useState<'services' | 'tools'>('services');
@@ -239,9 +237,9 @@ export function ServicesPanel({ connections, servers, pipelines, notify }: { con
         </div>
       </div>
       {tab === 'services'
-        ? <ServiceSections connections={connections} wanted={wanted} shown={shown} open={setOpened} />
+        ? <ServiceSections connections={connections} wanted={wanted} shown={shown} open={setOpened} onConnection={onConnection} />
         : <ToolSections servers={servers} wanted={wanted} open={setOpened} notify={notify} />}
-      {opened && 'spec' in opened && <SpecDialog opened={opened} connections={connections} pipelines={pipelines} onClose={() => setOpened(null)} notify={notify} />}
+      {opened && 'spec' in opened && <SpecDialog opened={opened} connections={connections} onClose={() => setOpened(null)} notify={notify} />}
       {opened && 'tool' in opened && <ToolServerDialog key={opened.id ?? opened.preset?.id ?? TOOL} servers={servers} opened={opened.id} preset={opened.preset} onClose={() => setOpened(null)} notify={notify} />}
     </div>
   );

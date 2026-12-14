@@ -11,6 +11,7 @@ import { diffLines } from './diffLines';
 import { isMarked, pointAt, pointClear, pointMark } from './AgentPointer';
 import { DRAFT_PACES, FASTER, fieldPlay, paceFrom, type DraftPace } from './pace';
 import { api } from './api';
+import { draftWalk } from './draftWalk';
 import { useT } from './i18n';
 
 const WAIT_MS = 2600;
@@ -106,13 +107,15 @@ export function finishedValues(fill: string, input: Record<string, unknown>): Re
   return Object.fromEntries(Object.entries(input).filter(([key]) => !done.has(key)));
 }
 
-interface Fill { fill: string; input: Record<string, unknown>; order?: readonly string[]; mark?: (key: string) => string; last?: boolean }
+export interface Doors { of: (key: string) => string | undefined; title: (door: string) => string; open: (door: string) => void; close: () => void }
+const DOOR_PREFIX = 'door.';
+const BACK_FIELD = 'back';
+export const doorMark = (door: string) => pointMark('field', `${DOOR_PREFIX}${door}`);
+export const backMark = () => pointMark('field', BACK_FIELD);
+interface Fill { fill: string; input: Record<string, unknown>; order?: readonly string[]; mark?: (key: string) => string; last?: boolean; doors?: Doors }
 const animatedFor = (fill: string) => held.shown && !!held.draft && fill.startsWith(`${held.draft.id}:`);
-export function useDraftFill(fill: Fill | null, apply: (key: string, value: unknown) => void) {
-  const t = useT();
-  const now = useRef({ apply, t, fill });
-  useEffect(() => { now.current = { apply, t, fill }; });
-  const id = fill?.fill ?? '';
+const reachable = (key: string, markOf: (key: string) => string, door: string | undefined) => isMarked('field', markOf(key)) || (!!door && isMarked('field', `${DOOR_PREFIX}${door}`));
+function useApplyShown(id: string, now: { current: { apply: (key: string, value: unknown) => void; fill: Fill | null } }) {
   const shownKeys = useSyncExternalStore(subscribe, () => (id ? filled.get(id) ?? NOTHING : NOTHING));
   const applied = useRef<{ id: string; keys: Set<string> }>({ id: '', keys: new Set() });
   useEffect(() => {
@@ -124,7 +127,14 @@ export function useDraftFill(fill: Fill | null, apply: (key: string, value: unkn
       applied.current.keys.add(key);
       now.current.apply(key, at.input[key]);
     }
-  }, [id, shownKeys]);
+  }, [id, shownKeys, now]);
+}
+export function useDraftFill(fill: Fill | null, apply: (key: string, value: unknown) => void) {
+  const t = useT();
+  const now = useRef({ apply, t, fill });
+  useEffect(() => { now.current = { apply, t, fill }; });
+  const id = fill?.fill ?? '';
+  useApplyShown(id, now);
   useEffect(() => {
     const at = now.current.fill;
     if (!at || queued.has(at.fill)) return;
@@ -132,15 +142,20 @@ export function useDraftFill(fill: Fill | null, apply: (key: string, value: unkn
     const keys = proposed(at.input, at.order ?? []);
     const animated = animatedFor(at.fill);
     const markOf = at.mark ?? ((key: string) => key);
-    const unseen = animated ? keys.filter((key) => !isMarked('field', markOf(key))) : keys;
+    const doors = at.doors;
+    const doorOf = doors?.of ?? (() => undefined);
+    const unseen = animated ? keys.filter((key) => !reachable(key, markOf, doorOf(key))) : keys;
     if (unseen.length) reveal(at.fill, unseen);
     if (!animated) return;
     const words = now.current.t;
     const who = words.chat.agent;
-    const played = keys.filter((one) => !unseen.includes(one));
+    const walk = draftWalk(keys.filter((one) => !unseen.includes(one)), doorOf);
     fills.set(at.fill, keys);
-    opened(at.fill, played.length);
-    for (const key of played) {
+    opened(at.fill, walk.filter((step) => step.kind === 'field').length);
+    for (const step of walk) {
+      if (step.kind === 'open') { pointAt({ kind: 'field', id: `${DOOR_PREFIX}${step.door}`, act: 'writes', text: words.pointer.opens(who, doors?.title(step.door) ?? ''), dwell: stepDwell, after: () => doors?.open(step.door) }); continue; }
+      if (step.kind === 'back') { pointAt({ kind: 'field', id: BACK_FIELD, act: 'writes', text: words.pointer.back(who), dwell: stepDwell, after: () => doors?.close() }); continue; }
+      const { key } = step;
       const value = at.input[key];
       const play = () => fieldPlay(value, draftPace(), playing.speed);
       pointAt({ kind: 'field', id: markOf(key), act: 'writes', text: words.pointer.fills(who), dwell: () => play().totalMs, after: () => typeInto(at.fill, key, value, play(), (shown) => now.current.apply(key, shown)) });

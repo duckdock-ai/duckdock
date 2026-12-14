@@ -45,6 +45,7 @@ import { DenialAsk } from './DenialAsk';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
+import { useFeedWindow } from '../platform/useFeedWindow';
 import { shownStatusOf, StatusLine } from './StatusLine';
 import { HeldBar, QuestionBar, StoppedBar } from './WaitBars';
 import { api, tellTask, statusesOf, STATUS_EVENT, type ProjectStatus, criteriaOf, isStory, isStopped, reportOf, needsOf, storyProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
@@ -456,6 +457,7 @@ function TaskChat({ task, project, feed, act, onStop }: { task: Task; project: P
     void ask(t.moves.reopenText, t.moves.reopen).then((yes) => { if (yes) { act(tellTask(task, body)); setDraft(''); } else setDraft(body); });
   };
   const waiting = running && task.steers ? task.pending_input.trim() : '';
+  const events = useFeedWindow(feed.events);
   const statuses = statusesOf(project);
   return (
     <div className="chat">
@@ -481,7 +483,8 @@ function TaskChat({ task, project, feed, act, onStop }: { task: Task; project: P
         }
       >
         <ChatMessageList density="compact" align="top">
-          {feed.events.map((e) => <Message key={e.id} e={e} statuses={statuses} />)}
+          {events.top}
+          {events.shown.map((e) => <Message key={e.id} e={e} statuses={statuses} />)}
           {running && (
             <div className="tool-line working">
               <StatusDot variant="warning" isPulsing label={t.common.working} />

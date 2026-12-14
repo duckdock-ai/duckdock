@@ -422,7 +422,7 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
   if (plugged) return plugged;
   const own = project && <ProjectScreen project={project} tasks={tasks} route={route} go={go} notify={notify} />;
   if (own && OF_PROJECT.includes(view)) return own;
-  if (view === 'customize') return <CustomizePage state={state} project={project} section={route.section} notify={notify} />;
+  if (view === 'customize') return <CustomizePage state={state} project={project} section={route.section} item={route.item} onItem={(item) => go({ item })} notify={notify} />;
   if (view === 'settings') {
     return (
       <SettingsPage

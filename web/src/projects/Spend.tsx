@@ -1,3 +1,4 @@
+import { SettingGroup, SettingRow } from '../platform/SettingRows';
 import { spentOf, tokensCount, tokensDetail, tokensText } from '../platform/PulseNote';
 import { addSpent } from '../../../server/src/shapes/tokens.shared';
 import { useEffect, useState } from 'react';
@@ -29,9 +30,8 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
   const save = () => api(`/projects/${project.id}`, 'PATCH', { task_budget_tokens: perTask, daily_budget_tokens: perDay }).then(() => notify(words.saved)).catch((e: Error) => notify(e.message));
   const shown = spend ? KINDS.filter((kind) => spentOf(of(spend.week, kind)) > 0) : [];
   return (
-    <div className="transfer spend">
-      <Text type="label">{words.title}</Text>
-      <Text type="supporting" color="secondary">{words.hint}</Text>
+    <SettingGroup title={words.title} hint={words.hint}>
+      <div className="set-free spend">
       {spend && shown.length > 0 ? (
         <table>
           <thead><tr><th /><th>{words.today}</th><th>{words.week}</th></tr></thead>
@@ -41,12 +41,11 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
           </tbody>
         </table>
       ) : <Text type="supporting" color="secondary">{words.none}</Text>}
-      <div className="grid2">
-        <NumberInput label={words.taskLimit} description={words.taskLimitHint} value={perTask} onChange={(v) => setPerTask(v ?? NO_LIMIT)} min={NO_LIMIT} />
-        <NumberInput label={words.dayLimit} description={words.dayLimitHint} value={perDay} onChange={(v) => setPerDay(v ?? NO_LIMIT)} min={NO_LIMIT} />
       </div>
-      <div className="row"><Button variant="secondary" size="sm" label={t.common.save} isDisabled={same} onClick={() => { void save(); }} /></div>
-    </div>
+      <SettingRow label={words.taskLimit} hint={words.taskLimitHint}><NumberInput label={words.taskLimit} isLabelHidden value={perTask} onChange={(v) => setPerTask(v ?? NO_LIMIT)} min={NO_LIMIT} /></SettingRow>
+      <SettingRow label={words.dayLimit} hint={words.dayLimitHint}><NumberInput label={words.dayLimit} isLabelHidden value={perDay} onChange={(v) => setPerDay(v ?? NO_LIMIT)} min={NO_LIMIT} /></SettingRow>
+      <div className="set-free row end"><Button variant="secondary" size="sm" label={t.common.save} isDisabled={same} onClick={() => { void save(); }} /></div>
+    </SettingGroup>
   );
 }
 

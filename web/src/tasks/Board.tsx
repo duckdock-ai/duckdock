@@ -3,6 +3,7 @@ import { TaskWatchers } from '../settings/People.ee';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { PagePicker } from '../platform/PagePicker';
 import { useCallback, useState } from 'react';
+import { useNewTaskAsk } from '../platform/newTask';
 import { BulkBar, TaskContext, TaskQuick, type Act } from './taskActions';
 import { ReleaseButton, ReleaseSelected } from './Release';
 import { Blob, lookOf } from '../agents/Blob';
@@ -104,6 +105,8 @@ async function finishing(task: Task, body: Record<string, unknown>, t: Dict): Pr
 
 export function Board({ project, tasks, state, openTask, onOpen, notify }: Props) {
   const [adding, setAdding] = useState(false);
+  const [given, setGiven] = useState<string | undefined>(undefined);
+  useNewTaskAsk(useCallback((route: string) => { setGiven(route); setAdding(true); }, []));
   const act = useCallback<Act>((work) => { work.catch((e: Error) => notify(e.message)); }, [notify]);
   const t = useT();
   const shown = useBoardView(project, state, notify);
@@ -135,7 +138,7 @@ export function Board({ project, tasks, state, openTask, onOpen, notify }: Props
         end={<FindTasks query={view.query} onChange={(query) => shown.change({ query })} />}
       />
       <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} story={story} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
-      {adding && <NewTask project={project} state={state} stories={stories} story={story} shows={saved} onDone={() => setAdding(false)} notify={notify} />}
+      {adding && <NewTask project={project} state={state} stories={stories} story={story} shows={saved} route={given} onDone={() => { setAdding(false); setGiven(undefined); }} notify={notify} />}
       <AllHidden count={all.length} shown={tasks.length} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
       {builtIn === STORIES && <Stories project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
       {((plan.layout === 'table' && !builtIn) || archive) && (
@@ -459,19 +462,32 @@ function TaskBadges({ task }: { task: Task }) {
   return <div className="card-badges">{task.badges.map((badge) => <Badge key={`${badge.plugin}.${badge.id}`} variant={TONES[badge.tone]} label={badge.text} />)}</div>;
 }
 
-function NewTask({ project, state, stories, story: first, shows, onDone, notify }: { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; onDone: () => void; notify: (m: string) => void }) {
+interface RouteChoiceProps { project: Project; state: State; options: { value: string; label: string }[]; route: string; onPick: (route: string) => void }
+function RouteChoice({ project, state, options, route, onPick }: RouteChoiceProps) {
+  const t = useT();
+  const [choosing, setChoosing] = useState(false);
+  if (choosing) return <Selector label={t.board.route} options={options} value={route} onChange={(v) => v && onPick(v)} />;
+  return (
+    <div className="row">
+      <Text type="supporting" color="secondary">{t.board.goesThrough(routeLine(t, project, state, route) || (options.find((o) => o.value === route)?.label ?? '—'))}</Text>
+      {options.length > 1 && <Button variant="ghost" size="sm" label={t.board.changeRoute} onClick={() => setChoosing(true)} />}
+    </div>
+  );
+}
+
+interface NewTaskProps { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; route?: string; onDone: () => void; notify: (m: string) => void }
+function NewTask({ project, state, stories, story: first, shows, route: given, onDone, notify }: NewTaskProps) {
   const t = useT();
   const options = routeOptions(state, t);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [pages, setPages] = useState<string[]>([]);
-  const [choosing, setChoosing] = useState(false);
   const [story, setStory] = useState(first || NO_STORY);
   const start = startOf(project, state, shows, options[0]?.value ?? '');
   const { types } = start;
   const [type, setType] = useState(start.first);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(given ?? null);
   const route = picked ?? start.routeOf(type);
   const form = startFormOf(state, route);
   const lacks = state.pipelines.find((p) => p.id === routeBody(route).pipeline_id)?.lacks ?? [];
@@ -505,14 +521,7 @@ function NewTask({ project, state, stories, story: first, shows, onDone, notify 
         )}
         <SkillPicker label={t.skills.title} hint={t.skills.taskHint} value={skills} onChange={setSkills} />
         <PagePicker projectId={project.id} value={pages} onChange={setPages} />
-        {choosing
-          ? <Selector label={t.board.route} options={options} value={route} onChange={(v) => v && setPicked(v)} />
-          : (
-            <div className="row">
-              <Text type="supporting" color="secondary">{t.board.goesThrough(routeLine(t, project, state, route) || (options.find((o) => o.value === route)?.label ?? '—'))}</Text>
-              {options.length > 1 && <Button variant="ghost" size="sm" label={t.board.changeRoute} onClick={() => setChoosing(true)} />}
-            </div>
-          )}
+        <RouteChoice project={project} state={state} options={options} route={route} onPick={setPicked} />
         <div className="row end">
           <Button variant="ghost" label={t.common.cancel} onClick={onDone} />
           {lacks.length > 0 && <Text type="supporting" color="secondary">{t.pipelines.cannotRun(lacks.join(' '))}</Text>}

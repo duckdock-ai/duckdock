@@ -51,8 +51,8 @@ function Details({ task, merge }: { task: Task; merge: MergeState | null }) {
 
 interface Props { task: Task; merge: MergeState | null; label: string; busy: boolean; isBlocked: boolean; onAccept: (reason?: string) => void; onReview: () => void; onReturn: (text: string) => void; notify: (m: string) => void; children?: ReactNode }
 
-interface ReasonWords { label: string; hint: string; button: string }
-function ReasonForm({ busy, words, onAccept }: { busy: boolean; words: ReasonWords; onAccept: (reason: string) => void }) {
+export interface ReasonWords { label: string; hint: string; button: string }
+export function ReasonForm({ busy, words, onAccept }: { busy: boolean; words: ReasonWords; onAccept: (reason: string) => void }) {
   const [reason, setReason] = useState('');
   return (
     <div className="decision-form decision-return">

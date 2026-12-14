@@ -6,7 +6,8 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, type State } from '../platform/api';
 import { ask } from '../platform/confirm';
-import { FormCard, FormList, useDraft } from '../platform/FormList';
+import { FormCard, useDraft } from '../platform/FormList';
+import { SettingGroup, SettingLink } from '../platform/SettingRows';
 import { useT, type Dict } from '../platform/i18n';
 import { addSettingsPart, type SettingsPartProps } from '../platform/settingsParts';
 import { commandFields } from '../../../server/src/flows/commandFields.shared';
@@ -107,17 +108,12 @@ function RuleRow({ rule, owner, state, offered, report, days, notify, onDone }: 
   const t = useT();
   const [open, setOpen] = useState(false);
   const turn = (on: boolean) => api('/commands/rule.save', 'POST', { ...owner, ...draftOf(rule), checks: rule.checks, off: !on }).then(onDone).catch((e: Error) => notify(e.message));
-  if (open) return <RuleForm owner={owner} state={state} offered={offered} from={draftOf(rule)} report={report} days={days} notify={notify} onDone={() => { setOpen(false); onDone(); }} />;
-  const facts = [ruleLine(t, rule), rule.turned_on_by ? t.rules.by(rule.turned_on_by) : '', report && days !== undefined && report.took + report.people > 0 ? t.rules.report(days, report.took, report.people, report.would, report.undone) : ''];
+  if (open) return <div className="set-free"><RuleForm owner={owner} state={state} offered={offered} from={draftOf(rule)} report={report} days={days} notify={notify} onDone={() => { setOpen(false); onDone(); }} /></div>;
+  const hint = [ruleLine(t, rule), rule.turned_on_by ? t.rules.by(rule.turned_on_by) : ''].filter(Boolean).join(' · ');
+  const took = report && report.took > 0 ? t.rules.took(report.took) : undefined;
   return (
-    <div className="row rule-row">
-      <div className="rule-row-text">
-        <Text weight="medium">{`${rule.position + 1}. ${rule.name}`}</Text>
-        <Text type="supporting" color="secondary">{facts.filter(Boolean).join(' · ')}</Text>
-      </div>
-      <Button size="sm" variant="ghost" label={t.rules.edit} onClick={() => setOpen(true)} />
-      <Switch label={t.rules.on} isLabelHidden value={!rule.off} onChange={(on) => { void turn(on); }} />
-    </div>
+    <SettingLink label={`${rule.position + 1}. ${rule.name}`} hint={hint} value={took} dim={rule.off} onOpen={() => setOpen(true)}
+      aside={<Switch label={t.rules.turn(rule.name)} isLabelHidden value={!rule.off} onChange={(on) => { void turn(on); }} />} />
   );
 }
 
@@ -132,17 +128,21 @@ export function RuleSettings({ project, state, notify }: SettingsPartProps) {
   }, [project.id, notify]);
   useEffect(() => { load(); }, [load]);
   const owner = { project_id: project.id };
+  const [adding, setAdding] = useState(false);
   return (
     <>
-      <FormList title={t.rules.title} hint={t.rules.hint} addLabel={t.rules.add} blank={(done) => <RuleForm owner={owner} state={state} offered={offered} from={blank(t.rules.firstName, rules.length)} notify={notify} onDone={() => { done(); load(); }} />}>
+      <SettingGroup title={t.rules.title} hint={t.rules.hint}>
         {rules.map((rule) => (
           <RuleRow key={`${rule.id}-${rule.position}-${rule.off ? 1 : 0}`} rule={rule} owner={owner} state={state} offered={offered} report={report?.rules.find((one) => one.id === rule.id)} days={report?.days} notify={notify} onDone={load} />
         ))}
-      </FormList>
-      <div className="rules-more">
-        <RuleSets project={project} state={state} offered={offered} notify={notify} onUsed={load} />
-        <RiskPlaces project={project} notify={notify} />
-      </div>
+        <div className="set-free">
+          {adding
+            ? <RuleForm owner={owner} state={state} offered={offered} from={blank(t.rules.firstName, rules.length)} notify={notify} onDone={() => { setAdding(false); load(); }} />
+            : <Button size="sm" variant="secondary" label={t.rules.add} onClick={() => setAdding(true)} />}
+        </div>
+      </SettingGroup>
+      <RuleSets project={project} state={state} offered={offered} notify={notify} onUsed={load} />
+      <RiskPlaces project={project} notify={notify} />
     </>
   );
 }

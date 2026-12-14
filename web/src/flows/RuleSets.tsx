@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, type Project, type State } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT } from '../platform/i18n';
-import { SettingGroup } from '../platform/SettingRows';
+import { SettingGroup, SettingLink, SettingRow } from '../platform/SettingRows';
 import { checksLine, draftOf, RuleForm, ruleLine, type Offered, type RuleShown } from './Rules';
 
 interface SetShown { id: string; name: string; about: string; shipped: string; rules: RuleShown[] }
@@ -48,27 +48,28 @@ export function RuleSets({ project, state, offered, notify, onUsed }: Props) {
   const make = () => api<{ output: SetShown }>('/commands/rule_set.save', 'POST', { name: name.trim() }).then((r) => { setName(''); setOpen(r.output.id); load(); }).catch(fail);
   return (
     <SettingGroup title={t.rules.setsTitle} hint={t.rules.setsHint}>
-      <div className="set-free rule-sets">
-        {sets.map((set) => (
-          <div key={set.id} className="rule-set">
-            <div className="row rule-set-head">
-              <div className="rule-set-title">
-                <Text weight="medium">{set.name}</Text>
-                <Text type="supporting" color="secondary">{[set.shipped ? t.rules.shipped : t.rules.own, t.rules.count(set.rules.length), set.about].filter(Boolean).join(' · ')}</Text>
+      {sets.map((set) => (
+        <Fragment key={set.id}>
+          <SettingLink label={set.name} hint={[t.rules.count(set.rules.length), set.about].filter(Boolean).join(' · ')} value={set.shipped ? t.rules.shipped : t.rules.own} onOpen={() => setOpen(open === set.id ? null : set.id)} />
+          {open === set.id && (
+            <div className="set-free rule-set-open">
+              <div className="row rule-set-actions">
+                <Button size="sm" variant="primary" label={t.rules.use} isDisabled={!set.rules.length} onClick={() => { void use(set); }} />
+                <Button size="sm" variant="secondary" label={t.rules.copy} onClick={() => { void copy(set); }} />
+                {!set.shipped && <Button size="sm" variant="ghost" label={t.rules.removeSet} onClick={() => { void remove(set); }} />}
+                <Button size="sm" variant="ghost" label={t.rules.hide} onClick={() => setOpen(null)} />
               </div>
-              <Button size="sm" variant="ghost" label={open === set.id ? t.rules.hide : set.shipped ? t.rules.view : t.rules.edit} onClick={() => setOpen(open === set.id ? null : set.id)} />
-              <Button size="sm" variant="ghost" label={t.rules.copy} onClick={() => { void copy(set); }} />
-              {!set.shipped && <Button size="sm" variant="ghost" label={t.rules.removeSet} onClick={() => { void remove(set); }} />}
-              <Button size="sm" variant="secondary" label={t.rules.use} isDisabled={!set.rules.length} onClick={() => { void use(set); }} />
+              <SetRules set={set} state={state} offered={offered} notify={notify} onChanged={load} />
             </div>
-            {open === set.id && <SetRules set={set} state={state} offered={offered} notify={notify} onChanged={load} />}
-          </div>
-        ))}
+          )}
+        </Fragment>
+      ))}
+      <SettingRow label={t.rules.newSet}>
         <div className="row">
-          <TextInput label={t.rules.newSet} isLabelHidden placeholder={t.rules.newSet} value={name} onChange={setName} />
+          <TextInput label={t.rules.newSet} isLabelHidden placeholder={t.rules.newSetExample} value={name} onChange={setName} />
           <Button size="sm" label={t.rules.makeSet} isDisabled={!name.trim()} onClick={() => { void make(); }} />
         </div>
-      </div>
+      </SettingRow>
     </SettingGroup>
   );
 }

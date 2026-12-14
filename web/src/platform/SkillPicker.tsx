@@ -8,10 +8,17 @@ const load = (refresh = false) => { if (!cache || refresh) cache = api<Skill[]>(
 
 export const parseSkills = parseList;
 
-export function SkillPicker({ value, onChange, label, hint, isLabelHidden = false }: { value: string[]; onChange: (names: string[]) => void; label: string; hint?: string; isLabelHidden?: boolean }) {
-  const t = useT();
+function useSkillList(): [Skill[], (all: Skill[]) => void] {
   const [all, setAll] = useState<Skill[]>([]);
   useEffect(() => { let on = true; void load().then((l) => { if (on) setAll(l); }); return () => { on = false; }; }, []);
+  return [all, setAll];
+}
+
+export const useOfferedSkills = (chosen: string[]): Skill[] => useSkillList()[0].filter((s) => s.enabled || chosen.includes(s.name));
+
+export function SkillPicker({ value, onChange, label, hint, isLabelHidden = false }: { value: string[]; onChange: (names: string[]) => void; label: string; hint?: string; isLabelHidden?: boolean }) {
+  const t = useT();
+  const [all, setAll] = useSkillList();
   const items = all
     .filter((s) => s.enabled || value.includes(s.name))
     .map((s) => ({ id: s.name, title: s.name, note: s.description, from: s.scope === 'plugin' ? s.origin : t.skills.source[s.scope] }));
