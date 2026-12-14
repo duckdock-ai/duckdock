@@ -17,14 +17,20 @@ const decoded = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, 
   if (name.startsWith('#')) return String.fromCodePoint(Number(name.slice(1)));
   return ENTITIES[name.toLowerCase()] ?? whole;
 });
-const bare = (html: string) => decoded(html.replace(/<[^>]+>/g, ''));
+const TAG = /<[^>]+>/g;
+function removedFully(text: string, pattern: RegExp): string {
+  let before = text;
+  let after = text.replace(pattern, '');
+  while (after !== before) { before = after; after = after.replace(pattern, ''); }
+  return after;
+}
+const bare = (html: string) => decoded(removedFully(html, TAG));
 const linked = (href: string, base: string | undefined) => (base && URL.canParse(href, base) ? new URL(href, base).href : href);
 
 export function pageText(html: string, base?: string): string {
   const blocks: string[] = [];
   const keep = (text: string) => `${KEPT_BLOCK}${blocks.push(text) - 1}${KEPT_BLOCK}`;
-  return html
-    .replace(DROPPED, '')
+  const marked = removedFully(html, DROPPED)
     .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, code: string) => `\n\n${keep(`\`\`\`\n${bare(code).replace(/^\n+|\n+$/g, '')}\n\`\`\``)}\n\n`)
     .replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level: string, inner: string) => `\n\n${'#'.repeat(Number(level))} ${inner}\n\n`)
     .replace(/<a\b[^>]*?href\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, inner: string) => (bare(inner).trim() ? `[${inner}](${linked(decoded(href), base)})` : ''))
@@ -32,8 +38,8 @@ export function pageText(html: string, base?: string): string {
     .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_, _tag: string, inner: string) => `**${inner}**`)
     .replace(/<li\b[^>]*>/gi, '\n- ')
     .replace(/<(br|\/tr)\b[^>]*>/gi, '\n')
-    .replace(/<\/?(p|div|ul|ol|table|section|article|header|footer|nav|main|aside|blockquote|figure|form|dl|dt|dd)\b[^>]*>/gi, '\n\n')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<\/?(p|div|ul|ol|table|section|article|header|footer|nav|main|aside|blockquote|figure|form|dl|dt|dd)\b[^>]*>/gi, '\n\n');
+  return removedFully(marked, TAG)
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity) => decoded(entity))
     .replace(/[ \t\r\f\v]+/g, ' ')
     .replace(/ *\n */g, '\n')
