@@ -59,7 +59,7 @@ async function serverTools(server: string, client: Client, link: Linked): Promis
     for (const tool of page.tools) {
       const real = mcpName(server, tool.name);
       found.push({
-        name: callableName(real, link.taken), guardName: real, description: tool.description ?? '', input: anyInput, parallel: false,
+        name: callableName(real, link.taken), guardName: real, description: tool.description ?? '', input: anyInput, parallel: false, deferred: true,
         inputSchema: objectSchema(tool.inputSchema),
         run: async (input, signal) => {
           const result = await client.callTool({ name: tool.name, arguments: input }, { signal, timeout: link.callMs });

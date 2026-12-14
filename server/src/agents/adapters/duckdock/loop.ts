@@ -7,6 +7,7 @@ import { rulesText, touchedPaths, type NearRules } from '../projectRules.js';
 import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS, windowRefusal } from './compaction.js';
 import { turnMeter } from './meter.js';
 import { checkedCall, rawArguments } from './toolCallRepair.js';
+import { offerOf, shownCall, unwrapped } from './deferral.js';
 import { openSession, type SessionStore } from './sessionStore.js';
 import { loops } from './repetition.js';
 import { capped, resultChars, turnBudget, type TurnBudget } from './toolOutput.js';
@@ -29,6 +30,7 @@ export interface LoopTool {
   input: z.ZodType<Record<string, unknown>>;
   parallel: boolean;
   kept?(context: Message[]): string;
+  deferred?: boolean;
   run(input: Record<string, unknown>, signal: AbortSignal): ToolAnswer | Promise<ToolAnswer>;
 }
 
@@ -68,6 +70,7 @@ interface Run {
   system: string;
   context: Message[];
   tools: Map<string, LoopTool>;
+  hidden: Map<string, LoopTool>;
   decls: ToolDecl[];
   withdrawn: Set<string>;
   dropping: boolean;
@@ -109,7 +112,9 @@ async function callTool(run: Run, call: ToolCall): Promise<Ran> {
   const { signal, guard } = run.spec;
   if (signal.aborted || run.ended) return refused(failure(call.id, STOPPED_TOOL));
   if (run.withdrawn.has(call.name)) return refused(failure(call.id, WITHDRAWN_TOOL));
-  const checked = checkedCall(call, run.tools);
+  const target = unwrapped(call, run.hidden);
+  if ('answer' in target) return refused(failure(call.id, target.answer));
+  const checked = checkedCall(target, run.hidden.has(target.name) ? run.hidden : run.tools);
   if (!checked.ok) return refused(await malformed(run, call, checked.answer));
   const { tool, parsed } = checked;
   const verdict = await guard(tool.guardName ?? call.name, parsed, true);
@@ -221,7 +226,10 @@ function* told(message: Message): Generator<AgentEvent> {
   for (const part of message.parts) {
     if (part.type === 'text' && part.text.trim()) yield { type: 'message', text: part.text };
     else if (part.type === 'thinking' && part.text.trim()) yield { type: 'thinking', text: part.text };
-    else if (part.type === 'tool_call') yield { type: 'tool_call', name: part.name, summary: summarize(part.input), id: part.id, input: part.input };
+    else if (part.type === 'tool_call') {
+      const shown = shownCall(part.name, part.input);
+      yield { type: 'tool_call', name: shown.name, summary: summarize(shown.input), id: part.id, input: shown.input };
+    }
   }
 }
 
@@ -337,10 +345,9 @@ async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
   return looped ? failed(m().answerLoops) : yield* settle(run, answer);
 }
 
-const declOf = ({ name, description, inputSchema }: LoopTool): ToolDecl => ({ name, description, inputSchema });
-function declared(store: SessionStore, id: string, earlier: ToolDecl[], tools: LoopTool[]): ToolDecl[] {
+function declared(store: SessionStore, id: string, earlier: ToolDecl[], offered: ToolDecl[]): ToolDecl[] {
   const known = new Set(earlier.map((d) => d.name));
-  const added = tools.filter((t) => !known.has(t.name)).map(declOf);
+  const added = offered.filter((d) => !known.has(d.name));
   const all = [...earlier, ...added];
   if (added.length) store.append(id, { kind: 'tools', tools: all });
   return all;
@@ -377,11 +384,13 @@ export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
   const opened = openSession(spec.store, { sessionId: spec.sessionId, fork: spec.fork, taskId: spec.taskId, system: spec.system });
   if (!opened) { yield failed(m().sessionLost); return; }
   yield { type: 'started', sessionId: opened.id, model: spec.model };
-  const tools = new Map(spec.tools.map((t) => [t.name, t]));
-  const decls = declared(spec.store, opened.id, opened.tools, spec.tools);
+  const offer = offerOf(spec.tools);
+  const offered = new Set(offer.decls.map((d) => d.name));
+  const decls = declared(spec.store, opened.id, opened.tools, offer.decls);
   const run: Run = {
     spec, id: opened.id, system: opened.system, context: opened.context,
-    tools, decls, withdrawn: new Set(decls.flatMap((d) => (tools.has(d.name) ? [] : [d.name]))), dropping: opened.dropping, lost: opened.lost,
+    tools: new Map(offer.shown.map((t) => [t.name, t])), hidden: offer.hidden, decls,
+    withdrawn: new Set(decls.flatMap((d) => (offered.has(d.name) || offer.hidden.has(d.name) ? [] : [d.name]))), dropping: opened.dropping, lost: opened.lost,
     turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, ended: null, emptied: false, took: new Map(),
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };

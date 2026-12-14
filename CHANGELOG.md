@@ -29,6 +29,11 @@ version is cut is in `RELEASING.md`.
   agent; the reports reach *For me*, grouped per task and for the environment, with repeats counted.
 - **Delegation when it pays off.** Workers and the lead agent read what they need themselves and hand a
   study away only when it is a separate question, instead of a fixed count of files.
+- **Fewer tokens per request in DuckDock's own runtime.** Rarely used tools, every tool of a connected
+  tool server and the DuckDock tools a step does not load at start, are no longer sent in full. The agent
+  sees their names, loads the definitions it needs with `ToolSearch` and calls them with `ToolCall`. A work
+  step sends about 4,300 fewer tokens of tool definitions with every request, and the prompt cache stays
+  valid because the tool list never changes during a run.
 - **Spending limits hold during a run.** A run that crosses the task, daily or new weekly limit stops at
   its next tool call, and the task waits for you with the reason and its session kept. Tokens of
   sub-agents count toward the limits, and each run is weighed by the price of the model it ran on.

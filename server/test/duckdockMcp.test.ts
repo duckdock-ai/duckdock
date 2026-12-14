@@ -31,6 +31,7 @@ test('a tool server of the step reaches the loop under the mcp name, with its er
   try {
     expect(link.tools.map((t) => [t.name, t.parallel])).toEqual([[mcpName('outside', 'echo'), false], [mcpName('outside', 'explode'), false], [mcpName('outside', 'hang'), false]]);
     expect(link.tools[0]?.inputSchema).toEqual({ type: 'object', properties: { text: { type: 'string' } }, required: ['text'] });
+    expect(link.tools.every((t) => t.deferred === true)).toBe(true);
     expect(link.failed).toHaveLength(1);
     expect(link.failed[0]).toStartWith('dead: ');
     const signal = new AbortController().signal;
