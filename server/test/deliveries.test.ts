@@ -86,11 +86,13 @@ test('a 401 fails at once without retry', async () => {
   expect(failed.last_error).toContain('401');
 });
 
+const firstTryOver = (id: number) => until(async () => { const one = getDelivery(id); return one?.attempts === 1 && one.status === 'pending' ? true : undefined; }, SETTLE_MS, 'the first try to end');
+
 test('a sending row found at start is sent again with the may-be-a-repeat line', async () => {
   answer = () => new Response('{"ok":false,"error":"service_unavailable"}', { status: 503 });
   const { row } = notice('Cut by a restart');
   const id = present(row).id;
-  await until(async () => (getDelivery(id)?.attempts === 1 ? true : undefined), SETTLE_MS, 'the first try');
+  await firstTryOver(id);
   setDelivery(id, { status: 'sending' });
   answer = () => Response.json({ ok: true, ts: SENT_TS, channel: CHANNEL });
   said.length = 0;
@@ -104,7 +106,7 @@ test('a closed notice is not sent', async () => {
   answer = () => new Response('{"ok":false,"error":"service_unavailable"}', { status: 503 });
   const { row, subject } = notice('Already answered');
   const id = present(row).id;
-  await until(async () => (getDelivery(id)?.attempts === 1 ? true : undefined), SETTLE_MS, 'the first try');
+  await firstTryOver(id);
   settle(subject);
   said.length = 0;
   const done = await attemptDelivery(id, Date.now() + DELIVERY_BACKOFF_MS[0] + 1);
@@ -117,7 +119,7 @@ test('a delivery older than a day fails as too old', async () => {
   answer = () => new Response('{"ok":false,"error":"service_unavailable"}', { status: 503 });
   const { row } = notice('Very late');
   const id = present(row).id;
-  await until(async () => (getDelivery(id)?.attempts === 1 ? true : undefined), SETTLE_MS, 'the first try');
+  await firstTryOver(id);
   const done = await attemptDelivery(id, present(row).created + DELIVERY_STALE_MS + 1);
   expect(done?.status).toBe('failed');
   expect(done?.last_error).toBe(m().deliveryTooOld);
@@ -127,7 +129,7 @@ test('two wakers do not send one row twice', async () => {
   answer = () => new Response('{"ok":false,"error":"service_unavailable"}', { status: 503 });
   const { row } = notice('Only once');
   const id = present(row).id;
-  await until(async () => (getDelivery(id)?.attempts === 1 ? true : undefined), SETTLE_MS, 'the first try');
+  await firstTryOver(id);
   answer = () => Response.json({ ok: true, ts: SENT_TS, channel: CHANNEL });
   said.length = 0;
   const later = Date.now() + DELIVERY_BACKOFF_MS[0] + 1;

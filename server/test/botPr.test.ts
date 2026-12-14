@@ -21,6 +21,7 @@ const decode = (part: string | undefined): unknown => JSON.parse(Buffer.from(par
 
 beforeAll(() => {
   server = Bun.serve({
+    hostname: '127.0.0.1',
     port: 0,
     async fetch(req) {
       const url = new URL(req.url);
@@ -34,7 +35,7 @@ beforeAll(() => {
       return Response.json({ message: 'Not Found' }, { status: 404 });
     },
   });
-  api = `http://localhost:${server.port}`;
+  api = `http://127.0.0.1:${server.port}`;
 });
 
 afterAll(() => server.stop(true));

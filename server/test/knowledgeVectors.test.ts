@@ -21,6 +21,7 @@ const service = { down: false };
 const Body = z.object({ model: z.string(), input: z.array(z.string()) });
 const vectorOf = (text: string) => Array.from({ length: DIMENSIONS }, (_, i) => [...text.toLowerCase()].filter((ch) => ch.charCodeAt(0) % DIMENSIONS === i).length + 1);
 const server = Bun.serve({
+  hostname: '127.0.0.1',
   port: 0,
   async fetch(request) {
     if (service.down) return new Response('down', { status: 503 });
