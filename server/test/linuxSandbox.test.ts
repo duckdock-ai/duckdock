@@ -71,7 +71,7 @@ describe.skipIf(!onLinux || !bwrapReady())('the shell in a bubblewrap sandbox', 
       const proxyPort = new URL(proxy.url).port;
       const viaProxy = await bash(place, `exec 3<>/dev/tcp/127.0.0.1/${proxyPort} && printf 'GET http://127.0.0.1:${port}/ HTTP/1.1\\r\\nHost: 127.0.0.1:${port}\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3`);
       expect(viaProxy.text).toContain('hello from the host');
-      expect(asked.map((host) => host.replace(/:\d+$/, ''))).toEqual(['127.0.0.1']);
+      expect(asked).toEqual([`127.0.0.1:${port}`, `localhost:${port}`]);
     } finally {
       proxy.close();
       site.close();
