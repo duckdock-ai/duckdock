@@ -1,5 +1,6 @@
 import { addDecision, listMemory, saveMemory, setDecisionPage, type Decision, type DecisionKind, type DeciderKind, type MemoryEntry, type Task } from '../db.js';
-import { actorName, type Actor } from '../platform/command.js';
+import type { Actor } from '../platform/command.js';
+import { signed } from './taskCommands.js';
 import { m } from '../platform/i18n.js';
 import { announce } from '../platform/bus.js';
 import { taskEvidence } from '../flows/evidenceCommands.js';
@@ -10,8 +11,8 @@ export interface Decided { task: Task; kind: DecisionKind; actor: Actor; why?: s
 
 const SHORT_HEAD = 7;
 const deciderOf = (actor: Actor): { kind: DeciderKind; name: string } => {
-  if (actor.kind === 'lead') return { kind: 'lead', name: actor.behalf?.name ?? actorName(actor) };
-  return { kind: 'person', name: actorName(actor) };
+  if (actor.kind === 'lead') return { kind: 'lead', name: actor.behalf?.name ?? m().chatAgentName };
+  return { kind: 'person', name: signed(actor) };
 };
 
 const evidenceLine = (one: EvidenceShown): string => {
