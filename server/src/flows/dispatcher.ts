@@ -25,7 +25,7 @@ import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from '../platform/units.js';
 import { flowOf, memberEnds, runEnds, stepBegins, stepEnds, stepFailed, stepSpent } from './flow.js';
 import { Active, AgentRun, Part, Place, stopRun, track, unread, untrack } from './agentRun.js';
 import { conclude, judged } from './agentEnd.js';
-import { evidenceMoved } from './evidence.js';
+import { stepSettled } from './evidence.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
@@ -179,7 +179,7 @@ async function runDock(taskId: string, project: Project, pipeline: Pipeline, sta
     const timeoutMs = policyOf(stage).timeoutMs || CHECK_TIMEOUT_MS;
     if (step.inWorktree && !task.worktree) setTask(taskId, await workplace(project, task), false);
     const result = await tried(taskId, stage, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs }));
-    await evidenceMoved(taskId, project);
+    if (!stepType(stage.kind)?.readOnly) await stepSettled(taskId, project, task.title);
     const now = getTask(taskId);
     if (now?.status === 'running') settle(now, at, hasFailed(stage, result) ? goesOn(stage, result.note ?? '') ?? result : result);
   } catch (e) {
@@ -377,6 +377,12 @@ async function limitLifts(run: AgentRun): Promise<number | null> {
   return agent ? limitLiftsAt(agent) : null;
 }
 
+function workSettled(run: AgentRun): Promise<void> {
+  const { task, at, outcome } = run;
+  if (stepType(at.stage.kind)?.readOnly || readsOnly(run)) return Promise.resolve();
+  return stepSettled(task.id, at.project, outcome.result?.summary || task.title);
+}
+
 async function afterRun(run: AgentRun) {
   const { task, at, state } = run;
   const now = getTask(task.id);
@@ -397,7 +403,7 @@ async function afterRun(run: AgentRun) {
     if (on && still?.status === 'running') settle(still, at, on); else blocked(task.id, run.error, state.runId);
     return;
   }
-  await evidenceMoved(task.id, at.project)
+  await workSettled(run)
     .then(() => conclude(now, run))
     .then((result) => { if (result) settle(getTask(task.id) ?? now, at, result); })
     .catch((e) => blocked(task.id, e, state.runId));

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DUCKDOCK_HOME } from './home.js';
 import { keepFolder } from './folderHistory.js';
-import { git, inTurn } from './gitRun.js';
+import { asDuckDock, git, gitWith, inTurn } from './gitRun.js';
 import { forgetStepStart } from './stepStart.js';
 import { m } from './i18n.js';
 import { DAY_MS, SECOND_MS } from './units.js';
@@ -100,11 +100,21 @@ export async function stageAll(project: GitProject, worktree: string): Promise<s
 
 export class MergeConflict extends Error {}
 
+export const COMMIT_SUBJECT_CHARS = 72;
+const subjectOf = (text: string): string => (text.split('\n').find((line) => line.trim())?.trim() ?? '').slice(0, COMMIT_SUBJECT_CHARS);
+export async function commitWork(worktree: string, message: string): Promise<boolean> {
+  return inTurn(worktree, async () => {
+    await git(worktree, 'add', '-A');
+    const staged = await git(worktree, 'diff', '--cached', '--name-only');
+    if (!staged.trim()) return false;
+    await gitWith(worktree, asDuckDock, ['commit', '--quiet', '-m', subjectOf(message) || message]);
+    return true;
+  });
+}
+
 export async function commitPending(task: GitTask): Promise<string> {
   if (!task.worktree || !task.branch || !existsSync(task.worktree)) throw new Error(m().noWorktree);
-  await git(task.worktree, 'add', '-A');
-  const staged = await git(task.worktree, 'diff', '--cached', '--name-only');
-  if (staged.trim()) await git(task.worktree, 'commit', '-m', task.title);
+  await commitWork(task.worktree, task.title);
   return task.worktree;
 }
 

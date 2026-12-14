@@ -77,10 +77,12 @@ async function started(name: string, steps: object[]) {
   return waiting(task.id);
 }
 
-test('the project check records evidence bound to the commit and tree of the task copy, shown in the task', async () => {
+test('DuckDock commits the work a step left and the project check records evidence bound to that commit, shown in the task', async () => {
   const task = await started('Checked once', [{ name: 'Write', type: 'command', settings: { command: 'echo one > a.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }]);
   const { kinds, records } = await evidenceOf(task.id);
-  expect(kinds).toEqual([{ kind: 'check', state: 'passed', open: null, head: expect.any(String), uncommitted: true, sources: ['check'] }]);
+  expect(kinds).toEqual([{ kind: 'check', state: 'passed', open: null, head: expect.any(String), uncommitted: false, sources: ['check'] }]);
+  expect(git(task.worktree ?? '', 'status', '--porcelain').trim()).toBe('');
+  expect(git(repo, 'log', '-1', '--format=%an %s', task.branch ?? '').trim()).toBe('DuckDock Checked once');
   const record = records[0];
   expect(record?.head).toBe(git(repo, 'rev-parse', task.branch ?? '').trim());
   expect(record?.base).toBe(git(repo, 'rev-parse', 'main').trim());

@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { addEvidence, addEvidenceKind, evidenceKindByKey, evidenceKindList, evidenceOfTask, getTask, outdateEvidence, setTask, type Evidence, type EvidenceApplies, type EvidenceStatus, type Project, type Task } from '../db.js';
-import { revisionOf } from '../platform/git.js';
+import { commitWork, revisionOf } from '../platform/git.js';
 import { readJson } from '../platform/stored.js';
 
 export const EVIDENCE_KIND = { review: 'review', check: 'check', goals: 'goals' } as const;
@@ -26,6 +27,12 @@ export async function recordEvidence(recorded: Recorded): Promise<Evidence> {
   const row = addEvidence({ task_id: task.id, kind, step, source, status, data: JSON.stringify(data), head: revision?.head ?? '', tree: revision?.tree ?? '', base: revision?.base ?? '', uncommitted: revision?.uncommitted ? 1 : 0, ts: Date.now() });
   setTask(task.id, {}, false);
   return row;
+}
+
+export async function stepSettled(taskId: string, project: Pick<Project, 'base_branch'>, message: string): Promise<void> {
+  const worktree = getTask(taskId)?.worktree;
+  if (worktree && existsSync(worktree)) await commitWork(worktree, message);
+  await evidenceMoved(taskId, project);
 }
 
 export async function evidenceMoved(taskId: string, project: Pick<Project, 'base_branch'>): Promise<void> {

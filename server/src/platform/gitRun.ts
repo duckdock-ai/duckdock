@@ -13,6 +13,9 @@ export async function gitWith(cwd: string, env: Record<string, string>, args: st
 
 export const git = (cwd: string, ...args: string[]): Promise<string> => gitWith(cwd, {}, args);
 
+export const DUCKDOCK_IDENTITY = { name: 'DuckDock', email: 'duckdock@localhost' } as const;
+export const asDuckDock = { GIT_AUTHOR_NAME: DUCKDOCK_IDENTITY.name, GIT_AUTHOR_EMAIL: DUCKDOCK_IDENTITY.email, GIT_COMMITTER_NAME: DUCKDOCK_IDENTITY.name, GIT_COMMITTER_EMAIL: DUCKDOCK_IDENTITY.email };
+
 const turns = new Map<string, Promise<unknown>>();
 export function inTurn<T>(place: string, work: () => Promise<T>): Promise<T> {
   const next = (turns.get(place) ?? Promise.resolve()).then(work, work);
