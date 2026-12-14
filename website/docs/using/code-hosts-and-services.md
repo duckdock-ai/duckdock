@@ -100,8 +100,9 @@ A connected service is then available:
 - as [starts by an event](../concepts/schedules.md#a-start-by-an-event-of-a-service), such as a new issue;
 - for [chat notifications](./for-me-and-notifications.md#chat), for Slack, Telegram and Discord.
 
-**Where it is used** on a connection lists the pipelines that use it. Disconnecting deletes the stored key, and
-the steps and starts that use it stop and wait for you.
+A connected service opens as its own page: its state and account, what it can do, **Where it is used**, which
+lists the pipelines that use it, and the sign-in. **Check** sends a request again; **Disconnect** is in the **⋯**
+menu. Disconnecting deletes the stored key, and the steps and starts that use it stop and wait for you.
 
 The second tab, *Tools (MCP)*, holds tool servers for agents. See
 [Skills, tools and plugins](../concepts/skills-and-plugins.md#tool-servers).
