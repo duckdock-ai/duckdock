@@ -1,0 +1,20 @@
+const STUDIED = /\b(hermes|nous research|openclaw|opencode|n8n|gstack)\b/gi;
+const INTEGRATIONS = ['Notion', 'Linear', 'Jira', 'Cursor', 'Codex'];
+const NAMES = INTEGRATIONS.join('|');
+const CITED = new RegExp(`\\b((as in|as with|like|after|the way|following|follows|unlike)\\s+(the\\s+)?(${NAMES})\\b|as (${NAMES}) (does|did|has|keeps|shows)\\b)`, 'g');
+const BINARY = '\u0000';
+
+export const REFERENCE_EXEMPT = ['THIRD_PARTY.md', 'scripts/reference-names.ts', 'server/test/referenceNames.test.ts'];
+const SKIPPED_FILE = /(\.lock|\.(png|jpe?g|gif|ico|icns|webp|woff2?|ttf|otf|pdf|zip))$/i;
+
+export type Mention = { line: number; name: string };
+
+export const referenceMentions = (text: string): Mention[] => {
+  if (text.includes(BINARY)) return [];
+  return text.split('\n').flatMap((line, index) => [
+    ...[...line.matchAll(STUDIED)].map((match) => ({ line: index + 1, name: match[0] })),
+    ...[...line.matchAll(CITED)].map((match) => ({ line: index + 1, name: match[0] })),
+  ]);
+};
+
+export const scannedFile = (path: string): boolean => !REFERENCE_EXEMPT.includes(path) && !SKIPPED_FILE.test(path);

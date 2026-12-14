@@ -16,6 +16,6 @@ test('a one-shot call goes through the SDK of the connection runtime only when t
   expect(directApiOf(undefined)).toBeNull();
 });
 
-test('the OpenAI list keeps the models that can talk, as n8n filters it', () => {
+test('the OpenAI list keeps the models that can talk', () => {
   expect(['gpt-5.5', 'o4-mini', 'text-embedding-3-large', 'whisper-1', 'gpt-image-2', 'gpt-4o-realtime-preview', 'dall-e-3', 'gpt-3.5-turbo-instruct'].filter(chatModel)).toEqual(['gpt-5.5', 'o4-mini']);
 });
