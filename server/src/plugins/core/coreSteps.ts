@@ -6,6 +6,7 @@ import { PERFORMER } from '../../shapes/performers.shared.js';
 import { PASS } from '../../shapes/pipeline.shared.js';
 import { JOIN_GATHERS, JOIN_CONFLICT, JOIN_FILES, JOIN_RETURN, JOIN_SWITCH, JOIN_WAITS } from '../../shapes/join.shared.js';
 import { definePlugin } from '../plugin.js';
+import { EVIDENCE_KIND } from '../../flows/evidence.js';
 import type { StepOutcome, StepSetting, StepType } from '../../flows/stepRegistry.js';
 
 const NEXT: StepOutcome = { id: PASS, to: 'next' };
@@ -35,10 +36,10 @@ const DECISION_NAMES: StepSetting[] = [
 ];
 
 const CORE_STEP_TYPES: StepType[] = [
-  { id: STEP.work, performer: PERFORMER.agent, section: 'agents', timed: true, settings: [{ id: 'output', pick: 'form' }, { id: 'doubt', choices: SWITCH, fallback: 'off' }, { id: 'marks', choices: SWITCH, fallback: 'off' }, { id: 'lessons', choices: SWITCH, fallback: 'on' }], outcomes: [NEXT] },
-  { id: STEP.review, performer: PERFORMER.agent, section: 'agents', readOnly: true, timed: true, needsProof: true, outcomes: [NEXT, { id: 'changes', to: 'author', rework: true }] },
+  { id: STEP.work, performer: PERFORMER.agent, section: 'agents', records: [EVIDENCE_KIND.goals], timed: true, settings: [{ id: 'output', pick: 'form' }, { id: 'doubt', choices: SWITCH, fallback: 'off' }, { id: 'marks', choices: SWITCH, fallback: 'off' }, { id: 'lessons', choices: SWITCH, fallback: 'on' }], outcomes: [NEXT] },
+  { id: STEP.review, performer: PERFORMER.agent, section: 'agents', records: [EVIDENCE_KIND.review], readOnly: true, timed: true, needsProof: true, outcomes: [NEXT, { id: 'changes', to: 'author', rework: true }] },
   { id: STEP.knowledge, performer: PERFORMER.agent, section: 'agents', readOnly: true, timed: true, how: 'knowledgeHow', ask: 'knowledgeAsk', tools: KNOWLEDGE_TOOLS, outcomes: [NEXT] },
-  { id: STEP.check, idles: true, performer: PERFORMER.dock, section: 'checks', standard: 'after-work', timed: true, proves: true, outcomes: [NEXT, FAILED] },
+  { id: STEP.check, idles: true, performer: PERFORMER.dock, section: 'checks', records: [EVIDENCE_KIND.check], standard: 'after-work', timed: true, proves: true, outcomes: [NEXT, FAILED] },
   { id: STEP.human, performer: PERFORMER.human, section: 'people', standard: 'last', needsProof: true, settings: DECISION_NAMES, outcomes: [NEXT, { id: 'changes', to: 'start' }] },
   { id: STEP.command, performer: PERFORMER.dock, section: 'checks', timed: true, proves: true, settings: [{ id: 'command', required: true }], outcomes: [NEXT, FAILED] },
   { id: STEP.model, performer: PERFORMER.dock, section: 'checks', timed: true, proves: true, settings: [{ id: 'folder', required: true }], outcomes: [NEXT, FAILED] },
@@ -46,7 +47,7 @@ const CORE_STEP_TYPES: StepType[] = [
   { id: STEP.merge, performer: PERFORMER.dock, section: 'git', standard: 'delivery', merges: true, delivers: true, needsProof: true, settings: MERGE_SETTINGS, outcomes: [NEXT, { id: 'conflict', to: 'author', rework: true }, FAILED] },
   { id: STEP.wait, performer: PERFORMER.dock, section: 'waiting', settings: [{ id: 'minutes' }, { id: 'until', values: true }], outcomes: [NEXT] },
   { id: STEP.push, performer: PERFORMER.dock, section: 'git', settings: [{ id: 'remote' }], outcomes: [NEXT] },
-  { id: STEP.pull, performer: PERFORMER.dock, section: 'git', delivers: true, settings: [{ id: 'remote' }, { id: 'into', pick: 'branch' }, { id: 'pull_title', values: true }, { id: 'pull_body', long: true, values: true }, { id: 'pull_draft', choices: SWITCH, fallback: 'off' }], outcomes: [NEXT] },
+  { id: STEP.pull, performer: PERFORMER.dock, section: 'git', standard: 'pull-delivery', delivers: true, settings: [{ id: 'remote' }, { id: 'into', pick: 'branch' }, { id: 'pull_title', values: true }, { id: 'pull_body', long: true, values: true }, { id: 'pull_draft', choices: SWITCH, fallback: 'off' }], outcomes: [NEXT] },
   { id: STEP.checks, performer: PERFORMER.dock, section: 'checks', timed: true, proves: true, outcomes: [NEXT, FAILED] },
   { id: STEP.service, performer: PERFORMER.dock, section: 'services', inputs: ACTION_INPUT, settings: [{ id: 'connection', required: true, pick: 'service' }, { id: 'action', required: true, pick: 'action' }], timed: true, outcomes: [NEXT, FAILED] },
   { id: STEP.own, performer: PERFORMER.dock, section: 'services', inputs: ACTION_INPUT, settings: [{ id: 'run', required: true, pick: 'command' }], outcomes: [NEXT] },

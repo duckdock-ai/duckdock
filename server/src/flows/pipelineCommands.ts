@@ -21,10 +21,8 @@ import { serviceSpec } from '../services/serviceRegistry.js';
 import { authorService } from '../services/services.shared.js';
 import { extensionFlowProblems, type FlowDraft } from './extensionPoints.js';
 import { chainTarget, PASS, stepType, stepTypes, type StepType, chainEdges } from './steps.js';
-import { STEP } from '../shapes/steps.shared.js';
-import type { StepSetting } from './stepRegistry.js';
+import { stepRun, type StepSetting } from './stepRegistry.js';
 import { lineId } from '../shapes/fork.shared.js';
-import { triedStep } from './serviceStep.js';
 import { groupsChecked } from './groupCommands.js';
 import type { StepPins } from '../shapes/trial.shared.js';
 import { storedFields } from './stepField.js';
@@ -97,24 +95,20 @@ function draftOf(name: string, stages: Stage[], edges: PipelineEdge[]): FlowDraf
   const nameOf = (id: string) => stages.find((s) => s.id === id)?.name ?? id;
   return { name, steps: stages.map((s) => ({ name: s.name, kind: s.kind, settings: { ...s.settings } })), edges: edges.map((e) => ({ from: nameOf(e.from), to: nameOf(e.to), on: e.on })) };
 }
-const connectionSetting = (stage: Stage) => stepType(stage.kind)?.settings?.find((one) => one.pick === 'service');
-const connectionProblems = (stages: Stage[]) => stages.flatMap((stage) => {
-  const setting = connectionSetting(stage);
-  if (!setting) return [];
+const picked = (stage: Stage, picks: NonNullable<StepSetting['pick']>[]): StepSetting[] => (stepType(stage.kind)?.settings ?? []).filter((setting) => setting.pick !== undefined && picks.includes(setting.pick));
+const connectionProblems = (stages: Stage[]) => stages.flatMap((stage) => picked(stage, ['service']).flatMap((setting) => {
   const ref = stage.settings?.[setting.id]?.trim() ?? '';
   if (!ref) return [m().flowNoConnection(stage.name)];
   const asAuthor = authorService(ref);
   const known = asAuthor === undefined ? !!findConnection(ref, SHARED_ONLY) : !!serviceSpec(asAuthor);
   return known ? [] : [m().flowConnectionGone(stage.name, stage.settings?.[shownNameKey(setting.id)] || ref)];
-});
-const CALLED_PICKS = new Set<StepSetting['pick']>(['pipeline']);
-const pipelinesCalledBy = (stage: Stage): string[] => (stepType(stage.kind)?.settings ?? []).filter((one) => CALLED_PICKS.has(one.pick)).flatMap((one) => (stage.settings?.[one.id] ?? '').split(',').map((id) => id.trim()).filter(Boolean));
-const callsOf = (stages: Stage[]): string[] => stages.flatMap(pipelinesCalledBy);
-const callsSomething = (stage: Stage) => (stepType(stage.kind)?.settings ?? []).some((one) => CALLED_PICKS.has(one.pick));
+}));
+const calledFlows = (stage: Stage): string[] => picked(stage, ['pipeline']).flatMap((setting) => (stage.settings?.[setting.id] ?? '').split(',').map((id) => id.trim()).filter(Boolean));
+const callsOf = (stages: Stage[]): string[] => stages.flatMap(calledFlows);
 export function pipelineLacks(pipeline: Pick<Pipeline, 'stages'>): string[] {
   const stages = pipeline.stages;
   const kinds = stages.flatMap((stage) => (stepType(stage.kind) ? [] : [m().lackStepType(stage.name, stage.kind)]));
-  const calls = stages.flatMap((stage) => (callsSomething(stage) && (!pipelinesCalledBy(stage).length || pipelinesCalledBy(stage).some((id) => !getPipeline(id))) ? [m().lackCalledFlow(stage.name)] : []));
+  const calls = stages.flatMap((stage) => (picked(stage, ['pipeline']).length && (!calledFlows(stage).length || calledFlows(stage).some((id) => !getPipeline(id))) ? [m().lackCalledFlow(stage.name)] : []));
   return [...kinds, ...connectionProblems(stages), ...calls];
 }
 
@@ -228,16 +222,17 @@ export function toEdges(steps: Pick<StepInput, 'next'>[], stages: Stage[]): Pipe
   return edges;
 }
 
-const TRIED_KINDS = [STEP.request, STEP.service] as const;
 export const pipelineTryStep = define({
   name: 'pipeline.try_step',
   effect: 'write',
-  description: 'Try one step of the kind request or service right now, without a task going through a pipeline: DuckDock sends what the step would send and returns the answer of the service. The action is real: a message is posted, a workflow is started. Give task_id to fill the task fields in from that task; without it they are left empty.',
-  input: z.object({ type: z.enum(TRIED_KINDS), name: z.string().trim().max(MAX_STEP_NAME_CHARS).default(''), settings: z.record(z.string(), z.string()), task_id: z.string().optional() }),
+  description: 'Try one step right now, without a task going through a pipeline, if its type can be tried (`tries` in the step types; request and service can): DuckDock sends what the step would send and returns the answer of the service. The action is real: a message is posted, a workflow is started. Give task_id to fill the task fields in from that task; without it they are left empty.',
+  input: z.object({ type: z.string(), name: z.string().trim().max(MAX_STEP_NAME_CHARS).default(''), settings: z.record(z.string(), z.string()), task_id: z.string().optional() }),
   run: async ({ type, name, settings, task_id }, actor) => {
     const task = task_id ? getTask(task_id) ?? null : null;
     if (task_id && !task) throw new CommandError('not_found', m().taskNotFound);
-    const tried = await triedStep(type, { name, settings }, task, viewerOf(actor));
+    const tryOut = stepRun(type)?.tryOut;
+    if (!tryOut) throw new CommandError('invalid', m().stepNotTried(type));
+    const tried = await tryOut({ stage: { name, settings }, task, author: viewerOf(actor) });
     if (isHeld(tried)) throw new CommandError('invalid', tried.text);
     return tried;
   },

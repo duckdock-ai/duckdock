@@ -20,6 +20,8 @@ import { announce } from '../platform/lifecycle.js';
 
 const BRANCH_TEXT_CHARS = 8000;
 const BRANCH_TITLE_SEPARATOR = ' · ';
+export const joinRemarks = (step: string) => `The branches that met at "${step}" sent the work back. All remarks together:`;
+export const joinConflictInput = (label: string, files: string) => `The changes of the branch "${label}" conflict with the task's working copy. Files:\n${files}\nBring them together by hand.`;
 
 export const laneShape = z.object({
   join: z.string(),
@@ -141,12 +143,12 @@ async function settled(task: Task, project: Project, stage: Stage, all: Branch[]
   const note = m().joinDone(stage.name, arrived.length, branches.length);
   if (joinsFiles(stage.settings)) {
     const clash = await brought(task, project, branches);
-    if (clash) return ends(JOIN_CONFLICT, { note: m().joinConflict(stage.name, clash.label, clash.files.join(', ')), input: m().joinConflictInput(clash.label, clash.files.join('\n')), output });
+    if (clash) return ends(JOIN_CONFLICT, { note: m().joinConflict(stage.name, clash.label, clash.files.join(', ')), input: joinConflictInput(clash.label, clash.files.join('\n')), output });
   }
   await putAway(project, branches);
   if (verdict === JOIN_VERDICT.return) {
     const remarks = arrived.filter((one) => one.returned).map((one, i) => `${i + 1}. ${one.label}\n${one.text}`).join('\n\n');
-    return ends(JOIN_RETURN, { note, input: `${m().joinRemarks(stage.name)}\n\n${remarks}`, output });
+    return ends(JOIN_RETURN, { note, input: `${joinRemarks(stage.name)}\n\n${remarks}`, output });
   }
   return ends(PASS, { note, input: [asked, text].filter(Boolean).join('\n\n'), output });
 }

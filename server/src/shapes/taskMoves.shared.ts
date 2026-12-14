@@ -1,4 +1,6 @@
-export type TaskState = 'backlog' | 'ready' | 'running' | 'review' | 'done' | 'blocked';
+import { isTaskState as isState, type TaskState } from './taskStates.shared.js';
+
+export type { TaskState } from './taskStates.shared.js';
 
 export const MOVER = { dock: 'dock', lead: 'lead', person: 'operator' } as const;
 
@@ -17,8 +19,6 @@ export const personMoves = (from: TaskState): readonly TaskState[] => PERSON_MOV
 export const leadMoves = (from: TaskState): readonly TaskState[] => PERSON_MOVES[from].filter((to) => LEAD_MOVES.includes(to));
 
 export interface StatusMove { from: TaskState; to: TaskState; by: string; why: string; skips: boolean; person: boolean }
-const STATES: readonly string[] = ['backlog', 'ready', 'running', 'review', 'done', 'blocked'];
-const isState = (value: unknown): value is TaskState => typeof value === 'string' && STATES.includes(value);
 
 export function readMove(detail: string | null | undefined): StatusMove | null {
   let read: unknown;

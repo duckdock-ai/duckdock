@@ -9,6 +9,7 @@ import { ReleaseButton, ReleaseSelected } from './Release';
 import { Blob, lookOf } from '../agents/Blob';
 import { ViewTabs, saveView } from './ViewTabs';
 import type { SavedView, ViewSettings } from '../platform/api';
+import { showsStep } from '../../../server/src/shapes/taskStates.shared';
 import { conditionsOf, EMPTY_FILTER, FIELD, nodesOf, readFilter, type Filter } from '../../../server/src/shapes/viewFilter.shared';
 import { FilterBar } from './FilterBar';
 import { filteredTasks, filterFields, listOf } from './filterFields';
@@ -340,7 +341,7 @@ function soloRoute(t: Dict, task: Task, state: State): string {
 function CardRoute({ task, state }: { task: Task; state: State }) {
   const t = useT();
   const { pipeline, stage, agent } = taskRoute(task, state);
-  const inPipeline = pipeline && (task.status === 'running' || task.status === 'ready' || task.status === 'review' || task.status === 'blocked');
+  const inPipeline = pipeline && showsStep(task.status);
   const route = pipeline ? '' : soloRoute(t, task, state);
   return (
     <div className="card-meta">

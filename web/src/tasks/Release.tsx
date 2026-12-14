@@ -8,10 +8,10 @@ import { useT } from '../platform/i18n';
 import { Pick } from '../platform/Pick';
 import { showTask } from '../platform/route';
 import { TaskLinks } from './TaskLinks';
+import { RELEASE_WAITS, releasable } from '../../../server/src/shapes/taskStates.shared';
 
 export interface ReleaseRule { from: string; pipeline_id: string; to: string }
 const NO_RULE: ReleaseRule = { from: '', pipeline_id: '', to: '' };
-const WAITS = ['review', 'done'];
 
 export function releaseRule(project: Pick<Project, 'release'> | undefined): ReleaseRule {
   try {
@@ -23,7 +23,7 @@ export function releaseRule(project: Pick<Project, 'release'> | undefined): Rele
 }
 
 export const heldBy = (release: Task, tasks: Task[]) => tasks.filter((x) => x.release_id === release.id);
-const canBeHeld = (task: Task, tasks: Task[]) => task.kind !== 'story' && !task.archived && !task.release_id && WAITS.includes(task.status) && !tasks.some((x) => x.release_id === task.id);
+const canBeHeld = (task: Task, tasks: Task[]) => releasable(task, tasks.some((x) => x.release_id === task.id));
 
 export function waitingForRelease(project: Project, tasks: Task[]): Task[] {
   const rule = releaseRule(project);
@@ -79,13 +79,13 @@ export function ReleaseSettings({ project, state, notify }: { project: Project; 
   const stored = releaseRule(project);
   const [rule, setRule] = useState<ReleaseRule>(stored);
   const statuses = statusesOf(project);
-  const named = (states: string[]) => [{ value: '', label: t.release.pick }, ...statuses.filter((s) => states.includes(s.state)).map((s) => ({ value: s.id, label: s.name }))];
+  const named = (states: readonly string[]) => [{ value: '', label: t.release.pick }, ...statuses.filter((s) => states.includes(s.state)).map((s) => ({ value: s.id, label: s.name }))];
   const whole = !rule.pipeline_id || (!!rule.from && !!rule.to && rule.from !== rule.to);
   const save = () => api('/commands/project.release', 'POST', { project_id: project.id, ...rule }).then(() => notify(t.release.saved)).catch((e: Error) => notify(e.message));
   return (
     <SettingGroup title={t.release.title} hint={t.release.hint}>
       <SettingRow label={t.release.pipeline}><Pick label={t.release.pipeline} value={rule.pipeline_id} options={[{ value: '', label: t.release.off }, ...state.pipelines.map((p) => ({ value: p.id, label: p.name }))]} onChange={(pipeline_id) => setRule({ ...rule, pipeline_id })} /></SettingRow>
-      <SettingRow label={t.release.from}><Pick label={t.release.from} value={rule.from} options={named(WAITS)} onChange={(from) => setRule({ ...rule, from })} /></SettingRow>
+      <SettingRow label={t.release.from}><Pick label={t.release.from} value={rule.from} options={named(RELEASE_WAITS)} onChange={(from) => setRule({ ...rule, from })} /></SettingRow>
       <SettingRow label={t.release.to}><Pick label={t.release.to} value={rule.to} options={named(['done'])} onChange={(to) => setRule({ ...rule, to })} /></SettingRow>
       <div className="set-free row end">
         <Button variant="secondary" size="sm" label={t.common.save} isDisabled={!whole || JSON.stringify(rule) === JSON.stringify(stored)} onClick={() => { void save(); }} />

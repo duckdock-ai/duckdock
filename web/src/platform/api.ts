@@ -5,6 +5,7 @@ import type { StepSection } from '../../../server/src/shapes/steps.shared';
 import { START, PASS, STOPPED_STATUS, taskNeeds as needsOf, waitEnds, type PipelineLayout, type Stage } from '../../../server/src/shapes/pipeline.shared';
 import type { StepPins } from '../../../server/src/shapes/trial.shared';
 import type { PullShown } from '../../../server/src/shapes/pulls.shared';
+import type { ProjectStatus, TaskState } from '../../../server/src/shapes/taskStates.shared';
 export type { StepPin, StepPins, Trial, TrialStep, Outdated } from '../../../server/src/shapes/trial.shared';
 import { authorService, refOf, wordsIn, type ProductSpec, type ServiceAction, type ServiceEvent, type ServiceSpec, type Surface } from '../../../server/src/services/services.shared';
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
@@ -20,7 +21,7 @@ import { HOUR_MS, MINUTE_MS, SECOND_MS } from './units';
 
 const STALLED_AFTER_MS = 180_000;
 
-export type Status = 'backlog' | 'ready' | 'running' | 'review' | 'done' | 'blocked';
+export type Status = TaskState;
 export type WaitKind = 'question' | 'accept' | 'held' | 'stopped' | 'start';
 export type ImprovementKind = 'pipeline' | 'purpose' | 'prompt' | 'skill' | 'tools' | 'missing' | 'rule';
 export type ImprovementState = 'open' | 'accepted' | 'rejected' | 'failed';
@@ -37,7 +38,7 @@ export interface Project { release?: string; notify?: string; analysis_task?: st
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }
-export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
+export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; tries: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
 let knownSteps: StepTypeInfo[] = [];
 export const setStepTypes = (list: StepTypeInfo[]) => { knownSteps = list; };
 export const stepTypes = () => knownSteps;
@@ -147,9 +148,7 @@ export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[];
 export interface ViewSettings { layout: 'board' | 'table'; group: string; filter: Filter; sort: { property: string; desc: boolean } | null; lanes: boolean; open: 'side' | 'full' }
 export interface SavedView { id: string; project_id: string; collection: string; name: string; position: number; settings: ViewSettings }
 
-export const STATES: Status[] = ['backlog', 'ready', 'running', 'review', 'blocked', 'done'];
-export interface ProjectStatus { id: string; name: string; color: string; state: Status }
-export const STATUS_COLORS = ['gray', 'blue', 'orange', 'purple', 'green', 'red', 'yellow'];
+export { TASK_STATES as STATES, STATUS_COLORS, type ProjectStatus } from '../../../server/src/shapes/taskStates.shared';
 export function statusesOf(project: Pick<Project, 'statuses'> | undefined): ProjectStatus[] {
   try { const v: unknown = JSON.parse(project?.statuses || '[]'); return Array.isArray(v) ? (v as ProjectStatus[]) : []; } catch { return []; }
 }

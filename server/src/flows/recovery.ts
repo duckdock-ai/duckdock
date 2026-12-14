@@ -1,4 +1,4 @@
-import { addEvent, inputAdded, listTasks, markRunsInterrupted, movedBy, releaseAllRuns, setTask } from '../db.js';
+import { RESUME_AFTER_RESTART, addEvent, inputAdded, listTasks, markRunsInterrupted, movedBy, releaseAllRuns, setTask } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { PERFORMER } from '../shapes/performers.shared.js';
 import { MOVER } from '../shapes/taskMoves.shared.js';
@@ -20,6 +20,6 @@ export function recoverInterrupted(): void {
       continue;
     }
     addEvent(task.id, 'system', 'dock', byAgent ? m().resumedAfterRestart : m().stepResumedAfterRestart(step));
-    movedBy(task.id, why, () => setTask(task.id, { status: 'ready', activity: '', ...(byAgent ? { pending_input: inputAdded(task.id, m().resumeAfterRestart) } : {}) }, false));
+    movedBy(task.id, why, () => setTask(task.id, { status: 'ready', activity: '', ...(byAgent ? { pending_input: inputAdded(task.id, RESUME_AFTER_RESTART) } : {}) }, false));
   }
 }

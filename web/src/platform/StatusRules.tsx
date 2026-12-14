@@ -1,6 +1,7 @@
 import { Text } from '@astryxdesign/core/Text';
 import { mainWay, projectFlow, statusesOf, stepType, type Agent, type Project, type ProjectStatus, type State, type Status } from './api';
 import { useT, type Dict } from './i18n';
+import { stepStatus } from '../../../server/src/shapes/taskStates.shared';
 
 interface RouteStep { id: string; name: string; kind: string; status?: string; agent_id?: string }
 
@@ -24,9 +25,8 @@ export function stepWord(t: Dict, step: RouteStep, agents: Agent[]): string {
 export const routeText = (t: Dict, steps: RouteStep[], agents: Agent[]) => steps.map((step) => stepWord(t, step, agents)).join(' → ');
 
 const named = (statuses: ProjectStatus[], state: Status, t: Dict) => statuses.find((s) => s.state === state)?.name ?? t.status[state].title;
-function stepStatus(statuses: ProjectStatus[], step: RouteStep, t: Dict): string {
-  const own = step.status ? statuses.find((s) => s.id === step.status)?.name : undefined;
-  return own ?? named(statuses, performerOf(step) === 'human' ? 'review' : 'running', t);
+function stepStatusName(statuses: ProjectStatus[], step: RouteStep, t: Dict): string {
+  return stepStatus(statuses, step)?.name ?? named(statuses, performerOf(step) === 'human' ? 'review' : 'running', t);
 }
 
 export function ruleSentences(t: Dict, project: Project, state: State): string[] {
@@ -34,7 +34,7 @@ export function ruleSentences(t: Dict, project: Project, state: State): string[]
   const name = (s: Status) => named(statuses, s, t);
   const steps = projectSteps(project, state).map((step) => {
     const performer = performerOf(step);
-    const status = stepStatus(statuses, step, t);
+    const status = stepStatusName(statuses, step, t);
     if (performer === 'human') return t.moves.rulePerson(step.name, status);
     if (performer === 'agent') return t.moves.ruleAgent(step.name, stepWord(t, step, state.agents), status);
     return t.moves.ruleDock(step.name, status);

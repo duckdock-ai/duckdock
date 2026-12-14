@@ -2,8 +2,10 @@ import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text } f
 import { spentTokens } from './columns.js';
 import { projectId } from './projects.js';
 
-export const STATUSES = ['backlog', 'ready', 'running', 'review', 'done', 'blocked'] as const;
-export type Status = (typeof STATUSES)[number];
+import { TASK_STATES, type TaskState } from '../../shapes/taskStates.shared.js';
+
+export const STATUSES = TASK_STATES;
+export type Status = TaskState;
 export const PROCESS_STATES = ['running', 'stopping', 'ended'] as const;
 export type ProcessState = (typeof PROCESS_STATES)[number];
 export const END_REASONS = ['exit', 'signal', 'stopped', 'task-over', 'timeout', 'quiet', 'lost'] as const;

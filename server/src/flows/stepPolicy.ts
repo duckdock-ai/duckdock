@@ -4,6 +4,8 @@ import { SandboxMissing } from '../agents/adapters/duckdock/sandbox.js';
 import { type Stage } from '../db.js';
 import { MINUTE_MS, SECOND_MS } from '../platform/units.js';
 
+export const checkFailedInput = (command: string, output: string) => `DuckDock ran the project check \`${command}\` and it failed. Fix the cause and do not disable the check itself.\n\nOutput:\n${output}`;
+
 export const policyOf = (stage: Stage) => ({
   tries: stage.policy?.tries ?? 1,
   waitMs: (stage.policy?.wait_seconds ?? 0) * SECOND_MS,

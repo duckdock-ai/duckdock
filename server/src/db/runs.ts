@@ -26,6 +26,8 @@ export function setEventDetail(id: number, detail: string) {
 
 export { RUN_KIND, type RunKind } from './schema/index.js';
 import type { RunKind } from './schema/index.js';
+
+export const RESUME_AFTER_RESTART = 'Your previous run was cut short by a server restart. First check the state of the working copy (git status, what is already done), then continue the task from where you stopped. Do not start over.';
 export interface RunStart { id: string; kind: RunKind; projectId: string; taskId?: string; agent: string; runtime: string; model: string; connectionId: string | null; person?: string | undefined }
 export function startRunRow(r: RunStart) {
   const author = r.person ?? (r.taskId ? orm.select({ author: tasks.author }).from(tasks).where(eq(tasks.id, r.taskId)).get()?.author : undefined) ?? '';

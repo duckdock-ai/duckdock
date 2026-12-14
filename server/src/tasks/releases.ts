@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CommandError, define } from '../platform/command.js';
-import { addEvent, createTask, getPipeline, getProject, getTask, listTasks, releaseTasks, setTask, taskReport, updateProject, type Project, type Status, type Task } from '../db.js';
+import { addEvent, createTask, getPipeline, getProject, getTask, listTasks, releaseTasks, setTask, taskReport, updateProject, type Project, type Task } from '../db.js';
 import { accept, awaitsDecision } from '../flows/dispatcher.js';
 import { flowOf } from '../flows/flow.js';
 import { m } from '../platform/i18n.js';
@@ -8,11 +8,11 @@ import { when, queueChanged } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
 import { projectStatuses, statusOf } from '../fields/statuses.js';
 import { authorFor } from './taskCommands.js';
+import { RELEASE_WAITS, releasable } from '../shapes/taskStates.shared.js';
 
 const DAY_CHARS = 10;
 const MAX_RELEASE_TASKS = 200;
 const SUMMARY_CHARS = 600;
-const WAITS: Status[] = ['review', 'done'];
 const DOCK = 'dock';
 
 const releaseRule = z.object({ from: z.string(), pipeline_id: z.string(), to: z.string() });
@@ -23,7 +23,7 @@ export const releaseRuleOf = (project: Pick<Project, 'release'>): ReleaseRule =>
 
 const shownStatus = (task: Task, project: Project) => statusOf(task, project, task.pipeline_id ? flowOf(task) ?? null : null).id;
 const holds = (task: Task) => releaseTasks(task.id).length > 0;
-const free = (task: Task) => task.kind === 'task' && !task.archived && !task.release_id && WAITS.includes(task.status) && !holds(task);
+const free = (task: Task) => releasable(task, holds(task));
 
 function gathered(project: Project, rule: ReleaseRule, ids: string[] | undefined): Task[] {
   if (!ids) return listTasks().filter((task) => task.project_id === project.id && free(task) && shownStatus(task, project) === rule.from);
@@ -53,7 +53,7 @@ export const projectRelease = define({
     const from = statuses.find((s) => s.id === rule.from);
     const to = statuses.find((s) => s.id === rule.to);
     if (!getPipeline(rule.pipeline_id)) throw new CommandError('not_found', m().pipelineMissing);
-    if (!from || !WAITS.includes(from.state)) throw new CommandError('invalid', m().releaseFromWrong);
+    if (!from || !RELEASE_WAITS.includes(from.state)) throw new CommandError('invalid', m().releaseFromWrong);
     if (!to || to.state !== 'done' || to.id === from.id) throw new CommandError('invalid', m().releaseToWrong);
     updateProject(project.id, { release: JSON.stringify(rule) });
     return rule;

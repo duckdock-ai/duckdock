@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { flowStore, getTask, type Project, type Stage, type Task } from '../db.js';
 import { git, mergeBranchIn } from '../platform/git.js';
+import { joinConflictInput } from './joinStep.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { PASS } from '../shapes/pipeline.shared.js';
@@ -29,6 +30,6 @@ export async function takeStep(task: Task, project: Project, stage: Stage): Prom
   const worktree = getTask(task.id)?.worktree ?? task.worktree;
   if (!worktree) return holds(m().takeMissing(stage.name, asked));
   const files = await mergeBranchIn(worktree, branch);
-  if (files.length) return ends(JOIN_CONFLICT, { note: m().takeConflict(stage.name, branch, files.join(', ')), input: m().joinConflictInput(branch, files.join('\n')) });
+  if (files.length) return ends(JOIN_CONFLICT, { note: m().takeConflict(stage.name, branch, files.join(', ')), input: joinConflictInput(branch, files.join('\n')) });
   return ends(PASS, { note: m().taken(stage.name, branch), output: { branch } });
 }

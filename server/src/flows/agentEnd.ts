@@ -1,5 +1,5 @@
 import { type StepResult, type Waiting, ends, holds, waits } from '../shapes/stepResult.shared.js';
-import { stepType, PASS } from './steps.js';
+import { recordsEvidence, stepType, PASS } from './steps.js';
 import { BLOCK, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
 import { addEvent, evidenceOfTask, getTask, inputAdded, noteReport, setTask, type Project, type Task } from '../db.js';
 import { endingOf, handTo } from './handoff.js';
@@ -14,6 +14,8 @@ import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './ev
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
 import { proposeGotcha, type SettledFinding } from '../knowledge/fromFindings.js';
+
+export const reviewerRemarks = (stage: string, text: string) => `Review findings (step "${stage}"). Fix them:\n\n${text}`;
 
 function readVerdict(text: string): Verdict | null {
   const said = [...text.matchAll(/VERDICT:\s*(\w+)/gi)].at(-1)?.[1]?.toLowerCase();
@@ -127,7 +129,7 @@ const lastFindings = (taskId: string, step: string): SettledFinding[] => {
 
 export async function judged(task: Task, run: AgentRun): Promise<Exclude<StepResult, Waiting>> {
   const review = reviewOf(run);
-  if (review && stepType(run.at.stage.kind)?.reviews === true) {
+  if (review && recordsEvidence(run.at.stage.kind, EVIDENCE_KIND.review)) {
     const settled = review.verdict === PASS ? lastFindings(task.id, run.at.stage.name) : [];
     if (settled.length) proposeGotcha(getTask(task.id) ?? task, run.at.stage.name, settled);
     const findings = review.findings.map((one) => ({ ...one, state: 'open' }));
@@ -141,5 +143,5 @@ function verdictOf(task: Task, run: AgentRun): Exclude<StepResult, Waiting> {
   const review = reviewOf(run);
   if (!review) return holds(m().noVerdict(stage.name));
   if (outcome.review) addEvent(task.id, 'agent', stage.name, `${m().verdictLine(review.verdict)}\n\n${formatReview(review)}`, { runId, detail: JSON.stringify({ verdict: review.verdict }) });
-  return review.verdict === PASS ? ends(PASS, { output: review }) : ends(review.verdict, { input: m().reviewerRemarks(stage.name, formatReview(review)), output: review });
+  return review.verdict === PASS ? ends(PASS, { output: review }) : ends(review.verdict, { input: reviewerRemarks(stage.name, formatReview(review)), output: review });
 }

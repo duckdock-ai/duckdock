@@ -16,7 +16,9 @@ export const provesAt = (s: Stage): boolean => stepType(s.kind)?.proves === true
 export const needsProofAt = (s: Stage): boolean => !provesAt(s) && stepType(s.kind)?.needsProof === true;
 export const isAuthor = (s: Stage) => byAgent(stepType(s.kind)) && !stepType(s.kind)?.readOnly;
 export const authorType = () => stepTypes().find((t) => byAgent(t) && !t.readOnly)?.id ?? '';
-const standard = (place: StepType['standard']) => stepTypes().find((t) => t.standard === place);
+export const standardType = (place: StepType['standard']) => stepTypes().find((t) => t.standard === place);
+export const recordsEvidence = (kind: string, evidence: string): boolean => stepType(kind)?.records?.includes(evidence) === true;
+export const stageHas = (stage: Pick<Stage, 'kind'>, word: string): boolean => stage.kind === word || recordsEvidence(stage.kind, word);
 
 export function chainTarget(stages: Stage[], i: number, outcome: StepOutcome): string | undefined {
   if (outcome.to === 'next') return stages[i + 1]?.id ?? END;
@@ -38,9 +40,9 @@ export function chainEdges(stages: Stage[]): PipelineEdge[] {
 
 export type StepNames = Record<string, string>;
 const made = (type: StepType, id: () => string, names: StepNames): Stage => ({ id: id(), name: names[type.id] ?? type.id, agent_id: '', kind: type.id });
-export function standardRoute(stages: Stage[], id: () => string, names: StepNames, delivery = standard('delivery')): Stage[] {
-  const after = standard('after-work');
-  const last = standard('last');
+export function standardRoute(stages: Stage[], id: () => string, names: StepNames, delivery = standardType('delivery')): Stage[] {
+  const after = standardType('after-work');
+  const last = standardType('last');
   const out: Stage[] = [];
   stages.forEach((s, i) => {
     out.push(s);
@@ -52,7 +54,7 @@ export function standardRoute(stages: Stage[], id: () => string, names: StepName
 }
 
 export function readingRoute(stages: Stage[], id: () => string, names: StepNames): Stage[] {
-  const last = standard('last');
+  const last = standardType('last');
   return last ? [...stages, made(last, id, names)] : stages;
 }
 
@@ -62,4 +64,4 @@ export const writesFiles = (s: Stage): boolean => (isAuthor(s) && s.limits?.file
 export const deliveryId = (humanId: string) => `${humanId}-delivery`;
 
 const said = (words: Record<string, StepWords> | undefined, language: string): StepWords | null => words?.[language] ?? words?.en ?? null;
-export const stepTypeList = (language: string) => stepTypes().map((t) => ({ id: t.id, performer: t.performer, section: t.section, read_only: t.readOnly === true, timed: t.timed === true, joins: t.joins === true, settings: (t.settings ?? []).map(({ words, ...s }) => ({ ...s, words: said(words, language) })), words: said(t.words, language), outcomes: t.outcomes.map((o) => ({ id: o.id, to: o.to, rework: o.rework === true, failure: o.failure === true, ...(o.when ? { when: o.when } : {}) })) }));
+export const stepTypeList = (language: string) => stepTypes().map((t) => ({ id: t.id, performer: t.performer, section: t.section, read_only: t.readOnly === true, timed: t.timed === true, joins: t.joins === true, tries: stepRun(t.id)?.tryOut !== undefined, settings: (t.settings ?? []).map(({ words, ...s }) => ({ ...s, words: said(words, language) })), words: said(t.words, language), outcomes: t.outcomes.map((o) => ({ id: o.id, to: o.to, rework: o.rework === true, failure: o.failure === true, ...(o.when ? { when: o.when } : {}) })) }));

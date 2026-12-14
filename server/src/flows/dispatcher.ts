@@ -6,12 +6,11 @@ import { readJson } from '../platform/stored.js';
 import { priorityRank, projectProperties, taskProps } from '../fields/properties.js';
 import { stepRun } from './stepRegistry.js';
 import { ends, holds, waits, RESULT, type Ended, type Held, type StepResult } from '../shapes/stepResult.shared.js';
-import { chainEdges, delivers, readingRoute, skipped, standardRoute, stepType, PASS, authorType, type Performer, type StepType } from './steps.js';
+import { chainEdges, delivers, readingRoute, skipped, standardRoute, stepType, PASS, authorType, standardType, type Performer, type StepType } from './steps.js';
 import { agentMaxLoops, ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
 import { addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
-import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
 import { openingLine, setTaskPulse } from '../agents/pulse.js';
@@ -36,6 +35,8 @@ import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
+
+export const stepErrorInput = (step: string, error: string) => `The previous step "${step}" failed with this error:\n${error}\n\nFind the cause and do what this step is for.`;
 
 const sleeps = (task: Task) => !!task.wake && task.wake > Date.now();
 const waitsHere = (task: Task) => task.status === 'running' && !!task.wake;
@@ -120,7 +121,7 @@ function routeOf(task: Task): Pipeline {
   }
   const agent = getAgent(task.agent_id) ?? listAgents()[0];
   if (!agent) throw new Error(m().noAgents);
-  const delivery = pullsOfTask(task.id).some((pull) => pull.origin === 'taken') ? stepType(STEP.pull) : undefined;
+  const delivery = pullsOfTask(task.id).some((pull) => pull.origin === 'taken') ? standardType('pull-delivery') : undefined;
   const settings = gateSettings(projectGateOf(getProject(task.project_id)?.gate ?? ''));
   const built = agentRoute(agent, { answers: !!task.called_by, delivery });
   const stages = built.map((stage) => (byHuman(stepType(stage.kind)) && Object.keys(settings).length ? { ...stage, settings: { ...stage.settings, ...settings } } : stage));
@@ -222,7 +223,7 @@ async function runDock(taskId: string, at: Place, fresh = false) {
 const hasFailed = (stage: Stage, result: StepResult): result is Outcome => 'outcome' in result && outcomeKind(stage, result.outcome)?.failure === true;
 function goesOn(stage: Stage, error: string, crashed = false): StepResult | null {
   if (stage.policy?.on_fail === 'pass') return ends(PASS, { note: m().stepFailedGoesOn(stage.name, error) });
-  if (crashed && stage.policy?.on_fail === ERROR_OUTCOME) return ends(ERROR_OUTCOME, { note: m().stepFailedToError(stage.name, error), input: m().stepErrorInput(stage.name, error) });
+  if (crashed && stage.policy?.on_fail === ERROR_OUTCOME) return ends(ERROR_OUTCOME, { note: m().stepFailedToError(stage.name, error), input: stepErrorInput(stage.name, error) });
   return null;
 }
 
