@@ -1,6 +1,6 @@
 import { colour } from './output.js';
 
-const PIXELS = [
+const SMALL = [
   '.....LL..L......',
   '.....LL.LL......',
   '.....L.LL.......',
@@ -22,13 +22,58 @@ const PIXELS = [
   '.....L...L......',
   '...LLL...LLL....',
 ];
+const LARGE = [
+  '...........LL...................',
+  '..........LLLL...LLL............',
+  '..........LLL...LLLL............',
+  '..........LLL..LLLL.............',
+  '..........LL..LLLL..............',
+  '..........LLL.LLL...............',
+  '..........LLL.LLL...............',
+  '..........LLLYLLYY..............',
+  '.........YYLYYYYYYYYYY......OOO.',
+  '.......YYYYYYYYYYYYYYYYYOOOOOOOO',
+  '......YYYYYYYYYYYYYYYYYOOOOOOOOO',
+  '....YYYYYYYYYYYYYYYYYYYYOOOOOOO.',
+  '...YYYYYYYYYYYYYYYYYYYYYYOOOOO..',
+  '...YYYYYYYYYYYYYYYYYYYYYYOOOO...',
+  '..YYYYYYYYYYYYYYYYYYYYYYYYOO....',
+  '.YYYYYYYYYYYYYYYYDDYYYYYYYYY....',
+  '.YYYYYYYYYYYYYYYDDDDYYYYYYYY....',
+  '.YYYYYYYYYYYYYYDDDDDYYYYYYYYY...',
+  'YYYYYYYYYYYYYYYYDDDDYYYYYYYYY...',
+  'YYYYYDYYYYYYYYYYYDDYYYYYYYYYYY..',
+  'YYYYDDDYYYYYYYYYYYYYYYYYYYYYYY..',
+  'YYYYDDDYYYYYYYYYYYYYYYYYYYYYYY..',
+  'YYYYDDDYYYYYYYYYYYYYYYYYYYYYYYY.',
+  'YYYYDDDYYYYYYYYYYYYYYYYYYYYYYYY.',
+  'YYYYDDDYYYYYYYYYYYYYYYYYYYYYYYY.',
+  'YYYYDDDYYYYYYYYYYYYYYYYYYYYYYYY.',
+  'YYYYYDDDYYYYYYYYYYYYYYYYYYYYYY..',
+  '.YYYYDDDDYYYYYYYYYYYYYYYYYYYYY..',
+  '.YYYYYDDDDYYYYYYYYYYYYYYYYYYYY..',
+  '..YYYYYDDDDDDYYYYYYYYYYYYYYYY...',
+  '..YYYYYYDDDDDDDYYYYYYYYYYYYYY...',
+  '...YYYYYYYDDDDDYYYYYYYYYYYYY....',
+  '....YYYYYYYYYDDYYYYYYYYYYYY.....',
+  '.....YYYYYYYYYYYYYYYYYYYYY......',
+  '.......YYYYYYYYYYYYYYYYY........',
+  '.........YYYYYYYYYYYYY..........',
+  '.........LLL.....LLL............',
+  '.........LLL.....LLL............',
+  '......LLLLLL.....LLLLLL.........',
+  '......LLLLLL......LLLLL.........',
+];
+export type DuckSize = 'small' | 'large';
+const MAPS: Record<DuckSize, string[]> = { small: SMALL, large: LARGE };
 const INK: Record<string, number> = { Y: 221, O: 208, L: 246, D: 235 };
 const HOLES = ['.', 'D'];
 const UPPER = '▀';
 const LOWER = '▄';
 const WHOLE = '█';
 
-export const DUCK_WIDTH = PIXELS[0]?.length ?? 0;
+export const DUCK_WIDTH = SMALL[0]?.length ?? 0;
+export const LARGE_DUCK_WIDTH = LARGE[0]?.length ?? 0;
 
 const fg = (ink: number) => `38;5;${ink}`;
 const bg = (ink: number) => `48;5;${ink}`;
@@ -51,11 +96,12 @@ function plain(top: string, bottom: string): string {
   return down ? LOWER : ' ';
 }
 
-export function duckRows(inColour = colour): string[] {
+export function duckRows(inColour = colour, size: DuckSize = 'small'): string[] {
+  const pixels = MAPS[size];
   const rows: string[] = [];
-  for (let y = 0; y < PIXELS.length; y += 2) {
-    const top = PIXELS[y] ?? '';
-    const bottom = PIXELS[y + 1] ?? '';
+  for (let y = 0; y < pixels.length; y += 2) {
+    const top = pixels[y] ?? '';
+    const bottom = pixels[y + 1] ?? '';
     rows.push([...top].map((pixel, x) => (inColour ? painted : plain)(pixel, bottom[x] ?? '.')).join(''));
   }
   return rows;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { chatBanner, WIDE_BANNER } from '../../cli/src/lib/banner.js';
-import { duckRows, DUCK_WIDTH } from '../../cli/src/lib/duck.js';
+import { chatBanner, LARGE_BANNER, WIDE_BANNER } from '../../cli/src/lib/banner.js';
+import { duckRows, DUCK_WIDTH, LARGE_DUCK_WIDTH } from '../../cli/src/lib/duck.js';
 import { drawText, Composer } from '../../cli/src/chat/composer.js';
 import { parseKeys } from '../../cli/src/chat/keys.js';
 import { Stream, renderLine, type Ink } from '../../cli/src/chat/markdown.js';
@@ -97,11 +97,17 @@ describe('status line while the lead agent works', () => {
 describe('start banner', () => {
   const facts = { version: 'v0.1.1', project: 'tiny', place: '/work/tiny', model: 'Haiku 5.5 · Claude Code', waiting: '2 waiting for you', hint: '/help' };
 
-  test('a wide terminal shows the duck beside the facts', () => {
+  test('a wide terminal shows the large duck beside the facts', () => {
     const lines = chatBanner(facts, 100);
-    expect(lines).toHaveLength(duckRows().length);
+    expect(lines).toHaveLength(duckRows(false, 'large').length);
     expect(lines.some((line) => line.includes('DuckDock v0.1.1'))).toBe(true);
     expect(lines.every((line) => Bun.stringWidth(line) < 100)).toBe(true);
+  });
+
+  test('a terminal too narrow for the large duck gets the small one', () => {
+    const lines = chatBanner(facts, LARGE_BANNER - 1);
+    expect(lines).toHaveLength(duckRows(false, 'small').length);
+    expect(lines.every((line) => Bun.stringWidth(line) < LARGE_BANNER - 1)).toBe(true);
   });
 
   test('a narrow terminal leaves the duck out and keeps every line inside the width', () => {
@@ -113,9 +119,12 @@ describe('start banner', () => {
   });
 
   test('without colour the duck keeps its shape, with the eye and the wing left open', () => {
-    const rows = duckRows(false);
-    expect(rows.every((row) => [...row].length === DUCK_WIDTH)).toBe(true);
-    expect(rows.join('')).not.toContain('\u001b');
+    for (const [size, width] of [['small', DUCK_WIDTH], ['large', LARGE_DUCK_WIDTH]] as const) {
+      const rows = duckRows(false, size);
+      expect(rows.every((row) => [...row].length === width)).toBe(true);
+      expect(rows.join('')).not.toContain('\u001b');
+    }
+    expect(duckRows(false, 'large')).toHaveLength(duckRows(false, 'small').length * 2);
   });
 });
 
