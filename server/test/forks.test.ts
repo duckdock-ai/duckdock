@@ -61,3 +61,12 @@ test('a join waits only while a branch is alive, so a skipped branch never makes
   expect(joinVerdict([{ state: BRANCH_STATE.arrived, returned: true }, arrived], { wait: 'all', returns: true })).toBe(JOIN_VERDICT.return);
   expect(joinVerdict([{ state: BRANCH_STATE.arrived, returned: true }, arrived], all)).toBe(JOIN_VERDICT.pass);
 });
+
+test('the shipped templates are made only of general ducks and pass the publish check', async () => {
+  const { SHIPPED_PIPELINES } = await import('../src/flows/shippedPipelines.js');
+  for (const template of SHIPPED_PIPELINES) {
+    const stages = template.steps.map((one) => ({ id: one.id, name: one.id, kind: one.kind, agent_id: '', ...(one.settings ? { settings: one.settings } : {}) }));
+    expect(stages.every((one) => stepType(one.kind) !== undefined)).toBe(true);
+    expect(flowProblems({ stages, edges: template.lines })).toEqual([]);
+  }
+});

@@ -85,6 +85,7 @@ import './flows/flowRunCommands.js';
 import './flows/permissionCommands.js';
 import { seedTemplates } from './flows/permissionTemplates.js';
 import './flows/groupCommands.js';
+import './flows/templateCommands.js';
 import './flows/trialCommands.js';
 import { taskLearn } from './flows/learning.js';
 import { upgradeTaskTypes } from './tasks/taskTypes.js';

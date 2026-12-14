@@ -598,3 +598,7 @@
 .pin-write[open] { display: flex; }
 .pin-write[open] > :not(summary) { margin-top: var(--spacing-2); }
 .flow-settings { display: flex; flex-direction: column; gap: var(--spacing-6); }
+.start-templates { display: flex; flex-direction: column; gap: var(--spacing-2); margin-top: var(--spacing-4); }
+.start-row-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-container); background: var(--color-background-muted); color: var(--color-text-secondary); }
+.start-row-icon > svg { width: 18px; height: 18px; }
+.ndv-outcome { display: flex; flex-direction: column; gap: var(--spacing-2); }

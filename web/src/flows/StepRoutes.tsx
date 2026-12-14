@@ -101,7 +101,7 @@ export function StepOutput({ step, editor }: Props) {
           const options = [...targets, { type: 'divider' as const }, { value: NOWHERE, label: t.steps.outcomeNone }];
           const first = lines[0];
           return (
-            <div key={o.id} className="ndv-lines">
+            <div key={o.id} className="ndv-outcome">
               <Selector size="sm" label={t.steps.onOutcome(outcomeText(t, o.id))} value={first?.target ?? NOWHERE} options={options} onChange={(v) => (first && v ? editor.retarget(first, v) : editor.link(step.id, v || null, o.id))} />
               {lines.slice(1).map((line) => <Selector key={line.id} size="sm" label={t.steps.andAlso} value={line.target} options={options} onChange={(v) => (v ? editor.retarget(line, v) : editor.dropEdge(line.id))} />)}
               {first && <Selector size="sm" label={t.steps.alsoTo} description={t.steps.alsoToHint} value={NOWHERE} options={[{ value: NOWHERE, label: t.steps.alsoNone }, ...targets.filter((one) => !lines.some((line) => line.target === one.value))]} onChange={(v) => { if (v) editor.addLine(step.id, v, o.id); }} />}

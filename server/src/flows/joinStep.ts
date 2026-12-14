@@ -80,10 +80,12 @@ function shuffled<T>(list: T[]): T[] {
   return out;
 }
 
+const recordShape = z.record(z.string(), z.unknown());
 function fieldsOf(branches: Branch[]): Record<string, unknown[]> {
   const fields: Record<string, unknown[]> = {};
   for (const branch of branches) {
-    const object = z.record(z.string(), z.unknown()).safeParse(branch.output).data ?? {};
+    const whole = recordShape.safeParse(branch.output).data ?? {};
+    const object = recordShape.safeParse(whole.data).data ?? whole;
     for (const [key, value] of Object.entries(object)) (fields[key] ??= []).push(value);
   }
   return fields;

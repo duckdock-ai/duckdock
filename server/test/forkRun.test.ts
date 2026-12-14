@@ -128,3 +128,10 @@ test('two writing branches work in their own copies and the join brings both cha
   expect(git(repo, 'show', `${finished.branch}:left.txt`)).toBe('Writer Left');
   expect(git(repo, 'show', `${finished.branch}:right.txt`)).toBe('Writer Right');
 }, TEST_WITHIN_MS);
+
+test('a pipeline made from the council template is an own copy whose start forks to three proposals', async () => {
+  const made = await dock.call('pipeline.from_template', { template: 'council', name: 'My council' }, z.object({ id: z.string(), name: z.string(), edges: z.array(z.object({ from: z.string(), to: z.string(), on: z.string() })), stages: z.array(z.object({ id: z.string(), kind: z.string(), agent_id: z.string() })) }));
+  expect(made.name).toBe('My council');
+  expect(made.edges.filter((e) => e.from === '$start').map((e) => e.to)).toEqual(['propose_1', 'propose_2', 'propose_3']);
+  expect(made.stages.filter((s) => s.kind === 'work').every((s) => s.agent_id !== '')).toBe(true);
+}, TEST_WITHIN_MS);
