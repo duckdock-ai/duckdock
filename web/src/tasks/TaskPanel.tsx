@@ -10,6 +10,7 @@ import { FileScopeProvider } from '../platform/FileRef';
 import { Review } from '../projects/Review';
 import { DecisionBar } from './DecisionBar';
 import { EvidenceLine } from './EvidenceLine';
+import { TaskDecisions } from './TaskDecisions';
 import { CallLinks, StartValues } from './StartValues';
 import { TaskComments } from './TaskComments';
 import { formOf } from '../flows/StartFormEditor';
@@ -281,6 +282,7 @@ function Overview({ task, state, editable, act, notify }: Pick<Props, 'task' | '
       {heldBy(task, state.tasks).length > 0 && <section><h3>{t.release.holds(heldBy(task, state.tasks).length)}</h3><ReleaseTasks release={task} tasks={state.tasks} /></section>}
       {isStory(task) && <section><h3>{t.task.propTasks}</h3><StoryTasks story={task} state={state} onAdd={(title) => act(api('/tasks', 'POST', { project_id: task.project_id, title, parent_id: task.id }))} /></section>}
       <section><h3>{t.task.propCriteria}</h3><Criteria task={task} onChange={(criteria) => act(api(`/tasks/${task.id}`, 'PATCH', { criteria }))} /></section>
+      <TaskDecisions task={task} />
     </div>
   );
 }

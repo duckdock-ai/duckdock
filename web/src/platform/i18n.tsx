@@ -839,6 +839,9 @@ const ru = {
     evidenceBy: (who: string) => `Кто: ${who}`,
     evidenceLabel: 'Доказательства',
     gateLabel: 'Критерии',
+    decisionsTitle: 'Решения',
+    decisionKinds: { accepted: 'Принято', overridden: 'Принято вопреки критериям', returned: 'Возвращено', undone: 'Отменено', auto_accepted: 'Принято правилом' } as Record<string, string>,
+    decisionPage: 'Открыть запись решения',
     gateSays: {
       passed: { review: 'Ревью пройдено', check: 'Проверка пройдена', goals: 'Цели покрыты' } as Record<string, string>,
       passedAny: (kind: string) => `${kind}: пройдено`,
@@ -2789,6 +2792,9 @@ const en: Dict = {
     evidenceBy: (who: string) => `By: ${who}`,
     evidenceLabel: 'Evidence',
     gateLabel: 'Criteria',
+    decisionsTitle: 'Decisions',
+    decisionKinds: { accepted: 'Accepted', overridden: 'Accepted despite the criteria', returned: 'Returned', undone: 'Undone', auto_accepted: 'Accepted by a rule' } as Record<string, string>,
+    decisionPage: 'Open the decision record',
     gateSays: {
       passed: { review: 'Review passed', check: 'Check passed', goals: 'Goals covered' } as Record<string, string>,
       passedAny: (kind: string) => `${kind} passed`,
