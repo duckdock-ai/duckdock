@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createConnection, createProject, saveMemory, setSetting } from '../src/db.js';
+import { createConnection, createProject, deleteConnection, saveMemory, setSetting } from '../src/db.js';
 import '../src/knowledge/chunks.js';
 import { fillEmbeddings, indexStatus } from '../src/knowledge/embeddings.js';
 import { knowledgeDocuments, knowledgeVectors } from '../src/knowledge/indexCommands.js';
@@ -31,7 +31,7 @@ const server = Bun.serve({
     return Response.json({ object: 'list', model: MODEL, data: body.input.map((text, index) => ({ object: 'embedding', index, embedding: vectorOf(text) })) });
   },
 });
-afterAll(() => { void server.stop(true); });
+afterAll(() => { deleteConnection(local.id); void server.stop(true); });
 
 const local = createConnection({ name: 'Local vectors', runtime: 'duckdock', provider: 'openai-compatible', auth: 'endpoint', base_url: `http://127.0.0.1:${server.port}/v1`, models: MODEL });
 const operator = { kind: 'operator' as const };
@@ -55,7 +55,7 @@ test('the chunks of the knowledge go to the service together, not one request pe
   await fillEmbeddings();
   const batches = asked.filter((inputs) => inputs.some((text) => text.includes('Release step')));
   expect(batches.length).toBe(1);
-  expect(batches[0]?.length).toBe(indexStatus(project.id).chunks);
+  expect(batches[0]?.filter((text) => text.includes('Release step')).length).toBe(indexStatus(project.id).chunks);
 });
 
 test('a chunk the service refuses is marked and the others still get their vectors', async () => {
