@@ -1,82 +1,113 @@
 ---
 title: Knowledge
-description: The plan, decisions and notes of a project, how agents get them, how they search them and how a task changes them.
+description: The plan, decisions and notes of a project, how agents get and search them, where every change came from, and why what an agent wrote waits for a person.
 ---
 
 # Knowledge
 
-Knowledge is the plan, decisions and notes of a project. Agents are given it before a task and search it while
-they work; what an agent learns goes back in with the task.
+Knowledge is the plan, decisions and notes of a project. Agents get it before a task and search it while they
+work. What an agent learns comes back as a page, and it stays a note until a person confirms it.
 
 ## Pages and areas
 
-Knowledge is a tree of pages. An **area** is a record at the top level: a name and a line about what is in it.
-Pages are put into it as children. An agent sees the areas in the index and puts a new decision or note into
-the fitting one.
+Knowledge is a tree of pages. An **area** is a page at the top level: a name and a line about what is in it.
+Pages go under it. An agent sees the areas in the index and puts a new decision or note into the one that
+fits.
 
 A **diagram** is a page too: blocks, notes, groups and links with labels. Its text is the diagram in a compact
 form for an agent, so versions, search and proposals work for it as for any page.
 
 ## What an agent gets
 
-- **Pages attached to the task.** A task has a list of up to ten knowledge pages. The task agent gets them in
-  full text, with a common limit of 24,000 characters; what did not fit is named by a line with the identifier
-  to read it by.
+- **Pages attached to the task.** A task has up to ten knowledge pages. The task agent gets them in full, up
+  to 24,000 characters together; a page that does not fit is named with the id to read it by.
 - **Search while it works.** Agents search knowledge and read the section where the match was found, not the
   whole page.
+
+## Where every change came from
+
+Every version of a page keeps its source beside its text: who wrote it and where.
+
+| Who | Where it points |
+|---|---|
+| <Label>A person</Label> | — |
+| <Label>Lead agent</Label> | The conversation, and the message of yours that started that turn. |
+| <Label>Memory review</Label> | The conversation, and the last message the review read. |
+| A task agent | The task. |
+
+The header of a page shows the source of its current version; its history shows the source of each. The
+links go to the place: <Label>Open the conversation at this message</Label> opens the chat scrolled to that
+message, <Label>Open the task</Label> opens the task.
+
+An agent's change never lands unseen. When a turn of the lead agent, or a review of the conversation, wrote
+to Knowledge, the conversation gets one short line with a link to every page it wrote:
+<Label>Saved to knowledge</Label> <Label>(needs your confirmation)</Label>, or
+<Label>Remembered from the conversation</Label>.
+
+## What an agent wrote is a note until you confirm it
+
+A page has a mark of confirmation by a person.
+
+- What a person writes is confirmed at once. So is an agent's proposal that a person accepts.
+- Everything an agent wrote by itself is <Label>Not confirmed by a person</Label> until a person confirms the
+  page or edits it. That includes the lead agent and what a task brings back when it is done.
+- Agents get unconfirmed pages with a mark and a rule: this is a note, not a decision of a person; check it
+  against the code and the task, and do not cite it as a decision.
+
+So text that got into Knowledge through an agent does not become an instruction for other agents by itself.
+
+Unconfirmed pages wait for you on the [For me](../using/for-me-and-notifications.md#knowledge-waiting-for-confirmation)
+page and on the page itself:
+
+- <Label>Confirm</Label> makes the page a rule of the project (`memory.confirm`).
+- <Label>Discard</Label> takes the page back to the last version a person wrote or confirmed. A page no person
+  ever confirmed is deleted (`memory.discard`).
+
+Only a person can confirm or discard.
 
 ## Knowledge travels with the task {#knowledge-travels-with-the-task}
 
 An edit of knowledge made by an agent inside a task is a **proposal**, not an entry. It behaves like the code
-of the task in the working copy: the task itself sees its own edits, and the others read the page as it was.
+of the task in its working copy: the task sees its own edits, and everyone else reads the page as it was.
 
-- When the task becomes done, everything that was not rejected goes into knowledge.
+- When the task is done, everything that was not rejected goes into Knowledge, signed with the task and
+  unconfirmed: finishing a task is not a person reading its knowledge.
+- A proposal you accept in the task panel goes in confirmed (`proposal.accept`); one you reject is dropped
+  (`proposal.reject`).
 - Edits of other sections made in the meantime are merged. A collision in one section leaves the proposal open
   for a person.
-- A proposal can be accepted or rejected earlier in the task panel (`proposal.accept`, `proposal.reject`).
 
-The chat with the lead agent and a person write into knowledge at once.
+The lead agent and people write into Knowledge at once, not through proposals. The lead agent's pages are
+unconfirmed like any agent's.
 
 A [`knowledge` step](./step-types.md#knowledge) is an agent that does not touch files: it compares pages with
-the changes of the task and proposes edits. It is not required: any step of a task can propose an edit with
-the same tools.
-
-## Whose words they are
-
-A page has an origin (a person, the lead agent, a task agent, a review of a conversation, DuckDock itself) and
-a flag of confirmation by a person.
-
-- A person's entry, and an agent's suggestion accepted by a person, are confirmed at once.
-- Everything an agent wrote itself stays unconfirmed until a person confirms the page or edits it.
-- Unconfirmed pages are given to agents with a mark and a rule: this is a note, not a person's decision; check
-  it against the code and the task.
-
-So text that got into knowledge through an agent does not become an instruction for other agents by itself.
+the changes of the task and proposes edits. It is not required: any step can propose an edit with the same
+tools.
 
 ## Search
 
 ### By words
 
 A page is cut into chunks: by `##` sections, and a long section into smaller parts. Chunks have their own
-full-text index and are rebuilt when the page changes. Search by words always works.
+full-text index, rebuilt when the page changes. Search by words always works.
 
 ### Search terms
 
-So that a question finds a page written in other words or in another language, the connected agent writes
-search terms for each chunk once, in Russian and English. The terms are part of the same full-text index. The
-model is the setting `knowledge_terms_model`; empty turns this off.
+So that a question finds a page written in other words or another language, a small model writes search
+terms for each chunk once, in Russian and English. The terms go into the same full-text index. The model is
+the setting <Setting>knowledge_terms_model</Setting> (`haiku` by default); empty turns this off.
 
 ### By meaning
 
-Search by meaning is optional. It is turned on by the setting `knowledge_embed_model`, and the vector service
-is at the address `knowledge_embed_url` (a service that speaks the Ollama API). Vectors are computed in the
-background and compared in the server process, without a separate store. The two lists, by words and by
-meaning, are merged by rank.
+Search by meaning is optional. It is turned on by the setting <Setting>knowledge_embed_model</Setting>, and the
+vector service is at <Setting>knowledge_embed_url</Setting> (a service that speaks the Ollama API). Vectors are
+computed in the background and compared in the server process, with no separate store. The two lists, by
+words and by meaning, are merged by rank.
 
 Failures are not hidden. If the service does not answer, search goes by words and says so in the tool answer
-and on a banner in Knowledge.
+and on a banner in <Label>Knowledge</Label>.
 
-All three settings are described in [Configuration](../reference/configuration.md#settings).
+All three settings are in [Configuration](../reference/configuration.md#settings).
 
 ## Skills
 

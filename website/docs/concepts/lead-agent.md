@@ -1,0 +1,136 @@
+---
+title: The lead agent
+description: What the lead agent in the chat does, what it reads, when it speaks, and how sending now and stopping work.
+---
+
+# The lead agent
+
+The lead agent is the agent you talk to in the chat of a project. It reads the project, creates tasks, gives
+each one to an agent or a pipeline and tells you how things stand. It never writes code. Work that changes
+files, or that takes a lot of reading, becomes a task for a [task agent](./agents-and-connections.md).
+
+## What it can do
+
+The lead agent works through the same named commands as the interface. Each command has one rule for it:
+
+| Rule | What it means |
+|---|---|
+| free | It runs the command. |
+| ask | It runs the command only after you agree. Commands that remove something are *ask* by default. |
+| draft | It never saves the change itself. It shows you a [draft](./drafts.md), and the change is saved only when you say yes. |
+| never | The command is closed to it: commands that carry or return secrets, and the chat itself. |
+
+Agents, pipelines, statuses, skills, project settings, scheduled starts and environments belong to you, so
+their commands are *draft* for the lead agent. Decisions that are yours (accepting work, people and roles, the
+settings of DuckDock itself) go through a question in the chat and run on your behalf once you agree. When
+nobody is at the screen, such commands do not run.
+
+### How much it does on its own
+
+Every conversation has a mode. The menu is <Label>How much the agent does on its own</Label>:
+
+| Mode | What happens to a command that changes something |
+|---|---|
+| <Label>Look only</Label> | It is refused. The agent reads and answers. |
+| <Label>Ask me</Label> | The agent asks you before every change. |
+| <Label>Auto</Label> | The agent works on its own and asks only before removing something and before your decisions. This is the default. |
+
+Only a person changes the mode.
+
+## What it reads
+
+The lead agent reads only the project. Its file tools (`Read`, `Grep`, `Glob`) are refused for any path
+outside the project folder; it is told to propose a task instead, and a Researcher reads that place for you.
+It has no shell, no file writes, no web access and no sub-agents.
+
+Its own turns are kept short on purpose. Every step it takes sends the whole conversation to the model again,
+so long reading goes into a task: more than a few files, anything outside the project, a study of another
+repository, or writing several files or skills. A Researcher reads and reports, a Coder changes files, and the
+lead agent brings back what they found.
+
+When a repository is not trusted (the project setting `repo_settings` is off, the default), the lead agent
+starts without the repository's Claude Code settings: no hooks, permission rules or tool servers from
+`.claude/settings.json`. DuckDock gives it the repository's `AGENTS.md` and `CLAUDE.md` itself. Only a person
+can turn `repo_settings` on; the lead agent cannot, even from a draft you saved.
+
+## It stays quiet until you write
+
+Task events never start the lead agent. A finished task, an agent's question or a stopped step does not cost
+a single token of the lead agent.
+
+- **A line in the chat.** When a task starts waiting for you, the chat gets a short line,
+  "A task waits for you:", with links to the tasks. Lines that arrive within a few seconds are gathered into
+  one.
+- **A mailbox for your next message.** When you write next, the lead agent gets a short note from DuckDock
+  before your words: which tasks changed state since its last answer, and what you decided about them in the
+  meantime (accepted, returned, archived). It is told the person already sees them, and it reads a task in
+  full only when your message needs it.
+- **Which events it hears about** is a setting of the project: <Label>Settings › Project settings › Notifications</Label>,
+  <Label>What the lead agent hears about</Label>. By default it hears about decisions, questions and stops, and
+  not about finished tasks. How you yourself are told is your own
+  [notification settings](../using/for-me-and-notifications.md).
+
+There is one exception. When you ask the lead agent to go on by itself once a task is accepted (for example,
+"when the research is accepted, propose the agents it suggests"), it notes what it means to do. When you accept
+that task in the same conversation, DuckDock brings the plan back to it once. It then says in a sentence or two
+what it proposes next and waits for your go.
+
+## Cost
+
+The lead agent runs on Claude Code. A few things keep its turns cheap:
+
+- **One-hour prompt cache.** The conversation is cached for an hour instead of five minutes, so a reply after
+  a coffee break reads the conversation from the cache. An hour-long cache write costs more, and DuckDock
+  counts it that way: see [Tokens and spending](./tokens-and-spend.md).
+- **A small starting tool set.** Only the tools it uses all the time are loaded with every turn. The rest it
+  finds by name with a tool search when it needs one.
+- **No account connectors.** Connectors from your claude.ai account are not loaded into its session.
+- **No sub-agents.** The `Agent` tool is closed to it.
+- **A daily limit holds it.** When the project's daily token limit is used up, the lead agent does not answer
+  until tomorrow or until the limit is raised. See [Tokens and spending](./tokens-and-spend.md#limits).
+
+## Remembering a conversation
+
+The lead agent remembers two kinds of facts between conversations. Facts about the project go to
+[Knowledge](./knowledge.md). Facts about you go to your notes, which you see and edit in
+<Label>Settings › General</Label>, <Label>What the lead agent remembers about you</Label>.
+
+It writes them when you say something worth keeping. It can also reread a conversation in the background:
+<Label>Review of a conversation</Label> in the same place sets how many of your messages pass between two
+reviews. It is off by default (<Setting>chat_memory_interval</Setting> is `0`), because it is model work you
+did not ask for. When it is on, it runs only in a conversation in <Label>Auto</Label> mode, in one short call
+on the small model of the knowledge search terms. What it keeps shows as a line in the conversation, and what
+it writes to Knowledge waits for your confirmation. The command `conversation.remember` runs it by hand.
+
+## Talking while it works
+
+While the lead agent is answering, you can keep writing.
+
+- **Enter queues** a message. It shows above the input as <Label>Queued — the agent reads it at its next step</Label>.
+- **<Label>Send now</Label>** on a queued message (or Cmd+Enter on macOS, Ctrl+Enter elsewhere) moves it to
+  the front and interrupts the current turn. The agent keeps the work it has done so far and reads your message
+  at once. If the agent was waiting on a question it asked you, your message replaces the answer.
+- **<Label>Cancel</Label>** takes a queued message off the queue and puts its text back into the input.
+- **Esc or <Label>Stop</Label>** stops the answer. What the agent wrote so far stays in the chat, marked as
+  stopped, and its next turn is told how much of it you saw. Nothing starts by itself after a stop: every
+  queued message of yours goes back into your input field with its pictures.
+
+The same from a script or the command line: `chat.send_now`, `chat.unqueue` and `chat.stop`.
+
+### Side questions
+
+Start a message with `/btw` to ask a side question. The agent answers beside the chat, without stopping its
+work and without adding to the conversation.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `chat.send` | Send a message to the lead agent of a project. |
+| `chat.send_now` | Deliver a queued message now, interrupting the current turn. |
+| `chat.unqueue` | Take a message off the queue. |
+| `chat.stop` | Stop the answer; queued messages go back to their authors. |
+| `chat.compact` | Compact the conversation now. |
+| `chat.clear` | Start a new conversation. |
+| `conversation.update` | Rename, archive, or set the mode of a conversation. |
+| `conversation.remember` | Review a conversation for facts to keep, now. |
