@@ -24,6 +24,9 @@ With isolation on, the shell of a task agent runs in the sandbox of its runtime.
 - The runtime asks DuckDock about every network address that is not on the list. A refusal is recorded as a
   task event.
 - **If the sandbox cannot be started, the agent run ends with an error and does not go without it.**
+- Some runtimes never let their agent write into certain folders in their sandbox. Claude Code, for one, keeps
+  its own settings folder (`~/.claude`) closed. DuckDock does not start a sandboxed run in such a folder: it says
+  which runtime refuses and asks you to choose a folder outside it, or another runtime.
 
 ### The list of hosts
 

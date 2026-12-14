@@ -32,6 +32,7 @@ import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
 import { readsOnly } from './agentLimits.js';
+import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
@@ -372,7 +373,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType, 
   } catch (e) {
     run.error = e instanceof Error ? e.message : String(e);
     if (e instanceof ConnectionLimited) run.limited = true;
-    if (e instanceof ConnectionRefused) run.refused = e.message;
+    if (e instanceof ConnectionRefused || e instanceof PlaceRefused) run.refused = e.message;
   } finally {
     const spent = tokensOf(run.pulse);
     const opening = openingLine(step.stage.name, run.pulse);

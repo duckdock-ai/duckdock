@@ -97,6 +97,7 @@ export interface AgentRuntime {
   refusal?(connectionId: string, model: string): Promise<string | null>;
   start(spec: RunSpec): AsyncIterable<AgentEvent>;
   sessionFiles?(cwd: string, env: Record<string, string>): string[];
+  sandboxShuts?(env: Record<string, string>): string[];
 }
 
 export function summarize(input: unknown): string {

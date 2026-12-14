@@ -21,6 +21,7 @@ import { addEvent, getAgent, getTask, setTask, startRunRow, taskReport, RUN_KIND
 import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
 import { connectionEnv, modelFor, requireConnection } from '../agents/connections.js';
+import { refuseShutPlace } from './policy.js';
 import { dropWorktree, ensureWorktree, markStepStart } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { extensionRunParts } from './extensionPoints.js';
@@ -28,7 +29,7 @@ import { AgentRun, Started, agentSessions } from './agentRun.js';
 import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.js';
 import { noteNeeded } from './handoff.js';
 import { runCheck } from './stepPolicy.js';
-import { browses, effortOfRun, guardOf, hostsFor, isolationFor, reachBrief, readsOnly, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { browses, effortOfRun, guardOf, hostsFor, isolationFor, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 
 async function performerOf(run: AgentRun) {
@@ -105,6 +106,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const { agent, runtime, connection } = await performerOf(run);
 
   const { worktree, branch } = await copyFor(run);
+  refuseShutPlace(runtime, worktree, connectionEnv(connection), runIsolated(run));
   const fresh = present(getTask(task.id), 'task');
   const sessionKey = run.part ? stage.id : agent.id;
   const session = readJson(fresh.sessions, agentSessions, {})[sessionKey] ?? null;

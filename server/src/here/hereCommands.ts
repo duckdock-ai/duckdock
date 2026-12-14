@@ -10,6 +10,8 @@ import { m } from '../platform/i18n.js';
 import { runProgram } from '../platform/shell.js';
 import { projectCreate } from '../admin/projectSetup.js';
 import { runCheck } from '../flows/stepPolicy.js';
+import { isolated, sandboxRefusal } from '../flows/policy.js';
+import { connectionEnv } from '../agents/connections.js';
 import { taskCreate } from '../tasks/taskCommands.js';
 import { ASK_ANSWERS, type HereNow, type HereSessionShown } from './here.shared.js';
 import { digestOf } from './digest.js';
@@ -50,11 +52,19 @@ function folderOf(raw: string): string {
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new CommandError('invalid', m().here.noFolder(raw));
   return folder;
 }
+const closestProject = (folder: string): Project | undefined => listProjects().filter((p) => p.repo_path && inside(real(p.repo_path), folder)).sort((a, b) => b.repo_path.length - a.repo_path.length)[0];
 async function projectFor(folder: string, actor: Actor): Promise<Project> {
-  const [closest] = listProjects().filter((p) => p.repo_path && inside(real(p.repo_path), folder)).sort((a, b) => b.repo_path.length - a.repo_path.length);
+  const closest = closestProject(folder);
   if (closest) return closest;
   const top = await runProgram('git', ['-C', folder, 'rev-parse', '--show-toplevel'], { cwd: folder, timeoutMs: GIT_MS, tail: OUTPUT_TAIL });
   return run(projectCreate, { repo_path: top.ok ? top.output.trim() : folder }, actor);
+}
+
+function shutFor(project: Project | undefined, folder: string, runtimeId: string, connectionId: string | null): void {
+  const runtime = runtimes[runtimeId];
+  if (!runtime || (project && !isolated(project))) return;
+  const shut = sandboxRefusal(runtime, folder, connectionEnv(getConnection(connectionId)));
+  if (shut) throw new CommandError('conflict', shut);
 }
 
 export const hereOpen = define({
@@ -66,14 +76,16 @@ export const hereOpen = define({
   run: async (input, actor): Promise<HereNow> => {
     person(actor);
     const folder = folderOf(input.folder);
-    const project = await projectFor(folder, actor);
     const last = input.continue ? lastHereSession(folder) : undefined;
     if (last) return hereNow(last);
     const agent = hereAgent({ agent_id: '' });
     if (!agent) throw new CommandError('conflict', m().here.noAgent);
     const runtime = input.runtime ?? agent.runtime;
     if (!runtimes[runtime]) throw new CommandError('invalid', m().unknownRuntime(runtime));
-    return hereNow(createHereSession({ project_id: project.id, folder, agent_id: agent.id, runtime, connection_id: runtime === agent.runtime ? agent.connection_id : null, model: input.model ?? '', mode: 'ask' }));
+    const connectionId = runtime === agent.runtime ? agent.connection_id : null;
+    shutFor(closestProject(folder), folder, runtime, connectionId);
+    const project = await projectFor(folder, actor);
+    return hereNow(createHereSession({ project_id: project.id, folder, agent_id: agent.id, runtime, connection_id: connectionId, model: input.model ?? '', mode: 'ask' }));
   },
 });
 
@@ -134,6 +146,7 @@ export const hereSet = define({
     if (input.runtime !== undefined && !runtimes[input.runtime]) throw new CommandError('invalid', m().unknownRuntime(input.runtime));
     if (input.connection_id && !getConnection(input.connection_id)) throw new CommandError('not_found', m().here.noConnection);
     const moved = (input.runtime !== undefined && input.runtime !== session.runtime) || (input.connection_id !== undefined && input.connection_id !== session.connection_id);
+    if (moved) shutFor(getProject(session.project_id), session.folder, input.runtime ?? session.runtime, input.connection_id !== undefined ? input.connection_id : input.runtime && input.runtime !== session.runtime ? null : session.connection_id);
     setHereSession(session.id, {
       ...(input.mode ? { mode: input.mode } : {}), ...(input.model !== undefined ? { model: input.model } : {}), ...(input.runtime ? { runtime: input.runtime } : {}),
       ...(input.connection_id !== undefined ? { connection_id: input.connection_id } : input.runtime && input.runtime !== session.runtime ? { connection_id: null } : {}),
