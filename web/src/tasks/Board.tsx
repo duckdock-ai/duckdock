@@ -3,6 +3,7 @@ import { TaskWatchers } from '../settings/People.ee';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { PagePicker } from '../platform/PagePicker';
 import { useCallback, useState } from 'react';
+import { useNewTaskAsk } from '../platform/newTask';
 import { BulkBar, TaskContext, TaskQuick, type Act } from './taskActions';
 import { ReleaseButton, ReleaseSelected } from './Release';
 import { Blob, lookOf } from '../agents/Blob';
@@ -89,6 +90,8 @@ function dropChange(task: Task, col: string, story: string | null | undefined, p
 
 export function Board({ project, tasks, state, openTask, onOpen, notify }: Props) {
   const [adding, setAdding] = useState(false);
+  const [given, setGiven] = useState<string | undefined>(undefined);
+  useNewTaskAsk(useCallback((route: string) => { setGiven(route); setAdding(true); }, []));
   const act = useCallback<Act>((work) => { work.catch((e: Error) => notify(e.message)); }, [notify]);
   const t = useT();
   const shown = useBoardView(project, state, notify);
@@ -118,7 +121,7 @@ export function Board({ project, tasks, state, openTask, onOpen, notify }: Props
         end={<FindTasks query={view.query} onChange={(query) => shown.change({ query })} />}
       />
       <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} story={story} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
-      {adding && <NewTask project={project} state={state} stories={stories} story={story} shows={saved} onDone={() => setAdding(false)} notify={notify} />}
+      {adding && <NewTask project={project} state={state} stories={stories} story={story} shows={saved} route={given} onDone={() => { setAdding(false); setGiven(undefined); }} notify={notify} />}
       <AllHidden count={all.length} shown={tasks.length} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
       {builtIn === STORIES && <Stories project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
       {((plan.layout === 'table' && !builtIn) || archive) && (
@@ -397,7 +400,7 @@ function TaskBadges({ task }: { task: Task }) {
 }
 
 interface NewTaskProps { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; route?: string; onDone: () => void; notify: (m: string) => void }
-export function NewTask({ project, state, stories, story: first, shows, route: given, onDone, notify }: NewTaskProps) {
+function NewTask({ project, state, stories, story: first, shows, route: given, onDone, notify }: NewTaskProps) {
   const t = useT();
   const options = routeOptions(state, t);
   const [title, setTitle] = useState('');

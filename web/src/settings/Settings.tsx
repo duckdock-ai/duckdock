@@ -5,7 +5,7 @@ import { AGENTS_START_ON } from '../projects/AgentsStart';
 import { AgentsStartSettings } from '../projects/AgentsStart';
 import { RepoSettingsTrust } from '../projects/RepoSettings';
 import { SaveBar, SettingDisclosure, SettingGroup, SettingRow } from '../platform/SettingRows';
-import { SettingsFrame, SettingsHome, useLanding, type Crumb, type HomeGroup, type SearchEntry } from './SettingsFrame';
+import { SettingsFrame, SettingsHome, useLanding, type Crumb, type HomeGroup, type SearchEntry } from '../platform/SettingsFrame';
 import { APP_GROUPS, PART_ICONS, PROJECT_GROUPS, PROJECT_PARTS, PROJECTS_ROWS, SECTION_ICONS, SETTING_MARKS, partOf, sectionTitle, type ProjectPart } from './settingsPlaces';
 import { IntroductionSettings } from './Introduction';
 import { showView, showProjectSettings, showSection, showSettingsHome, showSettingsPlace, SETTINGS_HOME, type Place } from '../platform/route';

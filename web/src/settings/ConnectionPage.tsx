@@ -15,7 +15,7 @@ import { HostSignIn } from './HostSignIn';
 import { ask } from '../platform/confirm';
 import { More } from '../platform/More';
 import { SettingGroup, SettingLink, SettingRow } from '../platform/SettingRows';
-import { SettingsFrame, type Crumb, type SearchEntry } from './SettingsFrame';
+import { SettingsFrame, type Crumb, type SearchEntry } from '../platform/SettingsFrame';
 
 type Notify = (message: string) => void;
 interface Use { pipeline: Pipeline; step: string }

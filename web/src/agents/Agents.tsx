@@ -3,15 +3,16 @@ import { Blob, lookOf } from './Blob';
 import { pointMark } from '../platform/AgentPointer';
 import { AgentForm, type AgentPlace } from './AgentForm';
 import { Badge } from '@astryxdesign/core/Badge';
-import { NewTask } from '../tasks/Board';
+import { askNewTask } from '../platform/newTask';
+import { showView } from '../platform/route';
 import type { LinkRow } from '../platform/SettingRows';
 import { usePages } from '../platform/ChatContext';
 import type { Mentions } from '../knowledge/KnowledgeEditor';
 import { pageLink } from '../../../server/src/knowledge/links.shared';
-import { isStory, routeValue, taskRoute, type Agent, type State, type Task } from '../platform/api';
+import { routeValue, taskRoute, type Agent, type State, type Task } from '../platform/api';
 import { Button } from '@astryxdesign/core/Button';
 import { useT } from '../platform/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { draftAt, useDraft, useDraftEnd } from '../platform/drafts';
 import { NEW_ITEM } from '../../../server/src/platform/draft.shared';
 
@@ -59,8 +60,6 @@ export function Agents({ state, tasks, projectId, picked, onPick, onOpenTask, on
   const draft = draftAt(useDraft(), 'agents', picked);
   const ended = useDraftEnd();
   const place = useAgentPlace(agent, { state, tasks, onOpenTask, onOpenFlow });
-  const project = state.projects.find((p) => p.id === projectId);
-  const [giving, setGiving] = useState(false);
   useEffect(() => { if (ended?.saved && ended.place?.view === 'agents' && ended.place.item === NEW && picked === NEW) onPick(ended.saved); }, [ended, picked, onPick]);
   return (
     <div className="agents">
@@ -79,9 +78,8 @@ export function Agents({ state, tasks, projectId, picked, onPick, onOpenTask, on
         })}
       </nav>
       <div className="agents-card">
-        <AgentForm key={`${id ?? NEW}:${draft?.draft.id ?? ''}`} agent={agent} draft={draft} onAsk={onAsk} mentions={projectId ? mentions : undefined} place={place} state={state} notify={notify} onSaved={(a) => setId(a.id)} onDeleted={() => setId(state.agents.find((a) => a.id !== id)?.id ?? null)} onGiveTask={project && agent ? () => setGiving(true) : undefined} />
+        <AgentForm key={`${id ?? NEW}:${draft?.draft.id ?? ''}`} agent={agent} draft={draft} onAsk={onAsk} mentions={projectId ? mentions : undefined} place={place} state={state} notify={notify} onSaved={(a) => setId(a.id)} onDeleted={() => setId(state.agents.find((a) => a.id !== id)?.id ?? null)} onGiveTask={projectId && agent ? () => { showView('board'); askNewTask(routeValue({ pipeline_id: null, agent_id: agent.id })); } : undefined} />
       </div>
-      {giving && project && agent && <NewTask project={project} state={state} stories={tasks.filter((x) => x.project_id === project.id && isStory(x))} story="" shows={null} route={routeValue({ pipeline_id: null, agent_id: agent.id })} onDone={() => setGiving(false)} notify={notify} />}
     </div>
   );
 }

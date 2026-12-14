@@ -20,7 +20,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, type Agent, type State } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { backMark, ChangeShown, DraftNote, doorMark, draftSavedBy, fieldMark, finishedValues, saveMark, showAllNow, useDraftFill, type Owned } from '../platform/drafts';
-import { Crumbs, SettingsFrame, type Crumb } from '../settings/SettingsFrame';
+import { Crumbs, SettingsFrame, type Crumb } from '../platform/SettingsFrame';
 import { More } from '../platform/More';
 import { showSection } from '../platform/route';
 import { spentOf, tokensCount } from '../platform/PulseNote';

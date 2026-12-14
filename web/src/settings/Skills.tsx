@@ -17,7 +17,7 @@ import { ServiceIcon } from '../platform/ServiceIcon';
 import { InstallDialog, unmetText } from './SkillInstall';
 import { Badge } from '@astryxdesign/core/Badge';
 import { SettingGroup, SettingLink, SettingRow } from '../platform/SettingRows';
-import { SettingsFrame, type Crumb, type SearchEntry } from './SettingsFrame';
+import { SettingsFrame, type Crumb, type SearchEntry } from '../platform/SettingsFrame';
 
 type Notify = (m: string) => void;
 interface Card { skill: Skill; text: string; files: string[]; file: string | null }

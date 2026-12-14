@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Text } from '@astryxdesign/core/Text';
-import { pointMark } from '../platform/AgentPointer';
-import { NavIcon, type IconName } from '../platform/icons';
-import { useT } from '../platform/i18n';
-import { MAC_KEYS } from '../projects/FileSearch';
+import { pointMark } from './AgentPointer';
+import { NavIcon, type IconName } from './icons';
+import { useT } from './i18n';
+import { MAC_KEYS } from './keys';
 
 export interface Crumb { label: string; open?: () => void; point?: Record<string, string> }
 export interface SearchEntry { key: string; label: string; context: string; mark?: string; open: () => void }
