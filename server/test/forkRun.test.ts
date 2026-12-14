@@ -3,6 +3,7 @@ import { Database } from 'bun:sqlite';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { TASK_AGENT } from '../src/shapes/steps.shared.js';
 import { git, repository, startInstance, until, type Instance } from './instance.js';
 
 const TEST_WITHIN_MS = 180_000;
@@ -158,5 +159,16 @@ test('a pipeline made from the council template is an own copy whose start forks
   const made = await dock.call('pipeline.from_template', { template: 'council', name: 'My council' }, z.object({ id: z.string(), name: z.string(), edges: z.array(z.object({ from: z.string(), to: z.string(), on: z.string() })), stages: z.array(z.object({ id: z.string(), kind: z.string(), agent_id: z.string() })) }));
   expect(made.name).toBe('My council');
   expect(made.edges.filter((e) => e.from === '$start').map((e) => e.to)).toEqual(['propose_1', 'propose_2', 'propose_3']);
-  expect(made.stages.filter((s) => s.kind === 'work').every((s) => s.agent_id !== '')).toBe(true);
+  expect(made.stages.filter((s) => s.kind === 'work').every((s) => s.agent_id !== '' && s.agent_id !== TASK_AGENT)).toBe(true);
+}, TEST_WITHIN_MS);
+
+test('a generic template leaves its work steps to the task\'s agent and keeps its reviewers named', async () => {
+  const stageShape = z.object({ stages: z.array(z.object({ id: z.string(), kind: z.string(), agent_id: z.string() })) });
+  const agentsOf = async (template: string) => Object.fromEntries((await dock.call('pipeline.from_template', { template }, stageShape)).stages.map((s) => [s.id, s.agent_id]));
+  const reviewers = await agentsOf('three_reviewers');
+  expect(reviewers.author).toBe(TASK_AGENT);
+  expect([reviewers.review_1, reviewers.review_2, reviewers.review_3].every((id) => id !== '' && id !== TASK_AGENT)).toBe(true);
+  expect((await agentsOf('code_pr_watch')).code).toBe(TASK_AGENT);
+  expect((await agentsOf('decision')).options).toBe(TASK_AGENT);
+  expect((await agentsOf('spike')).prototype).toBe(TASK_AGENT);
 }, TEST_WITHIN_MS);

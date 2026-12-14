@@ -5,6 +5,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { byAgent } from '../../../server/src/shapes/performers.shared';
+import { STEP } from '../../../server/src/shapes/steps.shared';
 import { stepType, type Agent, type Project, type State } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
@@ -122,7 +123,7 @@ function AgentPart({ data, set, state, onAgent }: Pick<Props, 'data' | 'set' | '
   const agent: Agent | undefined = state.agents.find((a) => a.id === data.agent_id);
   return (
     <div className="ndv-fields">
-      <AgentField agents={state.agents} value={data.agent_id} onChange={(id) => set({ agent_id: id })} onAgent={onAgent} />
+      <AgentField agents={state.agents} value={data.agent_id} byTask={data.kind === STEP.work} onChange={(id) => set({ agent_id: id })} onAgent={onAgent} />
       {agent && <AgentSummary agent={agent} onEdit={() => onAgent(agent.id)} />}
     </div>
   );

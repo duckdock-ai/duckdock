@@ -24,6 +24,7 @@ import { extensionFlowProblems, type FlowDraft } from './extensionPoints.js';
 import { chainTarget, PASS, stepType, stepTypes, type StepType, chainEdges } from './steps.js';
 import { describeStepType, stepRun, type StepSetting } from './stepRegistry.js';
 import { lineId } from '../shapes/fork.shared.js';
+import { STEP, TASK_AGENT, takesTaskAgent } from '../shapes/steps.shared.js';
 import { groupsChecked } from './groupCommands.js';
 import type { StepPins } from '../shapes/trial.shared.js';
 import { storedFields } from './stepField.js';
@@ -143,6 +144,8 @@ function refuseBroken(name: string, stages: Stage[], edges: PipelineEdge[]) {
 const stepExtras = { skills: z.array(z.string()).optional(), settings: z.record(z.string(), z.string()).optional(), note: z.string().trim().max(MAX_STEP_NOTE_CHARS).optional().describe('A short note for people on why the step is here'), note_shown: z.boolean().optional().describe('Show the note on the diagram in place of the step description') };
 const noteOf = (s: { note?: string | undefined; note_shown?: boolean | undefined }) => (s.note ? { note: s.note, ...(s.note_shown ? { note_shown: true } : {}) } : {});
 const hasAgent = (type: StepType) => byAgent(type);
+const TASK_AGENT_SAID = `${TASK_AGENT}, the agent of the task`;
+const PERFORMER_SAID = `The agent that performs the step, by id or name. A work step may take ${TASK_AGENT} instead: the agent chosen for the task works it, else the agent of the project's default for changes, else the first agent that changes files. A work step that names its agent is worked by that agent, and a task on the pipeline may not pick another one.`;
 const rulesOf = z.object({ policy: stepPolicy.optional(), limits: stepLimits.optional() });
 function stepRules(type: StepType, step: object) {
   const { policy, limits } = rulesOf.parse(step);
@@ -150,7 +153,7 @@ function stepRules(type: StepType, step: object) {
 }
 
 const stepInput = z.object({
-  name: z.string().trim().min(1).max(MAX_STEP_NAME_CHARS), type: z.string(), agent: z.string().optional(), ...stepExtras,
+  name: z.string().trim().min(1).max(MAX_STEP_NAME_CHARS), type: z.string(), agent: z.string().optional().describe(PERFORMER_SAID), ...stepExtras,
   status: z.string().optional(),
   policy: stepPolicy.optional(),
   limits: stepLimits.optional(),
@@ -165,7 +168,7 @@ export function describePipeline(p: Pipeline): string {
   const name = (id: string) => (id === END ? DONE : p.stages.find((s) => s.id === id)?.name ?? id);
   const lines = p.stages.map((s, i) => {
     const out = p.edges.filter((e) => e.from === s.id).map((e) => `${e.on} → ${name(e.to)}`).join(', ');
-    return `  ${i + 1}. ${s.name} (${s.kind}${s.agent_id ? `, agent ${agents.get(s.agent_id) ?? s.agent_id}` : ''}${s.status ? `, status ${s.status}` : ''}${s.policy ? `, policy ${JSON.stringify(s.policy)}` : ''}): ${out || 'no way out: the task waits for the operator'}`;
+    return `  ${i + 1}. ${s.name} (${s.kind}${s.agent_id ? `, agent ${takesTaskAgent(s) ? TASK_AGENT_SAID : agents.get(s.agent_id) ?? s.agent_id}` : ''}${s.status ? `, status ${s.status}` : ''}${s.policy ? `, policy ${JSON.stringify(s.policy)}` : ''}): ${out || 'no way out: the task waits for the operator'}`;
   });
   return `${p.name} [${p.id}] rework rounds ≤ ${p.max_loops}${p.purpose ? `\n  for: ${p.purpose}` : ''}\n  ends: ${ENDS_SAID[pipelineEnds(p)]}\n${lines.join('\n')}`;
 }
@@ -195,15 +198,22 @@ function statusOf(asked: string | undefined, i: number, projectId: string | unde
   return status;
 }
 
+function performerId(type: StepType, given: string | undefined, i: number): string {
+  if (!hasAgent(type)) return '';
+  if (type.id === STEP.work && given === TASK_AGENT) return TASK_AGENT;
+  const agents = listAgents();
+  const agent = agents.find((a) => a.id === given || a.name === given);
+  if (!agent) throw new CommandError('invalid', m().stepNeedsAgent(i + 1, given ?? '', agents.map((a) => a.name).join(', ')));
+  return agent.id;
+}
+
 function toStage(s: StepInput, i: number, projectId: string | undefined, keep: Stage | undefined): Stage {
   const type = stepType(s.type);
   if (!type) throw new CommandError('invalid', m().unknownStepType(i + 1, s.type, stepTypes().map((t) => t.id).join(', ')));
-  const agents = listAgents();
-  const agent = hasAgent(type) ? agents.find((a) => a.id === s.agent || a.name === s.agent) : undefined;
-  if (hasAgent(type) && !agent) throw new CommandError('invalid', m().stepNeedsAgent(i + 1, s.agent ?? '', agents.map((a) => a.name).join(', ')));
+  const agentId = performerId(type, s.agent, i);
   const settings = readSettings(type, s.settings, i);
   const status = statusOf(s.status, i, projectId);
-  return { id: keep?.id ?? newStepId(), name: s.name, kind: type.id, agent_id: agent?.id ?? '', ...(s.skills?.length ? { skills: s.skills } : {}), ...(status ? { status: status.id } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s) };
+  return { id: keep?.id ?? newStepId(), name: s.name, kind: type.id, agent_id: agentId, ...(s.skills?.length ? { skills: s.skills } : {}), ...(status ? { status: status.id } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s) };
 }
 
 export function toEdges(steps: Pick<StepInput, 'next'>[], stages: Stage[]): PipelineEdge[] {
@@ -312,7 +322,7 @@ export const pipelineSave = define({
   effect: 'write',
   lead: 'draft',
   form: (input) => ({ place: { view: 'pipelines', item: input.id ?? NEW_ITEM }, shows: proposedFlow(input) }),
-  description: 'Create a pipeline, or replace the steps of an existing one (pass id). Steps are given in order; each has a type from the step types, an agent when an agent performs it, optionally the project status tasks are shown in at the step, and optionally `next`: where an outcome leads, by step name ("done" ends the route). An outcome given a list of step names leads to all of them at once: each runs as its own branch, and the branches meet at the nearest step of the type join that every one of them reaches; the join waits for them and passes their results on together. Outcomes left out follow the order: pass goes to the next step, a returning outcome goes back to the nearest step that changes code.',
+  description: 'Create a pipeline, or replace the steps of an existing one (pass id). Steps are given in order; each has a type from the step types, an agent when an agent performs it (a work step may leave it to the agent of the task), optionally the project status tasks are shown in at the step, and optionally `next`: where an outcome leads, by step name ("done" ends the route). An outcome given a list of step names leads to all of them at once: each runs as its own branch, and the branches meet at the nearest step of the type join that every one of them reaches; the join waits for them and passes their results on together. Outcomes left out follow the order: pass goes to the next step, a returning outcome goes back to the nearest step that changes code.',
   input: savedFlowInput,
   run: (input, actor) => {
     const { name, purpose, max_loops, inputs } = input;
@@ -328,7 +338,7 @@ export const pipelineSave = define({
 
 
 export const graphStage = z.object({
-  id: z.string().min(1).max(MAX_STEP_ID_CHARS).optional(), name: z.string().trim().max(MAX_STEP_NAME_CHARS).optional(), kind: z.string(), agent_id: z.string().optional(),
+  id: z.string().min(1).max(MAX_STEP_ID_CHARS).optional(), name: z.string().trim().max(MAX_STEP_NAME_CHARS).optional(), kind: z.string(), agent_id: z.string().optional().describe(PERFORMER_SAID),
   ...stepExtras,
   status: z.string().max(MAX_STATUS_CHARS).optional(), policy: stepPolicy.optional(), limits: stepLimits.optional(),
 });
@@ -337,12 +347,11 @@ export const graphEdge = z.object({ from: z.string(), to: z.string(), on: z.stri
 function graphToStage(s: z.infer<typeof graphStage>, i: number): Stage {
   const type = stepType(s.kind);
   if (!type) throw new CommandError('invalid', m().unknownStepType(i + 1, s.kind, stepTypes().map((t) => t.id).join(', ')));
-  const byAgent = hasAgent(type);
-  if (byAgent && !listAgents().some((a) => a.id === s.agent_id)) throw new CommandError('invalid', m().stepNeedsAgent(i + 1, s.agent_id ?? '', listAgents().map((a) => a.name).join(', ')));
+  const agentId = performerId(type, s.agent_id, i);
   const settings = readSettings(type, s.settings, i);
   const skills = skillNames(s.skills);
   const status = s.status;
-  return { id: s.id ?? newStepId(), name: s.name || m().stageDefault, kind: type.id, agent_id: byAgent ? s.agent_id ?? '' : '', ...(skills.length ? { skills } : {}), ...(status ? { status } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s) };
+  return { id: s.id ?? newStepId(), name: s.name || m().stageDefault, kind: type.id, agent_id: agentId, ...(skills.length ? { skills } : {}), ...(status ? { status } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s) };
 }
 
 function refuseEndlessLoop(stages: Stage[], edges: PipelineEdge[]) {

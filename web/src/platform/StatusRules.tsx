@@ -2,6 +2,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { mainWay, projectFlow, statusesOf, stepType, type Agent, type Project, type ProjectStatus, type State, type Status } from './api';
 import { useT, type Dict } from './i18n';
 import { stepStatus } from '../../../server/src/shapes/taskStates.shared';
+import { TASK_AGENT } from '../../../server/src/shapes/steps.shared';
 
 interface RouteStep { id: string; name: string; kind: string; status?: string; agent_id?: string }
 
@@ -19,7 +20,7 @@ const performerOf = (step: RouteStep) => stepType(step.kind)?.performer;
 export function stepWord(t: Dict, step: RouteStep, agents: Agent[]): string {
   const performer = performerOf(step);
   if (performer === 'human') return t.moves.youStep;
-  if (performer === 'agent') return agents.find((a) => a.id === step.agent_id)?.name ?? step.name;
+  if (performer === 'agent') return agents.find((a) => a.id === step.agent_id)?.name ?? (step.agent_id === TASK_AGENT ? t.steps.taskAgent : step.name);
   return step.name;
 }
 export const routeText = (t: Dict, steps: RouteStep[], agents: Agent[]) => steps.map((step) => stepWord(t, step, agents)).join(' → ');

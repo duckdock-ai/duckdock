@@ -5,6 +5,7 @@ import { lineId } from '../../../server/src/shapes/fork.shared';
 import { joinRules, isBlind, combinesFields, joinsFiles } from '../../../server/src/shapes/join.shared';
 import { ALONE, checksOf } from '../../../server/src/shapes/condition.shared';
 import { PERFORMER, byAgent, byHuman } from '../../../server/src/shapes/performers.shared';
+import { takesTaskAgent } from '../../../server/src/shapes/steps.shared';
 import { MAX_STEP_NAME_CHARS, type CanvasNote, type StepGroup, type StepLimits, type StepPolicy } from '../../../server/src/shapes/pipeline.shared';
 import { STICKY, StickyView, type StickyNode } from './FlowSticky';
 import { GROUP, GroupView, type GroupNode } from './FlowGroup';
@@ -33,7 +34,8 @@ export const outcomeText = (t: Dict, on: string) => t.steps.outcomes[on] ?? on;
 export const performerText = (t: Dict, stage: { kind: string; agent_id: string }, agents: StepAgent[]) => {
   const type = stepType(stage.kind);
   const performer = type?.performer ?? PERFORMER.agent;
-  return performer === PERFORMER.agent ? agents.find((a) => a.id === stage.agent_id)?.name ?? t.common.noAgent : t.steps.performers[performer] ?? performer;
+  if (performer !== PERFORMER.agent) return t.steps.performers[performer] ?? performer;
+  return agents.find((a) => a.id === stage.agent_id)?.name ?? (takesTaskAgent(stage) ? t.steps.taskAgent : t.common.noAgent);
 };
 
 export type StepAgent = Pick<Agent, 'id' | 'name' | 'prompt'> & Partial<Pick<Agent, 'look'>> & ReachAgent;
@@ -104,7 +106,7 @@ export const FlowContext = createContext<FlowSurroundings>({ agents: [], current
 export type StepIssue = { lacks: 'agent' } | { lacks: 'setting'; setting: string };
 export function stepIssue(data: Pick<StageData, 'kind' | 'agent_id' | 'settings'>, agents: StepAgent[]): StepIssue | null {
   const type = stepType(data.kind);
-  if (byAgent(type) && !agents.some((a) => a.id === data.agent_id)) return { lacks: 'agent' };
+  if (byAgent(type) && !takesTaskAgent(data) && !agents.some((a) => a.id === data.agent_id)) return { lacks: 'agent' };
   const missing = type?.settings.find((f) => f.required && !data.settings?.[f.id]?.trim());
   return missing ? { lacks: 'setting', setting: missing.id } : null;
 }

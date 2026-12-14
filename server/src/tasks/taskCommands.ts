@@ -25,6 +25,8 @@ import { present } from '../platform/present.shared.js';
 import { MOVER, leadMoves, personMoves } from '../shapes/taskMoves.shared.js';
 import { skipsDelivery } from '../flows/dispatcher.js';
 import { pipelineEnds, routeChangesFiles } from '../flows/ends.js';
+import { worksAStep } from '../flows/stepPerformer.js';
+import { STEP } from '../shapes/steps.shared.js';
 
 const MAX_CRITERIA = 30;
 const CRITERION_LENGTH = 500;
@@ -65,6 +67,12 @@ function fallbackFor(project: Project, typed: Pipeline | undefined, changes: boo
   if (typed || changes !== false) return { pipeline: typed ?? getPipeline(project.pipeline_id ?? null), agent: undefined };
   return { pipeline: undefined, agent: firstReader() };
 }
+function refuseOtherWorker(pipeline: Pipeline, agent: Agent) {
+  const flow = flowOf({ pipeline_id: pipeline.id, run_id: null }) ?? pipeline;
+  if (worksAStep(flow, agent.id)) return;
+  const named = [...new Set(flow.stages.filter((s) => s.kind === STEP.work).map((s) => getAgent(s.agent_id)?.name ?? s.agent_id))].join(', ');
+  throw new CommandError('invalid', m().pipelineSetsWorkers(pipeline.name, named));
+}
 function routeFor(project: Project, input: CreateInput, free: boolean): Chosen {
   const pipelines = listPipelines();
   const asked = free && input.pipeline ? pipelines.find((p) => p.id === input.pipeline || p.name === input.pipeline) : undefined;
@@ -73,6 +81,7 @@ function routeFor(project: Project, input: CreateInput, free: boolean): Chosen {
   if (input.agent_id && !agent) throw new CommandError('not_found', m().agentMissing);
   if (!free && agent && agent.read_only !== 1) throw new CommandError('forbidden', m().readerOnly(agent.name));
   const typed = input.props ? flowOfType(projectProperties(project), propsFor(project.id, {}, input.props)) : undefined;
+  if (asked && agent) refuseOtherWorker(asked, agent);
   if (asked || agent) return fitting({ pipeline: asked, agent, typed }, input.changes_files);
   return fitting({ ...fallbackFor(project, pipelines.find((p) => p.id === typed), input.changes_files), typed }, input.changes_files);
 }

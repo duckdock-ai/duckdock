@@ -1,3 +1,4 @@
+import { takesTaskAgent } from '../../../server/src/shapes/steps.shared';
 import { REQUEST_HEADER } from '../../../server/src/platform/request.shared';
 import type { PluginUi } from '../../../server/src/plugins/ui.shared';
 import type { Performer } from '../../../server/src/shapes/performers.shared';
@@ -240,7 +241,7 @@ export function taskRoute(task: Task, state: Pick<State, 'agents' | 'pipelines' 
   const pipeline = draft && version ? { ...draft, ...version } : draft;
   const startId = pipeline?.edges.find((e) => e.from === START)?.to;
   const stage = pipeline?.stages.find((s) => s.id === task.stage_id) ?? pipeline?.stages.find((s) => s.id === startId);
-  const agent = state.agents.find((a) => a.id === (pipeline ? stage?.agent_id : task.agent_id));
+  const agent = state.agents.find((a) => a.id === (pipeline && stage && !takesTaskAgent(stage) ? stage.agent_id : task.agent_id));
   return { pipeline, stage, agent };
 }
 export const routeValue = (t: Pick<Task, 'pipeline_id' | 'agent_id'>) => (t.pipeline_id ? `p:${t.pipeline_id}` : `a:${t.agent_id ?? ''}`);

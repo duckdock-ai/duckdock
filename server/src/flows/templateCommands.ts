@@ -3,6 +3,7 @@ import { actorName, CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { createPipeline, getPipeline, listAgents, type Agent, type PipelineEdge, type Stage } from '../db.js';
 import { byAgent } from '../shapes/performers.shared.js';
+import { TASK_AGENT } from '../shapes/steps.shared.js';
 import { publishFlow } from './flow.js';
 import { stepType } from './steps.js';
 import { SHIPPED_PIPELINES, type PipelineTemplate, type TemplateStep } from './shippedPipelines.js';
@@ -19,6 +20,7 @@ function agentFor(step: TemplateStep, agents: Agent[], given: Record<string, str
   const asked = given[step.id];
   const named = asked ? agents.find((one) => one.id === asked || one.name === asked) : undefined;
   if (asked && !named) throw new CommandError('invalid', m().templateAgentUnknown(step.id, asked));
+  if (!named && step.byTask) return TASK_AGENT;
   const fitting = agents.find((one) => (one.read_only === 1) === (step.reads === true));
   const agent = named ?? fitting ?? agents[0];
   if (!agent) throw new CommandError('invalid', m().noAgents);
@@ -47,7 +49,7 @@ export const pipelineFromTemplate = define({
   name: 'pipeline.from_template',
   effect: 'write',
   lead: 'draft',
-  description: 'Make a new pipeline from a shipped template (see pipeline.templates). The copy is an ordinary pipeline: every duck, line and setting can be changed afterwards. Agents are given by step id in agents; a step left out gets an agent that only reads for a reading step and one that writes for a writing step.',
+  description: 'Make a new pipeline from a shipped template (see pipeline.templates). The copy is an ordinary pipeline: every duck, line and setting can be changed afterwards. Agents are given by step id in agents. A step left out that a template leaves to the task (the work step of three reviewers, code → pull request → watch, decision and spike) is worked by the agent chosen for each task; any other step left out gets an agent that only reads for a reading step and one that writes for a writing step.',
   input: z.object({
     template: z.string().describe('The key of the template'),
     name: z.string().trim().min(1).max(MAX_NAME_CHARS).optional().describe('The name of the new pipeline; the template name when left out'),

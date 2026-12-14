@@ -63,6 +63,9 @@ line anywhere.
 The agent changes code in the task's working copy. It is the only built-in type where an agent writes files,
 which makes its agent the *author* that rework returns to.
 
+*Who performs the step* is a named agent or <Label>The task's agent</Label> (`$task`). See
+[Who works a step](./pipelines.md#who-works-a-step).
+
 | Setting | Default | What it is |
 |---|---|---|
 | `output` | none | Data the agent must hand over at the end of the step, as named fields; later steps take it through *Insert value*. |

@@ -2,6 +2,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { INTERNET_OFF } from '../../../server/src/agents/internet.shared';
+import { TASK_AGENT } from '../../../server/src/shapes/steps.shared';
 import { effortOf } from '../../../server/src/platform/effort.shared';
 import type { Agent } from '../platform/api';
 import { useT } from '../platform/i18n';
@@ -16,20 +17,21 @@ const CARD_BLOB = 40;
 const SEARCH_FROM = 6;
 const firstLine = (text: string) => text.trim().split('\n').find((line) => line.trim()) ?? '';
 
-interface FieldProps { agents: Agent[]; value: string; onChange: (id: string) => void; onAgent: (which: string) => void }
+interface FieldProps { agents: Agent[]; value: string; byTask: boolean; onChange: (id: string) => void; onAgent: (which: string) => void }
 
-export function AgentField({ agents, value, onChange, onAgent }: FieldProps) {
+export function AgentField({ agents, value, byTask, onChange, onAgent }: FieldProps) {
   const t = useT();
   const words = t.flow.ndv;
-  const chosen = agents.find((a) => a.id === value);
+  const chosen = byTask && value === TASK_AGENT ? TASK_AGENT : agents.find((a) => a.id === value)?.id;
   const options = [
+    ...(byTask ? [{ value: TASK_AGENT, label: words.taskAgent, description: words.taskAgentHint, icon: <NavIcon name="agents" /> }, { type: 'divider' as const }] : []),
     ...agents.map((a) => ({ value: a.id, label: a.name, description: [a.role, a.runtime].filter(Boolean).join(' · '), icon: <Blob look={lookOf(a)} size={OPTION_BLOB} /> })),
     { type: 'divider' as const },
     { value: NEW_AGENT, label: words.newAgent, icon: <NavIcon name="plus" /> },
   ];
   const pick = (id: string | null | undefined) => { if (!id) return; if (id === NEW_AGENT) onAgent(NEW_AGENT); else onChange(id); };
   return (
-    <Selector label={words.agentLabel} description={words.agentHint} isRequired placeholder={words.noAgent} hasSearch={agents.length > SEARCH_FROM} options={options} value={chosen ? chosen.id : undefined} onChange={pick} status={chosen ? undefined : { type: 'warning', message: words.noAgentWhy }} />
+    <Selector label={words.agentLabel} description={words.agentHint} isRequired placeholder={words.noAgent} hasSearch={agents.length > SEARCH_FROM} options={options} value={chosen} onChange={pick} status={chosen ? undefined : { type: 'warning', message: words.noAgentWhy }} />
   );
 }
 
