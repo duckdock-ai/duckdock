@@ -35,7 +35,7 @@ On a new project a task goes to one agent. A task for Coder walks this route:
 <Route label="A task for Coder">
   <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="you" name="Your decision" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
@@ -43,6 +43,9 @@ On a new project a task goes to one agent. A task for Coder walks this route:
 2. Coder builds. When it finishes, DuckDock runs the project's check command. A failed check goes back to
    Coder with the output.
 3. The task waits for you.
+
+The new-task form and the card show this route in one line, "Coder → Project check → you → Merge"; a step
+that has nothing to do (the check, when the project has no check command) is left out of it.
 
 A task for Researcher or Reviewer, which change no files, is shorter: the agent works in the project folder
 read-only, with no branch and no copy, and then the task waits for you. A pipeline with more steps (a review by
@@ -59,7 +62,7 @@ criterion, and what is not finished. Then the diff.
 - **Accept result**, when there is nothing to merge: a research answer, a review, or a worker that found
   nothing to change ("No changes to the code. Read the result and accept it."). The task is done; there is no
   branch to clean up.
-- **Return with a remark**, and the task goes back to its agent with your words.
+- **Return**, with a remark, and the task goes back to its agent with your words.
 
 The task panel then says what happened and what follows ("Changes applied to main (3 files)", "Returned to
 Coder with your note"), and the same line appears in the chat with the lead agent.
