@@ -29,7 +29,7 @@ export async function inspectRepo(path: string): Promise<string> {
   return (await git(path, 'rev-parse', '--abbrev-ref', 'HEAD')).trim();
 }
 
-const TASK_BRANCHES = 'duckdock/';
+export const TASK_BRANCHES = 'duckdock/';
 export async function branchesOf(repoPath: string): Promise<string[]> {
   const listed = await git(repoPath, 'for-each-ref', '--format=%(refname:short)', 'refs/heads');
   return listed.split('\n').map((name) => name.trim()).filter((name) => name && !name.startsWith(TASK_BRANCHES));

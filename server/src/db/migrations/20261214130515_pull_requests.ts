@@ -1,0 +1,12 @@
+import type { Migration } from '../migrate.js';
+
+export const migration: Migration = {
+  id: '20261214130515_pull_requests',
+  statements: [
+    "CREATE TABLE `pull_requests` (\n\t`id` text PRIMARY KEY,\n\t`host` text NOT NULL,\n\t`site` text NOT NULL,\n\t`repo` text NOT NULL,\n\t`number` integer NOT NULL,\n\t`node_id` text DEFAULT '' NOT NULL,\n\t`title` text DEFAULT '' NOT NULL,\n\t`url` text DEFAULT '' NOT NULL,\n\t`author` text DEFAULT '' NOT NULL,\n\t`author_bot` integer DEFAULT 0 NOT NULL,\n\t`state` text DEFAULT 'open' NOT NULL,\n\t`head_ref` text DEFAULT '' NOT NULL,\n\t`head_repo` text DEFAULT '' NOT NULL,\n\t`head_sha` text DEFAULT '' NOT NULL,\n\t`base_ref` text DEFAULT '' NOT NULL,\n\t`can_modify` integer DEFAULT 0 NOT NULL,\n\t`labels` text DEFAULT '[]' NOT NULL,\n\t`review` text DEFAULT '' NOT NULL,\n\t`review_requested` text DEFAULT '[]' NOT NULL,\n\t`checks` text DEFAULT '' NOT NULL,\n\t`checks_counts` text DEFAULT '{}' NOT NULL,\n\t`comments` integer DEFAULT 0 NOT NULL,\n\t`threads_open` integer DEFAULT 0 NOT NULL,\n\t`additions` integer DEFAULT 0 NOT NULL,\n\t`deletions` integer DEFAULT 0 NOT NULL,\n\t`files` integer DEFAULT 0 NOT NULL,\n\t`task_id` text,\n\t`origin` text DEFAULT 'outside' NOT NULL,\n\t`host_created` integer DEFAULT 0 NOT NULL,\n\t`host_updated` integer DEFAULT 0 NOT NULL,\n\t`synced` integer DEFAULT 0 NOT NULL,\n\tCONSTRAINT `fk_pull_requests_task_id_tasks_id_fk` FOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON DELETE SET NULL\n);",
+    "CREATE TABLE `pull_seen` (\n\t`person_id` text NOT NULL,\n\t`pull_id` text NOT NULL,\n\t`comments_seen` integer DEFAULT 0 NOT NULL,\n\t`checks_seen` text DEFAULT '' NOT NULL,\n\t`seen_at` integer NOT NULL,\n\tCONSTRAINT `pull_seen_pk` PRIMARY KEY(`person_id`, `pull_id`),\n\tCONSTRAINT `fk_pull_seen_pull_id_pull_requests_id_fk` FOREIGN KEY (`pull_id`) REFERENCES `pull_requests`(`id`) ON DELETE CASCADE\n);",
+    "CREATE TABLE `pull_sync` (\n\t`site` text NOT NULL,\n\t`repo` text NOT NULL,\n\t`connection` text DEFAULT '' NOT NULL,\n\t`etag` text DEFAULT '' NOT NULL,\n\t`last_modified` text DEFAULT '' NOT NULL,\n\t`cursor` integer,\n\t`next_at` integer DEFAULT 0 NOT NULL,\n\t`polled` integer,\n\t`problem` text DEFAULT '' NOT NULL,\n\t`rate_reset` integer,\n\tCONSTRAINT `pull_sync_pk` PRIMARY KEY(`site`, `repo`)\n);",
+    "CREATE UNIQUE INDEX `pull_requests_number` ON `pull_requests` (`site`,`repo`,`number`);",
+    "CREATE INDEX `pull_requests_task` ON `pull_requests` (`task_id`);",
+  ],
+};

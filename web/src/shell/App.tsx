@@ -20,6 +20,7 @@ import { ThemeButton } from './ThemeButton';
 import { CHARTS_CHANGED } from '../review/charts';
 import { ReviewPage } from '../review/ReviewPage';
 import { WeekPage } from '../projects/WeekPage';
+import { PULLS_CHANGED, PullRequests } from '../projects/PullRequests';
 import { GettingStarted } from './GettingStarted';
 import { FirstRun } from './FirstRun';
 import { INTRO_AGAIN } from '../platform/SetupChecklist';
@@ -94,12 +95,13 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     chat: emitChat, chat_update: emitChat, chat_busy: emitChat, chat_queue: emitChat, chat_returned: emitChat, chat_aside: emitChat, chat_cleared: emitChat, chat_draft: emitChat, chat_question: emitChat, chat_step: () => {},
     here_line: () => {}, here_step: () => {}, here_busy: () => {}, here_live: () => {}, here_ask: () => {}, here_queue: () => {}, here_returned: () => {}, here_session: () => {},
     flow_edit: (edit) => { flowEdited(edit); pointAtFlow(edit.pipeline); load(); },
+    pulls: announces(PULLS_CHANGED),
   };
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;
 type Notify = (text: string, act?: () => void) => void;
-const RAIL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'customize'] as const;
-const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, code: t.code.tab, customize: t.app.tabCustomize });
+const RAIL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'customize'] as const;
+const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, pulls: t.pulls.tab, code: t.code.tab, customize: t.app.tabCustomize });
 const LANGUAGE_KEY = 'duckdock-language';
 function rememberedLanguage(): Language {
   const kept = localStorage.getItem(LANGUAGE_KEY);
@@ -389,11 +391,12 @@ function Rail({ state, project, view, lit, counts, layout, onLayout, notices, wa
   );
 }
 
-const OF_PROJECT: View[] = ['memory', 'review', 'week'];
+const OF_PROJECT: View[] = ['memory', 'review', 'week', 'pulls'];
 function ProjectScreen({ project, tasks, route, go, notify }: { project: Project; tasks: Task[]; route: Route; go: Go; notify: Notify }) {
   const { view } = route;
   if (view === 'week') return <WeekPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'memory') return <MemoryPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
+  if (view === 'pulls') return <PullRequests key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
   return <ReviewPage key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
 }
 

@@ -196,8 +196,6 @@
 .criterion.adding input { flex: 1; min-width: 0; padding: 2px 0; border: 0; border-bottom: var(--border-width) solid var(--color-border); background: none; color: inherit; font: inherit; outline: none; }
 .criterion.adding input:focus { border-bottom-color: var(--color-accent); }
 
-.pull-link { display: inline-flex; align-items: center; gap: var(--spacing-2); }
-.pull-link a { color: var(--color-accent); }
 .branch-fact { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .branch-line { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .branch-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--color-accent) 12%, transparent); color: var(--color-accent); }

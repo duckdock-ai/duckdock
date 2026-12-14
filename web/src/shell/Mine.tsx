@@ -18,6 +18,7 @@ import { hold, useSending } from '../platform/held';
 import { Improvements } from './Improvements';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
 import { DigestCard } from './Digest';
+import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
 import { showTask, showView } from '../platform/route';
 
 const RECENT_MS = 604_800_000;
@@ -103,7 +104,8 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
   const needs = own.filter((task) => task.waiting).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
   const pages = useWaitingPages(projectId);
-  const waits = needs.length + pages.length;
+  const pulls = usePullWaits(projectId);
+  const waits = needs.length + pages.length + pulls.length;
   const now = useNow(RECENT_TICK_MS);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
 
@@ -127,6 +129,8 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
         {!waits && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}
         {needs.map((task, i) => <NeedCard key={task.id} task={task} isFirst={i === 0} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
       </section>
+
+      <PullsWaiting projectId={projectId} waits={pulls} onOpenTask={onOpen} notify={notify} />
 
       <KnowledgeWaiting projectId={projectId} pages={pages} notify={notify} />
 

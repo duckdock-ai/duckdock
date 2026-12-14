@@ -60,7 +60,7 @@ export const kindOf = (id: string, schema: readonly FieldSchema[]): FieldKind | 
 export interface FilterTask {
   id: string; title: string; status: string; status_id?: string | undefined; agent_id: string | null; pipeline_id: string | null; stage_id: string | null;
   parent_id?: string | null | undefined; author?: string | undefined; branch: string | null; created?: number | undefined; updated: number;
-  tokens_in: number; tokens_out: number; needs?: string | undefined; pull?: { url: string } | null | undefined;
+  tokens_in: number; tokens_out: number; needs?: string | undefined; pulls?: readonly unknown[] | undefined;
 }
 export interface FactSource {
   values: Record<string, string | number | boolean>;
@@ -94,7 +94,7 @@ export function factsOf(task: FilterTask, source: FactSource, schema: readonly F
     [FIELD.author]: choice(task.author), [FIELD.story]: choice(task.parent_id), [FIELD.pipeline]: choice(task.pipeline_id),
     [FIELD.title]: { kind: 'text', value: task.title }, [FIELD.created]: { kind: 'date', value: task.created ?? null }, [FIELD.updated]: { kind: 'date', value: task.updated },
     [FIELD.done]: { kind: 'date', value: task.status === FINISHED ? task.updated : null }, [FIELD.tokens]: { kind: 'number', value: task.tokens_in + task.tokens_out },
-    [FIELD.waits]: choice(...taskNeeds(task).filter(source.isOpen)), [FIELD.branch]: { kind: 'flag', value: !!task.branch }, [FIELD.pull]: { kind: 'flag', value: !!task.pull?.url },
+    [FIELD.waits]: choice(...taskNeeds(task).filter(source.isOpen)), [FIELD.branch]: { kind: 'flag', value: !!task.branch }, [FIELD.pull]: { kind: 'flag', value: !!task.pulls?.length },
   };
   for (const prop of schema) facts[prop.id] = propertyFact(prop.type, source.values[prop.id]);
   return facts;

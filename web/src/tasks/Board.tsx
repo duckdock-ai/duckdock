@@ -30,6 +30,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isStory, statusesOf, storyProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
+import { PullChip } from '../platform/PullRow';
 
 interface Props {
   project: Project; tasks: Task[]; state: State;
@@ -294,6 +295,11 @@ function toSaved(view: BoardView, was: ViewSettings): ViewSettings {
 }
 const FIRST_VIEW: BoardView = { mode: 'table', group: '', query: '', filter: EMPTY_FILTER, table: { sort: 'priority', desc: false }, lanes: false };
 
+function CardPulls({ task }: { task: Task }) {
+  const pulls = task.pulls ?? [];
+  return pulls.length ? <div className="card-meta card-pulls">{pulls.map((pull) => <PullChip key={pull.id} pull={pull} />)}</div> : null;
+}
+
 function CardRoute({ task, state }: { task: Task; state: State }) {
   const t = useT();
   const { pipeline, stage, agent } = taskRoute(task, state);
@@ -357,6 +363,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify }: { task: Task; st
         <TaskQuick menuOnly task={task} act={act} notify={notify} onOpen={onOpen} />
       </div>
       <TaskBadges task={task} />
+      <CardPulls task={task} />
       {task.status === 'running' && (
         <div className="activity">
           <code>{stalled ? t.common.noActivityFor(elapsed(task.heartbeat, now, t)) : task.activity || `${harbourWord(t.common.harbour, task.id, now)}…`}</code>

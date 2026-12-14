@@ -8,7 +8,7 @@ import { git, repository, startInstance, until, type Instance } from './instance
 const STEP_WITHIN_MS = 20_000;
 const TEST_WITHIN_MS = 60_000;
 const EXECUTABLE = 0o755;
-const PULL_URL = 'https://example.invalid/pull/1';
+const PULL_URL = 'https://github.com/duck/pond/pull/1';
 const HOSTING_TOOL = `#!/bin/sh
 case "$1 $2" in
   "--version ") echo "gh stand-in" ;;
@@ -19,7 +19,7 @@ case "$1 $2" in
 esac
 `;
 
-const taskShape = z.object({ id: z.string(), status: z.string(), stage_id: z.string().nullable(), wake: z.number().nullable().optional(), pull: z.object({ url: z.string(), checks: z.string() }).nullable().optional() });
+const taskShape = z.object({ id: z.string(), status: z.string(), stage_id: z.string().nullable(), wake: z.number().nullable().optional(), pulls: z.array(z.object({ number: z.number(), repo: z.string(), url: z.string(), checks: z.string(), checks_counts: z.object({ passed: z.number(), skipped: z.number() }), origin: z.string(), state: z.string() })).default([]) });
 const stateShape = z.object({ tasks: z.array(taskShape) });
 const pipelineShape = z.object({ id: z.string(), stages: z.array(z.object({ id: z.string(), name: z.string() })) });
 const projectShape = z.object({ id: z.string() });
@@ -73,7 +73,7 @@ test('the branch is pushed, a pull request is opened and passing checks let the 
   const task = await started('Goes out');
   const waiting = await taskAt(task.id, (t) => t.status === 'review', 'the task to reach the person');
   expect(waiting.stage_id).toBe(stageIds.Accept ?? '');
-  expect(waiting.pull).toEqual({ url: PULL_URL, checks: 'passed' });
+  expect(waiting.pulls).toMatchObject([{ number: 1, repo: 'duck/pond', url: PULL_URL, checks: 'passing', checks_counts: { passed: 1, skipped: 1 }, origin: 'step', state: 'open' }]);
   expect(git(remote, 'branch', '--list', 'duckdock/*')).toContain('goes-out');
 }, TEST_WITHIN_MS);
 
