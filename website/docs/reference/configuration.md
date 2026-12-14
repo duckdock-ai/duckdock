@@ -21,15 +21,15 @@ DuckDock is configured in three places:
 | `DUCKDOCK_WEB_PORT` | `4401` | Port of the interface. |
 | `DUCKDOCK_HOST` | `127.0.0.1` | Address the interface listens on. |
 | `DUCKDOCK_HOME` | `~/.duckdock` | The data folder: the database, working copies of tasks, backups. |
-| `DUCKDOCK_ALLOWED_HOSTS` | empty | Host names the interface accepts requests for, separated by commas. Needed when it is reached under a name of its own. |
+| `DUCKDOCK_ALLOWED_HOSTS` | empty | Host names the interface accepts requests for, separated by commas. Needed when it is reached under a name of its own. The same as `--allowed-hosts` of `duckdock server`. |
 
-`duckdock server install` writes the ports, the address and the data folder into the service definition, and
-remembers the ports and the address in `service.json` in the data folder. A variable set in the shell wins
+`duckdock server install` writes the ports, the address, the allowed host names and the data folder into the
+service definition, and remembers them in `service.json` in the data folder. A variable set in the shell wins
 over that file.
 
 :::warning `DUCKDOCK_HOST` opens the interface to a network
 Whether people must sign in is a separate decision from the address. With the interface on a network and
-DuckDock not open to people by invite, everyone who reaches it is its operator. The command line warns about
+DuckDock not open to people by invite, everyone who reaches it controls it. The command line warns about
 it, and `duckdock doctor` reports it.
 :::
 
@@ -119,7 +119,7 @@ Everything DuckDock keeps is under `DUCKDOCK_HOME`. The parts you are most likel
 |---|---|
 | `duckdock.db` | The database. |
 | `service.json` | Ports and address of the installed service. |
-| `local.key` | The key of this machine. Whoever reads it is DuckDock's operator. |
+| `local.key` | The key of this machine. Whoever reads it controls DuckDock. |
 | `secret.key` | The key the stored secrets of connections are encrypted with. A copy of the database without it cannot read the keys; `duckdock backup create` puts it into the archive. |
 | `worktrees/` | The working copies of tasks, one folder per project. |
 | `repos/` | Repositories DuckDock cloned for projects added by address. |

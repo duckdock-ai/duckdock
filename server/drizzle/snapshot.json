@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "8bf2f020-4116-4269-9c79-6c6b976ac150",
+  "id": "423a06dc-0739-46dd-aef0-845382dd25ab",
   "prevIds": [
-    "edd28716-6bd7-41e3-a775-ab590c079cf5"
+    "f333a284-b219-4e33-b9a6-293e1d6c5b67"
   ],
   "ddl": [
     {
@@ -4849,6 +4849,16 @@
     {
       "table": "tasks",
       "name": "follow_up",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "origin",
       "type": "text",
       "notNull": true,
       "autoincrement": false,

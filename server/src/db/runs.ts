@@ -4,8 +4,9 @@ import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
 import './core.js';
 import { orm } from './connection.js';
-import { getTask, setTask } from './tasks.js';
+import { addEvent, getTask, movedBy, setTask } from './tasks.js';
 import { addSpent, TOKEN_WEIGHTS } from '../shapes/tokens.shared.js';
+import { MOVER } from '../shapes/taskMoves.shared.js';
 import { RUN_KIND, events, runs, tasks, type Task, type TaskEvent } from './schema/index.js';
 
 const SUM_IN = sql<number>`COALESCE(SUM(${runs.tokens_in}), 0)`.mapWith(Number);
@@ -16,13 +17,6 @@ const SPENT = { tokens_in: SUM_IN, tokens_out: SUM_OUT, cache_read: SUM_READ, ca
 const COUNT = count();
 const BY_TOKENS = desc(sql`${SUM_IN} - ${SUM_READ} + ${SUM_OUT}`);
 export const listEvents = (taskId: string): TaskEvent[] => orm.select().from(events).where(eq(events.task_id, taskId)).orderBy(events.id).all();
-export function addEvent(taskId: string, kind: string, actor: string, text: string, more: { runId?: string | null; detail?: string } = {}) {
-  const runId = more.runId ?? null;
-  const detail = more.detail ?? '';
-  const event = orm.insert(events).values({ task_id: taskId, run_id: runId, ts: Date.now(), kind, actor, text: redacted(text), detail: redacted(detail) }).returning().get();
-  announce({ type: 'event', event });
-  return event;
-}
 export function setEventDetail(id: number, detail: string) {
   const event = orm.update(events).set({ detail: redacted(detail) }).where(eq(events.id, id)).returning().get();
   if (event) announce({ type: 'event', event });
@@ -82,11 +76,11 @@ export function recoverInterrupted() {
   for (const t of stuck) {
     const cuts = orm.select({ n: COUNT }).from(runs).where(and(eq(runs.task_id, t.id), eq(runs.status, 'interrupted'))).get()?.n ?? 0;
     if (cuts >= MAX_RESUMES) {
-      setTask(t.id, { status: 'blocked', activity: '' });
       addEvent(t.id, 'system', 'dock', m().serverRestarted);
+      movedBy(t.id, { by: MOVER.dock, why: m().whyServerRestarted }, () => setTask(t.id, { status: 'blocked', activity: '' }));
     } else {
-      setTask(t.id, { status: 'ready', activity: '', pending_input: [t.pending_input, m().resumeAfterRestart].filter(Boolean).join('\n\n') }, false);
       addEvent(t.id, 'system', 'dock', m().resumedAfterRestart);
+      movedBy(t.id, { by: MOVER.dock, why: m().whyServerRestarted }, () => setTask(t.id, { status: 'ready', activity: '', pending_input: [t.pending_input, m().resumeAfterRestart].filter(Boolean).join('\n\n') }, false));
     }
   }
 }

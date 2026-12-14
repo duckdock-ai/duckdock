@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
-import { home, profile, root, say, type Placed } from './env.js';
+import { home, placeEnv, profile, root, say, type Placed } from './env.js';
 import { Expected } from './output.js';
 
 export interface ServiceState { installed: boolean; running: boolean; pid: number | null; file: string; manager: string }
@@ -23,7 +23,7 @@ const serviceLogs = () => ({ out: join(home(), 'logs', 'server.log'), err: join(
 export const serviceLogFiles = serviceLogs;
 const entry = join(root, 'cli', 'bin', 'duckdock.mjs');
 const environment = (place: Placed): Record<string, string> => ({
-  DUCKDOCK_HOME: home(), DUCKDOCK_PORT: String(place.port), DUCKDOCK_WEB_PORT: String(place.web_port), DUCKDOCK_HOST: place.host,
+  DUCKDOCK_HOME: home(), ...placeEnv(place),
   ...(profile() ? { DUCKDOCK_PROFILE: profile() } : {}), PATH: process.env.PATH ?? '', HOME: homedir(),
 });
 const sh = (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

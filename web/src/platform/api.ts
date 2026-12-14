@@ -71,7 +71,7 @@ export interface PipelineGraph { stages: Stage[]; edges: PipelineEdge[]; layout:
 export interface Pipeline extends PipelineGraph { id: string; name: string; purpose?: string; max_loops: number; failure_flow_id?: string | null; published_id?: string | null; changed?: boolean; inputs?: Record<string, unknown> | null; start_form?: Record<string, unknown> | null; lacks?: string[]; pins?: StepPins }
 export interface FlowVersionGraph { n: number; stages: Stage[]; edges: PipelineEdge[]; max_loops: number; layout: PipelineLayout }
 export interface FlowVersionInfo { id: string; n: number; name: string; about: string; author: string; created: number; published: boolean }
-export interface Agent { id: string; name: string; about: string; read_only: number; role: string; runtime: string; model: string; prompt: string; max_turns: number; connection_id: string | null; browser: number; internet: string; effort: string; skills: string; look: string; subagents: number; seed?: string; seed_hash?: string; newer_prompt?: string | null }
+export interface Agent { id: string; name: string; about: string; read_only: number; role: string; runtime: string; model: string; prompt: string; max_turns: number; connection_id: string | null; browser: number; internet: string; effort: string; skills: string; look: string; subagents: number; seed?: string; seed_hash?: string; newer_prompt?: string | null; route?: { id: string; name: string; kind: string }[] }
 export interface ToolServer { id: string; name: string; slug: string; kind: 'http' | 'stdio'; target: string; has_secrets: boolean; enabled: number; checked: number | null; ok: number; detail: string }
 export interface Skill { name: string; description: string; scope: 'project' | 'dock' | 'user' | 'plugin' | 'bundled'; origin: string; learned: string; path: string; enabled: boolean; pinned: boolean; loaded: number; lastLoaded: number | null; stale: boolean; archived: boolean; unmet: { kind: 'bin' | 'env' | 'os'; name: string }[]; installed: { source: string; ref: string; commit: string; at: number; edited: boolean } | null }
 export interface SkillChange { id: number; skill: string; file: string; op: 'create' | 'edit' | 'patch' | 'rollback' | 'remove'; actor: string; task_id: string | null; project_id: string | null; why: string; created: number; undone: number | null }
@@ -117,6 +117,8 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   decides?: boolean;
   evidence?: EvidenceShown[];
   gate?: TaskGate;
+  skips_delivery?: boolean;
+  origin?: string;
   agent_id: string | null; branch: string | null; delivered?: string; conversation_id?: string | null; follow_up?: string; session_id: string | null; pending_input: string;
   activity: string; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
   pipeline_id: string | null; stage_id: string | null; loops: number; version_id?: string | null;
@@ -142,7 +144,7 @@ export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[];
 export interface ViewSettings { layout: 'board' | 'table'; group: string; filter: Filter; sort: { property: string; desc: boolean } | null; lanes: boolean; open: 'side' | 'full' }
 export interface SavedView { id: string; project_id: string; collection: string; name: string; position: number; settings: ViewSettings }
 
-export const STATES: Status[] = ['backlog', 'ready', 'running', 'review', 'done', 'blocked'];
+export const STATES: Status[] = ['backlog', 'ready', 'running', 'review', 'blocked', 'done'];
 export interface ProjectStatus { id: string; name: string; color: string; state: Status }
 export const STATUS_COLORS = ['gray', 'blue', 'orange', 'purple', 'green', 'red', 'yellow'];
 export function statusesOf(project: Pick<Project, 'statuses'> | undefined): ProjectStatus[] {
@@ -165,6 +167,8 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
 }
 
 export const tellTask = (task: Pick<Task, 'id' | 'decides'>, text: string) => (task.decides ? api(`/tasks/${task.id}/reject`, 'POST', { comment: text }) : api(`/tasks/${task.id}/message`, 'POST', { text }));
+export const moveTaskTo = (task: Pick<Task, 'id'>, status: Status) => api<Task>(`/tasks/${task.id}`, 'PATCH', { status });
+export { AGENTS_ONLY, MOVER, personMoves, readMove, STATUS_EVENT, type StatusMove } from '../../../server/src/shapes/taskMoves.shared';
 
 export interface ChatLine { id: number; project_id: string; ts: number; role: 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up'; text: string; images: string; uuid?: string | null; outcome: string }
 export interface Decision { task_id: string; summary: string; options: { label: string; action: string; comment: string }[]; chosen: number | null; result: string | null; outdated?: boolean }

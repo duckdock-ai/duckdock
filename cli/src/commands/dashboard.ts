@@ -17,7 +17,7 @@ export async function openInterface(open: boolean): Promise<{ url: string; singl
 }
 
 export function registerDashboard(program: Command) {
-  program.command('dashboard').description('Open the interface in a browser, signed in as the operator of this machine')
+  program.command('dashboard').description('Open the interface in a browser, signed in as the owner of this machine')
     .option('--no-open', 'Only print the address').option('--json', 'Print JSON')
     .action(async (opts: { open: boolean; json?: boolean }) => {
       const { url, singleUse } = await openInterface(opts.open && !wantsJson(opts));

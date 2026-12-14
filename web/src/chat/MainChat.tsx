@@ -16,9 +16,10 @@ import type { Section } from '../platform/route';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { AgentText, feedOf, type FeedItem } from './Feed';
+import { useFeedWindow } from '../platform/useFeedWindow';
 import { AnswerParts, LivePart } from './Answer';
 import { WorkingLine } from './Working';
-import { JumpLatest, StickyPrompt, useWindowed } from './Navigation';
+import { JumpLatest, StickyPrompt } from './Navigation';
 import { useConversation, type Conversation, type Queued, type Taken } from './conversation';
 import { keepPrompt, usePromptHistory } from './promptHistory';
 import { useAnsweredNotice } from './answered';
@@ -193,6 +194,8 @@ function LiveAnswer({ parts }: { parts: DraftPart[] }) {
   );
 }
 
+const holds = (item: FeedItem, id: number) => (item.kind === 'line' ? item.line.id === id : item.parts.some((part) => (part.kind === 'steps' ? part.lines.some((line) => line.id === id) : part.line.id === id)));
+
 const lastFailure = (lines: ChatLine[]): number | null => {
   const at = lines.findLastIndex((line) => line.role === 'user');
   return lines.slice(at + 1).findLast((line) => line.role === 'failure')?.id ?? null;
@@ -204,20 +207,20 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   const { lines, busy, live, state, question } = chat;
   const asked = lines.findLast((line) => line.role === 'user');
   const lastAsked = asked?.id ?? 0;
-  const feed = feedOf(lines);
-  const windowed = useWindowed(feed);
-  const tail = feed.at(-1);
+  const items = feedOf(lines);
+  const feed = useFeedWindow(items, shown === null ? -1 : items.findIndex((item) => holds(item, shown)));
+  const tail = items.at(-1);
   const current = busy && tail?.kind === 'answer' && tail.id > lastAsked ? tail.id : null;
   const failure = busy ? null : lastFailure(lines);
   const entry = (item: FeedItem) => {
     if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
+    if (item.line.role === 'waiting') return <WaitingLine key={item.line.id} line={item.line} tasks={tasks} />;
     return <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} onRetry={item.line.id === failure ? onRetry : undefined} />;
   };
   return (
-    <ChatMessageList density="compact" align="top" isStreaming={busy} scrollToTopAction={windowed.more}>
+    <ChatMessageList density="compact" align="top" isStreaming={busy}>
       <StickyPrompt line={asked} />
-      {windowed.hidden > 0 && <Button size="sm" variant="ghost" label={t.chat.showEarlier(windowed.hidden)} onClick={() => void windowed.more()} />}
       {state === 'ready' && !lines.length && (
         <div className="chat-empty">
           <Text type="supporting" color="secondary">{t.chat.empty}</Text>
@@ -226,7 +229,8 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
         </div>
       )}
       {state === 'failed' && <ChatSystemMessage>{t.chat.failed}</ChatSystemMessage>}
-      {windowed.shown.map(entry)}
+      {feed.top}
+      {feed.shown.map(entry)}
       {busy && current === null && live.parts.length > 0 && <LiveAnswer parts={live.parts} />}
       {question && <QuestionCard key={question.id} question={question} onAnswer={(answers) => { api(`${chat.path}/answer`, 'POST', { id: question.id, answers }).catch((e: Error) => notify(e.message)); }} onDismiss={() => { api(`${chat.path}/dismiss`, 'POST', { id: question.id }).catch((e: Error) => notify(e.message)); }} />}
       {busy && !question && <WorkingLine live={live} lines={lines} />}
@@ -402,9 +406,9 @@ function waitingOf(text: string): WaitingTask[] {
     return tasks.flatMap((x) => (x && typeof x === 'object' && 'id' in x && 'title' in x && typeof x.id === 'string' && typeof x.title === 'string' ? [{ id: x.id, title: x.title, kind: 'kind' in x && typeof x.kind === 'string' ? x.kind : '' }] : []));
   } catch { return []; }
 }
-function WaitingLine({ line }: { line: ChatLine }) {
+function WaitingLine({ line, tasks: now }: { line: ChatLine; tasks: Task[] }) {
   const t = useT();
-  const tasks = waitingOf(line.text);
+  const tasks = waitingOf(line.text).filter((task) => !!now.find((x) => x.id === task.id)?.waiting);
   if (!tasks.length) return null;
   return (
     <ChatSystemMessage>
@@ -421,7 +425,6 @@ function Line({ line, doing, pages, shown, past = false, onRetry }: LineProps) {
   const t = useT();
   if (line.role === 'system') return <ChatSystemMessage>{line.text}</ChatSystemMessage>;
   if (line.role === 'decision') return <DecisionCard line={line} />;
-  if (line.role === 'waiting') return <WaitingLine line={line} />;
   if (line.role === 'knowledge') return <SavedLine line={line} pages={pages} />;
   if (line.role === 'shell') return <RanLine line={line} />;
   if (line.role === 'failure') return <FailureLine line={line} onRetry={onRetry} />;

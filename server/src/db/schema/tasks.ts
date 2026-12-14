@@ -54,6 +54,7 @@ export const tasks = sqliteTable('tasks', {
     called_by: text(),
     conversation_id: text(),
     follow_up: text().notNull().default(''),
+    origin: text().notNull().default(''),
 });
 
 export const taskExt = sqliteTable('task_ext', {

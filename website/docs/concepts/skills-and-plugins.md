@@ -27,6 +27,8 @@ folder), the user's folder and plugins, with the skills built into DuckDock last
   into quarantine and checks every file; `skill.install` installs what was chosen, only with a person's
   consent. A skill with findings is not installed.
 - A person can pin a skill so that agents do not change it.
+- Each skill opens as its own page under *Settings → Skills*: where it comes from, its file, how often agents
+  loaded it, its files and, for library skills, the history of changes.
 
 Built-in skills include `doubt`, which a work step turns on with its `doubt` setting (see
 [Doubt before handing over](./review-and-acceptance.md#doubt-before-handing-over)).

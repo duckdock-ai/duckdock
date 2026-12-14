@@ -1,33 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChatLayoutScrollButton, useChatLayoutContext } from '@astryxdesign/core/Chat';
 import type { ChatLine } from '../platform/api';
 import { chatLineId } from '../platform/chatPlace';
 import { useT } from '../platform/i18n';
 
-const WINDOW_ITEMS = 60;
 const AT_BOTTOM_PX = 120;
 const PROMPT_GONE_PX = 72;
 
 const scroller = (ref: { current: HTMLElement | null } | undefined) => ref?.current ?? null;
-
-export function useWindowed<T>(items: T[]) {
-  const [size, setSize] = useState(WINDOW_ITEMS);
-  const layout = useChatLayoutContext();
-  const kept = useRef<number | null>(null);
-  const hidden = Math.max(0, items.length - size);
-  useLayoutEffect(() => {
-    const el = scroller(layout?.scrollContainerRef);
-    if (el && kept.current !== null) el.scrollTop = el.scrollHeight - kept.current;
-    kept.current = null;
-  }, [size, layout]);
-  const more = async () => {
-    if (!hidden) return;
-    const el = scroller(layout?.scrollContainerRef);
-    kept.current = el ? el.scrollHeight - el.scrollTop : null;
-    setSize((now) => now + WINDOW_ITEMS);
-  };
-  return { shown: hidden ? items.slice(hidden) : items, hidden, more };
-}
 
 function useScrolledUp(): boolean {
   const layout = useChatLayoutContext();

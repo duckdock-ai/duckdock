@@ -59,7 +59,7 @@ export function readingRoute(stages: Stage[], id: () => string, names: StepNames
   return last ? [...stages, made(last, id, names)] : stages;
 }
 
-const delivers = (s: Stage) => stepType(s.kind)?.delivers === true;
+export const delivers = (s: Stage) => stepType(s.kind)?.delivers === true;
 const lacksDelivery = (stages: Stage[]) => stages.some(isAuthor) && !withMembers(stages).some(delivers);
 export const deliveryId = (humanId: string) => `${humanId}-delivery`;
 

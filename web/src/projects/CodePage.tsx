@@ -12,7 +12,8 @@ import { FileTabs, StatusBar } from './CodeChrome';
 import { FileView } from './CodeFile';
 import { CodeTree, parentsOf, useFolders, type Marks } from './CodeTree';
 import { DraftsBar, keysOf, modeOf, useReviewing } from './Review';
-import { FileResults, FileSearchField, MAC_KEYS, useFileQuery, useFileSearch, type FileQuery } from './FileSearch';
+import { MAC_KEYS } from '../platform/keys';
+import { FileResults, FileSearchField, useFileQuery, useFileSearch, type FileQuery } from './FileSearch';
 import { run, sourceInput, type ChangeMode, type Changes, type FileText, type Source } from './codeApi';
 
 interface Read { key: string; file: FileText | null; problem: string }

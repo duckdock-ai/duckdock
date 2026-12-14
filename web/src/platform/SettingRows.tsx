@@ -7,10 +7,11 @@ import { NavIcon } from './icons';
 const SETTING_KIND = 'setting';
 const marked = (mark: string | undefined) => (mark ? pointMark(SETTING_KIND, mark) : {});
 
-export function SettingGroup({ title, hint, more, mark, links, children }: { title?: string; hint?: string; more?: string; mark?: string; links?: boolean; children: ReactNode }) {
+interface GroupProps { title?: string; hint?: string; more?: string; mark?: string; badge?: ReactNode; links?: boolean; children: ReactNode }
+export function SettingGroup({ title, hint, more, mark, badge, links, children }: GroupProps) {
   return (
     <section className="set-group-panel" {...marked(mark)}>
-      {title && <header><Text weight="semibold">{title}</Text>{hint && <GroupHint hint={hint} more={more} />}</header>}
+      {title && <header><span className="set-group-title"><Text weight="semibold">{title}</Text>{badge}</span>{hint && <GroupHint hint={hint} more={more} />}</header>}
       <div className={links ? 'set-home-rows' : 'pref-rows'}>{children}</div>
     </section>
   );
@@ -66,12 +67,26 @@ export function SettingRow({ label, hint, wide, mark, children }: { label: strin
   );
 }
 
-export function SaveBar({ dirty, canSave, label, saveLabel, onSave }: { dirty: boolean; canSave: boolean; label: string; saveLabel: string; onSave: () => void }) {
+export interface LinkRow { label: string; hint?: string; value?: ReactNode; icon?: ReactNode; aside?: ReactNode; dim?: boolean; point?: Record<string, string>; onOpen: () => void }
+export function SettingLink({ label, hint, value, icon, aside, dim, point, onOpen }: LinkRow) {
+  const link = (
+    <button type="button" className={`pref-link${dim ? ' dim' : ''}`} onClick={onOpen} {...point}>
+      {icon && <span className="pref-link-icon">{icon}</span>}
+      <span className="pref-row-text"><Text weight="medium" maxLines={1}>{label}</Text>{hint && <Text type="supporting" color="secondary" maxLines={1}>{hint}</Text>}</span>
+      {value !== undefined && <span className="pref-link-value">{value}</span>}
+      <span className="pref-link-chevron"><NavIcon name="next" /></span>
+    </button>
+  );
+  return aside ? <div className="pref-link-with">{link}<span className="pref-link-aside">{aside}</span></div> : link;
+}
+
+interface SaveBarProps { dirty: boolean; canSave: boolean; label: string; saveLabel: string; point?: Record<string, string>; onSave: () => void }
+export function SaveBar({ dirty, canSave, label, saveLabel, point, onSave }: SaveBarProps) {
   if (!dirty) return null;
   return (
     <div className="set-savebar" role="status">
       <Text weight="medium">{label}</Text>
-      <button type="button" className="set-save" disabled={!canSave} onClick={onSave}>{saveLabel}</button>
+      <button type="button" className="set-save" disabled={!canSave} onClick={onSave} {...point}>{saveLabel}</button>
     </div>
   );
 }
