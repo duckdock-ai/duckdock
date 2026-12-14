@@ -55,7 +55,7 @@ export function openConversation(projectId: string, id?: string): Conversation {
   announce({ type: 'chat_cleared', project_id: projectId });
   return next;
 }
-export function updateConversation(id: string, f: Partial<Pick<Conversation, 'title' | 'archived' | 'session_id' | 'mode' | 'remembered' | 'rewound' | 'resume_at' | 'context'>>) {
+export function updateConversation(id: string, f: Partial<Pick<Conversation, 'title' | 'archived' | 'session_id' | 'mode' | 'remembered' | 'rewound' | 'resume_at' | 'context' | 'ran_on'>>) {
   const c = getConversation(id);
   if (!c) return;
   setConversation(id, f);
@@ -112,12 +112,18 @@ export function branchConversation(from: Conversation, { title, session_id, befo
   const lines = orm.select().from(chat).where(and(eq(chat.conversation_id, from.id), before === null ? undefined : lt(chat.id, before))).orderBy(asc(chat.id)).all();
   orm.transaction((tx) => {
     tx.update(conversations).set({ title, session_id, mode: from.mode }).where(eq(conversations.id, branch.id)).run();
-    for (const line of lines) tx.insert(chat).values({ project_id: line.project_id, ts: line.ts, role: line.role, text: line.text, images: line.images, conversation_id: branch.id, uuid: (line.uuid && uuids.get(line.uuid)) ?? null }).run();
+    for (const line of lines) tx.insert(chat).values({ project_id: line.project_id, ts: line.ts, role: line.role, text: line.text, images: line.images, outcome: line.outcome, conversation_id: branch.id, uuid: (line.uuid && uuids.get(line.uuid)) ?? null }).run();
   });
   announce({ type: 'conversations', project_id: from.project_id });
   return getConversation(branch.id) ?? branch;
 }
 export const getChatMessage = (id: number): ChatMessage | undefined => orm.select().from(chat).where(eq(chat.id, id)).get();
+export function setChatOutcome(id: number, outcome: string): ChatMessage | undefined {
+  const message = orm.update(chat).set({ outcome }).where(eq(chat.id, id)).returning().get();
+  if (message) announce({ type: 'chat_update', message });
+  return message;
+}
+export const lastChatOf = (conversationId: string, role: ChatMessage['role']): ChatMessage | undefined => orm.select().from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.role, role))).orderBy(desc(chat.id)).limit(1).get();
 export function setChatText(id: number, text: string): ChatMessage | undefined {
   const message = orm.update(chat).set({ text: redacted(text) }).where(eq(chat.id, id)).returning().get();
   if (message) announce({ type: 'chat_update', message });

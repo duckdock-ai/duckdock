@@ -6,7 +6,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { TimeInput } from '@astryxdesign/core/TimeInput';
 import { createISOTimeString } from '@astryxdesign/core/utils';
-import { NOTIFY_CHANNELS, NOTIFY_KINDS, type NotifyChannel, type NotifyKind } from '../../../server/src/people/notify.shared';
+import { NOTIFY_CHANNELS, NOTIFY_KINDS, offers, type NotifyChannel, type NotifyKind } from '../../../server/src/people/notify.shared';
 import { api, type NotifyShown } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { SettingGroup, SettingRow } from '../platform/SettingRows';
@@ -56,7 +56,7 @@ function Matrix({ shown, onSave }: { shown: NotifyShown; onSave: (p: Patch) => v
             </span>
             {NOTIFY_CHANNELS.map((c) => (
               <span key={c} role="cell" className="notify-matrix-cell">
-                <Switch size="sm" label={`${words.kinds[kind].label}: ${words.channels[c]}`} isLabelHidden value={shown.kinds[kind][c]} isDisabled={c === 'chat' && !shown.chat.connection} onChange={(on) => onSave({ kinds: { [kind]: { [c]: on } } })} />
+                {offers(kind, c) && <Switch size="sm" label={`${words.kinds[kind].label}: ${words.channels[c]}`} isLabelHidden value={shown.kinds[kind][c]} isDisabled={c === 'chat' && !shown.chat.connection} onChange={(on) => onSave({ kinds: { [kind]: { [c]: on } } })} />}
               </span>
             ))}
           </div>

@@ -1,7 +1,7 @@
 import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { projectId } from './projects.js';
 
-export type ChatRole = 'user' | 'agent' | 'tool' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up';
+export type ChatRole = 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up';
 
 export const chat = sqliteTable('chat', {
     id: integer().primaryKey({ autoIncrement: true }),
@@ -12,6 +12,7 @@ export const chat = sqliteTable('chat', {
     images: text().notNull().default('[]'),
     conversation_id: text().references((): AnySQLiteColumn => conversations.id, { onDelete: 'cascade' }),
     uuid: text(),
+    outcome: text().notNull().default(''),
 }, (table) => [
   index('chat_project').on(table.project_id, table.id),
 ]);
@@ -29,6 +30,7 @@ export const conversations = sqliteTable('conversations', {
     rewound: integer().notNull().default(0),
     resume_at: text(),
     context: text().notNull().default(''),
+    ran_on: text().notNull().default(''),
 });
 
 export const personNotes = sqliteTable('person_notes', {

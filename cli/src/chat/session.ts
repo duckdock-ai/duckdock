@@ -1,6 +1,7 @@
 import type { Draft } from '../../../server/src/platform/draft.shared.js';
 import { theme } from '../lib/output.js';
 import { deliver, type StreamHandlers } from '../../../server/src/platform/stream.shared.js';
+import { withDeltas, withoutSettled, type DraftPart } from '../../../server/src/chat/turnParts.shared.js';
 import { chat, type ChatQuestion, type Entities, type Event, type Line, type Pulse, type Queued } from './client.js';
 import type { Key } from './keys.js';
 import type { Footer } from './screen.js';
@@ -22,6 +23,7 @@ export class ChatSession {
   private readonly talk: Talk;
   private conversation = '';
   private live: Live = IDLE;
+  private parts: DraftPart[] = [];
   private asking: Asking | null = null;
   private queued: Queued[] = [];
   private steps = new Map<number, string>();
@@ -69,8 +71,11 @@ export class ChatSession {
     for (const line of now.messages.filter((l) => l.id > this.seen)) this.said(line, true);
     this.queued = now.queued;
     this.setBusy(now.busy);
+    if (now.busy) this.parts = now.live?.parts ?? [];
     this.screen.redraw();
   }
+
+  private writing() { return this.parts.find((part) => part.kind === 'text')?.text ?? ''; }
 
   private mine = (projectId: string) => projectId === this.projectId;
   private forMe = (person: string | null) => person === null || person === this.desk.person;
@@ -79,7 +84,7 @@ export class ChatSession {
     draft: ({ project_id: id, person, draft, ended }) => { if (this.mine(id) && this.forMe(person)) this.drafted(draft, ended); },
     state: () => { void this.desk.refresh().then(() => this.screen.redraw()); },
     chat_busy: ({ project_id: id, busy }) => { if (this.mine(id)) this.setBusy(busy); },
-    chat_draft: ({ project_id: id, text, tool, pulse }) => { if (this.mine(id)) this.drafting({ text, tool, pulse }); },
+    chat_draft: ({ project_id: id, parts, tool, pulse }) => { if (this.mine(id)) { this.parts = withDeltas(this.parts, parts); this.drafting({ text: this.writing(), tool, pulse }); } },
     chat_step: ({ project_id: id, line, ok }) => { if (this.mine(id)) this.stepEnded(line, ok ? 'ok' : 'failed'); },
     chat_question: ({ project_id: id, question }) => { if (!this.mine(id)) return; if (question) this.ask(question); else this.asking = null; },
     chat_queue: ({ project_id: id }) => { if (this.mine(id)) void chat.now(this.projectId).then((now) => { this.queued = now.queued; this.screen.redraw(); }, () => undefined); },
@@ -103,7 +108,9 @@ export class ChatSession {
     if (line.conversation_id !== this.conversation && fresh) return;
     if (line.role === 'tool') { if (fresh) this.steps.set(line.id, line.text); else this.print([this.step(line.text, 'unknown')]); return; }
     if (line.role === 'agent' || line.role === 'summary') this.flushSteps();
-    if (line.role === 'agent') { this.talk.answered(line.text); return; }
+    if (line.role === 'agent' || line.role === 'thinking') this.parts = withoutSettled(this.parts, line.role === 'agent' ? 'text' : 'thinking');
+    if (line.role === 'thinking') return;
+    if (line.role === 'agent') { this.talk.answered(line.text); this.drafting({ ...this.live, text: this.writing() }); return; }
     if (line.role === 'user') { this.talk.said(line.text); return; }
     if (line.role === 'decision') this.decisionShown(line);
     this.print(otherLine(line));
@@ -139,6 +146,7 @@ export class ChatSession {
     if (!this.talk.working(busy) || busy) return;
     this.flushSteps();
     this.live = IDLE;
+    this.parts = [];
     void this.desk.refreshContext().then(() => this.screen.redraw());
   }
 
