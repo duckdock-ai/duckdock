@@ -89,7 +89,7 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     point: (detail) => window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail })),
     draft: (detail) => window.dispatchEvent(new CustomEvent<DraftShown>(DRAFTED, { detail })),
     conversations: announces('duckdock-conversations'),
-    chat: emitChat, chat_update: emitChat, chat_busy: emitChat, chat_queue: emitChat, chat_returned: emitChat, chat_aside: emitChat, chat_cleared: emitChat, chat_draft: emitChat, chat_question: emitChat,
+    chat: emitChat, chat_update: emitChat, chat_busy: emitChat, chat_queue: emitChat, chat_returned: emitChat, chat_aside: emitChat, chat_cleared: emitChat, chat_draft: emitChat, chat_question: emitChat, chat_step: () => {},
     flow_edit: (edit) => { flowEdited(edit); pointAtFlow(edit.pipeline); load(); },
   };
 }
