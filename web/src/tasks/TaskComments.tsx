@@ -7,6 +7,7 @@ import { COMMENT } from '../../../server/src/shapes/taskComments.shared';
 import { api, type Task, type TaskEvent } from '../platform/api';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { useT } from '../platform/i18n';
+import { moverName } from '../platform/Said';
 import type { Act } from './taskActions';
 
 const COMMENT_ROWS = 2;
@@ -21,7 +22,7 @@ export function TaskComments({ task, events, act }: { task: Task; events: TaskEv
       <h3>{t.comments.title(comments.length)}</h3>
       {comments.map((comment) => (
         <div key={comment.id} className="task-comment">
-          <Text type="supporting" color="secondary">{comment.actor} · {new Date(comment.ts).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
+          <Text type="supporting" color="secondary">{moverName(t, comment.actor)} · {new Date(comment.ts).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
           <Markdown density="compact" components={MARKDOWN_PARTS}>{comment.text}</Markdown>
         </div>
       ))}

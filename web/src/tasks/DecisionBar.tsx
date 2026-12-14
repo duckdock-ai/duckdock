@@ -88,7 +88,7 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
   const held = task.gate?.state === 'unsatisfied' && task.gate.blocks;
   const words = held ? { label: t.task.gateReason, hint: t.task.gateReasonHint, button: t.task.gateAnyway } : { label: t.task.decideWhyLabel, hint: t.task.decideWhyHint, button: label };
   const [text, setText] = useState('');
-  const back = task.return_label ?? '';
+  const back = task.return_label || t.moves.returnLabel;
   const send = () => { onReturn(text.trim()); setText(''); setReturning(false); };
   return (
     <div className="review-bar-box">
@@ -96,7 +96,7 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
         <DecisionText task={task} merge={merge} label={label} held={held} hasTotals={totals} notify={notify} />
         <div className="decision-actions">
           {totals && <Button size="sm" variant="ghost" label={t.task.decisionChanges} onClick={onReview} />}
-          {back && <Button size="sm" variant="secondary" label={`${back}…`} isDisabled={busy} onClick={() => setReturning((was) => !was)} />}
+          <Button size="sm" variant="secondary" label={`${back}…`} isDisabled={busy} onClick={() => setReturning((was) => !was)} />
           <Button size="sm" variant={held ? 'secondary' : 'ghost'} label={`${held ? t.task.gateAnyway : t.task.decideWhy}…`} isDisabled={busy} onClick={() => setReasoning((was) => !was)} />
           <Button variant="primary" size="sm" label={label} isDisabled={busy || isBlocked || held} onClick={() => onAccept()} />
         </div>

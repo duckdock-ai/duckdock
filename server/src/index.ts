@@ -73,7 +73,7 @@ import { handleBridge } from './flows/bridge.js';
 import { handleOperator } from './chat/operator.js';
 import { onEvery } from './platform/bus.js';
 import { evidenceKindList, spendToday, listViews, openProposals, listEnvironments, listTriggers, liveProcesses, backupDatabase, getSetting, getProject, getTask, listAgents, listEvents, listPipelines, listProjects, listTasks, recoverInterrupted } from './db.js';
-import { tick } from './flows/dispatcher.js';
+import { agentRoute, tick } from './flows/dispatcher.js';
 import { idleSteps, mergeOutlook } from './plugins/core/dockSteps.js';
 import './tasks/failureFlow.js';
 import './flows/tryRun.js';
@@ -118,7 +118,7 @@ const taskWithProject = (id: string) => { const task = getTask(id); const projec
 app.get('/api/state', async (c) => {
   const flows = flowsInUse();
   return c.json({
-    projects: listProjects().map((p) => ({ ...p, properties: JSON.stringify(projectProperties(p)), statuses: JSON.stringify(projectStatuses(p)), notify: JSON.stringify(rulesOf(p)), idle_steps: idleSteps(p) })), agents: listAgents().map((agent) => ({ ...agent, newer_prompt: newerPrompt(agent) })), tasks: listTasks().map((task) => ({ ...shown(task), version_id: flows.tasks[task.id] ?? null })), pipelines: listPipelines().map((p) => ({ ...p, changed: flowChanged(p), start_form: flowOf({ pipeline_id: p.id, run_id: null })?.inputs ?? null, lacks: pipelineLacks(flowOf({ pipeline_id: p.id, run_id: null }) ?? p) })), flows: flows.versions, task_actions: taskActions(), runtimes: await runtimeInfo(),
+    projects: listProjects().map((p) => ({ ...p, properties: JSON.stringify(projectProperties(p)), statuses: JSON.stringify(projectStatuses(p)), notify: JSON.stringify(rulesOf(p)), idle_steps: idleSteps(p) })), agents: listAgents().map((agent) => ({ ...agent, newer_prompt: newerPrompt(agent), route: agentRoute(agent).map(({ id, name, kind }) => ({ id, name, kind })) })), tasks: listTasks().map((task) => ({ ...shown(task), version_id: flows.tasks[task.id] ?? null })), pipelines: listPipelines().map((p) => ({ ...p, changed: flowChanged(p), start_form: flowOf({ pipeline_id: p.id, run_id: null })?.inputs ?? null, lacks: pipelineLacks(flowOf({ pipeline_id: p.id, run_id: null }) ?? p) })), flows: flows.versions, task_actions: taskActions(), runtimes: await runtimeInfo(),
     service_connections: shownServiceConnections(viewerOf(c.get('actor'))), spend_today: spendToday(),
     step_types: stepTypeList(getLanguage()), evidence_kinds: evidenceKindList(), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, language: getLanguage(), theme: getSetting(THEME_SETTING) ?? DEFAULT_THEME, chat_model: getSetting('chat_model') ?? '', chat_effort: getSetting(CHAT_EFFORT) ?? '', setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView),
   });

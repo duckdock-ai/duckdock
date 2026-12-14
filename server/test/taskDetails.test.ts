@@ -8,9 +8,9 @@ const LONG = 'x'.repeat(2000);
 
 test('task details give the summary, why the task waits and the last five events cut short; more on request', () => {
   const made = createTask({ project_id: project.id, title: 'Long feed' });
+  setTask(made.id, { status: 'review' });
   for (let i = 0; i < 30; i += 1) addEvent(made.id, 'agent', 'Coder', `step ${i} ${LONG}`);
   noteReport(made.id, { held: { ts: Date.now(), text: 'The check failed twice.' }, work: { by: 'Coder', ts: Date.now(), summary: 'Fixed the parser.', criteria: [], unfinished: '', checks: [] } });
-  setTask(made.id, { status: 'review' });
   const task = getTask(made.id) ?? made;
   const shown = taskDetails(task);
   expect(shown.events).toHaveLength(5);

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { createReorderable } from '@astryxdesign/core';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -11,7 +12,7 @@ import { STATES, STATUS_COLORS, type ProjectStatus } from '../platform/api';
 
 const STATUS_NAME_MAX = 40;
 
-export function StatusesEditor({ statuses, onChange }: { statuses: ProjectStatus[]; onChange: (next: ProjectStatus[]) => void }) {
+export function StatusesEditor({ statuses, onChange, rules }: { statuses: ProjectStatus[]; onChange: (next: ProjectStatus[]) => void; rules?: ReactNode }) {
   const t = useT();
   const patch = (i: number, f: Partial<ProjectStatus>) => onChange(statuses.map((s, j) => (j === i ? { ...s, ...f } : s)));
   const keys = statuses.map(rowKey);
@@ -36,6 +37,7 @@ export function StatusesEditor({ statuses, onChange }: { statuses: ProjectStatus
         ))}
       </List>
       <button type="button" className="edit-list-add" onClick={() => { focusNew.expect(); onChange([...statuses, { id: '', name: '', color: 'gray', state: 'running' }]); }}>+ {t.settings.statusAdd}</button>
+      {rules}
     </SettingGroup>
   );
 }

@@ -9,7 +9,7 @@ import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
 
 export interface ProjectStatus { id: string; name: string; color: string; state: Status }
 
-export const STATES: Status[] = ['backlog', 'ready', 'running', 'review', 'done', 'blocked'];
+export const STATES: Status[] = ['backlog', 'ready', 'running', 'review', 'blocked', 'done'];
 export const STATUS_COLORS = ['gray', 'blue', 'orange', 'purple', 'green', 'red', 'yellow'];
 const DEFAULT_COLOR: Record<Status, string> = { backlog: 'gray', ready: 'blue', running: 'orange', review: 'purple', done: 'green', blocked: 'red' };
 const MAX_STATUSES = 24;
@@ -35,8 +35,11 @@ export function parseStatuses(raw: unknown): ProjectStatus[] {
   for (const state of STATES) {
     if (out.some((s) => s.state === state)) continue;
     const missing = builtIn(state);
-    out.push({ ...missing, id: taken.has(missing.id) ? slug(missing.id, taken) : missing.id });
-    taken.add(out[out.length - 1]?.id ?? missing.id);
+    const id = taken.has(missing.id) ? slug(missing.id, taken) : missing.id;
+    const later = STATES.slice(STATES.indexOf(state) + 1);
+    const at = out.findIndex((s) => later.includes(s.state));
+    out.splice(at < 0 ? out.length : at, 0, { ...missing, id });
+    taken.add(id);
   }
   return out;
 }
