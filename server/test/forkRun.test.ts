@@ -70,7 +70,17 @@ beforeAll(async () => {
 afterAll(async () => { await dock.stop(); model.stop(true); rmSync(repo, { recursive: true, force: true }); });
 
 const tasks = async () => (await dock.get('/api/state', stateShape)).tasks;
-const done = (id: string) => until(async () => { const one = (await tasks()).find((t) => t.id === id); return one?.status === 'done' ? one : undefined; }, WAIT_MS, 'the task to be done');
+const saidShape = z.array(z.object({ task_id: z.string(), text: z.string() }));
+const stoppedWith = async (one: z.infer<typeof taskShape>) => {
+  const family = (await tasks()).filter((t) => t.id === one.id || t.called_by === one.id);
+  const said = await Promise.all(family.map(async (t) => (await dock.get(`/api/tasks/${t.id}/events`, saidShape)).map((e) => `${t.title} [${t.status}]: ${e.text}`)));
+  return new Error(`"${one.title}" stopped instead of finishing:\n${said.flat().join('\n')}`);
+};
+const done = (id: string) => until(async () => {
+  const one = (await tasks()).find((t) => t.id === id);
+  if (one?.status === 'blocked') throw await stoppedWith(one);
+  return one?.status === 'done' ? one : undefined;
+}, WAIT_MS, 'the task to be done');
 const stepsOf = async (id: string) => (await dock.get(`/api/tasks/${id}/runs`, runShape)).flatMap((run) => run.steps);
 const outputOf = async (id: string, step: string) => JSON.parse((await stepsOf(id)).findLast((one) => one.name === step)?.output ?? 'null');
 const graphOf = (stages: object[], edges: object[]) => ({ project_id: projectId, stages, edges });

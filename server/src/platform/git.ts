@@ -35,6 +35,9 @@ export async function branchesOf(repoPath: string): Promise<string[]> {
   return listed.split('\n').map((name) => name.trim()).filter((name) => name && !name.startsWith(TASK_BRANCHES));
 }
 
+const WORKTREE_LIST = join('.git', 'worktrees');
+export const worktreeTurn = <T>(project: Pick<GitProject, 'repo_path'>, work: () => Promise<T>): Promise<T> => inTurn(join(project.repo_path, WORKTREE_LIST), work);
+
 export async function ensureWorktree(project: GitProject, task: GitTask): Promise<{ worktree: string; branch: string; made: boolean }> {
   if (task.worktree && task.branch && existsSync(task.worktree)) return { worktree: task.worktree, branch: task.branch, made: false };
   const slug = task.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, BRANCH_SLUG_CHARS);
@@ -43,10 +46,12 @@ export async function ensureWorktree(project: GitProject, task: GitTask): Promis
   mkdirSync(dir, { recursive: true });
   const worktree = join(dir, task.id);
   await keepFolder(project.repo_path);
-  await git(project.repo_path, 'worktree', 'prune');
-  const exists = await git(project.repo_path, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).then(() => true, () => false);
-  if (exists) await git(project.repo_path, 'worktree', 'add', worktree, branch);
-  else await git(project.repo_path, 'worktree', 'add', '-b', branch, worktree, project.base_branch);
+  await worktreeTurn(project, async () => {
+    await git(project.repo_path, 'worktree', 'prune');
+    const exists = await git(project.repo_path, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).then(() => true, () => false);
+    if (exists) await git(project.repo_path, 'worktree', 'add', worktree, branch);
+    else await git(project.repo_path, 'worktree', 'add', '-b', branch, worktree, project.base_branch);
+  });
   return { worktree, branch, made: true };
 }
 
@@ -55,12 +60,12 @@ export async function throwawayCopy(project: GitProject, branch: string | null, 
   mkdirSync(dir, { recursive: true });
   const copy = join(dir, name);
   const ownBranch = branch ? await git(project.repo_path, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).then(() => true, () => false) : false;
-  await git(project.repo_path, 'worktree', 'add', '--detach', copy, ownBranch && branch ? branch : project.base_branch);
+  await worktreeTurn(project, () => git(project.repo_path, 'worktree', 'add', '--detach', copy, ownBranch && branch ? branch : project.base_branch));
   return copy;
 }
 
 export async function dropWorktree(project: GitProject, worktree: string): Promise<void> {
-  await git(project.repo_path, 'worktree', 'remove', '--force', worktree);
+  await worktreeTurn(project, () => git(project.repo_path, 'worktree', 'remove', '--force', worktree));
 }
 
 export async function hasChanges(project: GitProject, worktree: string): Promise<boolean> {
@@ -236,7 +241,8 @@ export async function expireSnapshots(project: GitProject, now = Date.now()): Pr
 }
 
 export async function removeWorktree(project: GitProject, task: GitTask): Promise<void> {
-  if (task.worktree && existsSync(task.worktree)) await git(project.repo_path, 'worktree', 'remove', '--force', task.worktree);
+  const { worktree } = task;
+  if (worktree && existsSync(worktree)) await worktreeTurn(project, () => git(project.repo_path, 'worktree', 'remove', '--force', worktree));
   await forgetStepStart(project.repo_path, task.id);
 }
 
