@@ -17,15 +17,30 @@ updates:
           - minor
           - patch
   - package-ecosystem: bun
-    directories:
-      - /
-      - /website
+    directory: /
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
     labels:
       - dependencies
+    groups:
+      packages:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: bun
+    directory: /website
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    ignore:
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
     groups:
       packages:
         update-types:
