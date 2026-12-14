@@ -228,7 +228,7 @@ function rulesets() {
     enforcement: 'active',
     bypass_actors: admins,
     conditions: mainBranch,
-    rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 1, require_code_owner_review: true, dismiss_stale_reviews_on_push: true, require_last_push_approval: true, required_review_thread_resolution: true, allowed_merge_methods: ['squash'] } }],
+    rules: [{ type: 'pull_request', parameters: { required_approving_review_count: 1, require_code_owner_review: true, dismiss_stale_reviews_on_push: true, require_last_push_approval: true, require_extra_approval_for_unattributed_changes: true, required_review_thread_resolution: true, allowed_merge_methods: ['squash'] } }],
   });
   upsert(list, item, 'main: code scanning', {
     name: 'main: code scanning',
