@@ -178,24 +178,35 @@ async function answered(project: Project, turn: Turn, abort: AbortController, sp
   try { return await listened(project, { input: input(), options, say, spent, bare: turn.bare }); } finally { steering.delete(project.id); cutting.delete(project.id); door.close(); }
 }
 
-interface Listening { bare?: boolean; input: AsyncGenerator<SDKUserMessage>; options: Options; say: (role: 'agent' | 'tool', text: string) => void; spent: ReturnType<typeof spendOf>['result'] }
+interface Listening { bare?: boolean; input: AsyncGenerator<SDKUserMessage>; options: Options; say: (role: 'agent' | 'tool', text: string) => { id: number }; spent: ReturnType<typeof spendOf>['result'] }
 export interface Worked { ms: number; steps: number; tokens: number }
-function saidBy(content: readonly { type: string; text?: string; name?: string; input?: unknown }[], say: Listening['say']): number {
+function saidBy(content: readonly { type: string; id?: string; text?: string; name?: string; input?: unknown }[], say: Listening['say'], open: Map<string, number>): number {
   let steps = 0;
   for (const block of content) {
     if (block.type === 'text' && block.text?.trim()) say('agent', block.text);
     else if (block.type === 'tool_use' && block.name && block.name !== 'ToolSearch' && block.name !== 'AskUserQuestion') {
-      say('tool', `${block.name.replace(DUCKDOCK_TOOL, '')} ${JSON.stringify(block.input).slice(0, TOOL_INPUT_CHARS)}`);
+      const line = say('tool', `${block.name.replace(DUCKDOCK_TOOL, '')} ${JSON.stringify(block.input).slice(0, TOOL_INPUT_CHARS)}`);
+      if (block.id) open.set(block.id, line.id);
       steps += 1;
     }
   }
   return steps;
+}
+function stepsEnded(projectId: string, content: SDKUserMessage['message']['content'], open: Map<string, number>) {
+  if (typeof content === 'string') return;
+  for (const block of content) {
+    const line = block.type === 'tool_result' ? open.get(block.tool_use_id) : undefined;
+    if (block.type !== 'tool_result' || line === undefined) continue;
+    open.delete(block.tool_use_id);
+    announce({ type: 'chat_step', project_id: projectId, line, ok: block.is_error !== true });
+  }
 }
 async function listened(project: Project, { input, options, say, spent, bare }: Listening): Promise<Worked> {
   const conversation = currentConversation(project.id);
   const draft = liveDraft(project.id);
   const lead = query({ prompt: input, options: { ...options, includePartialMessages: true } });
   let steps = 0;
+  const open = new Map<string, number>();
   let cut: Cut | null = null;
   cutting.set(project.id, (why) => { cut = why; lead.interrupt().catch(() => options.abortController?.abort()); });
   for await (const msg of lead) {
@@ -203,8 +214,9 @@ async function listened(project: Project, { input, options, say, spent, bare }: 
     else if (msg.type === 'stream_event' && !msg.parent_tool_use_id) draft.stream(msg.event);
     else if (msg.type === 'assistant' && !msg.parent_tool_use_id) {
       draft.clear();
-      steps += saidBy(msg.message.content, say);
-    } else if (msg.type === 'system' && msg.subtype === 'compact_boundary') {
+      steps += saidBy(msg.message.content, say, open);
+    } else if (msg.type === 'user' && !msg.parent_tool_use_id) stepsEnded(project.id, msg.message.content, open);
+    else if (msg.type === 'system' && msg.subtype === 'compact_boundary') {
       addChat(project.id, 'system', m().compacted(msg.compact_metadata.pre_tokens, msg.compact_metadata.post_tokens ?? null), { conversationId: conversation.id });
     } else if (msg.type === 'result') {
       const tokens = spent(msg);

@@ -34,6 +34,7 @@ export interface StreamEvents<E extends StreamEntities> {
   chat_aside: InProject;
   chat_cleared: InProject;
   chat_draft: InProject & { text: string; tool: string; pulse: Pulse };
+  chat_step: InProject & { line: number; ok: boolean };
   chat_question: InProject & { question: ChatQuestion | null };
   flow_edit: { by: string; pipeline: E['pipeline']; was: E['pipeline'] | null };
 }
@@ -49,7 +50,7 @@ export function deliver<E extends StreamEntities>(handlers: Partial<StreamHandle
 
 const KINDS: Record<StreamKind, true> = {
   state: true, task: true, task_deleted: true, event: true, auth: true, memory: true, knowledge_index: true, charts: true, notice: true, notices: true, people: true, show: true,
-  point: true, draft: true, conversations: true, chat: true, chat_update: true, chat_busy: true, chat_queue: true, chat_returned: true, chat_aside: true, chat_cleared: true, chat_draft: true, chat_question: true, flow_edit: true,
+  point: true, draft: true, conversations: true, chat: true, chat_update: true, chat_busy: true, chat_queue: true, chat_returned: true, chat_aside: true, chat_cleared: true, chat_draft: true, chat_step: true, chat_question: true, flow_edit: true,
 };
 export function received<E extends StreamEntities>(data: unknown): StreamEvent<E> | null {
   if (typeof data !== 'object' || data === null || !('type' in data) || typeof data.type !== 'string' || !Object.hasOwn(KINDS, data.type)) return null;
