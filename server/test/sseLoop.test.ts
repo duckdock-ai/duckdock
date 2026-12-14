@@ -12,7 +12,7 @@ import { CONTINUE_AFTER_CUT, runLoop, type LoopTool } from '../src/agents/adapte
 import { contextOf, memoryStore, type SessionStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
-import { createConnection, getConnection } from '../src/db.js';
+import { createConnection, deleteConnection, getConnection } from '../src/db.js';
 import { m } from '../src/platform/i18n.js';
 import { scriptedModel, type FakeTurn, type Protocol, type Received, type ScriptedModel } from './fakeTurns.js';
 
@@ -113,11 +113,13 @@ describe.each(PROTOCOLS)('the loop over %s server-sent events', (protocol) => {
 test('a DuckDock connection to an OpenAI-compatible address serves only DuckDock and is checked by a real answer', async () => {
   server = scriptedModel([{ text: 'OK' }]);
   const { id } = createConnection({ name: 'Local', runtime: 'duckdock', auth: 'endpoint', base_url: `${server.url}/v1`, models: 'm', provider: 'openai-compatible' });
-  const connection = getConnection(id);
-  if (!connection) throw new Error('no connection');
-  expect(runtimesOf(connection)).toEqual(['duckdock']);
-  expect(connectionEnv(connection)).toEqual({});
-  const checked = await checkConnection(id);
-  expect(checked).toMatchObject({ ok: 1, reason: '' });
-  expect(server.requests.map((r) => r.body)).toEqual([{ model: 'm', messages: [{ role: 'system', content: 'Answer briefly.' }, { role: 'user', content: 'Reply with the single word OK.' }] }]);
+  try {
+    const connection = getConnection(id);
+    if (!connection) throw new Error('no connection');
+    expect(runtimesOf(connection)).toEqual(['duckdock']);
+    expect(connectionEnv(connection)).toEqual({});
+    const checked = await checkConnection(id);
+    expect(checked).toMatchObject({ ok: 1, reason: '' });
+    expect(server.requests.map((r) => r.body)).toEqual([{ model: 'm', messages: [{ role: 'system', content: 'Answer briefly.' }, { role: 'user', content: 'Reply with the single word OK.' }] }]);
+  } finally { deleteConnection(id); }
 });

@@ -7,10 +7,19 @@ const HOUR_MS = 3_600_000;
 const NEAR_MS = 1_000;
 const home = mkdtempSync(join(tmpdir(), 'duckdock-limits-'));
 process.env.DUCKDOCK_HOME = home;
-const { createAgent, createConnection, setConnection } = await import('../src/db.js');
+const db = await import('../src/db.js');
+const { setConnection } = db;
 const { limitLiftsAt, markLimited } = await import('../src/agents/connections.js');
 
-afterAll(() => rmSync(home, { recursive: true, force: true }));
+const madeConnections: string[] = [];
+const madeAgents: string[] = [];
+const createConnection = (fields: Parameters<typeof db.createConnection>[0]) => { const made = db.createConnection(fields); madeConnections.push(made.id); return made; };
+const createAgent = (fields: Parameters<typeof db.createAgent>[0]) => { const made = db.createAgent(fields); madeAgents.push(made.id); return made; };
+afterAll(() => {
+  for (const id of madeAgents) db.deleteAgent(id);
+  for (const id of madeConnections) db.deleteConnection(id);
+  rmSync(home, { recursive: true, force: true });
+});
 
 const connection = (name: string, provider: string) => { const made = createConnection({ name, runtime: 'claude-code', provider }); setConnection(made.id, { ok: 1, checked: Date.now() }); return made; };
 

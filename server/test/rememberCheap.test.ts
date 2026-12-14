@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { addChat, createConnection, createProject, currentConversation, getConversation, listChat, listMemory, listMemoryVersions, personNotes, setConnection, setSetting } from '../src/db.js';
+import { addChat, createConnection, createProject, currentConversation, deleteConnection, forgetSettingsStartingWith, getConversation, getSetting, listChat, listMemory, listMemoryVersions, personNotes, setConnection, setSetting } from '../src/db.js';
 import { savedOf } from '../src/chat/saved.shared.js';
 import { run } from '../src/platform/command.js';
 import { conversationRemember } from '../src/chat/remember.js';
@@ -20,13 +20,21 @@ const model = Bun.serve({
     return Response.json({ id: 'm', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: review ? answer : 'ru: x\nen: x' }], usage: { input_tokens: 900, output_tokens: 60 } });
   },
 });
-afterAll(() => model.stop(true));
-
+const TERMS_KEYS = ['knowledge_terms_model', 'knowledge_terms_connection'];
+const termsBefore = TERMS_KEYS.map((key) => [key, getSetting(key)] as const);
 const endpoint = createConnection({ name: 'Local', runtime: 'claude-code', auth: 'endpoint', base_url: `http://127.0.0.1:${model.port}` });
 setConnection(endpoint.id, { ok: 1, checked: Date.now() });
 setSetting('knowledge_terms_model', SMALL);
 setSetting('knowledge_terms_connection', endpoint.id);
 const project = createProject({ name: 'Remember', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
+afterAll(() => {
+  model.stop(true);
+  deleteConnection(endpoint.id);
+  for (const [key, value] of termsBefore) {
+    if (value === undefined) forgetSettingsStartingWith(key);
+    else setSetting(key, value);
+  }
+});
 const operator = { kind: 'operator' } as const;
 
 test('a memory review sends only the new messages to one small call and keeps what it found', async () => {

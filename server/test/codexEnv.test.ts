@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { codexEnv } from '../src/agents/adapters/codex.js';
 import { codexProbeEnv } from '../src/agents/connections.js';
-import { createConnection, getConnection } from '../src/db.js';
+import { createConnection, deleteConnection, getConnection } from '../src/db.js';
 
 const SERVER_SECRETS = { GITHUB_TOKEN: 'ghp-server', AWS_SECRET_ACCESS_KEY: 'aws-server', AWS_REGION: 'eu-west-1', STRIPE_API_KEY: 'sk-server' };
 const before = Object.fromEntries(Object.keys(SERVER_SECRETS).map((name) => [name, process.env[name]]));
@@ -17,9 +17,11 @@ test('Codex runs and its connection check get their own and DuckDock\'s variable
   expect(env).toMatchObject({ ...OWN, ...TOOL_SERVER });
   expect(env.PATH).toBe(process.env.PATH);
   const made = createConnection({ name: 'Codex key', runtime: 'codex', provider: 'openai', auth: 'api_key' });
-  const connection = getConnection(made.id);
-  if (!connection) throw new Error('no connection');
-  const probe = codexProbeEnv(connection);
-  for (const name of Object.keys(SERVER_SECRETS)) expect(probe[name]).toBeUndefined();
-  expect(probe.PATH).toBe(process.env.PATH);
+  try {
+    const connection = getConnection(made.id);
+    if (!connection) throw new Error('no connection');
+    const probe = codexProbeEnv(connection);
+    for (const name of Object.keys(SERVER_SECRETS)) expect(probe[name]).toBeUndefined();
+    expect(probe.PATH).toBe(process.env.PATH);
+  } finally { deleteConnection(made.id); }
 });

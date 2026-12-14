@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { shellTools, type ShellPlace } from '../src/agents/adapters/duckdock/shellTool.js';
@@ -82,7 +82,8 @@ test.if(sandboxReady())('with isolation the shell writes only inside the working
   const bash = bashTool(place);
   try {
     expect((await run(bash, { command: 'echo inside > a.txt && cat a.txt' })).text).toBe('inside');
-    expect((await run(bash, { command: `echo out > ${place.env.HOME}/b.txt` })).text).toContain('Operation not permitted');
+    expect((await run(bash, { command: `echo out > ${place.env.HOME}/b.txt` })).isError).toBe(true);
+    expect(existsSync(join(place.env.HOME ?? '', 'b.txt'))).toBe(false);
     expect((await run(bash, { command: `cat ${place.env.HOME}/b.txt` })).isError).toBe(true);
     mkdirSync(join(place.scope.cwd, '.git', 'hooks'), { recursive: true });
     expect((await run(bash, { command: 'echo x > .git/hooks/pre-commit' })).isError).toBe(true);
@@ -106,6 +107,7 @@ test('the proxy reads both kinds of request and lets through only what the check
 
 test('WebFetch reduces a page to its text and hands a redirect back to the agent', async () => {
   expect(pageText('<p>a &amp; b</p><style>x{}</style><div>c</div>')).toBe('a & b\n\nc');
+  expect(pageText('<p>a</p><scr<script>x</script>ipt>hidden()</script><<b>i>b</i>')).toBe('a\n\ni>b');
   const tool = webFetchTool();
   expect((await run(tool, { url: `http://127.0.0.1:${server.port}/` })).text).toBe('# Hi\n\nthere & back');
   expect((await run(tool, { url: `http://127.0.0.1:${server.port}/moved` })).text).toContain('Call WebFetch with that address');
@@ -153,8 +155,8 @@ test.if(sandboxReady())('a session stays inside the sandbox', async () => {
   try {
     await run(bash, { command: `read x; echo out > ${place.env.HOME}/b.txt`, yield_after: QUICK_YIELD_MS });
     const answer = await run(session, { session: 1, action: 'write', text: 'go\n', wait: LONG_WAIT_MS });
-    expect(answer.text).toContain('Operation not permitted');
     expect(answer.isError).toBe(true);
+    expect(existsSync(join(place.env.HOME ?? '', 'b.txt'))).toBe(false);
   } finally { shell.close(); }
 });
 

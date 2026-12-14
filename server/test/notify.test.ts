@@ -71,15 +71,16 @@ test('a task that waits, stops or finishes raises a notice of its kind', () => {
 });
 
 test('the digest counts knowledge waiting for confirmation among what waits, as the For me heading does', () => {
+  const before = digestOf('operator').knowledge;
   const proposed = saveMemory({ project_id: project.id, kind: 'note', title: 'Deploys go out on Mondays', body: 'Learned from the chat.', author: 'Lead', origin: 'lead' });
   saveMemory({ project_id: project.id, kind: 'note', title: 'Written by a person', body: 'Already theirs.', author: 'Anna', origin: 'person' });
   const digest = digestOf('operator');
-  expect(digest.knowledge.map((page) => page.title)).toEqual(['Deploys go out on Mondays']);
-  expect(waitingCount(digest)).toBe(digest.waiting.length + digest.questions.length + 1);
+  expect(digest.knowledge.map((page) => page.title)).toEqual([...before.map((page) => page.title), 'Deploys go out on Mondays']);
+  expect(waitingCount(digest)).toBe(digest.waiting.length + digest.questions.length + before.length + 1);
   expect(digestBrief(digest)).toContain(`waiting for you ${waitingCount(digest)}`);
-  expect(digestText(digest)).toContain('Knowledge waiting for confirmation: 1');
+  expect(digestText(digest)).toContain(`Knowledge waiting for confirmation: ${before.length + 1}`);
   confirmMemory(proposed.id);
-  expect(digestOf('operator').knowledge).toEqual([]);
+  expect(digestOf('operator').knowledge).toEqual(before);
 });
 
 test('the digest and the week count finished, waiting, returned and failed work and tokens from the records', () => {
