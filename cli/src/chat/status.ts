@@ -17,6 +17,7 @@ export interface Working {
   tokens: number;
   context: number | null;
   queued: number;
+  mode?: string;
 }
 export interface StatusWords { tokens: (count: string) => string; context: (percent: number) => string; queued: (count: number) => string; stop: string }
 export interface StatusPaint { spinner: (text: string) => string; muted: (text: string) => string }
@@ -63,6 +64,7 @@ export function statusLine(working: Working, words: StatusWords, width: number, 
     { text: working.tokens > 0 ? words.tokens(shortCount(working.tokens)) : '', keep: 2 },
     { text: working.context === null ? '' : words.context(working.context), keep: 1 },
     { text: working.queued > 0 ? words.queued(working.queued) : '', keep: 5 },
+    { text: working.mode ?? '', keep: 6 },
     { text: words.stop, keep: 4 },
   ].filter((part) => part.text);
   const fits = (list: Part[]) => Bun.stringWidth([head, ...list.map((p) => p.text)].join(SEPARATOR)) <= width;

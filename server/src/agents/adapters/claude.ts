@@ -31,6 +31,7 @@ function noticeNow(turns: Turns, max: number): boolean {
 }
 
 const SLUG_CHARS = 200;
+export const GUARD_WAIT_S = 3600;
 export function claudeSessionFiles(cwd: string, env: Record<string, string>): string[] {
   const slug = real(cwd).replace(/[^a-zA-Z0-9]/g, '-');
   return slug.length > SLUG_CHARS ? [] : [join(env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects', slug)];
@@ -60,6 +61,8 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     },
     hooks: {
       PreToolUse: [{
+        timeout: GUARD_WAIT_S,
+        onFailure: 'block',
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PreToolUse') return {};
           const v = await spec.guard(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>, true);

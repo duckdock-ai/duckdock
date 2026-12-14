@@ -7,7 +7,7 @@ import { Expected } from '../lib/output.js';
 import { release } from '../lib/version.js';
 import { chat, language, listen, runCommand, state, type Event, type Project, type State } from '../chat/client.js';
 import { Desk } from '../chat/desk.js';
-import { parseKeys } from '../chat/keys.js';
+import { inTerminal } from '../chat/terminal.js';
 import { Stream } from '../chat/markdown.js';
 import { ChatSession } from '../chat/session.js';
 import { ink, otherLine, personLine, stepLine } from '../chat/view.js';
@@ -71,24 +71,7 @@ async function bannerOf(desk: Desk): Promise<string[]> {
 
 async function interactive(desk: Desk) {
   console.log(`${(await bannerOf(desk)).join('\n')}\n`);
-  const { stdin, stdout } = process;
-  let session: ChatSession | undefined;
-  const leave = (code = 0) => { session?.close(); if (stdin.isTTY) stdin.setRawMode(false); stdin.pause(); process.exit(code); };
-  session = new ChatSession(desk, stdout, () => leave());
-  for (const signal of ['SIGTERM', 'SIGHUP'] as const) process.on(signal, () => leave());
-  process.on('uncaughtException', (e) => { session?.close(); console.error(e); process.exit(1); });
-  stdin.setRawMode(true);
-  stdin.setEncoding('utf8');
-  let pasting: string | null = null;
-  let working = Promise.resolve();
-  stdin.on('data', (chunk: string) => {
-    const parsed = parseKeys(chunk, pasting);
-    pasting = parsed.pasting;
-    const current = session;
-    if (!current) return;
-    working = working.then(async () => { for (const key of parsed.keys) await current.key(key); }).catch((e) => current.fail(e));
-  });
-  await session.open();
+  await inTerminal((leave) => new ChatSession(desk, process.stdout, leave)).open();
 }
 
 async function plain(desk: Desk) {

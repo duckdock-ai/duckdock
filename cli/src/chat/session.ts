@@ -1,67 +1,53 @@
 import type { Draft } from '../../../server/src/platform/draft.shared.js';
 import { theme } from '../lib/output.js';
 import { deliver, type StreamHandlers } from '../../../server/src/platform/stream.shared.js';
-import { chat, listen, type ChatQuestion, type Entities, type Event, type Line, type Listening, type Pulse, type Queued } from './client.js';
-import { Composer, drawText } from './composer.js';
+import { chat, type ChatQuestion, type Entities, type Event, type Line, type Pulse, type Queued } from './client.js';
 import type { Key } from './keys.js';
-import { Stream } from './markdown.js';
-import { Screen, type Footer } from './screen.js';
+import type { Footer } from './screen.js';
 import { complete, parseSlash } from './slash.js';
-import { cut, statusLine } from './status.js';
-import { answerOf, decision, draftLines, ink, otherLine, personLine, questionLines, stepLine, type StepMark } from './view.js';
+import { cut } from './status.js';
+import { Talk } from './talk.js';
+import { answerOf, decision, draftLines, otherLine, questionLines, stepLine, type StepMark } from './view.js';
 import { w } from './words.js';
 import type { Desk } from './desk.js';
 
-const TICK_MS = 100;
 type Handlers = StreamHandlers<Entities>;
 const HISTORY_LINES = 12;
-const PROMPT = { first: '› ', next: '  ', width: 2 };
-const ANSWER_PROMPT = { first: '? ', next: '  ', width: 2 };
 
 interface Live { text: string; tool: string; pulse: Pulse | null }
 const IDLE: Live = { text: '', tool: '', pulse: null };
 interface Asking { question: ChatQuestion; at: number; answers: Record<string, string> }
 
 export class ChatSession {
-  readonly composer = new Composer();
-  readonly screen: Screen;
-  private readonly stream = new Stream(ink);
+  private readonly talk: Talk;
   private conversation = '';
-  private busy = false;
-  private since = 0;
   private live: Live = IDLE;
   private asking: Asking | null = null;
   private queued: Queued[] = [];
   private steps = new Map<number, string>();
   private decided: { id: number; count: number } | null = null;
-  private linked = true;
-  private ticker: ReturnType<typeof setInterval> | undefined;
-  private listening: Listening | undefined;
   private seen = 0;
-  lastAnswer = '';
+  get lastAnswer() { return this.talk.lastAnswer; }
 
   constructor(private readonly desk: Desk, out: NodeJS.WriteStream, readonly quit: () => void) {
-    this.screen = new Screen(out, () => this.footer());
+    this.talk = new Talk(out, { footer: () => this.footer(), event: (event) => this.on(event), caughtUp: () => { void this.catchUp(); } });
   }
 
   get projectId() { return this.desk.project.id; }
-  get isBusy() { return this.busy; }
-  private step(text: string, mark: StepMark) { return cut(stepLine(text, mark, this.desk.project.repo_path), this.screen.width - 1); }
+  get isBusy() { return this.talk.busy; }
+  private get composer() { return this.talk.composer; }
+  private get screen() { return this.talk.screen; }
+  private get stream() { return this.talk.stream; }
+  private step(text: string, mark: StepMark) { return cut(stepLine(text, mark, this.desk.project.repo_path), this.talk.width); }
 
   async open() {
-    this.screen.start();
+    this.talk.start();
     await this.load(HISTORY_LINES);
-    this.listening = listen((event) => this.on(event), (up) => this.linkChanged(up));
   }
 
-  close() {
-    clearInterval(this.ticker);
-    this.listening?.stop();
-    this.screen.restore();
-  }
-
-  print(lines: string[]) { this.screen.print(lines); }
-  fail(e: unknown) { this.print([theme.error(e instanceof Error ? e.message : String(e))]); }
+  close() { this.talk.close(); }
+  print(lines: string[]) { this.talk.print(lines); }
+  fail(e: unknown) { this.talk.fail(e); }
 
   private async load(tail: number) {
     const now = await chat.now(this.projectId);
@@ -75,13 +61,6 @@ export class ChatSession {
     if (now.question) this.ask(now.question);
     await this.desk.refreshContext();
     this.screen.redraw();
-  }
-
-  private linkChanged(up: boolean) {
-    if (up === this.linked) return;
-    this.linked = up;
-    this.print([theme.muted(up ? w().linkUp : w().linkDown)]);
-    if (up) void this.catchUp();
   }
 
   private async catchUp() {
@@ -104,18 +83,11 @@ export class ChatSession {
     chat_step: ({ project_id: id, line, ok }) => { if (this.mine(id)) this.stepEnded(line, ok ? 'ok' : 'failed'); },
     chat_question: ({ project_id: id, question }) => { if (!this.mine(id)) return; if (question) this.ask(question); else this.asking = null; },
     chat_queue: ({ project_id: id }) => { if (this.mine(id)) void chat.now(this.projectId).then((now) => { this.queued = now.queued; this.screen.redraw(); }, () => undefined); },
-    chat_returned: ({ project_id: id, person, items }) => {
-      if (!this.mine(id) || !this.forMe(person)) return;
-      for (const item of items) this.composer.putBack(item.text);
-      if (items.length) this.print([theme.muted(w().returned)]);
-    },
+    chat_returned: ({ project_id: id, person, items }) => { if (this.mine(id) && this.forMe(person)) this.talk.returned(items.map((item) => item.text)); },
     chat_cleared: ({ project_id: id }) => { if (this.mine(id)) void this.restart(); },
   };
 
-  private on(event: Event) {
-    deliver(this.handlers, event);
-    this.screen.redraw();
-  }
+  private on(event: Event) { deliver(this.handlers, event); }
 
   private async restart() {
     this.steps.clear();
@@ -131,12 +103,8 @@ export class ChatSession {
     if (line.conversation_id !== this.conversation && fresh) return;
     if (line.role === 'tool') { if (fresh) this.steps.set(line.id, line.text); else this.print([this.step(line.text, 'unknown')]); return; }
     if (line.role === 'agent' || line.role === 'summary') this.flushSteps();
-    if (line.role === 'agent') {
-      this.print(this.stream.said(line.text));
-      this.lastAnswer = line.text;
-      return;
-    }
-    if (line.role === 'user') { this.print(['', ...personLine(line.text)]); return; }
+    if (line.role === 'agent') { this.talk.answered(line.text); return; }
+    if (line.role === 'user') { this.talk.said(line.text); return; }
     if (line.role === 'decision') this.decisionShown(line);
     this.print(otherLine(line));
   }
@@ -168,17 +136,9 @@ export class ChatSession {
   }
 
   private setBusy(busy: boolean) {
-    if (busy === this.busy) return;
-    this.busy = busy;
-    clearInterval(this.ticker);
-    if (busy) {
-      this.since = Date.now();
-      this.ticker = setInterval(() => this.screen.redraw(), TICK_MS);
-      return;
-    }
+    if (!this.talk.working(busy) || busy) return;
     this.flushSteps();
     this.live = IDLE;
-    this.stream.reset();
     void this.desk.refreshContext().then(() => this.screen.redraw());
   }
 
@@ -194,43 +154,28 @@ export class ChatSession {
   }
 
   private footer(): Footer {
-    const width = this.screen.width - 1;
-    const above: string[] = [];
-    for (const text of this.steps.values()) above.push(this.step(text, 'open'));
+    const width = this.talk.width;
+    const above = [...this.steps.values()].map((text) => this.step(text, 'open'));
     const unfinished = this.live.text.slice(this.live.text.lastIndexOf('\n') + 1);
-    if (this.busy && unfinished.trim()) above.push(theme.muted(cut(unfinished, width)));
-    for (const q of this.queued) above.push(theme.muted(cut(`  ↳ ${w().queuedLine(q.text.replace(/\s+/g, ' '))}`, width)));
-    if (this.busy) above.push(this.status(width));
-    else if (!this.linked) above.push(theme.warn(cut(w().linkDown, width)));
-    const prompt = this.asking ? ANSWER_PROMPT : PROMPT;
-    const drawn = drawText(this.composer.text, this.composer.cursor, width, prompt);
-    const rows = [...above, ...drawn.rows.map((row, at) => (at === 0 ? `${(this.asking ? theme.bill : theme.command)(prompt.first.trimEnd())} ${row.slice(prompt.width)}` : row))];
-    return { rows, row: above.length + drawn.row, column: drawn.column };
+    if (this.talk.busy && unfinished.trim()) above.push(theme.muted(cut(unfinished, width)));
+    above.push(...this.talk.waiting(this.queued.map((q) => q.text), width));
+    if (this.talk.busy) above.push(this.status());
+    return this.talk.rows(above, this.asking !== null);
   }
 
-  private status(width: number): string {
+  private status(): string {
     const pulse = this.live.pulse;
     const activity = this.asking ? w().activity.waiting : this.live.tool ? this.live.tool : pulse?.thinking ? w().activity.thinking : this.live.text ? w().activity.writing : w().activity.thinking;
-    const sendsNow = this.composer.text.trim() || this.queued.length;
-    return statusLine(
-      { activity, elapsedMs: Date.now() - this.since, model: this.desk.model, tokens: pulse?.tokens ?? 0, context: this.desk.context, queued: this.queued.length },
-      { tokens: w().tokens, context: w().context, queued: w().queued, stop: sendsNow ? w().stopOrSend : w().stop },
-      width, { spinner: theme.bill, muted: theme.muted },
-    );
+    return this.talk.status({ activity, model: this.desk.model, tokens: pulse?.tokens ?? 0, context: this.desk.context, queued: this.queued.length });
   }
 
-  async key(key: Key) {
-    if (key.kind === 'text') this.composer.insert(key.text);
-    else if (key.kind === 'paste') this.composer.insert(key.text.replace(/\r\n?/g, '\n'));
-    else await this.named(key.name);
-    this.screen.redraw();
-  }
+  key(key: Key) { return this.talk.key(key, (name) => this.named(name)); }
 
   private async named(name: Extract<Key, { kind: 'key' }>['name']) {
     if (name === 'enter') return this.submit();
     if (name === 'tab') return this.tab();
     if (name === 'escape') return this.escape();
-    if (name === 'interrupt') return this.composer.text ? this.composer.set('') : this.asking || this.busy ? this.escape() : this.quit();
+    if (name === 'interrupt') return this.composer.text ? this.composer.set('') : this.asking || this.talk.busy ? this.escape() : this.quit();
     if (name === 'eof') return this.composer.text ? undefined : this.quit();
     if (name === 'redraw') return this.screen.clear();
     this.composer.edit(name);
@@ -239,18 +184,13 @@ export class ChatSession {
 
   private async escape() {
     if (this.asking) { const { question } = this.asking; this.asking = null; await chat.dismiss(this.projectId, question.id).then(() => this.print([theme.muted(w().questionAside)]), (e) => this.fail(e)); return; }
-    if (this.busy) await chat.stop(this.projectId).catch((e) => this.fail(e));
+    if (this.talk.busy) await chat.stop(this.projectId).catch((e) => this.fail(e));
   }
 
   private async tab() {
     const text = this.composer.text;
-    if (text.startsWith('/')) {
-      const done = complete(text, this.desk.known());
-      this.composer.set(done.line);
-      if (done.options.length > 1) this.print([theme.muted(done.options.join('  '))]);
-      return;
-    }
-    if (!this.busy) return;
+    if (text.startsWith('/')) { this.talk.completed(complete(text, this.desk.known())); return; }
+    if (!this.talk.busy) return;
     if (text.trim()) { this.composer.take(); await chat.send(this.projectId, text.trim(), true).catch((e) => { this.composer.putBack(text); this.fail(e); }); return; }
     const [first] = this.queued;
     if (first) await chat.sendQueuedNow(this.projectId, first.id).catch((e) => this.fail(e));

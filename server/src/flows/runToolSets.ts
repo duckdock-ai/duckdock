@@ -16,6 +16,7 @@ const named = (tool: RunToolShape, ctx: ToolContext) => ctx.stepTools?.includes(
 export const ofOtherRole = (tool: RunToolShape, ctx: ToolContext): boolean => !!tool.roles && !tool.roles.includes(ctx.role) && !named(tool, ctx);
 
 export function runMayHave(tool: RunToolShape, ctx: ToolContext): boolean {
+  if (ctx.only && !ctx.only.includes(tool.name)) return false;
   if (LINKED_ONLY.includes(tool.name) && !ctx.linked?.length) return false;
   return !ofOtherRole(tool, ctx) || WORKING_SET.includes(tool.name);
 }

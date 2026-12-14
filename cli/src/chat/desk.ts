@@ -26,6 +26,20 @@ function reportLines(report: unknown): string[] {
 
 interface Setting { key: string; value: string; description: string }
 
+export interface HelpWords<N extends string> { args: Record<N, string>; about: Record<N, string>; keys: { keys: string; what: string }[]; other: string }
+export function helpLines<N extends string>(names: readonly N[], words: HelpWords<N>): string[] {
+  const width = Math.max(...names.map((s) => `/${s} ${words.args[s]}`.length));
+  return ['', theme.heading(w().help.title), ...names.map((s) => `${INDENT}${theme.command(`/${s} ${words.args[s]}`.padEnd(width))}  ${words.about[s]}`), '', theme.heading(w().help.keysTitle), ...words.keys.map(({ keys, what }) => `${INDENT}${theme.command(keys.padEnd(width))}  ${what}`), theme.muted(`${INDENT}${words.other}`)];
+}
+
+export function copyText(text: string): string[] {
+  if (!text) return [theme.muted(w().nothingToCopy)];
+  const copier = COPIERS[process.platform];
+  const local = copier ? (() => { try { execFileSync(copier[0], copier[1], { input: text, stdio: ['pipe', 'ignore', 'ignore'] }); return true; } catch { return false; } })() : false;
+  if (!local) process.stdout.write(OSC_COPY(text));
+  return [theme.muted(`${INDENT}${w().copied(shortCount(text.length))}`)];
+}
+
 export class Desk {
   state: State;
   models: ModelOption[] = [];
@@ -65,16 +79,14 @@ export class Desk {
       model: () => this.modelPick(args),
       settings: () => this.settings(args),
       status: () => this.status(session),
-      copy: () => this.copy(session.lastAnswer),
+      copy: () => copyText(session.lastAnswer),
       quit: () => { session.quit(); return []; },
     };
     session.print(await run[name]());
   }
 
   private help(): string[] {
-    const words = w().help;
-    const width = Math.max(...SLASH.map((s) => `/${s} ${words.args[s]}`.length));
-    return ['', theme.heading(words.title), ...SLASH.map((s) => `${INDENT}${theme.command(`/${s} ${words.args[s]}`.padEnd(width))}  ${words.about[s]}`), '', theme.heading(words.keysTitle), ...words.keys.map(({ keys, what }) => `${INDENT}${theme.command(keys.padEnd(width))}  ${what}`), theme.muted(`${INDENT}${words.other}`)];
+    return helpLines(SLASH, w().help);
   }
 
   private statusName(task: Task): string { return statusWord(task.status); }
@@ -170,11 +182,4 @@ export class Desk {
     return ['', ...facts.map(([k, v]) => `${INDENT}${theme.muted(k.padEnd(width))}  ${v}`)];
   }
 
-  private copy(text: string): string[] {
-    if (!text) return [theme.muted(w().nothingToCopy)];
-    const copier = COPIERS[process.platform];
-    const local = copier ? (() => { try { execFileSync(copier[0], copier[1], { input: text, stdio: ['pipe', 'ignore', 'ignore'] }); return true; } catch { return false; } })() : false;
-    if (!local) process.stdout.write(OSC_COPY(text));
-    return [theme.muted(`${INDENT}${w().copied(shortCount(text.length))}`)];
-  }
 }

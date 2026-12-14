@@ -17,7 +17,7 @@ const parsed = (text: string): unknown => { try { return JSON.parse(text) as unk
 export const ink: Ink = { bold: theme.heading, italic: (t) => theme.italic(t), code: theme.command, muted: theme.muted, heading: (t) => theme.heading(theme.underline(t)) };
 
 export type StepMark = 'ok' | 'failed' | 'open' | 'unknown';
-const MARKS: Record<StepMark, () => string> = {
+export const MARKS: Record<StepMark, () => string> = {
   ok: () => theme.success('✓'), failed: () => theme.error('✗'), open: () => theme.warn('•'), unknown: () => theme.muted('·'),
 };
 

@@ -1,6 +1,6 @@
 export type KeyName =
   | 'enter' | 'newline' | 'tab' | 'backtab' | 'escape' | 'backspace' | 'delete' | 'up' | 'down' | 'left' | 'right'
-  | 'home' | 'end' | 'wordLeft' | 'wordRight' | 'deleteWord' | 'killStart' | 'killEnd' | 'interrupt' | 'eof' | 'redraw';
+  | 'home' | 'end' | 'wordLeft' | 'wordRight' | 'deleteWord' | 'killStart' | 'killEnd' | 'interrupt' | 'eof' | 'redraw' | 'expand';
 export type Key = { kind: 'key'; name: KeyName } | { kind: 'text'; text: string } | { kind: 'paste'; text: string };
 
 const PASTE_START = '\u001b[200~';
@@ -16,7 +16,7 @@ const SEQUENCES: Record<string, KeyName> = {
 };
 const CONTROLS: Record<string, KeyName> = {
   '\r': 'enter', '\n': 'newline', '\t': 'tab', '\u007f': 'backspace', '\b': 'backspace', '\u0003': 'interrupt', '\u0004': 'eof',
-  '\u0001': 'home', '\u0005': 'end', '\u0015': 'killStart', '\u000b': 'killEnd', '\u0017': 'deleteWord', '\u000c': 'redraw',
+  '\u0001': 'home', '\u0005': 'end', '\u0015': 'killStart', '\u000b': 'killEnd', '\u0017': 'deleteWord', '\u000c': 'redraw', '\u000f': 'expand',
   '\u0002': 'left', '\u0006': 'right', '\u0010': 'up', '\u000e': 'down',
 };
 const CSI_END = /[@-~]/;

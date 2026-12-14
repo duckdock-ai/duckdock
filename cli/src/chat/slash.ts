@@ -4,17 +4,18 @@ const ALIASES: Record<string, SlashName> = { exit: 'quit', q: 'quit', clear: 'ne
 const TAKES_TASK: SlashName[] = ['task', 'approve', 'return'];
 const TAKES_MODEL: SlashName[] = ['model'];
 
-export type Parsed = { kind: 'slash'; name: SlashName; args: string } | { kind: 'other'; name: string; args: string } | { kind: 'text' };
+export type Parsed<N extends string = SlashName> = { kind: 'slash'; name: N; args: string } | { kind: 'other'; name: string; args: string } | { kind: 'text' };
 
-export function parseSlash(input: string): Parsed {
+export function parseNamed<N extends string>(input: string, names: readonly N[], aliases: Partial<Record<string, N>>): Parsed<N> {
   const text = input.trim();
   if (!text.startsWith('/') || text.startsWith('//')) return { kind: 'text' };
   const space = text.search(/\s/);
   const word = (space < 0 ? text.slice(1) : text.slice(1, space)).toLowerCase();
   const args = space < 0 ? '' : text.slice(space).trim();
-  const name = SLASH.find((s) => s === word) ?? ALIASES[word];
+  const name = names.find((s) => s === word) ?? aliases[word];
   return name ? { kind: 'slash', name, args } : { kind: 'other', name: word, args };
 }
+export const parseSlash = (input: string): Parsed => parseNamed(input, SLASH, ALIASES);
 
 export interface TaskArgs { id: string | null; rest: string }
 export function taskArgs(args: string, ids: string[]): TaskArgs {
@@ -48,8 +49,9 @@ const sharedStart = (words: string[]): string => {
 };
 
 export interface Completed { line: string; options: string[] }
-export function complete(line: string, known: Known): Completed {
-  const options = candidates(line, known);
+export const complete = (line: string, known: Known): Completed => completedFrom(line, candidates(line, known));
+export const completeName = (line: string, names: readonly string[]): Completed => completedFrom(line, line.includes(' ') ? [] : names.filter((s) => s.startsWith(line.slice(1).toLowerCase())).map((s) => `/${s}`));
+function completedFrom(line: string, options: string[]): Completed {
   if (!options.length) return { line, options };
   const space = line.indexOf(' ');
   const before = space < 0 ? '' : line.slice(0, space + 1);

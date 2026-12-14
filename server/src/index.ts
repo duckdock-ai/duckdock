@@ -23,6 +23,7 @@ import './plugins/capabilities.js';
 import './tasks/taskTools.js';
 import './plugins/standard/library.js';
 import './agents/registryCommands.js';
+import './here/hereCommands.js';
 import './plugins/standard/upload.js';
 import './admin/measureCommands.js';
 import './improve/improvements.js';
