@@ -47,6 +47,7 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+          no-cache: true
       - name: Admit the claim tag, its commit, its lanes and its policy
         id: admit
         env:
@@ -149,6 +150,7 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+          no-cache: true
       - name: Every build the claim asked for succeeded
         env:
           RELEASE_NEEDS: ${{ toJSON(needs) }}
@@ -205,6 +207,7 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+          no-cache: true
       - name: Every job the claim asked for succeeded and every other was skipped
         env:
           RELEASE_NEEDS: ${{ toJSON(needs) }}
@@ -334,6 +337,7 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+          no-cache: true
       - name: The publication of the policy succeeded and the other policy's was skipped
         env:
           RELEASE_NEEDS: ${{ toJSON(needs) }}
@@ -357,6 +361,7 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+          no-cache: true
       - name: Every job of the run is as the claim expects
         env:
           RELEASE_NEEDS: ${{ toJSON(needs) }}

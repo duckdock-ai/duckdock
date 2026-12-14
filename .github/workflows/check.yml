@@ -33,6 +33,7 @@ jobs:
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
         with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
           save-cache: 'true'
       - name: Typecheck every workspace
         run: bun run typecheck
@@ -49,6 +50,8 @@ jobs:
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Lint and the ban on comments
         if: ${{ !cancelled() }}
         run: bun run lint
@@ -80,6 +83,8 @@ jobs:
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Every schema change has a migration
         if: ${{ !cancelled() }}
         run: bun run migrations --check
@@ -102,6 +107,8 @@ jobs:
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Git identity for tests that commit
         run: |
           git config --global user.name "DuckDock CI"
@@ -122,6 +129,8 @@ jobs:
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Build the interface
         run: bun run --filter @duckdock/web build
 

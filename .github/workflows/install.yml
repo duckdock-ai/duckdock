@@ -39,6 +39,7 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+          no-cache: ${{ inputs.commit && 'true' || 'false' }}
       - name: Install from this commit into an empty folder
         env:
           DUCKDOCK_REPO: ${{ github.workspace }}
@@ -70,6 +71,7 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+          no-cache: ${{ inputs.commit && 'true' || 'false' }}
       - name: Find the newest stable version
         id: stable
         run: |

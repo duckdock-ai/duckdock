@@ -67,6 +67,8 @@ jobs:
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Stamp the release version into the build tree
         if: inputs.version != ''
         env:
