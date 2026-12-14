@@ -41,8 +41,8 @@ The readout gives, per runtime and per case:
 - `codex`: Codex. It needs the `codex` CLI to be installed and signed in. Without it this runtime is
   skipped, and the readout says so.
 
-The lead agent runs on Claude Code in every case. `--model` sets the model of the task agents and of the
-lead agent; on `codex` the task agents keep the default model of that runtime.
+The lead agent runs on the runtime under test too. `--model` sets the model of the task agents and of the
+lead agent; on `codex` they keep the default model of that runtime.
 
 ## Run the DuckDock battery
 
