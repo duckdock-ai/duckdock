@@ -911,6 +911,11 @@ const ru = {
   doubtNothing: 'Сомневающийся ничего не нашёл. Это значит только то, что этот читатель ничего не нашёл; заверши работу и скажи об этом в отчёте.',
   doubtSettle: (left: number) => `Разбери каждое замечание: исправь, опровергни строкой кода или выводом команды, либо назови открытым в отчёте. Новый круг — только если что-то изменил; осталось кругов: ${left}.`,
   alreadyDelivered: 'Это сообщение уже доставлено агенту',
+  messageAlreadySent: 'Сообщение уже отправлено',
+  chatQueueFull: (max: number) => `В очереди уже ${max} сообщений. Дождитесь ответа агента или уберите что-то из очереди.`,
+  cutTurnMissing: 'Нет такого прерванного хода',
+  cutTurnDecided: 'О прерванном ходе уже решили',
+  cutTurnNotYours: 'Решить о прерванном ходе может тот, кто написал сообщение, или человек с правом управлять DuckDock',
   lineOutOfReach: 'К этому сообщению вернуться нельзя: агент его уже не помнит дословно (разговор был сжат или сообщение отправлено до обновления)',
   lineMissing: 'Сообщение не найдено в открытом разговоре',
   chatBusyNow: 'Главный агент сейчас отвечает — дождитесь ответа или остановите его',
@@ -1012,6 +1017,7 @@ const ru = {
   leadStoppedAt: (partial: string) => `Человек остановил твой прошлый ответ. Он успел увидеть только это:\n${partial}`,
   leadCutAt: (partial: string) => `Человек прервал твой прошлый ответ новым сообщением. Он успел увидеть только это:\n${partial}`,
   chatInterrupted: 'Прервано, чтобы агент сразу прочитал новое сообщение.',
+  leadTurnInterrupted: 'Твой прошлый ход по этому сообщению прервался из-за перезапуска DuckDock. Часть действий могла уже выполниться: проверь через list_tasks и по разговору, прежде чем повторять их.',
 
   seedAbout: { coder: 'Меняет код: пишет и правит файлы проекта в своей копии задачи, может открыть приложение в браузере. Для любой задачи, где нужно изменить файлы.', reviewer: 'Проверяет изменение или код по правилам проекта (по REVIEW.md, если он есть в репозитории) и выносит вердикт; файлы не меняет.', researcher: 'Отвечает на вопрос о проекте или о мире: читает код и сеть, записывает найденное в знания проекта; код не меняет.' },
   seedCoder: `Ты реализуешь задачу в выделенной рабочей копии проекта.
@@ -2175,6 +2181,11 @@ const en: typeof ru = {
   doubtNothing: 'The doubter found nothing. That means only that this reader found nothing; finish the work and say so in your report.',
   doubtSettle: (left) => `Settle every remark: fix it, disprove it with a line of code or the output of a command, or name it as open in your report. Ask again only if you changed something; rounds left: ${left}.`,
   alreadyDelivered: 'This message has already been delivered to the agent',
+  messageAlreadySent: 'This message was already sent',
+  chatQueueFull: (max: number) => `${max} messages already wait in the queue. Wait for the agent to answer or take something off the queue.`,
+  cutTurnMissing: 'There is no such cut turn',
+  cutTurnDecided: 'The cut turn is already decided',
+  cutTurnNotYours: 'The cut turn is decided by whoever wrote the message or a person who manages DuckDock',
   lineOutOfReach: 'There is no going back to this message: the agent no longer holds it word for word (the conversation was compacted, or the message was sent before an update)',
   lineMissing: 'The message is not in the open conversation',
   chatBusyNow: 'The lead agent is answering now — wait for the answer or stop it',
@@ -2276,6 +2287,7 @@ const en: typeof ru = {
   leadStoppedAt: (partial: string) => `The person stopped your last answer. They saw only this much of it:\n${partial}`,
   leadCutAt: (partial: string) => `The person cut your last answer short with a new message. They saw only this much of it:\n${partial}`,
   chatInterrupted: 'Interrupted so the agent reads the new message at once.',
+  leadTurnInterrupted: 'Your previous turn on this message was cut by a DuckDock restart. Some actions may already be done: check with list_tasks and the conversation before repeating them.',
 
   seedAbout: { coder: 'Changes code: writes and edits the project files in the task’s own copy and can open the app in a browser. For any task that must change files.', reviewer: 'Checks a change or the code against the project’s rules (REVIEW.md when the repository has one) and gives a verdict; changes no files.', researcher: 'Answers a question about the project or the world: reads the code and the web and writes what it found to the project knowledge; changes no code.' },
   seedCoder: `You implement the task in a dedicated working copy of the project.

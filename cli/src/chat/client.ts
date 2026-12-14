@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { received, type StreamEvent } from '../../../server/src/platform/stream.shared.js';
 import type { ChatQuestion } from '../../../server/src/chat/question.shared.js';
@@ -30,7 +31,7 @@ const chatPath = (projectId: string) => `/projects/${encodeURIComponent(projectI
 
 export const chat = {
   now: (projectId: string) => api<ChatNow>(chatPath(projectId)),
-  send: (projectId: string, text: string, now: boolean) => api(chatPath(projectId), 'POST', { text, now }),
+  send: (projectId: string, text: string, now: boolean) => api(chatPath(projectId), 'POST', { text, now, request_id: randomUUID() }),
   sendQueuedNow: (projectId: string, id: string) => api(`${chatPath(projectId)}/queue/${encodeURIComponent(id)}/now`, 'POST', {}),
   stop: (projectId: string) => api(`${chatPath(projectId)}/stop`, 'POST', {}),
   clear: (projectId: string) => api(chatPath(projectId), 'DELETE'),

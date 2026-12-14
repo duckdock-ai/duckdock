@@ -1,7 +1,7 @@
-import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { projectId } from './projects.js';
 
-export type ChatRole = 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up';
+export type ChatRole = 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up' | 'interrupted';
 
 export const chat = sqliteTable('chat', {
     id: integer().primaryKey({ autoIncrement: true }),
@@ -34,6 +34,26 @@ export const conversations = sqliteTable('conversations', {
     ran_on: text().notNull().default(''),
 });
 
+export type ChatInputStatus = 'queued' | 'started' | 'done' | 'unknown' | 'dropped';
+
+export const chatInputs = sqliteTable('chat_inputs', {
+    id: text().primaryKey(),
+    project_id: projectId(),
+    conversation_id: text().notNull().references((): AnySQLiteColumn => conversations.id, { onDelete: 'cascade' }),
+    request_id: text().notNull(),
+    sender: text().notNull().default(''),
+    digest: text().notNull(),
+    payload: text().notNull(),
+    status: text().$type<ChatInputStatus>().notNull(),
+    seq: integer().notNull(),
+    card: integer(),
+    created: integer().notNull(),
+    updated: integer().notNull(),
+}, (table) => [
+  uniqueIndex('chat_inputs_request').on(table.conversation_id, table.sender, table.request_id),
+  index('chat_inputs_queue').on(table.project_id, table.status, table.seq),
+]);
+
 export const personNotes = sqliteTable('person_notes', {
     person: text().notNull(),
     note: text().notNull(),
@@ -59,3 +79,4 @@ export type NoticeRow = typeof notices.$inferSelect;
 export type PersonNote = typeof personNotes.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
 export type ChatRow = typeof chat.$inferSelect;
+export type ChatInputRow = typeof chatInputs.$inferSelect;

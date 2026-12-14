@@ -37,6 +37,7 @@ import { flowEdited } from '../flows/agentEdits';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, setStepTypes, type Notice, type Pipeline, type PluginShown, type Project, type State, type StreamedEntities, type Task, type TaskAction } from '../platform/api';
 import { Board } from '../tasks/Board';
+import { newRequestId } from '../chat/requestId';
 import { ChatColumn } from '../chat/ChatColumn';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
@@ -434,7 +435,7 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
     );
   }
   if (view === 'live' && project) return <LiveFeed running={tasks.filter((t) => t.status === 'running')} tasks={tasks} onMine={() => go({ view: 'mine' })} onBoard={() => go({ view: 'board' })} slots={project.slots} state={state} onOpen={(id) => go({ view: 'board', task: id })} notify={notify} />;
-  const askLead = project ? (text: string) => { onAsk(); api(`/projects/${project.id}/chat`, 'POST', { text }).catch((e: Error) => notify(e.message)); } : undefined;
+  const askLead = project ? (text: string) => { onAsk(); api(`/projects/${project.id}/chat`, 'POST', { text, request_id: newRequestId() }).catch((e: Error) => notify(e.message)); } : undefined;
   if (view === 'agents') return <Agents state={state} tasks={tasks} projectId={project?.id} onAsk={askLead} picked={route.item} onPick={(id) => go({ item: id })} onOpenTask={(id) => go({ view: 'board', task: id })} onOpenFlow={(flow, from) => go({ view: 'pipelines', item: flow, back: from, task: null })} notify={notify} />;
   if (view === 'pipelines' && !route.item) return <FlowList onAsk={askLead} state={state} project={project} onOpen={(id) => go({ item: id })} />;
   if (view === 'pipelines') return <PipelineEditor key={route.item ?? ''} state={state} project={project} flow={route.item} run={route.run} onRun={(run) => go({ run })} back={route.back} onClose={() => (route.back ? window.history.back() : go({ item: null, run: null }))} notify={notify} />;

@@ -36,6 +36,8 @@ import { QuestionCard } from './QuestionCard';
 import { TurnSummary } from './ContextMeter';
 import { LineActions, RewoundNote, useBranching, type LineDoing } from './branching';
 import { SavedLine } from './SavedLine';
+import { CutTurnCard } from './CutTurnCard';
+import { newRequestId, sendingOf, type Sending } from './requestId';
 import { chatLineId, useShownLine } from '../platform/chatPlace';
 import type { ListedPage } from '../platform/memoryList';
 
@@ -74,10 +76,10 @@ function useAttachments(notify: (m: string) => void) {
 }
 
 interface QueueActions { onNow: (id: string) => void; onCancel: (id: string) => void }
-function QueuedMessages({ queued, onNow, onCancel }: { queued: Queued[] } & QueueActions) {
+function QueuedMessages({ queued, held, onNow, onCancel }: { queued: Queued[]; held: boolean } & QueueActions) {
   const t = useT();
   return queued.map((q) => (
-    <ChatMessage key={q.id} className="chat-line chat-pending" sender="user" name={q.after ? t.chat.queuedAfter : t.chat.queued}>
+    <ChatMessage key={q.id} className="chat-line chat-pending" sender="user" name={held ? t.chat.queuedHeld : q.after ? t.chat.queuedAfter : t.chat.queued}>
       <ChatMessageBubble variant="filled">{q.text ? <SaidText text={q.text} /> : t.chat.queuedPicture}</ChatMessageBubble>
       <div className="chat-pending-actions">
         <Button size="sm" variant="secondary" label={t.chat.queuedNow} tooltip={t.chat.queuedNowHint} onClick={() => onNow(q.id)} />
@@ -216,6 +218,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
     if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
     if (item.line.role === 'waiting') return <WaitingLine key={item.line.id} line={item.line} tasks={tasks} />;
+    if (item.line.role === 'interrupted') return <CutTurnCard key={item.line.id} line={item.line} path={chat.path} notify={notify} />;
     return <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} onRetry={item.line.id === failure ? onRetry : undefined} />;
   };
   return (
@@ -234,7 +237,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
       {busy && current === null && live.parts.length > 0 && <LiveAnswer parts={live.parts} />}
       {question && <QuestionCard key={question.id} question={question} onAnswer={(answers) => { api(`${chat.path}/answer`, 'POST', { id: question.id, answers }).catch((e: Error) => notify(e.message)); }} onDismiss={() => { api(`${chat.path}/dismiss`, 'POST', { id: question.id }).catch((e: Error) => notify(e.message)); }} />}
       {busy && !question && <WorkingLine live={live} lines={lines} />}
-      <QueuedMessages queued={chat.queued} {...queue} />
+      <QueuedMessages queued={chat.queued} held={chat.held} {...queue} />
     </ChatMessageList>
   );
 }
@@ -274,8 +277,15 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   const onPaste = (e: ClipboardEvent) => { if (addFiles(e.clipboardData.files)) e.preventDefault(); };
   const onDrop = (e: DragEvent) => { if (addFiles(e.dataTransfer.files)) e.preventDefault(); };
 
-  const post = (text: string, attached: Attachment[], how: How = {}) =>
-    api(chat.path, 'POST', { text, images: attached.map(({ type, data }) => ({ type, data })), looking: context.payload(), trying: tryingIds(), now: how.now === true, after: how.after === true }).catch((e) => notify(e.message));
+  const unsentSend = useRef<Sending | null>(null);
+  function post(text: string, attached: Attachment[], how: How = {}) {
+    const body = { text, images: attached.map(({ type, data }) => ({ type, data })), trying: tryingIds(), now: how.now === true, after: how.after === true };
+    const sending = sendingOf(unsentSend.current, JSON.stringify(body), newRequestId);
+    unsentSend.current = sending;
+    return api(chat.path, 'POST', { ...body, looking: context.payload(), request_id: sending.id })
+      .then(() => { if (unsentSend.current === sending) unsentSend.current = null; })
+      .catch((e: Error) => { notify(e.message); putBack({ text, images: body.images }); });
+  }
   function send(text: string, how: How = {}) {
     const whole = text.trim();
     if (!whole && !images.length) return;
