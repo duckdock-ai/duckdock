@@ -15,28 +15,44 @@ const DIALOG_WIDTH = 480;
 export const effortsOf = (models: OfferedModel[] | null, model: string) => (models?.find((x) => (model ? x.id === model : x.standard))?.efforts ?? []);
 export const accountName = (t: Dict, connections: Connection[], id: string | null) => connections.find((c) => c.id === id)?.name ?? t.modelRoles.automatic;
 
+interface FieldProps { runtime: string; connections: Connection[]; value: Picked; emptyModel: string; withEffort?: boolean; marks?: Partial<Record<keyof Picked, Record<string, string>>>; onChange: (picked: Picked) => void }
+export function ModelPickFields({ runtime, connections, value, emptyModel, withEffort, marks = {}, onChange }: FieldProps) {
+  const t = useT();
+  const models = useModels(runtime, value.account || null);
+  const set = (part: Partial<Picked>) => onChange({ ...value, ...part });
+  const efforts = withEffort ? effortsOf(models, value.model) : [];
+  return (
+    <>
+      <div {...marks.account}>
+        <Selector
+          label={t.modelRoles.account} description={t.modelRoles.accountHint} value={value.account} onChange={(next) => set({ account: next ?? AUTOMATIC, model: '', effort: '' })}
+          options={[{ value: AUTOMATIC, label: t.modelRoles.automatic }, ...connections.filter((c) => c.runtimes.includes(runtime)).map((c) => ({ value: c.id, label: c.ok ? c.name : t.modelRoles.broken(c.name) }))]}
+        />
+      </div>
+      <div {...marks.model}>
+        {models?.length
+          ? <Selector label={t.agents.model} value={value.model} onChange={(next) => set({ model: next ?? '', effort: '' })} options={modelOptions(models.filter((one) => !one.standard), value.model, emptyModel)} description={models.find((one) => one.id === value.model)?.description ?? ''} />
+          : <TextInput label={t.agents.model} value={value.model} onChange={(next) => set({ model: next })} isOptional placeholder={t.agents.modelPlaceholder} description={models ? t.agents.modelManual : t.agents.modelLoading} />}
+      </div>
+      {efforts.length > 0 && (
+        <div {...marks.effort}>
+          <Selector label={t.chat.effort} description={t.agents.effortHint} value={value.effort} onChange={(next) => set({ effort: next ?? '' })} options={[{ value: '', label: t.chat.effortAuto }, ...efforts.map((level) => ({ value: level, label: t.chat.efforts[level] }))]} />
+        </div>
+      )}
+      {!connections.some((c) => c.runtimes.includes(runtime)) && <Text type="supporting" color="secondary">{t.modelRoles.noAccount}</Text>}
+    </>
+  );
+}
+
 interface Props { title: string; subtitle?: string; runtime: string; connections: Connection[]; value: Picked; emptyModel: string; withEffort?: boolean; onClose: () => void; onSave: (picked: Picked) => void }
 export function ModelPickDialog({ title, subtitle, runtime, connections, value, emptyModel, withEffort, onClose, onSave }: Props) {
   const t = useT();
   const [picked, setPicked] = useState<Picked>(value);
-  const models = useModels(runtime, picked.account || null);
-  const set = (part: Partial<Picked>) => setPicked((before) => ({ ...before, ...part }));
-  const efforts = withEffort ? effortsOf(models, picked.model) : [];
   return (
     <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={DIALOG_WIDTH} padding={4}>
       <DialogHeader title={title} {...(subtitle ? { subtitle } : {})} onOpenChange={onClose} />
       <div className="form-body">
-        <Selector
-          label={t.modelRoles.account} description={t.modelRoles.accountHint} value={picked.account} onChange={(next) => set({ account: next ?? AUTOMATIC, model: '', effort: '' })}
-          options={[{ value: AUTOMATIC, label: t.modelRoles.automatic }, ...connections.filter((c) => c.runtimes.includes(runtime)).map((c) => ({ value: c.id, label: c.ok ? c.name : t.modelRoles.broken(c.name) }))]}
-        />
-        {models?.length
-          ? <Selector label={t.agents.model} value={picked.model} onChange={(next) => set({ model: next ?? '', effort: '' })} options={modelOptions(models.filter((one) => !one.standard), picked.model, emptyModel)} description={models.find((one) => one.id === picked.model)?.description ?? ''} />
-          : <TextInput label={t.agents.model} value={picked.model} onChange={(next) => set({ model: next })} isOptional placeholder={t.agents.modelPlaceholder} description={models ? t.agents.modelManual : t.agents.modelLoading} />}
-        {efforts.length > 0 && (
-          <Selector label={t.chat.effort} description={t.agents.effortHint} value={picked.effort} onChange={(next) => set({ effort: next ?? '' })} options={[{ value: '', label: t.chat.effortAuto }, ...efforts.map((level) => ({ value: level, label: t.chat.efforts[level] }))]} />
-        )}
-        {!connections.some((c) => c.runtimes.includes(runtime)) && <Text type="supporting" color="secondary">{t.modelRoles.noAccount}</Text>}
+        <ModelPickFields runtime={runtime} connections={connections} value={picked} emptyModel={emptyModel} withEffort={withEffort} onChange={setPicked} />
         <div className="row end"><Button variant="ghost" label={t.common.cancel} onClick={onClose} /><Button variant="primary" label={t.common.save} onClick={() => onSave(picked)} /></div>
       </div>
     </Dialog>

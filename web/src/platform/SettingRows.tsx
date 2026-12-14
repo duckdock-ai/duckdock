@@ -66,12 +66,24 @@ export function SettingRow({ label, hint, wide, mark, children }: { label: strin
   );
 }
 
-export function SaveBar({ dirty, canSave, label, saveLabel, onSave }: { dirty: boolean; canSave: boolean; label: string; saveLabel: string; onSave: () => void }) {
+export interface LinkRow { label: string; hint?: string; value?: ReactNode; point?: Record<string, string>; onOpen: () => void }
+export function SettingLink({ label, hint, value, point, onOpen }: LinkRow) {
+  return (
+    <button type="button" className="pref-link" onClick={onOpen} {...point}>
+      <span className="pref-row-text"><Text weight="medium" maxLines={1}>{label}</Text>{hint && <Text type="supporting" color="secondary" maxLines={1}>{hint}</Text>}</span>
+      {value !== undefined && <span className="pref-link-value">{value}</span>}
+      <span className="pref-link-chevron"><NavIcon name="next" /></span>
+    </button>
+  );
+}
+
+interface SaveBarProps { dirty: boolean; canSave: boolean; label: string; saveLabel: string; point?: Record<string, string>; onSave: () => void }
+export function SaveBar({ dirty, canSave, label, saveLabel, point, onSave }: SaveBarProps) {
   if (!dirty) return null;
   return (
     <div className="set-savebar" role="status">
       <Text weight="medium">{label}</Text>
-      <button type="button" className="set-save" disabled={!canSave} onClick={onSave}>{saveLabel}</button>
+      <button type="button" className="set-save" disabled={!canSave} onClick={onSave} {...point}>{saveLabel}</button>
     </div>
   );
 }

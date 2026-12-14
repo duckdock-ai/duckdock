@@ -490,7 +490,7 @@ function Editor(props: Props) {
       {agentWindow && (
         <AgentDialog
           agent={agentWindow === 'new' ? null : state.agents.find((a) => a.id === agentWindow) ?? null}
-          runtimes={state.runtimes} connections={state.connections} notify={notify}
+          state={state} notify={notify}
           onClose={() => setAgentWindow(null)}
           onSaved={(a) => { if (agentWindow === 'new' && step) editor.patch(step.id, { agent_id: a.id }); }}
         />

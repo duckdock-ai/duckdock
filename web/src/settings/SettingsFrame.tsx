@@ -5,7 +5,7 @@ import { NavIcon, type IconName } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { MAC_KEYS } from '../projects/FileSearch';
 
-export interface Crumb { label: string; open?: () => void }
+export interface Crumb { label: string; open?: () => void; point?: Record<string, string> }
 export interface SearchEntry { key: string; label: string; context: string; mark?: string; open: () => void }
 export interface HomeRow { key: string; icon: IconName; title: string; hint: string; meta?: ReactNode; open: () => void }
 export interface HomeGroup { key: string; title: string; hint: string; rows: HomeRow[] }
@@ -107,27 +107,35 @@ function SettingsSearch({ entries }: { entries: SearchEntry[] }) {
   );
 }
 
-interface FrameProps { trail: Crumb[]; title?: string; lead?: string; aside?: ReactNode; search: SearchEntry[]; children: ReactNode }
-export function SettingsFrame({ trail, title, lead, aside, search, children }: FrameProps) {
+export function Crumbs({ trail }: { trail: Crumb[] }) {
   const t = useT();
-  useBackOnEscape(trail.findLast((crumb, i) => crumb.open && i < trail.length - 1)?.open);
+  return (
+    <nav className="set-crumbs" aria-label={t.settings.navAria}>
+      {trail.map((crumb, i) => (
+        <Fragment key={crumb.label}>
+          {i > 0 && <span className="set-crumb-sep" aria-hidden><NavIcon name="next" /></span>}
+          {crumb.open && i < trail.length - 1 ? <button type="button" onClick={crumb.open} {...crumb.point}>{crumb.label}</button> : <span aria-current="page">{crumb.label}</span>}
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
+
+export const backOf = (trail: Crumb[]) => trail.findLast((crumb, i) => crumb.open && i < trail.length - 1)?.open;
+
+interface FrameProps { trail: Crumb[]; title?: string; icon?: ReactNode; badge?: ReactNode; lead?: string; aside?: ReactNode; search?: SearchEntry[]; children: ReactNode }
+export function SettingsFrame({ trail, title, icon, badge, lead, aside, search, children }: FrameProps) {
+  useBackOnEscape(backOf(trail));
   return (
     <div className="settings-frame">
       <div className="settings-main">
         <div className="set-page">
           <header className="set-head">
             <div className="set-head-top">
-              <nav className="set-crumbs" aria-label={t.settings.navAria}>
-                {trail.map((crumb, i) => (
-                  <Fragment key={crumb.label}>
-                    {i > 0 && <span className="set-crumb-sep" aria-hidden><NavIcon name="next" /></span>}
-                    {crumb.open && i < trail.length - 1 ? <button type="button" onClick={crumb.open}>{crumb.label}</button> : <span aria-current="page">{crumb.label}</span>}
-                  </Fragment>
-                ))}
-              </nav>
-              <SettingsSearch entries={search} />
+              <Crumbs trail={trail} />
+              {search && <SettingsSearch entries={search} />}
             </div>
-            {title && <div className="set-hero"><h1 title={title}>{title}</h1>{aside}</div>}
+            {title && <div className="set-hero">{icon}<h1 title={title}>{title}</h1>{badge && <span className="set-badge">{badge}</span>}<span className="set-hero-gap" />{aside}</div>}
           </header>
           {lead && <div className="set-lead"><Text color="secondary">{lead}</Text></div>}
           {children}

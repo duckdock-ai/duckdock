@@ -396,7 +396,8 @@ function TaskBadges({ task }: { task: Task }) {
   return <div className="card-badges">{task.badges.map((badge) => <Badge key={`${badge.plugin}.${badge.id}`} variant={TONES[badge.tone]} label={badge.text} />)}</div>;
 }
 
-function NewTask({ project, state, stories, story: first, shows, onDone, notify }: { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; onDone: () => void; notify: (m: string) => void }) {
+interface NewTaskProps { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; route?: string; onDone: () => void; notify: (m: string) => void }
+export function NewTask({ project, state, stories, story: first, shows, route: given, onDone, notify }: NewTaskProps) {
   const t = useT();
   const options = routeOptions(state, t);
   const [title, setTitle] = useState('');
@@ -408,7 +409,7 @@ function NewTask({ project, state, stories, story: first, shows, onDone, notify 
   const start = startOf(project, state, shows, options[0]?.value ?? '');
   const { types } = start;
   const [type, setType] = useState(start.first);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(given ?? null);
   const route = picked ?? start.routeOf(type);
   const form = startFormOf(state, route);
   const lacks = state.pipelines.find((p) => p.id === routeBody(route).pipeline_id)?.lacks ?? [];
