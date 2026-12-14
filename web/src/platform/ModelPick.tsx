@@ -15,8 +15,8 @@ const DIALOG_WIDTH = 480;
 export const effortsOf = (models: OfferedModel[] | null, model: string) => (models?.find((x) => (model ? x.id === model : x.standard))?.efforts ?? []);
 export const accountName = (t: Dict, connections: Connection[], id: string | null) => connections.find((c) => c.id === id)?.name ?? t.modelRoles.automatic;
 
-interface Props { title: string; subtitle?: string; runtime: string; connections: Connection[]; value: Picked; emptyModel: string; withEffort?: boolean; onClose: () => void; onSave: (picked: Picked) => void }
-export function ModelPickDialog({ title, subtitle, runtime, connections, value, emptyModel, withEffort, onClose, onSave }: Props) {
+interface Props { title: string; subtitle?: string; runtime: string; connections: Connection[]; value: Picked; emptyModel: string; emptyAccount?: string | null; accountHint?: string; withEffort?: boolean; onClose: () => void; onSave: (picked: Picked) => void }
+export function ModelPickDialog({ title, subtitle, runtime, connections, value, emptyModel, emptyAccount, accountHint, withEffort, onClose, onSave }: Props) {
   const t = useT();
   const [picked, setPicked] = useState<Picked>(value);
   const models = useModels(runtime, picked.account || null);
@@ -26,10 +26,12 @@ export function ModelPickDialog({ title, subtitle, runtime, connections, value, 
     <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={DIALOG_WIDTH} padding={4}>
       <DialogHeader title={title} {...(subtitle ? { subtitle } : {})} onOpenChange={onClose} />
       <div className="form-body">
-        <Selector
-          label={t.modelRoles.account} description={t.modelRoles.accountHint} value={picked.account} onChange={(next) => set({ account: next ?? AUTOMATIC, model: '', effort: '' })}
-          options={[{ value: AUTOMATIC, label: t.modelRoles.automatic }, ...connections.filter((c) => c.runtimes.includes(runtime)).map((c) => ({ value: c.id, label: c.ok ? c.name : t.modelRoles.broken(c.name) }))]}
-        />
+        {emptyAccount !== null && (
+          <Selector
+            label={t.modelRoles.account} description={accountHint ?? t.modelRoles.accountHint} value={picked.account} onChange={(next) => set({ account: next ?? AUTOMATIC, model: '', effort: '' })}
+            options={[{ value: AUTOMATIC, label: emptyAccount ?? t.modelRoles.automatic }, ...connections.filter((c) => c.runtimes.includes(runtime)).map((c) => ({ value: c.id, label: c.ok ? c.name : t.modelRoles.broken(c.name) }))]}
+          />
+        )}
         {models?.length
           ? <Selector label={t.agents.model} value={picked.model} onChange={(next) => set({ model: next ?? '', effort: '' })} options={modelOptions(models.filter((one) => !one.standard), picked.model, emptyModel)} description={models.find((one) => one.id === picked.model)?.description ?? ''} />
           : <TextInput label={t.agents.model} value={picked.model} onChange={(next) => set({ model: next })} isOptional placeholder={t.agents.modelPlaceholder} description={models ? t.agents.modelManual : t.agents.modelLoading} />}

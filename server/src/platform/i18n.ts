@@ -15,6 +15,7 @@ const ru = {
   snapshotFailed: (why: string) => `Не удалось сохранить работу задачи перед удалением, задача оставлена: ${why}`,
   snapshotMissing: 'Такого снимка нет: возможно, его срок вышел',
   unknownSetting: (key: string, known: string) => `Настройки «${key}» нет. Есть: ${known}`,
+  serviceRoleKeepsAccount: 'Разбор уроков продолжает разговор агента на его же подключении: у него меняется только модель.',
   decisionIsPersons: 'Решение по задаче принимает человек',
   roleNames: { owner: 'Владелец', member: 'Участник', viewer: 'Наблюдатель' } as Record<string, string>,
   setup: {
@@ -1026,6 +1027,7 @@ const en: typeof ru = {
   snapshotFailed: (why) => `The task's work could not be kept before deleting, so the task stays: ${why}`,
   snapshotMissing: 'No such snapshot: its time may have run out',
   unknownSetting: (key, known) => `There is no setting "${key}". Settings: ${known}`,
+  serviceRoleKeepsAccount: 'The lesson review continues the agent\'s own conversation on its account: only its model can change.',
   decisionIsPersons: 'The decision on a task is a person\'s',
   roleNames: { owner: 'Owner', member: 'Member', viewer: 'Viewer' },
   setup: {

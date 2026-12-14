@@ -1,3 +1,4 @@
+import { redacted } from '../platform/redact.js';
 import { withIdleSession } from '../agents/adapters/idleSession.js';
 import { measuredOf, type Measured } from '../agents/adapters/contextUsage.js';
 export type { Measured, MeasuredPart } from '../agents/adapters/contextUsage.js';
@@ -99,7 +100,7 @@ function liveDraft(projectId: string) {
   let sent = 0;
   let pending: ReturnType<typeof setTimeout> | undefined;
   const meter = pulseMeter();
-  const live = () => announce({ type: 'chat_draft', project_id: projectId, text: draft, tool, pulse: meter.pulse() });
+  const live = () => announce({ type: 'chat_draft', project_id: projectId, text: redacted(draft), tool, pulse: meter.pulse() });
   live();
   return {
     stream(ev: SDKPartialAssistantMessage['event']) {

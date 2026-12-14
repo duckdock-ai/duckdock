@@ -9,7 +9,7 @@ import { raise, settle } from '../people/attention.js';
 import { everyone, notifySettingsOf, personKey } from '../people/notifySettings.js';
 import { minuteOfDay, sounds, wants, type NotifySettings } from '../people/notify.shared.js';
 import { waitingOf } from '../people/waiting.js';
-import { roleRun } from '../settings/config.js';
+import { serviceRun } from '../settings/config.js';
 import { chatTo } from './chatDelivery.js';
 import { finishedWithin, stuckWithin, tokensAgainst } from './facts.js';
 import { waitsConfirmation } from '../knowledge/pageSource.shared.js';
@@ -78,7 +78,7 @@ export function grounded(lead: string, facts: unknown): boolean {
 
 async function leadOf(d: Digest): Promise<string> {
   const facts = factsForModel(d);
-  const role = roleRun('lead');
+  const role = serviceRun('digest');
   const runId = newId();
   startRunRow({ id: runId, kind: RUN_KIND.digest, projectId: '', agent: DIGEST_AUTHOR, runtime: RUNTIME, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null, person: d.person });
   let spent = NOTHING_SPENT;

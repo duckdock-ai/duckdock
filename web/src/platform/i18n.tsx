@@ -389,9 +389,23 @@ const ru = {
     off: 'Выключено', automatic: 'Автоматически', change: 'Изменить',
     account: 'Аккаунт', accountHint: 'Через какое подключение идут запросы. «Автоматически» — первое работающее.', broken: (name: string) => `${name} — не работает`, noAccount: 'Для этой среды нет подключённого аккаунта: добавьте его в Настройки → Модели.',
     roles: {
-      lead: { name: 'Главный агент', about: 'Чат проекта и помощь с текстами.' },
+      lead: { name: 'Главный агент', about: 'Чат проекта; служебные модели ниже по умолчанию идут на нём.' },
       doubt: { name: 'Сомневающийся', about: 'Проверяет результат шага с пустым контекстом; другая модель ловит другие ошибки.' },
       terms: { name: 'Поисковые термины знаний', about: 'Пишет термины на двух языках для разделов страниц знаний; хватит маленькой модели.' },
+    },
+  },
+  serviceModels: {
+    title: 'Служебные модели', hint: 'Фоновая работа DuckDock, которой не нужна главная модель. Пока вы ничего не выбрали, каждая роль идёт на модели своей основной роли; более дешёвая модель здесь экономит токены.',
+    same: { lead: 'Как у главного агента', terms: 'Как у поисковых терминов', run: 'Как у агента задачи' },
+    accountHint: 'Через какое подключение идут запросы этой роли. По умолчанию — подключение её основной роли.',
+    sameAccount: { lead: 'Аккаунт главного агента', terms: 'Аккаунт поисковых терминов', run: 'Аккаунт задачи' },
+    roles: {
+      writing: { name: 'Помощь с текстом', about: 'Переписывает фрагмент страницы или поля по просьбе.' },
+      digest: { name: 'Ежедневная сводка', about: 'Пишет вводный абзац сводки за день.' },
+      improvement: { name: 'Разбор улучшений', about: 'Читает, как шла работа проекта, и предлагает изменения пайплайнов, промптов и навыков.' },
+      memory: { name: 'Разбор памяти', about: 'Сохраняет устойчивые факты из разговора с главным агентом.' },
+      lessons: { name: 'Разбор уроков', about: 'Переносит уроки из разговора агента в навыки. Продолжает разговор агента на его аккаунте: меняется только модель, и на другой модели разговор не читается из кеша.' },
+      compaction: { name: 'Сжатие контекста', about: 'Пишет сводку прежней работы, когда запуск собственного движка DuckDock подходит к окну модели.' },
     },
   },
   pluginDetail: {
@@ -1941,9 +1955,23 @@ const en: Dict = {
     off: 'Off', automatic: 'Automatic', change: 'Change',
     account: 'Account', accountHint: 'Which connection the requests go through. Automatic takes the first working one.', broken: (name) => `${name}, not working`, noAccount: 'No account is connected for this runtime: add one in Settings → Models.',
     roles: {
-      lead: { name: 'Lead agent', about: 'The project chat and help with writing.' },
+      lead: { name: 'Lead agent', about: 'The project chat; the service models below run on it until you pick others.' },
       doubt: { name: 'Doubter', about: 'Checks the result of a step with an empty context; another model catches other mistakes.' },
       terms: { name: 'Knowledge search terms', about: 'Writes terms in two languages for the sections of the knowledge pages; a small model is enough.' },
+    },
+  },
+  serviceModels: {
+    title: 'Service models', hint: "DuckDock's background work that does not need the main model. Until you pick one, each role runs on the model of its main role; a cheaper model here saves tokens.",
+    same: { lead: 'Same as the lead agent', terms: 'Same as the search terms', run: "Same as the task's agent" },
+    accountHint: 'Which connection the requests of this role go through. By default, the connection of its main role.',
+    sameAccount: { lead: "The lead agent's account", terms: "The search terms' account", run: "The task's account" },
+    roles: {
+      writing: { name: 'Writing help', about: 'Rewrites a fragment of a page or a field on request.' },
+      digest: { name: 'Daily digest', about: 'Writes the opening paragraph of the daily digest.' },
+      improvement: { name: 'Improvement review', about: 'Reads how the work of a project went and proposes changes to pipelines, prompts and skills.' },
+      memory: { name: 'Memory review', about: 'Keeps the standing facts said in a conversation with the lead agent.' },
+      lessons: { name: 'Lesson review', about: "Works what an agent's conversation taught into skills. It continues the agent's conversation on its account: only the model changes, and on another model the conversation is not read from the cache." },
+      compaction: { name: 'Context compaction', about: "Writes the account of the earlier work when a run of DuckDock's own runtime nears the window of its model." },
     },
   },
   pluginDetail: {
