@@ -46,7 +46,18 @@ export function hereAgent(session: Pick<HereSession, 'agent_id'>, readOnly = fal
 export interface Turn { session: HereSession; text: string; actor: Actor; agent: Agent; readOnly: boolean; keepSession: boolean; said: HereRole }
 
 const stopped = new Set<string>();
-export const hereSystemPrompt = (agent: Pick<Agent, 'prompt'>, readOnly: boolean): string => [readOnly ? m().here.reviewPrompt : m().here.prompt, agent.prompt, proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
+export const hereSystemPrompt = (agent: Pick<Agent, 'prompt'>): string => [m().here.prompt, agent.prompt, proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
+
+const readingIn = new Map<string, boolean>();
+export function hereModeNote(was: boolean | undefined, readOnly: boolean): string {
+  if (readOnly) return was === true ? '' : m().here.reviewPrompt;
+  return was === true ? m().here.writesAgain : '';
+}
+function modeNoteOf(turn: Turn, sessionId: string | null): string {
+  const note = hereModeNote(sessionId ? readingIn.get(turn.session.id) : undefined, turn.readOnly);
+  if (turn.keepSession) readingIn.set(turn.session.id, turn.readOnly);
+  return note;
+}
 
 function firstBrief(project: Project, session: HereSession, text: string, skills: string): string {
   const hosts = isolated(project) ? m().internetBrief(allowedHosts(project)) : '';
@@ -74,10 +85,11 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
   const sessionId = turn.keepSession ? session.session_id : null;
   const brief = sessionId ? '' : firstBrief(project, session, turn.text, skillsPrompt(skills));
   const note = turn.keepSession && stopped.delete(session.id) ? m().here.wasStopped : '';
+  const mode = modeNoteOf(turn, sessionId);
   const spec: RunSpec = {
     cwd: session.folder, taskId: null, connectionId: connection.id, native: own.native, asksPerson: true,
-    prompt: [brief, note, turn.text].filter(Boolean).join('\n\n---\n\n'),
-    systemPrompt: hereSystemPrompt(agent, readOnly), model, maxTurns: agent.max_turns, sessionId, abort, env,
+    prompt: [brief, note, mode, turn.text].filter(Boolean).join('\n\n---\n\n'),
+    systemPrompt: hereSystemPrompt(agent), model, maxTurns: agent.max_turns, sessionId, abort, env,
     tools: { ...sharedTools(), ...own.tools },
     guard: hereGuard({ session, readOnly, unreadable: isolation?.denyRead ?? [], signal: abort.signal, actor: turn.actor, agent: agent.name }),
     ...(readOnly ? { withoutTools: fileWriters() } : {}),
