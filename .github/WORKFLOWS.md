@@ -25,7 +25,7 @@ from the workflow file, so renaming a job or the status renames the requirement 
 | `cla.yml` | a pull request is opened, pushed or reopened; a comment on a pull request that signs or starts with `/cla-check`; by hand with a pull request number | See [The contributor licence agreement](#the-contributor-licence-agreement). | yes, **CLA Check** |
 | `pr-labels.yml` | a pull request is opened, edited or reopened | Gives the pull request the label of the type in its title (`feat` → `feature`, `fix` → `fix`, `docs` → `docs`) and takes the others away, so the notes `.github/release.yml` generates sort it. | no |
 | `desktop.yml` | pull requests that touch `desktop/`, the manifests or the lockfile; every push to `main`; called by `release.yml` | Packages the app unsigned on macOS, Windows and Linux, installs each package silently and starts the installed server on a throwaway data folder. | no |
-| `docs-site.yml` | pull requests and pushes that touch `website/`; by hand | Typechecks and builds the docs site. On a push to `main`, or by hand on `main`, it also publishes it to GitHub Pages at docs.duckdock.ai. | no |
+| `docs-site.yml` | pull requests and pushes that touch `website/`; a published release; by hand | Typechecks and builds the docs site. For a published stable release `vX.Y.Z` (not a pre-release) it builds from the tag and publishes to GitHub Pages at docs.duckdock.ai; by hand on `main` it publishes `main`'s docs. | no |
 | `install.yml` | pull requests and pushes that touch `install.sh`, `cli/`, the manifest or the lockfile | Installs from the commit into an empty folder on Linux and macOS and runs the installed command. | no |
 
 ## The contributor licence agreement

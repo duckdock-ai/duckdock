@@ -138,7 +138,7 @@ in CI enforce both.
 | `cla` | A pull request is opened or pushed, a signing comment | Every author signed the contributor licence agreement. |
 | `desktop` | Pull requests that touch the app, the manifests or the lockfile; pushes to `main` or `release/*` | Packages the app on macOS, Windows and Linux, installs each package and checks that its server answers. |
 | `install` | Pull requests that touch `install.sh`, `cli/`, the manifest or the lockfile | Installs from the commit into an empty folder on Linux and macOS, and updates the newest stable version to the commit. |
-| `docs-site` | Pull requests and pushes that touch `website/` | Typechecks and builds these docs; on `main` it also publishes them. |
+| `docs-site` | Pull requests and pushes that touch `website/`; a published release; by hand | Typechecks and builds these docs. A published stable release `vX.Y.Z` publishes them from its tag, so they describe the newest stable version; running it by hand on `main` publishes a docs-only fix. |
 
 Three checks are required to merge into `main` and `release/*`: **All checks pass**, **Commit messages**
 and **CLA Check**.
