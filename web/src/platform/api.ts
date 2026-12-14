@@ -186,6 +186,7 @@ export function decisionOf(line: ChatLine): Decision | null {
     return v && typeof v === 'object' && 'options' in v && Array.isArray(v.options) ? v as Decision : null;
   } catch { return null; }
 }
+export interface DeliveryRow { id: number; kind: string; text: string; status: 'pending' | 'sending' | 'sent' | 'failed'; attempts: number; next_at: number | null; last_error: string | null; created: number }
 export interface NotifyShown extends NotifySettings { chat_problem: string; digest_sent: number | null; chat_connections: { id: string; name: string; service: string }[] }
 export type { Digest, Week, NotifySettings, Notice };
 export type NoticeRules = Record<string, Record<string, boolean>>;

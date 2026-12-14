@@ -91,7 +91,7 @@ export function SettingsPage({ state, project, section, item, language, session,
   return (
     <SettingsFrame trail={[home, { label: sectionTitle(t, section) }]} title={sectionTitle(t, section)} lead={t.settings.leads[section] ?? ''} search={search}>
       {section === 'general' && <GeneralSettings language={language} theme={theme} updates={state.desktop_updates} onLanguage={onLanguage} notify={notify} />}
-      {section === 'notifications' && <NotificationSettings notify={notify} />}
+      {section === 'notifications' && <NotificationSettings state={state} notify={notify} />}
       {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
       {section === 'accounts' && <AccountsPanel notify={notify} />}
       {section === 'models' && <ModelsPanel connections={state.connections} agents={state.agents} runtimes={state.runtimes} notify={notify} />}

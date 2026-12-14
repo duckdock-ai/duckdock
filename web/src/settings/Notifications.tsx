@@ -7,7 +7,8 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { TimeInput } from '@astryxdesign/core/TimeInput';
 import { createISOTimeString } from '@astryxdesign/core/utils';
 import { NOTIFY_CHANNELS, NOTIFY_KINDS, offers, type NotifyChannel, type NotifyKind } from '../../../server/src/people/notify.shared';
-import { api, type NotifyShown } from '../platform/api';
+import { api, type NotifyShown, type State } from '../platform/api';
+import { Deliveries } from './Deliveries';
 import { useT } from '../platform/i18n';
 import { SettingGroup, SettingRow } from '../platform/SettingRows';
 import { showSection } from '../platform/route';
@@ -19,7 +20,7 @@ const TIME_WIDTH = 120;
 const PICK_WIDTH = 260;
 type Patch = Partial<Pick<NotifyShown, 'quiet' | 'chat' | 'digest'>> & { kinds?: Partial<Record<NotifyKind, Partial<Record<NotifyChannel, boolean>>>> };
 
-export function NotificationSettings({ notify }: { notify: (m: string) => void }) {
+export function NotificationSettings({ state, notify }: { state: State; notify: (m: string) => void }) {
   const t = useT();
   const [shown, setShown] = useState<NotifyShown | null>(null);
   const load = useCallback(() => api<NotifyShown>('/person/notify').then(setShown).catch((e: Error) => notify(e.message)), [notify]);
@@ -32,6 +33,7 @@ export function NotificationSettings({ notify }: { notify: (m: string) => void }
       <DesktopPermission />
       <Quiet shown={shown} onSave={save} />
       <Chat key={`${shown.chat.connection}:${shown.chat.channel}`} shown={shown} onSave={save} notify={notify} onTested={load} />
+      <Deliveries state={state} notify={notify} />
       <DigestPlan shown={shown} onSave={save} notify={notify} onSent={load} />
       <Text type="supporting" color="secondary">{t.notify.footnote}</Text>
     </section>

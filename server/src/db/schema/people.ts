@@ -52,7 +52,6 @@ export const notifySettings = sqliteTable('notify_settings', {
     chat: text().notNull().default('{}'),
     digest: text().notNull().default('{}'),
     digest_sent: integer(),
-    chat_problem: text().notNull().default(''),
     updated: integer().notNull(),
 });
 
