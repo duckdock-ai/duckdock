@@ -18,6 +18,10 @@ describe('reference names in the repository', () => {
     expect(referenceMentions('Connect Linear, Jira and Notion, or sign in to Codex. Some services (such as Linear) offer OAuth.')).toEqual([]);
   });
 
+  test('a model id that carries a product name passes', () => {
+    expect(referenceMentions('{"nousresearch/hermes-4-405b":{"context":131072}}')).toEqual([]);
+  });
+
   test('the legal notices and binary files are not scanned', () => {
     expect(scannedFile('THIRD_PARTY.md')).toBe(false);
     expect(scannedFile('web/public/icon.png')).toBe(false);
