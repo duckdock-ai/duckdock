@@ -32,7 +32,7 @@ export interface Improvement {
   reason: string; result: string; decided_by: string | null; decided: number | null; run_id: string | null; created: number;
 }
 export interface ImprovementReview { summary: string; proposed: string[]; skipped: { title: string; why: string }[]; tokens: number }
-export interface Project { release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; check_command: string; prepare_command: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
+export interface Project { release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; check_command: string; prepare_command: string; gate?: string; risk_paths?: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }
@@ -87,6 +87,11 @@ export function storyProgress(story: Pick<Task, 'id'>, tasks: Task[]) { const ow
 export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>, tasks: Task[]): Task[] => needsOf(task).flatMap((id) => tasks.filter((t) => t.id === id && !waitEnds(task, t)));
 export const isStopped = (task: Pick<Task, 'status'>): boolean => task.status === STOPPED_STATUS;
 export const answersFor = (task: Pick<Task, 'called_by' | 'pipeline_id'>, tasks: Task[]): Task | undefined => (task.called_by && !task.pipeline_id ? tasks.find((one) => one.id === task.called_by) : undefined);
+export interface EvidenceKind { id: string; key: string; name: string; shipped: string; applies: 'always' | 'criteria' | 'check' | 'review'; counts: string; position: number; off: number }
+export interface GateCheck { left: string; operator: 'equals' | 'not_equals' | 'contains' | 'not_contains' | 'empty' | 'not_empty' | 'greater' | 'less' | 'matches'; right: string; value: string; passed: boolean }
+export interface TaskGate { state: 'not_applicable' | 'satisfied' | 'unsatisfied' | 'overridden'; blocks: boolean; checks: GateCheck[] }
+export type EvidenceState = 'passed' | 'failed' | 'outdated' | 'missing';
+export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; level: string }
 export interface TaskBadge { plugin: string; id: string; text: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple' }
 export interface TaskAction { plugin: string; id: string; label: string; command: string; icon: string }
 export interface Task { pages?: string; inputs?: string; called_by?: string | null; wake?: number | null; badges?: TaskBadge[];
@@ -110,6 +115,8 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   author?: string; author_name?: string;
   waiting?: { kind: WaitKind; people: string[] } | null;
   decides?: boolean;
+  evidence?: EvidenceShown[];
+  gate?: TaskGate;
   agent_id: string | null; branch: string | null; delivered?: string; conversation_id?: string | null; follow_up?: string; session_id: string | null; pending_input: string;
   activity: string; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
   pipeline_id: string | null; stage_id: string | null; loops: number; version_id?: string | null;
@@ -130,7 +137,7 @@ export const serviceOfRef = (list: { id: string; name: string; service: string }
 export interface Described { author: string; homepage: string; repository: string; license: string; keywords: string[]; logo: string; brandColor: string; longDescription: string; screenshots: string[] }
 export interface PluginShown { described?: Described; ui?: PluginUi | null; id: string; name: string; version: string; source: 'core' | 'folder' | 'part'; state: 'on' | 'off' | 'failed'; error: string; about: string; steps: string[]; performs: string[]; services: string[]; commands: string[]; tools: string[]; hooks: string[]; tasks?: string[]; needs?: { kind: 'plugin' | 'connection'; id: string; met: boolean }[]; settings: boolean; log?: { at: number; text: string }[] }
 export interface DesktopUpdatePreferences { automatic: boolean; preview: boolean }
-export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[]; plugins?: PluginShown[]; plugins_folder?: string; services?: ServiceSpec[]; products?: ProductSpec[]; service_connections: ServiceConnection[]; processes?: TaskProcess[]; environments?: Environment[]; triggers?: Trigger[]; proposals?: { id: string; task_id: string }[]; notice_kinds: string[]; notice_channels: string[]; projects: Project[]; agents: Agent[]; tasks: Task[]; pipelines: Pipeline[]; flows?: Record<string, FlowVersionGraph>; runtimes: Runtime[]; language: Language; theme?: string; chat_model: string; chat_effort: string; setup_later: boolean; desktop_updates: DesktopUpdatePreferences; connections: Connection[]; tool_servers: ToolServer[]; step_types: StepTypeInfo[]; views?: SavedView[] }
+export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[]; plugins?: PluginShown[]; plugins_folder?: string; services?: ServiceSpec[]; products?: ProductSpec[]; service_connections: ServiceConnection[]; processes?: TaskProcess[]; environments?: Environment[]; triggers?: Trigger[]; proposals?: { id: string; task_id: string }[]; notice_kinds: string[]; notice_channels: string[]; projects: Project[]; agents: Agent[]; tasks: Task[]; pipelines: Pipeline[]; flows?: Record<string, FlowVersionGraph>; runtimes: Runtime[]; language: Language; theme?: string; chat_model: string; chat_effort: string; setup_later: boolean; desktop_updates: DesktopUpdatePreferences; connections: Connection[]; tool_servers: ToolServer[]; step_types: StepTypeInfo[]; views?: SavedView[]; evidence_kinds?: EvidenceKind[] }
 
 export interface ViewSettings { layout: 'board' | 'table'; group: string; filter: Filter; sort: { property: string; desc: boolean } | null; lanes: boolean; open: 'side' | 'full' }
 export interface SavedView { id: string; project_id: string; collection: string; name: string; position: number; settings: ViewSettings }

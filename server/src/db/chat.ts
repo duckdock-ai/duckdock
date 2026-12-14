@@ -1,3 +1,4 @@
+import { redacted } from '../platform/redact.js';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lt, max, sql, type SQL } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
@@ -88,7 +89,7 @@ export function listChat(projectId: string): ChatMessage[] {
 export function addChat(projectId: string, role: ChatMessage['role'], text: string, { images: imageNames = [], conversationId, uuid = undefined }: ChatExtra = {}): ChatMessage {
   const ts = Date.now();
   const conversation = (conversationId && getConversation(conversationId)) || currentConversation(projectId);
-  const message = orm.insert(chat).values({ project_id: projectId, ts, role, text, images: JSON.stringify(imageNames), conversation_id: conversation.id, uuid: uuid ?? null }).returning().get();
+  const message = orm.insert(chat).values({ project_id: projectId, ts, role, text: redacted(text), images: JSON.stringify(imageNames), conversation_id: conversation.id, uuid: uuid ?? null }).returning().get();
   const named = !conversation.title && role === 'user' && text.trim();
   setConversation(conversation.id, { updated: ts, title: named ? titleOf(text) : conversation.title });
   if (named) announce({ type: 'conversations', project_id: projectId });
@@ -118,7 +119,7 @@ export function branchConversation(from: Conversation, { title, session_id, befo
 }
 export const getChatMessage = (id: number): ChatMessage | undefined => orm.select().from(chat).where(eq(chat.id, id)).get();
 export function setChatText(id: number, text: string): ChatMessage | undefined {
-  const message = orm.update(chat).set({ text }).where(eq(chat.id, id)).returning().get();
+  const message = orm.update(chat).set({ text: redacted(text) }).where(eq(chat.id, id)).returning().get();
   if (message) announce({ type: 'chat_update', message });
   return message;
 }

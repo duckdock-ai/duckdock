@@ -1,0 +1,29 @@
+name: Something DuckDock should do
+description: A feature or a change of behaviour. Wait for a maintainer's answer before opening a pull request.
+labels: [feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to get done and where DuckDock stands in the way. Not the solution yet.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: What a person would see or be able to do.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: The workaround, if there is one.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Taking it on
+      options:
+        - label: I would open the pull request once a maintainer agrees.

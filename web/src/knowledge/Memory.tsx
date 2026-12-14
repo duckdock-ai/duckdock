@@ -36,8 +36,8 @@ const MAX_DEPTH = 8;
 const TREE_INDENT = 6;
 const TREE_LEVEL_INDENT = 14;
 
-const KINDS: Kind[] = ['plan', 'decision', 'note', 'diagram'];
-const KIND_ORDER: Record<Kind, number> = { plan: 0, decision: 1, note: 1, diagram: 1, area: 2 };
+const KINDS: Kind[] = ['plan', 'decision', 'standard', 'gotcha', 'note', 'diagram'];
+const KIND_ORDER: Record<Kind, number> = { plan: 0, decision: 1, standard: 1, gotcha: 1, note: 1, diagram: 1, area: 2 };
 
 
 const parentOf = (all: Entry[], entry: Entry): Entry | undefined => { const id = entry.parent_id; return id ? all.find((x) => x.id === id) : undefined; };

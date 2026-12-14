@@ -139,6 +139,7 @@ another direct write.
 | `models` | Model checking and the code graph |
 | `agents` | Agents, connections, runtimes and their adapters |
 | `improve` | Proposals to improve the harness itself from run signals, with their review |
+| `here` | A session where one agent works in a person's folder in place, from the terminal: approvals, the turn, handing work to a task |
 | `notify` | Personal notification settings, the daily digest and the weekly review |
 | `routes` | HTTP routes, known only to the entry |
 

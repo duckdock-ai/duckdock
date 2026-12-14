@@ -43,6 +43,7 @@ export interface RunSpec {
   repoSettings?: boolean;
   guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
   inbox?: Inbox;
+  asksPerson?: boolean;
   waitsOnPerson?: () => boolean;
   resumedAfterPerson?: boolean;
   isolation?: Isolation;

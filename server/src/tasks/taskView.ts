@@ -9,6 +9,9 @@ import { taskPulse } from '../agents/pulse.js';
 import { steerable } from '../flows/agentRun.js';
 import type { Pulse } from '../agents/pulse.shared.js';
 import { authorName, waitingOf, type Waiting } from '../people/waiting.js';
+import { taskEvidence } from '../flows/evidenceCommands.js';
+import type { EvidenceShown } from '../flows/evidence.js';
+import { gateOf, NO_GATE, type Gate } from '../flows/gate.js';
 
 export interface TaskView extends Task {
   status_id: string;
@@ -24,6 +27,8 @@ export interface TaskView extends Task {
   steers: boolean;
   fields_damaged: string[];
   fields_off: { key: string; value: string }[];
+  evidence: EvidenceShown[];
+  gate: Gate;
 }
 
 export function shown(task: Task): TaskView {
@@ -32,5 +37,6 @@ export function shown(task: Task): TaskView {
   const status_id = project ? statusOf(task, project, flow ?? null).id : task.status;
   const asked = task.status === 'review' ? flow?.stages.find((s) => s.id === task.stage_id)?.settings : undefined;
   const fields = pluginFieldsOf(task);
-  return { ...task, props: JSON.stringify({ ...taskProps(task), ...fields.values }), fields_damaged: fields.damaged, fields_off: fields.off, status_id, pulls: livesFirst(pullsOfTask(task.id).map(shownPull)), accept_label: asked?.accept?.trim() ?? '', return_label: asked?.back?.trim() ?? '', ahead: project && task.status === 'review' ? stepsAhead(task, project).map((s) => ({ name: s.name, kind: s.kind })) : [], author_name: authorName(task), waiting: waitingOf(task), decides: awaitsDecision(task), pulse: taskPulse(task.id), steers: steerable(task.id), badges: taskBadges(task) };
+  const decides = awaitsDecision(task);
+  return { ...task, props: JSON.stringify({ ...taskProps(task), ...fields.values }), fields_damaged: fields.damaged, fields_off: fields.off, status_id, pulls: livesFirst(pullsOfTask(task.id).map(shownPull)), accept_label: asked?.accept?.trim() ?? '', return_label: asked?.back?.trim() ?? '', ahead: project && task.status === 'review' ? stepsAhead(task, project).map((s) => ({ name: s.name, kind: s.kind })) : [], author_name: authorName(task), waiting: waitingOf(task), decides, evidence: task.status === 'review' ? taskEvidence(task) : [], gate: decides ? gateOf(task) : NO_GATE, pulse: taskPulse(task.id), steers: steerable(task.id), badges: taskBadges(task) };
 }

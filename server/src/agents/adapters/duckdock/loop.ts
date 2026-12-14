@@ -45,7 +45,9 @@ export interface LoopSpec {
   sessionId: string | null;
   fork: boolean;
   taskId: string | null;
+  compactor?: Compactor | undefined;
 }
+export interface Compactor { port: ModelPort; model: string; output: number }
 
 type Finished = AgentEventOf<'finished'>;
 type ToolResult = Extract<Part, { type: 'tool_result' }>;
@@ -124,8 +126,8 @@ async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEven
 }
 
 async function* compactNow(run: Run): AsyncGenerator<AgentEvent, boolean> {
-  const { port, model, signal } = run.spec;
-  const work = compact({ port, model, signal, output: run.limits.output, context: run.context, inputTokens: run.lastInput, window: run.limits.window });
+  const { port, model, output } = run.spec.compactor ?? { ...run.spec, output: run.limits.output };
+  const work = compact({ port, model, signal: run.spec.signal, output, context: run.context, inputTokens: run.lastInput, window: run.limits.window });
   let step = await work.next();
   while (!step.done) {
     if (run.meter.take(step.value)) yield { type: 'pulse', pulse: run.meter.pulse() };

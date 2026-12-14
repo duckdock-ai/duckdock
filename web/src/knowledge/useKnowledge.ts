@@ -5,7 +5,7 @@ import { linkTarget, pageLink, sectionLink } from '../../../server/src/knowledge
 import { ROUTE_CHANGED, routeChanged } from '../platform/route';
 import type { ShownSource } from '../../../server/src/knowledge/pageSource.shared';
 
-export type Kind = 'plan' | 'decision' | 'note' | 'area' | 'diagram';
+export type Kind = 'plan' | 'decision' | 'note' | 'area' | 'diagram' | 'gotcha' | 'standard';
 export interface Entry { id: string; kind: Kind; title: string; body: string; author: string; task_id: string | null; updated: number; version: number; status: 'active' | 'obsolete'; parent_id: string | null; position: number; pinned: number; icon: string; layout: string; properties: string; props: string; origin: 'person' | 'lead' | 'agent' | 'review' | 'dock'; confirmed: number; source?: ShownSource | null }
 export interface Draft { id?: string; kind: Kind; title: string; body: string; base?: number }
 const FLASH_MS = 6000;

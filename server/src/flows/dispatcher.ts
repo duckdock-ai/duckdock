@@ -25,7 +25,9 @@ import { entryOf, lineFrom, moveBy, outcomeKind, stageAt, type Move } from './ro
 import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS } from '../platform/units.js';
 import { flowOf, memberEnds, runEnds, stepBegins, stepEnds, stepFailed, stepSpent } from './flow.js';
 import { Active, AgentRun, Part, Place, stopRun, track, unread, untrack } from './agentRun.js';
-import { conclude, verdictOf } from './agentEnd.js';
+import { conclude, judged } from './agentEnd.js';
+import { stepSettled } from './evidence.js';
+import { gateSettings, projectGateOf } from '../projects/projectGate.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
@@ -119,11 +121,13 @@ function routeOf(task: Task): Pipeline {
   const ids = reads ? ['$human'] : ['$check', '$human', '$delivery'];
   const next = () => present(ids.shift(), 'step id');
   const delivery = pullsOfTask(task.id).some((pull) => pull.origin === 'taken') ? stepType(STEP.pull) : undefined;
-  const stages = reads && task.called_by ? solo : reads ? readingRoute(solo, next, m().stepNames) : standardRoute(solo, next, m().stepNames, delivery);
+  const settings = gateSettings(projectGateOf(getProject(task.project_id)?.gate ?? ''));
+  const built: Stage[] = reads && task.called_by ? solo : reads ? readingRoute(solo, next, m().stepNames) : standardRoute(solo, next, m().stepNames, delivery);
+  const stages = built.map((stage) => (byHuman(stepType(stage.kind)) && Object.keys(settings).length ? { ...stage, settings: { ...stage.settings, ...settings } } : stage));
   return { id: '', name: '', purpose: '', stages, edges: chainEdges(stages), max_loops: 0, created: 0, layout: noLayout(), published_id: null, inputs: null };
 }
 
-function routeIfAny(task: Task): Pipeline | undefined {
+export function routeIfAny(task: Task): Pipeline | undefined {
   if (task.pipeline_id) return flowOf(task);
   return task.stage_id && (getAgent(task.agent_id) ?? listAgents()[0]) ? routeOf(task) : undefined;
 }
@@ -180,6 +184,7 @@ async function runDock(taskId: string, project: Project, pipeline: Pipeline, sta
     const timeoutMs = policyOf(stage).timeoutMs || CHECK_TIMEOUT_MS;
     if (step.inWorktree && !task.worktree) setTask(taskId, await workplace(project, task), false);
     const result = await tried(taskId, stage, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs }));
+    if (!stepType(stage.kind)?.readOnly) await stepSettled(taskId, project, task.title);
     const now = getTask(taskId);
     if (now?.status === 'running') settle(now, at, hasFailed(stage, result) ? goesOn(stage, result.note ?? '') ?? result : result);
   } catch (e) {
@@ -227,6 +232,7 @@ function hold(taskId: string, runId: string | null, held: Omit<Held, 'kind'>) {
   say(taskId, runId, text);
   noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(hosts.length ? { hosts } : {}), ...(denials.length ? { denials } : {}) } });
   setTask(taskId, { status: 'review', activity: '' });
+  announce('waitsForPerson', { taskId });
 }
 
 function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
@@ -239,6 +245,7 @@ function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
     say(task.id, runId, m().waitsForPerson(next.name));
     stepBegins(task, pipeline, next, '');
     setTask(task.id, { ...moved, status: 'review', wake: answerBy(next) });
+    announce('waitsForPerson', { taskId: task.id });
     return;
   }
   if (result.outcome === PASS) say(task.id, runId, m().stagePassed(stage.name, next.name));
@@ -300,11 +307,15 @@ export function accept(task: Task, values?: Record<string, unknown>) {
 
 const tokensOf = (pulse: Pulse | null | undefined) => ({ tokens_in: pulse?.input ?? 0, tokens_out: pulse?.tokens ?? 0, cache_read: pulse?.cacheRead ?? 0, cache_write: pulse?.cacheWrite ?? 0, cache_write_hour: pulse?.cacheWriteHour ?? 0 });
 
-export function decisionForm(task: Task): Record<string, unknown> | null {
+export function personStage(task: Task): Stage | null {
   const route = routeIfAny(task);
   const stage = route && stageAt(route, task.stage_id);
-  if (!stage || !byHuman(stepType(stage.kind))) return null;
-  return readJson(stage.settings?.form ?? '', z.record(z.string(), z.unknown()).nullable(), null);
+  return stage && byHuman(stepType(stage.kind)) ? stage : null;
+}
+
+export function decisionForm(task: Task): Record<string, unknown> | null {
+  const stage = personStage(task);
+  return stage ? readJson(stage.settings?.form ?? '', z.record(z.string(), z.unknown()).nullable(), null) : null;
 }
 
 async function runTask(task: Task, project: Project) {
@@ -377,6 +388,12 @@ async function limitLifts(run: AgentRun): Promise<number | null> {
   return agent ? limitLiftsAt(agent) : null;
 }
 
+function workSettled(run: AgentRun): Promise<void> {
+  const { task, at, outcome } = run;
+  if (stepType(at.stage.kind)?.readOnly || readsOnly(run)) return Promise.resolve();
+  return stepSettled(task.id, at.project, outcome.result?.summary || task.title);
+}
+
 async function afterRun(run: AgentRun) {
   const { task, at, state } = run;
   const now = getTask(task.id);
@@ -397,7 +414,8 @@ async function afterRun(run: AgentRun) {
     if (on && still?.status === 'running') settle(still, at, on); else blocked(task.id, run.error, state.runId);
     return;
   }
-  await conclude(now, run)
+  await workSettled(run)
+    .then(() => conclude(now, run))
     .then((result) => { if (result) settle(getTask(task.id) ?? now, at, result); })
     .catch((e) => blocked(task.id, e, state.runId));
 }
@@ -418,7 +436,7 @@ async function memberEnd(task: Task, at: Omit<Place, 'runId'>, part: Part): Prom
   if (run.outcome.denials.length) return holds(m().agentDenialsHeld(run.outcome.denials), true, [], run.outcome.denials);
   if (run.outcome.hosts.length) return holds(m().agentAsksHosts(run.outcome.hosts), true, run.outcome.hosts);
   if (run.outcome.question) return holds(m().agentAsks(run.outcome.question), true);
-  return verdictOf(task, run);
+  return judged(task, run);
 }
 
 async function runGroup(task: Task, at: Place, fresh: boolean) {

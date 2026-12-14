@@ -6,6 +6,7 @@ import { NOTHING_SPENT, endRunRow, getProject, getTask, newId, RUN_KIND, runsSin
 import { CommandError, define } from '../platform/command.js';
 import { taskDiff } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
+import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
 
 export const DOUBT_ROUNDS = 3;
 const CLAIM_CHARS = 4000;
@@ -28,6 +29,8 @@ Rules:
 - Every remark names the place (file and line when the change shows it) and says what would go wrong, concretely. No advice about style, naming or taste.
 - Do not invent a problem to have something to say. If you find nothing, answer with the single word ${NOTHING}.
 - Answer with a numbered list of remarks, most serious first, at most seven. Nothing else.`;
+
+const remarkCount = (answer: string): number => Math.max(1, answer.split('\n').filter((line) => /^\s*\d+[.)]\s/.test(line)).length);
 
 function asked(task: Task, change: string, claim: string): string {
   const criteria = taskCriteria(task).map((c) => `- ${c.text}`).join('\n');
@@ -69,7 +72,10 @@ export const doubtAsk = define({
     if (done >= DOUBT_ROUNDS) return { round: done, left: 0, remarks: [], next: m().doubtSpent(DOUBT_ROUNDS) };
     const answer = await doubted(project, task, claim);
     const left = DOUBT_ROUNDS - done - 1;
-    if (answer.trim() === NOTHING) return { round: done + 1, left, remarks: [], next: m().doubtNothing };
+    const nothing = answer.trim() === NOTHING;
+    const remarks = nothing ? 0 : remarkCount(answer);
+    await recordEvidence({ task: getTask(task.id) ?? task, project, kind: EVIDENCE_KIND.goals, step: DOUBTER, source: EVIDENCE_SOURCE.doubter, status: nothing ? 'passed' : 'failed', data: { round: done + 1, remarks: nothing ? '' : answer.slice(0, CLAIM_CHARS), [OPEN_FIELD]: remarks } });
+    if (nothing) return { round: done + 1, left, remarks: [], next: m().doubtNothing };
     return { round: done + 1, left, remarks: answer, next: m().doubtSettle(left) };
   },
 });

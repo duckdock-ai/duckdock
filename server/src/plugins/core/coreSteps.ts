@@ -26,6 +26,7 @@ const DECISION_NAMES: StepSetting[] = [
     ru: { label: 'Название решения «вернуть»', hint: 'Что написано на кнопке, которой человек возвращает задачу с замечанием. Пусто: «Вернуть с замечанием».', example: 'Отклонить' },
     en: { label: 'Name of the returning decision', hint: 'What the button that sends the task back with a remark says. Empty: "Return with a remark".', example: 'Reject' },
   } },
+  { id: 'criteria', pick: 'checks' }, { id: 'criteria_combine', choices: COMBINE, fallback: 'all' }, { id: 'criteria_block', choices: SWITCH, fallback: 'off' },
 ];
 
 const CORE_STEP_TYPES: StepType[] = [

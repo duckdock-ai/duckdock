@@ -1,11 +1,13 @@
 import { taskValues } from '../fields/taskExtensions.js';
 import { flowStore, taskReport, type FlowStep, type Task } from '../db.js';
 import { stepValue, type FinishedStep } from './stepField.js';
-import { INPUT_VALUE, PROP_VALUE, STEP_VALUE, TASK_VALUES } from '../shapes/stepValues.shared.js';
+import { EVIDENCE_DATA, EVIDENCE_FIELDS, EVIDENCE_VALUE, INPUT_VALUE, PROP_VALUE, STEP_VALUE, TASK_VALUES } from '../shapes/stepValues.shared.js';
+import { evidenceValue } from './evidence.js';
 import { taskInputs, valueText } from '../fields/inputFiles.js';
 
 const escaped = (id: string) => id.replace('.', '\\.');
-const PLACE = new RegExp(`\\{\\{(${TASK_VALUES.map(escaped).join('|')}|(?:${escaped(INPUT_VALUE)}|${escaped(PROP_VALUE)})\\.[\\w-]+|${STEP_VALUE}\\.[^.{}]+(?:\\.[\\w.-]+)?)\\}\\}`, 'g');
+const EVIDENCE_PLACE = `${EVIDENCE_VALUE}\\.[a-z][a-z0-9_]*\\.(?:${EVIDENCE_FIELDS.join('|')}|${EVIDENCE_DATA}\\.[a-z][a-z0-9_]*)`;
+const PLACE = new RegExp(`\\{\\{(${TASK_VALUES.map(escaped).join('|')}|(?:${escaped(INPUT_VALUE)}|${escaped(PROP_VALUE)})\\.[\\w-]+|${EVIDENCE_PLACE}|${STEP_VALUE}\\.[^.{}]+(?:\\.[\\w.-]+)?)\\}\\}`, 'g');
 
 export interface TrialTask extends Task { trial: FinishedStep[] }
 const doneSteps = (task: Task | TrialTask): FinishedStep[] => {
@@ -22,6 +24,7 @@ export function withTask(text: string, task: Task | null, shape: (value: string)
   const named = (key: string): string => {
     if (key.startsWith(`${INPUT_VALUE}.`)) return valueText(task.project_id, taskInputs(task)[key.slice(INPUT_VALUE.length + 1)]);
     if (key.startsWith(`${PROP_VALUE}.`)) return valueText(task.project_id, taskValues(task)[key.slice(PROP_VALUE.length + 1)]);
+    if (key.startsWith(`${EVIDENCE_VALUE}.`)) return evidenceValue(task.id, key.slice(EVIDENCE_VALUE.length + 1));
     return key.startsWith(`${STEP_VALUE}.`) ? stepValue(doneSteps(task), key) : values[key]?.() ?? '';
   };
   return text.replace(PLACE, (_, key: string) => shape(named(key)));

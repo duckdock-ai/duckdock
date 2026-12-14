@@ -63,6 +63,7 @@ export const SETTING_MARKS: SettingMark[] = [
   { mark: 'introduction', section: 'general', label: (t) => t.firstRun.settingsTitle },
   { mark: 'leftovers', section: 'general', label: (t) => t.leftovers.title },
   { mark: 'model_roles', section: 'models', label: (t) => t.modelRoles.title },
+  { mark: 'service_models', section: 'models', label: (t) => t.serviceModels.title },
 ];
 
 export function settingPart(mark: string): ProjectPart | undefined {

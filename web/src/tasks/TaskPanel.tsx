@@ -9,6 +9,8 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
 import { Review } from '../projects/Review';
 import { DecisionBar } from './DecisionBar';
+import { EvidenceLine } from './EvidenceLine';
+import { TaskDecisions } from './TaskDecisions';
 import { CallLinks, StartValues } from './StartValues';
 import { TaskComments } from './TaskComments';
 import { formOf } from '../flows/StartFormEditor';
@@ -281,6 +283,7 @@ function Overview({ task, state, editable, act, notify }: Pick<Props, 'task' | '
       {heldBy(task, state.tasks).length > 0 && <section><h3>{t.release.holds(heldBy(task, state.tasks).length)}</h3><ReleaseTasks release={task} tasks={state.tasks} /></section>}
       {isStory(task) && <section><h3>{t.task.propTasks}</h3><StoryTasks story={task} state={state} onAdd={(title) => act(api('/tasks', 'POST', { project_id: task.project_id, title, parent_id: task.id }))} /></section>}
       <section><h3>{t.task.propCriteria}</h3><Criteria task={task} onChange={(criteria) => act(api(`/tasks/${task.id}`, 'PATCH', { criteria }))} /></section>
+      <TaskDecisions task={task} />
     </div>
   );
 }
@@ -319,7 +322,8 @@ function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'ta
   const [values, setValues] = useState<FieldValues | null>(null);
   const answers = values ?? startingValues(fieldsOf(form, t.lang));
   const missing = form ? missingOf(fieldsOf(form, t.lang), answers) : undefined;
-  const approve = () => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', form ? { values: answers } : undefined)));
+  const held = task.gate?.state === 'unsatisfied' && task.gate.blocks;
+  const approve = (reason?: string) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', { ...(form ? { values: answers } : {}), ...(reason ? (held ? { override: reason } : { why: reason }) : {}) })));
   return (
     <DecisionBar task={task} merge={merge} label={label} busy={busy} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
       {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
@@ -339,6 +343,7 @@ function AnswerBar({ task }: Pick<Props, 'task'>) {
       <div className="review-bar-text">
         <Text weight="medium">{t.task.answerPrompt}</Text>
         <Text type="supporting" color="secondary">{reportOf(task).held?.text || t.task.answerHow}</Text>
+        <EvidenceLine evidence={task.evidence ?? []} />
       </div>
     </div>
   );

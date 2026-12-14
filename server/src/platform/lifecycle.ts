@@ -6,10 +6,11 @@ export interface Lifecycle {
   leadAnswered: { conversationId: string; sender?: PersonRef };
   agentRunOver: { taskId: string; calls: number; readOnly: boolean; learns: boolean; ok: boolean; saved: boolean };
   queueChanged: Record<string, never>;
+  waitsForPerson: { taskId: string };
   pullPushed: { site: string; repo: string };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
-const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = { runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], pullPushed: [] };
+const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = { runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [] };
 export const queueChanged = () => announce('queueChanged', {});
 
 export function when<K extends keyof Lifecycle>(name: K, handler: Handler<K>): void {

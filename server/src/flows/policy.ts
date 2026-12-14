@@ -5,54 +5,10 @@ import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { NETWORK_ASK, type GuardVerdict, type Isolation } from '../agents/adapters/types.js';
-import { m, type Messages } from '../platform/i18n.js';
-import { commandLines } from './shellWords.js';
+import { m } from '../platform/i18n.js';
+import { commandDenial, GLOB_MARK } from './commandFloor.js';
 
 const PROTECTED = [/(^|\/)\.env(\.|$)/, /(^|\/)\.git\//, /(^|\/)id_(rsa|ed25519)/, /\.pem$/];
-type DenyKey = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
-const BASH_DENY: [RegExp, DenyKey][] = [
-  [/\bsudo\b/, 'denySudo'],
-  [/\brm\s+-[a-z]*r[a-z]*\s+(-[a-z]+\s+)*(\/|~|\$HOME)(\s|$)/i, 'denyRmRoot'],
-  [/\b(curl|wget)\b[^|;&]*\|\s*(ba|z)?sh\b/, 'denyPipeToShell'],
-];
-const GIT_DENY: [string, DenyKey][] = [['push', 'denyGitPush'], ['worktree', 'denyWorktree']];
-const GIT_PROGRAM = 'git';
-const GIT_DASHED = /^git-(.+)$/;
-const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--attr-source', '--exec-path']);
-const GIT_ALIAS = /^alias\.([^=]+)=(.*)$/s;
-const SHELL_ALIAS = '!';
-const baseName = (word: string) => word.split('/').at(-1) ?? word;
-const named = (word: string, name: string) => word === name || (GLOB_MARK.test(word) && new Bun.Glob(word).match(name));
-
-function gitSubcommand(argv: string[], from: number): string {
-  const aliases = new Map<string, string>();
-  let at = from;
-  while ((argv[at] ?? '').startsWith('-')) {
-    const option = argv[at] ?? '';
-    const alias = option === '-c' ? GIT_ALIAS.exec(argv[at + 1] ?? '') : null;
-    if (alias?.[1] && alias[2] !== undefined) aliases.set(alias[1], alias[2]);
-    at += GIT_VALUE_OPTIONS.has(option) ? 2 : 1;
-  }
-  const word = argv[at] ?? '';
-  return aliases.get(word) ?? word;
-}
-
-function gitDenial(command: string): DenyKey | null {
-  for (const argv of commandLines(command)) {
-    for (const [at, word] of argv.entries()) {
-      const program = baseName(word);
-      const subcommand = named(program, GIT_PROGRAM) ? gitSubcommand(argv, at + 1) : GIT_DASHED.exec(program)?.[1];
-      if (subcommand === undefined) continue;
-      const denial = subcommand.startsWith(SHELL_ALIAS) ? gitDenial(subcommand.slice(SHELL_ALIAS.length)) : deniedSubcommand(subcommand);
-      if (denial) return denial;
-    }
-  }
-  return null;
-}
-function deniedSubcommand(subcommand: string): DenyKey | null {
-  const first = subcommand.trim().split(/\s+/)[0] ?? '';
-  return GIT_DENY.find(([name]) => named(first, name))?.[1] ?? null;
-}
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', PATCH_TOOL]);
 export const fileWriters = (): string[] => [...WRITE_TOOLS];
 
@@ -65,7 +21,6 @@ const TOOL_PLACES = [
   join('Library', 'Caches'), join('Library', 'pnpm'),
 ];
 const READ_TOOLS: Record<string, string> = { Read: 'file_path', NotebookRead: 'notebook_path', Grep: 'path', Glob: 'path', LS: 'path' };
-const GLOB_MARK = /[*?[{]/;
 const GIT_HOOKS = 'hooks';
 const GIT_CONFIG = 'config';
 
@@ -169,10 +124,8 @@ export function guard(at: Guarded, tool: string, input: Record<string, unknown>)
     if (refused) return refused;
   }
   if (tool === 'Bash') {
-    const cmd = String(input.command ?? '');
-    for (const [re, key] of BASH_DENY) if (re.test(cmd)) return { allow: false, reason: m()[key] };
-    const git = gitDenial(cmd);
-    if (git) return { allow: false, reason: m()[git] };
+    const denial = commandDenial(String(input.command ?? ''));
+    if (denial) return { allow: false, reason: m()[denial] };
   }
   return { allow: true };
 }

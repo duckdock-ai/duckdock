@@ -15,6 +15,7 @@ import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
 import { Again, AgentRun, Started, agentSessions } from './agentRun.js';
 import { readsOnly } from './agentLimits.js';
+import { serviceRun, type RunRole } from '../settings/config.js';
 
 interface Reviewable extends Again { sessionId: string; connectionId: string }
 const reviewable = new Map<string, Reviewable>();
@@ -55,7 +56,7 @@ const onReviewEvent: AgentEventHandlers<Reviewing> = {
 };
 
 export interface Reviewed { saved: string[]; ok: boolean; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; cache_write_hour: number }
-export async function forkedReview(taskId: string, prompt: string, allowed: (tool: string) => boolean): Promise<Reviewed | null> {
+export async function forkedReview(taskId: string, prompt: string, allowed: (tool: string) => boolean, role: RunRole): Promise<Reviewed | null> {
   const kept = reviewOf(taskId);
   if (!kept) return null;
   const outcome = emptyOutcome();
@@ -63,7 +64,8 @@ export async function forkedReview(taskId: string, prompt: string, allowed: (too
   const told: Reviewed = { saved: outcome.saved, ok: false, tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0 };
   const guard: RunSpec['guard'] = (tool) => (allowed(tool) ? { allow: true } : { allow: false, reason: m().deniedByPolicy });
   try {
-    for await (const ev of kept.runtime.start({ ...kept.spec, prompt, images: [], sessionId: kept.sessionId, fork: true, abort: new AbortController(), tools: { ...kept.spec.tools, ...own.tools }, native: own.native, guard })) {
+    const model = serviceRun(role, { model: kept.spec.model, connectionId: kept.connectionId }).model;
+    for await (const ev of kept.runtime.start({ ...kept.spec, model, prompt, images: [], sessionId: kept.sessionId, fork: true, abort: new AbortController(), tools: { ...kept.spec.tools, ...own.tools }, native: own.native, guard })) {
       handleAgentEvent(onReviewEvent, ev, { told });
     }
   } finally { own.close(); }

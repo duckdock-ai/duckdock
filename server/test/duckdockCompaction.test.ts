@@ -92,6 +92,16 @@ test('when clearing is not enough the middle is summarised, the task and the rec
   expect(contextOf(store.read(started?.type === 'started' ? started.sessionId : '') ?? [])[0]?.parts).toEqual(head);
 });
 
+test('a compaction model picked for the run writes the account, and the run model keeps the work', async () => {
+  const worker = fake(WINDOW, (n) => (n === 2 ? callAnswer('c2', NEAR_CEILING, WIDE_TEXT) : n < 4 ? callAnswer(`c${n}`, 1000, WIDE_TEXT) : doneAnswer(100)));
+  const compactor = fake(WINDOW, () => doneAnswer(1));
+  const events = await eventsOf({ ...specOf(worker.port, reader('small')), compactor: { port: compactor.port, model: 'small', output: 1000 } });
+  expect(worker.summaries).toHaveLength(0);
+  expect(compactor.summaries.map((asked) => asked.model)).toEqual(['small']);
+  expect(worker.main.every((asked) => asked.model === 'm')).toBe(true);
+  expect(events.filter((e) => e.type === 'compacted')).toHaveLength(1);
+});
+
 test('a provider that says the prompt is too long gets a compacted history and the same turn again', async () => {
   const { port, main, summaries } = fake(null, (n) => (n === 1 ? callAnswer('a', 100, LONG_TEXT) : n === 2 ? new Error('prompt is too long: 250000 tokens > 200000 maximum') : doneAnswer(100)));
   const events = await eventsOf(specOf(port, reader(BIG)));

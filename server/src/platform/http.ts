@@ -1,3 +1,4 @@
+import { redacted } from './redact.js';
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { CommandError, run, type Actor, type Command } from './command.js';
@@ -11,7 +12,7 @@ const DEFAULT_PORT = 4400;
 export const LOOPBACK = '127.0.0.1';
 export const serverPort = (): number => Number(process.env.DUCKDOCK_PORT ?? DEFAULT_PORT);
 export const localUrl = (path = ''): string => `http://${LOOPBACK}:${serverPort()}${path}`;
-export const refusal = (c: Ctx, e: CommandError) => c.json({ error: e.message }, STATUS[e.code]);
+export const refusal = (c: Ctx, e: CommandError) => c.json({ error: redacted(e.message) }, STATUS[e.code]);
 
 const Fields = z.record(z.string(), z.unknown());
 export async function body(c: Ctx): Promise<Record<string, unknown>> {
