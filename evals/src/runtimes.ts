@@ -56,8 +56,8 @@ function workerModel(plan: RuntimePlan): string {
 
 export async function setUpRuntime(instance: Instance, plan: RuntimePlan): Promise<void> {
   const seen = await read(instance, '/api/state', agentsShape);
-  if (!seen.runtimes.find((one) => one.id === plan.runtime)?.available) throw new Skipped(`${plan.runtime}: DuckDock reports this runtime as not available on this machine`);
-  if (plan.runtime === 'duckdock' && !plan.scriptedUrl && !plan.key) throw new Skipped(`duckdock: DuckDock's own runtime calls the model API directly and needs an Anthropic API key in ${MODEL_KEY}`);
+  if (!seen.runtimes.find((one) => one.id === plan.runtime)?.available) throw new Skipped('DuckDock reports this runtime as not available on this machine');
+  if (plan.runtime === 'duckdock' && !plan.scriptedUrl && !plan.key) throw new Skipped(`DuckDock's own runtime calls the model API directly and needs an Anthropic API key in ${MODEL_KEY}`);
   const anthropic = await anthropicConnection(instance, plan);
   const connection = await workerConnection(instance, plan, anthropic.id);
   const model = workerModel(plan);
