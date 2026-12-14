@@ -26,6 +26,7 @@ import { flowOf, memberEnds, runEnds, stepBegins, stepEnds, stepFailed, stepSpen
 import { Active, AgentRun, Part, Place, stopRun, track, unread, untrack } from './agentRun.js';
 import { conclude, judged } from './agentEnd.js';
 import { stepSettled } from './evidence.js';
+import { gateSettings, projectGateOf } from '../projects/projectGate.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
@@ -118,7 +119,9 @@ function routeOf(task: Task): Pipeline {
   const reads = agent.read_only === 1;
   const ids = reads ? ['$human'] : ['$check', '$human', '$delivery'];
   const route = reads ? readingRoute : standardRoute;
-  const stages = reads && task.called_by ? solo : route(solo, () => present(ids.shift(), 'step id'), m().stepNames);
+  const settings = gateSettings(projectGateOf(getProject(task.project_id)?.gate ?? ''));
+  const built: Stage[] = reads && task.called_by ? solo : route(solo, () => present(ids.shift(), 'step id'), m().stepNames);
+  const stages = built.map((stage) => (byHuman(stepType(stage.kind)) && Object.keys(settings).length ? { ...stage, settings: { ...stage.settings, ...settings } } : stage));
   return { id: '', name: '', purpose: '', stages, edges: chainEdges(stages), max_loops: 0, created: 0, layout: noLayout(), published_id: null, inputs: null };
 }
 

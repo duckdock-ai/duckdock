@@ -249,8 +249,7 @@
 .decision-evidence-item.is-passed > :last-child { color: var(--color-text-success); }
 .decision-evidence-item.is-failed > :last-child { color: var(--color-text-error); }
 .decision-evidence-item.is-outdated > :last-child, .decision-evidence-item.is-missing > :last-child { color: var(--color-text-warning); }
-.decision-gate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--spacing-2); min-width: 0; }
-.decision-gate-item + .decision-gate-item::before { content: '·'; margin-inline-end: var(--spacing-2); color: var(--color-text-secondary); }
+.decision-gate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--spacing-3); min-width: 0; }
 .decision-gate-item.is-met > * { color: var(--color-text-success); }
 .decision-gate-item.is-unmet > * { color: var(--color-text-error); }
 .decision-facts { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 var(--spacing-2); min-width: 0; white-space: nowrap; }

@@ -31,7 +31,7 @@ export interface Improvement {
   reason: string; result: string; decided_by: string | null; decided: number | null; run_id: string | null; created: number;
 }
 export interface ImprovementReview { summary: string; proposed: string[]; skipped: { title: string; why: string }[]; tokens: number }
-export interface Project { release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; check_command: string; prepare_command: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
+export interface Project { release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; check_command: string; prepare_command: string; gate?: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }

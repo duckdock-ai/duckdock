@@ -26,9 +26,11 @@ const plainAnswer = (text: string) => Response.json({ id: 'msg', type: 'message'
 
 const REVIEWED = 'Review the greeting';
 const GOALS = 'Write the hello file';
+const PLAIN_ROUTE = 'Write the plain file';
 const FINDINGS = [{ file: 'hello.txt', line: 1, severity: 'minor', text: 'Say hello in full' }, { file: 'hello.txt', severity: 'minor', text: 'End with a newline' }];
 const SCRIPTS: Record<string, (n: number) => Response> = {
   [REVIEWED]: (n) => (n === 0 ? calls('submit_review', { verdict: 'pass', summary: 'The greeting is fine.', findings: FINDINGS }) : said('Done.')),
+  [PLAIN_ROUTE]: (n) => (n === 0 ? calls('Write', { file_path: 'plain.txt', content: 'plain\n' }) : n === 1 ? calls('report_result', { summary: 'Wrote plain.txt.' }) : said('Done.')),
   [GOALS]: (n) => (n === 0 ? calls('Write', { file_path: 'hello.txt', content: 'hello\n' }) : n === 1 ? calls('report_result', { summary: 'Wrote hello.txt.', criteria: [{ text: 'hello.txt says hello', met: true, evidence: 'hello.txt line 1' }] }) : said('Done.')),
 };
 const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
@@ -193,4 +195,39 @@ test('a gate that only shows lets the task be accepted without a reason', async 
   const task = await gated('Gate shown', [{ left: '{{evidence.review.status}}', operator: 'equals', right: 'passed' }], 'off');
   await dock.call('task.approve', { id: task.id }, z.unknown());
   expect((await until(async () => { const now = await gateOfTask(task.id); return now?.status === 'done' ? now : undefined; }, WAIT_MS, 'the task to be done')).status).toBe('done');
+}, TEST_WITHIN_MS);
+
+const decisionShape = z.array(z.object({ kind: z.string(), decider_kind: z.string(), why: z.string(), page_id: z.string().nullable(), evidence: z.string() }));
+const pageShape = z.object({ id: z.string(), kind: z.string(), title: z.string(), body: z.string(), origin: z.string(), confirmed: z.number(), parent_id: z.string().nullable() });
+const pageOf = async (id: string) => (await dock.get(`/api/projects/${projectId}/memory`, z.array(pageShape))).find((one) => one.id === id);
+
+test('every decision goes into the log with the evidence of the moment; one with a reason, or an override, also becomes a confirmed decision page', async () => {
+  const plain = await started('Logged plainly', [{ name: 'Write', type: 'command', settings: { command: 'echo l > l.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }]);
+  await dock.call('task.approve', { id: plain.id }, z.unknown());
+  const [logged] = await dock.call('decision.log', { task_id: plain.id }, decisionShape);
+  expect(logged).toMatchObject({ kind: 'accepted', decider_kind: 'person', why: '', page_id: null });
+  expect(JSON.parse(logged?.evidence ?? '[]')).toEqual([expect.objectContaining({ kind: 'check', state: 'passed' })]);
+  const reasoned = await started('Logged with a reason', [{ name: 'Write', type: 'command', settings: { command: 'echo r > r.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }]);
+  await dock.call('task.approve', { id: reasoned.id, why: 'Keeps the greeting short' }, z.unknown());
+  const [kept] = await dock.call('decision.log', { task_id: reasoned.id }, decisionShape);
+  const page = await pageOf(kept?.page_id ?? '');
+  expect(page).toMatchObject({ kind: 'decision', origin: 'person', confirmed: 1 });
+  expect(page?.body).toContain('Keeps the greeting short');
+  expect(page?.body).toContain('Check: passed');
+}, TEST_WITHIN_MS);
+
+test('a return is logged with its remark but makes no knowledge page', async () => {
+  const task = await started('Returned once', [{ name: 'Write', type: 'command', settings: { command: 'echo b > b2.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }]);
+  await dock.call('task.reject', { id: task.id, comment: 'Name the file better' }, z.unknown());
+  const [logged] = await dock.call('decision.log', { task_id: task.id }, decisionShape);
+  expect(logged).toMatchObject({ kind: 'returned', why: 'Name the file better', page_id: null });
+}, TEST_WITHIN_MS);
+
+test('a task without a pipeline is held by the project gate', async () => {
+  const gatedProject = (await dock.call('project.create', { repo_path: repository({ 'README.md': 'z\n' }), name: 'Gated project' }, idShape)).id;
+  await dock.call('project.update', { id: gatedProject, isolation: 'off', check_command: 'true', gate: { criteria: [{ left: '{{evidence.check.status}}', operator: 'equals', right: 'passed' }, { left: '{{evidence.review.status}}', operator: 'equals', right: 'passed' }], combine: 'all', block: true } }, z.unknown());
+  const made = await dock.call('task.create', { project_id: gatedProject, title: PLAIN_ROUTE, description: 'Write plain.txt.', agent_id: coder, start: true }, idShape);
+  await waiting(made.id);
+  expect((await gateOfTask(made.id))?.gate).toMatchObject({ state: 'unsatisfied', blocks: true, checks: [{ value: 'passed', passed: true }, { value: 'missing', passed: false }] });
+  await expect(dock.call('task.approve', { id: made.id }, z.unknown())).rejects.toThrow('409');
 }, TEST_WITHIN_MS);

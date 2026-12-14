@@ -10,3 +10,4 @@ export * from './tasks.js';
 export * from './improvements.js';
 export * from './here.js';
 export * from './evidence.js';
+export * from './decisions.js';

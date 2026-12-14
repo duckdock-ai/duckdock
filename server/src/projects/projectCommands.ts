@@ -1,3 +1,4 @@
+import { projectGateShape } from './projectGate.js';
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { parseRules } from '../people/attention.js';
@@ -88,7 +89,7 @@ export const projectBranches = define({
 });
 
 const ICON_LENGTH = 8;
-const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens'] as const;
+const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'gate'] as const;
 const unique = (list: string[]) => JSON.stringify([...new Set(list)]);
 interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number }
 function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens }: Extras) {
@@ -150,6 +151,7 @@ export const projectUpdate = define({
     properties: z.array(z.unknown()).optional(),
     links: z.array(z.unknown()).optional(),
     statuses: z.unknown().optional(),
+    gate: projectGateShape.optional().describe('The decision criteria of tasks without a pipeline, checked when such a task waits for a person to accept it: criteria in the form of a condition step (left, operator, right; left is usually a value such as {{evidence.check.status}} or {{evidence.review.open}}), combine (all or any) and block (true: the task cannot be accepted while unmet, except with a reason).'),
   }),
   run: async (input, actor) => {
     manage(actor);
@@ -169,6 +171,7 @@ export const projectUpdate = define({
       ...(input.icon !== undefined ? { icon: input.icon } : {}),
       ...extrasOf({ ...input, hosts: hostsAfter(input) }),
       ...(input.commands ? { commands: JSON.stringify(input.commands) } : {}),
+      ...(input.gate ? { gate: JSON.stringify(input.gate) } : {}),
       ...(input.notify !== undefined ? { notify: JSON.stringify(parseRules(input.notify)) } : {}),
       ...(input.properties !== undefined ? { properties: JSON.stringify(parseProperties(input.properties)) } : {}),
       ...(input.links !== undefined ? { links: JSON.stringify(parseLinks(input.links, id).filter((l) => getProject(l.project_id))) } : {}),

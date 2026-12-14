@@ -1,6 +1,7 @@
 import { StatusLine, WorkingDucks } from './StatusLine';
 import '../tasks/Release';
 import '../flows/Triggers';
+import '../flows/DecisionGate';
 import { showTheme } from '../platform/theme';
 import { PluginPage } from '../plugins/PluginPage';
 import { PluginSlot } from '../platform/slots';

@@ -191,7 +191,7 @@ app.get('/api/tasks/:id/mergeable', async (c) => {
   return found ? answered(c, HTTP.failed, () => mergeOutlook(found.project, found.task)) : c.json({ error: m().taskNotFound }, HTTP.notFound);
 });
 
-app.post('/api/tasks/:id/approve', async (c) => { const sent = await body(c); return command(c, taskApprove, { id: c.req.param('id'), merge: sent.merge === true, ...(sent.values && typeof sent.values === 'object' ? { values: sent.values } : {}), ...(typeof sent.override === 'string' ? { override: sent.override } : {}) }); });
+app.post('/api/tasks/:id/approve', async (c) => { const sent = await body(c); return command(c, taskApprove, { id: c.req.param('id'), merge: sent.merge === true, ...(sent.values && typeof sent.values === 'object' ? { values: sent.values } : {}), ...(typeof sent.override === 'string' ? { override: sent.override } : {}), ...(typeof sent.why === 'string' ? { why: sent.why } : {}) }); });
 app.get('/api/tasks/:id/merged', (c) => command(c, taskMerged, { id: c.req.param('id') }));
 app.post('/api/tasks/:id/undo', (c) => command(c, taskUndo, { id: c.req.param('id') }));
 app.post('/api/tasks/:id/reject', async (c) => command(c, taskReject, { id: c.req.param('id'), comment: String((await body(c)).comment ?? '') }));

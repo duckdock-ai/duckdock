@@ -2,10 +2,10 @@ import type { Task } from '../db.js';
 import { checksOf, holds, type Check } from '../shapes/condition.shared.js';
 import { personStage } from './dispatcher.js';
 import { withTask } from './stepText.js';
+import { GATE_BLOCKS } from '../projects/projectGate.js';
 
 export const GATE_STATES = ['not_applicable', 'satisfied', 'unsatisfied', 'overridden'] as const;
 export type GateState = (typeof GATE_STATES)[number];
-export const GATE_BLOCKS = 'on';
 export interface GateCheck extends Check { value: string; passed: boolean }
 export interface Gate { state: GateState; blocks: boolean; checks: GateCheck[] }
 export const NO_GATE: Gate = { state: 'not_applicable', blocks: false, checks: [] };
@@ -21,3 +21,4 @@ export function gateOf(task: Task): Gate {
 }
 
 export const unmetOf = (gate: Gate): GateCheck[] => gate.checks.filter((check) => !check.passed);
+
