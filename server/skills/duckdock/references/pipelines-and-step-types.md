@@ -61,7 +61,10 @@ watch: DuckDock keeps the open pull request healthy until it is merged, closed o
   - watch_flaky (default ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN, socket hang up, \b(502|503|504) (Bad Gateway|Service Unavailable|Gateway Time-?out), API rate limit|rate limit exceeded, The runner has received a shutdown signal, lost communication with the server, Could not resolve host, TLS handshake timeout, No space left on device): Patterns in a failed check's log that make it worth a re-run instead of a fix.
   - watch_never: Commands the worker must not run while watching, one per line, added to merge, approve, auto-merge and force-push.
   - watch_repeats (default 2): In how many pull requests a remark of one kind must come before the event review.repeated.
-checks: DuckDock waits for the CI checks of the task's pull request; a failure goes back to the worker. performed by dock; outcomes: pass → next, fail → author (counts as a rework round); proves the work
+checks: DuckDock waits for the CI checks of the task's pull request on the exact commit the task pushed; by default only the checks the branch rules require, so an optional check that fails does not fail the task; a required failure goes back to the worker. performed by dock; outcomes: pass → next, fail → author (counts as a rework round); proves the work
+  settings:
+  - checks_scope (required | all; default required): required: wait for the checks the branch protection and rulesets of the target branch require; all: every check of the commit.
+  - checks_without_rules (all | hold; default all): When the target branch requires no checks: all waits for every check; hold stops and asks the person.
 service: DuckDock does a ready action in a connected service, such as a comment, an issue or a workflow run. performed by dock; outcomes: pass → next, fail → author (counts as a rework round)
   settings:
   - connection (required): A shared service connection, or @author:<service> for the task author's own.
@@ -529,13 +532,25 @@ branch is only updated.
 
 #### `checks`
 
-DuckDock reads the checks of the task's pull request.
+DuckDock reads the checks of the task's pull request on the exact commit the task pushed, through the
+GitHub connection of the task's author. By default it waits only for the checks the target branch requires
+(branch protection and rulesets together): an optional check that fails is listed in the history but does not
+fail the task.
 
-- **Outcomes:** `pass` when every check has passed or was skipped; `fail` returns the task to the worker with
-  the list of failed checks and their links.
+| Setting | Default | What it is |
+|---|---|---|
+| `checks_scope` | `required` | `required`: the checks the branch rules require; `all`: every check of the commit. |
+| `checks_without_rules` | `all` | When the target branch requires no checks: `all` waits for every check and says so; `hold` stops and asks you. |
+
+- **Outcomes:** `pass` when every check it waits for has passed or was skipped; `fail` returns the task to
+  the worker with the list of failed required checks and their links.
 - **Timed. Proves.**
-- While any check is running the task is parked without a slot and read again half a minute later. Past the
-  step's time limit, an hour unless set, it waits for a person.
+- A required check that has not started yet keeps the step waiting: it never passes before the check exists.
+  Check runs and statuses are read across all their pages.
+- If the pull request's head is not the commit the task made, someone pushed outside the task: the step stops
+  and says which commits differ.
+- While a check is running or missing the task is parked without a slot and read again half a minute later.
+  Past the step's time limit, an hour unless set, it waits for a person with what it still waits for.
 
 #### `watch`
 

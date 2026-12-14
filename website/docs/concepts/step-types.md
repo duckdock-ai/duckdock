@@ -194,13 +194,25 @@ branch is only updated.
 
 ### `checks` {#checks}
 
-DuckDock reads the checks of the task's pull request.
+DuckDock reads the checks of the task's pull request on the exact commit the task pushed, through the
+GitHub connection of the task's author. By default it waits only for the checks the target branch requires
+(branch protection and rulesets together): an optional check that fails is listed in the history but does not
+fail the task.
 
-- **Outcomes:** `pass` when every check has passed or was skipped; `fail` returns the task to the worker with
-  the list of failed checks and their links.
+| Setting | Default | What it is |
+|---|---|---|
+| `checks_scope` | `required` | `required`: the checks the branch rules require; `all`: every check of the commit. |
+| `checks_without_rules` | `all` | When the target branch requires no checks: `all` waits for every check and says so; `hold` stops and asks you. |
+
+- **Outcomes:** `pass` when every check it waits for has passed or was skipped; `fail` returns the task to
+  the worker with the list of failed required checks and their links.
 - **Timed. Proves.**
-- While any check is running the task is parked without a slot and read again half a minute later. Past the
-  step's time limit, an hour unless set, it waits for a person.
+- A required check that has not started yet keeps the step waiting: it never passes before the check exists.
+  Check runs and statuses are read across all their pages.
+- If the pull request's head is not the commit the task made, someone pushed outside the task: the step stops
+  and says which commits differ.
+- While a check is running or missing the task is parked without a slot and read again half a minute later.
+  Past the step's time limit, an hour unless set, it waits for a person with what it still waits for.
 
 ### `watch` {#watch}
 

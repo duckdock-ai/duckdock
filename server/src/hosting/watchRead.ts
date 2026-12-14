@@ -3,7 +3,8 @@ import { asDuckDock, git, gitWith } from '../platform/gitRun.js';
 import { NO_ACCESS, remoteAccess } from '../services/hostAccess.js';
 import type { ProblemKind } from '../shapes/pullWatch.shared.js';
 import type { HostConnection, PullRead } from './github.js';
-import { checkRuns, failedRun, jobLog, permissionOf, reviewThreads, type CheckRun, type ReviewThread, type ThreadComment } from './githubWatch.js';
+import { allCheckRuns } from './githubChecks.js';
+import { failedRun, jobLog, permissionOf, reviewThreads, type CheckRun, type ReviewThread, type ThreadComment } from './githubWatch.js';
 import { flakyCause, protectedOf, reasonFor, type WatchLimits } from './watchLimits.js';
 
 const WRITERS = ['admin', 'maintain', 'write'];
@@ -18,7 +19,7 @@ const PASSED = 'success';
 export interface ChecksRead { found: Found[]; passed: string[] }
 export async function failedChecks(seen: Seen): Promise<ChecksRead> {
   const { c, pull, fresh, limits, reacted } = seen;
-  const runs = (await checkRuns(c, pull.repo, fresh.head.sha, '')).runs ?? [];
+  const runs = await allCheckRuns(c, pull.repo, fresh.head.sha).catch(() => []);
   const found: Found[] = [];
   for (const run of runs.filter(failedRun)) {
     const sign = `check:${run.name}@${fresh.head.sha}`;
