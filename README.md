@@ -4,70 +4,54 @@
 
 <h1 align="center">DuckDock</h1>
 
-<p align="center"><b>A control room for AI coding agents.</b></p>
+<p align="center"><b>Agents do the work. You decide what ships.</b></p>
+
+<p align="center">
+  <a href="https://docs.duckdock.ai/"><img src="https://img.shields.io/badge/Docs-docs.duckdock.ai-FFD23F?style=for-the-badge" alt="Documentation"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/License-Sustainable%20Use-FFD23F?style=for-the-badge" alt="License: Sustainable Use"></a>
+  <a href="https://github.com/duckdock-ai/duckdock/releases/latest"><img src="https://img.shields.io/github/v/release/duckdock-ai/duckdock?style=for-the-badge&label=Release&color=2ea44f" alt="Latest release"></a>
+  <a href="https://github.com/duckdock-ai/duckdock/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/duckdock-ai/duckdock/check.yml?branch=main&style=for-the-badge&label=Check" alt="Check"></a>
+</p>
 
 <p align="center">
   <a href="https://github.com/duckdock-ai/duckdock/releases/latest">Download</a> ·
+  <a href="https://duckdock.ai/">Website</a> ·
   <a href="https://docs.duckdock.ai/">Documentation</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="LICENSE.md">Licence</a>
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/duckdock-ai/duckdock/actions/workflows/check.yml"><img alt="check" src="https://github.com/duckdock-ai/duckdock/actions/workflows/check.yml/badge.svg"></a>
-  <a href="https://github.com/duckdock-ai/duckdock/actions/workflows/desktop.yml"><img alt="desktop" src="https://github.com/duckdock-ai/duckdock/actions/workflows/desktop.yml/badge.svg"></a>
-  <a href="LICENSE.md"><img alt="Licence: Sustainable Use" src="https://img.shields.io/badge/licence-Sustainable%20Use-FFD23F"></a>
-</p>
+DuckDock is a desktop app and self-hosted server for handing work to AI coding agents. You don't sit
+in a chat session with one agent: you describe a task, an agent does it in its own copy of the code,
+and the result waits for you. You accept it or send it back with a note. Nothing reaches your code
+without your decision.
 
-> **Experimental.** DuckDock is an experimental agent harness built on a different approach: you
-> don't sit in a chat session with an agent, you hand it a task. Each task has its own copy of the
-> code, its own route of steps and a result you accept or send back. Expect rough edges and changes
-> between versions.
+A lead agent in the chat turns what you ask into tasks and gives each one to the agent that fits.
+It never writes code itself. Agents work with the model you already have: Claude Code or Codex
+signed in on your machine, an API key, OpenRouter, or a local Ollama or LM Studio.
 
-You hand out the work, agents do it. Every task runs through **your pipeline** (an agent builds, the
-project's checks run, another agent reviews, you decide) in **its own git worktree**, so your copy is
-never touched. Agents read the **project's knowledge** before they start and add to it as they go.
-Nothing lands in your code until **you approve it**.
+> **Experimental.** Expect rough edges and changes between versions.
 
-DuckDock is self-hosted: a desktop app for macOS, Windows and Linux, or a server you install from the
-command line. Agents think with the model you bring: **Claude Code** or **Codex** already signed in on
-your machine, an **API key**, OpenRouter, or a local **Ollama** or LM Studio. The source is open under a
-fair-code licence.
+<table>
+<tr><td><b>Agents first</b></td><td>A new project starts with three agents: Coder changes code, Reviewer checks a change, Researcher answers a question. Each task goes to one of them, and the task says why.</td></tr>
+<tr><td><b>Its own copy of the code</b></td><td>A task that changes code gets its own git worktree and branch, so your copy is never touched and several tasks run at once. Reviewer and Researcher only read: a task of their own works in the project folder, with no worktree.</td></tr>
+<tr><td><b>You decide what lands</b></td><td>Read the diff, the checks and the agent's report, then accept or send it back with a note. No agent can merge into your base branch.</td></tr>
+<tr><td><b>A lead agent that shows its work</b></td><td>Ask in plain words. The lead agent reads the project, creates tasks and reports back. When it wants to change an agent, a skill, a pipeline or a project setting, it shows a draft: a pointer opens the form and fills it in, or lists the changes, and nothing is saved until you say yes.</td></tr>
+<tr><td><b>Project knowledge</b></td><td>Decisions, rules and notes as pages that agents read before a task and search while they work. Every page shows who wrote it and where: the chat message or the task. What an agent wrote stays a note until a person confirms it.</td></tr>
+<tr><td><b>Pipelines when you want them</b></td><td>No pipeline by default. When a task needs more steps (build, your check command, a review agent, your decision, a merge or a pull request with CI), draw a pipeline on the canvas or ask the lead agent to draft one.</td></tr>
+<tr><td><b>Sandboxed by default</b></td><td>On Claude Code and DuckDock's own runtime, a task agent's shell runs in the operating system's sandbox on macOS and Linux: it writes only to its own worktree and cannot read DuckDock's data or your keys. A network address the project doesn't allow becomes a question to you: allow for this task, for the project, or refuse.</td></tr>
+<tr><td><b>Your models</b></td><td>Claude Code and Codex with their own sign-ins or API keys, OpenRouter, Ollama, LM Studio, or any OpenAI-compatible server through DuckDock's own agent runtime.</td></tr>
+</table>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.webp">
-    <img src="docs/images/board-light.webp" alt="A project's board beside the lead agent's chat: three tasks in the backlog, one waiting for the person's decision, and the lead agent explaining what changed and recommending to accept" width="100%">
+    <img src="docs/images/board-light.webp" alt="A project's board beside the lead agent's chat: tasks in the backlog, one waiting for the person's decision, and the lead agent explaining what changed" width="100%">
   </picture>
 </p>
 
-## What it does
+## Install
 
-<table>
-<tr><td><b>A board of tasks</b></td><td>Every task has its own branch and worktree, a live feed of what the agent did, the diff, the checks, the cost and a report. Several tasks run at once without stepping on each other.</td></tr>
-<tr><td><b>Pipelines of ducks</b></td><td>A task walks through steps called ducks: an agent builds, the project's check command runs, another agent reviews, a person decides, the change merges or opens a pull request and waits for CI. A new project starts with one pipeline, <i>Regular task</i>; draw your own on the canvas or ask the lead agent to build one.</td></tr>
-<tr><td><b>A lead agent in the chat</b></td><td>Tell it what you want in plain words. It reads the repository, splits the work into tasks, picks a pipeline for each and reports back. It never writes code itself: it has no file writes and no shell.</td></tr>
-<tr><td><b>Project knowledge</b></td><td>Decisions, rules and notes of the project as pages. Agents get them before a task and search them while they work; what a task teaches comes back to you as a proposal.</td></tr>
-<tr><td><b>Skills that learn</b></td><td>Instructions for a kind of work in the standard <code>SKILL.md</code> format, loaded when they fit. After a task DuckDock writes what it taught into the skill, with a journal and a rollback.</td></tr>
-<tr><td><b>You approve what lands</b></td><td>Read the diff and the review, then accept or send it back with a note. Merging into your base branch is yours: an agent cannot do it.</td></tr>
-<tr><td><b>Safe by default</b></td><td>A task agent's shell runs in a sandbox of the operating system: it writes only to its worktree, cannot read DuckDock's data or your keys, and reaches only the addresses the project allows.</td></tr>
-<tr><td><b>Connected</b></td><td>GitHub and GitLab, trackers and chats as connections; tool servers over MCP; schedules that start tasks on their own; plugins that add steps, tools and screens. Outside agents reach DuckDock over MCP too.</td></tr>
-</table>
-
-<table>
-<tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/task-dark.webp"><img src="docs/images/task-light.webp" alt="A task waiting for the person: the pipeline run with each duck's state, the worker's report, the review and the Accept button"></picture></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/step-panel-dark.webp"><img src="docs/images/step-panel-light.webp" alt="The Regular task pipeline on the canvas with the step panel of its Build duck open"></picture></td>
-</tr>
-<tr>
-<td align="center">A task and its pipeline run</td>
-<td align="center">The pipeline and the step panel</td>
-</tr>
-</table>
-
-## Quick start
-
-### 1. Download the app
+### Desktop app
 
 | Platform | File |
 |---|---|
@@ -75,37 +59,16 @@ fair-code licence.
 | Windows | `DuckDock-Windows-Setup.exe` |
 | Linux | `DuckDock-Linux.AppImage` |
 
-Get it from the [latest release](https://github.com/duckdock-ai/duckdock/releases/latest). The builds are
-not signed yet, so the system asks once: on macOS right-click DuckDock in Applications and choose
+Download from the [latest release](https://github.com/duckdock-ai/duckdock/releases/latest). The builds
+are not signed yet, so the system asks once: on macOS right-click DuckDock in Applications and choose
 **Open**; on Windows press **More info**, then **Run anyway**; on Linux make the AppImage executable and
-run it. More in [the desktop app](https://docs.duckdock.ai/getting-started/desktop).
+run it. Details in [the desktop app](https://docs.duckdock.ai/getting-started/desktop).
 
-### 2. Connect a model
+The app checks for new releases: on Windows and Linux it installs them, on macOS it shows the download.
+0.1.0 had no update address, so if you have it, download the newer version by hand once. To get daily
+preview builds of `main`, turn on **Get preview versions** in *Settings → General → Updates*.
 
-The introduction opens on the first start. It finds what is already on your machine (a signed-in
-Claude Code or Codex, an API key in the environment, a running Ollama) and checks the one you pick with
-a single real request.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/introduction-dark.webp">
-    <img src="docs/images/introduction-light.webp" alt="The introduction: welcome, how DuckDock works, then a model, a project and the first work" width="80%">
-  </picture>
-</p>
-
-### 3. Add a project
-
-A folder on your machine (a git repository or a plain folder), one of your GitHub repositories, any git
-address, or no code at all for research. In a git repository agents work in separate worktrees and
-never touch your copy.
-
-### 4. Give it the first task
-
-Ask the lead agent, *"look around this project and tell me what you would fix first"*, or create a
-task on the board and start it. Watch it walk through the ducks, read the diff and the review, and
-accept it when it is right.
-
-### Or install from the command line
+### Server from the command line
 
 macOS and Linux, with [git](https://git-scm.com) and [Bun](https://bun.sh) 1.3 or newer:
 
@@ -114,10 +77,75 @@ curl -fsSL https://raw.githubusercontent.com/duckdock-ai/duckdock/main/install.s
 duckdock setup
 ```
 
-`setup` checks the machine, starts DuckDock, verifies the agent connection with a real request and
-opens the interface at `http://127.0.0.1:4401`. It asks whether to install DuckDock as a background
-service; without one, run `duckdock server run` in a terminal. `duckdock update` moves to a newer
-release.
+`setup` checks the machine, starts DuckDock, checks the model connection with one real request and
+opens the interface at `http://127.0.0.1:4401`. It offers to install DuckDock as a background service;
+without one, run `duckdock server run` in a terminal. `duckdock update` moves to a newer release.
+
+## Quick start
+
+1. **Connect a model.** The introduction opens on the first start. It lists what it found on your
+   machine first (a signed-in Claude Code or Codex, a key in the environment, a running Ollama) and
+   checks the one you pick with a real request.
+2. **Add a project.** A folder on your machine (a git repository or a plain folder), one of your GitHub
+   repositories, any git address, or no code at all for research.
+3. **Ask the lead agent.** For example: *"look around this project and tell me what you would fix
+   first"*. It creates tasks and names the agent it picked for each.
+4. **Decide.** When a task waits for you, read the result and press **Accept result** or
+   **Apply changes**, or send it back with a note.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/introduction-dark.webp">
+    <img src="docs/images/introduction-light.webp" alt="The introduction: welcome, how DuckDock works, then a model, a project and the first work" width="80%">
+  </picture>
+</p>
+
+## How a task goes
+
+1. You ask in the chat, or add a task to the board yourself.
+2. The task takes a route: the pipeline or agent named for it (the lead agent names one and says why),
+   else the pipeline of its type or of the project, else the first agent.
+3. An agent that changes code works in its own worktree, then the project's check command runs. A
+   reading agent works in the project folder.
+4. If the route has a review step, a review agent passes the change or sends it back; the rounds are
+   capped.
+5. The task waits for you. Accept, and the change merges into your base branch, or opens a pull
+   request when the pipeline has that step. Send it back with a note, and the agent goes again.
+
+While a task runs you see a live feed of what the agent did, the diff, the checks and what it cost.
+If the agent's actions are refused several times in a row, or it needs a network address the project
+doesn't allow, the task stops and asks you instead of letting the agent look for a way around.
+
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/task-dark.webp"><img src="docs/images/task-light.webp" alt="A task waiting for the person: each step's state, the agent's report, the review and the Accept button"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/step-panel-dark.webp"><img src="docs/images/step-panel-light.webp" alt="A pipeline on the canvas with the panel of its Build step open"></picture></td>
+</tr>
+<tr>
+<td align="center">A task waiting for your decision</td>
+<td align="center">An optional pipeline on the canvas</td>
+</tr>
+</table>
+
+## Models and runtimes
+
+Each agent runs on a runtime and a connection. You can mix them: Coder on Claude Code, Researcher on a
+local model.
+
+| Runtime | Connect with |
+|---|---|
+| **Claude Code** | The sign-in already on your machine, a token, or an Anthropic API key. An Anthropic-compatible address: OpenRouter, Ollama, LM Studio, DeepSeek, Z.ai · GLM, Moonshot · Kimi, or your own. |
+| **Codex** | The sign-in already on your machine, or an OpenAI API key. |
+| **DuckDock runtime** | DuckDock's own agent loop. An Anthropic or OpenAI API key, or an OpenAI-compatible address: OpenAI API · compatible, Ollama, LM Studio, vLLM, Groq, Mistral, Gemini · Google, Azure OpenAI. Its shell runs in `sandbox-exec` on macOS and bubblewrap on Linux. |
+
+When a provider hits its limit, the connection is set aside until the reset and the next working
+connection of the same runtime takes over. More in [agents and connections](https://docs.duckdock.ai/concepts/agents-and-connections)
+and [isolation](https://docs.duckdock.ai/concepts/isolation).
+
+## Command line
+
+The interface, the lead agent, the command line and outside agents over MCP all call the same named
+commands.
 
 ```sh
 duckdock status                  # what each project is doing
@@ -127,17 +155,7 @@ duckdock commands task           # every command of the running DuckDock
 duckdock run task.approve id=…   # run any of them by name
 ```
 
-The interface, the lead agent, the command line and outside agents all call the same named commands.
 See the [command-line reference](https://docs.duckdock.ai/reference/cli).
-
-## How a task goes
-
-1. You ask in the chat, or create a task on the board.
-2. The task takes a pipeline: the one named, else the one of its type, else the project's.
-3. An agent builds in a worktree of its own; the project's check command runs.
-4. A reviewing agent reads the change and passes it or sends it back; the rounds are limited.
-5. The task waits for you. Accept and it merges, or opens a pull request; send it back with a note and
-   the agent goes again.
 
 ## Documentation
 
@@ -146,11 +164,11 @@ Everything is at **[docs.duckdock.ai](https://docs.duckdock.ai/)**:
 | Section | What it covers |
 |---|---|
 | [Get started](https://docs.duckdock.ai/getting-started/install) | The desktop app or the command line, the introduction, the first project and task |
-| [Concepts](https://docs.duckdock.ai/concepts/tasks) | Projects, tasks, pipelines and ducks, agents and connections, review, knowledge, skills and plugins, isolation |
-| [Using DuckDock](https://docs.duckdock.ai/using/for-me-and-notifications) | For me and notifications, the Week view, the pipeline editor, code hosts and services, harness improvements, schedules |
+| [Concepts](https://docs.duckdock.ai/concepts/tasks) | Projects, tasks, agents and connections, pipelines, review, knowledge, skills and plugins, isolation |
+| [Using DuckDock](https://docs.duckdock.ai/using/for-me-and-notifications) | For me and notifications, the Week view, code hosts and services, harness improvements |
 | [Guides](https://docs.duckdock.ai/guides/pull-request-and-ci) | Pull requests and CI, schedules, provider limits, writing a plugin |
-| [Reference](https://docs.duckdock.ai/reference/cli) | Step types, expressions, the command line, the command API, settings and environment variables |
-| [Troubleshooting](https://docs.duckdock.ai/reference/troubleshooting) and [FAQ](https://docs.duckdock.ai/reference/faq) | When DuckDock does not start, a connection fails or a task waits; common questions |
+| [Reference](https://docs.duckdock.ai/reference/cli) | The command line, the command API, step types, settings and environment variables |
+| [Troubleshooting](https://docs.duckdock.ai/reference/troubleshooting) and [FAQ](https://docs.duckdock.ai/reference/faq) | When DuckDock does not start, a connection fails or a task waits |
 
 For people working on DuckDock itself: [`docs/architecture.md`](docs/architecture.md) is the design and
 [`docs/engineering.md`](docs/engineering.md) the rules for code.
@@ -160,15 +178,15 @@ For people working on DuckDock itself: [`docs/architecture.md`](docs/architectur
 Bugs and ideas go to [issues](https://github.com/duckdock-ai/duckdock/issues); for a feature, open an
 issue before a pull request. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the setup, the gate
 (`bun run check`) and how a change lands. Contributions are accepted under the
-[contributor licence agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md). Vulnerabilities are reported
-privately: see [`SECURITY.md`](SECURITY.md).
+[contributor licence agreement](CONTRIBUTOR_LICENSE_AGREEMENT.md). Report vulnerabilities privately:
+see [`SECURITY.md`](SECURITY.md).
 
 ## Licence
 
 DuckDock is [fair-code](https://faircode.io), under the [Sustainable Use License](LICENSE.md):
 
 - **Source available**: read it, change it, build it.
-- **Self-hosted**: use it for your own work, inside your organisation or for yourself.
+- **Self-hosted**: use it for your own work, for yourself or inside your organisation.
 - **Not for resale**: selling it, offering it to others as a hosted service or shipping it inside a
   paid product needs an agreement with DuckDock.
 
