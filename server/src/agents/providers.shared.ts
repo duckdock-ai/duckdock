@@ -53,7 +53,9 @@ const NONE_LEFT = 10;
 export const leftOf = (w: UsageWindow): number => Math.round(WHOLE - Math.max(0, Math.min(WHOLE, w.used)));
 export const leftTone = (w: UsageWindow): 'warning' | 'error' | undefined => (leftOf(w) <= NONE_LEFT ? 'error' : leftOf(w) <= LOW_LEFT ? 'warning' : undefined);
 
-export const FAILURES = ['sign_in', 'rejected', 'billing', 'rate_limit', 'unreachable', 'timeout', 'model', 'unknown'] as const;
+export const LEAD_RUNTIME = 'claude-code';
+
+export const FAILURES = ['missing', 'sign_in', 'rejected', 'billing', 'rate_limit', 'unreachable', 'timeout', 'model', 'unknown'] as const;
 export type Failure = (typeof FAILURES)[number];
 const SIGNS: [Failure, RegExp][] = [
   ['sign_in', /not logged in|please run \/login|auth login|oauth token (has )?(expired|revoked)|sign.?in (expired|required)/i],

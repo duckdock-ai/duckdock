@@ -4,10 +4,10 @@ import { claudeSettingSources, trustsRepoSettings } from '../agents/adapters/pro
 import { type Project } from '../db.js';
 import { connectionEnv, connectionFor } from '../agents/connections.js';
 import { roleRun } from '../settings/config.js';
+import { LEAD_RUNTIME } from '../agents/providers.shared.js';
 import { listModels } from '../agents/models.js';
 import { cache } from '../platform/cache.js';
 
-const LEAD_RUNTIME = 'claude-code';
 export const leadConnection = () => connectionFor({ runtime: LEAD_RUNTIME, connection_id: roleRun('lead').connectionId });
 export const leadModels = () => listModels(LEAD_RUNTIME, leadConnection()?.id ?? null);
 export interface LeadCommand { name: string; description: string; hint: string }

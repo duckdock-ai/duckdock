@@ -5,7 +5,7 @@ import { PROVIDERS, cancelLogin, loginInput, loginWithLink, signOutAt, startLogi
 import { CommandError, define, mayManage, type Actor } from '../platform/command.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { accountsDir, authModes, checkConnection, envKey, LIMIT_REASON, open, providerCatalog, seal, servedModels } from './connections.js';
+import { accountsDir, authModes, checkConnection, servesLead, envKey, LIMIT_REASON, open, providerCatalog, seal, servedModels } from './connections.js';
 import { noteLimit } from './usage.js';
 import { modelIds, providerSpec, signInProvider } from './providers.shared.js';
 import { WAYS } from '../shapes/ways.shared.js';
@@ -131,15 +131,15 @@ export const connectionDelete = define({
 export const connectionCheck = define({
   name: 'connection.check',
   effect: 'write',
-  description: 'Verify a connection with one short real request and store the outcome. Answers whether it works and, when not, why.',
+  description: 'Verify a connection with one short real request and store the outcome. Answers whether it works and, when not, why, and lead: whether the lead chat can run through it (it needs a Claude-compatible connection; task agents can use any working one).',
   input: z.object({ id: z.string() }),
   run: async ({ id }, actor) => {
     manage(actor);
     if (!getConnection(id)) throw new CommandError('not_found', m().connectionNotFound);
-    const { ok, detail, reason } = await checkConnection(id);
-    if (reason === LIMIT_REASON) await noteLimit(id);
+    const checked = await checkConnection(id);
+    if (checked.reason === LIMIT_REASON) await noteLimit(id);
     queueChanged();
-    return { ok: !!ok, detail, reason };
+    return { ok: !!checked.ok, detail: checked.detail, reason: checked.reason, lead: servesLead(checked) };
   },
 });
 

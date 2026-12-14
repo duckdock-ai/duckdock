@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { checkConnection } from '../agents/connections.js';
+import { checkConnection, servesLead } from '../agents/connections.js';
 import { listConnections, listProjects } from '../db.js';
 import { checkEmbedder, findEmbedders } from '../knowledge/embeddings.js';
 import { accounts } from '../people/auth.js';
@@ -13,8 +13,9 @@ const NAMES_SHOWN = 3;
 
 async function agentStep(): Promise<SetupStep> {
   const words = m().setup;
-  const working = listConnections().find((c) => c.ok);
-  if (working) return { id: 'agent', required: true, state: SETUP_STATE.done, title: words.agent, value: working.detail ? `${working.name} · ${working.detail}` : working.name, hint: '', checkable: true };
+  const working = listConnections().filter((c) => c.ok);
+  const shown = working.find(servesLead) ?? working[0];
+  if (shown) return { id: 'agent', required: true, state: SETUP_STATE.done, title: words.agent, value: shown.detail ? `${shown.name} · ${shown.detail}` : shown.name, hint: servesLead(shown) ? '' : words.leadNeedsClaude, checkable: true };
   const claude = (await accounts()).find((a) => a.provider === 'claude');
   const hint = !claude?.installed ? words.agentInstall : claude.signedIn ? words.agentCheck : words.agentSignIn;
   return { id: 'agent', required: true, state: SETUP_STATE.todo, title: words.agent, value: words.notSet, hint, checkable: listConnections().length > 0 };

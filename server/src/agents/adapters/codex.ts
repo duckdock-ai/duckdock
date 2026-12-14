@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { codexTools, skillsText } from './codexTools.js';
 import { agentEnv } from './hostEnv.js';
+import { programRuns } from '../../people/auth.js';
 import { RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type RunSpec } from './types.js';
 
 const STDERR_TAIL_CHARS = 2000;
@@ -46,7 +47,7 @@ function eventsOf(ev: z.infer<typeof event>): AgentEvent[] {
 export const codex: AgentRuntime = {
   id: 'codex',
   label: 'Codex CLI',
-  available: async () => Bun.which('codex') !== null,
+  available: () => programRuns('codex'),
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
     const tools = codexTools({ ...spec.tools, ...spec.pluginParts?.mcp });
