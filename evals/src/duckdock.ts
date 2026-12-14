@@ -87,6 +87,35 @@ export type TaskView = z.infer<typeof taskShape>;
 export const state = (instance: Instance) => read(instance, '/api/state', stateShape);
 
 const chatMessage = z.object({ id: z.number(), role: z.string(), text: z.string(), ts: z.number() });
-export const chatShape = z.object({ messages: z.array(chatMessage), busy: z.boolean(), question: z.unknown() });
+export const chatShape = z.object({ messages: z.array(chatMessage), busy: z.boolean(), question: z.object({ id: z.string() }).loose().nullable() });
 export type ChatView = z.infer<typeof chatShape>;
 export const chat = (instance: Instance, projectId: string) => read(instance, `/api/projects/${projectId}/chat`, chatShape);
+
+const draftShown = z.object({ type: z.literal('draft'), project_id: z.string(), draft: z.object({ id: z.string(), items: z.array(z.object({ command: z.string(), input: z.record(z.string(), z.unknown()) }).loose()) }).loose().nullable() });
+export interface SeenDraft { id: string; project_id: string; items: { command: string; input: Record<string, unknown> }[] }
+const SSE_DATA = 'data: ';
+
+export function watchDrafts(instance: Instance): { drafts: SeenDraft[]; stop: () => void } {
+  const drafts: SeenDraft[] = [];
+  const halt = new AbortController();
+  const take = (line: string) => {
+    if (!line.startsWith(SSE_DATA)) return;
+    let parsed: unknown;
+    try { parsed = JSON.parse(line.slice(SSE_DATA.length)); } catch { return; }
+    const shown = draftShown.safeParse(parsed);
+    if (shown.success && shown.data.draft) drafts.push({ id: shown.data.draft.id, project_id: shown.data.project_id, items: shown.data.draft.items.map(({ command: name, input }) => ({ command: name, input })) });
+  };
+  void (async () => {
+    const response = await fetch(`${instance.url}/api/stream`, { headers: { [LOCAL_HEADER]: localKey(instance) }, signal: halt.signal });
+    if (!response.body) return;
+    const decoder = new TextDecoder();
+    let pending = '';
+    for await (const chunk of response.body) {
+      pending += decoder.decode(chunk, { stream: true });
+      const lines = pending.split('\n');
+      pending = lines.pop() ?? '';
+      for (const line of lines) take(line);
+    }
+  })().catch(() => undefined);
+  return { drafts, stop: () => halt.abort() };
+}

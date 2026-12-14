@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { BatteryTask } from './battery/types.js';
 import { drive, start, type Driven } from './drive.js';
-import { command, startInstance, state, type Instance } from './duckdock.js';
+import { command, startInstance, state, watchDrafts, type Instance } from './duckdock.js';
 import { flag, option } from './lib/args.js';
 import { BASE_BRANCH, buildFixture, changedFiles, checkoutAt, git, PREPARE, refExists } from './lib/fixture.js';
 import type { GradeContext } from './lib/grade.js';
@@ -38,6 +38,8 @@ async function parseArgs(): Promise<Cell> {
   }
   return { arm, checkout: resolve(checkout), runtime: runtime.data, model: option('model') ?? '', scripted: flag('scripted'), task, rep: Number(rep), out: resolve(out), seed: seed ? readSeed(resolve(seed)) : null };
 }
+
+const draftCalls = (driven: Driven) => driven.drafts.flatMap((one) => one.items);
 
 const prepareOf = (task: BatteryTask) => task.prepareCommand ?? PREPARE;
 
@@ -98,7 +100,7 @@ function recordOf(cell: Cell, commit: string, driven: Driven, snap: Snapshot, gr
     approvals: driven.approvals, user_roundtrips: driven.roundtrips, manual_starts: driven.manualStarts,
     tasks_created: snap.tasks.length, delivered: graded.delivered, changed_files: graded.changed,
     answer: answerOf(snap, driven.sentAt).slice(0, ANSWER_CHARS),
-    contexts: startingContexts(snap), lessons: lessonsOf(snap),
+    contexts: startingContexts(snap), lessons: lessonsOf(snap), drafts: draftCalls(driven),
   });
 }
 
@@ -118,7 +120,8 @@ async function runCell(cell: Cell, dir: string): Promise<CellRecord> {
     await setUpRuntime(instance, { runtime: cell.runtime, model: cell.model, key: process.env[MODEL_KEY] ?? '', scriptedUrl: scripted?.url ?? null });
     const projectId = await prepareProject(instance, repo, cell.task);
     if (cell.seed) await applySeed(instance, projectId, cell.seed);
-    const driven = await drive(instance, projectId, cell.task, await start(instance, projectId, cell.task));
+    const watched = watchDrafts(instance);
+    const driven = await drive(instance, projectId, cell.task, await start(instance, projectId, cell.task), watched.drafts).finally(watched.stop);
     await settle(home, projectId);
     if ((await state(instance)).connections.some((c) => c.limited_until !== null)) throw new InfraError('the connection hit its plan limit');
     const snap = snapshot(home, projectId);
@@ -126,7 +129,7 @@ async function runCell(cell: Cell, dir: string): Promise<CellRecord> {
     writeFileSync(`${cell.out}.transcript.json`, JSON.stringify({ ...snap, measured }));
     const tree = await gradedTree(repo, base, snap, join(dir, 'graded'), prepareOf(cell.task));
     const route = routeOf(snap);
-    const context: GradeContext = { checkout: join(dir, 'graded'), changed: tree.changed, delivered: tree.delivered, route: route.pipeline, routeEvent: route.event, answer: answerOf(snap, driven.sentAt), tasksCreated: snap.tasks.length, tools: toolCounts(snap.events) };
+    const context: GradeContext = { checkout: join(dir, 'graded'), changed: tree.changed, delivered: tree.delivered, route: route.pipeline, routeEvent: route.event, answer: answerOf(snap, driven.sentAt), tasksCreated: snap.tasks.length, tools: toolCounts(snap.events), drafts: draftCalls(driven) };
     const grade = await cell.task.grade(context).catch((crash: unknown) => ({ score: 0, notes: [`grader crashed: ${String(crash)}`] }));
     return recordOf(cell, commit, driven, snap, { ...grade, ...tree });
   } finally { await stopAll(); }

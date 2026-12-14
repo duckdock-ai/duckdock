@@ -16,7 +16,7 @@ published repository leaves `evals/results/` out.
 
 ## Layout
 
-- `src/battery/` — six tasks. Each carries the edits that plant it in the fixture, the project check
+- `src/battery/` — eleven tasks. Each carries the edits that plant it in the fixture, the project check
   command, the knowledge pages and pipelines it seeds through commands, how it enters (a task created
   directly, or a message to the lead agent), a timeout, a programmatic grader (0–1 with partial credit)
   and a reference solution the graders are checked against.
@@ -33,6 +33,15 @@ published repository leaves `evals/results/` out.
   - `lead-routing` — a request in chat with three extra pipelines seeded next to the starter ones; the
     grader checks the route and the recorded reason (`Route "…" chosen by lead agent: …`). The task is
     stopped once routed, so this cell costs only the lead agent's turn.
+  - Five `lead-*` setup cases (`src/battery/leadSetup.ts`): the person asks the lead agent to set DuckDock
+    up in a small shop repository written out in full, and the grader reads the draft it proposes, not a
+    result. A task the lead agent creates instead is stopped at once. `lead-blind-review` wants a pipeline whose
+    two reviews fork and meet at a join with `blind` on; `lead-ban-push` a `permission.rule_set` that denies
+    `git push`; `lead-pr-watch` a `pull` step and a `watch` step with three days and the migrations protected;
+    `lead-rule-not-step` a `rule.save` that decides for the person on the gate, with the person step kept;
+    `lead-evidence-kind` an `evidence.kind_save` for UI tasks. The cell ends once a draft is saved and the
+    lead agent is quiet (outcome `drafted`; `no_draft` when it ends without one), so it costs only the lead
+    agent's turns.
 - `src/mechanics/` — a keyless example suite: a small repository written out in full, played by a
   scripted model (`src/lib/scriptedModel.ts`, the Anthropic messages API on a local port) that reads,
   edits and runs the tests through DuckDock's own runtime. It says nothing about quality; it shows the
@@ -58,7 +67,8 @@ published repository leaves `evals/results/` out.
   sets up the runtime under test (every connection it uses must pass `connection.check`), creates the project, seeds,
   starts the task or sends the chat message, then plays the operator: accepts tasks that wait at a
   person step (`task.approve`), answers an agent's question with "decide yourself", puts aside the lead
-  agent's questions, nudges a lead that ended without a task at most twice, and starts a task the lead
+  agent's questions, saves every draft the lead agent proposes (it watches the event stream and keeps each
+  draft's commands and input for the grader and the record), nudges a lead that ended without a task at most twice, and starts a task the lead
   left in the backlog. It waits for background runs (lessons) to end, so their tokens are counted,
   grades a fresh checkout of the base branch (or of the task branch with its uncommitted changes when
   nothing was merged), and writes the record and a transcript. Exit 3 = infrastructure error, never

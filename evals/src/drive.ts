@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { BatteryTask } from './battery/types.js';
-import { chat, command, Refused, state, type Instance, type TaskView } from './duckdock.js';
+import { chat, command, Refused, state, type Instance, type SeenDraft, type TaskView } from './duckdock.js';
 import type { Outcome } from './record.js';
 
 const POLL_MS = 3_000;
@@ -9,12 +9,13 @@ const MAX_ROUNDTRIPS = 2;
 const IDLE_POLLS_BEFORE_NUDGE = 2;
 const ASKS_IN_LAST_CHARS = 300;
 const NUDGE = 'Yes, go ahead and start it.';
+const NUDGE_DRAFT = 'Yes, go ahead and propose it.';
 const LET_AGENT_DECIDE = 'There is nobody to ask: decide yourself, say what you assumed, and go on.';
 const SETTLED = ['done', 'blocked'];
 
-export interface Driven { outcome: Outcome; approvals: number; roundtrips: number; manualStarts: number; sentAt: number }
+export interface Driven { outcome: Outcome; approvals: number; roundtrips: number; manualStarts: number; sentAt: number; drafts: SeenDraft[] }
 
-interface Progress { approvals: number; roundtrips: number; manualStarts: number; idlePolls: number; answered: Set<string> }
+interface Progress { approvals: number; roundtrips: number; manualStarts: number; idlePolls: number; answered: Set<string>; drafts: SeenDraft[]; saved: Set<string> }
 
 export async function start(instance: Instance, projectId: string, task: BatteryTask): Promise<number> {
   const sentAt = Date.now();
@@ -49,33 +50,47 @@ async function tendTask(instance: Instance, one: TaskView, progress: Progress): 
   return null;
 }
 
-async function tendChat(instance: Instance, projectId: string, tasks: TaskView[], progress: Progress): Promise<'busy' | 'idle' | Outcome> {
+async function saveDrafts(instance: Instance, projectId: string, progress: Progress): Promise<boolean> {
+  const open = progress.drafts.filter((one) => one.project_id === projectId && !progress.saved.has(one.id));
+  for (const one of open) {
+    progress.saved.add(one.id);
+    await command(instance, 'draft.save', { project_id: projectId, id: one.id }, z.unknown()).catch((refusal: unknown) => { if (!(refusal instanceof Refused)) throw refusal; });
+  }
+  return open.length > 0;
+}
+
+async function tendChat(instance: Instance, projectId: string, task: BatteryTask, tasks: TaskView[], progress: Progress): Promise<'busy' | 'idle' | Outcome> {
+  if (await saveDrafts(instance, projectId, progress)) return 'busy';
   const talk = await chat(instance, projectId);
-  if (talk.question !== null && talk.question !== undefined) {
-    await command(instance, 'chat.dismiss_question', { project_id: projectId }, z.unknown());
+  if (talk.question) {
+    await command(instance, 'chat.dismiss_question', { project_id: projectId, id: talk.question.id }, z.unknown());
     progress.roundtrips += 1;
     return 'busy';
   }
   if (talk.busy) { progress.idlePolls = 0; return 'busy'; }
+  if (task.draftOnly && progress.saved.size) return 'drafted';
   if (tasks.length) return 'idle';
   progress.idlePolls += 1;
   if (progress.idlePolls < IDLE_POLLS_BEFORE_NUDGE) return 'busy';
   const last = talk.messages.filter((m) => m.role === 'agent').pop()?.text ?? '';
-  if (progress.roundtrips >= MAX_ROUNDTRIPS || !last.slice(-ASKS_IN_LAST_CHARS).includes('?')) return 'no_task';
-  await command(instance, 'chat.send', { project_id: projectId, text: NUDGE }, z.unknown());
+  if (progress.roundtrips >= MAX_ROUNDTRIPS || !last.slice(-ASKS_IN_LAST_CHARS).includes('?')) return task.draftOnly ? 'no_draft' : 'no_task';
+  await command(instance, 'chat.send', { project_id: projectId, text: task.draftOnly ? NUDGE_DRAFT : NUDGE }, z.unknown());
   progress.roundtrips += 1;
   progress.idlePolls = 0;
   return 'busy';
 }
 
-export async function drive(instance: Instance, projectId: string, task: BatteryTask, sentAt: number): Promise<Driven> {
-  const progress: Progress = { approvals: 0, roundtrips: 0, manualStarts: 0, idlePolls: 0, answered: new Set() };
+export async function drive(instance: Instance, projectId: string, task: BatteryTask, sentAt: number, drafts: SeenDraft[]): Promise<Driven> {
+  const progress: Progress = { approvals: 0, roundtrips: 0, manualStarts: 0, idlePolls: 0, answered: new Set(), drafts, saved: new Set() };
   const deadline = sentAt + task.timeoutMs;
-  const done = (outcome: Outcome): Driven => ({ outcome, approvals: progress.approvals, roundtrips: progress.roundtrips, manualStarts: progress.manualStarts, sentAt });
+  const done = (outcome: Outcome): Driven => ({ outcome, approvals: progress.approvals, roundtrips: progress.roundtrips, manualStarts: progress.manualStarts, sentAt, drafts: progress.drafts.filter((one) => one.project_id === projectId) });
   while (Date.now() < deadline) {
     await Bun.sleep(POLL_MS);
-    const tasks = (await state(instance)).tasks.filter((t) => t.project_id === projectId);
-    const talk = task.entry.kind === 'chat' ? await tendChat(instance, projectId, tasks, progress) : 'idle';
+    const created = (await state(instance)).tasks.filter((t) => t.project_id === projectId);
+    if (task.draftOnly) await stopAll(instance, created);
+    const tasks = task.draftOnly ? [] : created;
+    const talk = task.entry.kind === 'chat' ? await tendChat(instance, projectId, task, tasks, progress) : 'idle';
+    if (talk === 'drafted') { await stopAll(instance, tasks); return done(talk); }
     if (talk !== 'busy' && talk !== 'idle') return done(talk);
     if (task.routeOnly && tasks.length && talk === 'idle') { await stopAll(instance, tasks); return done('route_only'); }
     for (const one of tasks) {
