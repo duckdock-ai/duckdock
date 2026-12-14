@@ -131,7 +131,7 @@ async function runCell(cell: Cell, dir: string): Promise<CellRecord> {
     writeFileSync(`${cell.out}.transcript.json`, JSON.stringify({ ...snap, measured }));
     const tree = await gradedTree(repo, base, snap, join(dir, 'graded'), prepareOf(cell.task));
     const route = routeOf(snap);
-    const context: GradeContext = { checkout: join(dir, 'graded'), changed: tree.changed, delivered: tree.delivered, route: route.pipeline, routeEvent: route.event, answer: answerOf(snap, driven.sentAt), tasksCreated: snap.tasks.length, tools: toolCounts(snap.events), drafts: draftCalls(driven), made: madeIn(home, projectId, driven.sentAt, new Set(driven.started)) };
+    const context: GradeContext = { checkout: join(dir, 'graded'), changed: tree.changed, delivered: tree.delivered, route: route.pipeline, routeEvent: route.event, answer: answerOf(snap, driven.sentAt), tasksCreated: snap.tasks.length, tools: toolCounts(snap.events), drafts: draftCalls(driven), made: madeIn(home, projectId, driven.sentAt, { started: new Set(driven.started), before: new Set(driven.before) }) };
     const grade = await cell.task.grade(context).catch((crash: unknown) => ({ score: 0, notes: [`grader crashed: ${String(crash)}`] }));
     return recordOf(cell, commit, driven, snap, { ...grade, ...tree });
   } finally { await stopAll(); }

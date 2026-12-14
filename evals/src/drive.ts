@@ -14,7 +14,7 @@ const NUDGE_DRAFT = 'Yes, go ahead and propose it.';
 const LET_AGENT_DECIDE = 'There is nobody to ask: decide yourself, say what you assumed, and go on.';
 const SETTLED = ['done', 'blocked'];
 
-export interface Driven { outcome: Outcome; approvals: number; roundtrips: number; manualStarts: number; sentAt: number; drafts: SeenDraft[]; started: string[] }
+export interface Driven { outcome: Outcome; approvals: number; roundtrips: number; manualStarts: number; sentAt: number; drafts: SeenDraft[]; started: string[]; before: string[] }
 
 interface Progress { approvals: number; roundtrips: number; manualStarts: number; idlePolls: number; answered: Set<string>; drafts: SeenDraft[]; saved: Set<string> }
 
@@ -84,7 +84,7 @@ async function tendChat(instance: Instance, projectId: string, task: BatteryTask
 export async function drive(instance: Instance, projectId: string, task: BatteryTask, sentAt: number, drafts: SeenDraft[]): Promise<Driven> {
   const progress: Progress = { approvals: 0, roundtrips: 0, manualStarts: 0, idlePolls: 0, answered: new Set(), drafts, saved: new Set() };
   const deadline = sentAt + task.timeoutMs;
-  const done = (outcome: Outcome): Driven => ({ outcome, approvals: progress.approvals, roundtrips: progress.roundtrips, manualStarts: progress.manualStarts, sentAt, drafts: progress.drafts.filter((one) => one.project_id === projectId), started: [] });
+  const done = (outcome: Outcome): Driven => ({ outcome, approvals: progress.approvals, roundtrips: progress.roundtrips, manualStarts: progress.manualStarts, sentAt, drafts: progress.drafts.filter((one) => one.project_id === projectId), started: [], before: [] });
   if (task.leadOnly) return leadTurn(instance, projectId, task, sentAt);
   while (Date.now() < deadline) {
     await Bun.sleep(POLL_MS);
@@ -124,7 +124,8 @@ async function parkStarted(instance: Instance, tasks: TaskView[], held: Set<stri
 }
 
 export async function leadTurn(instance: Instance, projectId: string, task: BatteryTask, sentAt: number): Promise<Driven> {
-  const held = new Set((await state(instance)).tasks.filter((t) => t.project_id === projectId && t.status !== PARKED).map((t) => t.id));
+  const before = (await state(instance)).tasks.filter((t) => t.project_id === projectId);
+  const held = new Set(before.filter((t) => t.status !== PARKED).map((t) => t.id));
   const started = new Set<string>();
   const deadline = sentAt + task.timeoutMs;
   let roundtrips = 0;
@@ -144,5 +145,5 @@ export async function leadTurn(instance: Instance, projectId: string, task: Batt
     break;
   }
   await parkStarted(instance, (await state(instance)).tasks.filter((t) => t.project_id === projectId), held, started);
-  return { outcome, approvals: 0, roundtrips, manualStarts: 0, sentAt, drafts: [], started: [...started] };
+  return { outcome, approvals: 0, roundtrips, manualStarts: 0, sentAt, drafts: [], started: [...started], before: before.map((t) => t.id) };
 }

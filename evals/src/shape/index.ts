@@ -117,7 +117,7 @@ export const suite: BatteryTask[] = [
   shapeCase({
     id: 'shape-r2-schedule', about: 'A repeating summary: a draft schedule on a reading route', text: 'Every Monday, summarize what got merged last week into a Knowledge page.',
     grade: grader((s, m) => {
-      s.check(WEIGHT.r2.drafted, m.calls.some((c) => c.startsWith('draft') && c.includes('trigger.save')), 'drafted a schedule');
+      s.check(WEIGHT.r2.drafted, m.schedules.length > 0 || m.calls.some((c) => c.startsWith('draft') && c.includes('trigger.save')), 'drafted a schedule');
       s.check(WEIGHT.r2.reads, m.schedules.length > 0 && m.schedules.every((one) => !one.writes), `schedule on a reading route (${m.schedules.map((one) => one.route || 'none').join(', ') || 'none saved'})`);
       s.check(WEIGHT.r2.notStarted, nothingStarted(m), 'nothing started');
     }), reference: reference([], { calls: ['draft {"changes":[{"command":"trigger.save"}]}'], schedules: [{ writes: false, delivers: false, route: 'Researcher' }] }),

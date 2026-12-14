@@ -46,7 +46,7 @@ function changesFilesOf(details: string[]): boolean | null {
   return null;
 }
 
-export function madeIn(home: string, projectId: string, since: number, started: Set<string>): Made {
+export function madeIn(home: string, projectId: string, since: number, seen: { started: Set<string>; before: Set<string> }): Made {
   const db = new Database(join(home, 'duckdock.db'), { readonly: true });
   try {
     const all = <T>(shape: z.ZodType<T>, sql: string, ...params: (string | number)[]) => z.array(shape).parse(db.query(sql).all(...params));
@@ -54,15 +54,15 @@ export function madeIn(home: string, projectId: string, since: number, started: 
     const agents = all(agentRow, 'SELECT id, name, read_only FROM agents');
     const pipelines = all(pipelineRow, 'SELECT id, name, stages FROM pipelines');
     const events = all(eventRow, "SELECT e.task_id, e.detail FROM events e JOIN tasks t ON t.id = e.task_id WHERE t.project_id = ? AND e.kind = 'system'", projectId);
-    const made: MadeTask[] = tasks.filter((t) => t.created >= since).map((t) => ({
+    const made: MadeTask[] = tasks.filter((t) => !seen.before.has(t.id)).map((t) => ({
       id: t.id, title: t.title, description: t.description, kind: t.kind, parent: t.parent_id, needs: ids.parse(JSON.parse(t.needs)),
       ...routeOf(t, agents, pipelines),
-      started: started.has(t.id), followUp: t.follow_up.trim() !== '', pages: ids.parse(JSON.parse(t.pages)).length,
+      started: seen.started.has(t.id), followUp: t.follow_up.trim() !== '', pages: ids.parse(JSON.parse(t.pages)).length,
       changesFiles: changesFilesOf(events.filter((e) => e.task_id === t.id).map((e) => e.detail)),
     }));
     const calls = all(chatRow, "SELECT text FROM chat WHERE project_id = ? AND role = 'tool' AND ts >= ? ORDER BY id", projectId, since).map((row) => row.text);
     const fallback = all(projectRow, 'SELECT pipeline_id FROM projects WHERE id = ?', projectId)[0]?.pipeline_id ?? null;
     const schedules = all(triggerRow, 'SELECT * FROM triggers WHERE project_id = ?', projectId).map((t) => routeOf(t.pipeline_id || t.agent_id ? t : { pipeline_id: fallback }, agents, pipelines));
-    return { schedules, tasks: made, calls, held: tasks.filter((t) => t.created < since).map((t) => ({ id: t.id, title: t.title, kind: t.kind })) };
+    return { schedules, tasks: made, calls, held: tasks.filter((t) => seen.before.has(t.id)).map((t) => ({ id: t.id, title: t.title, kind: t.kind })) };
   } finally { db.close(); }
 }
