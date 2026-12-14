@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import type { Command } from 'commander';
 import { root, say } from '../lib/env.js';
+import { stableReleases } from '../lib/releases.js';
 import { EXIT, Expected, hint, label, printJson, wantsJson } from '../lib/output.js';
 import { manager } from '../lib/service.js';
 
@@ -15,8 +16,8 @@ interface Standing { branch: string | null; release: string | null; commit: stri
 
 function onRelease(fetch: boolean): Pick<Standing, 'release' | 'follows' | 'newest' | 'behind'> {
   if (fetch) quietly('fetch', '--quiet', '--tags');
-  const release = quietly('describe', '--tags', '--exact-match', '--match', RELEASE_TAGS);
-  const newest = git('tag', '--list', RELEASE_TAGS, '--sort=-v:refname').split('\n')[0] || null;
+  const release = stableReleases(quietly('tag', '--points-at', 'HEAD') ?? '')[0] ?? null;
+  const newest = stableReleases(git('tag', '--list', RELEASE_TAGS, '--sort=-v:refname'))[0] ?? null;
   return { release, follows: newest ? 'releases' : null, newest, behind: newest && newest !== release ? 1 : 0 };
 }
 

@@ -23,7 +23,7 @@ export type UpdateState =
   | { kind: 'ready'; version: string }
   | { kind: 'failed'; message: string };
 
-export interface UpdatePreferences { automatic: boolean; prerelease: boolean }
+export interface UpdatePreferences { automatic: boolean; preview: boolean }
 
 export type DesktopPlatform = 'mac' | 'win' | 'linux';
 export interface TitleBar { side: 'left' | 'right'; inset: number; strip: number; fullScreen: boolean }

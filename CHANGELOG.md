@@ -7,8 +7,11 @@ version is cut is in `RELEASING.md`.
 
 - **The desktop app updates itself.** It looks for a new version in the newest GitHub release a few
   seconds after it starts and then once a day. *Settings → General → Updates* shows the version, the
-  state of the check or the download, **Check for updates**, **Check automatically** and whether to
-  offer release candidates; a calm notice in the corner offers the restart or the download.
+  state of the check or the download, **Check for updates**, **Check automatically** and **Get preview
+  versions**; a calm notice in the corner offers the restart or the download.
+- **Preview versions.** A canary build of `main` is published about once a day as a pre-release. Turn
+  on **Get preview versions** in *Settings → General → Updates* to receive them; everyone else keeps
+  getting only stable versions.
 
 ## 0.1.0 — 2026-12-13
 

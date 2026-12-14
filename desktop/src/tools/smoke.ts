@@ -12,14 +12,14 @@ const PACKAGES: Record<string, RegExp[]> = {
   win32: [/-Setup\.exe$/],
   linux: [/\.AppImage$/],
 };
-const FEED_FILES: Record<string, string> = { darwin: 'latest-mac.yml', win32: 'latest.yml', linux: 'latest-linux.yml' };
+const FEED_SUFFIX: Record<string, string> = { darwin: '-mac', win32: '', linux: '-linux' };
 const HEALTH_PATH = '/healthz';
 const PAGE_MARK = '<div id="root">';
 const READY_WAIT_MS = 60_000;
 const READY_POLL_MS = 500;
 const LOOPBACK = '127.0.0.1';
 const EXECUTABLE_MODE = 0o755;
-const feedFiles = process.argv.includes('--feed-files');
+const feedChannel = process.argv.find((one) => one.startsWith('--feed='))?.slice('--feed='.length);
 const installed = process.argv.includes('--installed');
 
 interface Resources { server: string; web: string }
@@ -46,8 +46,9 @@ function packageMatching(pattern: RegExp): string {
 function checkPackages() {
   const made = existsSync(RELEASE) ? readdirSync(RELEASE) : [];
   for (const pattern of PACKAGES[process.platform] ?? []) if (!made.some((file) => pattern.test(file))) refuse(`no package matching ${pattern} in ${RELEASE}: ${made.join(', ')}`);
-  const feed = FEED_FILES[process.platform];
-  if (feedFiles && feed && !made.includes(feed)) refuse(`no update description ${feed} in ${RELEASE}`);
+  const suffix = FEED_SUFFIX[process.platform];
+  const feed = feedChannel && suffix !== undefined ? `${feedChannel}${suffix}.yml` : null;
+  if (feed && !made.includes(feed)) refuse(`no update description ${feed} in ${RELEASE}`);
   console.log(`desktop smoke: packages ${made.join(', ')}`);
 }
 

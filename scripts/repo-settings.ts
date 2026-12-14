@@ -13,8 +13,10 @@ const GITHUB_ACTIONS_APP_ID = 15368;
 const ADMIN_ROLE_ID = 5;
 const RETENTION_DAYS = 30;
 const VERSION_TAGS = 'refs/tags/v*';
+const CANARY_TAGS = 'refs/tags/v*-canary.*';
+const RELEASE_BRANCHES = 'refs/heads/release/*';
 const RELEASE_ENVIRONMENT = 'release';
-const RELEASE_TAG_POLICY = 'v*';
+const RELEASE_CONTROLLER_BRANCH = 'main';
 const TOPICS = ['ai-agents', 'coding-agents', 'developer-tools', 'claude-code', 'task-board', 'self-hosted'];
 const LABELS = [
   { name: 'feature', color: '1f883d', description: 'Something new a person can do' },
@@ -41,7 +43,7 @@ function manifestRepository(): string {
 const repo = repoFlag ?? manifestRepository();
 const base = `/repos/${repo}`;
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Body = Record<string, unknown>;
 
 function gh(method: Method, path: string, body?: Body): unknown {
@@ -157,8 +159,10 @@ function releaseEnvironment() {
   });
   const policies = `${base}/environments/${RELEASE_ENVIRONMENT}/deployment-branch-policies`;
   const known = apply ? rows(fields(gh('GET', policies), policies).branch_policies, policies) : [];
-  if (known.some((one) => one.name === RELEASE_TAG_POLICY && one.type === 'tag')) process.stdout.write(`\nthe ${RELEASE_ENVIRONMENT} environment already admits tags ${RELEASE_TAG_POLICY}\n`);
-  else call('POST', policies, { name: RELEASE_TAG_POLICY, type: 'tag' });
+  const wanted = (one: Record<string, unknown>) => one.name === RELEASE_CONTROLLER_BRANCH && one.type === 'branch';
+  for (const other of known.filter((one) => !wanted(one))) call('DELETE', `${policies}/${String(other.id)}`);
+  if (known.some(wanted)) process.stdout.write(`\nthe ${RELEASE_ENVIRONMENT} environment already admits the branch ${RELEASE_CONTROLLER_BRANCH}\n`);
+  else call('POST', policies, { name: RELEASE_CONTROLLER_BRANCH, type: 'branch' });
 }
 
 function defaultBranchExists(): boolean {
@@ -172,7 +176,7 @@ function rulesets() {
   const list = `${base}/rulesets`;
   const item = (id: number) => `${list}/${id}`;
   const admins = [{ actor_id: ADMIN_ROLE_ID, actor_type: 'RepositoryRole', bypass_mode: 'pull_request' }];
-  const mainBranch = { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } };
+  const mainBranch = { ref_name: { include: ['~DEFAULT_BRANCH', RELEASE_BRANCHES], exclude: [] } };
   upsert(list, item, 'main: history and checks', {
     name: 'main: history and checks',
     target: 'branch',
@@ -207,8 +211,16 @@ function rulesets() {
     target: 'tag',
     enforcement: 'active',
     bypass_actors: [{ actor_id: ADMIN_ROLE_ID, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
-    conditions: { ref_name: { include: [VERSION_TAGS], exclude: [] } },
+    conditions: { ref_name: { include: [VERSION_TAGS], exclude: [CANARY_TAGS] } },
     rules: [{ type: 'creation' }, { type: 'update', parameters: { update_allows_fetch_and_merge: false } }, { type: 'deletion' }],
+  });
+  upsert(list, item, 'canary tags', {
+    name: 'canary tags',
+    target: 'tag',
+    enforcement: 'active',
+    bypass_actors: [{ actor_id: ADMIN_ROLE_ID, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
+    conditions: { ref_name: { include: [CANARY_TAGS], exclude: [] } },
+    rules: [{ type: 'update', parameters: { update_allows_fetch_and_merge: false } }, { type: 'deletion' }],
   });
 }
 

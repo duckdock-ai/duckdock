@@ -1,58 +1,70 @@
 name: release
+run-name: ${{ contains(inputs.tag, '-canary.') && 'Canary' || 'Stable' }} release ${{ inputs.tag }}
 
 on:
-  push:
-    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The annotated claim tag to build, vX.Y.Z-rc.N for a stable version (bun scripts/release.ts claim) or vX.Y.Z-canary.<stamp> for a canary (canary.yml). Admission resolves it to the commit under test.
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: ${{ contains(inputs.tag, '-canary.') && 'canary-release-pipeline' || 'stable-release' }}
   cancel-in-progress: false
 
 jobs:
   admit:
-    name: Admit the tag
+    name: Admit the claim
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     outputs:
-      version: ${{ steps.verify.outputs.version }}
-      prerelease: ${{ steps.verify.outputs.prerelease }}
-      previous: ${{ steps.previous.outputs.tag }}
+      claim-tag: ${{ steps.admit.outputs.claim-tag }}
+      claim-object: ${{ steps.admit.outputs.claim-object }}
+      tag: ${{ steps.admit.outputs.tag }}
+      commit: ${{ steps.admit.outputs.commit }}
+      version: ${{ steps.admit.outputs.version }}
+      policy: ${{ steps.admit.outputs.policy }}
+      channel: ${{ steps.admit.outputs.channel }}
+      lanes: ${{ steps.admit.outputs.lanes }}
+      jobs: ${{ steps.admit.outputs.jobs }}
+      platforms: ${{ steps.admit.outputs.platforms }}
+      require-green: ${{ steps.admit.outputs.require-green }}
+      previous: ${{ steps.admit.outputs.previous }}
     steps:
-      - name: Check out the tagged commit with history and tags
+      - name: Check out the controller on main with history and tags
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install Bun from package.json
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: The tagged commit is on main
+      - name: Admit the claim tag, its commit, its lanes and its policy
+        id: admit
         env:
-          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CLAIM_TAG: ${{ inputs.tag }}
+        run: bun scripts/release.ts admit
+      - name: The claimed tree carries the version and its changelog section
+        if: steps.admit.outputs.policy == 'stable'
+        env:
+          CLAIM_TAG: ${{ steps.admit.outputs.claim-tag }}
+          COMMIT: ${{ steps.admit.outputs.commit }}
         run: |
-          git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor "$TAG^{commit}" FETCH_HEAD; then
-            echo "::error title=Tag is not on main::$TAG points at a commit that main does not contain"
-            exit 1
-          fi
-      - name: The tag matches the manifests and the changelog
-        id: verify
-        env:
-          TAG: ${{ github.ref_name }}
-        run: bun scripts/version.ts verify "$TAG" --notes="$RUNNER_TEMP/notes.md"
-      - name: Find the previous release tag
-        id: previous
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude "$TAG" "$TAG^" 2>/dev/null || true)"
-          echo "tag=$previous" >> "$GITHUB_OUTPUT"
-          echo "previous release tag: ${previous:-none}"
+          tree="$RUNNER_TEMP/claimed"
+          mkdir -p "$tree"
+          git archive "$COMMIT" package.json desktop/package.json CHANGELOG.md | tar -x -C "$tree"
+          bun scripts/version.ts verify "$CLAIM_TAG" --tree="$tree" --notes="$RUNNER_TEMP/notes.md"
       - name: Keep the release notes
+        if: steps.admit.outputs.policy == 'stable'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-notes
@@ -62,24 +74,43 @@ jobs:
   checks:
     name: Checks
     needs: admit
+    if: fromJSON(needs.admit.outputs.jobs).checks
     uses: ./.github/workflows/check.yml
+    with:
+      commit: ${{ needs.admit.outputs.commit }}
 
-  desktop:
-    name: Desktop
+  install-e2e:
+    name: Install and update
     needs: admit
+    if: fromJSON(needs.admit.outputs.jobs)['install-e2e']
+    uses: ./.github/workflows/install.yml
+    with:
+      commit: ${{ needs.admit.outputs.commit }}
+
+  candidates:
+    name: Desktop candidates
+    needs: admit
+    if: fromJSON(needs.admit.outputs.jobs).candidates
     uses: ./.github/workflows/desktop.yml
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ needs.admit.outputs.claim-tag }}
+      commit: ${{ needs.admit.outputs.commit }}
+      version: ${{ needs.admit.outputs.version }}
+      channel: ${{ needs.admit.outputs.channel }}
+      platforms: ${{ needs.admit.outputs.platforms }}
+      smoke: ${{ fromJSON(needs.admit.outputs.lanes).smoke }}
 
   sbom:
     name: Software bill of materials
     needs: admit
+    if: fromJSON(needs.admit.outputs.jobs).sbom
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check out the tagged commit
+      - name: Check out the claimed commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.admit.outputs.commit }}
           persist-credentials: false
       - name: List every locked dependency as SPDX
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
@@ -98,17 +129,32 @@ jobs:
           path: ${{ runner.temp }}/duckdock-${{ needs.admit.outputs.version }}.spdx.json
           if-no-files-found: error
 
-  draft:
-    name: Draft the GitHub release
-    needs: [admit, checks, desktop, sbom]
+  candidate-manifest:
+    name: Stage the verified candidate files
+    needs: [admit, candidates, sbom]
+    if: ${{ !cancelled() && needs.admit.result == 'success' && fromJSON(needs.admit.outputs.jobs)['candidate-manifest'] }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: release
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
     steps:
+      - name: Check out the controller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Every build the claim asked for succeeded
+        env:
+          RELEASE_NEEDS: ${{ toJSON(needs) }}
+          LANES: ${{ needs.admit.outputs.lanes }}
+          POLICY: ${{ needs.admit.outputs.policy }}
+        run: bun scripts/release.ts gate admit candidates sbom
       - name: Collect the packages and update descriptions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -116,6 +162,7 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/packages
       - name: Collect the bill of materials
+        if: fromJSON(needs.admit.outputs.lanes).sbom
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: sbom
@@ -135,24 +182,71 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-checksums: ${{ runner.temp }}/packages/SHA256SUMS
+      - name: Keep the verified candidate files
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+
+  acceptance:
+    name: All release acceptance checks pass
+    if: ${{ always() }}
+    needs: [admit, checks, install-e2e, candidates, sbom, candidate-manifest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the controller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Every job the claim asked for succeeded and every other was skipped
+        env:
+          RELEASE_NEEDS: ${{ toJSON(needs) }}
+          LANES: ${{ needs.admit.outputs.lanes }}
+          POLICY: ${{ needs.admit.outputs.policy }}
+        run: bun scripts/release.ts gate admit checks install-e2e candidates sbom candidate-manifest
+
+  publish-bundles:
+    name: Draft the stable release
+    needs: [admit, acceptance, candidate-manifest]
+    if: >-
+      ${{ !cancelled() && needs.admit.result == 'success' && fromJSON(needs.admit.outputs.jobs)['publish-bundles']
+      && needs.acceptance.result == 'success' && needs.candidate-manifest.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Collect the verified candidate files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/packages
       - name: Collect the release notes
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-notes
           path: ${{ runner.temp }}/notes
-      - name: Create or refresh the draft release
+      - name: Create the draft release, replacing a draft of an earlier claim
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.admit.outputs.tag }}
+          COMMIT: ${{ needs.admit.outputs.commit }}
           VERSION: ${{ needs.admit.outputs.version }}
-          PRERELEASE: ${{ needs.admit.outputs.prerelease }}
           PREVIOUS: ${{ needs.admit.outputs.previous }}
         run: |
           shopt -s nullglob
           packages=("$RUNNER_TEMP"/packages/*)
           if [ "${#packages[@]}" -eq 0 ]; then
-            echo "::error title=No packages::the desktop builds left nothing to attach"
+            echo "::error title=No packages::the candidate left nothing to attach"
             exit 1
           fi
           if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
@@ -160,19 +254,112 @@ jobs:
               echo "::error title=Already published::the release $TAG is published; a published release is never changed"
               exit 1
             fi
-            gh release upload "$TAG" "${packages[@]}" --clobber
-            exit 0
+            gh release delete "$TAG" --yes
           fi
-          flags=(--draft --verify-tag --title "DuckDock $VERSION" --notes-file "$RUNNER_TEMP/notes/notes.md")
-          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          flags=(--draft --target "$COMMIT" --title "DuckDock $VERSION" --notes-file "$RUNNER_TEMP/notes/notes.md")
           if [ -n "$PREVIOUS" ]; then flags+=(--generate-notes --notes-start-tag "$PREVIOUS"); fi
           gh release create "$TAG" "${flags[@]}" "${packages[@]}"
       - name: Summary
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.admit.outputs.tag }}
         run: |
           {
             echo "### Draft release $TAG"
             echo
-            echo "Packages, update descriptions, the SPDX bill of materials and SHA256SUMS are attached; each file has a build provenance attestation (gh attestation verify <file> --repo $GITHUB_REPOSITORY). The release stays a draft until a maintainer publishes it by hand."
+            echo "Packages, update descriptions (latest*.yml), the SPDX bill of materials and SHA256SUMS are attached; each file has a build provenance attestation (gh attestation verify <file> --repo $GITHUB_REPOSITORY). The release stays a draft until a maintainer publishes it by hand, which creates the tag $TAG."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-canary:
+    name: Publish the canary
+    needs: [admit, acceptance, candidate-manifest]
+    if: >-
+      ${{ !cancelled() && needs.admit.result == 'success' && fromJSON(needs.admit.outputs.jobs)['publish-canary']
+      && needs.candidate-manifest.result == 'success'
+      && (needs.admit.outputs.require-green != 'true' || needs.acceptance.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: canary-channel-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Collect the verified candidate files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/packages
+      - name: Attach the files to the draft pre-release and publish it, never as latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.admit.outputs.tag }}
+        run: |
+          shopt -s nullglob
+          packages=("$RUNNER_TEMP"/packages/*)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "::error title=No packages::the candidate left nothing to attach"
+            exit 1
+          fi
+          state="$(gh release view "$TAG" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')"
+          if [ "$state" != "true true" ]; then
+            echo "::error title=Not a draft pre-release::the canary $TAG is $state (draft, pre-release); a published canary is never changed"
+            exit 1
+          fi
+          gh release upload "$TAG" "${packages[@]}" --clobber
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+      - name: Summary
+        env:
+          TAG: ${{ needs.admit.outputs.tag }}
+        run: |
+          {
+            echo "### Canary $TAG published"
+            echo
+            echo "A pre-release, never latest. Apps with Get preview versions on read canary*.yml from it; every other app keeps reading latest*.yml of the newest stable release."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publication:
+    name: All artifact publication succeeded
+    if: ${{ always() }}
+    needs: [admit, acceptance, publish-bundles, publish-canary]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the controller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: The publication of the policy succeeded and the other policy's was skipped
+        env:
+          RELEASE_NEEDS: ${{ toJSON(needs) }}
+          LANES: ${{ needs.admit.outputs.lanes }}
+          POLICY: ${{ needs.admit.outputs.policy }}
+        run: bun scripts/release.ts gate acceptance publish-bundles publish-canary
+
+  complete:
+    name: Release is green
+    if: ${{ always() }}
+    needs: [admit, checks, install-e2e, candidates, sbom, candidate-manifest, acceptance, publication]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the controller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Every job of the run is as the claim expects
+        env:
+          RELEASE_NEEDS: ${{ toJSON(needs) }}
+          LANES: ${{ needs.admit.outputs.lanes }}
+          POLICY: ${{ needs.admit.outputs.policy }}
+        run: bun scripts/release.ts gate admit checks install-e2e candidates sbom candidate-manifest acceptance publication

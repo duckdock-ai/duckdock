@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { UpdateState } from '../../desktop/src/app/bridge.js';
 import { feedOf } from '../../desktop/src/app/feed.js';
-import { UPDATE_CHECK_INTERVAL_MS, checkAllowed, downloadOf, failureReason, nextUpdateState, passiveCheckWanted, type UpdateEvent } from '../../desktop/src/app/updatePlan.js';
+import { UPDATE_CHECK_INTERVAL_MS, checkAllowed, downloadOf, failureReason, nextUpdateState, passiveCheckWanted, updaterChannelOf, UpdatePreferencesShape, type UpdateEvent } from '../../desktop/src/app/updatePlan.js';
 
 const NOW = 1_800_000_000_000;
 const MAX_REASON = 241;
 const release = { version: '0.2.0', path: 'DuckDock-macOS-arm64.zip', files: [{ url: 'DuckDock-macOS-arm64.zip' }, { url: 'DuckDock-macOS-arm64.dmg' }] };
-const candidate = { ...release, tag: 'v0.2.0-rc.1' };
+const canary = { ...release, version: '0.2.1-canary.202612140641', tag: 'v0.2.1-canary.202612140641' };
 const walk = (events: UpdateEvent[], installsItself: boolean, from: UpdateState = { kind: 'idle' }) => events.reduce((state, event) => nextUpdateState(state, event, installsItself), from);
 
 describe('the update state a person sees', () => {
@@ -52,7 +52,7 @@ describe('when the app checks', () => {
   });
 
   test('checks by themselves only when turned on, the interface has said so, and a day has passed', () => {
-    const on = { automatic: true, prerelease: false };
+    const on = { automatic: true, preview: false };
     expect(passiveCheckWanted(null, null, NOW)).toBe(false);
     expect(passiveCheckWanted({ ...on, automatic: false }, null, NOW)).toBe(false);
     expect(passiveCheckWanted(on, null, NOW)).toBe(true);
@@ -68,8 +68,22 @@ describe('where updates come from', () => {
   });
 
   test('the macOS download is the disk image of the release that was found', () => {
-    expect(downloadOf(feedOf(undefined), candidate)).toBe('https://github.com/duckdock-ai/duckdock/releases/download/v0.2.0-rc.1/DuckDock-macOS-arm64.dmg');
+    expect(downloadOf(feedOf(undefined), canary)).toBe('https://github.com/duckdock-ai/duckdock/releases/download/v0.2.1-canary.202612140641/DuckDock-macOS-arm64.dmg');
     expect(downloadOf(feedOf(undefined), release)).toBe('https://github.com/duckdock-ai/duckdock/releases/download/v0.2.0/DuckDock-macOS-arm64.dmg');
     expect(downloadOf(feedOf('http://127.0.0.1:8123/feed'), release)).toBe('http://127.0.0.1:8123/feed/DuckDock-macOS-arm64.dmg');
+  });
+});
+
+describe('which versions the app is offered', () => {
+  test('preview versions are off unless the person turns them on', () => {
+    expect(updaterChannelOf({ automatic: true, preview: false })).toEqual({ allowPrerelease: false, channel: 'latest' });
+  });
+
+  test('preview versions read the canary channel of pre-releases', () => {
+    expect(updaterChannelOf({ automatic: false, preview: true })).toEqual({ allowPrerelease: true, channel: 'canary' });
+  });
+
+  test('preferences without the preview choice are refused', () => {
+    expect(UpdatePreferencesShape.safeParse({ automatic: true, prerelease: true }).success).toBe(false);
   });
 });

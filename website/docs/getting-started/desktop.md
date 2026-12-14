@@ -65,8 +65,9 @@ going.
 When a version is ready or available, a small notice in the corner offers the same action; **Later** puts it
 away until the next version.
 
-Only published versions are offered, never a draft. *Versions to offer* set to **Pre-release** also offers
-release candidates once they are published. An app built from source says that it gets no updates;
+Only published stable versions are offered, never a draft. **Get preview versions** also offers the canary
+builds of `main`, published about once a day as pre-releases and tested less. Turned off again, the app keeps
+its preview version until a newer stable version is out. An app built from source says that it gets no updates;
 `DUCKDOCK_UPDATE_URL` sets another feed when starting it.
 
 DuckDock installed with the command line updates with `duckdock update`; its *Settings → General* says so.

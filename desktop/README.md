@@ -68,8 +68,10 @@ The app looks for new versions in the newest published release of `duckdock-ai/d
 release's `latest.yml`, `latest-mac.yml` or `latest-linux.yml`). `DUCKDOCK_UPDATE_URL` replaces it with
 a plain folder of those files when starting the app (the `generic` provider), for trying a build
 against a local feed. An app run from source (`desktop:dev`) reports updates as not configured.
-`desktop:build --feed-files` writes the update descriptions for a GitHub release; the release workflow
-builds this way and attaches them to the draft. `bun desktop/src/tools/smoke.ts`
+`desktop:build --feed=<channel>` writes the update descriptions of that channel for a GitHub release:
+`latest*.yml` for `--feed=latest`, `canary*.yml` for `--feed=canary` (electron-builder's
+`publish.channel`; its github provider writes only the channel it is given). The release workflow builds
+this way and attaches them to the release. `bun desktop/src/tools/smoke.ts`
 checks a finished build: the packages are there and the packaged server answers `/healthz` and serves
 the interface. With `--installed` it also installs the package the way a person does (the `.app` copied
 out of the `.dmg` on macOS, the NSIS installer run silently with `/S` on Windows, the AppImage
@@ -84,9 +86,12 @@ When it checks (`src/app/updates.ts`, the rules in `src/app/updatePlan.ts`):
 - whenever the person chooses **Check for updates** in *Settings → General → Updates* or in the menu
   bar or tray menu.
 
-The setting `desktop_update_channel` chooses the versions offered: `stable` (the default) takes only
-`releases/latest`, which GitHub never points at a draft or a pre-release; `prerelease` also offers a
-published release candidate (`allowPrerelease`). An older version is never offered.
+**Get preview versions** (the setting `desktop_update_preview`, off by default) chooses the versions
+offered (`updaterChannelOf` in `src/app/updatePlan.ts`). Off, the updater reads only `releases/latest`,
+which GitHub never points at a draft or a pre-release, and its `latest*.yml`. On, it reads pre-releases
+too (`allowPrerelease`) on the channel `canary`: the newest published canary `vX.Y.Z-canary.<stamp>` and
+its `canary*.yml`. An older version is never offered (`allowDowngrade` stays off), so turning it off
+keeps a canary until a newer stable version is out.
 
 - **Windows and Linux (AppImage):** a new version downloads in the background; the app then offers
   **Restart to update**, and otherwise installs it on the next quit.
