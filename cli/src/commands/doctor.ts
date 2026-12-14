@@ -44,7 +44,7 @@ const CHECKS: Check[] = [
   { id: 'local-key', title: 'Key of this machine', detect: () => {
     if (!existsSync(localKeyFile())) return [];
     const open = statSync(localKeyFile()).mode & GROUP_AND_OTHERS_BITS;
-    return open ? one('local-key', 'warning', `${localKeyFile()} can be read by other users of this machine: whoever reads it is DuckDock's operator.`, `chmod 600 ${localKeyFile()}`, () => chmodSync(localKeyFile(), OWNER_ONLY_MODE)) : [];
+    return open ? one('local-key', 'warning', `${localKeyFile()} can be read by other users of this machine: whoever reads it controls DuckDock.`, `chmod 600 ${localKeyFile()}`, () => chmodSync(localKeyFile(), OWNER_ONLY_MODE)) : [];
   } },
   { id: 'interface-build', title: 'Interface build', detect: () => (existsSync(join(root, 'web', 'dist', 'index.html')) ? [] : one('interface-build', 'warning', 'The interface is not built yet; the first start builds it.', 'bun run build',
     () => { execFileSync('bun', ['run', '--filter', '@duckdock/web', 'build'], { cwd: root, stdio: 'inherit' }); })) },
@@ -65,7 +65,7 @@ const CHECKS: Check[] = [
   { id: 'open-door', title: 'Who can reach DuckDock', detect: async () => {
     if (isLoopback(place().host) || !await answers()) return [];
     const { mode } = await api<{ mode: string }>('/session');
-    return mode === 'shared' ? [] : one('open-door', 'error', `The interface listens on ${place().host}, but DuckDock is not open to people by invite: everyone who reaches it is its operator.`, 'open it to people in Settings → People, or install the service with --host 127.0.0.1');
+    return mode === 'shared' ? [] : one('open-door', 'error', `The interface listens on ${place().host}, but DuckDock is not open to people by invite: everyone who reaches it controls it.`, 'open it to people in Settings → People, or install the service with --host 127.0.0.1');
   } },
   { id: 'backups', title: 'Backups', detect: async () => {
     if (!existsSync(join(home(), 'duckdock.db'))) return [];
