@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { freemem, platform } from 'node:os';
-import { KIB } from '../platform/units.js';
+import { KIB } from './units.js';
 
 const DEFAULT_PAGE_BYTES = 4096;
 

@@ -1,7 +1,9 @@
+import { GIB } from './units.js';
 export type Language = 'ru' | 'en';
 export const LANGUAGES: Language[] = ['ru', 'en'];
 export interface StepLimits { started: string; turns: number; minutes: number; budget: number; left: number }
 export interface OpenEpicWords { title: string; id: string; done: number; all: number; running: string[]; waiting: string[]; days: number }
+const gigabytes = (bytes: number, locale: string) => (bytes / GIB).toLocaleString(locale, { maximumFractionDigits: 1 });
 
 const ru = {
   operator: 'оператор',
@@ -431,6 +433,11 @@ const ru = {
   stageDefault: 'Шаг',
 
   preparingWorktree: 'Готовлю запуск',
+  waitsForMemory: 'Ждёт памяти',
+  waitsForMachine: 'Ждёт места на машине',
+  waitsForMemoryLine: (free: number, floor: number) => `Ждёт памяти: свободно ${gigabytes(free, 'ru-RU')} ГБ, нужно не меньше ${gigabytes(floor, 'ru-RU')} ГБ.`,
+  waitsForMachineLine: (n: number) => `Ждёт места на машине: заняты все ${n}.`,
+  memoryUnknown: 'Не удалось узнать свободную память; запускаю по одной задаче.',
   startingAgent: 'Запускаю агента',
   thinking: 'Думает',
 
@@ -1727,6 +1734,11 @@ const en: typeof ru = {
   stageDefault: 'Step',
 
   preparingWorktree: 'Preparing the run',
+  waitsForMemory: 'Waiting for memory',
+  waitsForMachine: 'Waiting for a free place on this machine',
+  waitsForMemoryLine: (free, floor) => `Waiting for memory: ${gigabytes(free, 'en-GB')} GB free, at least ${gigabytes(floor, 'en-GB')} GB needed.`,
+  waitsForMachineLine: (n) => `Waiting for a place on this machine: all ${n} are busy.`,
+  memoryUnknown: 'Could not read free memory; starting one task at a time.',
   startingAgent: 'Starting agent',
   thinking: 'Thinking',
 

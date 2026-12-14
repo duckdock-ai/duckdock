@@ -313,7 +313,7 @@ function TaskDescription({ task, editable, notify }: Pick<Props, 'task' | 'notif
 function StartBar({ task, busy, act }: Pick<Props, 'task'> & { busy: boolean; act: Act }) {
   const t = useT();
   const queued = task.status === 'ready';
-  const waits = queued && !!task.wake && !!task.activity;
+  const waits = queued && !!task.activity;
   const move = (status: 'ready' | 'backlog') => act(api(`/tasks/${task.id}`, 'PATCH', { status }));
   return (
     <div className="review-bar start-bar">

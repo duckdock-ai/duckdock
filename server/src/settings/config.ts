@@ -38,6 +38,13 @@ const REQUEST_CAPTURE = 'model_request_capture';
 const DEFAULT_OWN_STEPS = 4;
 const AGENT_LOOPS = 'agent_max_loops';
 const MAX_OWN_STEPS = 32;
+const MACHINE_SLOTS = 'machine_slots';
+const MACHINE_OWN_STEPS = 'machine_own_steps';
+const MEMORY_FLOOR = 'memory_floor_mb';
+const MAX_MACHINE_SLOTS = 64;
+const MAX_MACHINE_OWN_STEPS = 128;
+const MAX_MEMORY_FLOOR_MB = 1_048_576;
+const countUpTo = (max: number) => z.string().trim().regex(/^\d*$/).refine((v) => v === '' || (Number(v) >= 1 && Number(v) <= max), `empty or 1 to ${max}`);
 function changeLanguage(value: string) {
   const from = getLanguage();
   const to = z.enum(LANGUAGES).parse(value);
@@ -60,6 +67,9 @@ export const SETTINGS: Setting[] = [
   { key: 'language', description: 'Language of the interface and of what DuckDock writes: ru or en.', value: z.enum(LANGUAGES), fallback: 'ru', read: getLanguage, write: changeLanguage },
   { key: HOST, description: 'The name or address of the machine DuckDock runs on, as people reach it: the addresses of the processes it starts for tasks are built from it.', value: z.string().trim().min(1).max(MAX_HOST_CHARS), fallback: 'localhost' },
   { key: OWN_STEPS, description: "How many of DuckDock's own steps (checks, commands, merges) run at once in one project. Agents have their own limit: the project's slots.", value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_OWN_STEPS, `1 to ${MAX_OWN_STEPS}`), fallback: String(DEFAULT_OWN_STEPS) },
+  { key: MACHINE_SLOTS, description: "How many agents run at once on this whole machine, across every project, on top of each project's slots. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8.", value: countUpTo(MAX_MACHINE_SLOTS), fallback: '' },
+  { key: MACHINE_OWN_STEPS, description: "How many of DuckDock's own steps (checks, commands, merges) run at once on this whole machine, on top of own_step_slots of each project. Empty is twice the agents at once on the machine.", value: countUpTo(MAX_MACHINE_OWN_STEPS), fallback: '' },
+  { key: MEMORY_FLOOR, description: 'Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says so in its feed. Empty is a tenth of the memory of the machine, at least 1024.', value: z.string().trim().regex(/^\d*$/).refine((v) => v === '' || Number(v) <= MAX_MEMORY_FLOOR_MB, `empty or 0 to ${MAX_MEMORY_FLOOR_MB}`), fallback: '' },
   { key: AGENT_LOOPS, description: `How many times a task with a single agent and no pipeline goes back to its agent for rework (a failed check, a return by a person) before it waits for a person to decide. The same default as a new pipeline: ${DEFAULT_LOOPS}.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LOOPS, `0 to ${MAX_LOOPS}`), fallback: String(DEFAULT_LOOPS) },
   { key: LEARNING, description: 'Whether DuckDock learns from the work of its agents: after a run of an agent a background review reads the whole conversation and works what it taught into the skill library. Off by default: it is background model work the person turns on. on or off.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: LEARNING_INTERVAL, description: 'How many tool calls of the agents of one task pass between two background reviews of its work. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_LEARNING_INTERVAL) },
@@ -89,6 +99,8 @@ function write(s: Setting, value: string) {
 }
 
 export const ownStepSlots = (): number => Number(read(find(OWN_STEPS))) || DEFAULT_OWN_STEPS;
+const chosenNumber = (key: string): number | null => { const value = read(find(key)); return value === '' ? null : Number(value); };
+export const machineSettings = (): { slots: number | null; ownSteps: number | null; floorMb: number | null } => ({ slots: chosenNumber(MACHINE_SLOTS), ownSteps: chosenNumber(MACHINE_OWN_STEPS), floorMb: chosenNumber(MEMORY_FLOOR) });
 export const agentMaxLoops = (): number => Number(read(find(AGENT_LOOPS)));
 
 export const setupLater = (): boolean => read(find(SETUP_LATER)) === 'on';

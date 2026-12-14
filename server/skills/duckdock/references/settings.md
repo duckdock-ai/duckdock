@@ -208,6 +208,9 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | `language` | `ru` | Language of the interface and of what DuckDock writes: `ru` or `en`. On the first start DuckDock takes it from the language of the system. |
 | `host` | `localhost` | The name or address of the machine as people reach it. The addresses of the processes DuckDock starts for tasks are built from it. |
 | `own_step_slots` | `4` | How many of DuckDock's own steps (checks, commands, merges) run at once in one project, 1 to 32. Agents have their own limit: the project's slots. |
+| `machine_slots` | empty | How many agents run at once on this whole machine, across every project, on top of each project's slots, 1 to 64. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8. |
+| `machine_own_steps` | empty | How many of DuckDock's own steps run at once on this whole machine, on top of `own_step_slots` of each project, 1 to 128. Empty is twice the agents at once on the machine. |
+| `memory_floor_mb` | empty | Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says why in its feed. Empty is a tenth of the memory of the machine, at least 1024. |
 | `agent_max_loops` | `2` | How many times a task with a single agent and no pipeline goes back to its agent for rework (a failed check, a return by a person) before it waits for a person to decide, 0 to 10. |
 | `learning` | `off` | Whether DuckDock learns from the work of its agents: after an agent run, a background review reads the conversation and works what it taught into the skill library. `on` or `off`. Off by default: it is background model work you turn on. |
 | `learning_interval` | `10` | How many tool calls of the agents of one task pass between two background reviews of its work. `0` leaves only the review a person starts by hand. |

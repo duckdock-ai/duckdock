@@ -1,12 +1,11 @@
 import { mode } from '../people/people.ee.js';
-import { cpus, loadavg, totalmem } from 'node:os';
 import type { Hono } from 'hono';
 import { CommandError, commandNamed, commands, run, type Listed } from '../platform/command.js';
 import { configGet, configSet, configUnset } from '../settings/config.js';
 import { body, command, connectWith, localUrl, OPERATOR_MCP_PATH, refusal, type Ctx, type Env } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
 import { MAX_TAIL_BYTES, tailLog } from '../admin/logfile.js';
-import { availableMemory } from '../admin/machine.js';
+import { machineStatus } from '../flows/machineSlots.js';
 import { backupCreate, operatorAccessGet, operatorAccessRotate, settingsSet } from '../admin/systemCommands.js';
 
 const LOG_LINES = 200;
@@ -43,7 +42,7 @@ export function systemRoutes(app: Hono<Env>): void {
     const cursor = c.req.query('cursor');
     return c.json(tailLog(cursor === undefined ? null : Number(cursor), Number(c.req.query('limit') ?? LOG_LINES), Math.min(Number(c.req.query('max_bytes') ?? MAX_TAIL_BYTES), MAX_TAIL_BYTES)));
   });
-  app.get('/api/machine', async (c) => c.json({ load: loadavg()[0], cpus: cpus().length, mem_total: totalmem(), mem_free: await availableMemory() }));
+  app.get('/api/machine', (c) => command(c, machineStatus, {}));
 
   app.post('/api/backup', (c) => command(c, backupCreate, {}));
 
