@@ -12,3 +12,7 @@ DuckDock's own licence does not change the licence of anything listed here.
 - **Model data.** `server/src/agents/modelCatalog.json` is a trimmed copy of the model catalog of
   [models.dev](https://models.dev) (windows, output limits and reasoning controls), made by
   `scripts/model-catalog.ts`. models.dev is under the MIT licence, Copyright (c) 2025 models.dev.
+- **Search measurement corpus.** `server/src/knowledge/searchEval/corpus/docs/specs/oauth-security-bcp.pdf`
+  is RFC 9700, "Best Current Practice for OAuth 2.0 Security" (January 2025), reproduced unchanged as
+  published by the RFC Editor. Copyright (c) 2025 IETF Trust and the persons identified as the document
+  authors; used under the IETF Trust Legal Provisions relating to IETF Documents.
