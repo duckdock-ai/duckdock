@@ -12,6 +12,10 @@ version is cut is in `RELEASING.md`.
   failing gets a note on the third failure in a row and ends the run on the twentieth. The spending of
   a task lists every run with its model, its tokens by kind, the time and failures of each tool, and
   what each sub-agent cost.
+- **Codex runs under DuckDock's limits.** Every Codex tool call passes DuckDock's guard, the turn
+  limit and the repeat limits; in an isolated or read-only run Codex works inside DuckDock's sandbox
+  with the project's hosts, and its tokens count toward budgets and summaries. A step whose runtime
+  cannot hold a limit it needs is refused with the plain reason before the work starts.
 - **Safety checks fail closed.** A plugin check that breaks, or a Claude Code guard hook that fails,
   now refuses the call instead of letting it run. A review step, or any agent that may only read, is
   write-protected by the system sandbox even in a project with isolation off, and it cannot start

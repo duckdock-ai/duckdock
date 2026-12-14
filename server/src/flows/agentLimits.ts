@@ -6,7 +6,7 @@ import { SUBAGENT_TOOL } from '../agents/adapters/claudeSubagents.js';
 import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { MALFORMED_CALL, NETWORK_ASK, summarize, type AfterVerdict, type GuardVerdict, type RunSpec, type ToolOutcome } from '../agents/adapters/types.js';
+import { MALFORMED_CALL, NETWORK_ASK, summarize, type AfterVerdict, type GuardVerdict, type RunSpec, type RuntimeNeed, type ToolOutcome } from '../agents/adapters/types.js';
 import { addEvent, getAgent, getAsk, getProject, getTask, livePermissionRulesOf, setRunSpent, type Agent, type Stage } from '../db.js';
 import { overBudget } from '../projects/budget.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
@@ -185,6 +185,14 @@ export function afterOf(run: AgentRun): NonNullable<RunSpec['after']> {
 }
 
 export const runPorts = (run: AgentRun, port: number) => (): number[] => [...(port ? [port] : []), ...runningPorts(run.task.id)()];
+
+const ALWAYS_NEEDED: RuntimeNeed[] = ['guard', 'turnLimit', 'subagentLimit'];
+const budgeted = (run: AgentRun) => run.at.project.task_budget_tokens > 0 || run.at.project.daily_budget_tokens > 0 || run.at.project.weekly_budget_tokens > 0;
+export function needsOf(run: AgentRun): RuntimeNeed[] {
+  const when: [RuntimeNeed, boolean][] = [['readOnly', readsOnly(run)], ['isolation', runIsolated(run)], ['hosts', hostsFor(run) !== null], ['askPerson', asksForHosts(run)], ['tokens', budgeted(run)]];
+  return [...ALWAYS_NEEDED, ...when.filter(([, needed]) => needed).map(([need]) => need)];
+}
+
 export function isolationFor(run: AgentRun, scratch: string, runtime: string[]): Pick<RunSpec, 'isolation'> {
   const { project } = run.at;
   if (!runIsolated(run)) return {};

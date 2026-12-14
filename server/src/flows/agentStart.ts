@@ -17,6 +17,7 @@ import { attachedPages, memoryBrief, rulePages, standardsBrief, type StepContrac
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
+import { contractRefusal } from '../agents/adapters/contract.js';
 import { addEvent, getAgent, getTask, inputLeft, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
 import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
@@ -30,7 +31,7 @@ import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.j
 import { noteNeeded } from './handoff.js';
 import { runCheck } from './stepPolicy.js';
 import { folderConfinement, runLaunch } from './confinement.js';
-import { afterOf, browses, effortOfRun, guardOf, hostsFor, isolationFor, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { afterOf, browses, effortOfRun, guardOf, hostsFor, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 
 async function performerOf(run: AgentRun) {
@@ -43,7 +44,7 @@ async function performerOf(run: AgentRun) {
   const refusal = overBudget(run.at.project, task);
   if (refusal) throw new Error(refusal);
   const connection = await requireConnection(agent);
-  const refused = await runtime.refusal?.(connection.id, modelFor(connection, agent.model));
+  const refused = contractRefusal(runtime, needsOf(run)) ?? await runtime.refusal?.(connection.id, modelFor(connection, agent.model));
   if (refused) throw new Error(refused);
   const model = modelFor(connection, agent.model);
   run.spend.ranOn(model);

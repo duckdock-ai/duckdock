@@ -10,6 +10,9 @@ const LINUX = 'linux';
 
 export interface Confined { file: string; args: string[] }
 
+const SINGLE_QUOTE = /'/g;
+export const shellLine = (words: string[]): string => words.map((word) => `'${word.replace(SINGLE_QUOTE, `'\\''`)}'`).join(' ');
+
 const DEVICES = ['/dev/null', '/dev/zero', '/dev/tty', '/dev/dtracehelper', '/dev/urandom', '/dev/random'];
 const BASE = [
   '(version 1)',
