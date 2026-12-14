@@ -66,10 +66,10 @@ test('a finding in a PDF names the file and the page, and memory_read opens that
   expect(page).toContain('delivery proof');
 });
 
-test('the headings of a Word document become the path of its sections', async () => {
+test('a Word document is searched by its text', async () => {
   const project = await documentsProject('Word');
   const answer = await search(project.id, 'partial refund keeps the order open', 'documents');
-  expect(answer).toContain('Refunds › Partial refunds');
+  expect(answer).toContain('[docs/orders.docx]');
 });
 
 test('a change on the main branch is found after the next refresh, and a removed file is forgotten', async () => {

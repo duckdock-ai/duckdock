@@ -108,7 +108,7 @@ as rules already. A file is read again only when its content on the main branch 
 starts, when a task starts and when a task is done.
 
 Markdown and text, PDF and Word (DOCX) are read out of the box; a [plugin](./skills-and-plugins.md) adds other
-formats with `api.documentParser`. A PDF keeps its page numbers, so a finding cites the page (`section p12:
+formats with `api.documentParser`. A Word document is read as plain text. A PDF keeps its page numbers, so a finding cites the page (`section p12:
 page 12`). A scanned PDF without a text layer, an encrypted file or one over 20 MB is listed as left out, with
 the reason, in <Label>Knowledge</Label> → search and in the first run.
 
