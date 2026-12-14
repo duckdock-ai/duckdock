@@ -8,7 +8,7 @@ import { addHereLine, addHereSpend, endRunRow, getAgent, getHereSession, getProj
 import { skillNames } from '../db/skillNames.js';
 import { runToolParts } from '../flows/bridge.js';
 import { emptyOutcome } from '../flows/runtools.js';
-import { fileWriters, isolated, isolationOf } from '../flows/policy.js';
+import { fileWriters, isolated, isolationOf, refuseShutPlace } from '../flows/policy.js';
 import { memoryBrief, type ToolContext } from '../knowledge/memory.js';
 import { runSkills, skillsPrompt } from '../knowledge/skills.js';
 import { sharedTools } from '../agents/toolservers.js';
@@ -65,6 +65,7 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
   const scratch = join(tmpdir(), `duckdock-sandbox-here-${session.id}`);
   mkdirSync(scratch, { recursive: true });
   const env = { ...(runtime.ownTools ? {} : connectionEnv(connection)), DUCKDOCK_HOME: scratch };
+  refuseShutPlace(runtime, session.folder, connectionEnv(connection), isolated(project));
   const isolation = isolated(project) ? isolationOf({ worktree: session.folder, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly, user: homedir(), runtime: runtime.sessionFiles?.(session.folder, env) ?? [] }) : undefined;
   const skills = runSkills(project, skillNames(agent.skills), runtime.id === 'claude-code');
   const ctx: ToolContext = { projectId: project.id, taskId: null, author: agent.name, readOnly, role: readOnly ? 'review' : 'work', outcome: emptyOutcome(), skills, worktree: session.folder, only: HERE_TOOLS };

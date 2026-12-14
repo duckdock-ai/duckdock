@@ -32,9 +32,10 @@ function noticeNow(turns: Turns, max: number): boolean {
 
 const SLUG_CHARS = 200;
 export const GUARD_WAIT_S = 3600;
+const configDirOf = (env: Record<string, string>) => agentEnv(env).CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');
 export function claudeSessionFiles(cwd: string, env: Record<string, string>): string[] {
   const slug = real(cwd).replace(/[^a-zA-Z0-9]/g, '-');
-  return slug.length > SLUG_CHARS ? [] : [join(env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects', slug)];
+  return slug.length > SLUG_CHARS ? [] : [join(configDirOf(env), 'projects', slug)];
 }
 
 function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
@@ -131,6 +132,7 @@ export const claudeCode: AgentRuntime = {
   forks: true,
   available: async () => true,
   sessionFiles: claudeSessionFiles,
+  sandboxShuts: (env) => [configDirOf(env)],
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
     const turns: Turns = { seen: new Set(), noticed: false };

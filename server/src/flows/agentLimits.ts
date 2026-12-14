@@ -167,9 +167,10 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation']): RunSpe
   };
 }
 
+export const runIsolated = (run: AgentRun): boolean => isolated(run.at.project) || isolatedByStep(run.at.stage);
 export function isolationFor(run: AgentRun, scratch: string, runtime: string[]): Pick<RunSpec, 'isolation'> {
   const { project } = run.at;
-  if (!isolated(project) && !isolatedByStep(run.at.stage)) return {};
+  if (!runIsolated(run)) return {};
   return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime }) };
 }
 export const REPEAT_NOTE = 3;

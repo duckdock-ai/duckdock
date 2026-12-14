@@ -869,6 +869,7 @@ const ru = {
   readOnlyBrief: 'Этот шаг только читает: файлы задачи ты не меняешь. Инструменты, которые меняют файлы, здесь отклоняются, поэтому не вызывай их; то, что нашёл, сообщи в итоге.',
   toolOfOtherStep: (tool: string, result: string) => `${tool} — инструмент шага другого вида, здесь он отклонён; итог этого шага сообщи через ${result}.`,
   denyOutsideWorktree: (path: string) => `Запись вне worktree запрещена: ${path}`,
+  sandboxShuts: (runtime: string, folder: string, shut: string) => `${runtime} в своей песочнице не даёт агенту писать внутри ${shut}, а ${folder} лежит там. Выберите папку вне ${shut} или другую среду для этого агента.`,
   denyHiddenRead: (path: string) => `${path} вне проекта: агент читает только рабочую копию задачи, кэши инструментов и временную папку. Не ищи копии в других папках; если без этого файла нельзя продолжать, спроси оператора через ask_operator.`,
   denyProtectedPath: (path: string) => `Защищённый путь: ${path}`,
 
@@ -2017,6 +2018,7 @@ const en: typeof ru = {
   readOnlyBrief: 'This step only reads: you do not change the task files. Tools that change files are refused here, so do not call them; report what you found at the end.',
   toolOfOtherStep: (tool, result) => `${tool} is a tool of another kind of step and is refused here; report the outcome of this step with ${result}.`,
   denyOutsideWorktree: (path) => `Writing outside the worktree is denied: ${path}`,
+  sandboxShuts: (runtime, folder, shut) => `${runtime} does not let its agent write inside ${shut} in its sandbox, and ${folder} is there. Choose a folder outside ${shut}, or another runtime for this agent.`,
   denyHiddenRead: (path) => `${path} is outside the project: an agent reads only the task's working copy, tool caches and the temporary folder. Do not look for copies in other folders; if you cannot go on without this file, ask the operator with ask_operator.`,
   denyProtectedPath: (path) => `Protected path: ${path}`,
 

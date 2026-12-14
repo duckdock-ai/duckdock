@@ -4,7 +4,7 @@ import { real } from '../agents/adapters/duckdock/scope.js';
 import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { NETWORK_ASK, type GuardVerdict, type Isolation } from '../agents/adapters/types.js';
+import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation } from '../agents/adapters/types.js';
 import { m } from '../platform/i18n.js';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
 
@@ -54,26 +54,35 @@ const inside = (path: string, folder: string) => path === folder || path.startsW
 function childrenOf(folder: string): string[] {
   try { return readdirSync(folder).map((name) => join(folder, name)); } catch { return []; }
 }
-export const hiddenAround = (home: string, kept: string[]): string[] => hiddenUnder(home, kept, KEPT_SECRET);
-function hiddenUnder(home: string, kept: string[], secret: string[]): string[] {
-  const paths = kept.map((one) => resolve(one)).filter((one) => inside(one, resolve(home)));
-  const hidden = new Set(secret.map((name) => join(resolve(home), name)));
-  const walk = (folder: string) => {
-    for (const child of childrenOf(folder)) {
-      if (paths.some((one) => one === child)) continue;
-      if (paths.some((one) => inside(one, child))) walk(child); else hidden.add(child);
-    }
+function hiddenOf(places: string[], kept: string[]): string[] {
+  const paths = kept.map((one) => resolve(one));
+  const hidden = new Set<string>();
+  const hide = (place: string) => {
+    if (paths.some((one) => one === place)) return;
+    if (paths.some((one) => inside(one, place))) childrenOf(place).forEach(hide); else hidden.add(place);
   };
-  walk(resolve(home));
-  for (const one of paths) hidden.delete(one);
+  places.map((one) => resolve(one)).forEach(hide);
   return [...hidden];
+}
+const hiddenUnder = (home: string, kept: string[], secret: string[]): string[] => hiddenOf([...secret.map((name) => join(home, name)), ...childrenOf(resolve(home))], kept);
+export const hiddenAround = (home: string, kept: string[]): string[] => hiddenUnder(home, kept, KEPT_SECRET);
+
+export class PlaceRefused extends Error {}
+export function sandboxRefusal(runtime: Pick<AgentRuntime, 'label' | 'sandboxShuts'>, folder: string, env: Record<string, string>): string | null {
+  const at = realOf(folder);
+  const shut = (runtime.sandboxShuts?.(env) ?? []).find((one) => inside(at, realOf(one)));
+  return shut ? m().sandboxShuts(runtime.label, folder, shut) : null;
+}
+export function refuseShutPlace(runtime: Pick<AgentRuntime, 'label' | 'sandboxShuts'>, folder: string, env: Record<string, string>, sandboxed: boolean): void {
+  const refusal = sandboxed ? sandboxRefusal(runtime, folder, env) : null;
+  if (refusal) throw new PlaceRefused(refusal);
 }
 
 export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[] }
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
   const kept = [place.worktree, store, place.scratch, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
-  const hidden = new Set([...hiddenAround(place.home, kept), ...hiddenUnder(place.user, kept, []), ...PRIVATE_PLACES.map((name) => join(place.user, name))]);
+  const hidden = new Set([...hiddenAround(place.home, kept), ...hiddenUnder(place.user, kept, PRIVATE_PLACES)]);
   return {
     write: place.readOnly ? [place.scratch] : [place.worktree, store, place.scratch],
     denyWrite: [join(store, GIT_HOOKS), join(store, GIT_CONFIG), ...(place.readOnly ? [place.worktree] : [])],
