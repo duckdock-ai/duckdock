@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { chmodSync, copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { argsFor, codex } from '../src/agents/adapters/codex.js';
@@ -86,7 +86,7 @@ test('the turn limit stops Codex as out of turns', async () => {
 });
 
 test.if(sandboxReady())('a read-only Codex run works inside DuckDock\'s sandbox and cannot write the working copy', async () => {
-  const isolation = isolationOf({ worktree: copy, repo: copy, home: join(scratch, 'data'), scratch, readOnly: true, user: homedir(), runtime: [home] });
+  const isolation = isolationOf({ worktree: copy, repo: copy, home: join(scratch, 'data'), scratch, readOnly: true, user: join(scratch, 'person'), runtime: [home] });
   const { spec, asked } = specOf([{ ...PLAIN_CALL, touch: 'note.txt' }], { isolation });
   const events = await eventsOf(spec);
   expect(finishedOf(events)).toEqual({ type: 'finished', ok: true });
