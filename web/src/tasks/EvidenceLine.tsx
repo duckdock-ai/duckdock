@@ -22,7 +22,7 @@ function tipOf(t: TaskWords, one: EvidenceShown): string {
   return one.state === 'outdated' ? `${t.evidenceOutdatedTip}. ${said}` : said;
 }
 
-export function EvidenceLine({ evidence }: { evidence: EvidenceShown[] }) {
+export function EvidenceLine({ evidence, behind = 0 }: { evidence: EvidenceShown[]; behind?: number }) {
   const t = useT();
   if (!evidence.length) return null;
   return (
@@ -33,6 +33,7 @@ export function EvidenceLine({ evidence }: { evidence: EvidenceShown[] }) {
           <Text type="supporting" hasTabularNumbers>{valueOf(t.task, one)}</Text>
         </span>
       ))}
+      {behind > 0 && <span className="decision-evidence-item is-base" title={t.task.evidenceBaseTip}><Text type="supporting" color="secondary">{t.task.evidenceBaseMoved(behind)}</Text></span>}
     </span>
   );
 }

@@ -69,7 +69,7 @@ export function evidenceShown(task: Pick<Task, 'id'>, facts: TaskFacts): Evidenc
   return evidenceKindList().flatMap((kind) => {
     const rows = records.filter((row) => row.kind === kind.key);
     const applies = kind.applies === 'always' || facts[kind.applies];
-    if (kind.off || (!applies && !rows.length)) return [];
+    if (kind.off || !applies) return [];
     return [{ kind: kind.key, name: kind.name, ...shownKind(rows, kind.counts) }];
   });
 }

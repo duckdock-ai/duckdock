@@ -38,5 +38,5 @@ export function shown(task: Task): TaskView {
   const pull = flow?.stages.some((s) => s.kind === STEP.pull) ? pullOf(task.id) : null;
   const fields = pluginFieldsOf(task);
   const decides = awaitsDecision(task);
-  return { ...task, props: JSON.stringify({ ...taskProps(task), ...fields.values }), fields_damaged: fields.damaged, fields_off: fields.off, status_id, pull, accept_label: asked?.accept?.trim() ?? '', return_label: asked?.back?.trim() ?? '', ahead: project && task.status === 'review' ? stepsAhead(task, project).map((s) => ({ name: s.name, kind: s.kind })) : [], author_name: authorName(task), waiting: waitingOf(task), decides, evidence: decides ? taskEvidence(task) : [], pulse: taskPulse(task.id), steers: steerable(task.id), badges: taskBadges(task) };
+  return { ...task, props: JSON.stringify({ ...taskProps(task), ...fields.values }), fields_damaged: fields.damaged, fields_off: fields.off, status_id, pull, accept_label: asked?.accept?.trim() ?? '', return_label: asked?.back?.trim() ?? '', ahead: project && task.status === 'review' ? stepsAhead(task, project).map((s) => ({ name: s.name, kind: s.kind })) : [], author_name: authorName(task), waiting: waitingOf(task), decides, evidence: task.status === 'review' ? taskEvidence(task) : [], pulse: taskPulse(task.id), steers: steerable(task.id), badges: taskBadges(task) };
 }

@@ -9,6 +9,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
 import { Review } from '../projects/Review';
 import { DecisionBar } from './DecisionBar';
+import { EvidenceLine } from './EvidenceLine';
 import { CallLinks, StartValues } from './StartValues';
 import { TaskComments } from './TaskComments';
 import { formOf } from '../flows/StartFormEditor';
@@ -338,6 +339,7 @@ function AnswerBar({ task }: Pick<Props, 'task'>) {
       <div className="review-bar-text">
         <Text weight="medium">{t.task.answerPrompt}</Text>
         <Text type="supporting" color="secondary">{reportOf(task).held?.text || t.task.answerHow}</Text>
+        <EvidenceLine evidence={task.evidence ?? []} />
       </div>
     </div>
   );

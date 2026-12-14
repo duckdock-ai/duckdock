@@ -63,7 +63,7 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
             {clash && merge && <span className="decision-clash">{outlookLine(t, merge)}</span>}
             <Details task={task} merge={merge} />
           </span>
-          <EvidenceLine evidence={task.evidence ?? []} />
+          <EvidenceLine evidence={task.evidence ?? []} behind={merge?.behind ?? 0} />
         </div>
         <div className="decision-actions">
           {totals && <Button size="sm" variant="ghost" label={t.task.decisionChanges} onClick={onReview} />}

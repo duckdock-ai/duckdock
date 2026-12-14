@@ -5,6 +5,8 @@ import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { routeIfAny } from './dispatcher.js';
+import { stepType } from './steps.js';
+import { byAgent } from '../shapes/performers.shared.js';
 import { EVIDENCE_SOURCE, evidenceShown, recordEvidence, type EvidenceShown, type TaskFacts } from './evidence.js';
 
 const KEY_CHARS = 40;
@@ -14,10 +16,15 @@ const DATA_CHARS = 20_000;
 const keyShape = z.string().trim().regex(/^[a-z][a-z0-9_]*$/).max(KEY_CHARS);
 const dataShape = z.record(z.string(), z.unknown());
 
-const hasReview = (stages: Stage[]): boolean => stages.some((stage) => stage.kind === STEP.review || hasReview(stage.members ?? []));
+const hasStep = (stages: Stage[], found: (stage: Stage) => boolean): boolean => stages.some((stage) => found(stage) || hasStep(stage.members ?? [], found));
 export function taskFacts(task: Task): TaskFacts {
   const project = getProject(task.project_id);
-  return { criteria: taskCriteria(task).length > 0, check: !!project?.check_command.trim(), review: hasReview(routeIfAny(task)?.stages ?? []) };
+  const stages = routeIfAny(task)?.stages ?? [];
+  return {
+    criteria: taskCriteria(task).length > 0 && hasStep(stages, (stage) => byAgent(stepType(stage.kind)) && !stepType(stage.kind)?.readOnly),
+    check: !!project?.check_command.trim() && hasStep(stages, (stage) => stage.kind === STEP.check),
+    review: hasStep(stages, (stage) => stage.kind === STEP.review),
+  };
 }
 export const taskEvidence = (task: Task): EvidenceShown[] => evidenceShown(task, taskFacts(task));
 
@@ -33,7 +40,7 @@ export const evidenceKindSave = define({
   name: 'evidence.kind_save',
   effect: 'write',
   lead: 'draft',
-  description: `Add a kind of evidence, or change one. A new kind needs a key (lower case, used in conditions as evidence.<key>) and a name. "applies" says when the kind belongs to a task: always, when the task has criteria, when the project has a check command, or when the task's route has a review step. "counts" names the data field that counts open items. A kind DuckDock ships keeps its key and can only be renamed or turned off.`,
+  description: `Add a kind of evidence, or change one. A new kind needs a key (lower case, used in conditions as evidence.<key>) and a name. "applies" says when the kind belongs to a task: always, or only when the task's route has the step that gives it (criteria: a worker step and the task has criteria; check: a project check step; review: a review step). "counts" names the data field that counts open items. A kind DuckDock ships keeps its key and can only be renamed or turned off.`,
   input: z.object({
     id: z.string().optional(),
     key: keyShape.optional(),

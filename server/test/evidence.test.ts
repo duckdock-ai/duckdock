@@ -127,3 +127,18 @@ test('a kind of evidence is data: a team adds one, it shows as missing until rec
   await dock.call('evidence.kind_save', { id: kind.id, off: true }, z.unknown());
   expect(await kindOf(task.id, 'security')).toBeUndefined();
 }, TEST_WITHIN_MS);
+
+test('a kind shows only when the task route has the step that gives it', async () => {
+  const task = await started('No check on the route', [{ name: 'Write', type: 'command', settings: { command: 'echo n > n.txt' } }, { name: 'Agree', type: 'human' }]);
+  expect((await evidenceOf(task.id)).kinds.map((one) => one.kind)).not.toContain('check');
+  expect(task.evidence?.map((one) => one.kind)).not.toContain('check');
+}, TEST_WITHIN_MS);
+
+test('a task DuckDock holds after a failing check still shows its evidence', async () => {
+  const failing = (await dock.call('project.create', { repo_path: repository({ 'README.md': 'y\n' }), name: 'Failing check' }, idShape)).id;
+  await dock.call('project.update', { id: failing, isolation: 'off', check_command: 'test -f never.txt' }, z.unknown());
+  const pipeline = await dock.call('pipeline.save', { project_id: failing, name: 'Fails', purpose: 'Evidence.', steps: [{ name: 'Write', type: 'command', settings: { command: 'echo f > f.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }] }, idShape);
+  const made = await dock.call('task.create', { project_id: failing, title: 'Held by a check', pipeline: pipeline.id, start: true }, idShape);
+  const task = await waiting(made.id);
+  expect(task.evidence?.map((one) => [one.kind, one.state])).toEqual([['check', 'failed']]);
+}, TEST_WITHIN_MS);
