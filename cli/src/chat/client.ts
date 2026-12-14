@@ -2,13 +2,14 @@ import { z } from 'zod';
 import { received, type StreamEvent } from '../../../server/src/platform/stream.shared.js';
 import type { ChatQuestion } from '../../../server/src/chat/question.shared.js';
 import type { Pulse } from '../../../server/src/agents/pulse.shared.js';
+import type { LiveTurn } from '../../../server/src/chat/turnParts.shared.js';
 import type { DraftShown } from '../../../server/src/platform/draft.shared.js';
 import { serverUrl } from '../lib/env.js';
 import { api, headers } from '../lib/http.js';
 
 export interface Line { id: number; project_id: string; ts: number; role: string; text: string; conversation_id: string }
 export interface Queued { id: string; text: string; images: string[]; sender: string }
-export interface ChatNow { messages: Line[]; busy: boolean; question: ChatQuestion | null; queued: Queued[]; conversation: string }
+export interface ChatNow { messages: Line[]; busy: boolean; question: ChatQuestion | null; queued: Queued[]; conversation: string; live?: LiveTurn }
 export interface Entities { task: unknown; event: unknown; message: Line; notice: unknown; pipeline: unknown }
 export type Event = StreamEvent<Entities>;
 export type { ChatQuestion, Pulse, DraftShown };

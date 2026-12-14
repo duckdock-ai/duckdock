@@ -20,13 +20,13 @@ function refusing<T>(code: 'invalid' | 'conflict', work: () => T): T {
 const MAX_TRYING = 4;
 
 export const chatSend = define({
-  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; now: true interrupts the turn so the agent reads it at once.',
-  input: z.object({ project_id: z.string(), text: z.string().trim().default(''), images: z.unknown().optional(), looking: looking.optional().catch(undefined), trying: z.array(z.string()).max(MAX_TRYING).default([]), now: z.boolean().default(false) }),
+  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; after: true keeps it for the next turn without stepping into this one; now: true interrupts the turn so the agent reads it at once.',
+  input: z.object({ project_id: z.string(), text: z.string().trim().default(''), images: z.unknown().optional(), looking: looking.optional().catch(undefined), trying: z.array(z.string()).max(MAX_TRYING).default([]), now: z.boolean().default(false), after: z.boolean().default(false) }),
   run: (input, actor) => {
     const sender = actor.kind === 'operator' ? actor.person : undefined;
     const aside = asideIn(input.text);
     if (aside) { askAside(input.project_id, aside, sender); return; }
-    refusing('invalid', () => sendChat(input.project_id, input.text, { images: input.images, sender, looking: input.looking, trying: input.trying, now: input.now }));
+    refusing('invalid', () => sendChat(input.project_id, input.text, { images: input.images, sender, looking: input.looking, trying: input.trying, now: input.now, after: input.after }));
   },
 });
 

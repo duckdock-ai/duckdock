@@ -1,7 +1,7 @@
 import type { Migration } from '../migrate.js';
 
 export const migration: Migration = {
-  id: '20261214133111_rule_sets',
+  id: '20261214135917_rule_sets',
   statements: [
     "CREATE TABLE `decision_holds` (\n\t`id` text PRIMARY KEY,\n\t`task_id` text NOT NULL,\n\t`stage_id` text NOT NULL,\n\t`rule_id` text,\n\t`by` text NOT NULL,\n\t`why` text DEFAULT '' NOT NULL,\n\t`event` text DEFAULT '{}' NOT NULL,\n\t`ts` integer NOT NULL,\n\tCONSTRAINT `fk_decision_holds_task_id_tasks_id_fk` FOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON DELETE CASCADE\n);",
     "CREATE TABLE `rule_sets` (\n\t`id` text PRIMARY KEY,\n\t`shipped` text DEFAULT '' NOT NULL,\n\t`name` text DEFAULT '' NOT NULL,\n\t`about` text DEFAULT '' NOT NULL,\n\t`created` integer NOT NULL\n);",

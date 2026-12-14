@@ -1,5 +1,6 @@
 import type { Pulse } from '../agents/pulse.shared.js';
 import type { ChatQuestion } from '../chat/question.shared.js';
+import type { DraftDelta, TurnStatus } from '../chat/turnParts.shared.js';
 import type { DraftShown } from './draft.shared.js';
 import type { Pointed } from './pointer.shared.js';
 import type { PanelView, Section } from './screens.shared.js';
@@ -35,8 +36,8 @@ export interface StreamEvents<E extends StreamEntities> {
   chat_returned: InProject & { person: string | null; items: { text: string; images: { type: string; data: string }[] }[] };
   chat_aside: InProject;
   chat_cleared: InProject;
-  chat_draft: InProject & { text: string; tool: string; pulse: Pulse };
-  chat_step: InProject & { line: number; ok: boolean };
+  chat_draft: InProject & { tool: string; pulse: Pulse | null; status: TurnStatus; parts: DraftDelta[] };
+  chat_step: InProject & { line: number; ok: boolean; ms: number };
   chat_question: InProject & { question: ChatQuestion | null };
   flow_edit: { by: string; pipeline: E['pipeline']; was: E['pipeline'] | null };
   here_line: InHere & { line: HereLineShown };
