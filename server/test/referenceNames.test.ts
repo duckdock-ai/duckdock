@@ -12,6 +12,7 @@ describe('reference names in the repository', () => {
   test('an integration cited as a design reference is found', () => {
     expect(referenceMentions('Filters show as chips, like Linear.').map(({ name }) => name)).toEqual(['like Linear']);
     expect(referenceMentions('The list is cut as Codex does.').map(({ name }) => name)).toEqual(['as Codex does']);
+    expect(referenceMentions('Like Codex, nothing runs in the background.').map(({ name }) => name)).toEqual(['Like Codex']);
     expect(referenceMentions('Codex keeps the same set in front.').map(({ name }) => name)).toEqual(['Codex keeps']);
     expect(referenceMentions("The patch is Codex's format.").map(({ name }) => name)).toEqual(["Codex's"]);
   });
