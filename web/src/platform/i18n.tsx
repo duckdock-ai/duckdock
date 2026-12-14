@@ -168,6 +168,7 @@ const ru = {
     effects: { read: 'Смотреть', write: 'Менять', destructive: 'Удалять' } as Record<string, string>,
     manage: 'Настраивать DuckDock', roleAdd: 'Роль', signOut: 'Выйти',
     joinHint: 'Вас пригласили в DuckDock. Как вас называть?', join: 'Войти', needInvite: 'Этот DuckDock открыт по приглашениям. Попросите ссылку у того, кто им управляет.',
+    machineHint: 'Этот DuckDock отвечает только тому, кто работает на этом компьютере. Откройте его командой duckdock dashboard или вставьте ключ из файла local.key в папке данных DuckDock.', machineKey: 'Ключ этой машины', machineOpen: 'Открыть',
   },
   notices: {
     title: 'Уведомления', empty: 'Пока ничего. Здесь появится то, что требует вашего внимания.', readAll: 'Прочитать все',
@@ -2396,6 +2397,7 @@ const en: Dict = {
     effects: { read: 'View', write: 'Change', destructive: 'Delete' },
     manage: 'Set DuckDock up', roleAdd: 'Role', signOut: 'Sign out',
     joinHint: 'You are invited to DuckDock. What should you be called?', join: 'Come in', needInvite: 'This DuckDock is open by invite. Ask whoever manages it for a link.',
+    machineHint: 'This DuckDock answers only the person who works on this computer. Open it with the command duckdock dashboard, or paste the key from the file local.key in the DuckDock data folder.', machineKey: 'Key of this machine', machineOpen: 'Open',
   },
   notices: {
     title: 'Notifications', empty: 'Nothing yet. What needs your attention shows up here.', readAll: 'Mark all read',

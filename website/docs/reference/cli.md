@@ -238,7 +238,8 @@ duckdock dashboard [--no-open] [--json]
 ```
 
 Open the interface in a browser, signed in as the owner of this machine. `--no-open` only prints the
-address. When DuckDock is open to people, the link signs you in once and is valid for seven days.
+address. The link signs you in once: on this machine only it is valid for fifteen minutes, and when DuckDock is
+open to people for seven days. A browser opened at the address without the link asks for the key of this machine.
 
 ## commands and run
 

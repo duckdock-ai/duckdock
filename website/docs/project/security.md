@@ -61,7 +61,8 @@ in [Sandbox and isolation](../concepts/isolation.md).
 - One project's agent, member or flow reaching another project's code, secrets or tasks.
 - A secret shown in an event, a log, a notice or an export.
 - A way around the protected paths or the rule that only a person merges.
-- A request from another site that changes data in a signed-in person's DuckDock.
+- A request from another site that changes data in a signed-in person's DuckDock, or reads it.
+- A task agent acting as the operator: reaching DuckDock's own API, or reading the key of the machine.
 
 ## What does not
 
@@ -77,6 +78,11 @@ in [Sandbox and isolation](../concepts/isolation.md).
   stored. A person who signed in by an invite waits until somebody who manages DuckDock lets them in.
 - The key of this machine is the file `local.key` in the data folder. `duckdock doctor` warns when other users
   of the machine can read it, and `duckdock doctor --fix` closes it.
+- Every request to the server carries the key of this machine, a browser cookie made from it, or a session;
+  coming from this machine is not enough, since task agents run on it too. `duckdock dashboard` opens the
+  interface with a one-time link, and the desktop app signs its window in itself.
+- The server answers only requests sent to its own addresses, refuses a change a browser sends from another
+  page, and accepts a change only as JSON or with its own header.
 - A plugin's code runs inside the server with everything the server can reach. Turn on only plugins whose
   author you trust.
 

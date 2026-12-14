@@ -59,7 +59,8 @@ DuckDock runs coding agents, and agents run code. Read this before you decide wh
 - One project's agent, member or flow reaching another project's code, secrets or tasks.
 - A secret shown in an event, a log, a notice or an export.
 - A way around the protected paths or the rule that only a person merges.
-- A request from another site that changes data in a signed-in person's DuckDock.
+- A request from another site that changes data in a signed-in person's DuckDock, or reads it.
+- A task agent acting as the operator: reaching DuckDock's own API, or reading the key of the machine.
 
 ## What does not
 
