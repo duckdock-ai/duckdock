@@ -9,7 +9,7 @@ import { git, repository, startInstance, until, type Instance } from './instance
 const TEST_WITHIN_MS = 120_000;
 const WAIT_MS = 60_000;
 const idShape = z.object({ id: z.string() });
-const shownShape = z.object({ kind: z.string(), state: z.string(), open: z.number().nullable(), head: z.string(), uncommitted: z.boolean(), sources: z.array(z.string()) });
+const shownShape = z.object({ kind: z.string(), state: z.string(), open: z.number().nullable(), head: z.string(), uncommitted: z.boolean(), level: z.string(), sources: z.array(z.string()) });
 const recordShape = z.object({ kind: z.string(), source: z.string(), status: z.string(), head: z.string(), tree: z.string(), base: z.string(), stale: z.number(), data: z.record(z.string(), z.unknown()) });
 const evidenceShape = z.object({ kinds: z.array(shownShape), records: z.array(recordShape) });
 const taskShape = z.object({ id: z.string(), status: z.string(), branch: z.string().nullable(), worktree: z.string().nullable(), evidence: z.array(shownShape).optional() });
@@ -99,7 +99,7 @@ async function started(name: string, steps: object[]) {
 test('DuckDock commits the work a step left and the project check records evidence bound to that commit, shown in the task', async () => {
   const task = await started('Checked once', [{ name: 'Write', type: 'command', settings: { command: 'echo one > a.txt' } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human' }]);
   const { kinds, records } = await evidenceOf(task.id);
-  expect(kinds).toEqual([{ kind: 'check', state: 'passed', open: null, head: expect.any(String), uncommitted: false, sources: ['check'] }]);
+  expect(kinds).toEqual([{ kind: 'check', state: 'passed', open: null, head: expect.any(String), uncommitted: false, level: '', sources: ['check'] }]);
   expect(git(task.worktree ?? '', 'status', '--porcelain').trim()).toBe('');
   expect(git(repo, 'log', '-1', '--format=%an %s', task.branch ?? '').trim()).toBe('DuckDock Checked once');
   const record = records[0];
@@ -264,4 +264,67 @@ test('a confirmed standard reaches the worker before it starts', async () => {
   await waiting(made.id);
   const first = firstAsked.get(SERVED) ?? '';
   expect(first).toContain('Every text file ends with exactly one newline.');
+}, TEST_WITHIN_MS);
+
+const trustShape = z.array(z.object({ step: z.string(), on: z.boolean(), by: z.string(), can: z.boolean(), stats: z.record(z.string(), z.number()) }));
+const statusOf = async (id: string) => (await dock.get('/api/state', z.object({ tasks: z.array(z.object({ id: z.string(), status: z.string() })) }))).tasks.find((one) => one.id === id)?.status;
+const settled = (id: string) => until(async () => { const now = await statusOf(id); return now === 'done' || now === 'review' ? now : undefined; }, WAIT_MS, 'the task to settle');
+
+async function trustedProject(name: string, riskPaths: object[] = []) {
+  const id = (await dock.call('project.create', { repo_path: repository({ 'README.md': 't\n' }), name }, idShape)).id;
+  await dock.call('project.update', { id, isolation: 'off', check_command: 'true', risk_paths: riskPaths }, z.unknown());
+  return id;
+}
+async function startedIn(project: string, title: string, steps: object[]) {
+  const pipeline = await dock.call('pipeline.save', { project_id: project, name: title, purpose: 'Trust.', steps }, idShape);
+  return (await dock.call('task.create', { project_id: project, title, pipeline: pipeline.id, start: true }, idShape)).id;
+}
+const accepting = (file: string) => [{ name: 'Write', type: 'command', settings: { command: `mkdir -p $(dirname ${file}) && echo x > ${file}` } }, { name: 'Check', type: 'check' }, { name: 'Agree', type: 'human', settings: { criteria: JSON.stringify([{ left: '{{evidence.check.status}}', operator: 'equals', right: 'passed' }]) }, next: { pass: 'done' } }];
+const merging = (file: string) => [...accepting(file).slice(0, 2), { name: 'Agree', type: 'human', settings: { criteria: JSON.stringify([{ left: '{{evidence.check.status}}', operator: 'equals', right: 'passed' }]) } }, { name: 'Merge', type: 'merge' }];
+
+test('the trust ladder turns on in order, and turning a step off turns off the ones after it', async () => {
+  const project = await trustedProject('Ladder order');
+  await expect(dock.call('trust.set', { project_id: project, step: 'auto_accept', on: true }, z.unknown())).rejects.toThrow('409');
+  for (const step of ['risk', 'block', 'auto_accept']) await dock.call('trust.set', { project_id: project, step, on: true }, z.unknown());
+  await dock.call('trust.set', { project_id: project, step: 'block', on: false }, z.unknown());
+  const state = await dock.call('trust.state', { project_id: project }, trustShape);
+  expect(state.map((one) => [one.step, one.on, one.can])).toEqual([['risk', true, true], ['block', false, true], ['auto_accept', false, false], ['auto_merge', false, false]]);
+}, TEST_WITHIN_MS);
+
+test('risk is assessed when a task waits for a person, raised by a sensitive place', async () => {
+  const project = await trustedProject('Risky places', [{ pattern: 'billing/**', level: 'high', why: 'Money moves here' }]);
+  await dock.call('trust.set', { project_id: project, step: 'risk', on: true }, z.unknown());
+  const safe = await startedIn(project, 'Touch the docs', accepting('docs/a.txt'));
+  const risky = await startedIn(project, 'Touch billing', accepting('billing/pay.txt'));
+  await settled(safe);
+  await settled(risky);
+  const riskOf = async (id: string) => until(async () => (await evidenceOf(id)).records.find((one) => one.kind === 'risk'), WAIT_MS, 'the risk evidence');
+  expect((await riskOf(safe)).data).toMatchObject({ level: 'low' });
+  expect(await riskOf(risky)).toMatchObject({ status: 'failed', data: expect.objectContaining({ level: 'high', touched: [expect.objectContaining({ path: 'billing/pay.txt', why: 'Money moves here' })] }) });
+}, TEST_WITHIN_MS);
+
+test('auto-accept takes a low-risk task that meets its criteria, as the rule, and the log says who turned it on', async () => {
+  const project = await trustedProject('Auto accepted', [{ pattern: 'billing/**', level: 'high', why: '' }]);
+  for (const step of ['risk', 'block', 'auto_accept']) await dock.call('trust.set', { project_id: project, step, on: true }, z.unknown());
+  const low = await startedIn(project, 'Low and green', accepting('docs/b.txt'));
+  const high = await startedIn(project, 'High and green', accepting('billing/b.txt'));
+  expect(await until(async () => ((await statusOf(low)) === 'done' ? 'done' : undefined), WAIT_MS, 'the rule to accept')).toBe('done');
+  const [logged] = await dock.call('decision.log', { task_id: low }, z.array(z.object({ kind: z.string(), decider_kind: z.string(), decider: z.string() })));
+  expect(logged).toMatchObject({ kind: 'auto_accepted', decider_kind: 'rule' });
+  expect(logged?.decider).toContain('Auto-accept');
+  expect(await settled(high)).toBe('review');
+}, TEST_WITHIN_MS);
+
+test('auto-merge merges a low-risk task with a passed check; the ladder counts what would have passed', async () => {
+  const project = await trustedProject('Auto merged');
+  const before = await startedIn(project, 'Accepted by a person', merging('docs/c.txt'));
+  await settled(before);
+  await dock.call('trust.set', { project_id: project, step: 'risk', on: true }, z.unknown());
+  await dock.call('evidence.assess_risk', { task_id: before }, z.unknown());
+  await dock.call('task.approve', { id: before }, z.unknown());
+  for (const step of ['block', 'auto_accept', 'auto_merge']) await dock.call('trust.set', { project_id: project, step, on: true }, z.unknown());
+  const merged = await startedIn(project, 'Merged by the rule', merging('docs/d.txt'));
+  expect(await until(async () => ((await statusOf(merged)) === 'done' ? 'done' : undefined), WAIT_MS, 'the rule to merge')).toBe('done');
+  const state = await dock.call('trust.state', { project_id: project }, trustShape);
+  expect(state.find((one) => one.step === 'auto_merge')?.stats).toMatchObject({ decided: 1, would: 1, by_rule: 1 });
 }, TEST_WITHIN_MS);

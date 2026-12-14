@@ -1,8 +1,9 @@
 import { projectGateShape } from './projectGate.js';
+import { riskPathsShape } from './riskPaths.js';
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { parseRules } from '../people/attention.js';
-import { CommandError, define, mayManage, run, type Actor } from '../platform/command.js';
+import { CommandError, define, isPerson, mayManage, run, type Actor } from '../platform/command.js';
 import { cutRules } from '../agents/adapters/projectRules.js';
 import { deleteProject, getProject, listTasks, updateProject } from '../db.js';
 import { ISOLATION } from '../shapes/isolation.shared.js';
@@ -89,11 +90,13 @@ export const projectBranches = define({
 });
 
 const ICON_LENGTH = 8;
-const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'gate'] as const;
+const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'gate', 'risk_paths'] as const;
 const unique = (list: string[]) => JSON.stringify([...new Set(list)]);
-interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number }
-function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens }: Extras) {
+interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
+function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens, gate, risk_paths }: Extras) {
   return {
+    ...(gate ? { gate: JSON.stringify(gate) } : {}),
+    ...(risk_paths ? { risk_paths: JSON.stringify(risk_paths) } : {}),
     ...(isolation ? { isolation } : {}),
     ...(agents_start ? { agents_start } : {}),
     ...(repo_settings ? { repo_settings } : {}),
@@ -119,6 +122,7 @@ function settingsForm(input: HostsGiven & Record<string, unknown>): DraftForm {
   return { ...form, change: { field: 'hosts', before: allowedHosts(project).join('\n'), after: after.join('\n') } };
 }
 
+const personsOnly = (given: unknown, actor: Actor) => { if (given !== undefined && !isPerson(actor)) throw new CommandError('forbidden', m().trustPersonOnly); };
 const trustByPerson = (repoSettings: string | undefined, actor: Actor) => { if (repoSettings !== undefined && (actor.kind === 'lead' || actor.kind === 'agent')) throw new CommandError('forbidden', m().onlyPersonRepoSettings); };
 
 export const projectUpdate = define({
@@ -151,11 +155,13 @@ export const projectUpdate = define({
     properties: z.array(z.unknown()).optional(),
     links: z.array(z.unknown()).optional(),
     statuses: z.unknown().optional(),
+    risk_paths: riskPathsShape.optional().describe('Sensitive places of the project that raise the risk of a task touching them: a path pattern (* within a folder, ** across folders, e.g. billing/** or .github/workflows/*), the level (medium or high) and why. The whole list is replaced; only a person changes it.'),
     gate: projectGateShape.optional().describe('The decision criteria of tasks without a pipeline, checked when such a task waits for a person to accept it: criteria in the form of a condition step (left, operator, right; left is usually a value such as {{evidence.check.status}} or {{evidence.review.open}}), combine (all or any) and block (true: the task cannot be accepted while unmet, except with a reason).'),
   }),
   run: async (input, actor) => {
     manage(actor);
     trustByPerson(input.repo_settings, actor);
+    personsOnly(input.risk_paths, actor);
     const { id } = input;
     const repo = getProject(id)?.repo_path;
     if (input.base_branch && repo && !(await branchesOf(repo)).includes(input.base_branch)) throw new CommandError('invalid', m().noSuchBranch(input.base_branch));
@@ -171,7 +177,6 @@ export const projectUpdate = define({
       ...(input.icon !== undefined ? { icon: input.icon } : {}),
       ...extrasOf({ ...input, hosts: hostsAfter(input) }),
       ...(input.commands ? { commands: JSON.stringify(input.commands) } : {}),
-      ...(input.gate ? { gate: JSON.stringify(input.gate) } : {}),
       ...(input.notify !== undefined ? { notify: JSON.stringify(parseRules(input.notify)) } : {}),
       ...(input.properties !== undefined ? { properties: JSON.stringify(parseProperties(input.properties)) } : {}),
       ...(input.links !== undefined ? { links: JSON.stringify(parseLinks(input.links, id).filter((l) => getProject(l.project_id))) } : {}),

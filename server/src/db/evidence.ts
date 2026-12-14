@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ne, sql } from 'drizzle-orm';
 import { orm } from './connection.js';
 import { newId } from './core.js';
-import { evidence, evidenceKinds, type Evidence, type EvidenceKind } from './schema/index.js';
+import { evidence, evidenceKinds, tasks, type Evidence, type EvidenceKind } from './schema/index.js';
 
 export { EVIDENCE_APPLIES, EVIDENCE_STATUSES, type Evidence, type EvidenceApplies, type EvidenceKind, type EvidenceStatus } from './schema/index.js';
 const RECORDS_LISTED = 200;
@@ -16,3 +16,5 @@ export const evidenceOfTask = (taskId: string): Evidence[] => orm.select().from(
 export const addEvidence = (row: Omit<Evidence, 'id' | 'stale'>): Evidence => orm.insert(evidence).values({ ...row, id: newId() }).returning().get();
 export const outdateEvidence = (taskId: string, tree: string): number => orm.update(evidence).set({ stale: 1 })
   .where(and(eq(evidence.task_id, taskId), eq(evidence.stale, 0), ne(evidence.tree, ''), ne(evidence.tree, tree))).run().changes;
+export const projectEvidenceSince = (projectId: string, kind: string, since: number): Evidence[] => orm.select({ row: evidence }).from(evidence).innerJoin(tasks, eq(tasks.id, evidence.task_id))
+  .where(and(eq(tasks.project_id, projectId), eq(evidence.kind, kind), gte(evidence.ts, since))).all().map((one) => one.row);

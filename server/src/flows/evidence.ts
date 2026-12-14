@@ -4,18 +4,19 @@ import { addEvidence, addEvidenceKind, evidenceKindByKey, evidenceKindList, evid
 import { commitWork, revisionOf } from '../platform/git.js';
 import { readJson } from '../platform/stored.js';
 
-export const EVIDENCE_KIND = { review: 'review', check: 'check', goals: 'goals' } as const;
-export const EVIDENCE_SOURCE = { review: 'review', check: 'check', worker: 'worker', doubter: 'doubter', person: 'person' } as const;
+export const EVIDENCE_KIND = { review: 'review', check: 'check', goals: 'goals', risk: 'risk' } as const;
+export const EVIDENCE_SOURCE = { review: 'review', check: 'check', worker: 'worker', doubter: 'doubter', person: 'person', risk: 'risk' } as const;
 export const OPEN_FIELD = 'open';
-const SHIPPED: { key: string; applies: EvidenceApplies; counts: string }[] = [
+const SHIPPED: { key: string; applies: EvidenceApplies; counts: string; off?: boolean }[] = [
   { key: EVIDENCE_KIND.review, applies: 'review', counts: OPEN_FIELD },
   { key: EVIDENCE_KIND.check, applies: 'check', counts: '' },
   { key: EVIDENCE_KIND.goals, applies: 'criteria', counts: OPEN_FIELD },
+  { key: EVIDENCE_KIND.risk, applies: 'always', counts: '', off: true },
 ];
 
 export function seedEvidenceKinds(): void {
   SHIPPED.forEach((kind, position) => {
-    if (!evidenceKindByKey(kind.key)) addEvidenceKind({ key: kind.key, name: '', shipped: kind.key, applies: kind.applies, counts: kind.counts, position, off: 0 });
+    if (!evidenceKindByKey(kind.key)) addEvidenceKind({ key: kind.key, name: '', shipped: kind.key, applies: kind.applies, counts: kind.counts, position, off: kind.off ? 1 : 0 });
   });
 }
 
@@ -43,7 +44,7 @@ export async function evidenceMoved(taskId: string, project: Pick<Project, 'base
 
 export const EVIDENCE_STATES = ['passed', 'failed', 'outdated', 'missing'] as const;
 export type EvidenceState = (typeof EVIDENCE_STATES)[number];
-export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[] }
+export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; level: string }
 export type TaskFacts = Record<Exclude<EvidenceApplies, 'always'>, boolean>;
 
 const dataShape = z.record(z.string(), z.unknown());
@@ -57,11 +58,12 @@ function shownKind(rows: Evidence[], counts: string): Omit<EvidenceShown, 'kind'
   const current = latestPerSource(rows.filter((row) => !row.stale));
   if (!current.length) {
     const last = rows[0];
-    return { state: last ? 'outdated' : 'missing', open: null, head: last?.head ?? '', uncommitted: last?.uncommitted === 1, sources: last ? [last.source] : [] };
+    return { state: last ? 'outdated' : 'missing', open: null, head: last?.head ?? '', uncommitted: last?.uncommitted === 1, sources: last ? [last.source] : [], level: '' };
   }
   const state: EvidenceState = current.some((row) => row.status === 'failed') ? 'failed' : 'passed';
   const open = counts ? current.reduce((sum, row) => sum + counted(row, counts), 0) : null;
-  return { state, open, head: current[0]?.head ?? '', uncommitted: current[0]?.uncommitted === 1, sources: current.map((row) => row.source) };
+  const level = readJson(current[0]?.data ?? '', dataShape, {}).level;
+  return { state, open, head: current[0]?.head ?? '', uncommitted: current[0]?.uncommitted === 1, sources: current.map((row) => row.source), level: typeof level === 'string' ? level : '' };
 }
 
 export function evidenceShown(task: Pick<Task, 'id'>, facts: TaskFacts): EvidenceShown[] {
@@ -75,8 +77,13 @@ export function evidenceShown(task: Pick<Task, 'id'>, facts: TaskFacts): Evidenc
 }
 
 export function evidenceValue(taskId: string, path: string): string {
-  const [key = '', field = ''] = path.split('.');
-  const shown = shownKind(evidenceOfTask(taskId).filter((row) => row.kind === key), evidenceKindByKey(key)?.counts ?? '');
+  const [key = '', field = '', dataField = ''] = path.split('.');
+  const rows = evidenceOfTask(taskId).filter((row) => row.kind === key);
+  if (field === 'data') {
+    const value = readJson(rows.find((row) => !row.stale)?.data ?? '', dataShape, {})[dataField];
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+  }
+  const shown = shownKind(rows, evidenceKindByKey(key)?.counts ?? '');
   if (field !== 'open') return shown.state;
   return shown.state === 'missing' || shown.state === 'outdated' ? '' : String(shown.open ?? 0);
 }

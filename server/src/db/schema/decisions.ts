@@ -19,6 +19,7 @@ export const decisions = sqliteTable('decisions', {
     evidence: text().notNull().default('[]'),
     gate: text().notNull().default('{}'),
     page_id: text(),
+    would: text().notNull().default('[]'),
     ts: integer().notNull(),
 }, (table) => [
   index('decisions_project').on(table.project_id, table.ts),

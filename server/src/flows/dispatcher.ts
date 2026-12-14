@@ -230,6 +230,7 @@ function hold(taskId: string, runId: string | null, held: Omit<Held, 'kind'>) {
   say(taskId, runId, text);
   noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(hosts.length ? { hosts } : {}), ...(denials.length ? { denials } : {}) } });
   setTask(taskId, { status: 'review', activity: '' });
+  announce('waitsForPerson', { taskId });
 }
 
 function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
@@ -242,6 +243,7 @@ function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
     say(task.id, runId, m().waitsForPerson(next.name));
     stepBegins(task, pipeline, next, '');
     setTask(task.id, { ...moved, status: 'review', wake: answerBy(next) });
+    announce('waitsForPerson', { taskId: task.id });
     return;
   }
   if (result.outcome === PASS) say(task.id, runId, m().stagePassed(stage.name, next.name));

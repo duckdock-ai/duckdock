@@ -1,12 +1,12 @@
 import { taskValues } from '../fields/taskExtensions.js';
 import { flowStore, taskReport, type FlowStep, type Task } from '../db.js';
 import { stepValue, type FinishedStep } from './stepField.js';
-import { EVIDENCE_FIELDS, EVIDENCE_VALUE, INPUT_VALUE, PROP_VALUE, STEP_VALUE, TASK_VALUES } from '../shapes/stepValues.shared.js';
+import { EVIDENCE_DATA, EVIDENCE_FIELDS, EVIDENCE_VALUE, INPUT_VALUE, PROP_VALUE, STEP_VALUE, TASK_VALUES } from '../shapes/stepValues.shared.js';
 import { evidenceValue } from './evidence.js';
 import { taskInputs, valueText } from '../fields/inputFiles.js';
 
 const escaped = (id: string) => id.replace('.', '\\.');
-const EVIDENCE_PLACE = `${EVIDENCE_VALUE}\\.[a-z][a-z0-9_]*\\.(?:${EVIDENCE_FIELDS.join('|')})`;
+const EVIDENCE_PLACE = `${EVIDENCE_VALUE}\\.[a-z][a-z0-9_]*\\.(?:${EVIDENCE_FIELDS.join('|')}|${EVIDENCE_DATA}\\.[a-z][a-z0-9_]*)`;
 const PLACE = new RegExp(`\\{\\{(${TASK_VALUES.map(escaped).join('|')}|(?:${escaped(INPUT_VALUE)}|${escaped(PROP_VALUE)})\\.[\\w-]+|${EVIDENCE_PLACE}|${STEP_VALUE}\\.[^.{}]+(?:\\.[\\w.-]+)?)\\}\\}`, 'g');
 
 export interface TrialTask extends Task { trial: FinishedStep[] }

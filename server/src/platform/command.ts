@@ -7,7 +7,8 @@ export type Actor =
   | { kind: 'operator'; person?: PersonRef }
   | { kind: 'lead'; projectId: string; conversationId?: string; behalf?: PersonRef; mode?: LeadMode; reviewing?: boolean; agreed?: (command: string) => boolean; confirmed?: () => boolean; message?: () => number | undefined }
   | { kind: 'agent'; name: string; projectId: string; taskId: string | null }
-  | { kind: 'external'; name: string; person?: PersonRef };
+  | { kind: 'external'; name: string; person?: PersonRef }
+  | { kind: 'rule'; name: string; ruleId: string; projectId: string; by: string };
 
 export const LEAD_MODES = ['read', 'ask', 'auto'] as const;
 export type LeadMode = (typeof LEAD_MODES)[number];

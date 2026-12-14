@@ -1,4 +1,4 @@
-import type { Task } from '../db.js';
+import { rulesOf, type Task } from '../db.js';
 import { checksOf, holds, type Check } from '../shapes/condition.shared.js';
 import { personStage } from './dispatcher.js';
 import { withTask } from './stepText.js';
@@ -17,7 +17,8 @@ export function gateOf(task: Task): Gate {
   const fill = (text: string) => withTask(text, task);
   const rows = checks.map((check) => { const value = fill(check.left); return { ...check, value, passed: holds(check.operator, value, fill(check.right)) }; });
   const met = settings.criteria_combine === 'any' ? rows.some((row) => row.passed) : rows.every((row) => row.passed);
-  return { state: met ? 'satisfied' : 'unsatisfied', blocks: settings.criteria_block === GATE_BLOCKS, checks: rows };
+  const blocking = rulesOf(task.project_id).some((rule) => rule.template === 'block' && rule.off === 0);
+  return { state: met ? 'satisfied' : 'unsatisfied', blocks: blocking || settings.criteria_block === GATE_BLOCKS, checks: rows };
 }
 
 export const unmetOf = (gate: Gate): GateCheck[] => gate.checks.filter((check) => !check.passed);

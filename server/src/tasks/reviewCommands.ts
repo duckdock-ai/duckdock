@@ -25,7 +25,7 @@ const OVERRIDE_CHARS = 1000;
 const unmetText = (gate: Gate): string => unmetOf(gate).map((check) => `${check.left} ${check.operator} ${check.right} (${check.value || '—'})`).join('; ');
 
 function decided(id: string, actor: Actor) {
-  if (!isPerson(actor)) throw new CommandError('forbidden', m().decisionIsPersons);
+  if (!isPerson(actor) && actor.kind !== 'rule') throw new CommandError('forbidden', m().decisionIsPersons);
   const task = getTask(id);
   const project = task && getProject(task.project_id);
   if (!task || !project) throw new CommandError('not_found', m().taskNotFound);
@@ -80,7 +80,7 @@ export const taskApprove = define({
     const decision = acceptedLine(task, project, steps);
     noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(gate.state === 'unsatisfied' && override ? { override } : {}) } });
     const overridden = gate.state === 'unsatisfied' && !!override;
-    logDecision({ task, kind: overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
+    logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
     accept(task, values);
     if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
     return { ok: true };

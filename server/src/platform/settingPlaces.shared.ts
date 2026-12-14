@@ -5,7 +5,7 @@ export type ProjectPart = (typeof PROJECT_PARTS)[number];
 
 export const SETTING_PARTS = {
   name: 'basics', icon: 'basics', slots: 'basics', base_branch: 'basics', pipeline_id: 'basics', archive_days: 'basics',
-  prepare_command: 'code', check_command: 'code', commands: 'code', carried: 'code', gate: 'code',
+  prepare_command: 'code', check_command: 'code', commands: 'code', carried: 'code', gate: 'code', risk_paths: 'automation',
   isolation: 'access', hosts: 'access', repo_settings: 'access', environments: 'access',
   agents_start: 'automation', release: 'automation', triggers: 'automation',
   daily_budget_tokens: 'spending', task_budget_tokens: 'spending',

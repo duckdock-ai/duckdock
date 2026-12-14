@@ -5,14 +5,16 @@ import { m } from '../platform/i18n.js';
 import { announce } from '../platform/bus.js';
 import { taskEvidence } from '../flows/evidenceCommands.js';
 import { NO_GATE, unmetOf, type Gate } from '../flows/gate.js';
+import { wouldPass } from '../flows/rules.js';
 import type { EvidenceShown } from '../flows/evidence.js';
 
 export interface Decided { task: Task; kind: DecisionKind; actor: Actor; why?: string; gate?: Gate }
 
 const SHORT_HEAD = 7;
-const deciderOf = (actor: Actor): { kind: DeciderKind; name: string } => {
-  if (actor.kind === 'lead') return { kind: 'lead', name: actor.behalf?.name ?? m().chatAgentName };
-  return { kind: 'person', name: signed(actor) };
+const deciderOf = (actor: Actor): { kind: DeciderKind; name: string; ruleId: string | null } => {
+  if (actor.kind === 'rule') return { kind: 'rule', name: m().ruleDecider(actor.name, actor.by), ruleId: actor.ruleId };
+  if (actor.kind === 'lead') return { kind: 'lead', name: actor.behalf?.name ?? m().chatAgentName, ruleId: null };
+  return { kind: 'person', name: signed(actor), ruleId: null };
 };
 
 const evidenceLine = (one: EvidenceShown): string => {
@@ -44,7 +46,7 @@ export function logDecision(decided: Decided): Decision {
   const { task, kind, actor, why = '', gate = NO_GATE } = decided;
   const decider = deciderOf(actor);
   const evidence = taskEvidence(task);
-  const row = addDecision({ project_id: task.project_id, task_id: task.id, task_title: task.title, kind, decider_kind: decider.kind, decider: decider.name, rule_id: null, why, evidence: JSON.stringify(evidence), gate: JSON.stringify(gate), page_id: null });
+  const row = addDecision({ project_id: task.project_id, task_id: task.id, task_title: task.title, kind, decider_kind: decider.kind, decider: decider.name, rule_id: decider.ruleId, would: JSON.stringify(decider.kind === 'person' && (kind === 'accepted' || kind === 'overridden') ? wouldPass(task) : []), why, evidence: JSON.stringify(evidence), gate: JSON.stringify(gate), page_id: null });
   const kept = decider.kind === 'person' && ((kind === 'accepted' && why) || kind === 'overridden');
   if (!kept) { announce({ type: 'state' }); return row; }
   const area = decisionsArea(task.project_id);

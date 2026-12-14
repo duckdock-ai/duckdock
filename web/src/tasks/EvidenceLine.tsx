@@ -9,6 +9,7 @@ type TaskWords = Dict['task'];
 function valueOf(t: TaskWords, one: EvidenceShown): string {
   if (one.state === 'missing') return t.evidenceMissing;
   if (one.state === 'outdated') return t.evidenceOutdated;
+  if (one.level) return t.riskLevels[one.level] ?? one.level;
   const worded = t.evidenceGoals[one.state];
   if (one.kind === 'goals' && worded) return worded;
   if (one.open !== null) return t.evidenceOpen(one.open);
