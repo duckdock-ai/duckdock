@@ -1,5 +1,5 @@
 import { taskValues } from '../fields/taskExtensions.js';
-import { flowStore, taskCriteria, taskReport, type FlowStep, type Task } from '../db.js';
+import { flowStore, getTask, taskCriteria, taskReport, type FlowStep, type Task } from '../db.js';
 import { stepValue, type FinishedStep } from './stepField.js';
 import { EVIDENCE_DATA, EVIDENCE_FIELDS, EVIDENCE_VALUE, HAS_VALUE, INPUT_VALUE, PROP_VALUE, STEP_VALUE, TASK_VALUES, type LentValue } from '../shapes/stepValues.shared.js';
 import { evidenceValue } from './evidence.js';
@@ -16,9 +16,12 @@ export function lendValue(name: LentValue, value: (task: Task) => string): void 
 export function lendHas(value: (task: Task, kind: string) => string): void { hasStep = value; }
 
 export interface TrialTask extends Task { trial: FinishedStep[] }
+const finished = (task: Task): FlowStep[] => (task.run_id ? flowStore.steps(task.run_id).filter((step: FlowStep) => step.status === 'done') : []);
+const forkedFrom = (task: Task): Task | undefined => (task.lane && task.called_by ? getTask(task.called_by) : undefined);
 const doneSteps = (task: Task | TrialTask): FinishedStep[] => {
   if ('trial' in task) return task.trial;
-  return task.run_id ? flowStore.steps(task.run_id).filter((step: FlowStep) => step.status === 'done') : [];
+  const parent = forkedFrom(task);
+  return [...(parent ? finished(parent).filter((step) => step.started <= task.created) : []), ...finished(task)];
 };
 
 export function withTask(text: string, task: Task | null, shape: (value: string) => string = (value) => value): string {

@@ -48,9 +48,12 @@ export function flowChart(flow: Flow, words: ChartWords): Diagram {
     if (move.kind === 'done') { ends = true; draw(from, END, label, 'good'); return; }
     if (move.kind === 'stuck' && move.why === 'loopsExhausted') { draw(from, side(`held ${stage.id}`, 'h', words.held(stage.name, flow.max_loops), 'warn'), label, 'warn'); return; }
     if (move.kind === 'stuck') { draw(from, side(`stranded ${stage.id}`, 'x', words.stranded(stage.name), 'bad'), label, 'bad'); return; }
-    const to = idOf.get(move.next.id);
-    if (to && to !== from) draw(from, to, move.rework ? words.counted(label, flow.max_loops) : label);
-    visit(move.next, isPerson(move.next) ? 0 : move.loops);
+    const nexts = move.kind === 'fork' ? move.lines.flatMap((id) => flow.stages.find((s) => s.id === id) ?? []) : [move.next];
+    for (const next of nexts) {
+      const to = idOf.get(next.id);
+      if (to && to !== from) draw(from, to, move.rework ? words.counted(label, flow.max_loops) : label);
+      visit(next, isPerson(next) ? 0 : move.loops);
+    }
   };
   const visit = (stage: Stage, loops: number) => {
     const from = idOf.get(stage.id);

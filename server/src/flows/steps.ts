@@ -1,6 +1,6 @@
 import { byAgent, type Performer } from '../shapes/performers.shared.js';
-import { stepType, stepTypes, type StepOutcome, type StepType, type StepWords } from './stepRegistry.js';
-import type { PipelineEdge, Stage } from '../db.js';
+import { stepRun, stepType, stepTypes, type StepOutcome, type StepType, type StepWords } from './stepRegistry.js';
+import type { PipelineEdge, Project, Stage } from '../db.js';
 
 import { END, PASS, START } from '../shapes/pipeline.shared.js';
 
@@ -11,12 +11,9 @@ export type { StepOutcome, StepSetting, StepType } from './stepRegistry.js';
 export { stepType, stepTypes } from './stepRegistry.js';
 
 
-export const MIN_MEMBERS = 2;
-export const MAX_MEMBERS = 6;
-export const membersOf = (s: Stage): Stage[] => s.members ?? [];
-export const withMembers = (stages: Stage[]): Stage[] => stages.flatMap((s) => [s, ...membersOf(s)]);
-export const provesAt = (s: Stage): boolean => stepType(s.kind)?.proves === true || membersOf(s).some((x) => stepType(x.kind)?.proves === true);
-export const needsProofAt = (s: Stage): boolean => !provesAt(s) && (stepType(s.kind)?.needsProof === true || membersOf(s).some((x) => stepType(x.kind)?.needsProof === true));
+export const skipped = (stage: Stage, project: Project): boolean => stage.policy?.off === true || stepRun(stage.kind)?.idle?.(project) === true;
+export const provesAt = (s: Stage): boolean => stepType(s.kind)?.proves === true;
+export const needsProofAt = (s: Stage): boolean => !provesAt(s) && stepType(s.kind)?.needsProof === true;
 export const isAuthor = (s: Stage) => byAgent(stepType(s.kind)) && !stepType(s.kind)?.readOnly;
 export const authorType = () => stepTypes().find((t) => byAgent(t) && !t.readOnly)?.id ?? '';
 const standard = (place: StepType['standard']) => stepTypes().find((t) => t.standard === place);
@@ -60,8 +57,9 @@ export function readingRoute(stages: Stage[], id: () => string, names: StepNames
 }
 
 export const delivers = (s: Stage) => stepType(s.kind)?.delivers === true;
-const lacksDelivery = (stages: Stage[]) => stages.some(isAuthor) && !withMembers(stages).some(delivers);
+const lacksDelivery = (stages: Stage[]) => stages.some(isAuthor) && !stages.some(delivers);
+export const writesFiles = (s: Stage): boolean => (isAuthor(s) && s.limits?.files !== 'read') || stepType(s.kind)?.merges === true || delivers(s) || stepType(s.kind)?.takes === true;
 export const deliveryId = (humanId: string) => `${humanId}-delivery`;
 
 const said = (words: Record<string, StepWords> | undefined, language: string): StepWords | null => words?.[language] ?? words?.en ?? null;
-export const stepTypeList = (language: string) => stepTypes().map((t) => ({ id: t.id, performer: t.performer, section: t.section, read_only: t.readOnly === true, timed: t.timed === true, together: t.together === true, group: t.group === true, settings: (t.settings ?? []).map(({ words, ...s }) => ({ ...s, words: said(words, language) })), words: said(t.words, language), outcomes: t.outcomes.map((o) => ({ id: o.id, to: o.to, rework: o.rework === true, failure: o.failure === true })) }));
+export const stepTypeList = (language: string) => stepTypes().map((t) => ({ id: t.id, performer: t.performer, section: t.section, read_only: t.readOnly === true, timed: t.timed === true, joins: t.joins === true, settings: (t.settings ?? []).map(({ words, ...s }) => ({ ...s, words: said(words, language) })), words: said(t.words, language), outcomes: t.outcomes.map((o) => ({ id: o.id, to: o.to, rework: o.rework === true, failure: o.failure === true, ...(o.when ? { when: o.when } : {}) })) }));

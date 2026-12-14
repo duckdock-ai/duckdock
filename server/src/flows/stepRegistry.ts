@@ -8,9 +8,11 @@ export interface StepOutcome {
   to: 'next' | 'author' | 'start';
   rework?: boolean;
   failure?: boolean;
+  when?: OutcomeWhen;
 }
+export interface OutcomeWhen { setting: string; is: string }
 export interface StepWords { label: string; hint?: string; example?: string }
-export interface StepSetting { id: string; required?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'pipelines' | 'form' | 'pipeline' | 'field'; choices?: readonly string[]; fallback?: string; values?: boolean; long?: boolean; words?: Record<string, StepWords> }
+export interface StepSetting { id: string; required?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: readonly string[]; fallback?: string; values?: boolean; long?: boolean; words?: Record<string, StepWords> }
 export interface StepType {
   id: string;
   performer: Performer;
@@ -28,8 +30,8 @@ export interface StepType {
   idles?: boolean;
   proves?: boolean;
   needsProof?: boolean;
-  together?: boolean;
-  group?: boolean;
+  joins?: boolean;
+  takes?: boolean;
   settings?: StepSetting[];
   inputs?: string;
   words?: Record<string, StepWords>;

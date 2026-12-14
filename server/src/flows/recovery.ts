@@ -9,7 +9,7 @@ export const MAX_RESUMES = 3;
 export function recoverInterrupted(): void {
   markRunsInterrupted();
   releaseAllRuns();
-  for (const task of listTasks().filter((one) => one.status === 'running')) {
+  for (const task of listTasks().filter((one) => one.status === 'running' && one.wake === null)) {
     const cut = stepInterrupted(task.id);
     const byAgent = !cut || cut.performer === PERFORMER.agent;
     const step = cut?.name ?? '';

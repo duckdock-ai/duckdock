@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "d5b10594-6fae-49e6-a054-cb38dbfe37da",
+  "id": "04378db7-0c1b-4d22-9dd2-b85d2f01490e",
   "prevIds": [
-    "60a07b16-59d1-4440-89a5-1d47545ec7e0"
+    "d5b10594-6fae-49e6-a054-cb38dbfe37da"
   ],
   "ddl": [
     {
@@ -2764,16 +2764,6 @@
     },
     {
       "table": "flow_steps",
-      "name": "part_of",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "flow_steps",
       "name": "tokens_in",
       "type": "integer",
       "notNull": true,
@@ -4965,6 +4955,16 @@
     {
       "table": "tasks",
       "name": "origin",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "lane",
       "type": "text",
       "notNull": true,
       "autoincrement": false,

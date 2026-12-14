@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
-import { mainWay, type Pipeline, type Project, type Stage, type State, type Task } from '../platform/api';
+import { command, mainWay, type Pipeline, type Project, type Stage, type State, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NEW_FLOW } from './useFlowEditor';
 import { stepIcon, stepService } from './Flow';
@@ -35,6 +35,28 @@ function LeadBuilds({ onOther, onBack }: { onOther: () => void; onBack: () => vo
   );
 }
 
+interface Template { key: string; name: string; purpose: string }
+function Templates({ onOpen }: { onOpen: (id: string) => void }) {
+  const t = useT();
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [failed, setFailed] = useState('');
+  useEffect(() => { command<Template[]>('pipeline.templates').then(setTemplates).catch((e: Error) => setFailed(e.message)); }, []);
+  const use = (key: string) => { command<{ id: string }>('pipeline.from_template', { template: key }).then((made) => onOpen(made.id)).catch((e: Error) => setFailed(e.message)); };
+  if (!templates.length && !failed) return null;
+  return (
+    <section className="start-templates" aria-label={t.pipelines.start.fromTemplate}>
+      <Text type="label" color="secondary">{t.pipelines.start.fromTemplate}</Text>
+      {templates.map((one) => (
+        <button key={one.key} type="button" className="start-row" onClick={() => use(one.key)}>
+          <span className="start-row-icon"><NavIcon name="stepJoin" /></span>
+          <span className="grow"><b>{one.name}</b><small>{one.purpose}</small></span>
+        </button>
+      ))}
+      {failed && <Text color="secondary">{failed}</Text>}
+    </section>
+  );
+}
+
 interface StartProps { onAsk?: (text: string) => void; onOpen: (id: string) => void; onBack: () => void }
 function FlowStart({ onAsk, onOpen, onBack }: StartProps) {
   const t = useT();
@@ -50,6 +72,7 @@ function FlowStart({ onAsk, onOpen, onBack }: StartProps) {
         <button type="button" className="start-row dashed" onClick={() => onOpen(NEW_FLOW)}>
           <span className="grow"><b>{t.pipelines.newEmpty}</b><small>{t.pipelines.start.emptyAbout}</small></span>
         </button>
+        <Templates onOpen={onOpen} />
       </div>
     </main>
   );

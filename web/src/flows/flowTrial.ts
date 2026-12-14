@@ -22,7 +22,7 @@ export const trialOutdated = (trial: Trial, now: Pick<PipelineGraph, 'stages' | 
 
 export function runOutdated(run: RunShown, draft: (Pick<PipelineGraph, 'stages' | 'edges'> & { pins?: StepPins }) | undefined): Record<string, Outdated> {
   if (!draft) return {};
-  const ran = run.steps.filter((s) => !s.part_of && s.status === 'done').map((s) => ({ step: s.node_id, started: s.started, pinned: false }));
+  const ran = run.steps.filter((s) => s.status === 'done').map((s) => ({ step: s.node_id, started: s.started, pinned: false }));
   return outdatedSteps(graphOf(run.graph), graphOf(draft), ran, draft.pins ?? {});
 }
 

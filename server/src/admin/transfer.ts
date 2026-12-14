@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { withMembers } from '../flows/steps.js';
 import { pipelinePublish } from '../flows/pipelineCommands.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, run, type Actor } from '../platform/command.js';
@@ -57,7 +56,7 @@ export async function exportProject(projectId: string, parts: Set<Part>): Promis
   const taskIds = tasks.map((t) => String(t.id));
   const pipelineIds = new Set([project.pipeline_id, ...tasks.map((t) => t.pipeline_id as string | null)].filter(Boolean) as string[]);
   const pipelines = parts.has('pipelines') ? listPipelines().filter((p) => pipelineIds.has(p.id)) : [];
-  const agentIds = new Set((parts.has('pipelines') ? [...pipelines.flatMap((p) => withMembers(p.stages).map((s) => s.agent_id)), ...tasks.map((t) => t.agent_id as string | null)] : []).filter(Boolean) as string[]);
+  const agentIds = new Set((parts.has('pipelines') ? [...pipelines.flatMap((p) => p.stages.map((s) => s.agent_id)), ...tasks.map((t) => t.agent_id as string | null)] : []).filter(Boolean) as string[]);
   const memory = parts.has('knowledge') ? readRows('memory', 'project_id', [project.id]) : [];
   return {
     format: 'duckdock-project', version: 1, exported: Date.now(),

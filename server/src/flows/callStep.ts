@@ -10,7 +10,7 @@ import { ACTION_INPUT } from '../services/services.shared.js';
 import { taskInputs } from '../fields/inputFiles.js';
 import { flowOf, stepStarted } from './flow.js';
 import { PASS } from '../shapes/pipeline.shared.js';
-import { type StepResult, ends, holds, waits } from '../shapes/stepResult.shared.js';
+import { type StepResult, ends, holds, waitsInPlace } from '../shapes/stepResult.shared.js';
 import { INPUT_VALUE, PROP_VALUE } from '../shapes/stepValues.shared.js';
 import { withTask } from './stepText.js';
 import { readJson } from '../platform/stored.js';
@@ -53,13 +53,14 @@ export const thisStep = (task: Task): Task[] => calledBy(task).filter((one) => o
 const childOf = (task: Task): Task | undefined => thisStep(task).at(-1);
 export const ended = (one: Task) => one.status === 'done' || one.status === 'blocked' || !!one.archived;
 const missed = new Set<string>();
+export const forgetMissed = (taskId: string): boolean => missed.delete(taskId);
 export const wake = { tick: (): void => undefined };
 function caughtUp(taskId: string): void {
   if (!missed.delete(taskId)) return;
   setTask(taskId, { wake: Date.now() }, false);
   wake.tick();
 }
-export const later = (taskId: string, then: () => void = () => undefined): StepResult => (waits(Date.now() + CALL_CHECK_MINUTES * MINUTE_MS, () => { then(); caughtUp(taskId); }));
+export const later = (taskId: string, then: () => void = () => undefined): StepResult => (waitsInPlace(Date.now() + CALL_CHECK_MINUTES * MINUTE_MS, () => { then(); caughtUp(taskId); }));
 
 export function outputOf(child: Task): Record<string, unknown> {
   const steps = child.run_id ? flowStore.steps(child.run_id) : [];
@@ -90,7 +91,7 @@ function started(task: Task, stage: Stage): StepResult {
 }
 
 export function callStep(task: Task, stage: Stage): StepResult {
-  missed.delete(task.id);
+  forgetMissed(task.id);
   const child = childOf(task);
   if (!child) return started(task, stage);
   if (child.status === 'done') return ends(PASS, { note: m().callDone(stage.name, child.title), output: outputOf(child) });
@@ -101,8 +102,9 @@ export function callStep(task: Task, stage: Stage): StepResult {
 
 function wakeCaller(taskId: string, tick: () => void): void {
   const caller = getTask(getTask(taskId)?.called_by ?? '');
-  if (caller?.status === 'running') { missed.add(caller.id); return; }
-  if (!caller || caller.status !== 'ready' || !caller.wake) return;
+  if (!caller || !LIVE.has(caller.status)) return;
+  if (caller.status === 'running' && !caller.wake) { missed.add(caller.id); return; }
+  if (!caller.wake) return;
   setTask(caller.id, { wake: Date.now() }, false);
   tick();
 }
@@ -136,7 +138,7 @@ function startedEach(task: Task, stage: Stage): StepResult {
 }
 
 export function eachStep(task: Task, stage: Stage): StepResult {
-  missed.delete(task.id);
+  forgetMissed(task.id);
   const children = thisStep(task);
   if (!children.length) return startedEach(task, stage);
   const done = children.filter(ended);

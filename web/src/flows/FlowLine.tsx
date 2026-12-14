@@ -98,7 +98,7 @@ function RouteEdgeView({ id, selected, source, sourceX, sourceY, targetX, target
       <path d={path} fill="none" strokeOpacity={0} strokeWidth={EDGE_REACH} className="react-flow__edge-interaction" onDoubleClick={onBend ? (e) => { e.stopPropagation(); onBend(id, splitAt(route, ends, screenToFlowPosition({ x: e.clientX, y: e.clientY })), true); } : undefined} />
       {data?.live && !reducedMotion && <circle className="edge-dot" r={DOT_RADIUS}><animateMotion dur={DOT_SECONDS} repeatCount="indefinite" path={path} /></circle>}
       <EdgeLabelRenderer>
-        <LineCount mark={mark} counted={counts?.of.lines[id]} at={middle} />
+        <LineCount mark={mark} counted={counts?.of.lines[`${source}:${data?.on ?? PASS}`]} at={middle} />
         {!data?.through && <LineTools id={id} at={middle} active={active} />}
         {onBend && cornersOf(route, ends).map((at, corner) => <Bend key={corner} edgeId={id} route={route} corner={corner} at={at} shown={active} />)}
       </EdgeLabelRenderer>

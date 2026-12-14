@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { callStep, eachStep } from '../src/flows/callStep.js';
 import { calledBy } from '../src/flows/callStep.js';
+import { joinStep } from '../src/flows/joinStep.js';
+import { publishFlow } from '../src/flows/flow.js';
 import { MAX_CALL_DEPTH, MAX_TASKS_FROM_ONE } from '../src/flows/childTasks.js';
 import { pipelinePublish, pipelineSave } from '../src/flows/pipelineCommands.js';
 import { run } from '../src/platform/command.js';
@@ -50,7 +52,21 @@ test('a pipeline that calls itself, directly or through another, is not publishe
   const second = run(pipelineSave, { name: 'Second', steps: [{ name: 'Back', type: STEP.call, settings: { flow: first.id } }] }, operator);
   expect(() => run(pipelineSave, { id: first.id, name: 'First', steps: [{ name: 'Again', type: STEP.call, settings: { flow: first.id } }] }, operator)).toThrow(/First → First/);
   expect(() => run(pipelineSave, { id: first.id, name: 'First', steps: [{ name: 'Out', type: STEP.call, settings: { flow: second.id } }] }, operator)).toThrow(/First → Second → First/);
-  const fan: Stage = { id: 'b', name: 'Fan', agent_id: '', kind: STEP.branches, settings: { flows: `${leaf.id},${second.id}` } };
-  updatePipeline(first.id, { stages: [fan], edges: [{ from: START, to: fan.id, on: PASS }, { from: fan.id, to: END, on: PASS }, { from: fan.id, to: END, on: 'fail' }] });
+  const out: Stage = { id: 'c', name: 'Out', agent_id: '', kind: STEP.call, settings: { flow: second.id } };
+  updatePipeline(first.id, { stages: [out], edges: [{ from: START, to: out.id, on: PASS }, { from: out.id, to: END, on: PASS }, { from: out.id, to: END, on: 'fail' }] });
   expect(() => run(pipelinePublish, { id: first.id }, operator)).toThrow(/First → Second → First/);
+});
+
+test('a fork deep in a chain of calls stops for a person with the reason and starts no branch', async () => {
+  const deepest = chain(MAX_CALL_DEPTH);
+  const forking = run(pipelineSave, { name: 'Forking', steps: [{ name: 'Look', type: STEP.human }] }, operator);
+  const left: Stage = { id: 'l', name: 'Left', agent_id: '', kind: STEP.human };
+  const right: Stage = { id: 'r', name: 'Right', agent_id: '', kind: STEP.human };
+  const meet: Stage = { id: 'j', name: 'Meet', agent_id: '', kind: STEP.join };
+  updatePipeline(forking.id, { stages: [left, right, meet], edges: [{ from: START, to: left.id, on: PASS }, { from: START, to: right.id, on: PASS }, { from: left.id, to: meet.id, on: PASS }, { from: right.id, to: meet.id, on: PASS }, { from: meet.id, to: END, on: PASS }] });
+  publishFlow(forking.id, 'test');
+  const task = setTask(deepest.id, { pipeline_id: forking.id }) ?? deepest;
+  const result = await joinStep(task, project, meet);
+  expect(result).toMatchObject({ kind: RESULT.holds });
+  expect(calledBy(task)).toHaveLength(0);
 });

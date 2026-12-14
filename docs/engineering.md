@@ -178,8 +178,8 @@ Used:
 | Named cache | `cache({ name, ttlMs, maxEntries, dropOn })` in `server/src/platform/cache.ts`; `agents.models` in `server/src/agents/models.ts` | A value kept only to avoid asking again is a named cache with a size limit, a time to live or none, and the bus events that make it wrong; never a module `Map` with a timestamp. A `Map` that holds state stays a `Map` |
 
 When code branches on a union's tag, handle every variant and make a new variant a compile error: a
-`switch` whose `default` assigns the value to `never`, as `server/src/flows/dispatcher.ts`,
-`server/src/flows/group.ts` and `server/src/shapes/viewFilter.shared.ts` do:
+`switch` whose `default` assigns the value to `never`, as `server/src/flows/dispatcher.ts` and
+`server/src/shapes/viewFilter.shared.ts` do:
 
 ```ts
 default: { const never: never = result; return never; }

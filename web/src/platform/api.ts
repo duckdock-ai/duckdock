@@ -37,7 +37,7 @@ export interface Project { release?: string; notify?: string; analysis_task?: st
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }
-export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; together: boolean; group: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'pipelines' | 'form' | 'pipeline' | 'field'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean }[] }
+export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
 let knownSteps: StepTypeInfo[] = [];
 export const setStepTypes = (list: StepTypeInfo[]) => { knownSteps = list; };
 export const stepTypes = () => knownSteps;

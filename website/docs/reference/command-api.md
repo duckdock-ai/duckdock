@@ -140,7 +140,7 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 |---|---|
 | Projects | `project.create`, `project.update`, `project.repository`, `project.statuses` |
 | Tasks | `task.create`, `task.update`, `task.approve`, `task.reject`, `task.runFrom`, `task.undo` |
-| Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.publish`, `pipeline.versions`, `pipeline.trial`, `pipeline.pin`, `pipeline.group`, `pipeline.try_run`, `pipeline.runs` |
+| Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.templates`, `pipeline.from_template`, `pipeline.publish`, `pipeline.versions`, `pipeline.trial`, `pipeline.pin`, `pipeline.group`, `pipeline.try_run`, `pipeline.runs` |
 | Schedules | `trigger.list`, `trigger.save`, `trigger.fire`, `trigger.remove` |
 | Environments | `environment.save`, `environment.refresh`, `environment.stop`, `environment.remove` |
 | Agents and connections | `agent.create`, `connection.create`, `connection.check`, `connection.usage`, `tool_server.create` |

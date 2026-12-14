@@ -71,7 +71,7 @@ export async function workplace(project: Project, task: Task): Promise<{ worktre
   return { worktree, branch };
 }
 
-const readsInPlace = (run: AgentRun): boolean => readsOnly(run) && run.type.readOnly !== true && !run.part && !(run.task.worktree && existsSync(run.task.worktree));
+const readsInPlace = (run: AgentRun): boolean => readsOnly(run) && run.type.readOnly !== true && !run.task.branch && !(run.task.worktree && existsSync(run.task.worktree));
 
 async function copyFor(run: AgentRun): Promise<{ worktree: string; branch: string | null }> {
   if (readsInPlace(run)) {
@@ -81,7 +81,7 @@ async function copyFor(run: AgentRun): Promise<{ worktree: string; branch: strin
   }
   const place = await workplace(run.at.project, run.task);
   run.worktree = place.worktree;
-  if (run.type.readOnly !== true && !run.part) await markStepStart(place.worktree, run.task.id);
+  if (run.type.readOnly !== true) await markStepStart(place.worktree, run.task.id);
   return place;
 }
 
@@ -97,7 +97,7 @@ export const runSystemPrompt = (agentPrompt: string, isReview: boolean, contract
 const limitsOf = (run: AgentRun, runtime: AgentRuntime, env: Record<string, string>) => isolationFor(run, env.DUCKDOCK_HOME ?? tmpdir(), runtime.sessionFiles?.(run.worktree, env) ?? []);
 
 function inboxOf(run: AgentRun, runtime: AgentRuntime): Pick<RunSpec, 'inbox'> {
-  if (!runtime.steers || run.part) return {};
+  if (!runtime.steers) return {};
   run.state.listens = true;
   return { inbox: { take: () => takeSteered(run.task.id, run.state).map((text) => m().steered(text)) } };
 }
@@ -111,13 +111,13 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const { worktree, branch } = await copyFor(run);
   refuseShutPlace(runtime, worktree, connectionEnv(connection), runIsolated(run));
   const fresh = present(getTask(task.id), 'task');
-  const sessionKey = run.part ? stage.id : agent.id;
+  const sessionKey = agent.id;
   const session = readJson(fresh.sessions, agentSessions, {})[sessionKey] ?? null;
   const sessionId = session?.id ?? null;
   let prompt = await promptFor(run, fresh, sessionId);
-  if (!run.part) setTask(task.id, { ...copyFields(worktree, branch), pending_input: inputLeft(task.id, fresh.pending_input), wake: null, activity: m().startingAgent, ...(inPipeline ? {} : { agent_id: agent.id }) }, false);
+  setTask(task.id, { ...copyFields(worktree, branch), pending_input: inputLeft(task.id, fresh.pending_input), wake: null, activity: m().startingAgent, ...(inPipeline ? {} : { agent_id: agent.id }) }, false);
   addEvent(task.id, 'system', 'dock', startedLine(run, agent.name, runtime.label, branch), { runId });
-  noteNeeded(fresh, runId, { sessionId, part: run.part });
+  noteNeeded(fresh, runId, sessionId);
 
   const port = browses(agent, stage) ? await freePort() : 0;
   const sandbox = await sandboxEnv(task.id, port);
