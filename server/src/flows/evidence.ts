@@ -77,5 +77,6 @@ export function evidenceShown(task: Pick<Task, 'id'>, facts: TaskFacts): Evidenc
 export function evidenceValue(taskId: string, path: string): string {
   const [key = '', field = ''] = path.split('.');
   const shown = shownKind(evidenceOfTask(taskId).filter((row) => row.kind === key), evidenceKindByKey(key)?.counts ?? '');
-  return field === 'open' ? String(shown.open ?? 0) : shown.state;
+  if (field !== 'open') return shown.state;
+  return shown.state === 'missing' || shown.state === 'outdated' ? '' : String(shown.open ?? 0);
 }

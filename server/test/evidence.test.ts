@@ -161,6 +161,8 @@ test('a condition step reads evidence: its result, a missing kind and open items
   expect(await stageName(green)).toBe('Agree');
   const red = await branchOn('Branch on missing', [{ left: '{{evidence.goals.status}}', operator: 'equals', right: 'passed' }]);
   expect(await stageName(red)).toBe('Not green');
+  const none = await branchOn('Branch on no review', [{ left: '{{evidence.review.open}}', operator: 'equals', right: '0' }]);
+  expect(await stageName(none)).toBe('Not green');
 }, TEST_WITHIN_MS);
 
 const gateShape = z.object({ id: z.string(), status: z.string(), report: z.string(), gate: z.object({ state: z.string(), blocks: z.boolean(), checks: z.array(z.object({ left: z.string(), value: z.string(), passed: z.boolean() })) }).optional() });
