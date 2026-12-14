@@ -11,6 +11,8 @@ import { availableMemory } from '../src/platform/machine.js';
 import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
 import { GIB } from '../src/platform/units.js';
 import { until } from './instance.js';
+import { run } from '../src/platform/command.js';
+import { configSet } from '../src/settings/config.js';
 
 const SETTLE_MS = 30_000;
 const PLENTY = 64 * GIB;
@@ -152,4 +154,15 @@ test('the recheck timer runs only while a task waits for memory', async () => {
     expect(timers).toContain(MEMORY_RECHECK_MS);
     parkAll([task, waits]);
   } finally { globalThis.setTimeout = realSet; }
+});
+
+test('raising the machine limit starts a task that waits for a machine slot at once', async () => {
+  setSetting('machine_slots', '1');
+  const project = projectWith('Waits for the machine', 3);
+  const tasks = [queue(project.id, 'first'), queue(project.id, 'second')];
+  tick();
+  expect(running(tasks).length).toBe(1);
+  await run(configSet, { key: 'machine_slots', value: '2' }, { kind: 'operator' });
+  expect(running(tasks).length).toBe(2);
+  parkAll(tasks);
 });

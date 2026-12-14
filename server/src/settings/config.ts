@@ -2,6 +2,7 @@ import { DEFAULT_THEME, THEMES, THEME_SETTING } from '../platform/theme.shared.j
 import { CHAT_EFFORT, EFFORT_LEVELS } from '../platform/effort.shared.js';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
+import { queueChanged } from '../platform/lifecycle.js';
 import { CommandError, define, leadDrafted, mayManage, type Actor } from '../platform/command.js';
 import { DEFAULT_LOOPS, getConnection, getSetting, saveLanguage, setSetting } from '../db.js';
 import { MAX_LOOPS } from '../shapes/pipeline.shared.js';
@@ -54,7 +55,7 @@ function changeLanguage(value: string) {
   saveLanguage(to);
   starterAgentsFollow(from, to);
 }
-interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void; drafted?: true }
+interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void; drafted?: true; limitsQueue?: true }
 const SERVICE_MODEL_SET = 'serviceModel.set';
 export const SERVICE_MODELS_MARK = 'service_models';
 const MAIN_NAMES = { lead: 'the lead agent', terms: 'the knowledge terms', run: 'the agent of the run' } as const;
@@ -69,10 +70,10 @@ export const SETTINGS: Setting[] = [
   { key: THEME_SETTING, description: 'The colour scheme of the interface for everyone of this DuckDock: system (follow the computer), dark or light.', value: z.enum(THEMES), fallback: DEFAULT_THEME },
   { key: 'language', description: 'Language of the interface and of what DuckDock writes: ru or en.', value: z.enum(LANGUAGES), fallback: 'ru', read: getLanguage, write: changeLanguage },
   { key: HOST, description: 'The name or address of the machine DuckDock runs on, as people reach it: the addresses of the processes it starts for tasks are built from it.', value: z.string().trim().min(1).max(MAX_HOST_CHARS), fallback: 'localhost' },
-  { key: OWN_STEPS, description: "How many of DuckDock's own steps (checks, commands, merges) run at once in one project. Agents have their own limit: the project's slots.", value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_OWN_STEPS, `1 to ${MAX_OWN_STEPS}`), fallback: String(DEFAULT_OWN_STEPS) },
-  { key: MACHINE_SLOTS, description: "How many agents run at once on this whole machine, across every project, on top of each project's slots. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8.", value: countUpTo(MAX_MACHINE_SLOTS), fallback: '' },
-  { key: MACHINE_OWN_STEPS, description: "How many of DuckDock's own steps (checks, commands, merges) run at once on this whole machine, on top of own_step_slots of each project. Empty is twice the agents at once on the machine.", value: countUpTo(MAX_MACHINE_OWN_STEPS), fallback: '' },
-  { key: MEMORY_FLOOR, description: 'Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says so in its feed. Empty is a tenth of the memory of the machine, at least 1024.', value: z.string().trim().regex(/^\d*$/).refine((v) => v === '' || Number(v) <= MAX_MEMORY_FLOOR_MB, `empty or 0 to ${MAX_MEMORY_FLOOR_MB}`), fallback: '' },
+  { key: OWN_STEPS, limitsQueue: true, description: "How many of DuckDock's own steps (checks, commands, merges) run at once in one project. Agents have their own limit: the project's slots.", value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_OWN_STEPS, `1 to ${MAX_OWN_STEPS}`), fallback: String(DEFAULT_OWN_STEPS) },
+  { key: MACHINE_SLOTS, limitsQueue: true, description: "How many agents run at once on this whole machine, across every project, on top of each project's slots. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8.", value: countUpTo(MAX_MACHINE_SLOTS), fallback: '' },
+  { key: MACHINE_OWN_STEPS, limitsQueue: true, description: "How many of DuckDock's own steps (checks, commands, merges) run at once on this whole machine, on top of own_step_slots of each project. Empty is twice the agents at once on the machine.", value: countUpTo(MAX_MACHINE_OWN_STEPS), fallback: '' },
+  { key: MEMORY_FLOOR, limitsQueue: true, description: 'Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says so in its feed. Empty is a tenth of the memory of the machine, at least 1024.', value: z.string().trim().regex(/^\d*$/).refine((v) => v === '' || Number(v) <= MAX_MEMORY_FLOOR_MB, `empty or 0 to ${MAX_MEMORY_FLOOR_MB}`), fallback: '' },
   { key: HOLD_REPEATS, description: `After how many identical stops in a row (the same step waiting for a person for the same reason, numbers and ids aside) a task waits as "same again" in For me and announces hold.repeated, 1 to ${MAX_HOLD_REPEATS}. Moving to another step starts the count again.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_HOLD_REPEATS, `1 to ${MAX_HOLD_REPEATS}`), fallback: String(DEFAULT_HOLD_REPEATS) },
   { key: AGENT_LOOPS, description: `How many times a task with a single agent and no pipeline goes back to its agent for rework (a failed check, a return by a person) before it waits for a person to decide. The same default as a new pipeline: ${DEFAULT_LOOPS}.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LOOPS, `0 to ${MAX_LOOPS}`), fallback: String(DEFAULT_LOOPS) },
   { key: LEARNING, description: 'Whether DuckDock learns from the work of its agents: after a run of an agent a background review reads the whole conversation and works what it taught into the skill library. Off by default: it is background model work the person turns on. on or off.', value: z.enum(['on', 'off']), fallback: 'off' },
@@ -100,6 +101,7 @@ const read = (s: Setting) => (s.read ? s.read() : getSetting(s.key) ?? s.fallbac
 function write(s: Setting, value: string) {
   if (s.write) s.write(value); else setSetting(s.key, value);
   announce({ type: 'state' });
+  if (s.limitsQueue) queueChanged();
 }
 
 export const ownStepSlots = (): number => Number(read(find(OWN_STEPS))) || DEFAULT_OWN_STEPS;
