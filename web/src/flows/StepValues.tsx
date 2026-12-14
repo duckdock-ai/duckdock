@@ -14,7 +14,7 @@ export interface EarlierStep { name: string; outputs: { path: string; label: str
 const EarlierSteps = createContext<EarlierStep[]>([]);
 export const EarlierStepsProvider = EarlierSteps.Provider;
 export interface NamedValue { id: string; label: string }
-export interface TaskFields { inputs: NamedValue[]; props: NamedValue[]; evidence: NamedValue[] }
+export interface TaskFields { inputs: NamedValue[]; props: NamedValue[]; evidence: NamedValue[]; extra?: ValueSection[] }
 const TaskFieldsContext = createContext<TaskFields>({ inputs: [], props: [], evidence: [] });
 export const TaskFieldsProvider = TaskFieldsContext.Provider;
 export const useNoteTried = () => useContext(KnownAnswers).noteTried;
@@ -64,6 +64,7 @@ export function useValueSections(): ValueSection[] {
     { title: t.flow.values.run, id: 'run', items: RUN_VALUES.map(plain) },
     ...(fields.evidence.length ? [{ title: t.flow.values.evidence, id: 'evidence', items: fields.evidence.flatMap((kind) => EVIDENCE_FIELDS.map((field) => ({ label: t.flow.values.evidenceField(kind.label, field), place: evidencePlace(kind.id, field), note: evidencePlace(kind.id, field) }))) }] : []),
     ...earlier.map(ofStep),
+    ...(fields.extra ?? []),
   ];
 }
 
