@@ -11,6 +11,7 @@ let runner: string[] = [BWRAP_RUNNER];
 export function runnerInBinary() { runner = [BWRAP_MODE]; }
 const PROBE_TIMEOUT_MS = 10_000;
 const EMPTY_FILE = '/dev/null';
+const PASS_THROUGH_ONLY = '0111';
 const NAMESPACES = ['--unshare-user', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try', '--new-session', '--die-with-parent'];
 
 export interface LinuxConfined { file: string; args: string[] }
@@ -24,7 +25,7 @@ const kindOf = (path: string): 'dir' | 'file' | null => {
 function masked(paths: string[]): string[] {
   return paths.map(real).flatMap((path) => {
     const kind = kindOf(path);
-    if (kind === 'dir') return ['--tmpfs', path, '--remount-ro', path];
+    if (kind === 'dir') return ['--perms', PASS_THROUGH_ONLY, '--tmpfs', path, '--remount-ro', path];
     return kind === 'file' ? ['--ro-bind', EMPTY_FILE, path] : [];
   });
 }
