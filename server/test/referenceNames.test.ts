@@ -14,11 +14,11 @@ describe('reference names in the repository', () => {
     expect(referenceMentions('The list is cut as Codex does.').map(({ name }) => name)).toEqual(['as Codex does']);
     expect(referenceMentions('Like Codex, nothing runs in the background.').map(({ name }) => name)).toEqual(['Like Codex']);
     expect(referenceMentions('Codex keeps the same set in front.').map(({ name }) => name)).toEqual(['Codex keeps']);
-    expect(referenceMentions("The patch is Codex's format.").map(({ name }) => name)).toEqual(["Codex's"]);
   });
 
   test('an integration named as a service or a runtime passes', () => {
     expect(referenceMentions('Connect Linear, Jira and Notion, or sign in to Codex. Some services (such as Linear) offer OAuth.')).toEqual([]);
+    expect(referenceMentions("Codex's own sandbox keeps writes inside the working copy.")).toEqual([]);
   });
 
   test('a model id that carries a product name passes', () => {
