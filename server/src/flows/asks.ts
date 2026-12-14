@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  addEvent, createAsk, createPermissionRule, getAsk, getTask, noteReport, openAsks, openAsksOfConversation, openAsksOfSession, openAsksOfTask, setAsk, setTask,
+  addEvent, createAsk, createPermissionRule, getAsk, getTask, movedBy, noteReport, openAsks, openAsksOfConversation, openAsksOfSession, openAsksOfTask, setAsk, setTask,
   type Ask, type AskChoice, type Asker, type PermissionRule, type RuleScope,
 } from '../db.js';
 import { announce } from '../platform/bus.js';
@@ -104,12 +104,12 @@ function resumeTask(ask: Ask, choice: AskChoice, told: string, by: string): void
   if (choice === 'stop') {
     for (const left of openAsksOfTask(task.id)) setAsk(left.id, { status: 'withdrawn', answered_at: Date.now() });
     noteReport(task.id, { held: null });
-    setTask(task.id, { status: 'blocked', activity: '' });
+    movedBy(task.id, { by, why: m().whyStopped }, () => setTask(task.id, { status: 'blocked', activity: '' }));
     return;
   }
   if (openAsksOfTask(task.id).length) { setTask(task.id, { pending_input: pending }); return; }
   noteReport(task.id, { held: null });
-  setTask(task.id, { status: 'ready', pending_input: pending });
+  movedBy(task.id, { by, why: m().whyMessage }, () => setTask(task.id, { status: 'ready', pending_input: pending }));
   queueChanged();
 }
 

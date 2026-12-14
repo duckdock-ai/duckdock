@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createConnection } from 'node:net';
 import type { Command } from 'commander';
-import { home, interfaceUrl, isLoopback, place, root, say, serverUrl, writePlace, LOOPBACK, type Placed } from '../lib/env.js';
+import { home, hostNames, interfaceUrl, isLoopback, place, placeEnv, root, say, serverUrl, writePlace, LOOPBACK, type Placed } from '../lib/env.js';
 import { answers, api } from '../lib/http.js';
 import { EXIT, Expected, hint, label, printJson, theme, wantsJson } from '../lib/output.js';
 import { drifted, manager, serviceLogFiles } from '../lib/service.js';
@@ -29,22 +29,23 @@ async function refuseOpenDoor(at: Placed, force: boolean) {
   if (isLoopback(at.host) || force) return;
   const mode = (await answers(PROBE_MS)) ? (await api<Session>('/session')).mode : null;
   if (mode === 'shared') return;
-  throw new Expected(`DuckDock would listen on ${at.host}, but it is not open to people by invite: everyone who reaches it would be its operator.`, ['open it to people first: Settings → People', say('server run --force   (you accept that)')]);
+  throw new Expected(`DuckDock would listen on ${at.host}, but it is not open to people by invite: everyone who reaches it would control it.`, ['open it to people first: Settings → People', say('server run --force   (you accept that)')]);
 }
 
-interface PlaceOptions { port?: string; webPort?: string; host?: string }
+interface PlaceOptions { port?: string; webPort?: string; host?: string; allowedHosts?: string }
 function chosen(opts: PlaceOptions): Placed {
   const now = place();
   const int = (raw: string | undefined, name: string) => { if (raw === undefined) return undefined; const n = Number(raw); if (!Number.isInteger(n) || n < 1) throw new Expected(`${name} takes a port number`); return n; };
-  return { port: int(opts.port, '--port') ?? now.port, web_port: int(opts.webPort, '--web-port') ?? now.web_port, host: opts.host ?? now.host };
+  return { port: int(opts.port, '--port') ?? now.port, web_port: int(opts.webPort, '--web-port') ?? now.web_port, host: opts.host ?? now.host, allowed_hosts: opts.allowedHosts === undefined ? now.allowed_hosts : hostNames(opts.allowedHosts) };
 }
-const placing = (cmd: Command) => cmd.option('--port <port>', 'Port of the server').option('--web-port <port>', 'Port of the interface').option('--host <address>', `Address the interface listens on (default ${LOOPBACK})`);
+const placing = (cmd: Command) => cmd.option('--port <port>', 'Port of the server').option('--web-port <port>', 'Port of the interface').option('--host <address>', `Address the interface listens on (default ${LOOPBACK})`)
+  .option('--allowed-hosts <names>', 'Host names the interface answers to besides its address, separated by commas, for when it is reached under a name of its own');
 
 async function run(opts: PlaceOptions & { force?: boolean }) {
   const at = chosen(opts);
   await refuseOpenDoor(at, opts.force === true);
   if (await listening(at.port)) throw new Expected(`Port ${at.port} is taken${(await answers(PROBE_MS)) ? ' by a running DuckDock' : ''}.`, [say('server status')]);
-  const child = spawn('bun', ['run', 'start'], { cwd: root, stdio: 'inherit', env: { ...process.env, DUCKDOCK_HOME: home(), DUCKDOCK_PORT: String(at.port), DUCKDOCK_WEB_PORT: String(at.web_port), DUCKDOCK_HOST: at.host } });
+  const child = spawn('bun', ['run', 'start'], { cwd: root, stdio: 'inherit', env: { ...process.env, DUCKDOCK_HOME: home(), ...placeEnv(at) } });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => child.kill(signal));
   child.on('exit', (code) => process.exit(code ?? EXIT.failed));
 }
@@ -78,7 +79,7 @@ async function observe(probe: boolean) {
   const service = (() => { try { const m = manager(); return { ...m.state(), drifted: drifted(m, at) }; } catch { return null; } })();
   const [serverPort, interfacePort, live] = await Promise.all([listening(at.port), listening(at.web_port), probe ? answers(PROBE_MS) : null]);
   const read = live ? await api<Session>('/session').then((s) => s.mode, () => null) : null;
-  return { service, server: { url: serverUrl(), listening: serverPort, connectivity: live, access: read }, interface: { url: interfaceUrl(), listening: interfacePort, host: at.host }, home: home(), logs: serviceLogFiles() };
+  return { service, server: { url: serverUrl(), listening: serverPort, connectivity: live, access: read }, interface: { url: interfaceUrl(), listening: interfacePort, host: at.host, allowed_hosts: at.allowed_hosts }, home: home(), logs: serviceLogFiles() };
 }
 type Observed = Awaited<ReturnType<typeof observe>>;
 function serviceLine(service: Observed['service']): string {
@@ -93,6 +94,7 @@ function printStatus({ service, server, interface: web, logs }: Observed, probe:
   if (service?.drifted) console.log(theme.warn(`The service definition is out of date. Fix: ${say('server install --force')}`));
   label('Server', `${server.url} · ${server.listening ? 'listening' : 'nothing listens'}`);
   label('Interface', `${web.url} · ${web.listening ? 'listening' : 'nothing listens'}`);
+  if (web.allowed_hosts) label('Also answers to', web.allowed_hosts);
   if (probe) label('Connectivity check', live ? theme.success('ok') : theme.error('failed'));
   if (server.access) label('Access', server.access === 'shared' ? 'open to people by invite' : 'this machine only');
   label('Data', home());

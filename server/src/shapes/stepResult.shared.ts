@@ -1,6 +1,6 @@
 export const RESULT = { ends: 'ends', holds: 'holds', waits: 'waits' } as const;
 export interface Ended { kind: typeof RESULT.ends; outcome: string; note?: string; input?: string; output?: unknown }
-export interface Held { kind: typeof RESULT.holds; text: string; question?: boolean; asks?: string[] }
+export interface Held { kind: typeof RESULT.holds; text: string; question?: boolean; asks?: string[]; turns?: number }
 export interface Waiting { kind: typeof RESULT.waits; until: number; afterwards?: () => void }
 export type StepResult = Ended | Held | Waiting;
 export const ends = (outcome: string, more: Omit<Ended, 'kind' | 'outcome'> = {}): Ended => ({ kind: RESULT.ends, outcome, ...more });

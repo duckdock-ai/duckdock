@@ -7,7 +7,7 @@ import { taskInputs, valueText } from '../fields/inputFiles.js';
 
 const escaped = (id: string) => id.replace('.', '\\.');
 const EVIDENCE_PLACE = `${EVIDENCE_VALUE}\\.[a-z][a-z0-9_]*\\.(?:${EVIDENCE_FIELDS.join('|')}|${EVIDENCE_DATA}\\.[a-z][a-z0-9_]*)`;
-const PLACE = new RegExp(`\\{\\{(${TASK_VALUES.map(escaped).join('|')}|(?:${escaped(INPUT_VALUE)}|${escaped(PROP_VALUE)})\\.[\\w-]+|${EVIDENCE_PLACE}|${STEP_VALUE}\\.[^.{}]+(?:\\.[\\w.-]+)?)\\}\\}`, 'g');
+const PLACE = new RegExp(`\\{\\{(${TASK_VALUES.map(escaped).join('|')}|${escaped(INPUT_VALUE)}\\.[\\w-]+|${escaped(PROP_VALUE)}\\.[\\w-]+(?:\\.[\\w-]+)?|${EVIDENCE_PLACE}|${STEP_VALUE}\\.[^.{}]+(?:\\.[\\w.-]+)?)\\}\\}`, 'g');
 
 export interface TrialTask extends Task { trial: FinishedStep[] }
 const doneSteps = (task: Task | TrialTask): FinishedStep[] => {

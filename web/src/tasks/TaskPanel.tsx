@@ -9,7 +9,6 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
 import { Review } from '../projects/Review';
 import { DecisionBar } from './DecisionBar';
-import { EvidenceLine } from './EvidenceLine';
 import { TaskDecisions } from './TaskDecisions';
 import { CallLinks, StartValues } from './StartValues';
 import { TaskComments } from './TaskComments';
@@ -17,7 +16,7 @@ import { formOf } from '../flows/StartFormEditor';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { TaskMenu, type Act } from './taskActions';
 import { hold, useSending } from '../platform/held';
-import { Said } from '../platform/Said';
+import { moverName, Said } from '../platform/Said';
 import { PulseNote, tokensText, tokensDetail, spentOf, tokensCount } from '../platform/PulseNote';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
@@ -45,7 +44,10 @@ import { AskList, usePermissions } from '../platform/AskCard';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
-import { api, tellTask, criteriaOf, isStory, isStopped, reportOf, needsOf, storyProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
+import { useFeedWindow } from '../platform/useFeedWindow';
+import { shownStatusOf, StatusLine } from './StatusLine';
+import { HeldBar, QuestionBar, StoppedBar } from './WaitBars';
+import { api, tellTask, statusesOf, STATUS_EVENT, type ProjectStatus, criteriaOf, isStory, isStopped, reportOf, needsOf, storyProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
 import { MiniRoute } from '../flows/MiniRoute';
@@ -61,15 +63,18 @@ function TaskAsks({ task, notify }: { task: Task; notify: (m: string) => void })
   const list = usePermissions(task.project_id);
   return <AskList asks={(list?.open ?? []).filter((ask) => ask.task_id === task.id)} notify={notify} />;
 }
-
+function accessAsked(task: Task) {
+  const held = reportOf(task).held;
+  return task.status === 'review' && held?.asks?.length ? held : null;
+}
 export function Account({ task, notify }: { task: Task; notify: (m: string) => void }) {
   const t = useT();
-  const { work, review, held } = reportOf(task);
-  if (!ACCOUNT_AT.includes(task.status) || (!work && !review && !held)) return null;
-  const waits = task.status !== 'done' && held;
+  const { work, review } = reportOf(task);
+  const waits = accessAsked(task);
+  if (!ACCOUNT_AT.includes(task.status) || (!work && !review && !waits)) return null;
   return (
-    <section className={`account${task.status === 'blocked' ? ' stopped' : ''}`} aria-label={t.task.account}>
-      {waits && <div className="account-part"><Text type="label">{task.status === 'blocked' ? t.task.accountStopped : t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown>{task.status === 'review' && <TaskAsks task={task} notify={notify} />}</div>}
+    <section className="account" aria-label={t.task.account}>
+      {waits && <div className="account-part"><Text type="label">{t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown><TaskAsks task={task} notify={notify} /></div>}
       {work && (
         <div className="account-part">
           <Text type="label">{t.task.accountWork(work.by)}</Text>
@@ -340,29 +345,17 @@ function decisionFormOf(task: Task, state: State): Record<string, unknown> | nul
   return formOf(stages.find((s) => s.id === task.stage_id)?.settings?.form ?? '');
 }
 
-function AnswerBar({ task }: Pick<Props, 'task'>) {
-  const t = useT();
-  return (
-    <div className="review-bar" role="status">
-      <div className="review-bar-text">
-        <Text weight="medium">{t.task.answerPrompt}</Text>
-        <Text type="supporting" color="secondary">{reportOf(task).held?.text || t.task.answerHow}</Text>
-        <EvidenceLine evidence={task.evidence ?? []} />
-      </div>
-    </div>
-  );
-}
 
 function DecidedBar({ task }: Pick<Props, 'task'>) {
   const t = useT();
   const decided = reportOf(task).decided;
   if (!decided) return null;
-  const returned = decided.kind === 'returned';
+  const how = { returned: t.task.decidedReturnedHow, accepted: t.task.decidedAcceptedHow, closed: t.moves.closedHow }[decided.kind];
   return (
     <div className="review-bar decided-bar" role="status">
       <div className="review-bar-text">
         <Text weight="medium">{decided.text}</Text>
-        <Text type="supporting" color="secondary">{returned ? t.task.decidedReturnedHow : t.task.decidedAcceptedHow}</Text>
+        <Text type="supporting" color="secondary">{how}</Text>
       </div>
     </div>
   );
@@ -385,8 +378,16 @@ function AcceptedBar({ task, project, busy, act }: Pick<Props, 'task' | 'project
   );
 }
 
-function StateBar({ task, project, state, busy, act, onReview, notify }: Pick<Props, 'task' | 'project' | 'state' | 'notify'> & { busy: boolean; act: Act; onReview: () => void }) {
-  if (task.status === 'review') return task.decides ? <ReviewBar task={task} state={state} busy={busy} act={act} onReview={onReview} notify={notify} /> : <AnswerBar task={task} />;
+function WaitBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { busy: boolean; act: Act; onReview: () => void }) {
+  if (task.decides) return <ReviewBar task={task} state={state} busy={busy} act={act} onReview={onReview} notify={notify} />;
+  const held = reportOf(task).held;
+  if (held?.question && !held.asks?.length) return <QuestionBar task={task} busy={busy} act={act} />;
+  return <HeldBar task={task} state={state} busy={busy} act={act} />;
+}
+
+function StateBar({ task, project, state, events, busy, act, onReview, notify }: Pick<Props, 'task' | 'project' | 'state' | 'notify'> & { events: TaskEvent[]; busy: boolean; act: Act; onReview: () => void }) {
+  if (task.status === 'review') return <WaitBar task={task} state={state} busy={busy} act={act} onReview={onReview} notify={notify} />;
+  if (task.status === 'blocked') return <StoppedBar task={task} events={events} busy={busy} act={act} />;
   if (task.status === 'done') return <AcceptedBar task={task} project={project} busy={busy} act={act} />;
   const returned = reportOf(task).decided?.kind === 'returned';
   if (returned && (task.status === 'ready' || task.status === 'running')) return <DecidedBar task={task} />;
@@ -447,16 +448,20 @@ function DiffTab({ task, project, notify }: { task: Task; project: Project; noti
   return <Review source={source} base={project.base_branch} stamp={`${task.updated}`} owner={task} notify={notify} />;
 }
 
-function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<typeof useTaskEvents>; act: Act; onStop: () => void }) {
+function TaskChat({ task, project, feed, act, onStop }: { task: Task; project: Project; feed: ReturnType<typeof useTaskEvents>; act: Act; onStop: () => void }) {
   const t = useT();
   const inReview = task.status === 'review';
   const running = task.status === 'running';
+  const [draft, setDraft] = useState('');
   const send = (text: string) => {
     const body = text.trim();
     if (!body) return;
-    act(tellTask(task, body));
+    if (task.status !== 'done') { act(tellTask(task, body)); setDraft(''); return; }
+    void ask(t.moves.reopenText, t.moves.reopen).then((yes) => { if (yes) { act(tellTask(task, body)); setDraft(''); } else setDraft(body); });
   };
   const waiting = running && task.steers ? task.pending_input.trim() : '';
+  const events = useFeedWindow(feed.events);
+  const statuses = statusesOf(project);
   return (
     <div className="chat">
       <ChatLayout
@@ -465,6 +470,8 @@ function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<ty
           <ChatComposer
             density="compact"
             onSubmit={send}
+            value={draft}
+            onChange={setDraft}
             isStopShown={running}
             onStop={onStop}
             placeholder={inReview ? (task.decides ? t.task.placeholderReview : t.task.placeholderAnswer) : running ? t.task.placeholderRunning : t.task.placeholderIdle}
@@ -479,7 +486,8 @@ function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<ty
         }
       >
         <ChatMessageList density="compact" align="top">
-          {feed.events.map((e) => <Message key={e.id} e={e} />)}
+          {events.top}
+          {events.shown.map((e) => <Message key={e.id} e={e} statuses={statuses} />)}
           {running && (
             <div className="tool-line working">
               <StatusDot variant="warning" isPulsing label={t.common.working} />
@@ -529,6 +537,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const gone = () => { leftTasks(); onClose(); };
   const close = () => { if (leaving || window.matchMedia('(prefers-reduced-motion: reduce)').matches) gone(); else setLeaving(true); };
   const scope = useMemo(() => ({ projectId: task.project_id, copy: task.worktree ? task.id : '' }), [task.project_id, task.worktree, task.id]);
+  const shownStatus = shownStatusOf(t, project, task);
 
   return (
     <FileScopeProvider value={scope}>
@@ -537,14 +546,14 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       <div className="task-head">
         <div className="task-bar">
           <PanelControls task={task} wide={wide} onWide={widen} rail={rail} onRail={showRail} onOpen={onOpen} onClose={close} notify={notify} />
-          <span className="task-state"><StatusMark status={task.status} label={t.status[task.status].title} />{t.status[task.status].title}</span>
+          <span className="task-state"><StatusMark status={task.status} label={shownStatus} />{shownStatus}</span>
           <TaskWatchers taskId={task.id} />
           {running && <Button size="sm" label={t.task.stopAgent} isDisabled={busy} onClick={stop} />}
           <TaskMenu task={task} act={act} onGone={close} notify={notify} steps={stepNamesOf(task, state)} />
         </div>
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
         <TaskTitle task={task} editable={editable} act={act} />
-        <StateBar task={task} project={project} state={state} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
+        <StateBar task={task} project={project} state={state} events={feed.events} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
         {!story && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
         {!story && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
       </div>
@@ -553,7 +562,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
           {tab === OVERVIEW && <Account task={task} notify={notify} />}
           {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} act={act} notify={notify} />}
           {tab === OVERVIEW && !story && <TaskComments task={task} events={feed.events} act={act} />}
-          {tab === 'chat' && <TaskChat task={task} feed={feed} act={act} onStop={stop} />}
+          {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} act={act} onStop={stop} />}
           {tab !== OVERVIEW && tab !== 'chat' && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
         </div>
         {rail && <section className="task-rail" aria-label={t.task.props}><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
@@ -565,13 +574,14 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
 
 const NOTE = 'note';
 const noteTarget = (detail: string | null | undefined) => { try { const read: unknown = JSON.parse(detail || '{}'); return typeof read === 'object' && read !== null && 'to' in read && typeof read.to === 'string' ? read.to : ''; } catch { return ''; } };
-function Message({ e }: { e: TaskEvent }) {
+function Message({ e, statuses }: { e: TaskEvent; statuses: ProjectStatus[] }) {
   const t = useT();
   const time = new Date(e.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
+  if (e.kind === STATUS_EVENT) return <StatusLine event={e} statuses={statuses} time={time} />;
   if (e.kind === 'tool') return <div className="tool-line"><code>{e.text}</code></div>;
   if (e.kind === 'tool_error') return <div className="tool-line error"><code>{e.text}</code></div>;
   if (e.kind === 'guardrail') return <div className="guard-line"><Badge variant="warning" label="Guardrail" /> <Text>{e.text}</Text></div>;
-  if (e.kind === NOTE) return <div className="guard-line"><Badge variant="info" label={t.task.noteTo(e.actor, noteTarget(e.detail))} /> <Text>{e.text}</Text></div>;
+  if (e.kind === NOTE) return <div className="guard-line"><Badge variant="info" label={t.task.noteTo(moverName(t, e.actor), noteTarget(e.detail))} /> <Text>{e.text}</Text></div>;
   if (e.kind === 'system') return <ChatSystemMessage>{e.text} · {time}</ChatSystemMessage>;
   return <Said event={e} time={time} />;
 }

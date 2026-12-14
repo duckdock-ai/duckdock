@@ -248,3 +248,4 @@ button.link:hover { text-decoration: underline; }
 .saved-line .saved-cost { color: var(--color-text-secondary); }
 .chat-line-shown { animation: chat-line-shown 2.4s ease-out 1; border-radius: var(--radius-inner); }
 @keyframes chat-line-shown { from { background: var(--color-accent-muted); } to { background: transparent; } }
+.feed-edge { height: 1px; }

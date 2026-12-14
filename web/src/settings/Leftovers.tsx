@@ -1,6 +1,6 @@
+import { SettingGroup, SettingRow } from '../platform/SettingRows';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
-import { Text } from '@astryxdesign/core/Text';
 import { api } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT } from '../platform/i18n';
@@ -27,19 +27,12 @@ export function Leftovers({ notify }: { notify: (m: string) => void }) {
     api(`/leftovers/${encodeURIComponent(item.id)}`, 'DELETE').then(load).catch((e: Error) => notify(e.message));
   };
   return (
-    <div className="transfer leftovers">
-      <Text type="label">{words.title}</Text>
-      <Text type="supporting" color="secondary">{words.hint}</Text>
+    <SettingGroup title={words.title} hint={words.hint}>
       {left.map((item) => (
-        <div key={item.id} className="person">
-          <span className="person-name">
-            <b>{words.kinds[item.kind]}</b>
-            <small className="leftover-path">{item.folder || item.name}</small>
-            <small>{[sized(item.bytes, words.units), new Date(item.changed).toLocaleDateString(t.time.locale)].join(' · ')}</small>
-          </span>
+        <SettingRow key={item.id} label={words.kinds[item.kind]} hint={[item.folder || item.name, sized(item.bytes, words.units), new Date(item.changed).toLocaleDateString(t.time.locale)].join(' · ')}>
           <Button size="sm" variant="ghost" label={t.common.delete} onClick={() => { void remove(item); }} />
-        </div>
+        </SettingRow>
       ))}
-    </div>
+    </SettingGroup>
   );
 }

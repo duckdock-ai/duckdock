@@ -597,3 +597,4 @@
 .pin-write > summary { cursor: pointer; font-size: 13px; color: var(--color-text-secondary); }
 .pin-write[open] { display: flex; }
 .pin-write[open] > :not(summary) { margin-top: var(--spacing-2); }
+.flow-settings { display: flex; flex-direction: column; gap: var(--spacing-6); }

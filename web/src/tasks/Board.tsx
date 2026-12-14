@@ -3,6 +3,7 @@ import { TaskWatchers } from '../settings/People.ee';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { PagePicker } from '../platform/PagePicker';
 import { useCallback, useState } from 'react';
+import { useNewTaskAsk } from '../platform/newTask';
 import { BulkBar, TaskContext, TaskQuick, type Act } from './taskActions';
 import { ReleaseButton, ReleaseSelected } from './Release';
 import { Blob, lookOf } from '../agents/Blob';
@@ -27,7 +28,11 @@ import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { api, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isStory, statusesOf, storyProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
+import { HowStatuses, agentSteps, routeText } from '../platform/StatusRules';
+import { shownStatusOf } from './StatusLine';
+import { Popover } from '@astryxdesign/core/Popover';
+import { ask } from '../platform/confirm';
+import { api, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isStory, statusesOf, storyProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { PullChip } from '../platform/PullRow';
@@ -83,13 +88,25 @@ function dropChange(task: Task, col: string, story: string | null | undefined, p
   if (plan.grouped) return plan.colOf(task) === col && !regrouped ? null : { props: { [plan.grouped.id]: col || null }, ...parent };
   const status = plan.statuses.find((s) => s.id === col)?.state;
   if (!status) return null;
-  const target = status === 'running' ? 'ready' : status;
-  const moved = task.status !== target && task.status !== status;
-  return moved || regrouped ? { ...(moved ? { status: target } : {}), ...parent } : null;
+  const moved = task.status !== status;
+  return moved || regrouped ? { ...(moved ? { status } : {}), ...parent } : null;
+}
+
+function accepts(col: Col, task: Task | null, current: string): boolean {
+  if (!task || !col.droppable) return !task || col.droppable;
+  if (!col.state || col.id === current) return true;
+  return personMoves(task.status).includes(col.state);
+}
+
+async function finishing(task: Task, body: Record<string, unknown>, t: Dict): Promise<boolean> {
+  if (body.status !== 'done' || !task.skips_delivery) return true;
+  return ask(t.moves.doneSkips(task.branch ?? ''), t.moves.doneSkipsConfirm);
 }
 
 export function Board({ project, tasks, state, openTask, onOpen, notify }: Props) {
   const [adding, setAdding] = useState(false);
+  const [given, setGiven] = useState<string | undefined>(undefined);
+  useNewTaskAsk(useCallback((route: string) => { setGiven(route); setAdding(true); }, []));
   const act = useCallback<Act>((work) => { work.catch((e: Error) => notify(e.message)); }, [notify]);
   const t = useT();
   const shown = useBoardView(project, state, notify);
@@ -106,12 +123,14 @@ export function Board({ project, tasks, state, openTask, onOpen, notify }: Props
   const plan = planOf(t, project, state, view);
   const onBoard = plan.layout === 'board' && !builtIn;
   const lanes = view.lanes && stories.length > 0 && !story;
+  const [dragging, setDragging] = useState<Task | null>(null);
   const dropInto = (col: string, id: string, story?: string | null) => {
+    setDragging(null);
     const task = cards.find((x) => x.id === id);
     const body = task ? dropChange(task, col, story, plan) : null;
-    if (body) api(`/tasks/${id}`, 'PATCH', body).catch((e: Error) => notify(e.message));
+    if (task && body) void finishing(task, body, t).then((go) => (go ? api(`/tasks/${id}`, 'PATCH', body) : null)).catch((e: Error) => notify(e.message));
   };
-  const columns = { cols: plan.cols, colOf: plan.colOf, state, openTask, onOpen, act, notify, onAdd: () => setAdding(true), onArchiveDone: () => { api(`/projects/${project.id}/archive-done`, 'POST').catch((e) => notify(e.message)); } };
+  const columns = { cols: plan.cols, colOf: plan.colOf, state, openTask, onOpen, act, notify, dragging, onDrag: setDragging, onAdd: () => setAdding(true), onArchiveDone: () => { api(`/projects/${project.id}/archive-done`, 'POST').catch((e) => notify(e.message)); } };
 
   return (
     <div className="board-wrap">
@@ -119,7 +138,7 @@ export function Board({ project, tasks, state, openTask, onOpen, notify }: Props
         end={<FindTasks query={view.query} onChange={(query) => shown.change({ query })} />}
       />
       <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} story={story} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
-      {adding && <NewTask project={project} state={state} stories={stories} story={story} shows={saved} onDone={() => setAdding(false)} notify={notify} />}
+      {adding && <NewTask project={project} state={state} stories={stories} story={story} shows={saved} route={given} onDone={() => { setAdding(false); setGiven(undefined); }} notify={notify} />}
       <AllHidden count={all.length} shown={tasks.length} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
       {builtIn === STORIES && <Stories project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
       {((plan.layout === 'table' && !builtIn) || archive) && (
@@ -154,6 +173,7 @@ function BoardBar({ shown, plan, project, state, all, story, hidden, onAdd, noti
       </div>
       <FilterBar filter={view.filter} fields={filterFields(t, project, state, all)} onChange={(filter) => change({ filter })} hidden={hidden} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
       <span className="spacer" />
+      {onBoard && <Popover label={t.moves.howTitle} width={420} placement="below" alignment="end" content={<HowStatuses project={project} state={state} />}><Button variant="ghost" size="sm" label={t.moves.howTitle} /></Popover>}
       {onBoard && <DisplayMenu shown={shown} plan={plan} steps={!!projectFlow(project, state)} lanes={stories.length > 0 && !story} />}
       <ReleaseButton project={project} tasks={state.tasks} notify={notify} />
       {(layout === 'table' || grouped || bySteps) && !builtIn && <Button variant="ghost" size="sm" label={t.board.addTask} onClick={onAdd} />}
@@ -211,7 +231,7 @@ function Lanes({ columns, cards, stories, onDrop }: { columns: Omit<ColumnsProps
 const NO_STORY = '-';
 function stepColumns(t: Dict, way: Stage[], statuses: ReturnType<typeof statusesOf>, state: State): { cols: Col[]; colOf: (task: Task) => string } {
   const landing = (s: Status) => statuses.find((x) => x.state === s && isLanding(x, statuses));
-  const end = (s: Status, extra: Partial<Col> = {}): Col[] => { const at = landing(s); return at ? [{ id: at.id, name: at.name, color: at.color, hint: t.status[s].hint, droppable: true, ...extra }] : []; };
+  const end = (s: Status, extra: Partial<Col> = {}): Col[] => { const at = landing(s); return at ? [{ id: at.id, name: at.name, color: at.color, hint: t.status[s].hint, droppable: true, state: s, ...extra }] : []; };
   const steps = way.map((stage): Col => ({ id: stage.id, name: stage.name, color: statuses.find((x) => x.id === stage.status)?.color ?? 'blue', hint: t.board.stepColumnHint, droppable: false }));
   const colOf = (task: Task) => {
     const resting = WAITING.includes(task.status) ? landing(task.status) : undefined;
@@ -219,27 +239,28 @@ function stepColumns(t: Dict, way: Stage[], statuses: ReturnType<typeof statuses
     const { stage } = taskRoute(task, state);
     return way.find((s) => s.id === stage?.id)?.id ?? way.find((s) => s.name === stage?.name)?.id ?? OTHER;
   };
-  return { cols: [...end('backlog', { adds: true }), ...end('ready'), ...steps, { id: OTHER, name: t.views.otherFlow, color: 'gray', hint: t.views.otherFlowHint, droppable: false, hideEmpty: true }, ...end('done', { archives: true })], colOf };
+  return { cols: [...end('backlog', { adds: true }), ...end('ready'), ...steps, { id: OTHER, name: t.views.otherFlow, color: 'gray', hint: t.views.otherFlowHint, droppable: false, hideEmpty: true }, ...end('blocked'), ...end('done', { archives: true })], colOf };
 }
 function columnsOf(t: Dict, grouped: Property | undefined, statuses: ReturnType<typeof statusesOf>): { cols: Col[]; colOf: (task: Task) => string } {
   if (grouped) {
     const choices = (grouped.options ?? []).map((o) => ({ id: o.id, name: o.name, color: o.color, hint: '', droppable: true }));
     return { cols: [...choices, { id: '', name: t.views.noValue(grouped.name), color: 'gray', hint: '', droppable: true }], colOf: (task) => String(valuesOf(task)[grouped.id] ?? '') };
   }
-  const cols = statuses.map((s) => { const landing = isLanding(s, statuses); return { id: s.id, name: s.name, color: s.color, hint: landing ? t.status[s.state].hint : t.board.stepColumnHint, droppable: landing, adds: landing && s.state === 'backlog', archives: landing && s.state === 'done', hideEmpty: s.state === 'blocked' }; });
+  const cols = statuses.map((s): Col => { const landing = isLanding(s, statuses); return { id: s.id, name: s.name, color: s.color, hint: landing ? t.status[s.state].hint : t.board.stepColumnHint, droppable: landing, state: s.state, adds: landing && s.state === 'backlog', archives: landing && s.state === 'done' }; });
   return { cols, colOf: (task) => taskStatus(task, statuses)?.id ?? '' };
 }
-interface Col { id: string; name: string; color: string; hint: string; droppable: boolean; hideEmpty?: boolean; adds?: boolean; archives?: boolean }
+interface Col { id: string; name: string; color: string; hint: string; droppable: boolean; state?: Status; hideEmpty?: boolean; adds?: boolean; archives?: boolean }
 interface ColumnsProps {
   cols: Col[]; colOf: (task: Task) => string; tasks: Task[]; state: State; openTask: string | null; className: string;
   onOpen: (id: string) => void; onAdd: () => void; onArchiveDone: () => void; onDrop?: (col: string, id: string) => void;
-  act: Act; notify: (m: string) => void;
+  act: Act; notify: (m: string) => void; dragging: Task | null; onDrag: (task: Task | null) => void;
    headsOnly?: boolean;
    bare?: boolean;
 }
-function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd, onArchiveDone, onDrop, headsOnly, bare, act, notify }: ColumnsProps) {
+function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd, onArchiveDone, onDrop, headsOnly, bare, act, notify, dragging, onDrag }: ColumnsProps) {
   const t = useT();
   const [over, setOver] = useState<string | null>(null);
+  const from = dragging ? colOf(dragging) : '';
   return (
     <main className={className}>
       {cols.map((col) => {
@@ -257,18 +278,21 @@ function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd
           </header>
         );
         if (headsOnly) return <section key={col.id} className="column column-head-only">{head}</section>;
-        const droppable = col.droppable && onDrop;
+        const open = accepts(col, dragging, from);
+        const droppable = open && onDrop;
+        const shut = !!dragging && !open;
         return (
           <section
             key={col.id}
-            className={`column${over === col.id ? ' over' : ''}${bare ? ' bare' : ''}`}
+            className={`column${over === col.id ? ' over' : ''}${bare ? ' bare' : ''}${shut ? ' shut' : ''}`}
             onDragOver={droppable ? (e) => { e.preventDefault(); setOver(col.id); } : undefined}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
             onDrop={droppable ? (e) => { setOver(null); onDrop(col.id, e.dataTransfer.getData('text/plain')); } : undefined}
           >
             {!bare && head}
-            {items.map((x) => <TaskCard key={x.id} task={x} state={state} isOpen={openTask === x.id} onOpen={onOpen} act={act} notify={notify} />)}
-            {!items.length && !bare && <Text type="supporting" color="secondary">{hint}</Text>}
+            {shut && <div className="column-shut" role="note"><Text type="supporting" weight="medium">{t.moves.agentsMove}</Text><Text type="supporting" color="secondary">{t.moves.agentsMoveHint}</Text></div>}
+            {items.map((x) => <TaskCard key={x.id} task={x} state={state} isOpen={openTask === x.id} onOpen={onOpen} act={act} notify={notify} onDrag={onDrag} />)}
+            {!items.length && !bare && !shut && <Text type="supporting" color="secondary">{hint}</Text>}
           </section>
         );
       })}
@@ -279,7 +303,7 @@ function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd
 const STEPS = '$steps';
 const STATUSES = '';
 const OTHER = '$other';
-const WAITING: Status[] = ['backlog', 'ready', 'done'];
+const WAITING: Status[] = ['backlog', 'ready', 'done', 'blocked'];
 const LAYOUTS = ['board', 'table'] as const;
 const STORIES = '$stories';
 const ARCHIVE = '$archive';
@@ -300,15 +324,29 @@ function CardPulls({ task }: { task: Task }) {
   return pulls.length ? <div className="card-meta card-pulls">{pulls.map((pull) => <PullChip key={pull.id} pull={pull} />)}</div> : null;
 }
 
+function routeOwner(t: Dict, task: Task, state: State): string {
+  const { stage, agent } = taskRoute(task, state);
+  if (agent) return `${agent.name} · ${agent.runtime}`;
+  return stage ? performerText(t, stage, state.agents) : t.board.withoutAgent;
+}
+
+function soloRoute(t: Dict, task: Task, state: State): string {
+  const { agent } = taskRoute(task, state);
+  const project = state.projects.find((p) => p.id === task.project_id);
+  if (!agent || !project || task.called_by) return '';
+  return routeText(t, agentSteps(agent, project).map((step) => ({ ...step, agent_id: agent.id })), state.agents);
+}
+
 function CardRoute({ task, state }: { task: Task; state: State }) {
   const t = useT();
   const { pipeline, stage, agent } = taskRoute(task, state);
   const inPipeline = pipeline && (task.status === 'running' || task.status === 'ready' || task.status === 'review' || task.status === 'blocked');
+  const route = pipeline ? '' : soloRoute(t, task, state);
   return (
     <div className="card-meta">
-      {inPipeline && stage ? <Badge variant={stepType(stage.kind)?.read_only ? 'purple' : 'blue'} label={stage.name} /> : null}
+      {inPipeline && stage ? <Badge variant={stepType(stage.kind)?.performer === 'human' ? 'purple' : 'blue'} label={stage.name} /> : null}
       {agent && (inPipeline || !pipeline) && <Blob look={lookOf(agent)} size={16} busy={task.status === 'running'} saying={task.activity} />}
-      <Text type="supporting" color="secondary" maxLines={1}>{pipeline && !inPipeline ? pipeline.name : agent ? `${agent.name} · ${agent.runtime}` : pipeline && stage ? performerText(t, stage, state.agents) : t.board.withoutAgent}</Text>
+      <span className="card-route" title={route || undefined}><Text type="supporting" color="secondary" maxLines={1}>{pipeline && !inPipeline ? pipeline.name : route || routeOwner(t, task, state)}</Text></span>
     </div>
   );
 }
@@ -336,7 +374,19 @@ function TaskList({ tasks, act, notify, ...table }: Omit<Parameters<typeof TaskT
   );
 }
 
-function TaskCard({ task, state, isOpen, onOpen, act, notify }: { task: Task; state: State; isOpen: boolean; onOpen: (id: string) => void; act: Act; notify: (m: string) => void }) {
+function CardMarks({ task }: { task: Task }) {
+  const t = useT();
+  const unmerged = task.status === 'done' && reportOf(task).decided?.kind === 'closed';
+  if (task.origin !== 'lead' && !unmerged) return null;
+  return (
+    <div className="card-meta">
+      {task.origin === 'lead' && <span title={t.moves.byLeadHint}><Badge variant="neutral" label={t.moves.byLead} /></span>}
+      {unmerged && <Badge variant="warning" label={t.moves.notMerged} />}
+    </div>
+  );
+}
+
+function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: Task; state: State; isOpen: boolean; onOpen: (id: string) => void; act: Act; notify: (m: string) => void; onDrag: (task: Task | null) => void }) {
   const t = useT();
   const now = useClock(task.status === 'running');
   const stalled = isStalled(task, now);
@@ -352,12 +402,13 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify }: { task: Task; st
     <article
       className={`card${isOpen ? ' open' : ''}`} {...taskMark(task.id)}
       draggable tabIndex={0} role="button"
-      onDragStart={(e) => e.dataTransfer.setData('text/plain', task.id)}
+      onDragStart={(e) => { e.dataTransfer.setData('text/plain', task.id); onDrag(task); }}
+      onDragEnd={() => onDrag(null)}
       onClick={() => onOpen(task.id)}
       onKeyDown={(e) => { if (e.key === 'Enter') onOpen(task.id); }}
     >
       <div className="card-title">
-        <StatusMark status={task.status} stalled={stalled} label={stalled ? t.common.noActivity : t.status[task.status].title} />
+        <StatusMark status={task.status} stalled={stalled} label={stalled ? t.common.noActivity : shownStatusOf(t, state.projects.find((p) => p.id === task.project_id), task)} />
         <Text weight="medium" wordBreak="break-word">{task.title}</Text>
         <TaskWatchers taskId={task.id} />
         <TaskQuick menuOnly task={task} act={act} notify={notify} onOpen={onOpen} />
@@ -370,6 +421,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify }: { task: Task; st
         </div>
       )}
       {parent && <div className="card-meta"><button className="link" onClick={(e) => { e.stopPropagation(); onOpen(parent.id); }}><StoryChip story={parent} /></button></div>}
+      <CardMarks task={task} />
       {asker && <div className="card-meta"><Text type="supporting" color="secondary" maxLines={1}>{t.board.answerFor(asker.title)}</Text></div>}
       {waits.length > 0 && <div className="card-meta card-waits" title={waits.map((x) => x.title).join('\n')}><Text type="supporting" color="secondary" maxLines={2}>{stoppedNeed ? t.board.waitsStopped(stoppedNeed.title, reportOf(stoppedNeed).held?.text ?? '') : t.board.waitsFor(waits.length, waits[0]?.title ?? '')}</Text></div>}
       {chips.length > 0 && <div className="card-meta">{chips.map((p) => <OptionChip key={p.id} prop={p} value={values[p.id]} />)}</div>}
@@ -392,6 +444,13 @@ function startOf(project: Project, state: State, shows: SavedView | null, fallba
   return { types, first: types.find((o) => o.id === shown)?.id ?? types[0]?.id ?? '', routeOf };
 }
 
+function routeLine(t: Dict, project: Project, state: State, route: string): string {
+  const { pipeline_id, agent_id } = routeBody(route);
+  if (agent_id) { const agent = state.agents.find((a) => a.id === agent_id); return agent ? routeText(t, agentSteps(agent, project).map((step) => ({ ...step, agent_id: agent.id })), state.agents) : ''; }
+  const flow = projectFlow({ pipeline_id: pipeline_id ?? null }, state);
+  return flow ? routeText(t, mainWay(flow).filter((step) => !project.idle_steps?.includes(step.kind)), state.agents) : '';
+}
+
 function startFormOf(state: State, route: string): Record<string, unknown> | null {
   const id = routeBody(route).pipeline_id;
   return state.pipelines.find((p) => p.id === id)?.start_form ?? null;
@@ -403,19 +462,32 @@ function TaskBadges({ task }: { task: Task }) {
   return <div className="card-badges">{task.badges.map((badge) => <Badge key={`${badge.plugin}.${badge.id}`} variant={TONES[badge.tone]} label={badge.text} />)}</div>;
 }
 
-function NewTask({ project, state, stories, story: first, shows, onDone, notify }: { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; onDone: () => void; notify: (m: string) => void }) {
+interface RouteChoiceProps { project: Project; state: State; options: { value: string; label: string }[]; route: string; onPick: (route: string) => void }
+function RouteChoice({ project, state, options, route, onPick }: RouteChoiceProps) {
+  const t = useT();
+  const [choosing, setChoosing] = useState(false);
+  if (choosing) return <Selector label={t.board.route} options={options} value={route} onChange={(v) => v && onPick(v)} />;
+  return (
+    <div className="row">
+      <Text type="supporting" color="secondary">{t.board.goesThrough(routeLine(t, project, state, route) || (options.find((o) => o.value === route)?.label ?? '—'))}</Text>
+      {options.length > 1 && <Button variant="ghost" size="sm" label={t.board.changeRoute} onClick={() => setChoosing(true)} />}
+    </div>
+  );
+}
+
+interface NewTaskProps { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; route?: string; onDone: () => void; notify: (m: string) => void }
+function NewTask({ project, state, stories, story: first, shows, route: given, onDone, notify }: NewTaskProps) {
   const t = useT();
   const options = routeOptions(state, t);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [pages, setPages] = useState<string[]>([]);
-  const [choosing, setChoosing] = useState(false);
   const [story, setStory] = useState(first || NO_STORY);
   const start = startOf(project, state, shows, options[0]?.value ?? '');
   const { types } = start;
   const [type, setType] = useState(start.first);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(given ?? null);
   const route = picked ?? start.routeOf(type);
   const form = startFormOf(state, route);
   const lacks = state.pipelines.find((p) => p.id === routeBody(route).pipeline_id)?.lacks ?? [];
@@ -449,14 +521,7 @@ function NewTask({ project, state, stories, story: first, shows, onDone, notify 
         )}
         <SkillPicker label={t.skills.title} hint={t.skills.taskHint} value={skills} onChange={setSkills} />
         <PagePicker projectId={project.id} value={pages} onChange={setPages} />
-        {choosing
-          ? <Selector label={t.board.route} options={options} value={route} onChange={(v) => v && setPicked(v)} />
-          : (
-            <div className="row">
-              <Text type="supporting" color="secondary">{t.board.goesThrough(options.find((o) => o.value === route)?.label ?? '—')}</Text>
-              {options.length > 1 && <Button variant="ghost" size="sm" label={t.board.changeRoute} onClick={() => setChoosing(true)} />}
-            </div>
-          )}
+        <RouteChoice project={project} state={state} options={options} route={route} onPick={setPicked} />
         <div className="row end">
           <Button variant="ghost" label={t.common.cancel} onClick={onDone} />
           {lacks.length > 0 && <Text type="supporting" color="secondary">{t.pipelines.cannotRun(lacks.join(' '))}</Text>}

@@ -54,6 +54,14 @@ DuckDock comes with three agents: Coder (80 turns, browser on), Reviewer (40 tur
 *about* line. A read-only agent given a task alone works in the project folder without a branch. Create more under *Agents*, or ask the lead agent. Each agent also has its model, its effort, its
 skills, whether it may use a browser, and optionally a connection of its own.
 
+An agent's page groups all of this into rows: **Who it is** (name and look, when to call, working rules),
+**How it works** (model, effort, runtime, how many at once, spend), **What it can do** (may change files,
+internet, browser, skills, connected services, MCP servers) and **Where it works** (its running tasks and the
+pipeline steps that name it). Each row shows its current value, and a row with an arrow opens its own page.
+**Give a task** starts a task that this agent performs alone. When the lead agent proposes an agent, its pointer
+opens each row it fills in, types the values on that row's page and comes back, and nothing is saved until you
+press **Create agent** or **Save**.
+
 ### The turn limit is a budget
 
 The turn limit is the budget of a step, not a failure. When it is used up, the step goes on hold with a clear

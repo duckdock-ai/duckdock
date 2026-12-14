@@ -1,3 +1,4 @@
+import { MAC_KEYS } from '../platform/keys';
 import { useEffect, useRef, useState } from 'react';
 import { Text } from '@astryxdesign/core/Text';
 import { listKeys } from '../platform/ChatContext';
@@ -8,7 +9,6 @@ import { run, sourceInput, type Source } from './codeApi';
 
 const SEARCH_DELAY_MS = 120;
 const QUICK_KEY = 'p';
-export const MAC_KEYS = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
 

@@ -164,3 +164,9 @@ select.view-filter { max-width: 220px; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .task-table td.quick .task-quick > *, .task-table td.pick, .card .task-quick { transition: none; } }
 
 .card-badges { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
+.column.shut { opacity: .55; border-style: dashed; }
+.column-shut { display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-2); border-radius: var(--radius-element); background: var(--color-background-muted); text-align: center; }
+.status-how { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.status-rules { display: flex; flex-direction: column; gap: var(--spacing-1); padding-block: var(--spacing-2); }
+.status-rules ul { margin: 0; padding-inline-start: var(--spacing-4); display: flex; flex-direction: column; gap: var(--spacing-1); }
+.card-route { min-width: 0; flex: 1 1 0; }

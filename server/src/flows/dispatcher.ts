@@ -6,11 +6,11 @@ import { readJson } from '../platform/stored.js';
 import { priorityRank, projectProperties, taskProps } from '../fields/properties.js';
 import { stepRun } from './stepRegistry.js';
 import { ends, holds, waits, RESULT, type Ended, type Held, type StepResult } from '../shapes/stepResult.shared.js';
-import { chainEdges, membersOf, readingRoute, standardRoute, stepType, PASS, authorType, type Performer, type StepType } from './steps.js';
+import { chainEdges, delivers, withMembers, membersOf, readingRoute, standardRoute, stepType, PASS, authorType, type Performer, type StepType } from './steps.js';
 import { ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
-import { addEvent, addTaskSpent, runningTasks, endRunRow, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { addEvent, addTaskSpent, runningTasks, endRunRow, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
@@ -116,15 +116,25 @@ function routeOf(task: Task): Pipeline {
   }
   const agent = getAgent(task.agent_id) ?? listAgents()[0];
   if (!agent) throw new Error(m().noAgents);
+  const delivery = pullsOfTask(task.id).some((pull) => pull.origin === 'taken') ? stepType(STEP.pull) : undefined;
+  const settings = gateSettings(projectGateOf(getProject(task.project_id)?.gate ?? ''));
+  const built = agentRoute(agent, { answers: !!task.called_by, delivery });
+  const stages = built.map((stage) => (byHuman(stepType(stage.kind)) && Object.keys(settings).length ? { ...stage, settings: { ...stage.settings, ...settings } } : stage));
+  return { id: '', name: '', purpose: '', stages, edges: chainEdges(stages), max_loops: 0, created: 0, layout: noLayout(), published_id: null, inputs: null };
+}
+
+export function agentRoute(agent: Pick<Agent, 'id' | 'name' | 'read_only'>, route: { answers?: boolean; delivery?: StepType | undefined } = {}): Stage[] {
   const solo = [{ id: '$agent', name: agent.name, agent_id: agent.id, kind: authorType() }];
   const reads = agent.read_only === 1;
   const ids = reads ? ['$human'] : ['$check', '$human', '$delivery'];
   const next = () => present(ids.shift(), 'step id');
-  const delivery = pullsOfTask(task.id).some((pull) => pull.origin === 'taken') ? stepType(STEP.pull) : undefined;
-  const settings = gateSettings(projectGateOf(getProject(task.project_id)?.gate ?? ''));
-  const built: Stage[] = reads && task.called_by ? solo : reads ? readingRoute(solo, next, m().stepNames) : standardRoute(solo, next, m().stepNames, delivery);
-  const stages = built.map((stage) => (byHuman(stepType(stage.kind)) && Object.keys(settings).length ? { ...stage, settings: { ...stage.settings, ...settings } } : stage));
-  return { id: '', name: '', purpose: '', stages, edges: chainEdges(stages), max_loops: 0, created: 0, layout: noLayout(), published_id: null, inputs: null };
+  if (reads && route.answers) return solo;
+  return reads ? readingRoute(solo, next, m().stepNames) : standardRoute(solo, next, m().stepNames, route.delivery);
+}
+
+export function skipsDelivery(task: Task): boolean {
+  if (!task.branch) return false;
+  try { return withMembers(routeOf(task).stages).some(delivers); } catch { return false; }
 }
 
 export function routeIfAny(task: Task): Pipeline | undefined {
@@ -149,7 +159,7 @@ const blocked = (taskId: string, e: unknown, runId: string | null = null) => {
   addEvent(taskId, 'system', 'dock', text, { runId });
   noteReport(taskId, { held: { ts: Date.now(), text } });
   stepEnds(taskId, { status: 'failed', note: text });
-  setTask(taskId, { status: 'blocked', activity: '' });
+  moveTask(taskId, m().whyFailed, { status: 'blocked', activity: '' });
   announce('taskFailed', { taskId, reason: text });
 };
 
@@ -228,10 +238,10 @@ async function tried(taskId: string, stage: Stage, once: () => Promise<StepResul
 const say = (taskId: string, runId: string | null, text: string) => addEvent(taskId, 'system', 'dock', text, { runId });
 
 function hold(taskId: string, runId: string | null, held: Omit<Held, 'kind'>) {
-  const { text, question, asks = [] } = held;
+  const { text, question, asks = [], turns } = held;
   say(taskId, runId, text);
-  noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(asks.length ? { asks } : {}) } });
-  setTask(taskId, { status: 'review', activity: '' });
+  noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(asks.length ? { asks } : {}), ...(turns ? { turns } : {}) } });
+  moveTask(taskId, question ? m().whyAsks : turns ? m().whyTurns : m().whyHeld, { status: 'review', activity: '' });
   announce('waitsForPerson', { taskId });
 }
 
@@ -244,14 +254,14 @@ function handOver(task: Task, at: Place, result: Outcome, next: Stage) {
   if (waitsForPerson) {
     say(task.id, runId, m().waitsForPerson(next.name));
     stepBegins(task, pipeline, next, '');
-    setTask(task.id, { ...moved, status: 'review', wake: answerBy(next) });
+    moveTask(task.id, m().whyAtPerson(next.name), { ...moved, status: 'review', wake: answerBy(next) });
     announce('waitsForPerson', { taskId: task.id });
     return;
   }
   if (result.outcome === PASS) say(task.id, runId, m().stagePassed(stage.name, next.name));
   else if (kind?.rework) say(task.id, runId, m().sentBack(stage.name, next.name, loops, pipeline.max_loops));
   else if (!result.note) say(task.id, runId, m().stepOutcome(stage.name, result.outcome, next.name));
-  setTask(task.id, { ...moved, status: 'ready' });
+  moveTask(task.id, m().whyNextStep(next.name), { ...moved, status: 'ready' });
 }
 
 function settle(task: Task, at: Place, result: StepResult) {
@@ -269,7 +279,7 @@ function settleEnded(task: Task, at: Place, result: Ended) {
   noteReport(task.id, { held: null });
   if (result.note) say(task.id, runId, result.note);
   const move = moveBy(pipeline, stage, result.outcome, task.loops, (step) => skipped(step, project));
-  if (move.kind === 'done') { setTask(task.id, { status: 'done', activity: '', stage_id: null }); finish(task.id); return; }
+  if (move.kind === 'done') { moveTask(task.id, m().whyRouteDone, { status: 'done', activity: '', stage_id: null }); finish(task.id); return; }
   if (move.kind === 'stuck') { hold(task.id, runId, { text: STUCK[move.why](stage.name, result.outcome, pipeline.max_loops) }); return; }
   handOver(task, at, result, move.next);
 }
@@ -332,7 +342,7 @@ async function runTask(task: Task, project: Project) {
   }
   if (byDock(type)) { await runDock(task.id, project, pipeline, stage, fresh); return; }
   stepBegins(task, pipeline, stage, task.pending_input.trim(), fresh);
-  if (byHuman(type)) { setTask(task.id, { status: 'review', activity: '', wake: answerBy(stage) }); tick(); return; }
+  if (byHuman(type)) { moveTask(task.id, m().whyAtPerson(stage.name), { status: 'review', activity: '', wake: answerBy(stage) }); tick(); return; }
   await runAgent(task, { project, pipeline, stage }, type);
 }
 
@@ -399,7 +409,7 @@ async function afterRun(run: AgentRun) {
   const now = getTask(task.id);
   if (!now) return;
   if (state.detached) { stepEnds(task.id, { status: 'stopped' }); setTask(task.id, { activity: '' }, false); return; }
-  if (run.outOfTurns) { settle(now, at, holds(m().turnsUsedUp(at.stage.name, run.outOfTurns))); return; }
+  if (run.outOfTurns) { settle(now, at, { ...holds(m().turnsUsedUp(at.stage.name, run.outOfTurns)), turns: run.outOfTurns }); return; }
   if (!run.ok && run.refused) { settle(now, at, holds(run.refused)); return; }
   if (!run.ok) {
     const lifts = await limitLifts(run);
