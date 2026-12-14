@@ -21,6 +21,11 @@ version is cut is in `RELEASING.md`.
   write-protected by the system sandbox even in a project with isolation off, and it cannot start
   host processes. Outside tool servers' read-only hints are not trusted, each tool server call has
   its own time limit, and DuckDock's own tool servers limit how often one run or person calls them.
+- **The lead agent works with any model connection.** It runs on Claude Code, on DuckDock's own runtime
+  or on Codex, chosen in *Settings → Models → Models by role*; when its account does not fit that runtime,
+  it moves to DuckDock's own. So the chat works with only an OpenAI key or your own OpenAI-compatible
+  server, with streaming, questions, drafts, steering and compaction. Background work (the doubter,
+  the digest, the memory and improvement reviews, the writing help) also runs on any working connection.
 - **Chat with the lead agent in a terminal.** `duckdock` with no command opens the project's
   conversation in the terminal: the answer as it is written, each step with ✓ or ✗, the agent's
   questions and drafts answered in place, a status line with the time, the model and the context.

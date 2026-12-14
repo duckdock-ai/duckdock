@@ -22,6 +22,7 @@ export const conversations = sqliteTable('conversations', {
     project_id: projectId(),
     title: text().notNull().default(''),
     session_id: text(),
+    session_runtime: text().notNull().default(''),
     created: integer().notNull(),
     updated: integer().notNull(),
     archived: integer().notNull().default(0),

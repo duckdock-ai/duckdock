@@ -82,6 +82,8 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: fakeQuery, getSessionMessages: async () => [] }));
 
 const { createProject, listChat } = await import('../src/db.js');
+const { claudeLeadReady } = await import('./leadRun.js');
+claudeLeadReady();
 const { chatBusy, chatQueue, sendChat } = await import('../src/chat/chat.js');
 const { liveTurnOf } = await import('../src/chat/liveTurn.js');
 const { chatRetry } = await import('../src/chat/branch.js');

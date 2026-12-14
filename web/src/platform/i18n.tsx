@@ -454,6 +454,7 @@ const ru = {
   modelRoles: {
     title: 'Модели по ролям', hint: 'Модели фоновых ролей DuckDock: у каждой свой аккаунт и своя модель. Агенты задач настраиваются на вкладке «Агенты».',
     off: 'Выключено', automatic: 'Автоматически', change: 'Изменить',
+    leadRuntime: 'Среда главного агента', leadRuntimeHint: 'Где работает главный агент. Если аккаунт не подходит, он перейдёт на среду DuckDock.', notInstalled: (name: string) => `${name} (не установлен)`,
     account: 'Аккаунт', accountHint: 'Через какое подключение идут запросы. «Автоматически» — первое работающее.', broken: (name: string) => `${name} — не работает`, noAccount: 'Для этой среды нет подключённого аккаунта: добавьте его в Настройки → Модели.',
     roles: {
       lead: { name: 'Главный агент', about: 'Чат проекта; служебные модели ниже по умолчанию идут на нём.' },
@@ -1591,7 +1592,6 @@ const ru = {
       api_key: { label: 'API-ключ', hint: 'Оплата по расходу, со счёта владельца ключа, а не из подписки.' },
       endpoint: { label: 'Свой адрес и модели', hint: 'Совместимый или локальный сервер.' },
     },
-    leadNeedsClaude: 'Агенты задач будут работать через это подключение. Чату с ведущим агентом пока нужно подключение, совместимое с Claude: Claude или свой адрес с API Anthropic.',
     failures: {
       missing: { label: 'Программа не установлена', fix: 'Программа провайдера не установлена на этом компьютере. Установите её или выберите другого провайдера.' },
       sign_in: { label: 'Нужен вход', fix: 'Вход истёк или не выполнен. Откройте подключение и войдите заново.' },
@@ -2210,6 +2210,7 @@ const en: Dict = {
   modelRoles: {
     title: 'Models by role', hint: "The models of DuckDock's own roles, each with its account and model. Task agents are set up on the Agents tab.",
     off: 'Off', automatic: 'Automatic', change: 'Change',
+    leadRuntime: 'Lead agent runtime', leadRuntimeHint: "Where the lead agent works. If its account does not fit, it moves to DuckDock's own.", notInstalled: (name) => `${name} (not installed)`,
     account: 'Account', accountHint: 'Which connection the requests go through. Automatic takes the first working one.', broken: (name) => `${name}, not working`, noAccount: 'No account is connected for this runtime: add one in Settings → Models.',
     roles: {
       lead: { name: 'Lead agent', about: 'The project chat; the service models below run on it until you pick others.' },
@@ -3771,7 +3772,6 @@ const en: Dict = {
       api_key: { label: 'API key', hint: 'Pay as you go, from the key owner\'s account, not from a subscription.' },
       endpoint: { label: 'Your own address and models', hint: 'A compatible or local server.' },
     },
-    leadNeedsClaude: 'Task agents will work through this connection. The lead chat needs a Claude-compatible connection for now: Claude, or your own address with an Anthropic API.',
     failures: {
       missing: { label: 'Not installed', fix: 'The provider’s program isn’t installed on this computer. Install it, or pick another provider.' },
       sign_in: { label: 'Sign-in needed', fix: 'The sign-in expired or was never made. Open the connection and sign in again.' },

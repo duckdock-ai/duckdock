@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "04378db7-0c1b-4d22-9dd2-b85d2f01490e",
+  "id": "ba64f13d-3a01-42a4-b099-059816236cde",
   "prevIds": [
-    "d5b10594-6fae-49e6-a054-cb38dbfe37da"
+    "04378db7-0c1b-4d22-9dd2-b85d2f01490e"
   ],
   "ddl": [
     {
@@ -1029,6 +1029,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "conversations",
+      "name": "session_runtime",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },

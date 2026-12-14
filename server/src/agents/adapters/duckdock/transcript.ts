@@ -27,6 +27,8 @@ export interface Answer { message: Message; stop: Stop; refusal: string; usage: 
 export type TurnEvent =
   | { kind: 'output'; tokens: number }
   | { kind: 'thinking'; on: boolean }
+  | { kind: 'text'; text: string; thinking: boolean }
+  | { kind: 'retry'; attempt: number; max: number; delayMs: number; error: string }
   | { kind: 'answer'; answer: Answer };
 
 export const CACHE_TTLS = ['5m', '1h'] as const;

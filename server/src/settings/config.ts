@@ -28,6 +28,8 @@ const DOUBT_MODEL = 'doubt_model';
 export const MODEL_ROLES = { lead: { model: 'chat_model', connection: 'chat_connection' }, doubt: { model: DOUBT_MODEL, connection: 'doubt_connection' }, terms: { model: TERMS_MODEL, connection: 'knowledge_terms_connection' } } as const;
 export type ModelRole = keyof typeof MODEL_ROLES;
 const REMEMBER_INTERVAL = 'chat_memory_interval';
+const LEAD_RUNTIME = 'chat_runtime';
+const LEAD_RUNTIMES = ['claude-code', 'codex', 'duckdock'] as const;
 const DEFAULT_REMEMBER_INTERVAL = 0;
 const SETUP_LATER = 'setup_later';
 const UPDATE_CHECK = 'desktop_update_check';
@@ -73,6 +75,7 @@ export const SETTINGS: Setting[] = [
   { key: MODEL_ROLES.doubt.connection, description: 'Account (connection id) the doubter runs on; empty picks the first working account.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: MODEL_ROLES.terms.connection, description: 'Account (connection id) that writes the knowledge search terms; empty picks the first working account.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: 'chat_model', description: 'Model the lead agent in the project chat runs on; empty means the default of its runtime.', value: z.string().max(MAX_MODEL_CHARS), fallback: '' },
+  { key: LEAD_RUNTIME, description: 'Runtime the lead agent in the project chat runs on: claude-code, codex or duckdock (DuckDock\'s own). When its account cannot serve that runtime or the program is missing, the lead goes to DuckDock\'s own runtime and then to the runtime of the account, so it works on any working connection.', value: z.enum(LEAD_RUNTIMES), fallback: 'claude-code' },
   ...serviceSettings(),
   { key: CHAT_EFFORT, description: 'How hard the lead agent in the project chat thinks and works: low, medium, high, xhigh or max; empty leaves it to the model. Higher is more thorough, slower and uses limits faster.', value: z.enum(['', ...EFFORT_LEVELS]), fallback: '' },
 ];
@@ -96,6 +99,7 @@ export const machineHost = (): string => read(find(HOST));
 
 export const rememberInterval = (): number => Number(read(find(REMEMBER_INTERVAL)));
 export const termsModel = (): string => read(find(TERMS_MODEL));
+export const leadRuntime = (): string => read(find(LEAD_RUNTIME));
 export const roleRun = (role: ModelRole): { model: string; connectionId: string | null } => ({ model: read(find(MODEL_ROLES[role].model)), connectionId: read(find(MODEL_ROLES[role].connection)) || null });
 export interface RoleRun { model: string; connectionId: string | null }
 export type RunRole = { [R in ServiceRole]: (typeof SERVICE_ROLES)[R]['main'] extends 'run' ? R : never }[ServiceRole];

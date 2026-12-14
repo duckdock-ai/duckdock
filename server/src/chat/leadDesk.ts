@@ -1,4 +1,3 @@
-import { type AnyZodRawShape, type SdkMcpToolDefinition } from '@anthropic-ai/claude-agent-sdk';
 import { requestShape, serviceConnections, serviceRequest } from '../services/serviceCommands.js';
 import { diagramEdit, diagramEditShape } from '../knowledge/diagramCommands.js';
 import { PANEL_VIEWS, SECTIONS, sectionView } from '../platform/screens.shared.js';
@@ -53,7 +52,14 @@ function waitingFor(projectId: string, personId: string | undefined) {
 
 export const attempt = async (work: () => unknown) => { try { return text(await work()); } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; } };
 
-export type MakeTool = <S extends AnyZodRawShape>(name: string, description: string, shape: S, handler: SdkMcpToolDefinition<S>['handler']) => SdkMcpToolDefinition<S>;
+export type Said = ReturnType<typeof text>;
+export interface LeadTool { name: string; description: string; shape: z.ZodRawShape; handler: (args: Record<string, unknown>) => Promise<Said> }
+export type MakeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, handler: (args: z.infer<z.ZodObject<S>>) => Promise<Said>) => LeadTool;
+export const inputProblem = (error: z.ZodError): Said => text(error.issues.map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join('; '));
+export const plainTool: MakeTool = (name, description, shape, handler) => ({
+  name, description, shape,
+  handler: async (args) => { const parsed = z.object(shape).safeParse(args); return parsed.success ? handler(parsed.data) : inputProblem(parsed.error); },
+});
 export interface Desk {
   project: Project; turn: Turn; lead: Extract<Actor, { kind: 'lead' }>; signal: AbortSignal;
   tool: MakeTool;

@@ -1,4 +1,3 @@
-import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { addChat, lastChatOf, setChatOutcome, setChatText } from '../db.js';
 import { announce } from '../platform/bus.js';
@@ -11,7 +10,8 @@ const STEP_OUTPUT_CHARS = 4000;
 const PLAN_CHANGES = ['TodoWrite', 'TaskCreate', 'TaskUpdate'];
 const PLAN_READS = ['TaskList', 'TaskGet'];
 export const PLAN_TOOLS = [...PLAN_CHANGES, ...PLAN_READS];
-const HIDDEN_TOOLS = new Set(['ToolSearch', 'AskUserQuestion', ...PLAN_READS]);
+export const ASK_TOOL = 'ask_person';
+const HIDDEN_TOOLS = new Set(['ToolSearch', ASK_TOOL, ...PLAN_READS]);
 
 const state = z.enum(PLAN_STATES);
 const todos = z.object({ todos: z.array(z.object({ content: z.string(), status: state, activeForm: z.string().default('') })) });
@@ -48,41 +48,30 @@ function planBoard(projectId: string, conversationId: string) {
   };
 }
 
-type Content = Exclude<SDKUserMessage['message']['content'], string>;
-const resultText = (content: Extract<Content[number], { type: 'tool_result' }>['content']): string => {
-  if (content === undefined) return '';
-  if (typeof content === 'string') return content;
-  return content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
-};
-
 interface Open { line: number | null; name: string; input: unknown; started: number }
-interface Block { type: string; id?: string; name?: string; input?: unknown }
+interface Call { id: string; name: string; input: unknown }
+interface Result { id: string; ok: boolean; output: string; data: unknown }
 export function turnSteps(projectId: string, conversationId: string, say: (role: 'tool', text: string) => { id: number }) {
   const open = new Map<string, Open>();
   const plan = planBoard(projectId, conversationId);
   return {
-    started(block: Block): boolean {
-      if (block.type !== 'tool_use' || !block.name || !block.id || HIDDEN_TOOLS.has(block.name)) return false;
+    started(block: Call): boolean {
       const name = block.name.replace(DUCKDOCK_TOOL, '');
+      if (HIDDEN_TOOLS.has(name)) return false;
       const planned = PLAN_CHANGES.includes(name);
       const line = planned ? null : say('tool', `${name} ${JSON.stringify(block.input).slice(0, TOOL_INPUT_CHARS)}`).id;
       open.set(block.id, { line, name, input: block.input, started: Date.now() });
       return !planned;
     },
-    ended(msg: Pick<SDKUserMessage, 'message' | 'tool_use_result'>) {
-      const { content } = msg.message;
-      if (typeof content === 'string') return;
-      for (const block of content) {
-        const step = block.type === 'tool_result' ? open.get(block.tool_use_id) : undefined;
-        if (block.type !== 'tool_result' || step === undefined) continue;
-        open.delete(block.tool_use_id);
-        const ok = block.is_error !== true;
-        if (step.line === null) { if (ok) plan({ name: step.name, input: step.input, result: msg.tool_use_result }); continue; }
-        const ms = Date.now() - step.started;
-        const output = redacted(resultText(block.content));
-        setChatOutcome(step.line, JSON.stringify({ ok, ms, output: output.slice(0, STEP_OUTPUT_CHARS), cut: Math.max(0, output.length - STEP_OUTPUT_CHARS) }));
-        announce({ type: 'chat_step', project_id: projectId, line: step.line, ok, ms });
-      }
+    ended({ id, ok, output: said, data }: Result) {
+      const step = open.get(id);
+      if (step === undefined) return;
+      open.delete(id);
+      if (step.line === null) { if (ok) plan({ name: step.name, input: step.input, result: data }); return; }
+      const ms = Date.now() - step.started;
+      const output = redacted(said);
+      setChatOutcome(step.line, JSON.stringify({ ok, ms, output: output.slice(0, STEP_OUTPUT_CHARS), cut: Math.max(0, output.length - STEP_OUTPUT_CHARS) }));
+      announce({ type: 'chat_step', project_id: projectId, line: step.line, ok, ms });
     },
   };
 }

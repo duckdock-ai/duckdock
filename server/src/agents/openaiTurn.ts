@@ -86,6 +86,8 @@ export async function* openaiTurn(client: OpenaiStreams, request: TurnRequest, o
   for await (const ev of quiet(stream)) {
     if (ev.type === 'response.output_item.added' && ev.item.type === 'reasoning') yield { kind: 'thinking', on: true };
     else if (ev.type === 'response.output_item.done' && ev.item.type === 'reasoning') yield { kind: 'thinking', on: false };
+    else if (ev.type === 'response.output_text.delta') yield { kind: 'text', text: ev.delta, thinking: false };
+    else if (ev.type === 'response.reasoning_summary_text.delta') yield { kind: 'text', text: ev.delta, thinking: true };
   }
   const answer = openaiAnswer(await stream.finalResponse());
   yield { kind: 'output', tokens: answer.usage.output };

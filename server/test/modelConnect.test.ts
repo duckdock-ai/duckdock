@@ -3,6 +3,8 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAgent, createConnection, deleteAgent, deleteConnection, getConnection, listConnections } from '../src/db.js';
+import { placeLead } from '../src/chat/leadSetup.js';
+import { askModelSpent } from '../src/agents/ask.js';
 import { placeAgent, seal } from '../src/agents/connections.js';
 import { codex } from '../src/agents/adapters/codex.js';
 import { connectionCheck, providerList } from '../src/agents/connectionCommands.js';
@@ -60,17 +62,21 @@ test('a wrong key on an Anthropic-compatible address is rejected at once, not af
   expect(server.seen.some((s) => s.path.endsWith('/messages'))).toBe(true);
 }, QUICK_MS);
 
-test('an OpenAI key works without Codex: the check passes, the lead is told apart, and a default agent runs through it', async () => {
+test('an OpenAI key works without Codex: the check passes, and the lead and a default agent run through it on DuckDock\'s runtime', async () => {
   const server = started(openaiServer);
   process.env.OPENAI_BASE_URL = `${server.url}/v1`;
   const { id } = createConnection({ name: 'OpenAI', runtime: 'codex', provider: 'chatgpt', auth: 'api_key', secret: seal(GOOD_KEY) });
   const agent = createAgent({ name: 'Coder' });
   try {
     const checked = await check(id);
-    expect({ ok: checked.ok, reason: checked.reason, lead: checked.lead }).toEqual({ ok: true, reason: '', lead: false });
+    expect({ ok: checked.ok, reason: checked.reason }).toEqual({ ok: true, reason: '' });
     expect(getConnection(id)?.secret).not.toContain(GOOD_KEY);
     const status = await run(setupRead, {}, operator);
-    expect(status.steps.find((step) => step.id === 'agent')?.hint).toBe(m().setup.leadNeedsClaude);
+    expect(status.steps.find((step) => step.id === 'agent')?.hint).toBe('');
+    const lead = await placeLead();
+    expect({ connection: lead.connection.id, runtime: lead.runtime.id, model: lead.model }).toEqual({ connection: id, runtime: 'duckdock', model: 'gpt-test' });
+    const told = await askModelSpent({ system: 'Answer briefly.', prompt: 'Say OK.' });
+    expect({ text: told.text, connection: told.connection.id, runtime: told.runtime }).toEqual({ text: 'OK', connection: id, runtime: 'duckdock' });
     const place = await placeAgent(agent);
     expect({ connection: place.connection.id, runtime: place.runtime, model: place.model }).toEqual({ connection: id, runtime: 'duckdock', model: 'gpt-test' });
   } finally {

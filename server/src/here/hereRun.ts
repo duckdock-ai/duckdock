@@ -92,6 +92,8 @@ const toolName = (name: string) => name.replace(DUCKDOCK_TOOL, '');
 const inputOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, INPUT_CHARS) : v])) : {});
 
 const handlers: AgentEventHandlers<Watch> = {
+  thinking: () => {},
+  draft: () => {},
   started: (ev, w) => {
     w.spend.ranOn(ev.model ?? '');
     if (w.turn.keepSession) setHereSession(w.turn.session.id, { session_id: ev.sessionId });

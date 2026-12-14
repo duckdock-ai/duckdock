@@ -65,7 +65,9 @@ export async function* steadyTurn(request: TurnRequest, attempt: Attempt, timing
     } catch (error) {
       if (request.signal.aborted || answered || retry > timing.retries || !retried(error, timing)) throw error;
       if (thinking) yield { kind: 'thinking', on: false };
-      await pause(retryDelay(retry, error.retryAfterMs, timing), request.signal);
+      const delayMs = retryDelay(retry, error.retryAfterMs, timing);
+      yield { kind: 'retry', attempt: retry, max: timing.retries, delayMs, error: error.message };
+      await pause(delayMs, request.signal);
       if (request.signal.aborted) throw error;
     }
   }

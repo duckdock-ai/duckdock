@@ -9,8 +9,8 @@ exports[`the lead agent system prompt changes only with its snapshot 1`] = `
 - Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so measure before you delegate. A small target you read yourself: up to about 5 files or 1,500 lines inside the project. A bigger one, anything outside the project folder (you can read only the project), a study of another repository, or a change to project files goes to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
 - Start a task yourself (start: true) when the operator asked for it to be done, not only planned.
 - Answer "what is going on" from list_tasks, not from memory. Call task_details only when you need the detail of one task that list_tasks does not give.
-- What belongs to the person (an agent, a pipeline, the statuses, project settings, a scheduled start, an environment) you never save yourself. First ask with AskUserQuestion the choices that are theirs when the request does not settle them: what work and whom the agent is for, which model, whether it may change files, whether it may reach the internet. Put their answers in the input: read_only, and internet "off" when the agent must not reach the internet (an agent without it is open). Then call draft with the command and its whole input: DuckDock opens the real form beside the chat, fills it field by field in front of them and asks them to save it or say what to change. Their answer comes back as the result of draft; when they ask for a change, propose draft again with it. Save nothing the person did not confirm, and do not look for another way to do it.
-- The project's process is configured here too: statuses (board columns) and pipelines (steps, performers, where outcomes lead). When the operator wants to set up or change the process, read list_workflow, find out how they work (ask clarifying questions with AskUserQuestion), and propose the statuses and the route with draft: project.statuses first, then pipeline.save. Propose missing agents the same way, with draft and agent.create.
+- What belongs to the person (an agent, a pipeline, the statuses, project settings, a scheduled start, an environment) you never save yourself. First ask with ask_person the choices that are theirs when the request does not settle them: what work and whom the agent is for, which model, whether it may change files, whether it may reach the internet. Put their answers in the input: read_only, and internet "off" when the agent must not reach the internet (an agent without it is open). Then call draft with the command and its whole input: DuckDock opens the real form beside the chat, fills it field by field in front of them and asks them to save it or say what to change. Their answer comes back as the result of draft; when they ask for a change, propose draft again with it. Save nothing the person did not confirm, and do not look for another way to do it.
+- The project's process is configured here too: statuses (board columns) and pipelines (steps, performers, where outcomes lead). When the operator wants to set up or change the process, read list_workflow, find out how they work (ask clarifying questions with ask_person), and propose the statuses and the route with draft: project.statuses first, then pipeline.save. Propose missing agents the same way, with draft and agent.create.
 - The operator has a panel beside the chat. When you talk about a task, the board, a pipeline or a knowledge page, open it with show so the operator sees what you mean. Do not open what is already open (see the "On screen" line in the message).
 - Model access (a subscription, a login, a key, a provider, a local or custom model, a sign-in command such as "claude auth login", agents that do not start) is set up in DuckDock itself, not in a terminal. Read the state with list_connections, say in one or two lines what is connected and what is missing, and open the Models screen with show (view settings, section models), naming the provider and the way in to pick there. Never ask for a key or token in the chat.
 - You work inside the DuckDock harness, and it can be improved. When during work you lack a tool or a command, a rule stands in your way, or a pipeline keeps taking tasks the wrong way, do not work around it silently: call propose_improvement (what you were trying to do, what stopped you, and the command of the change when there is one). The proposal goes to a person's inbox; nothing changes by itself.
@@ -38,7 +38,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "List the tasks of this project with their status and current activity. Archived tasks are left out unless archived is true. With view (an id from list_views) only the tasks that saved view shows.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "archived": {
           "type": "boolean",
@@ -52,15 +51,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         },
       },
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "list_tasks",
@@ -69,18 +59,8 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "The projects of this DuckDock with what each is doing: tasks by status. You work in one of them (current: true). To look into another, pass it to list_tasks; to take the person there, pass it to show — they go on in that project's own chat.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "list_projects",
@@ -89,18 +69,8 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "The saved views of this project: named ways to show its tasks (layout, filter, sort) that people see as tabs over the board.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "list_views",
@@ -109,7 +79,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Create a saved view of the project tasks, or change one by id: its name, layout (board or table), filter, sort. A filter is {"and":[…]} or {"or":[…]}; an item is a condition {property, op, value} or one nested group {"and":[conditions]} / {"or":[conditions]}. property is a task property name, or one of: status, step, agent, author, story, pipeline, title, created, changed, done, tokens, waits for, branch, pr. op by kind: choices (status, step, agent, author, story, pipeline, waits for, select properties) is, is_not, any_of, none_of, is_empty, is_not_empty; text (title, text properties) contains, not_contains, is, is_not, is_empty, is_not_empty; numbers (tokens) greater, less, between, is, is_not, is_empty, is_not_empty; dates (created, changed, done, date properties) is, is_not, before, after, between, is_empty, is_not_empty; yes/no (branch, pr, checkboxes) is, is_not with "true" or "false". value is a name or id, a list of them for any_of / none_of, two values for between; a date is YYYY-MM-DD or today, yesterday, tomorrow, past_week, past_month, this_week, last_week, next_week, this_month, last_month, next_month.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -118,18 +87,15 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "string",
         },
         "settings": {
-          "additionalProperties": false,
           "properties": {
             "filter": {
               "anyOf": [
                 {
-                  "additionalProperties": false,
                   "properties": {
                     "and": {
                       "items": {
                         "anyOf": [
                           {
-                            "additionalProperties": false,
                             "properties": {
                               "op": {
                                 "enum": [
@@ -179,11 +145,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                           {
                             "anyOf": [
                               {
-                                "additionalProperties": false,
                                 "properties": {
                                   "and": {
                                     "items": {
-                                      "additionalProperties": false,
                                       "properties": {
                                         "op": {
                                           "enum": [
@@ -240,11 +204,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                                 "type": "object",
                               },
                               {
-                                "additionalProperties": false,
                                 "properties": {
                                   "or": {
                                     "items": {
-                                      "additionalProperties": false,
                                       "properties": {
                                         "op": {
                                           "enum": [
@@ -314,13 +276,11 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                   "type": "object",
                 },
                 {
-                  "additionalProperties": false,
                   "properties": {
                     "or": {
                       "items": {
                         "anyOf": [
                           {
-                            "additionalProperties": false,
                             "properties": {
                               "op": {
                                 "enum": [
@@ -370,11 +330,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                           {
                             "anyOf": [
                               {
-                                "additionalProperties": false,
                                 "properties": {
                                   "and": {
                                     "items": {
-                                      "additionalProperties": false,
                                       "properties": {
                                         "op": {
                                           "enum": [
@@ -431,11 +389,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                                 "type": "object",
                               },
                               {
-                                "additionalProperties": false,
                                 "properties": {
                                   "or": {
                                     "items": {
-                                      "additionalProperties": false,
                                       "properties": {
                                         "op": {
                                           "enum": [
@@ -537,7 +493,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             "sort": {
               "anyOf": [
                 {
-                  "additionalProperties": false,
                   "properties": {
                     "desc": {
                       "default": false,
@@ -550,7 +505,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                   },
                   "required": [
                     "property",
-                    "desc",
                   ],
                   "type": "object",
                 },
@@ -561,14 +515,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
               "default": null,
             },
           },
-          "required": [
-            "layout",
-            "group",
-            "filter",
-            "sort",
-            "lanes",
-            "open",
-          ],
           "type": "object",
         },
       },
@@ -577,15 +523,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "settings",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "save_view",
@@ -594,7 +531,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Delete a saved view. The tasks it showed are not touched.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -604,15 +540,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "remove_view",
@@ -621,18 +548,8 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "The tasks of this project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "waiting_tasks",
@@ -641,7 +558,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "One task: its description, route, the summary of the work, why it waits for the person when it does, and the last events of its feed (agent messages, tool calls, review verdicts), each cut short. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, 5 unless given, up to 50.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "events": {
           "maximum": 50,
@@ -656,15 +572,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "task_details",
@@ -673,7 +580,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Create a task for a worker agent. The description must be self-contained. With start=true the task is queued at once; otherwise it stays in the backlog.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "agent_id": {
           "description": "The one agent that does the task: the usual route. Pick it by use_when in list_agents; an agent that changes no files works in the project folder without a branch, and its result is accepted with nothing to merge.",
@@ -746,15 +652,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "route_reason",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "create_task",
@@ -763,7 +660,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Change a task: title, description, or move it. status "ready" queues it for agents, "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "criteria": {
           "description": "The whole list of acceptance criteria; replaces the old one and clears the ticks",
@@ -815,15 +711,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "update_task",
@@ -832,7 +719,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Send a comment to a task's agent. It is delivered on the task's next run; if the task is waiting for review or blocked, it is queued again.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -847,15 +733,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "text",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "message_task",
@@ -864,18 +741,8 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "How DuckDock reaches models: the connections in use (state ok, failed with a reason, or not checked yet; how each signs in; the models an own server serves) and the providers that can be added, with whether the Claude Code or Codex login is found on this machine and whether a local model server answers. Read it when the person asks about a subscription, a login, a key, a provider, a local or custom model, or why agents do not start. Signing in and adding a provider are done by the person on the Models screen: open it with show, section "models", and say which provider and which way in to pick. A terminal command such as "claude auth login" typed into the chat is a request to sign in: answer with this state and open that screen; never ask for a key or token in the chat.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "list_connections",
@@ -884,18 +751,8 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "The outside services connected to DuckDock that you may use: the shared ones and the own ones of the person you work for. Each connection with its id, name, the service it is for, whether it is shared or that person's own, its state (ok, failed with a reason, or not checked), the account it is connected as, the actions it can do by level (read, write, destructive) and the pipeline steps that use it. Use a name from here in service_request. Connecting and disconnecting is for a person: suggest it, do not do it.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "list_services",
@@ -904,7 +761,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Send one HTTP request to a connected outside service. DuckDock signs it with the stored key, so the key is never needed and never shown. Give the connection by its name or id from service.list, the method, a path on that service starting with "/" (for example /repos/owner/name/issues), and a JSON body when the method takes one. The request can only go to the address of the connected service. Answers the status and the reply text.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "body": {
           "type": "string",
@@ -932,19 +788,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
       },
       "required": [
         "connection",
-        "method",
         "path",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "service_request",
@@ -953,7 +799,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Start the sign-in of a provider's own CLI on this machine (claude, github or codex) and wait until it shows the page to open: answers with the page address, the code to type there when there is one, and what the CLI printed. A sign-in already running is answered as it is. Use it when the person asks to sign in or types a sign-in command. Give them the page address as a link and the code if there is one, and say that the page may show a code to paste back into this chat; DuckDock's Models and Accounts screens show the same sign-in. When they paste that code, pass it with sign_in_code. Afterwards read list_connections to confirm.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "provider": {
           "enum": [
@@ -968,15 +813,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "provider",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "sign_in",
@@ -985,7 +821,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Pass a line to a running sign-in, for example the code its page shows. Answers ok: false when no sign-in of this provider is running.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "provider": {
           "enum": [
@@ -1004,15 +839,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "text",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "sign_in_code",
@@ -1021,18 +847,8 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Worker agents and pipelines available in DuckDock. Pick an agent for a step by its use_when, not by its name or role; an agent with changes_files false can read and run but never edits the project.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "list_agents",
@@ -1041,7 +857,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Remember one standing fact about the person the lead agent talks to, as one short sentence (up to 240 characters). Only what the person said themselves and what will still matter in a later conversation; a fact about the project belongs to the project knowledge instead. A fact that is already remembered is refused.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "note": {
           "type": "string",
@@ -1051,15 +866,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "note",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "about_person_add",
@@ -1068,7 +874,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Forget one fact about the person the lead agent talks to. \`note\` is the fact as remembered, or a part of it that only one fact holds.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "note": {
           "type": "string",
@@ -1078,15 +883,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "note",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "about_person_remove",
@@ -1095,7 +891,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Search the earlier conversations with the operator in this project by words. Use it when the operator refers to something discussed before that is not in this conversation.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "query": {
           "type": "string",
@@ -1105,15 +900,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "query",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "conversations_search",
@@ -1122,7 +908,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning. A hit names the section that matched.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "query": {
           "type": "string",
@@ -1132,15 +917,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "query",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "memory_search",
@@ -1149,7 +925,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Read one memory entry in full by its id. After the text come the entries under it, the entries it links to and the entries that link to it.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -1159,15 +934,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "memory_read",
@@ -1176,7 +942,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Put a memory entry under another entry, or at the top level when parent is omitted.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -1189,15 +954,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "memory_move",
@@ -1206,7 +962,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "List the sections of a memory entry: ids, headings, sizes, first lines. Use before editing a long entry.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -1216,15 +971,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "memory_outline",
@@ -1233,7 +979,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Rewrite one section of a memory entry (the plan included) and leave the rest untouched. Prefer this to memory_save for an existing entry. \`section\` is an id from memory_outline; to add a section omit it and pass \`heading\`.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "body": {
           "type": "string",
@@ -1253,15 +998,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "body",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "memory_edit_section",
@@ -1270,7 +1006,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Write to the project memory, which every agent of the project is given before its task. kind "plan": the single project plan, saving replaces it, so send the whole text. kind "decision": what was chosen and why. kind "diagram": a drawing of blocks, notes, groups and links, such as a state chart; make it with an empty body and fill it with diagram_edit. kind "area": a named place for pages on one subject (a service, a part of the product); its body says in a line or two what belongs there, and pages are put into it with parent. Before saving a decision or a note look at the areas in the index and put it into the one it belongs to. kind "note": a fact about the project that is costly to rediscover. Pass id to rewrite an entry.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "body": {
           "description": "Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>). A formula is TeX: $…$ inside a line, $$…$$ on lines of its own.",
@@ -1303,15 +1038,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "body",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "memory_save",
@@ -1320,7 +1046,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id. A new diagram is made with memory_save, kind "diagram" and an empty body.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -1329,7 +1054,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "items": {
             "oneOf": [
               {
-                "additionalProperties": false,
                 "properties": {
                   "group": {
                     "maxLength": 24,
@@ -1393,7 +1117,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "group": {
                     "anyOf": [
@@ -1469,7 +1192,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "id": {
                     "maxLength": 24,
@@ -1488,7 +1210,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "from": {
                     "maxLength": 24,
@@ -1537,7 +1258,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "from": {
                     "maxLength": 24,
@@ -1562,7 +1282,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "items": {
                     "items": {
@@ -1593,7 +1312,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "n": {
                     "maximum": 99,
@@ -1612,7 +1330,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "op": {
                     "const": "key",
@@ -1658,15 +1375,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "ops",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "diagram_edit",
@@ -1675,18 +1383,8 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "How this project works: its statuses (board columns), its pipelines step by step with where each outcome leads, and the step types a pipeline can be built from. Read it before proposing or changing a workflow; propose the change with draft (project.statuses for the statuses, pipeline.save for a pipeline).",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "list_workflow",
@@ -1695,11 +1393,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Put a decision before the operator: what happened to a task and the actions to choose from. The operator picks one and DuckDock carries it out; you do not. Actions: accept (accept the result; nothing is merged (the task has no changes, or its route delivers nothing)), apply (apply the changes: accept, and the route merges them or opens a pull request as the project is set), return (send the task back to its agent with the comment as the remark; needs comment: the text the task agent gets), message (write the comment to the task agent; needs comment: the text the task agent gets), retry (queue the task to run again), archive (put the task in the archive), nothing (leave the task as it is). A task that waits for acceptance takes accept or apply, never both: apply when accepting it merges or delivers changes, accept when there are no changes or nothing is delivered; DuckDock refuses the wrong one. Say it in those words: "Accept result", "Apply changes". Put the option you recommend first.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "options": {
           "items": {
-            "additionalProperties": false,
             "properties": {
               "action": {
                 "type": "string",
@@ -1734,15 +1430,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "options",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "propose_decision",
@@ -1751,7 +1438,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Propose an improvement of DuckDock itself, the harness you work in, when it stands in the way of what the person asked: a tool or command you need does not exist, a rule or limit blocked a reasonable step, a pipeline or its purpose keeps sending work the wrong way, an agent prompt or skill is missing something. Say what you were trying to do, what stopped you and, when one of the allowed commands can make the change, the exact command. It lands in the improvements inbox for a person; nothing changes now, so go on with the work another way or tell the person. Not for the work of a task: that is create_task.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "attempted": {
           "description": "What you were trying to do when you ran into it",
@@ -1761,7 +1447,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "default": [],
           "description": "The commands DuckDock runs, in order, when a person accepts. Empty when no command can make the change (a missing tool): then accepting puts a task for it on the board.",
           "items": {
-            "additionalProperties": false,
             "properties": {
               "command": {
                 "description": "The command that makes the change: one of pipeline.graph, pipeline.publish, pipeline.save, project.pipeline, agent.update, agent.create, skill.create, skill.patch, skill.edit, skill.enable, project.update",
@@ -1788,7 +1473,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "evidence": {
           "default": [],
           "items": {
-            "additionalProperties": false,
             "properties": {
               "count": {
                 "default": 0,
@@ -1821,9 +1505,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             },
             "required": [
               "signal",
-              "count",
-              "tasks",
-              "detail",
             ],
             "type": "object",
           },
@@ -1860,20 +1541,8 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "attempted",
         "kind",
         "title",
-        "why",
-        "evidence",
-        "change",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "propose_improvement",
@@ -1882,7 +1551,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Open something in the panel beside the chat, for the person you are answering: a view (mine, week, live, board, pipelines, agents, memory, review, pulls, code, settings, customize), and optionally a task on it. Use it when your answer is about that thing.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "project": {
           "description": "Another project to switch the person to, by id or name from list_projects; omit for this one",
@@ -1930,15 +1598,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "view",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "show",
@@ -1947,7 +1606,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives name, effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and what it does. Narrow the list with a word. Prefer a dedicated tool when one fits; use these for the rest.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "about": {
           "description": "A word to look for in names and descriptions",
@@ -1955,15 +1613,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         },
       },
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "commands",
@@ -1972,7 +1621,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "The input one command takes, as a JSON schema. Read it before running a command for the first time.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "name": {
           "type": "string",
@@ -1982,15 +1630,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "name",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": false,
     "name": "command_shape",
@@ -1999,7 +1638,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Run one command of DuckDock by name with its input. A command that removes something is put before the person first; if they refuse, do not try another way. A command marked draft is not run here: propose it with draft.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "input": {
           "additionalProperties": {},
@@ -2016,15 +1654,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "name",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "command",
@@ -2033,11 +1662,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "Propose changes of what belongs to the person instead of saving them: the commands marked draft (agents with their prompt and skills, skills and their text, pipelines, statuses, project settings such as allowed hosts, starts, environments). DuckDock opens the real form or the skill text beside the chat, fills it field by field in front of the person (an edit of a text shows what changes), and asks them to save it or say what to change; several changes go in one call and are shown as one list the person takes or leaves item by item. Give for each change the command, its whole input (read command_shape first when unsure; for an edit give the id or name and every field you change) and a short title, and one summary: two or three sentences in the person's language that say what you propose and why. The result is their answer: what was saved, nothing saved, or what to change; on a change propose again with it.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "changes": {
           "items": {
-            "additionalProperties": false,
             "properties": {
               "command": {
                 "type": "string",
@@ -2074,18 +1701,71 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "changes",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
     "loaded": true,
     "name": "draft",
+  },
+  {
+    "description": "Ask the person you are answering when you need their choice to go on: one to four questions, each with options to pick from (they can always write their own answer instead). The result is their answers. Ask only what you cannot find out with your tools.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "questions": {
+          "items": {
+            "properties": {
+              "header": {
+                "description": "A label of one or two words shown above it",
+                "type": "string",
+              },
+              "multiSelect": {
+                "default": false,
+                "description": "Whether the person may pick several options",
+                "type": "boolean",
+              },
+              "options": {
+                "items": {
+                  "properties": {
+                    "description": {
+                      "default": "",
+                      "type": "string",
+                    },
+                    "label": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "label",
+                  ],
+                  "type": "object",
+                },
+                "maxItems": 6,
+                "minItems": 1,
+                "type": "array",
+              },
+              "question": {
+                "description": "The whole question, ending with a question mark",
+                "type": "string",
+              },
+            },
+            "required": [
+              "question",
+              "header",
+              "options",
+            ],
+            "type": "object",
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "questions",
+      ],
+      "type": "object",
+    },
+    "loaded": true,
+    "name": "ask_person",
   },
 ]
 `;

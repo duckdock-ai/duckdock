@@ -28,6 +28,8 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     keepSession(run.task.id, started);
     setTask(run.task.id, { ...beat(), session_id: ev.sessionId, activity: doing(m().thinking) }, false);
   },
+  thinking: () => {},
+  draft: () => {},
   message: (ev, { run, started }) => {
     run.lastMessage = ev.text;
     addEvent(run.task.id, 'agent', started.agent.name, ev.text, { runId: run.state.runId });

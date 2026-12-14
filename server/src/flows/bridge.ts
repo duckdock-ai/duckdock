@@ -32,13 +32,20 @@ export function runToolParts(ctx: ToolContext, ownTools: boolean): RunToolParts 
   return { tools: { [DUCKDOCK_SERVER]: bridge.spec }, native: [], close: bridge.close };
 }
 
+const bridged = (token: string): ToolSpec => ({ type: 'http', url: localUrl('/mcp'), headers: { Authorization: `Bearer ${token}` } });
 export function openBridge(ctx: ToolContext): { spec: ToolSpec; close: () => void } {
   const token = randomBytes(RUN_TOKEN_BYTES).toString('hex');
   runs.set(token, ctx);
-  return {
-    spec: { type: 'http', url: localUrl('/mcp'), headers: { Authorization: `Bearer ${token}` } },
-    close: () => { runs.delete(token); },
-  };
+  return { spec: bridged(token), close: () => { runs.delete(token); } };
+}
+
+export type SharedTool = NativeTool & { loaded?: boolean };
+const toolSets = new Map<string, SharedTool[]>();
+export function toolParts(tools: SharedTool[], ownTools: boolean): RunToolParts {
+  if (ownTools) return { tools: {}, native: tools, close: () => {} };
+  const token = randomBytes(RUN_TOKEN_BYTES).toString('hex');
+  toolSets.set(token, tools);
+  return { tools: { [DUCKDOCK_SERVER]: bridged(token) }, native: [], close: () => { toolSets.delete(token); } };
 }
 
 const fail = (code: number, message: string) => ({ jsonrpc: '2.0', id: null, error: { code, message } });
@@ -83,6 +90,8 @@ export function overRate(c: Context, caller: string): Response | null {
 export async function handleBridge(c: Context): Promise<Response> {
   const token = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
   const ctx = runs.get(token);
+  const set = toolSets.get(token);
+  if (set) return overRate(c, token) ?? serveMcp(c, set.map((tool): McpTool<null> => ({ ...tool, run: (args) => tool.run(args) })), null, DUCKDOCK_SERVER);
   if (!ctx) return c.json(fail(RPC_UNAUTHORIZED, 'unknown or expired run token'), HTTP.unauthorized);
   return overRate(c, token) ?? serveMcp(c, runToolsOf(ctx), ctx, DUCKDOCK_SERVER);
 }

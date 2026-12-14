@@ -29,6 +29,7 @@ export const CODEX_SERVICE_HOSTS = ['api.openai.com', 'chatgpt.com', 'auth.opena
 export const CODEX_SETTINGS = ['config.toml', 'hooks.json', 'hooks', 'rules', 'AGENTS.md', 'AGENTS.override.md', 'skills', 'plugins', 'prompts'];
 const CODEX_HOME = '.codex';
 const OWN_SANDBOX = 'workspace-write';
+const OWN_READ_SANDBOX = 'read-only';
 const NO_OWN_SANDBOX = 'danger-full-access';
 const DECLINED = 'declined';
 
@@ -58,7 +59,7 @@ const kindOfItem = (it: z.infer<typeof item>): CallKind | null => (it.type === '
 export function argsFor(spec: RunSpec, toolArgs: string[], hook: string): string[] {
   const prompt = spec.sessionId ? spec.prompt : [spec.systemPrompt, unreadAgentRules(spec.cwd), missedRules(spec.cwd, AGENT_RULES, CLAUDE_RULES), skillsText(spec.pluginParts?.skills ?? []), spec.prompt].filter(Boolean).join('\n\n');
   const settings = [
-    '-c', `sandbox_mode="${spec.isolation ? NO_OWN_SANDBOX : OWN_SANDBOX}"`, '-c', 'approval_policy="never"', '-c', `hooks=${hook}`,
+    '-c', `sandbox_mode="${spec.isolation ? NO_OWN_SANDBOX : spec.readsOnly ? OWN_READ_SANDBOX : OWN_SANDBOX}"`, '-c', 'approval_policy="never"', '-c', `hooks=${hook}`,
     ...(spec.isolation ? ['-c', 'web_search="disabled"'] : []), ...effortArgs(spec), ...toolArgs,
   ];
   return spec.sessionId
@@ -207,6 +208,7 @@ async function* run(spec: RunSpec, gate: Gate, place: { token: string; gateway: 
   const child = spawn(how.file, how.args, { cwd: spec.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: how.env });
   gate.child = child;
   spec.abort.signal.addEventListener('abort', () => child.kill('SIGTERM'));
+  spec.halt?.addEventListener('abort', () => child.kill('SIGTERM'));
   let stderr = '';
   child.stderr.on('data', (d) => (stderr = (stderr + d).slice(-STDERR_TAIL_CHARS)));
   const exit = new Promise<number | null>((res) => { child.on('close', res); child.on('error', () => res(1)); });
