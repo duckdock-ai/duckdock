@@ -8,6 +8,9 @@ import { pageLink } from '../../../server/src/knowledge/links.shared';
 import { taskRoute, type Agent, type State, type Task } from '../platform/api';
 import { Button } from '@astryxdesign/core/Button';
 import { useT } from '../platform/i18n';
+import { useEffect } from 'react';
+import { draftAt, useDraft, useDraftEnd } from '../platform/drafts';
+import { NEW_ITEM } from '../../../server/src/platform/draft.shared';
 
 interface Props {
   projectId?: string;
@@ -18,7 +21,7 @@ interface Props {
   onAsk?: (text: string) => void;
 }
 
-const NEW = 'new';
+const NEW = NEW_ITEM;
 
 const placesOf = (agent: Agent, state: State) => state.pipelines.flatMap((p) => { const steps = p.stages.filter((s) => s.agent_id === agent.id).map((s) => s.name); return steps.length ? [{ id: p.id, name: p.name, steps }] : []; });
 const workOf = (agent: Agent, tasks: Task[], state: State) => tasks.filter((x) => x.status === 'running' && taskRoute(x, state).agent?.id === agent.id);
@@ -57,6 +60,9 @@ export function Agents({ state, tasks, projectId, picked, onPick, onOpenTask, on
   const id = picked === NEW ? null : (state.agents.find((a) => a.id === picked) ?? state.agents[0])?.id ?? null;
   const setId = (next: string | null) => onPick(next ?? NEW);
   const agent = state.agents.find((a) => a.id === id) ?? null;
+  const draft = draftAt(useDraft(), 'agents', picked);
+  const ended = useDraftEnd();
+  useEffect(() => { if (ended?.saved && ended.place?.view === 'agents' && ended.place.item === NEW && picked === NEW) onPick(ended.saved); }, [ended, picked, onPick]);
   return (
     <div className="agents">
       <nav className="side-list agents-list" aria-label={t.agents.listAria}>
@@ -74,7 +80,7 @@ export function Agents({ state, tasks, projectId, picked, onPick, onOpenTask, on
         })}
       </nav>
       <div className="agents-card">
-        <AgentForm key={id ?? 'new'} agent={agent} onAsk={onAsk} mentions={projectId ? mentions : undefined} page={agent ? <AgentFacts agent={agent} state={state} tasks={tasks} onOpenTask={onOpenTask} onOpenFlow={onOpenFlow} /> : null} runtimes={state.runtimes} connections={state.connections} notify={notify} onSaved={(a) => setId(a.id)} onDeleted={() => setId(state.agents.find((a) => a.id !== id)?.id ?? null)} />
+        <AgentForm key={`${id ?? NEW}:${draft?.draft.id ?? ''}`} agent={agent} draft={draft} onAsk={onAsk} mentions={projectId ? mentions : undefined} page={agent ? <AgentFacts agent={agent} state={state} tasks={tasks} onOpenTask={onOpenTask} onOpenFlow={onOpenFlow} /> : null} runtimes={state.runtimes} connections={state.connections} notify={notify} onSaved={(a) => setId(a.id)} onDeleted={() => setId(state.agents.find((a) => a.id !== id)?.id ?? null)} />
       </div>
     </div>
   );

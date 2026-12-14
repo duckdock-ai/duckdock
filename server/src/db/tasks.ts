@@ -3,7 +3,7 @@ import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
 import { orm } from './connection.js';
 import { runs, tasks, type Task, type TaskKind } from './schema/index.js';
-import { taskNeeds, taskReport, type TaskReport } from '../shapes/pipeline.shared.js';
+import { taskNeeds, taskReport, waitEnds, type TaskReport } from '../shapes/pipeline.shared.js';
 
 export { taskCriteria, taskNeeds, taskReport, type Criterion, type TaskReport } from '../shapes/pipeline.shared.js';
 
@@ -17,7 +17,7 @@ export function noteReport(taskId: string, part: TaskReport) {
 }
 export const storyTasks = (storyId: string): Task[] => orm.select().from(tasks).where(eq(tasks.parent_id, storyId)).orderBy(asc(tasks.created)).all();
 export const releaseTasks = (releaseId: string): Task[] => orm.select().from(tasks).where(eq(tasks.release_id, releaseId)).orderBy(asc(tasks.created)).all();
-const waitingOn = (id: string): Task[] => orm.select().from(tasks).where(like(tasks.needs, `%"${id}"%`)).all();
+export const waitingOn = (id: string): Task[] => orm.select().from(tasks).where(like(tasks.needs, `%"${id}"%`)).all();
 function syncStory(storyId: string) {
   const story = getTask(storyId);
   const children = storyTasks(storyId);
@@ -25,7 +25,7 @@ function syncStory(storyId: string) {
   const done = children.every((t) => t.status === 'done');
   if (done !== (story.status === 'done')) setTask(story.id, { status: done ? 'done' : 'backlog' });
 }
-export const waitsFor = (task: Pick<Task, 'needs'>): Task[] => taskNeeds(task).map((id) => getTask(id)).filter((t): t is Task => !!t && t.status !== 'done');
+export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>): Task[] => taskNeeds(task).map((id) => getTask(id)).filter((t): t is Task => !!t && !waitEnds(task, t));
 export const readyTasks = (projectId: string): Task[] =>
   orm.select().from(tasks).where(and(eq(tasks.project_id, projectId), eq(tasks.status, 'ready'), eq(tasks.kind, 'task'))).orderBy(asc(tasks.updated)).all();
 export const runningTasks = (projectId: string): Task[] => orm.select().from(tasks).where(and(eq(tasks.project_id, projectId), eq(tasks.status, 'running'))).all();

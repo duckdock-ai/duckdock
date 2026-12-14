@@ -9,9 +9,9 @@ There are two ways to give the agents work: tell the lead agent in the chat, or 
 
 ## Ask the lead agent
 
-Open the project and write what you want done. The lead agent reads the repository, creates a task, chooses a
-pipeline for it and names the pipeline in its answer. It never writes code itself: it has no file writes and
-no shell, so any work becomes a task.
+Open the project and write what you want done. The lead agent reads the repository, creates a task, gives it
+to the agent that fits (Coder for a change, Researcher for a question, Reviewer for a check) and says why in its
+answer. It never writes code itself: it has no file writes and no shell, so any work becomes a task.
 
 ## Or create the task yourself
 
@@ -30,32 +30,41 @@ duckdock status                           # what each project is doing
 duckdock tasks myproject --status review  # the tasks that wait for you
 ```
 
-On a new project the task follows the *Regular task* pipeline:
+On a new project a task goes to one agent. A task for Coder walks this route:
 
-<Route label="The Regular task pipeline">
-  <Step by="agent" name="Build" kind="work" />
+<Route label="A task for Coder">
+  <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="agent" name="Code review" kind="review" />
   <Step by="you" name="Acceptance" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
 1. DuckDock creates a branch and a working copy for the task and runs the project's prepare command in it.
-2. The worker agent builds. When it finishes, DuckDock runs the project's check command. A failed check goes
-   back to the worker with the output.
-3. The reviewing agent reads the change. It passes it, or returns it with remarks for another round.
-4. The task waits for you.
+2. Coder builds. When it finishes, DuckDock runs the project's check command. A failed check goes back to
+   Coder with the output.
+3. The task waits for you.
+
+A task for Researcher or Reviewer, which change no files, is shorter: the agent works in the project folder
+read-only, with no branch and no copy, and then the task waits for you. A pipeline with more steps (a review by
+a second agent, CI, a pull request) is something you build with the lead agent or in the editor; see
+[Pipelines](../concepts/pipelines.md).
 
 ## Accept or send back
 
 Open the task. The report comes first: what was done, which checks ran, an answer on every acceptance
 criterion, and what is not finished. Then the diff.
 
-- **Accept** lets the task go on. In the *Regular task* pipeline the next step merges it into the base branch;
-  the line above the button says what follows. An agent cannot merge by itself.
-- **Return with a remark**, and the task goes back to the beginning of its pipeline with your words.
+- **Apply changes**, when the task changed code: the next step merges it into the base branch, and the line
+  above the button says so. An agent cannot merge by itself.
+- **Accept result**, when there is nothing to merge: a research answer, a review, or a worker that found
+  nothing to change ("No changes to the code. Read the result and accept it."). The task is done; there is no
+  branch to clean up.
+- **Return with a remark**, and the task goes back to its agent with your words.
 
-After **Accept** you have five seconds to undo it before it goes through.
+The task panel then says what happened and what follows ("Changes applied to main (3 files)", "Returned to
+Coder with your note"), and the same line appears in the chat with the lead agent.
+
+After **Apply changes** or **Accept result** you have five seconds to undo it before it goes through.
 
 The same decisions are commands, so they can be run from a terminal:
 

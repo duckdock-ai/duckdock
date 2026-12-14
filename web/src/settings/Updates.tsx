@@ -41,7 +41,7 @@ export function UpdateSettings({ preferences, notify }: { preferences: DesktopUp
   const desktop = useDesktopUpdates();
   if (!desktop) {
     return (
-      <SettingGroup title={words.title}>
+      <SettingGroup mark="updates" title={words.title}>
         <SettingRow label={words.serverRow} hint={words.serverHint}><code className="update-command">{UPDATE_COMMAND}</code></SettingRow>
       </SettingGroup>
     );
@@ -49,7 +49,7 @@ export function UpdateSettings({ preferences, notify }: { preferences: DesktopUp
   const save = (key: string, value: string) => { api('/settings', 'PATCH', { [key]: value }).catch((e: Error) => notify(e.message)); };
   const live = desktop.state.kind !== 'unconfigured';
   return (
-    <SettingGroup title={words.title} hint={words.hint}>
+    <SettingGroup mark="updates" title={words.title} hint={words.hint}>
       <SettingRow label={desktop.version ? words.version(desktop.version) : words.row} hint={stateLine(desktop.state, t)}><UpdateAction desktop={desktop} /></SettingRow>
       {live && <SettingRow label={words.automatic} hint={words.automaticHint}><Switch label={words.automatic} isLabelHidden value={preferences.automatic} onChange={(on) => save(CHECK_SETTING, on ? 'on' : 'off')} /></SettingRow>}
       {live && <SettingRow label={words.preview} hint={words.previewHint}><Switch label={words.preview} isLabelHidden value={preferences.preview} onChange={(on) => save(PREVIEW_SETTING, on ? 'on' : 'off')} /></SettingRow>}

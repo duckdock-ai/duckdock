@@ -7,7 +7,8 @@ import { stepRuns, type StepRun } from '../../flows/stepRegistry.js';
 import { type StepResult, type Waiting, ends, holds, waits } from '../../shapes/stepResult.shared.js';
 import { PASS } from '../../flows/steps.js';
 import { STEP } from '../../shapes/steps.shared.js';
-import { getTask, setTask, type Project, type Stage, type Task } from '../../db.js';
+import { getTask, noteReport, setTask, type Project, type Stage, type Task } from '../../db.js';
+import { echoDecision } from '../../people/attention.js';
 import { modelStep } from '../../models/modelCommands.js';
 import { MergeConflict, mergeState, syncWithBase } from '../../platform/git.js';
 import { mergeInto, type MergePlan } from '../../platform/merge.js';
@@ -54,6 +55,9 @@ async function deliver(project: Project, task: Task, stage: Stage): Promise<Excl
   const delivered = await mergeInto(project, getTask(task.id) ?? task, plan);
   setTask(task.id, { delivered: JSON.stringify(delivered), ...(delivered.cleanup === 'removed' ? { worktree: null } : {}) }, false);
   const note = delivered.after === delivered.before ? m().nothingToMerge(plan.into) : m().mergedSummary(plan.into, plan.method, delivered.after.slice(0, SHORT_SHA), delivered.files.length);
+  const line = delivered.after === delivered.before ? m().decidedNothingApplied(task.title, plan.into) : m().decidedApplied(task.title, plan.into, delivered.files.length);
+  noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: line } });
+  echoDecision(getTask(task.id) ?? task, line, true);
   return ends(PASS, { note, output: { ...delivered, commit: delivered.after } });
 }
 

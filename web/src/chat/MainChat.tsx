@@ -1,6 +1,7 @@
 import { stopTrying, takeDraft, tryingIds, useDraftAsked, useTrying } from './trying';
+import { ShineText } from '../platform/ShineText';
 import { SlashList, useSlash } from './SlashMenu';
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { PulseNote } from '../platform/PulseNote';
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
 import { ranByPerson } from '../../../server/src/chat/ran.shared';
@@ -22,6 +23,7 @@ import { LeadBlob } from '../agents/Blob';
 import { Text } from '@astryxdesign/core/Text';
 import { api, decisionOf, onChat, type ChatLine, type ChatQuestion, type Project, type State, type Task } from '../platform/api';
 import { showTask } from '../platform/route';
+import { FollowUpLine } from './FollowUpLine';
 import { useT } from '../platform/i18n';
 import { useVoice } from './useVoice';
 import { draftKey, keepDraft, QuoteSelection, quoted, SaidText, useUnsent } from './composing';
@@ -29,6 +31,9 @@ import { Asides, type Aside } from './Asides';
 import { QuestionCard } from './QuestionCard';
 import { TurnSummary } from './ContextMeter';
 import { LineActions, RewoundNote, useBranching, type LineDoing } from './branching';
+import { SavedLine } from './SavedLine';
+import { chatLineId, useShownLine } from '../platform/chatPlace';
+import type { ListedPage } from '../platform/memoryList';
 
 interface Attachment { type: string; data: string; url: string }
 interface Queued { id: string; text: string; images: string[]; sender: string }
@@ -37,6 +42,7 @@ const ASIDE_WORD = '/btw ';
 const MAX_IMAGES = 6;
 const MAX_BYTES = 5_242_880;
 const THUMB_KEY_CHARS = 40;
+const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
 const readImage = (file: File) => new Promise<Attachment>((resolve, reject) => {
   const reader = new FileReader();
@@ -49,7 +55,8 @@ interface Live { text: string; tool: string; pulse: Pulse | null }
 const IDLE: Live = { text: '', tool: '', pulse: null };
 
 const THINKING_BLOB = 22;
-function useConversation(projectId: string) {
+function useConversation(projectId: string, me: string | null, onReturned: (taken: Taken) => void) {
+  const returned = useEffectEvent((items: Taken[]) => items.forEach(onReturned));
   const path = `/projects/${projectId}/chat`;
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [busy, setBusy] = useState(false);
@@ -74,10 +81,11 @@ function useConversation(projectId: string) {
         else if (s.type === 'chat_question') setQuestion(s.question);
         else if (s.type === 'chat_aside') void api<Fetched>(path).then((d) => setAsides(d.asides ?? [])).catch(() => {});
         else if (s.type === 'chat_queue') void api<Fetched>(path).then((d) => setQueued(d.queued ?? [])).catch(() => {});
+        else if (s.type === 'chat_returned') { if (s.person === me) returned(s.items); }
         else { setLines([]); setLive(IDLE); void fetchChat(); }
       }
     });
-  }, [path, projectId]);
+  }, [path, projectId, me]);
   return { path, lines, busy, setBusy, live, state, question, queued, rewound, conversation, asides };
 }
 
@@ -96,24 +104,47 @@ function useAttachments(notify: (m: string) => void) {
   };
   const removeAt = (i: number) => setImages((list) => list.filter((_, at) => at !== i));
   const clear = () => setImages([]);
-  return { images, addFiles, removeAt, clear };
+  const putBack = (back: { type: string; data: string }[]) => setImages((list) => [...list, ...back.map((b) => ({ ...b, url: `data:${b.type};base64,${b.data}` }))].slice(0, MAX_IMAGES));
+  return { images, addFiles, removeAt, clear, putBack };
 }
 
-function QueuedMessages({ queued, onTake }: { queued: Queued[]; onTake: (id: string, edit: boolean) => void }) {
+interface QueueActions { onNow: (id: string) => void; onCancel: (id: string) => void }
+function QueuedMessages({ queued, onNow, onCancel }: { queued: Queued[] } & QueueActions) {
   const t = useT();
-  if (!queued.length) return null;
-  return (
-    <div className="chat-queue" aria-label={t.chat.queued}>
-      <Text type="supporting" color="secondary">{t.chat.queued}</Text>
-      {queued.map((q) => (
-        <div key={q.id} className="chat-queued">
-          <span title={q.text}>{q.text || t.chat.queuedPicture}</span>
-          <button type="button" onClick={() => onTake(q.id, true)}>{t.chat.queuedEdit}</button>
-          <button type="button" aria-label={t.chat.queuedRemove} title={t.chat.queuedRemove} onClick={() => onTake(q.id, false)}>×</button>
-        </div>
-      ))}
-    </div>
-  );
+  return queued.map((q) => (
+    <ChatMessage key={q.id} className="chat-line chat-pending" sender="user" name={t.chat.queued}>
+      <ChatMessageBubble variant="filled">{q.text ? <SaidText text={q.text} /> : t.chat.queuedPicture}</ChatMessageBubble>
+      <div className="chat-pending-actions">
+        <Button size="sm" variant="secondary" label={t.chat.queuedNow} tooltip={t.chat.queuedNowHint} onClick={() => onNow(q.id)} />
+        <Button size="sm" variant="ghost" label={t.chat.queuedCancel} tooltip={t.chat.queuedCancelHint} onClick={() => onCancel(q.id)} />
+      </div>
+    </ChatMessage>
+  ));
+}
+
+interface Taken { text: string; images: { type: string; data: string }[] }
+interface Drafted { text: string; images: number; send: () => void }
+interface QueueWiring { chat: Pick<ReturnType<typeof useConversation>, 'path' | 'queued' | 'busy'>; notify: (m: string) => void; drafted: Drafted; onBack: (taken: Taken) => void }
+function useQueue({ chat, notify, drafted, onBack }: QueueWiring) {
+  const failed = (e: Error) => notify(e.message);
+  const actions: QueueActions = {
+    onCancel: (id) => { api<Taken>(`${chat.path}/queue/${id}`, 'DELETE').then(onBack).catch(failed); },
+    onNow: (id) => { api(`${chat.path}/queue/${id}/now`, 'POST').catch(failed); },
+  };
+  const stop = () => { api(`${chat.path}/stop`, 'POST').catch(failed); };
+  const hasDraft = !!drafted.text.trim() || drafted.images > 0;
+  const sendNow = () => { const [first] = chat.queued; if (hasDraft) drafted.send(); else if (first) actions.onNow(first.id); };
+  const onKey = (e: KeyboardEvent, talk: boolean) => {
+    if (!chat.busy || e.defaultPrevented) return;
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendNow(); }
+    else if (e.key === 'Escape' && !talk) { e.preventDefault(); stop(); }
+  };
+  return { actions, stop, sendNow, onKey, offersNow: chat.busy && hasDraft };
+}
+
+function SendNow({ shown, onSend }: { shown: boolean; onSend: () => void }) {
+  const t = useT();
+  return shown ? <Button size="sm" variant="secondary" label={t.chat.sendNow} tooltip={t.chat.busyKeys(MOD_KEY)} onClick={onSend} /> : null;
 }
 
 function Attachments({ images, onRemove }: { images: Attachment[]; onRemove: (i: number) => void }) {
@@ -161,8 +192,8 @@ function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsP
   );
 }
 
-interface MessagesProps { project: Project; chat: ReturnType<typeof useConversation>; doing: LineDoing; onPost: (text: string) => void; notify: (m: string) => void }
-function Messages({ project, chat, doing, onPost, notify }: MessagesProps) {
+interface MessagesProps { project: Project; chat: ReturnType<typeof useConversation>; doing: LineDoing; pages: ListedPage[] | null; shown: number | null; onPost: (text: string) => void; notify: (m: string) => void; queue: QueueActions; tasks: Task[] }
+function Messages({ project, chat, doing, pages, shown, onPost, notify, queue, tasks }: MessagesProps) {
   const t = useT();
   const { lines, busy, live, state, question } = chat;
   const lastAsked = lines.findLast((line) => line.role === 'user')?.id ?? 0;
@@ -176,14 +207,15 @@ function Messages({ project, chat, doing, onPost, notify }: MessagesProps) {
         </div>
       )}
       {state === 'failed' && <ChatSystemMessage>{t.chat.failed}</ChatSystemMessage>}
-      {feedOf(lines).map((item) => (item.kind === 'steps' ? <Steps key={item.id} lines={item.lines} /> : <Line key={item.line.id} line={item.line} doing={doing} past={item.line.id < lastAsked} />))}
+      {feedOf(lines).map((item) => (item.kind === 'steps' ? <Steps key={item.id} lines={item.lines} /> : (item.line.role === 'follow_up' ? <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} /> : <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} />)))}
       {busy && live.text && (
         <ChatMessage sender="assistant" name={t.chat.agent}>
           <ChatMessageBubble variant="ghost"><AgentText text={live.text} /></ChatMessageBubble>
         </ChatMessage>
       )}
       {question && <QuestionCard key={question.id} question={question} onAnswer={(answers) => { api(`${chat.path}/answer`, 'POST', { id: question.id, answers }).catch((e: Error) => notify(e.message)); }} onDismiss={() => { api(`${chat.path}/dismiss`, 'POST', { id: question.id }).catch((e: Error) => notify(e.message)); }} />}
-      {busy && !question && <div className="tool-line working"><LeadBlob size={THINKING_BLOB} busy chatty="beside" saying={live.tool} /><code>{live.tool || (live.text ? t.chat.writing : t.chat.thinking)}</code><PulseNote pulse={live.pulse} /></div>}
+      {busy && !question && <div className="tool-line working"><LeadBlob size={THINKING_BLOB} busy chatty="beside" saying={live.tool} /><ShineText text={live.tool || (live.text ? t.chat.writing : t.chat.thinking)} /><PulseNote pulse={live.pulse} /></div>}
+      <QueuedMessages queued={chat.queued} {...queue} />
     </ChatMessageList>
   );
 }
@@ -196,22 +228,21 @@ function TryingChip({ name }: { name: string }) {
   return <div className="chat-trying"><Text type="supporting">{t.chat.trying(name)}</Text><Button size="sm" variant="ghost" label={t.chat.stopTrying} onClick={stopTrying} /></div>;
 }
 
-export function MainChat({ project, state: dock, tasks, onSettings, notify }: { project: Project; state: State; tasks: Task[]; onSettings: (s: Section) => void; notify: (m: string) => void }) {
+export function MainChat({ me, project, state: dock, tasks, onSettings, notify, onBusy }: { me: string | null; project: Project; state: State; tasks: Task[]; onSettings: (s: Section) => void; notify: (m: string) => void; onBusy: (busy: boolean) => void }) {
   const t = useT();
   const context = useChatContext(project, dock, tasks);
-  const chat = useConversation(project.id);
+  const chat = useConversation(project.id, me, putBack);
+  const shown = useShownLine(chat.conversation, chat.lines);
   const { busy } = chat;
+  useEffect(() => { onBusy(busy); }, [busy, onBusy]);
   const unsent = useUnsent(draftKey(project.id, chat.conversation));
   const { draft, setDraft } = unsent;
   const attachments = useAttachments(notify);
   const { images, addFiles } = attachments;
   const picker = useRef<HTMLInputElement>(null);
+  function putBack(taken: Taken) { if (taken.text) setDraft((d) => (d.trim() ? `${d.trimEnd()}\n${taken.text}` : taken.text)); attachments.putBack(taken.images); }
   const branching = useBranching({ path: chat.path, busy, notify, onBack: (text, files, branch) => { if (branch) keepDraft(draftKey(project.id, branch), text); else if (text) setDraft(text); addFiles(files); } });
-  const takeQueued = (id: string, edit: boolean) => {
-    api<{ text: string }>(`${chat.path}/queue/${id}`, 'DELETE')
-      .then((taken) => { if (edit) setDraft((d) => (d.trim() ? `${d}\n${taken.text}` : taken.text)); })
-      .catch((e: Error) => notify(e.message));
-  };
+  const queue = useQueue({ chat, notify, drafted: { text: draft, images: images.length, send: () => send(draft, true) }, onBack: putBack });
   const voice = useVoice({
     projectId: project.id, busy, notify,
     onPhrase: (phrase) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${phrase.trim()}` : phrase.trim())),
@@ -221,14 +252,14 @@ export function MainChat({ project, state: dock, tasks, onSettings, notify }: { 
   const onPaste = (e: ClipboardEvent) => { if (addFiles(e.clipboardData.files)) e.preventDefault(); };
   const onDrop = (e: DragEvent) => { if (addFiles(e.dataTransfer.files)) e.preventDefault(); };
 
-  const post = (text: string, attached: Attachment[]) =>
-    api(chat.path, 'POST', { text, images: attached.map(({ type, data }) => ({ type, data })), looking: context.payload(), trying: tryingIds() }).catch((e) => notify(e.message));
-  function send(text: string) {
+  const post = (text: string, attached: Attachment[], now = false) =>
+    api(chat.path, 'POST', { text, images: attached.map(({ type, data }) => ({ type, data })), looking: context.payload(), trying: tryingIds(), now }).catch((e) => notify(e.message));
+  function send(text: string, now = false) {
     const whole = text.trim();
     if (!whole && !images.length) return;
     voice.stopHearing();
     if (talk) chat.setBusy(true);
-    void post(whole, images);
+    void post(whole, images, now);
     unsent.clear(); attachments.clear();
   }
   const trial = useTrying();
@@ -240,7 +271,7 @@ export function MainChat({ project, state: dock, tasks, onSettings, notify }: { 
   const talkState = waveMode ? { speaking: t.chat.voiceSpeaking, thinking: t.chat.voiceThinking, listening: t.chat.voiceListening }[waveMode] : '';
 
   return (
-    <div className="mainchat" onKeyDownCapture={(e) => { slash.onKey(e); if (!e.defaultPrevented) mention.onKey(e); }} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}>
+    <div className="mainchat" onKeyDownCapture={(e) => { slash.onKey(e); if (!e.defaultPrevented) mention.onKey(e); queue.onKey(e, talk); }} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}>
       <ChatLayout
         key={chat.conversation}
         density="compact"
@@ -251,15 +282,15 @@ export function MainChat({ project, state: dock, tasks, onSettings, notify }: { 
             onChange={setDraft}
             onSubmit={send}
             isStopShown={busy}
-            onStop={() => { api(`${chat.path}/stop`, 'POST').catch((e) => notify(e.message)); }}
-            placeholder={t.chat.placeholder}
-            drawer={trial || waveMode || images.length || hasPicks(mention.found, slash.found) || hasContext(context) || chat.queued.length || chat.rewound || chat.asides.length ? (
+            onStop={queue.stop}
+            sendActions={<SendNow shown={queue.offersNow} onSend={queue.sendNow} />}
+            placeholder={busy ? t.chat.busyKeys(MOD_KEY) : t.chat.placeholder}
+            drawer={trial || waveMode || images.length || hasPicks(mention.found, slash.found) || hasContext(context) || chat.rewound || chat.asides.length ? (
               <>
               {trial && <TryingChip name={trial.name} />}
               {waveMode && <VoiceWave mode={waveMode} label={talkState} />}
               <Asides asides={chat.asides} path={chat.path} notify={notify} />
               {chat.rewound && <RewoundNote onRestore={branching.restore} />}
-              <QueuedMessages queued={chat.queued} onTake={takeQueued} />
               <SlashList slash={slash} />
               <MentionList mention={mention} />
               <ContextChips context={context} />
@@ -270,7 +301,7 @@ export function MainChat({ project, state: dock, tasks, onSettings, notify }: { 
           />
         }
       >
-        <Messages project={project} chat={chat} doing={branching} onPost={(text) => void post(text, [])} notify={notify} />
+        <Messages project={project} chat={chat} doing={branching} pages={context.listed} shown={shown} onPost={(text) => void post(text, [])} notify={notify} queue={queue.actions} tasks={tasks} />
       </ChatLayout>
       <div className={`chat-under${talk ? ' talking' : ''}`} aria-live="polite">
         {talkState && <Text type="supporting" color="secondary" maxLines={1}>{talkState}</Text>}
@@ -340,11 +371,36 @@ function RanLine({ line }: { line: ChatLine }) {
   );
 }
 
-function Line({ line, doing, past = false }: { line: ChatLine; doing: LineDoing; past?: boolean }) {
+interface WaitingTask { id: string; title: string; kind: string }
+function waitingOf(text: string): WaitingTask[] {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const tasks = parsed && typeof parsed === 'object' && 'tasks' in parsed && Array.isArray(parsed.tasks) ? parsed.tasks as unknown[] : [];
+    return tasks.flatMap((x) => (x && typeof x === 'object' && 'id' in x && 'title' in x && typeof x.id === 'string' && typeof x.title === 'string' ? [{ id: x.id, title: x.title, kind: 'kind' in x && typeof x.kind === 'string' ? x.kind : '' }] : []));
+  } catch { return []; }
+}
+function WaitingLine({ line }: { line: ChatLine }) {
+  const t = useT();
+  const tasks = waitingOf(line.text);
+  if (!tasks.length) return null;
+  return (
+    <ChatSystemMessage>
+      <span className="waiting-line">
+        {t.chat.waitingYou(tasks.length)}
+        {tasks.map((task) => <button key={task.id} type="button" className="link" title={task.kind} onClick={() => showTask(line.project_id, task.id)}>{task.title}</button>)}
+      </span>
+    </ChatSystemMessage>
+  );
+}
+
+interface LineProps { line: ChatLine; doing: LineDoing; pages: ListedPage[] | null; shown: boolean; past?: boolean }
+function Line({ line, doing, pages, shown, past = false }: LineProps) {
   const t = useT();
   if (line.role === 'tool') return <Steps lines={[line]} />;
   if (line.role === 'system') return <ChatSystemMessage>{line.text}</ChatSystemMessage>;
   if (line.role === 'decision') return <DecisionCard line={line} />;
+  if (line.role === 'waiting') return <WaitingLine line={line} />;
+  if (line.role === 'knowledge') return <SavedLine line={line} pages={pages} />;
   if (line.role === 'shell') return <RanLine line={line} />;
   if (line.role === 'failure') return <FailureLine line={line} />;
   if (line.role === 'summary') return <TurnSummary line={line} />;
@@ -352,7 +408,7 @@ function Line({ line, doing, past = false }: { line: ChatLine; doing: LineDoing;
   const mine = line.role === 'user';
   const images = JSON.parse(line.images || '[]') as string[];
   return (
-    <ChatMessage className="chat-line" sender={mine ? 'user' : 'assistant'} name={`${mine ? t.chat.you : t.chat.agent} · ${time}`}>
+    <ChatMessage id={chatLineId(line.id)} className={`chat-line${shown ? ' chat-line-shown' : ''}`} sender={mine ? 'user' : 'assistant'} name={`${mine ? t.chat.you : t.chat.agent} · ${time}`}>
       <ChatMessageBubble variant={mine ? 'filled' : 'ghost'}>
         {images.length > 0 && (
           <span className="chat-images">

@@ -10,14 +10,16 @@ import { stepType } from '../flows/steps.js';
 import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps } from '../fields/properties.js';
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
-import { CommandError, actorName, define, personOf } from '../platform/command.js';
-import { STATUSES, addEvent, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
-import { stopRun } from '../flows/agentRun.js';
+import { CommandError, actorName, define, personOf, run } from '../platform/command.js';
+import { projectUpdate } from '../projects/projectCommands.js';
+import { STATUSES, addChat, addEvent, noteReport, taskReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
+import { steer, stopRun } from '../flows/agentRun.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
 import type { Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { signedBy } from '../people/people.ee.js';
+import { noteDecided } from '../people/attention.js';
 import { DAY_MS } from '../platform/units.js';
 import { present } from '../platform/present.shared.js';
 
@@ -38,14 +40,16 @@ const pagesFor = (projectId: string, ids: string[]) => [...new Set(ids)].filter(
 type CreateInput = z.infer<typeof taskCreate.input>;
 
 const MAX_ROUTE_REASON = 500;
+const MAX_FOLLOW_UP = 500;
 function routeFor(project: Project, input: CreateInput, free: boolean): { pipeline: Pipeline | undefined; agent: Agent | undefined; typed: string | undefined } {
   const pipelines = listPipelines();
   const asked = free && input.pipeline ? pipelines.find((p) => p.id === input.pipeline || p.name === input.pipeline) : undefined;
   if (free && input.pipeline && !asked) throw new CommandError('not_found', m().pipelineUnknown(input.pipeline, pipelines.map((p) => `${p.id} (${p.name})`).join(', ')));
-  const agent = free && input.agent_id && !asked ? listAgents().find((a) => a.id === input.agent_id) : undefined;
-  if (free && input.agent_id && !asked && !agent) throw new CommandError('not_found', m().agentMissing);
+  const agent = input.agent_id && !asked ? listAgents().find((a) => a.id === input.agent_id) : undefined;
+  if (input.agent_id && !asked && !agent) throw new CommandError('not_found', m().agentMissing);
+  if (!free && agent && agent.read_only !== 1) throw new CommandError('forbidden', m().readerOnly(agent.name));
   const typed = input.props ? flowOfType(projectProperties(project), propsFor(project.id, {}, input.props)) : undefined;
-  return { pipeline: asked ?? (agent ? undefined : pipelines.find((p) => p.id === typed) ?? getPipeline(project.pipeline_id ?? null) ?? pipelines[0]), agent, typed };
+  return { pipeline: asked ?? (agent ? undefined : pipelines.find((p) => p.id === typed) ?? getPipeline(project.pipeline_id ?? null)), agent, typed };
 }
 export function authorFor(actor: Actor): string | undefined {
   if (actor.kind !== 'agent') return signedBy(personOf(actor));
@@ -69,9 +73,19 @@ function noteRoute(task: Task, { pipeline, agent, typed, reason, chooser }: Rout
   if (ofType) addEvent(task.id, 'system', 'dock', m().routeAgainstType(ofType.name));
 }
 
-function noteOrigin(task: Task, actor: Actor, route: Omit<Route, 'chooser'>) {
+function answerFor(task: Task, askerId: string | null) {
+  const asker = askerId ? getTask(askerId) : undefined;
+  if (!asker) return;
+  setTask(task.id, { called_by: asker.id }, false);
+  addEvent(task.id, 'system', 'dock', m().answerFor(asker.title));
+}
+
+function noteOrigin(task: Task, actor: Actor, route: Omit<Route, 'chooser'> & { followUp: string | undefined }) {
+  if (actor.kind === 'lead') setTask(task.id, { conversation_id: actor.conversationId ?? null, follow_up: route.followUp ?? '' }, false);
+  if (actor.kind === 'lead' && route.followUp) addChat(task.project_id, 'follow_up', JSON.stringify({ task_id: task.id, title: task.title, plan: route.followUp }), actor.conversationId ? { conversationId: actor.conversationId } : {});
   if (actor.kind === 'external') addEvent(task.id, 'system', 'dock', m().createdBy(actorName(actor)));
   if (task.kind !== 'story') noteRoute(task, { ...route, chooser: actor.kind === 'operator' ? undefined : actorName(actor) });
+  if (actor.kind === 'agent' && route.agent) answerFor(task, actor.taskId);
 }
 
 function fillNew(task: Task, input: CreateInput, free: boolean) {
@@ -85,6 +99,17 @@ function fillNew(task: Task, input: CreateInput, free: boolean) {
 
 const AGENTS_START = 'on';
 const mayStart = (actor: Actor, project: Project) => actor.kind !== 'agent' || project.agents_start === AGENTS_START;
+export const taskCancelFollowUp = define({
+  name: 'task.cancel_follow_up', lead: 'never', effect: 'write',
+  description: 'Cancel what the lead agent said it would do once this task is accepted: it will not come back to the conversation for it.',
+  input: z.object({ id: z.string() }),
+  run: ({ id }) => {
+    if (!getTask(id)) throw new CommandError('not_found', m().taskNotFound);
+    setTask(id, { follow_up: '' });
+    return { ok: true };
+  },
+});
+
 export const taskCreate = define({
   name: 'task.create',
   effect: 'write',
@@ -103,6 +128,7 @@ export const taskCreate = define({
     kind: z.enum(TASK_KINDS).default('task'),
     parent_id: z.string().nullish(),
     criteria: criteriaInput.default([]),
+    follow_up: z.string().trim().max(MAX_FOLLOW_UP).optional().describe('What the lead agent will do with the result to finish the person\'s request, when the task does only part of it; DuckDock brings the lead agent back once with the result when the task is accepted.'),
     route_reason: z.string().trim().max(MAX_ROUTE_REASON).optional().describe('Why this pipeline or agent: kept on the task so a person sees the choice and can change it.'),
     inputs: z.record(z.string(), z.unknown()).optional().describe('Values of the start form of the pipeline (its inputs, a JSON Schema): field id to value; a file field takes the id file.upload answered.'),
   }),
@@ -121,7 +147,7 @@ export const taskCreate = define({
     });
     fillNew(task, input, free);
     if (inputs) setTask(task.id, { inputs: JSON.stringify(inputs) }, false);
-    noteOrigin(task, actor, { pipeline, agent, typed, reason: input.route_reason });
+    noteOrigin(task, actor, { pipeline, agent, typed, reason: input.route_reason, followUp: input.follow_up });
     if (input.start && mayStart(actor, project)) { setTask(task.id, { status: 'ready' }); queueChanged(); }
     return present(getTask(task.id), 'task');
   },
@@ -238,6 +264,7 @@ export const taskWaitFor = define({
     setTask(task.id, { needs: JSON.stringify(needs) }, false);
     const other = getTask(waits_for);
     addEvent(task.id, 'system', 'dock', m().waitsForTask(actorName(actor), other?.title ?? waits_for, why));
+    if (other?.status === 'backlog' && getProject(task.project_id)?.agents_start !== AGENTS_START) addEvent(task.id, 'system', 'dock', m().waitsForStart(other.title));
     return { waits_for, needs };
   },
 });
@@ -259,6 +286,79 @@ export const taskMessage = define({
     addEvent(task.id, 'user', signed(actor), input.text);
     const stays = task.status === 'running' || (task.status === 'done' && actor.kind === 'lead');
     setTask(task.id, { pending_input: [task.pending_input, input.text].filter(Boolean).join('\n\n'), ...(stays ? {} : { status: 'ready' }) });
+    queueChanged();
+    return present(getTask(task.id), 'task');
+  },
+});
+
+export const taskSteer = define({
+  name: 'task.steer',
+  touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
+  effect: 'write',
+  description: "Send the messages waiting for a running task's agent now, while it works, instead of after its run ends. The agent reads them before its next step. Only agents whose runtime takes messages mid-run can get them; send the message with task.message first.",
+  input: z.object({ id: z.string() }),
+  run: (input, actor): Task => {
+    const task = ownRoute(input.id, actor);
+    const waiting = task.pending_input.trim();
+    if (task.status !== 'running' || !waiting) throw new CommandError('conflict', m().nothingToSteer);
+    if (!steer(task.id, waiting)) throw new CommandError('conflict', m().cannotSteer);
+    setTask(task.id, { pending_input: '' });
+    addEvent(task.id, 'system', 'dock', m().sentNow);
+    return present(getTask(task.id), 'task');
+  },
+});
+
+export const ACCESS_CHOICES = ['task', 'project', 'refuse'] as const;
+export const taskAccess = define({
+  name: 'task.access',
+  touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
+  effect: 'write',
+  description: "Answer a task agent's request to reach an internet host its project does not list: task opens it for this task only, project adds it to the project's hosts, refuse keeps it closed for this task. When no request is left open, the agent continues in its session.",
+  input: z.object({ id: z.string(), host: z.string().trim().min(1), choice: z.enum(ACCESS_CHOICES) }),
+  run: async (input, actor): Promise<Task> => {
+    const task = ownRoute(input.id, actor);
+    const report = taskReport(task);
+    const asked = report.held?.hosts ?? [];
+    if (task.status !== 'review' || !report.held || !asked.includes(input.host)) throw new CommandError('conflict', m().hostNotAsked(input.host));
+    const project = getProject(task.project_id);
+    if (input.choice === 'project' && project) await run(projectUpdate, { id: project.id, hosts: [input.host] }, actor);
+    const access = report.access ?? { allowed: [], refused: [] };
+    const told = { task: m().hostAllowedTask, project: m().hostAllowedProject, refuse: m().hostRefused }[input.choice](input.host);
+    const left = asked.filter((host) => host !== input.host);
+    noteReport(task.id, {
+      held: { ...report.held, hosts: left },
+      access: { allowed: input.choice === 'task' ? [...access.allowed, input.host] : access.allowed, refused: input.choice === 'refuse' ? [...access.refused, input.host] : access.refused },
+    });
+    addEvent(task.id, 'user', signed(actor), told);
+    setTask(task.id, { pending_input: [task.pending_input, told].filter(Boolean).join('\n\n'), ...(left.length ? {} : { status: 'ready' }) });
+    queueChanged();
+    return present(getTask(task.id), 'task');
+  },
+});
+
+export const DENIAL_CHOICES = ['continue', 'return', 'stop'] as const;
+const MAX_NOTE_CHARS = 4_000;
+export const taskDenied = define({
+  name: 'task.denied',
+  lead: 'ask',
+  touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
+  effect: 'write',
+  description: "Decide about a task DuckDock stopped because its agent's actions were refused again and again: continue lets the agent go on in its session with the count started again, return sends it back to the agent with the note, stop leaves the task stopped with its working copy.",
+  input: z.object({ id: z.string(), choice: z.enum(DENIAL_CHOICES), note: z.string().trim().max(MAX_NOTE_CHARS).optional() }),
+  run: (input, actor): Task => {
+    const task = ownRoute(input.id, actor);
+    const report = taskReport(task);
+    if (task.status !== 'review' || !report.held?.denials?.length) throw new CommandError('conflict', m().denialsNotHeld);
+    if (input.choice === 'return' && !input.note) throw new CommandError('invalid', m().denialsNoteRequired);
+    noteReport(task.id, { held: null });
+    if (input.choice === 'stop') {
+      addEvent(task.id, 'user', signed(actor), m().denialsStopped);
+      setTask(task.id, { status: 'blocked', activity: '' });
+      return present(getTask(task.id), 'task');
+    }
+    const told = input.choice === 'return' ? m().denialsReturned(input.note ?? '') : m().denialsContinue;
+    addEvent(task.id, 'user', signed(actor), told);
+    setTask(task.id, { status: 'ready', pending_input: [task.pending_input, told].filter(Boolean).join('\n\n') });
     queueChanged();
     return present(getTask(task.id), 'task');
   },
@@ -323,6 +423,7 @@ export const taskArchive = define({
   run: (input, actor) => {
     const task = reach(input.id, actor);
     if (input.archived && task.status !== FINISHED) throw new CommandError('conflict', m().archiveOnlyDone);
+    if (input.archived) noteDecided(task.project_id, m().decidedArchived(task.title));
     return setTask(task.id, { archived: input.archived ? Date.now() : null }, false) ?? task;
   },
 });

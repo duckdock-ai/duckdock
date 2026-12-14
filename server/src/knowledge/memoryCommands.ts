@@ -2,7 +2,7 @@ import { signed } from './provenance.js';
 import { z } from 'zod';
 import { rewriteFragment } from '../agents/assist.js';
 import { CommandError, define, forbiddenText } from '../platform/command.js';
-import { deleteMemory, getMemory, getProject, MEMORY_KINDS, placeMemory, saveMemory, type MemoryEntry, confirmMemory } from '../db.js';
+import { deleteMemory, getMemory, getProject, lastConfirmed, MEMORY_KINDS, placeMemory, saveMemory, type MemoryEntry, confirmMemory } from '../db.js';
 import { saveFile } from '../platform/files.js';
 import { m } from '../platform/i18n.js';
 import { editSection, saveEdited } from './memory.js';
@@ -72,6 +72,21 @@ export const memoryConfirm = define({
     const page = confirmMemory(id);
     if (!page) throw new CommandError('not_found', m().memoryNotFound);
     return page;
+  },
+});
+
+export const memoryDiscard = define({
+  name: 'memory.discard', lead: 'never', effect: 'destructive',
+  description: 'Discard, as a person, what agents wrote to a page of the project knowledge that no person has confirmed: the page goes back to its last version a person wrote or confirmed, and a page no person ever confirmed is deleted.',
+  input: z.object({ id: z.string() }),
+  run: ({ id }, actor): { page: MemoryEntry | null } => {
+    if (actor.kind !== 'operator') throw new CommandError('forbidden', forbiddenText());
+    const page = getMemory(id);
+    if (!page) throw new CommandError('not_found', m().memoryNotFound);
+    if (page.confirmed) throw new CommandError('conflict', m().memoryAlreadyConfirmed);
+    const back = lastConfirmed(id, page.version);
+    if (!back) { deleteMemory(id); return { page: null }; }
+    return { page: saveMemory({ id, project_id: page.project_id, kind: page.kind, title: back.title, body: back.body, ...signed(actor) }) };
   },
 });
 

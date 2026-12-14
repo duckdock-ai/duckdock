@@ -61,6 +61,7 @@ export function updateConversation(id: string, f: Partial<Pick<Conversation, 'ti
   if (f.title !== undefined || f.archived !== undefined || f.mode !== undefined || f.context !== undefined) announce({ type: 'conversations', project_id: c.project_id });
 }
 export const saidSince = (c: Conversation): { messages: number; last: number } => orm.select({ messages: count(), last: sql<number>`COALESCE(${max(chat.id)}, 0)`.mapWith(Number) }).from(chat).where(and(eq(chat.conversation_id, c.id), eq(chat.role, 'user'), gt(chat.id, c.remembered))).get() ?? { messages: 0, last: 0 };
+export const spokenSince = (c: Conversation): ChatMessage[] => orm.select().from(chat).where(and(eq(chat.conversation_id, c.id), inArray(chat.role, ['user', 'agent']), gt(chat.id, c.remembered))).orderBy(asc(chat.id)).all();
 export function deleteConversation(id: string) {
   const c = getConversation(id);
   if (!c) return;
@@ -94,7 +95,9 @@ export function addChat(projectId: string, role: ChatMessage['role'], text: stri
   if (conversation.id === currentConversation(projectId).id) announce({ type: 'chat', message });
   return message;
 }
+export const lastTurnAt = (conversationId: string): number | null => orm.select({ ts: chat.ts }).from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.role, 'summary'))).orderBy(desc(chat.id)).limit(1).get()?.ts ?? null;
 export const chatLineIn = (conversationId: string, id: number): ChatMessage | undefined => orm.select().from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.id, id))).get();
+export const lineSaid = (conversationId: string, uuid: string): number | undefined => orm.select({ id: chat.id }).from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.uuid, uuid))).get()?.id;
 export const promptAfter = (conversationId: string, id: number): ChatMessage | undefined => orm.select().from(chat).where(and(eq(chat.conversation_id, conversationId), gt(chat.id, id), eq(chat.role, 'user'), sql`${chat.uuid} IS NOT NULL`)).orderBy(asc(chat.id)).limit(1).get();
 export function settleRewind(projectId: string) {
   const open = currentConversation(projectId);

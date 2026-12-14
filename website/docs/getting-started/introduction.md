@@ -68,9 +68,9 @@ What each source becomes is described in [First project](./first-project.md).
 
 ## 4. First work
 
-The last step shows what is connected and the pipeline the project came with, **Regular task**, drawn as
-ducks. It is the only pipeline built in; you build others yourself or with the lead agent. Three ways
-into real work:
+The last step shows what is connected and the three agents that are ready: Coder, Reviewer and Researcher,
+each with the line the lead agent picks it by. There is no pipeline yet: each task goes to one agent, and you
+build pipelines yourself or with the lead agent when you want more steps. Three ways into real work:
 
 - **Discuss a task.** The lead agent says briefly what it sees in the repository, asks what you want done
   and creates the task.

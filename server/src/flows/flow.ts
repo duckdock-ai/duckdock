@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { noLayout, storedEdges, storedForm, storedLayout, storedStages, flowStore, getPipeline, getTask, listPipelines, newId, setTask, updatePipeline, type FlowRun, type FlowStep, type FlowVersion, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage, type StartForm, type Task } from '../db.js';
 import { stepType } from './steps.js';
+import type { Billed as Spent } from '../shapes/tokens.shared.js';
 import { parseJson } from '../platform/stored.js';
 
 const OUTPUT_MAX = 20_000;
@@ -132,7 +133,7 @@ export function stepFailed(taskId: string): number {
   return open.tries + 1;
 }
 
-export function stepSpent(taskId: string, spent: { tokens_in: number; tokens_out: number }): void {
+export function stepSpent(taskId: string, spent: Spent): void {
   const task = getTask(taskId);
   const run = task && current(task);
   const open = run && flowStore.openStep(run.id);

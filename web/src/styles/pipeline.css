@@ -80,7 +80,6 @@
 .flow-versions { display: inline-flex; align-items: center; gap: var(--spacing-2); }
 .agent-edit { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
 .agent-edit > :nth-child(2) { flex: 1; min-width: 0; }
-.agent-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
 .agent-edit.working .agent-dot { animation: agent-pulse 1s ease-in-out infinite; }
 .react-flow__node.agent-touch .flow-node { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 30%, transparent); animation: agent-arrive .45s ease-out; }
 @keyframes agent-pulse { 50% { opacity: .35; } }

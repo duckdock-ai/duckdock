@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e6e0c512-21a2-4a3e-992a-00086b4fe786",
+  "id": "1e4115cb-44d7-4d5f-9057-304250d2e057",
   "prevIds": [
-    "e82de6b3-777f-403e-89d6-3a3d8b81469c"
+    "942e355d-43bc-4d2e-a7e5-f7d60a8ce53b"
   ],
   "ddl": [
     {
@@ -413,6 +413,36 @@
     {
       "table": "agents",
       "name": "effort",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agents",
+      "name": "subagents",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agents",
+      "name": "seed",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agents",
+      "name": "seed_hash",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -1711,6 +1741,46 @@
       "entityType": "columns"
     },
     {
+      "table": "memory_versions",
+      "name": "origin",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "memory_versions",
+      "name": "conversation_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "memory_versions",
+      "name": "message_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "memory_versions",
+      "name": "confirmed",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "skill_changes",
       "name": "id",
       "type": "integer",
@@ -2641,6 +2711,36 @@
       "entityType": "columns"
     },
     {
+      "table": "flow_steps",
+      "name": "cache_read",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "flow_steps",
+      "name": "cache_write",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "flow_steps",
+      "name": "cache_write_hour",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "flow_trials",
       "name": "id",
       "type": "text",
@@ -3402,6 +3502,16 @@
     },
     {
       "table": "projects",
+      "name": "repo_settings",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'off'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
       "name": "task_budget_tokens",
       "type": "integer",
       "notNull": true,
@@ -4122,6 +4232,16 @@
     },
     {
       "table": "runs",
+      "name": "cache_write_hour",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runs",
       "name": "context",
       "type": "text",
       "notNull": true,
@@ -4442,6 +4562,36 @@
     },
     {
       "table": "tasks",
+      "name": "cache_read",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "cache_write",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "cache_write_hour",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
       "name": "skills",
       "type": "text",
       "notNull": true,
@@ -4607,6 +4757,26 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "conversation_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "follow_up",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -4884,6 +5054,24 @@
         },
         {
           "value": "status",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "memory_versions",
+      "name": "memory_versions_conversation",
+      "columns": [
+        {
+          "value": "conversation_id",
+          "isExpression": false
+        },
+        {
+          "value": "ts",
           "isExpression": false
         }
       ],

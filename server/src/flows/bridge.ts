@@ -9,14 +9,16 @@ import { modelTools, processTools, runTools, serviceTools, type SlowTool } from 
 import { HTTP, localUrl } from '../platform/http.js';
 import { z } from 'zod';
 import { extensionRunTools } from './extensionPoints.js';
-import { loadedAtStart, runMayHave } from './runToolSets.js';
+import { loadedAtStart, ofOtherRole, runMayHave, STEP_RESULT } from './runToolSets.js';
+import { m } from '../platform/i18n.js';
 
 const RUN_TOKEN_BYTES = 24;
 export const RPC_UNAUTHORIZED = -32001;
 
 const runs = new Map<string, ToolContext>();
 const tools = (): (DockTool | SlowTool)[] => [...memoryTools, ...diagramTools, ...runTools(), ...processTools, ...modelTools, ...serviceTools];
-export const runToolsOf = (ctx: ToolContext): McpTool<ToolContext>[] => [...tools(), ...extensionRunTools(ctx)].filter((tool) => runMayHave(tool, ctx)).map((tool) => ({ ...tool, loaded: loadedAtStart(tool, ctx) }));
+const refusedHere = (name: string, ctx: ToolContext) => (): never => { throw new Error(m().toolOfOtherStep(name, STEP_RESULT[ctx.role])); };
+export const runToolsOf = (ctx: ToolContext): McpTool<ToolContext>[] => [...tools(), ...extensionRunTools(ctx)].filter((tool) => runMayHave(tool, ctx)).map((tool) => ({ ...tool, loaded: loadedAtStart(tool, ctx), ...(ofOtherRole(tool, ctx) ? { run: refusedHere(tool.name, ctx) } : {}) }));
 
 export interface RunToolParts { tools: Record<string, ToolSpec>; native: NativeTool[]; close: () => void }
 export function runToolParts(ctx: ToolContext, ownTools: boolean): RunToolParts {

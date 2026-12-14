@@ -1,10 +1,19 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { z } from 'zod';
-import { CONTINUE_AFTER_CUT, MAX_LENGTH_CUTS, runLoop, STOPPED_TOOL, type LoopSpec, type LoopTool } from '../src/agents/adapters/duckdock/loop.js';
-import { contextOf, memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
-import { ModelLimited, type Answer, type Message, type ModelPort, type Part, type TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
+import { CONTINUE_AFTER_CUT, EMPTY_ANSWER_NOTE, MAX_LENGTH_CUTS, runLoop, STOPPED_TOOL, type LoopSpec, type LoopTool } from '../src/agents/adapters/duckdock/loop.js';
+import { ceilingOf, keptTokens, MIN_WINDOW_TOKENS } from '../src/agents/adapters/duckdock/compaction.js';
+import { RESULT_CHARS, XL_RESULT_CHARS, XL_WINDOW_TOKENS } from '../src/agents/adapters/duckdock/toolOutput.js';
+import { unparsedInput } from '../src/agents/adapters/duckdock/toolCallRepair.js';
+import { contextOf, INTERRUPTED_TOOL, memoryStore, RESTART_NOTE } from '../src/agents/adapters/duckdock/sessionStore.js';
+import { ModelLimited, PERSON_WAIT_CACHE_TTL, type Answer, type Message, type ModelPort, type Part, type TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
 import type { AgentEvent } from '../src/agents/adapters/types.js';
 import { m } from '../src/platform/i18n.js';
+
+const scratch = mkdtempSync(join(tmpdir(), 'duckdock-scratch-'));
+afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
 const TOKENS = { input: 100, output: 20, cacheRead: 40, cacheWrite: 0 };
 const TURNS = 10;
@@ -37,7 +46,7 @@ const tool = (name: string, run: LoopTool['run'], parallel = true): LoopTool => 
 });
 
 function specOf(port: ModelPort, over: Partial<LoopSpec> = {}): LoopSpec {
-  return { port, model: 'm', system: 'sys', tools: [], prompt: [{ type: 'text', text: 'go' }], maxTurns: TURNS, signal: new AbortController().signal, guard: () => ({ allow: true }), store: memoryStore(), sessionId: null, fork: false, taskId: 't', ...over };
+  return { port, model: 'm', system: 'sys', tools: [], prompt: [{ type: 'text', text: 'go' }], maxTurns: TURNS, signal: new AbortController().signal, guard: () => ({ allow: true }), store: memoryStore(), scratch, sessionId: null, fork: false, taskId: 't', ...over };
 }
 async function eventsOf(spec: LoopSpec): Promise<AgentEvent[]> {
   const all: AgentEvent[] = [];
@@ -168,5 +177,89 @@ test('a cut answer is asked to continue a few times, a refusal and a rate limit 
   expect(finished(refused)).toEqual({ type: 'finished', ok: false, error: m().modelRefused('policy') });
   const limitedPort: ModelPort = { limits: async () => ({ window: null, output: 1 }), turn: async function* () { yield* []; throw new ModelLimited('429 rate limit', RESET_AT); } };
   const limited = await eventsOf(specOf(limitedPort));
-  expect(limited.slice(-3)).toEqual([{ type: 'limited', until: RESET_AT }, { type: 'usage', turns: 1 }, { type: 'finished', ok: false, error: '429 rate limit' }]);
+  expect(limited.slice(-3)).toEqual([{ type: 'limited', until: RESET_AT }, { type: 'usage', turns: 1 }, { type: 'finished', ok: false, error: '429 rate limit', kind: 'rate_limit' }]);
+});
+
+test('a session cut off while its tools ran resumes with every call answered as interrupted, and results without a call are dropped', async () => {
+  const store = memoryStore();
+  const id = store.create('t', 'sys');
+  store.append(id, { kind: 'message', message: { role: 'user', parts: [{ type: 'text', text: 'go' }, { type: 'tool_result', id: 'stray', text: 'lost', isError: false, pictures: [] }] } });
+  store.append(id, { kind: 'message', message: calls(['Read', { path: 'a' }], ['Bash', { path: 'make' }]).message });
+  const seen: TurnRequest[] = [];
+  const events = await eventsOf(specOf(fakePort([() => says('checked')], seen), { store, sessionId: id, prompt: [{ type: 'text', text: 'go on' }] }));
+  expect(finished(events)).toEqual({ type: 'finished', ok: true });
+  const sent = seen[0]?.messages ?? [];
+  expect(sent.map((msg) => msg.role)).toEqual(['user', 'assistant', 'user', 'user']);
+  expect(sent[0]?.parts).toEqual([{ type: 'text', text: 'go' }]);
+  expect(sent[2]?.parts).toEqual([
+    { type: 'tool_result', id: 'c0', text: INTERRUPTED_TOOL, isError: true, pictures: [] },
+    { type: 'tool_result', id: 'c1', text: INTERRUPTED_TOOL, isError: true, pictures: [] },
+    { type: 'text', text: RESTART_NOTE },
+  ]);
+  expect(contextOf(store.read(id) ?? []).slice(0, 4)).toEqual(sent);
+});
+
+test('a tool result longer than the window allows is cut to its head and tail, and the whole text is saved where the agent can read it', async () => {
+  const long = `start-${'x'.repeat(XL_RESULT_CHARS * 2)}-end`;
+  const resultIn = async (window: number | null) => {
+    const seen: TurnRequest[] = [];
+    const scripted = fakePort([() => calls(['Read', { path: 'a' }]), () => says('ok')], seen);
+    await eventsOf(specOf({ ...scripted, limits: async () => ({ window, output: 1000 }) }, { tools: [tool('Read', () => ({ text: long }))] }));
+    return lastResults(seen[1])[0]?.text ?? '';
+  };
+  const small = await resultIn(null);
+  expect(small.length).toBeLessThan(RESULT_CHARS * 2);
+  expect(small.startsWith('start-')).toBe(true);
+  expect(small.endsWith('-end')).toBe(true);
+  const saved = /all of it is in (\S+):/.exec(small)?.[1] ?? '';
+  expect(saved.startsWith(scratch)).toBe(true);
+  expect(readFileSync(saved, 'utf8')).toBe(long);
+  const large = await resultIn(XL_WINDOW_TOKENS);
+  expect(large.length).toBeGreaterThan(RESULT_CHARS * 2);
+  expect(large.length).toBeLessThan(XL_RESULT_CHARS * 2);
+});
+
+test('every model call names the session, and keeps the cache an hour once the run says it waits on a person', async () => {
+  const seen: TurnRequest[] = [];
+  let asked = false;
+  const port = fakePort([() => calls(['ask_operator', { path: 'q' }]), () => says('asked')], seen);
+  const ask = tool('ask_operator', () => { asked = true; return { text: 'asked' }; }, false);
+  const events = await eventsOf(specOf(port, { tools: [ask], waitsOnPerson: () => asked }));
+  const started = events.find((e) => e.type === 'started');
+  expect(seen.map((r) => r.sessionId)).toEqual([started?.type === 'started' ? started.sessionId : 'none', started?.type === 'started' ? started.sessionId : 'none']);
+  expect(seen.map((r) => r.cacheTtl)).toEqual([undefined, PERSON_WAIT_CACHE_TTL]);
+});
+
+test('a model whose window is too small for the work is refused before the run starts, with how to raise it', async () => {
+  const seen: TurnRequest[] = [];
+  const store = memoryStore();
+  const scripted = fakePort([() => says('never')], seen);
+  const small = MIN_WINDOW_TOKENS - 1;
+  const events = await eventsOf(specOf({ ...scripted, limits: async () => ({ window: small, output: 1000 }) }, { store }));
+  expect(seen).toHaveLength(0);
+  expect(events.some((e) => e.type === 'started')).toBe(false);
+  expect(finished(events)).toEqual({ type: 'finished', ok: false, error: m().windowTooSmall(small, MIN_WINDOW_TOKENS) });
+  expect(m().windowTooSmall(small, MIN_WINDOW_TOKENS)).toContain('num_ctx');
+  const enough = await eventsOf(specOf({ ...scripted, limits: async () => ({ window: MIN_WINDOW_TOKENS, output: 1000 }) }));
+  expect(finished(enough)).toEqual({ type: 'finished', ok: true });
+  expect(ceilingOf(MIN_WINDOW_TOKENS)).toBeGreaterThan(keptTokens(MIN_WINDOW_TOKENS) * 2);
+});
+
+test('once the guard ends the run, every call left in the answer is stopped, however malformed', async () => {
+  const seen: TurnRequest[] = [];
+  const port = fakePort([() => calls(['Read', { path: 'a' }], ['Raed', { path: 'b' }], ['Read', unparsedInput('{"path": ')]), () => says('never')], seen);
+  const events = await eventsOf(specOf(port, { tools: [tool('Read', () => ({ text: 'body' }))], guard: () => ({ allow: false, reason: 'looping', end: 'the run repeats itself' }) }));
+  const results = events.flatMap((e) => (e.type === 'tool_result' ? [e.text] : []));
+  expect(results).toEqual(['looping', STOPPED_TOOL, STOPPED_TOOL]);
+  expect(finished(events)).toEqual({ type: 'finished', ok: false, error: 'the run repeats itself' });
+});
+
+test('an empty answer is asked once to go on, and a second empty answer fails the step with the reason', async () => {
+  const empty = (): Answer => ({ message: { role: 'assistant', parts: [] }, stop: 'done', refusal: '', usage: TOKENS });
+  const seen: TurnRequest[] = [];
+  const recovered = await eventsOf(specOf(fakePort([empty, () => says('done now')], seen)));
+  expect(finished(recovered)).toEqual({ type: 'finished', ok: true });
+  expect(seen[1]?.messages.at(-1)).toEqual({ role: 'user', parts: [{ type: 'text', text: EMPTY_ANSWER_NOTE }] });
+  const silent = await eventsOf(specOf(fakePort([empty, empty, () => says('never')])));
+  expect(finished(silent)).toEqual({ type: 'finished', ok: false, error: m().answerEmpty });
 });

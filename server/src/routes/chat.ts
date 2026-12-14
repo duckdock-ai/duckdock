@@ -11,7 +11,8 @@ import { personNoteAdd, personNoteRemove, personNotesList } from '../chat/person
 import { chatRestore, chatRewind, conversationFork } from '../chat/branch.js';
 import { asidesOf, chatAside, chatAsideDismiss } from '../chat/aside.js';
 import { contextOf } from '../chat/context.js';
-import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatSend, chatStop, chatUnqueue, conversationDelete, conversationOpen, conversationUpdate, noticeRead } from '../chat/chatCommands.js';
+import { draftDiscard, draftSave } from '../chat/drafts.js';
+import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatSend, chatSendNow, chatStop, chatUnqueue, conversationDelete, conversationOpen, conversationUpdate, noticeRead } from '../chat/chatCommands.js';
 import { CommandError, personOf, run } from '../platform/command.js';
 import { currentConversation, listChat, listConversations } from '../db.js';
 import { HTTP, body, command, type Env } from '../platform/http.js';
@@ -24,9 +25,12 @@ export function chatRoutes(app: Hono<Env>): void {
   app.post('/api/projects/:id/chat/rewind', async (c) => command(c, chatRewind, { ...(await body(c)), project_id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/restore', (c) => command(c, chatRestore, { project_id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/fork', async (c) => command(c, conversationFork, { ...(await body(c)), project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/chat/queue/:qid/now', (c) => command(c, chatSendNow, { project_id: c.req.param('id'), id: c.req.param('qid') }));
   app.delete('/api/projects/:id/chat/queue/:qid', (c) => command(c, chatUnqueue, { project_id: c.req.param('id'), id: c.req.param('qid') }));
   app.post('/api/projects/:id/chat', async (c) => command(c, chatSend, { ...(await body(c)), project_id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/answer', async (c) => command(c, chatAnswer, { ...(await body(c)), project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/drafts/:draft/save', async (c) => command(c, draftSave, { ...(await body(c)), project_id: c.req.param('id'), id: c.req.param('draft') }));
+  app.post('/api/projects/:id/drafts/:draft/discard', async (c) => command(c, draftDiscard, { project_id: c.req.param('id'), id: c.req.param('draft') }));
   app.post('/api/projects/:id/chat/dismiss', async (c) => command(c, chatDismiss, { ...(await body(c)), project_id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/decide', async (c) => {
     try { return c.json(await run(chatDecide, { ...(await body(c)), project_id: c.req.param('id') }, c.get('actor'))); }

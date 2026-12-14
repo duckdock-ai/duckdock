@@ -73,7 +73,7 @@ Three other things stop a run before it starts. They look similar and are not th
 
 | What | Where it is set | What happens |
 |---|---|---|
-| The spending limit of a task or of a project per day | [Project settings](../concepts/projects.md#spending-limits) | The run does not start; the task stops with an explanation and waits for a person. |
+| The spending limit of a task or of a project per day | [Project settings](../concepts/projects.md#spending-limits) | The run does not start; the task stops with an explanation and waits for a person. Past the daily limit the lead agent does not answer either. |
 | The daily budget of a connection | The connection | The connection is not given to an agent; the run moves to the next one that fits. |
 | The turn limit of an agent | The agent | The step goes on hold with the session kept; a repeated start continues from the same place. |
 

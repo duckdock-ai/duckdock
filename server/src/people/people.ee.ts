@@ -18,7 +18,7 @@ const MAX_ROLES = 12;
 const MAX_PERSON_NAME_CHARS = 60;
 const MAX_INVITE_NOTE_CHARS = 80;
 
-onForbid(() => m().roleForbids, (name) => m().leadReadOnly(name));
+onForbid(() => m().roleForbids, (name) => m().leadReadOnly(name), (name) => m().draftOnly(name));
 
 export const EFFECTS: Effect[] = ['read', 'write', 'destructive'];
 export interface Role { id: string; name: string; effects: Effect[]; manage: boolean }

@@ -1,8 +1,10 @@
 import type { Message, ModelPort, Part, TurnEvent } from './transcript.js';
-import { textOf } from './transcript.js';
+import { ModelError, textOf } from './transcript.js';
+import { m } from '../../../platform/i18n.js';
 
 export const RESERVE_TOKENS = 16_384;
 export const WINDOW_SHARE = 0.85;
+export const MIN_WINDOW_TOKENS = 32_768;
 export const KEEP_RECENT_TOKENS = 20_000;
 export const CHARS_PER_TOKEN = 4;
 export const RENDERED_RESULT_CHARS = 2000;
@@ -24,9 +26,10 @@ const SUMMARY_SECTIONS = [
 ];
 
 const OVERFLOW = /prompt is too long|context.{0,20}(length|window)|maximum context|too many tokens|exceeds? the context/i;
-export const isOverflow = (error: unknown): boolean => error instanceof Error && OVERFLOW.test(error.message);
+export const isOverflow = (error: unknown): boolean => (error instanceof ModelError ? error.kind === 'context_overflow' : error instanceof Error && OVERFLOW.test(error.message));
 
 export const ceilingOf = (window: number): number => Math.min(window - RESERVE_TOKENS, Math.floor(window * WINDOW_SHARE));
+export const windowRefusal = (window: number | null): string | null => (window !== null && window < MIN_WINDOW_TOKENS ? m().windowTooSmall(window, MIN_WINDOW_TOKENS) : null);
 export const compactionDue = (input: number, window: number | null): boolean => window !== null && input >= ceilingOf(window);
 
 const partChars = (part: Part): number => {

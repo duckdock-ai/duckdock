@@ -47,11 +47,19 @@ Above the buttons DuckDock says what follows your acceptance, by the names of th
 decision of a person: "After you accept: Merge → Deploy to staging → On staging". When nothing follows, it says
 that the changes stay on the task's branch.
 
+The accepting button says what it does when the person step leaves it unnamed: **Apply changes** when a merge
+follows, **Accept result** when there is nothing to merge (a research answer, a review, a worker that changed
+nothing, whose copy and branch are already removed).
+
 The two buttons can carry your own words. The person step has two optional settings, the name of the accepting
 decision and the name of the returning one: "Approve the release" and "Reject" instead of "Accept" and "Return
 with a remark".
 
-After you press the accepting button there are five seconds to undo it.
+After you press the accepting button there are five seconds to undo it. Then the task panel says what happened
+and what follows, in one line: "Accepted: … Nothing to merge; the task is done", "Changes applied to main
+(3 files)", "Returned to Coder with your note". The same line goes into the chat with the lead agent, into the
+conversation the task came from. It costs no model turn; only when you asked the lead agent to go on once the task
+is accepted does the accepted result bring it back, once, to propose the next step.
 
 ## Merging is yours
 
@@ -59,8 +67,9 @@ An agent cannot merge into the base branch, and its shell refuses `git push`. Th
 DuckDock itself at a merge step of the pipeline, never by the acceptance itself. It is always a separate commit
 that names the task's branch, so an accepted task can be undone later with `task.undo`.
 
-How accepted work is delivered is therefore the pipeline's business. The default pipeline ends with a
-[`merge`](./step-types.md#merge) step after the person. Put a pull request there instead, add a push or a
+How accepted work is delivered is therefore the route's business. A task given to an agent that changes files
+ends with a [`merge`](./step-types.md#merge) step after the person, and so does a pipeline saved as a list of
+agent steps. Put a pull request there instead, add a push or a
 request to a service after the merge, or leave delivery out and the accepted changes stay on the task's branch.
 
 ## Doubt before handing over
@@ -85,7 +94,9 @@ How you hear about it is your own choice: the bell in DuckDock, a system notific
 connected chat, per kind of event, with quiet hours and a daily digest. See
 [For me and notifications](../using/for-me-and-notifications.md).
 
-A project can also let these events wake the lead agent (*Settings → Project → Notifications*, *When to wake
-the lead agent*). A woken lead agent reads the task and proposes a decision with options: accept and merge,
+A project also chooses which of these events the lead agent hears about (*Settings → Project → Notifications*,
+*What the lead agent hears about*). The chat shows a short "waits for you" line with links, and the lead agent
+gets the same list with your next message; it never starts a turn by itself for a task event. Ask it about a
+task and it proposes a decision with options: accept the result (nothing to merge), apply the changes (merge),
 return to the author, write to the task agent, run again, archive, or do nothing. It only proposes; a person
-chooses. Each wake-up costs tokens.
+chooses.

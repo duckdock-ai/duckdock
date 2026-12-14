@@ -1,12 +1,11 @@
 import type { Pulse } from '../../pulse.shared.js';
+import { promptTally } from '../../pulse.js';
 import type { TurnEvent } from './transcript.js';
 
 export function turnMeter(started = Date.now()) {
   let settled = 0;
   let current = 0;
-  let input = 0;
-  let cacheRead = 0;
-  let cacheWrite = 0;
+  const prompt = promptTally();
   let thinking: number | null = null;
   let thought = 0;
   const think = (on: boolean): boolean => {
@@ -25,14 +24,12 @@ export function turnMeter(started = Date.now()) {
           const { usage } = ev.answer;
           settled += usage.output;
           current = 0;
-          input += usage.input;
-          cacheRead += usage.cacheRead;
-          cacheWrite += usage.cacheWrite;
+          prompt.add(usage.input, usage.cacheRead, usage.cacheWrite, usage.cacheWriteHour ?? 0);
           return true;
         }
         default: { const unknown: never = ev; return unknown; }
       }
     },
-    pulse: (): Pulse => ({ started, tokens: settled + current, input, cacheRead, cacheWrite, thinking, thought }),
+    pulse: (): Pulse => ({ started, tokens: settled + current, ...prompt.shown(), thinking, thought }),
   };
 }

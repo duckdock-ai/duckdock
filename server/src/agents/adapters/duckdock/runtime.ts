@@ -7,18 +7,19 @@ import { m } from '../../../platform/i18n.js';
 import { DUCKDOCK_TOOL } from '../../../platform/toolServer.js';
 import { directApiOf, DUCKDOCK_RUNTIME } from '../../directApi.js';
 import { skillsText } from '../codexTools.js';
-import { AGENT_RULES, CLAUDE_RULES, missedRules, readable } from '../projectRules.js';
+import { AGENT_RULES, CLAUDE_RULES, agentRulesFile, missedRules, readable } from '../projectRules.js';
 import { NETWORK_ASK, type AgentEvent, type AgentRuntime, type NativeTool, type RunSpec } from '../types.js';
-import { fileTools } from './fileTools.js';
 import { mcpTools } from './mcpTools.js';
-import { hostEnv } from '../hostEnv.js';
+import { agentEnv } from '../hostEnv.js';
 import { startProxy } from './proxy.js';
 import { sandboxReady } from './sandbox.js';
-import { bashTool, type ShellPlace } from './shellTool.js';
-import { webFetchTool } from './webFetch.js';
+import type { ShellPlace } from './shellTool.js';
 import { runLoop, type LoopTool } from './loop.js';
 import { scopeOf } from './scope.js';
+import { builtinTools } from './toolSet.js';
 import { dbSessionStore } from './dbSessionStore.js';
+import { reapShells, shellLog, type ShellLog } from './shellReaper.js';
+import { windowRefusal } from './compaction.js';
 import type { ModelPort, Part } from './transcript.js';
 
 const anyInput = z.record(z.string(), z.unknown());
@@ -38,33 +39,44 @@ export function nativeTool(tool: NativeTool): LoopTool {
 }
 
 function rulesOf(cwd: string): string {
-  const own = readable(join(cwd, AGENT_RULES))?.trim();
-  return [own ? m().projectRulesFrom(AGENT_RULES, own) : '', missedRules(cwd, AGENT_RULES, CLAUDE_RULES)].filter(Boolean).join('\n\n');
+  const file = agentRulesFile(cwd);
+  const own = readable(join(cwd, file))?.trim();
+  return [own ? m().projectRulesFrom(file, own) : '', missedRules(cwd, AGENT_RULES, CLAUDE_RULES)].filter(Boolean).join('\n\n');
 }
 
-export const systemOf = (spec: RunSpec): string => [BASE_PROMPT, `Working copy: ${spec.cwd}`, spec.systemPrompt, rulesOf(spec.cwd), skillsText(spec.pluginParts?.skills ?? [])].filter(Boolean).join('\n\n');
+export const systemOf = (spec: RunSpec): string => [BASE_PROMPT, spec.systemPrompt, rulesOf(spec.cwd), skillsText(spec.pluginParts?.skills ?? [])].filter(Boolean).join('\n\n');
 
-export const promptOf = (spec: RunSpec, notes: string[] = []): Part[] => [...(spec.images ?? []).map((picture): Part => ({ type: 'image', picture })), { type: 'text', text: [...notes, spec.prompt].join('\n\n') }];
+const placeOf = (spec: RunSpec): string[] => (spec.sessionId ? [] : [`Working copy: ${spec.cwd}`]);
+export const promptOf = (spec: RunSpec, notes: string[] = []): Part[] => [...(spec.images ?? []).map((picture): Part => ({ type: 'image', picture })), { type: 'text', text: [...placeOf(spec), ...notes, spec.prompt].join('\n\n') }];
 
-function portOf(spec: RunSpec): ModelPort | null {
-  const connection = spec.connectionId ? getConnection(spec.connectionId) : undefined;
+function portOf(connectionId: string | undefined): ModelPort | null {
+  const connection = connectionId ? getConnection(connectionId) : undefined;
   const api = directApiOf(connection);
   return api && connection ? api.port(connection) : null;
 }
 
-export interface Workbench { tools: LoopTool[]; notes: string[]; close(): Promise<void> }
+const noLimits = (): null => null;
+
+export interface Workbench { tools: LoopTool[]; notes: string[]; scratch: string; shells: ShellLog; close(): Promise<void> }
 
 export async function workbench(spec: RunSpec): Promise<Workbench> {
   const scratch = mkdtempSync(join(tmpdir(), 'duckdock-run-'));
   const scope = scopeOf(spec.cwd, spec.isolation?.read ?? [], scratch);
   const proxy = spec.isolation ? await startProxy(async (host) => spec.guard(NETWORK_ASK, { host }, false)) : null;
-  const env = { ...hostEnv(), ...spec.env };
-  const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null };
+  const env = agentEnv(spec.env);
+  const shells = shellLog(dbSessionStore);
+  const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, processes: shells };
   const servers = await mcpTools({ ...spec.tools, ...spec.pluginParts?.mcp }, env);
+  const builtins = builtinTools(place, spec.model);
+  const without = new Set(spec.withoutTools ?? []);
   return {
-    tools: [...fileTools(scope), bashTool(place), webFetchTool(), ...(spec.native ?? []).map(nativeTool), ...servers.tools],
+    tools: [...builtins.tools, ...(spec.native ?? []).map(nativeTool), ...servers.tools].filter((tool) => !without.has(tool.name)),
+    scratch,
+    shells,
     notes: servers.failed.length ? [`These tool servers did not start, so their tools are missing: ${servers.failed.join('; ')}`] : [],
     close: async () => {
+      builtins.close();
+      shells.endAll();
       await servers.close();
       proxy?.close();
       rmSync(scratch, { recursive: true, force: true });
@@ -77,18 +89,27 @@ export const duckdock: AgentRuntime = {
   label: 'DuckDock',
   forks: true,
   ownTools: true,
+  steers: true,
   available: async () => true,
+  refusal: async (connectionId, model) => {
+    const limits = await portOf(connectionId)?.limits(model).catch(noLimits);
+    return limits ? windowRefusal(limits.window) : null;
+  },
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
-    const port = portOf(spec);
+    const port = portOf(spec.connectionId);
     if (!port) { yield { type: 'finished', ok: false, error: m().needsDirectApi }; return; }
     if (spec.isolation && !sandboxReady()) { yield { type: 'finished', ok: false, error: m().sandboxMissing }; return; }
+    if (spec.sessionId && spec.fork !== true) reapShells(dbSessionStore, spec.sessionId);
     const bench = await workbench(spec);
     try {
-      yield* runLoop({
+      for await (const ev of runLoop({
         port, model: spec.model, effort: spec.effort, system: systemOf(spec), tools: bench.tools, prompt: promptOf(spec, bench.notes),
-        maxTurns: spec.maxTurns, signal: spec.abort.signal, guard: spec.guard, store: dbSessionStore, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null,
-      });
+        maxTurns: spec.maxTurns, signal: spec.abort.signal, guard: spec.guard, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null,
+      })) {
+        if (ev.type === 'started') bench.shells.bind(ev.sessionId);
+        yield ev;
+      }
     } finally {
       await bench.close();
     }

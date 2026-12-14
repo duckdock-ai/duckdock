@@ -1,5 +1,6 @@
 import { withIdleSession } from '../agents/adapters/idleSession.js';
 import { hostEnv } from '../agents/adapters/hostEnv.js';
+import { claudeSettingSources, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { type Project } from '../db.js';
 import { connectionEnv, connectionFor } from '../agents/connections.js';
 import { roleRun } from '../settings/config.js';
@@ -19,7 +20,7 @@ const knownCommands = cache<LeadCommand[]>({ name: 'chat.lead-commands', ttlMs: 
 export async function leadCommands(project: Project): Promise<LeadCommand[]> {
   return knownCommands.load(project.id, async () => {
     const env = { ...hostEnv(), ...connectionEnv(leadConnection()) };
-    const found = await withIdleSession({ cwd: project.repo_path, settingSources: ['project'], env }, COMMANDS_WITHIN_MS, (session) => session.supportedCommands());
+    const found = await withIdleSession({ cwd: project.repo_path, settingSources: claudeSettingSources(trustsRepoSettings(project)), env }, COMMANDS_WITHIN_MS, (session) => session.supportedCommands());
     return found.map((one) => ({ name: one.name, description: one.description, hint: one.argumentHint }));
   });
 }

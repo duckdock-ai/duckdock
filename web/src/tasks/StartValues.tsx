@@ -51,7 +51,7 @@ export function CallLinks({ task, state }: { task: Task; state: State }) {
   if (!caller && !called.length) return null;
   return (
     <>
-      {caller && <section><h3>{t.call.calledBy}</h3><TaskLink task={caller} /></section>}
+      {caller && <section><h3>{task.pipeline_id ? t.call.calledBy : t.call.answerFor}</h3><TaskLink task={caller} /></section>}
       {called.length > 0 && <section><h3>{t.call.called}</h3><div className="call-links">{called.map((one) => <TaskLink key={one.id} task={one} />)}</div></section>}
     </>
   );

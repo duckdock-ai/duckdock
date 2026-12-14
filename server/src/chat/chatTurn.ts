@@ -6,7 +6,7 @@ import { type PersonRef } from '../platform/command.js';
 import { Looking } from './chatLooking.js';
 
 export interface ChatImage { type: string; data: string }
-export interface Turn { id?: string; uuid?: string; bare?: boolean; text: string; images: ChatImage[]; names?: string[]; sender?: PersonRef; looking?: Looking; asked?: boolean; kept?: string[]; trying?: string[] }
+export interface Turn { id?: string; uuid?: string; bare?: boolean; text: string; images: ChatImage[]; names?: string[]; sender?: PersonRef; looking?: Looking; asked?: boolean; trying?: string[] }
 const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const MAX_IMAGES = 6;
 const MAX_IMAGE_BYTES = 5_242_880;

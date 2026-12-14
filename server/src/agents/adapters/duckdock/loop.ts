@@ -1,14 +1,18 @@
 import { z } from 'zod';
 import type { Effort } from '../../../platform/effort.shared.js';
 import { m } from '../../../platform/i18n.js';
-import { RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AgentEvent, type AgentEventOf, type GuardVerdict } from '../types.js';
+import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox } from '../types.js';
 import { noticeDue } from '../turnsNotice.js';
-import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS } from './compaction.js';
+import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS, windowRefusal } from './compaction.js';
 import { turnMeter } from './meter.js';
+import { checkedCall, rawArguments } from './toolCallRepair.js';
 import { openSession, type SessionStore } from './sessionStore.js';
-import { callsOf, ModelLimited, type Answer, type JsonObjectSchema, type Message, type ModelLimits, type ModelPort, type Part, type Picture, type ToolDecl } from './transcript.js';
+import { loops } from './repetition.js';
+import { capped, resultChars } from './toolOutput.js';
+import { callsOf, textOf, ModelError, ModelLimited, PERSON_WAIT_CACHE_TTL, type Answer, type JsonObjectSchema, type Message, type ModelLimits, type ModelPort, type Part, type Picture, type ToolDecl } from './transcript.js';
 
 export const TOOL_ERROR_CHARS = 2048;
+export const EMPTY_ANSWER_NOTE = 'Your last answer was empty. Continue the task, or say what you finished and why.';
 export const MAX_LENGTH_CUTS = 3;
 export const CONTINUE_AFTER_CUT = 'Your last answer was cut off by the output limit. Continue from where it stopped, and break the remaining work into smaller pieces.';
 export const STOPPED_TOOL = 'The run was stopped before this tool ran.';
@@ -35,6 +39,9 @@ export interface LoopSpec {
   signal: AbortSignal;
   guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
   store: SessionStore;
+  scratch: string;
+  inbox?: Inbox | undefined;
+  waitsOnPerson?: (() => boolean) | undefined;
   sessionId: string | null;
   fork: boolean;
   taskId: string | null;
@@ -57,6 +64,8 @@ interface Run {
   limits: ModelLimits;
   lastInput: number;
   overflows: number;
+  ended: string | null;
+  emptied: boolean;
 }
 
 const failure = (id: string, text: string): ToolResult => ({ type: 'tool_result', id, text: text.slice(0, TOOL_ERROR_CHARS), isError: true, pictures: [] });
@@ -68,18 +77,30 @@ function remember(run: Run, message: Message) {
   run.spec.store.append(run.id, { kind: 'message', message });
 }
 
+async function malformed(run: Run, call: ToolCall, answer: string): Promise<ToolResult> {
+  const verdict = await run.spec.guard(MALFORMED_CALL, { tool: call.name, raw: rawArguments(call.input) }, true);
+  if (verdict.end) {
+    run.ended = verdict.end;
+    return failure(call.id, verdict.reason ?? verdict.end);
+  }
+  return failure(call.id, verdict.note ? `${answer}\n\n${verdict.note}` : answer);
+}
+
 async function callTool(run: Run, call: ToolCall): Promise<ToolResult> {
   const { signal, guard } = run.spec;
-  const tool = run.tools.get(call.name);
-  if (!tool) return failure(call.id, `No tool named "${call.name}" is available. Use one of: ${[...run.tools.keys()].join(', ')}.`);
-  if (signal.aborted) return failure(call.id, STOPPED_TOOL);
-  const parsed = tool.input.safeParse(call.input);
-  if (!parsed.success) return failure(call.id, `Invalid arguments for tool "${call.name}":\n${z.prettifyError(parsed.error)}\nArguments provided: ${JSON.stringify(call.input)}\nFix the arguments and call the tool again.`);
-  const verdict = await guard(tool.guardName ?? call.name, parsed.data, true);
-  if (!verdict.allow) return failure(call.id, verdict.reason ?? m().deniedByPolicy);
+  if (signal.aborted || run.ended) return failure(call.id, STOPPED_TOOL);
+  const checked = checkedCall(call, run.tools);
+  if (!checked.ok) return malformed(run, call, checked.answer);
+  const { tool, parsed } = checked;
+  const verdict = await guard(tool.guardName ?? call.name, parsed, true);
+  if (!verdict.allow) {
+    if (verdict.end) run.ended = verdict.end;
+    return failure(call.id, verdict.reason ?? m().deniedByPolicy);
+  }
   try {
-    const answer = await tool.run(parsed.data, signal);
-    return { type: 'tool_result', id: call.id, text: answer.text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
+    const answer = await tool.run(parsed, signal);
+    const text = capped(answer.text, resultChars(run.limits.window), run.spec.scratch);
+    return { type: 'tool_result', id: call.id, text: verdict.note ? `${text}\n\n${verdict.note}` : text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
   } catch (error) {
     return failure(call.id, error instanceof Error ? error.message : String(error));
   }
@@ -122,7 +143,8 @@ async function* compactNow(run: Run): AsyncGenerator<AgentEvent, boolean> {
 async function* ask(run: Run): AsyncGenerator<AgentEvent, Answer> {
   const { port, model, effort, signal } = run.spec;
   let answer: Answer | null = null;
-  for await (const ev of port.turn({ model, effort, signal, system: run.system, tools: run.decls, messages: run.context }, run.limits.output)) {
+  const cacheTtl = run.spec.waitsOnPerson?.() ? PERSON_WAIT_CACHE_TTL : undefined;
+  for await (const ev of port.turn({ model, effort, signal, system: run.system, tools: run.decls, messages: run.context, sessionId: run.id, cacheTtl }, run.limits.output)) {
     if (ev.kind === 'answer') answer = ev.answer;
     if (run.meter.take(ev)) yield { type: 'pulse', pulse: run.meter.pulse() };
   }
@@ -137,10 +159,18 @@ function* told(message: Message): Generator<AgentEvent> {
   }
 }
 
+const emptyAnswer = (message: Message): boolean => !textOf(message) && callsOf(message).length === 0;
+function askedAgain(run: Run): Finished | null {
+  if (run.emptied) return failed(m().answerEmpty);
+  run.emptied = true;
+  remember(run, { role: 'user', parts: [{ type: 'text', text: EMPTY_ANSWER_NOTE }] });
+  return null;
+}
+
 async function* settle(run: Run, answer: Answer): AsyncGenerator<AgentEvent, Finished | null> {
   switch (answer.stop) {
     case 'refusal': return failed(m().modelRefused(answer.refusal));
-    case 'done': return { type: 'finished', ok: true };
+    case 'done': return emptyAnswer(answer.message) ? askedAgain(run) : { type: 'finished', ok: true };
     case 'length': {
       if (run.cuts >= MAX_LENGTH_CUTS) return failed(m().answerCut);
       run.cuts += 1;
@@ -155,23 +185,24 @@ async function* settle(run: Run, answer: Answer): AsyncGenerator<AgentEvent, Fin
         parts.push({ type: 'text', text: m().turnsNotice(run.turns, run.spec.maxTurns) });
       }
       remember(run, { role: 'user', parts });
-      return null;
+      return run.ended ? failed(run.ended) : null;
     }
     default: { const unknown: never = answer.stop; return unknown; }
   }
 }
 
 async function* overflowed(run: Run, error: unknown): AsyncGenerator<AgentEvent, Finished | null> {
-  if (!isOverflow(error) || run.overflows >= MAX_OVERFLOW_COMPACTIONS || run.spec.signal.aborted) return yield* modelFailed(run, error);
+  if (!isOverflow(error) || run.overflows >= MAX_OVERFLOW_COMPACTIONS || run.spec.signal.aborted) return yield* modelFailed(run.spec.signal, error);
   run.overflows += 1;
   run.turns -= 1;
-  try { return (yield* compactNow(run)) ? null : yield* modelFailed(run, error); }
-  catch (failure) { return yield* modelFailed(run, failure); }
+  try { return (yield* compactNow(run)) ? null : yield* modelFailed(run.spec.signal, error); }
+  catch (failure) { return yield* modelFailed(run.spec.signal, failure); }
 }
 
-function* modelFailed(run: Run, error: unknown): Generator<AgentEvent, Finished> {
-  if (run.spec.signal.aborted) return stopped();
+function* modelFailed(signal: AbortSignal, error: unknown): Generator<AgentEvent, Finished> {
+  if (signal.aborted) return stopped();
   if (error instanceof ModelLimited) yield { type: 'limited', until: error.until };
+  if (error instanceof ModelError) return { type: 'finished', ok: false, error: error.message, kind: error.kind };
   return failed(error instanceof Error ? error.message : String(error));
 }
 
@@ -181,35 +212,51 @@ async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
   if (run.spec.signal.aborted) return stopped();
   if (run.turns >= run.spec.maxTurns) return { type: 'finished', ok: false, error: m().turnsOut(run.spec.maxTurns), outOfTurns: true };
   run.turns += 1;
+  const steered = run.spec.inbox?.take() ?? [];
+  if (steered.length) remember(run, { role: 'user', parts: steered.map((text): Part => ({ type: 'text', text })) });
   let answer: Answer;
   try {
     if (compactionDue(run.lastInput, run.limits.window)) yield* compactNow(run);
     answer = yield* ask(run);
   } catch (error) { return yield* overflowed(run, error); }
   run.lastInput = answer.usage.input;
-  const message = answer.stop === 'length' ? withoutCalls(answer.message) : answer.message;
+  const looped = answer.message.parts.some((p) => (p.type === 'text' || p.type === 'thinking') && loops(p.text));
+  const message = answer.stop === 'length' || looped ? withoutCalls(answer.message) : answer.message;
   remember(run, message);
   yield* told(message);
-  return yield* settle(run, answer);
+  return looped ? failed(m().answerLoops) : yield* settle(run, answer);
+}
+
+async function* limitsFor(spec: LoopSpec): AsyncGenerator<AgentEvent, ModelLimits | null> {
+  try {
+    const limits = await spec.port.limits(spec.model);
+    const refused = windowRefusal(limits.window);
+    if (!refused) return limits;
+    yield failed(refused);
+  } catch (error) {
+    yield yield* modelFailed(spec.signal, error);
+  }
+  return null;
 }
 
 export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
+  const limits = yield* limitsFor(spec);
+  if (!limits) return;
   const opened = openSession(spec.store, { sessionId: spec.sessionId, fork: spec.fork, taskId: spec.taskId, system: spec.system });
   if (!opened) { yield failed(m().sessionLost); return; }
   yield { type: 'started', sessionId: opened.id };
   const run: Run = {
     spec, id: opened.id, system: opened.system, context: opened.context,
     tools: new Map(spec.tools.map((t) => [t.name, t])), decls: spec.tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
-    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits: { window: null, output: 0 }, lastInput: 0, overflows: 0,
+    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, ended: null, emptied: false,
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };
   remember(run, { role: 'user', parts: spec.prompt });
   let end: Finished | null = null;
   try {
-    run.limits = await spec.port.limits(spec.model);
     while (!end) end = yield* step(run);
   } catch (error) {
-    end = yield* modelFailed(run, error);
+    end = yield* modelFailed(run.spec.signal, error);
   }
   yield { type: 'usage', turns: run.turns };
   yield end;

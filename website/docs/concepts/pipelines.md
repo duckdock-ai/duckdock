@@ -1,6 +1,6 @@
 ---
 title: Pipelines
-description: A pipeline is a graph of steps. How a task chooses one, how it moves by outcomes, versions, failure handling and the default pipeline.
+description: A pipeline is a graph of steps. How a task chooses one, how it moves by outcomes, versions, failure handling and tasks without one.
 ---
 
 # Pipelines
@@ -28,12 +28,14 @@ DuckDock.
 
 In this order:
 
-1. the pipeline named when the task was created;
+1. the pipeline or the single agent named when the task was created;
 2. the pipeline of the task's type;
-3. the default pipeline of the project.
+3. the default pipeline of the project, when it has one;
+4. otherwise the first agent.
 
-A pipeline has a *when to use* field (`purpose`). The lead agent sees it in the list of pipelines, chooses by
-it, and names the chosen pipeline in its answer.
+The lead agent usually names one agent, chosen by its *when to use* line (`about`). A pipeline has a *when to
+use* field (`purpose`) too; the lead agent takes a pipeline when its purpose fits, and names the agent or the
+pipeline it chose in its answer.
 
 ## Outcomes and lines
 
@@ -102,6 +104,10 @@ narrow them, with its **limits**:
 | `browser: off` | No browser. |
 | `tools` | Only the named tool servers. |
 
+One setting of a step is about cost, not rights: `subagents`, how many sub-agents one run of the step may
+start, 0 to 6. Left out, the step takes the agent's own setting, which is off unless changed. A sub-agent
+works under the same rules, isolation and tools as the step, so a step may set it either way.
+
 A step cannot widen the rights: otherwise a pipeline put together by an agent would become a way to give
 itself access. The limits *no network* and *read only* run the step isolated even where the project's
 isolation is off.
@@ -141,21 +147,32 @@ number or a list of platforms. A project has **properties** for its tasks, such 
 on the board. Steps read both: `{{task.inputs.version}}`, `{{task.props.priority}}`. See
 [Expressions](./expressions.md).
 
-## The default pipeline {#the-default-pipeline}
+## Without a pipeline {#the-default-pipeline}
 
-A new project comes with one pipeline, **Regular task**, and the two agents it uses: a coder and a reviewer.
+A new project has no pipeline. DuckDock comes with three worker agents, and a task goes to one of them, chosen
+by the lead agent with the reason written on the task:
 
-<Route label="The Regular task pipeline">
-  <Step by="agent" name="Build" kind="work" />
+- **Coder** changes code in the task's own copy and can open the app in a browser;
+- **Reviewer** checks a change against the project's rules and `REVIEW.md`, and changes no files;
+- **Researcher** answers a question, writes what it found to project knowledge, and changes no code.
+
+A task given to one agent still walks steps. For an agent that changes files they are:
+
+<Route label="A task for Coder">
+  <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="agent" name="Code review" kind="review" />
   <Step by="you" name="Acceptance" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
-It fits any language: a feature, a change of behaviour, a bug fix, any work on code that deserves a second
-look. It is the only pipeline DuckDock ships. There is no library of templates: every other pipeline is one you
-draw, or one the lead agent builds with you.
+For a read-only agent they are the agent and your acceptance. Such an agent works in the project folder with
+read-only access, so DuckDock makes no branch and no copy for it, and you accept the result with nothing to
+merge. If Coder finishes without changing anything, its copy is removed and you get the same plain choice:
+**Accept result** or return it.
+
+Build a pipeline when one agent is not enough: a second agent's review, CI, a pull request, a release.
+DuckDock ships no pipeline and no library of templates: every pipeline is one you draw, or one the lead agent
+builds with you.
 
 A pipeline saved as a list of agent steps is completed the same way: DuckDock adds a *Project check* after every
 step where an agent changes files, a person step at the end, and a merge after it when nothing delivers the

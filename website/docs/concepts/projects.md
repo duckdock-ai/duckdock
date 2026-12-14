@@ -37,13 +37,13 @@ Project settings are changed in the interface or with the `project.update` comma
 | `prepare_command` | Run once in the fresh working copy of every task before its first agent, for example to install dependencies. |
 | `check_command` | What the *Check* step runs. |
 | `carried` | Paths inside the repository that git ignores, such as `.env`, copied into the fresh working copy of every task before the prepare command. A path git does not ignore is not copied. |
-| `task_budget_tokens`, `daily_budget_tokens` | Limits in tokens the model reported (input with the prompt cache, and output) for one task and for the project per day; `0` means none. A run does not start past a limit. |
+| `task_budget_tokens`, `daily_budget_tokens` | Limits in tokens weighted by cost (fresh input, cache writes and output in full, reads from the prompt cache at a tenth) for one task and for the project per day; `0` means none. A run does not start past a limit. |
 | `isolation` | `on` or `off`. See [Sandbox and isolation](./isolation.md). |
 | `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`. |
 | `archive_days` | How long finished tasks stay on the board; `0` for always. |
-| `notify` | Which task events wake the lead agent: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own [notification settings](../using/for-me-and-notifications.md). |
+| `notify` | Which task events the lead agent hears about with the person's next message: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own [notification settings](../using/for-me-and-notifications.md). |
 | `agents_start` | `on`: subtasks a task agent proposes start at once, within slots and spending limits. Otherwise they wait in the backlog. |
-| `statuses` | The columns of the board. |
+| `statuses` | The columns of the board. By default: Backlog, Queued, In progress, Needs you (your decision or answer), Done, and Stopped while a task is stopped. A task in a pipeline shows its step as a label on its card; *Display → Group by steps* lays the board out by the steps of the project's pipeline instead. |
 
 ### Prepare command
 
@@ -54,9 +54,13 @@ the next start begins the preparation again.
 
 Every model run is recorded with its kind and its project. The dispatcher checks the two limits before every
 run of a task agent: past a limit the run does not start, the task stops with an explanation and waits for a
-person. The limit does not stop a turn of the lead agent, so you can still ask what happened.
+person. Past the daily limit the lead agent does not answer either, nor does the memory review of a
+conversation run: the chat says so in a line that costs nothing. The board and the task panels still show what
+happened.
 
-Spending is counted in the tokens the model reports, never in estimated money: a price is not something the
+Limits count tokens by what they cost: fresh input, writes to the prompt cache and output in full, reads from
+the prompt cache at a tenth, as providers bill them. The short count on a task and in the bottom line uses the
+same weights. Spending is counted in the tokens the model reports, never in estimated money: a price is not something the
 model returns, and with a subscription it means nothing. *Settings → Project → Spending* shows today and the
 last seven days by kind of run; the [Week view](../using/week.md) compares one week with the one before.
 

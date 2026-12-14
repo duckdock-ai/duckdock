@@ -2,8 +2,7 @@ import { readJson } from '../platform/stored.js';
 import { saveFile } from '../platform/files.js';
 import { type AgentEventHandlers, type AgentEventOf } from '../agents/adapters/types.js';
 import { addEvent, setEventDetail, setRunContext, getTask, setTask, type Agent } from '../db.js';
-import { markFailed, markLimited } from '../agents/connections.js';
-import { failureOf } from '../agents/providers.shared.js';
+import { markFailed, markLimited, runFailure } from '../agents/connections.js';
 import { noteLimit } from '../agents/usage.js';
 import { setTaskPulse } from '../agents/pulse.js';
 import type { Pulse } from '../agents/pulse.shared.js';
@@ -64,8 +63,9 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     run.ok = ev.ok;
     run.error = ev.error ?? '';
     if (ev.outOfTurns) run.outOfTurns = started.agent.max_turns;
-    if (!ev.ok && failureOf(run.error) === 'rate_limit') { run.limited = true; run.limitNoted = noteLimit(started.connectionId); }
-    const failed = ev.ok ? null : markFailed(started.connectionId, run.error);
+    const failure = ev.ok ? null : runFailure(ev);
+    if (failure === 'rate_limit') { run.limited = true; run.limitNoted = noteLimit(started.connectionId); }
+    const failed = failure ? markFailed(started.connectionId, run.error, failure) : null;
     if (failed) run.refused = m().connectionFailed(failed.name, failed.detail);
   },
 };

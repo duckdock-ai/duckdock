@@ -7,6 +7,7 @@ import { taskCreate } from './taskCommands.js';
 import { nextAfter, parseCron } from '../flows/cron.js';
 import { withEvent } from '../flows/eventNews.js';
 import { EVENT_POLL_MS, isEventTrigger, missingInput, polled, triggerEvent, triggerInputs } from '../flows/serviceEvents.js';
+import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
 
 const MAX_NAME_CHARS = 60;
 const MAX_TITLE_CHARS = 200;
@@ -74,6 +75,8 @@ export const triggerList = define({
 
 export const triggerSave = define({
   name: 'trigger.save',
+  lead: 'draft',
+  form: () => projectSettingsForm(['triggers']),
   effect: 'write',
   description: 'Make a start for a project, or change one by id. By an event of a connected service: give connection (its name), event (an id from the events of that service in service.list) and inputs (the fields of the event); the title and the description take {{event.path}} from the fields of what happened; the first check only remembers what is there, so nothing old starts a task. Or by schedule: at the times of the cron line (minute hour day month weekday, in the time of this machine) DuckDock creates a task with the given title and description and starts it on the given pipeline, or on the pipeline the project would choose. Only a person who manages DuckDock may: a schedule spends on its own.',
   input: z.object({

@@ -45,11 +45,13 @@ performs it.
 |---|---|
 | `about` | One or two sentences on what work to give it. The lead agent chooses a worker by this, not by name. |
 | `read_only` | Forbids the agent to change project files on any step. The run gets the same limits as a review step. |
+| `subagents` | How many sub-agents one run may start, 0 to 6. Off (0) by default: every sub-agent reads the context again and multiplies the cost. When allowed, the agent is told to start them only when the task or the project's rules ask for it. |
 | `role` | A free caption for lists. It changes nothing. |
 | `max_turns` | The turn limit of the agent. |
 
-A new project comes with two agents for its default pipeline: a coder (80 turns) and a reviewer (40 turns,
-read only). Create more under *Agents*, or ask the lead agent. Each agent also has its model, its effort, its
+DuckDock comes with three agents: Coder (80 turns, browser on), Reviewer (40 turns, read only) and Researcher
+(40 turns, read only, writes only to project knowledge). The lead agent gives each task to one of them by its
+*about* line. A read-only agent given a task alone works in the project folder without a branch. Create more under *Agents*, or ask the lead agent. Each agent also has its model, its effort, its
 skills, whether it may use a browser, and optionally a connection of its own.
 
 ### The turn limit is a budget

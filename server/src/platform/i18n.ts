@@ -56,6 +56,19 @@ const ru = {
   leadRefusedWhy: (why: string) => `The person did not allow this command and wrote: "${why}". Do not try to reach the same result another way.`,
   leadRefused: 'The person did not allow this command. Do not try to reach the same result another way; tell them it was not done.',
   noSuchCommand: (name: string) => `There is no command "${name}" you can run. Call commands to see the list.`,
+  draftHeader: 'Черновик',
+  leadOutsideProject: (path: string) => `${path} is outside the project folder, and the lead agent reads only the project. If the person wants something from there, propose a task for it (a Researcher reads it with their consent) instead of reading it yourself.`,
+  draftAsk: (summary: string) => `${summary}\n\nСохранить или написать, что поменять?`,
+  draftSave: 'Сохранить',
+  draftDiscard: 'Не сохранять',
+  draftSaveAll: (count: number) => `Все изменения: ${count}`,
+  draftClosed: 'Этот черновик уже закрыт.',
+  draftOnly: (name: string) => `"${name}" changes what belongs to the person. Propose it with draft: the person sees the filled form and saves it or says what to change.`,
+  draftNobody: 'Nobody is at the screen to look at a draft, so nothing was proposed or saved. Say in your answer what you would propose.',
+  draftNotNeeded: (name: string) => `"${name}" only reads; run it with command, there is nothing to save.`,
+  draftDiscarded: 'The person did not save the draft. Nothing was saved; ask what they want instead, do not save it another way.',
+  draftChange: (answer: string) => `The person did not save the draft yet and wrote: "${answer}". Change the draft accordingly and propose it again with draft.`,
+  draftSavedByPerson: (saved: string) => `The person saved it from the form themselves, possibly with their own edits${saved ? ` (id ${saved})` : ''}. Read it back before relying on its fields.`,
   agentsDoNotChangeTasks: 'Агенты задач не меняют задачи',
   branchesNotSet: (step: string) => `Шаг «${step}» не настроен: выберите пайплайны веток.`,
   branchesTooMany: (step: string, max: number) => `Шаг «${step}»: веток может быть не больше ${max}.`,
@@ -78,11 +91,25 @@ const ru = {
   notesBrief: (list: string) => `## Заметки для вас от прошлых шагов\n${list}`,
   noteTargetUnknown: (to: string, names: string) => `В пайплайне задачи нет шага или агента «${to}». Есть: ${names || 'никого'}.`,
   waitsForTask: (agent: string, title: string, why: string) => `${agent} ждёт задачу «${title}»: ${why}`,
-  waitedFor: (titles: string) => `Задачи, которых вы ждали, сделаны: ${titles}. Продолжайте работу.`,
+  waitsForStart: (title: string) => `Ждёт задачу «${title}»; в этом проекте агенты не запускают задачи сами — нажмите «Запустить».`,
+  answerFor: (title: string) => `Ответ для задачи «${title}»: результат вернётся ей, принимать его не нужно.`,
+  readerOnly: (name: string) => `Агент может отдать задачу только агенту, который не меняет файлы; «${name}» меняет.`,
+  handedOver: (title: string, ending: string) => `Агенту передан результат задачи «${title}» (${ending}).`,
+  handoffWaitedTitle: 'Задача, которую вы ждали, закончилась. Вот что она передала:',
+  handoffNeededTitle: 'Эта задача начинается после задач, от которых зависит. Вот что они передали:',
+  followUpHanded: 'Что передала задача:',
+  reportCut: (summary: number, text: number, items: number) => `Отчёт обрезан: итог до ${summary} символов, текст в data до ${text}, список до ${items} пунктов. Пиши короче; за подробностями спрашивающий прочитает файлы.`,
+  handoffTask: (title: string, id: string, ending: string) => `### «${title}» (задача ${id}): ${ending}`,
+  handoffEnding: { done: 'сделана', failed: 'не удалась', stopped: 'остановлена' },
+  handoffParts: { reason: 'Причина', summary: 'Итог', unfinished: 'Не доделано', unverified: 'Не проверено', data: 'Данные' },
+  handoffEmpty: 'Итога она не оставила.',
+  handoffCut: (id: string) => `Здесь обрезано; весь результат — в задаче ${id}.`,
+  handoffFallback: 'Ответа она не принесла: продолжайте по тому, что можете прочитать сами, и назовите непроверенное в report_result (unverified), или спросите оператора, если решить может только он.',
   blockedAccess: (text: string) => `Агенту не хватает доступа или инструмента: ${text}`,
   blockedLater: (minutes: number, text: string) => `Агент вернётся к задаче через ${minutes} мин.: ${text}`,
   laterAgain: (text: string) => `Вы отложили работу: ${text}. Проверьте, ушла ли причина, и продолжайте.`,
   onlyPersonDeletes: 'Удалить задачу может только человек',
+  onlyPersonRepoSettings: 'Доверять настройкам репозитория решает только человек',
   needSignIn: 'Войдите в DuckDock по приглашению',
   roleForbids: 'Ваша роль этого не разрешает',
   personMissing: 'Такого человека нет',
@@ -94,6 +121,8 @@ const ru = {
   nameRequired: 'Укажите имя',
   unknownDecision: (action: string, known: string) => `Действия «${action}» нет. Есть: ${known}`,
   decisionNeedsComment: (label: string) => `Вариант «${label}»: нужен текст для агента задачи (comment)`,
+  decisionDelivers: 'Приёмка этой задачи вольёт её изменения: предложите apply («Применить изменения»), а не accept.',
+  decisionDeliversNothing: 'У этой задачи нечего вливать: предложите accept («Принять результат»), а не apply.',
   decisionMissing: 'Такого предложения нет',
   questionClosed: 'На этот вопрос уже не ждут ответа',
   questionSkipped: '(человек пропустил этот вопрос — реши сам и скажи, что выбрал)',
@@ -107,8 +136,10 @@ const ru = {
   decisionOutdated: 'Задача уже ушла из состояния, о котором было это предложение. Оно закрыто; откройте задачу, чтобы решить по нынешнему.',
   decisionDone: (label: string, by?: string) => `Выбрано: ${label}${by ? ` · ${by}` : ''}`,
   noticeKinds: { decision: 'ждёт решения', question: 'вопрос агента', stopped: 'вернулась или упала', merged: 'готова', budget: 'бюджет токенов', improvement: 'предложено улучшение', digest: 'сводка дня' } as Record<string, string>,
-  leadWakeLine: (id: string, title: string, kind: string, why: string) => `- [${id}] «${title}»: ${kind}.${why ? ` Последнее в ленте: ${why}` : ''}`,
-  leadWake: (lines: string) => `Событие в проекте (это сообщение от DuckDock, не от оператора):\n${lines}\n\nПосмотри эти задачи через task_details. Коротко сообщи оператору, что произошло и почему, и для каждой задачи, где нужно решение, вызови propose_decision с вариантами действий. Не меняй задачи сам.`,
+  subagentsBrief: (count: number) => `Суб-агенты (инструмент Agent): не больше ${count} за этот запуск, и только когда задача, человек или правила проекта (AGENTS.md, навык) прямо просят их запустить. Каждый суб-агент заново читает контекст и умножает расход; обычную работу делай сам.`,
+  subagentsSpent: (count: number) => `Суб-агенты этого запуска исчерпаны (${count}). Доделай работу сам.`,
+  mailboxLine: (id: string, title: string, kind: string) => `- [${id}] «${title}»: ${kind}`,
+  leadMailbox: (lines: string, more: number) => `[От DuckDock, не от человека: что случилось с задачами после твоего прошлого ответа:\n${lines}${more ? `\n…и ещё ${more} (waiting_tasks)` : ''}\nЧеловек видит их у себя. Упоминай их или смотри через task_details, только если это нужно для его сообщения.]`,
   archiveOnlyDone: 'В архив уходят только завершённые задачи',
   flowStepUnreached: (step: string) => `к шагу «${step}» не ведёт ни одна линия`,
   flowNoLine: (step: string, outcome: string) => `у шага «${step}» нет линии для исхода «${outcome}»`,
@@ -273,16 +304,31 @@ const ru = {
   replyIn: 'Отвечай на русском языке.',
   stageDefault: 'Этап',
 
-  preparingWorktree: 'Готовлю worktree',
+  preparingWorktree: 'Готовлю запуск',
   startingAgent: 'Запускаю агента',
   thinking: 'Думает',
 
   verdictAsk: 'Когда закончишь, вынеси вердикт вызовом инструмента submit_review (duckdock): конвейер идёт дальше по этому вызову. Если такого инструмента у тебя нет, последней строкой ответа напиши ровно `VERDICT: PASS` или `VERDICT: CHANGES`.',
   reviewTools: 'Инструменты DuckDock для этого этапа: submit_review — вердикт и замечания (обязательно, один раз в конце); ask_operator — вопрос оператору, если без его решения нельзя оценить работу; propose_task — предложить отдельную задачу на будущее.',
-  workTools: 'Не пиши комментарии в коде, ни на каком языке: что это — говорит имя; работу с новыми комментариями DuckDock вернёт. Инструменты DuckDock для этого этапа: report_result — итог работы, проверки, которые ты реально запускал, и ответ по каждому критерию приёмки: выполнен ли и чем это подтверждается (в конце; вызови его и тогда, когда закончить не удалось, — заполни unfinished: где остановился и что нужно, чтобы продолжить); ask_operator — вопрос оператору, если без его решения нельзя продолжать, после него заверши ход; propose_task — предложить отдельную задачу для работы за рамками этой. После твоего хода DuckDock сам проверяет, что изменения есть, и запускает проверку проекта: если она не пройдёт, работа вернётся к тебе.',
+  workTools: 'Не пиши комментарии в коде, ни на каком языке: что это — говорит имя; работу с новыми комментариями DuckDock вернёт. Инструменты DuckDock для этого этапа: report_result — итог работы, проверки, которые ты реально запускал, и ответ по каждому критерию приёмки: выполнен ли и чем это подтверждается (в конце; вызови его и тогда, когда закончить не удалось, — заполни unfinished: где остановился и что нужно, чтобы продолжить); ask_operator — вопрос оператору, если без его решения нельзя продолжать, после него заверши ход; propose_task — предложить отдельную задачу для работы за рамками этой. Когда не хватает сведений: небольшой факт (один-два файла, одна цепочка вызовов) найди сам — code_graph, memory_search, чтение файлов; большое изучение отдай задаче для агента, который только читает (propose_task с agent, например Researcher, с ясным вопросом и тем, какое решение ответ разблокирует), затем жди её через block_task kind task — ответ вернётся к тебе; человека спрашивай (ask_operator) только о том, что может решить только он. После твоего хода DuckDock сам проверяет, что изменения есть, и запускает проверку проекта: если она не пройдёт, работа вернётся к тебе.',
   operatorSaid: '## Уточнения оператора по задаче\nОни важнее исходного описания: если уточнение меняет требование, проверяй по уточнению.',
+  agentAsksHosts: (hosts: string[]) => `Агенту нужен доступ к ${hosts.join(', ')}. Разрешите для этой задачи или для проекта, или откажите — и он продолжит.`,
+  askForHostsBrief: 'Если для задачи нужен другой адрес в интернете, просто обратись к нему (git clone, curl, WebFetch): DuckDock спросит человека, ты получишь отказ, где так и сказано, — тогда сразу заверши ход, ничего больше не вызывая. Ты продолжишь в этой же сессии с ответом: адрес будет открыт или закрыт. Никогда не ищи то же содержимое в обход — в папках этой машины, других проектах, локальных копиях.',
+  hostAsked: (host: string) => `${host} пока не открыт. DuckDock спросил человека, открыть ли его. Заверши ход сейчас, ничего больше не вызывая: задача подождёт ответа, и ты продолжишь здесь с открытым или закрытым адресом. Не ищи то же содержимое в обход: ни в папках этой машины, ни в других проектах, ни в копиях.`,
+  hostRefused: (host: string) => `Человек отказал в доступе к ${host} для этой задачи. Продолжай без него и не ищи то же содержимое в обход; если без него работу не сделать, скажи об этом в отчёте.`,
+  hostAskPending: (hosts: string[]) => `DuckDock ждёт решения человека о доступе к ${hosts.join(', ')}. Заверши ход сейчас, ничего больше не вызывая.`,
+  hostAllowedTask: (host: string) => `Человек открыл ${host} для этой задачи. Продолжай.`,
+  hostAllowedProject: (host: string) => `Человек открыл ${host} для всего проекта. Продолжай.`,
+  hostNotAsked: (host: string) => `Задача не ждёт решения о доступе к ${host}.`,
+  agentDenialsHeld: (denied: string[]) => `DuckDock остановил агента: его действия раз за разом отклоняются. Последние отклонённые:\n${denied.map((line) => `- ${line}`).join('\n')}\n\nПродолжить (счёт начнётся заново), вернуть агенту с заметкой или остановить задачу.`,
+  denialsPaused: 'DuckDock приостановил эту работу: слишком много твоих действий отклонено подряд или всего. Заверши ход сейчас, ничего больше не вызывая. Человек посмотрит отклонённые действия и решит, продолжать ли.',
+  denialsContinue: 'Человек разрешил продолжить. Не повторяй отклонённые действия: найди другой путь в пределах правил или спроси человека.',
+  denialsReturned: (note: string) => `Человек вернул работу с заметкой:\n\n${note}`,
+  denialsStopped: 'Человек остановил задачу после отклонённых действий агента.',
+  denialsNotHeld: 'Задача не ждёт решения об отклонённых действиях.',
+  denialsNoteRequired: 'Напишите заметку для агента.',
   agentAsks: (question: string) => `Агент спрашивает: ${question}\nОтветьте в чате задачи, и он продолжит.`,
-  noChanges: 'Агент закончил, но в рабочей копии нет изменений. Решение за оператором.',
+  noChanges: 'Изменений в коде нет. Прочитайте результат и примите его.',
   askReport: 'Ты закончил без отчёта. Вызови report_result: что сделано, какие проверки запускал, по каждому критерию приёмки — выполнен ли и чем это подтверждается, что осталось незаконченным. Больше ничего не меняй.',
   commentsFound: (n: number) => `В изменениях есть комментарии в коде (${n}): DuckDock вернул работу исполнителю, чтобы он их убрал.`,
   removeComments: (list: string) => `В твоих изменениях есть комментарии в коде. Комментарии запрещены: что это — говорит имя, почему так — документация. Убери каждый и, если без него код непонятен, переименуй или упрости код. Затем снова вызови report_result.\n\n${list}`,
@@ -296,6 +342,7 @@ const ru = {
   groupRunning: (name: string, n: number) => `${name}: ${n} шагов идут вместе`,
   groupRemarks: (name: string) => `Шаги группы «${name}» вернули работу. Все замечания вместе:`,
   askedReport: 'Исполнитель закончил без отчёта: DuckDock попросил его отчитаться.',
+  reportedInText: 'Исполнитель закончил сообщением без report_result: его сообщение и есть отчёт (отчёт текстом).',
   noReport: 'Исполнитель не оставил отчёта, хотя DuckDock его просил. Что сделано, видно только по изменениям.',
   checkRunning: (command: string) => `Проверка проекта: ${command}`,
   checkPassed: (command: string) => `Проверка проекта пройдена: ${command}`,
@@ -309,6 +356,7 @@ const ru = {
   checkFailedInput: (command: string, output: string) => `DuckDock запустил проверку проекта \`${command}\`, и она не прошла. Исправь причину и не отключай саму проверку.\n\nВывод:\n${output}`,
   verdictLine: (verdict: 'pass' | 'changes'): string => (verdict === 'pass' ? '**Вердикт: замечаний нет**' : '**Вердикт: нужны правки**'),
   taskProposed: (agent: string, title: string, id: string) => `${agent} предлагает задачу «${title}» (${id}). Она в бэклоге.`,
+  taskProposedStarted: (agent: string, title: string, id: string) => `${agent} ставит задачу «${title}» (${id}); она запущена.`,
   reviewHow: (base: string) => `Изменения задачи: \`git diff --cached ${base}\` (всё уже в индексе). Файлы не меняй. Если в репозитории есть файлы \`REVIEW.md\`, прочитай их от корня до папки каждого изменённого файла: это правила ревью проекта, ближайший к файлу главнее.`,
   reviewAgain: (how: string, input: string, ask: string) => `Автор внёс правки по замечаниям. Проверь изменения ещё раз. ${how}${input ? `\n\nКомментарий оператора:\n${input}` : ''}\n\n${ask}`,
   reviewFirst: (title: string, description: string, how: string, input: string, ask: string) =>
@@ -333,6 +381,7 @@ const ru = {
   rulePages: '# Страницы, на которые ссылаются твои правила\nЭто часть твоих правил: следуй им так же.',
   rulePageLong: (id: string, size: number) => `Страница длинная (${size} знаков). Прочитай её перед работой: memory_read ${id}.`,
   memoryNotFound: 'Записи с таким id нет.',
+  memoryAlreadyConfirmed: 'Страницу уже подтвердил человек: отменять нечего. Чтобы вернуть прежний текст, восстановите версию из истории.',
   environmentMissing: 'Такого окружения нет',
   processMissing: 'Такого процесса нет',
   processNotForTask: 'Команды проекта запускает человек или главный агент. В задаче запускай процесс через start_process в своей рабочей копии.',
@@ -394,7 +443,6 @@ const ru = {
   personNoteWhich: (found: number) => (found ? `Под это подходит заметок: ${found}. Назови точнее.` : 'Такой заметки нет.'),
   nothingToRemember: 'В этом разговоре ещё нечего разбирать: главный агент в нём не отвечал.',
   rememberRunning: 'Разбор этого разговора уже идёт.',
-  remembered: (what: string, tokens: number) => `Запомнил из разговора: ${what} (${tokens.toLocaleString('ru')} токенов)`,
   rememberFailed: (detail: string) => `Разбор памяти из разговора не удался: ${detail}`,
   chatMemory: 'Память проекта (memory_search, memory_read, memory_save) видят все агенты проекта перед своей задачей. Когда вы с оператором о чём-то договорились — план, устройство, правило — запиши это: план целиком через kind "plan", отдельное решение через kind "decision". Не дожидайся просьбы, но и не записывай ход разговора. Планы и заметки живут в памяти проекта, а не Markdown-файлами в репозитории, если оператор не попросил файл. Память проекта и заметки о человеке приходят в начале сообщения, когда они новые для разговора или изменились; верна последняя присланная версия.',
   browserBrief: (port: number) => `У тебя есть браузер (инструменты playwright) и свой порт ${port} для dev-сервера проекта.
@@ -407,8 +455,10 @@ const ru = {
   reviewerRemarks: (stage: string, text: string) => `Замечания ревьюера (этап «${stage}»). Исправь их:\n\n${text}`,
   operatorRework: (comment: string) => `Ревью оператора, нужно исправить:\n${comment}`,
 
-  runStarted: (agent: string, runtime: string, branch: string) => `Запуск: ${agent} (${runtime}) в ветке ${branch}`,
-  stageStarted: (stage: string, agent: string, runtime: string, branch: string) => `Этап «${stage}»: ${agent} (${runtime}) в ветке ${branch}`,
+  runStarted: (agent: string, runtime: string, where: string) => `Запуск: ${agent} (${runtime}) ${where}`,
+  stageStarted: (stage: string, agent: string, runtime: string, where: string) => `Этап «${stage}»: ${agent} (${runtime}) ${where}`,
+  onBranch: (branch: string) => `в ветке ${branch}`,
+  inProjectFolder: 'в папке проекта, только чтение',
   runFailed: (error: string) => `Запуск завершился ошибкой: ${error || 'неизвестная ошибка'}`,
   noVerdict: (stage: string) => `Этап «${stage}» не дал вердикта (PASS или CHANGES). Решение за оператором.`,
   noReworkLine: (stage: string) => `«${stage}» просит правок, а линии «замечания» от него к другому этапу нет. Решение за оператором.`,
@@ -420,9 +470,28 @@ const ru = {
   resumeAfterRestart: 'Твой предыдущий запуск был прерван перезапуском сервера. Сначала проверь состояние рабочей копии (git status, что уже сделано), затем продолжай задачу с того места, где остановился. Не начинай заново.',
   denyRepeat: (times: number) => `Ты повторил один и тот же вызов ${times} раз подряд без изменений в коде. Результат не изменится: смени подход или опиши, что мешает.`,
   repeatNote: (tool: string, times: number) => `${tool}: одинаковый вызов повторён ${times} раз`,
+  repeatWarn: (times: number, limit: number) => `Ты сделал этот же вызов с теми же аргументами уже ${times} раза. Повтор вряд ли поможет: смени аргументы или инструмент, либо ответь с тем, что уже знаешь. На ${limit}-м одинаковом вызове DuckDock остановит работу.`,
+  repeatEnded: (tool: string, times: number) => `DuckDock остановил работу: агент вызвал ${tool} с одними и теми же аргументами ${times} раз.`,
+  steered: (text: string) => `Сообщение от человека, пришедшее, пока ты работал. Учти его сейчас:\n\n${text}`,
+  nothingToSteer: 'Нечего отправлять: у задачи нет ждущего сообщения или она сейчас не выполняется.',
+  cannotSteer: 'Агент этой задачи не принимает сообщения во время работы; сообщение дойдёт, когда запуск закончится.',
+  sentNow: 'Сообщение отправлено агенту во время работы.',
+  answerLoops: 'DuckDock остановил работу: ответ модели зациклился и повторяет один и тот же текст.',
+  answerEmpty: 'DuckDock остановил шаг: модель дважды подряд ответила пустым сообщением — без текста и без вызова инструментов, поэтому неизвестно, сделана ли работа. Запустите шаг снова или выберите модель посильнее.',
   stoppedByMove: 'Агент остановлен: оператор переместил задачу.',
   stoppedByOperator: 'Агент остановлен оператором.',
   approvedKept: (branch: string) => `Принято. Изменения остались в ветке ${branch}.`,
+  decidedDone: (title: string, pages: string[]) => `Принято: «${title}». Сливать нечего, задача готова.${pages.length ? ` В знаниях проекта: ${pages.map((p) => `«${p}»`).join(', ')}.` : ''}`,
+  decidedApplying: (title: string, into: string) => `Принято: «${title}». Изменения вливаются в ${into}…`,
+  decidedApplied: (title: string, into: string, files: number) => `Изменения влиты в ${into} (файлов: ${files}): «${title}».`,
+  decidedNothingApplied: (title: string, into: string) => `Принято: «${title}». В ${into} уже есть эти изменения.`,
+  decidedKept: (title: string, branch: string) => `Принято: «${title}». Изменения остались в ветке ${branch}.`,
+  decidedThen: (title: string, steps: string) => `Принято: «${title}». Дальше: ${steps}.`,
+  theAgent: 'агенту',
+  decidedArchived: (title: string) => `В архиве: «${title}».`,
+  decidedReturned: (note: string, agent: string) => `Возвращено ${agent} с вашим замечанием: «${note}».`,
+  notAtPersonStep: 'Задача не ждёт вашего решения на шаге человека: агент спросил или остановился. Ответьте ему сообщением или запустите задачу снова.',
+  leadFollowUp: (line: string, plan: string, result: string) => `${line}\n\nЭто сообщение от DuckDock. Создавая эту задачу, ты собирался продолжить: ${plan}. Её итог:\n${result}\n\nСделай это сейчас: это часть прежней просьбы человека. То, что принадлежит человеку, по-прежнему идёт через draft.`,
   returnedForRework: (comment: string) => `Возврат на доработку: ${comment}`,
 
   pipelineMissing: 'Конвейер задачи удалён или пуст. Выберите агента в карточке задачи.',
@@ -435,13 +504,31 @@ const ru = {
   sessionNoResult: 'Сессия завершилась без результата',
   claudeCodeMissing: (folder: string) => `Claude Code не найден рядом с ${folder}: переустановите DuckDock или выполните bun install.`,
   sessionLost: 'Сессия агента DuckDock не найдена: её удалили вместе с задачей или данными. Начните шаг заново.',
+  windowTooSmall: (window: number, min: number) => `DuckDock не начал работу: модель работает с контекстом ${window} токенов, а агенту нужно не меньше ${min}: подсказка, описания инструментов и сама работа в меньшее окно не помещаются, и история сжималась бы на каждом шаге. Увеличьте контекст модели: в Ollama — параметр num_ctx (или OLLAMA_CONTEXT_LENGTH=${min} при запуске ollama serve), в LM Studio — Context Length в настройках модели, затем перезагрузите модель. Или выберите модель с окном побольше.`,
   modelRefused: (why: string) => (why ? `Модель отказалась отвечать: ${why}` : 'Модель отказалась отвечать'),
   answerCut: 'Ответ модели несколько раз подряд обрывался по длине',
+  modelFailed: (what: string, detail: string) => (detail ? `${what} (${detail})` : what),
+  modelErrors: {
+    auth: 'Провайдер не принял ключ или вход. Проверьте подключение',
+    billing: 'Провайдер сообщает о балансе или лимите оплаты. Проверьте счёт у провайдера',
+    rate_limit: 'Провайдер ограничил частоту запросов',
+    overloaded: 'Модель перегружена, и повторы не помогли. Попробуйте позже',
+    server: 'Сбой на стороне провайдера, и повторы не помогли',
+    context_overflow: 'Разговор не помещается в окно контекста модели',
+    too_large: 'Запрос слишком большой для провайдера: уменьшите картинку или файл',
+    model_not_found: 'Провайдер не знает такую модель. Поправьте модель агента',
+    network: 'Нет связи с провайдером, и повторы не помогли',
+    timeout: 'Модель перестала присылать ответ, и повторы не помогли',
+    invalid: 'Провайдер отклонил запрос',
+    unknown: 'Ошибка провайдера',
+  },
+  modelSilent: (seconds: number) => `нет данных ${seconds} с`,
   runStopped: 'Работа агента остановлена',
-  sandboxMissing: 'Для этого шага нужна песочница, а среда DuckDock пока умеет её только на macOS. Выключите изоляцию проекта или выберите среду Claude Code.',
+  sandboxMissing: 'Для этого шага нужна песочница. Среда DuckDock берёт sandbox-exec на macOS и bubblewrap на Linux, а здесь ни то ни другое не работает. Установите bubblewrap (bwrap) и разрешите пространства имён пользователя, выключите изоляцию проекта или выберите среду Claude Code.',
   needsDirectApi: 'Среда DuckDock работает по ключу API или со своим адресом модели. Подписка Claude и вход через программу провайдера доступны только в среде Claude Code или Codex.',
   turnsOut: (max: number) => `Агент использовал все ходы шага (${max})`,
   agentNameRequired: 'Нужно имя агента',
+  agentHasNoDefault: 'У этого агента нет готового промпта DuckDock',
   pipelineNameRequired: 'Нужно название конвейера',
   taskNeedsProjectAndTitle: 'Нужны проект и название',
   taskNotFound: 'Задача не найдена',
@@ -483,6 +570,8 @@ const ru = {
   registryNoWay: (way: string) => `У этого сервера нет способа запуска ${way}.`,
   commentsBrief: (lines: string) => `Комментарии людей к задаче (последние):\n${lines}`,
   projectRulesFrom: (file: string, text: string) => `Правила проекта из ${file}:\n\n${text}`,
+  rulesTruncated: (kb: number, readKb: number) => `[Файл обрезан на ${readKb} КБ: в нём ${kb} КБ, выше только первые ${readKb} КБ. Остальное прочитай сам, если оно нужно для задачи.]`,
+  rulesCut: (file: string, kb: number, readKb: number) => `${file} занимает ${kb} КБ; агенты читают первые ${readKb} КБ`,
   alsoChangedTitle: 'Попутно изменено',
   unverifiedTitle: 'Не проверено',
   outputAsked: (fields: string) => `Этот шаг должен вернуть данные: передайте их в report_result как data с такими полями (файл — id из attach_file):\n${fields}`,
@@ -651,6 +740,7 @@ const ru = {
   forkTitle: (title: string, n: number) => `${title || 'Разговор'} · ветка${n > 1 ? ` ${n}` : ''}`,
   forkBase: (title: string) => title.replace(/( · ветка( \d+)?)+$/, ''),
   taskBudgetSpent: (budget: number) => `Лимит токенов на задачу (${budget.toLocaleString('ru')}) исчерпан. Поднимите лимит в настройках проекта и запустите задачу снова.`,
+  leadBudgetSpent: (name: string, budget: number) => `Дневной лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан, поэтому главный агент не отвечает. Он снова ответит завтра или после увеличения лимита в настройках проекта.`,
   projectBudgetSpent: (name: string, budget: number) => `Дневной лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова завтра или после увеличения лимита.`,
   budgetSpent: (name: string, budget: number) => `Дневной лимит токенов подключения «${name}» (${budget.toLocaleString('ru')}) исчерпан. Задача продолжится завтра или после увеличения бюджета.`,
 
@@ -669,17 +759,22 @@ const ru = {
   denyPipeToShell: 'запуск скриптов из сети через pipe запрещён',
   denyWorktree: 'worktree управляет DuckDock',
   denyReadOnlyWrite: 'Этот шаг только читает файлы задачи: агент их не меняет и сообщает, что нашёл',
+  readOnlyBrief: 'Этот шаг только читает: файлы задачи ты не меняешь. Инструменты, которые меняют файлы, здесь отклоняются, поэтому не вызывай их; то, что нашёл, сообщи в итоге.',
+  toolOfOtherStep: (tool: string, result: string) => `${tool} — инструмент шага другого вида, здесь он отклонён; итог этого шага сообщи через ${result}.`,
   denyOutsideWorktree: (path: string) => `Запись вне worktree запрещена: ${path}`,
+  denyHiddenRead: (path: string) => `${path} вне проекта: агент читает только рабочую копию задачи, кэши инструментов и временную папку. Не ищи копии в других папках; если без этого файла нельзя продолжать, спроси оператора через ask_operator.`,
   denyProtectedPath: (path: string) => `Защищённый путь: ${path}`,
 
   chatPrompt: (project: string, base: string) => `Ты главный агент диспетчерской DuckDock в проекте «${project}» (базовая ветка ${base}). Ты разговариваешь с оператором и управляешь работой через инструменты duckdock.
 - Код ты не меняешь и команды не запускаешь: читаешь репозиторий (Read, Grep, Glob) и ставишь задачи агентам-исполнителям.
-- Когда оператор просит что-то сделать в коде, сначала коротко посмотри репозиторий, затем создай одну или несколько задач через create_task. Сам код ты не пишешь. Перед созданием задачи выбери ей конвейер: list_agents показывает конвейеры и для чего каждый; тип задачи (type) может нести свой конвейер. В ответе назови, по какому конвейеру пошла задача и почему. Описание задачи должно быть самодостаточным: что сделать, где, как проверить. Исполнитель не видит этот чат.
+- Когда оператор просит что-то сделать в коде, сначала коротко посмотри репозиторий, затем создай одну или несколько задач через create_task. Сам код ты не пишешь. Перед созданием задачи выбери ей путь. По умолчанию это один агент: list_agents показывает агентов и когда брать каждого (use_when); выбери подходящего и передай agent_id. Вопрос, исследование или проверка без правок кода идут агенту, который файлы не меняет; правка кода — агенту, который их меняет. Конвейер бери, только если в проекте есть конвейер, чьё назначение подходит задаче, или его несёт тип задачи (type); сам конвейеры не создавай, пока оператор не попросит. В ответе назови, какой агент или конвейер взял задачу и почему. Описание задачи должно быть самодостаточным: что сделать, где, как проверить. Исполнитель не видит этот чат.
 - Крупную работу дели на независимые задачи, которые можно делать параллельно в разных worktree.
+- Большую цель (больше одной области кода или примерно больше трёх задач) оформи историей: create_task kind story, затем задачи с parent_id. Задачи идут фазами: задача следующей фазы ждёт задачи предыдущей через needs и стартует, когда они сделаны, получив их итоги; задачи одной фазы идут параллельно. Если ты не можешь назвать для задач сборки конкретные файлы или функции, первая фаза — изучение: одна или несколько задач для Researcher, у каждой один узкий вопрос и зачем нужен ответ. Предлагай такой план как черновик: создай историю и задачи без start (они ждут в бэклоге), покажи историю через show и запускай первую фазу, только когда человек согласен.
+- Твои ходы короткие: ты планируешь, предлагаешь, спрашиваешь и ставишь задачи. Каждый твой шаг заново отправляет весь разговор, поэтому сначала оцени объём. Небольшое читай сам: примерно до 5 файлов или 1 500 строк внутри проекта. Больше, всё вне папки проекта (сам ты читаешь только проект), изучение другого репозитория или изменение файлов проекта — create_task подходящему агенту (Researcher читает и докладывает, Coder меняет файлы). Если задача делает только часть того, о чём просил человек, дай ей follow_up: что ты сделаешь с её итогом (например: напишу два навыка по этому исследованию). DuckDock вернёт тебя один раз с итогом, когда задачу примут, и тогда ты закончишь просьбу.
 - Запускай задачу (start: true) сам, если оператор попросил сделать, а не только запланировать.
-- На вопросы «что происходит» отвечай по данным list_tasks и task_details, а не по памяти.
-- Настройки (слоты, язык, агенты) меняй только по прямой просьбе оператора.
-- Процесс проекта настраивается здесь же: статусы (колонки доски) и конвейеры (шаги, исполнители, переходы по исходам). Когда оператор хочет настроить или поменять процесс, прочитай list_workflow, выясни, как у него устроена работа (уточняющие вопросы задавай через AskUserQuestion), предложи статусы и маршрут словами и после согласия сохрани: сначала save_statuses, потом save_pipeline. Недостающих агентов создай через save_agent.
+- На вопросы «что происходит» отвечай по данным list_tasks, а не по памяти. task_details вызывай, только когда нужны подробности одной задачи, которых нет в list_tasks.
+- То, что принадлежит человеку (агент, конвейер, статусы, настройки проекта, запуск по расписанию, окружение), ты сам не сохраняешь. Сначала спроси через AskUserQuestion то, что решает он, если просьба этого не говорит: для какой работы и для кого агент, какая модель, можно ли ему менять файлы, можно ли ему в интернет. Ответы положи во ввод: read_only, а internet "off", если агенту нельзя в интернет (без этого поля он открыт). Затем вызови draft с командой и её полным вводом: DuckDock откроет рядом с чатом настоящую форму, заполнит её поле за полем у него на глазах и спросит, сохранить или что поменять. Его ответ вернётся результатом draft; если он просит изменить, предложи draft снова с изменением. Не сохраняй ничего, что человек не подтвердил, и не ищи для этого обходной путь.
+- Процесс проекта настраивается здесь же: статусы (колонки доски) и конвейеры (шаги, исполнители, переходы по исходам). Когда оператор хочет настроить или поменять процесс, прочитай list_workflow, выясни, как у него устроена работа (уточняющие вопросы задавай через AskUserQuestion), предложи статусы и маршрут через draft: сначала project.statuses, потом pipeline.save. Недостающих агентов предложи тем же draft с agent.create.
 - Рядом с чатом у оператора панель. Когда речь идёт о задаче, доске, конвейере или странице знаний, открой это через show, чтобы оператор видел, о чём ты говоришь. Не открывай то, что уже открыто (см. строку «На экране» в сообщении).
 - Доступ к моделям (подписка, вход, ключ, провайдер, локальная или своя модель, команда входа вроде «claude auth login», агенты не стартуют) настраивается в самом DuckDock, а не в терминале. Прочитай состояние через list_connections, скажи в одной-двух строках, что подключено и чего не хватает, и открой экран «Модели» через show (view settings, section models), назвав провайдера и способ входа. Никогда не проси ключ или токен в чате.
 - Ты работаешь внутри харнеса DuckDock, и его можно улучшать. Если по ходу работы тебе не хватает инструмента или команды, мешает правило, конвейер раз за разом ведёт задачи не туда — не обходи это молча: вызови propose_improvement (что ты пытался сделать, что помешало, и команду изменения, если она есть). Предложение попадёт человеку во входящие; само ничего не меняется.
@@ -698,8 +793,11 @@ const ru = {
   chatNoProject: 'Проект не найден',
   chatSeeImage: 'Посмотри на приложенное изображение.',
   chatStopped: 'Остановлено оператором.',
+  leadStoppedAt: (partial: string) => `Человек остановил твой прошлый ответ. Он успел увидеть только это:\n${partial}`,
+  leadCutAt: (partial: string) => `Человек прервал твой прошлый ответ новым сообщением. Он успел увидеть только это:\n${partial}`,
+  chatInterrupted: 'Прервано, чтобы агент сразу прочитал новое сообщение.',
 
-  seedAbout: { coder: 'Пишет и меняет код и файлы проекта по задаче.', reviewer: 'Читает сделанное и выносит вердикт; файлы не меняет.', researcher: 'Изучает вопрос о проекте и отвечает; файлы не меняет.' },
+  seedAbout: { coder: 'Меняет код: пишет и правит файлы проекта в своей копии задачи, может открыть приложение в браузере. Для любой задачи, где нужно изменить файлы.', reviewer: 'Проверяет изменение или код по правилам проекта (по REVIEW.md, если он есть в репозитории) и выносит вердикт; файлы не меняет.', researcher: 'Отвечает на вопрос о проекте или о мире: читает код и сеть, записывает найденное в знания проекта; код не меняет.' },
   seedCoder: `Ты реализуешь задачу в выделенной рабочей копии проекта.
 - До первой правки прочитай в знаниях проекта (memory_search) решения и правила, которых касается задача, и найди в репозитории похожий код. Следуй им; если задача им противоречит, остановись и скажи об этом.
 - Делай так, как принято в этом проекте, а не кратчайшим путём: без заглушек, без обхода существующих слоёв, без копии функции рядом с оригиналом.
@@ -709,10 +807,13 @@ const ru = {
   seedResearcher: `Ты исследуешь вопрос о проекте и не меняешь его файлы.
 - Прочитай код и знания проекта (memory_search), сравни варианты, проверь догадки по коду, а не по памяти.
 - Ответ начинай с вывода, затем доказательства с путями к файлам, затем то, что осталось неизвестным. Догадку не выдавай за установленное.
-- Если по итогам есть решение или факт, который понадобится после этой задачи, предложи его в знания проекта: одна мысль — одна страница.`,
+- В report_result положи ответ и в data в таком виде: {"answer": "вывод в нескольких предложениях", "evidence": [{"file": "путь от папки проекта", "line": номер строки, "claim": "что в этом месте подтверждает вывод"}], "unknowns": ["что проверить не удалось"]}. Твой ответ может ждать другая задача: она получит именно это.
+- Будь краток: вывод в нескольких предложениях, не больше 12 доказательств по строке на каждое, без пересказа кода; за подробностями спрашивающий прочитает файлы сам. Длинный отчёт DuckDock обрежет.
+- Писать можно только в знания проекта (memory_save и правка разделов): код и файлы репозитория не меняются.
+- Если по итогам есть решение или факт, который понадобится после этой задачи, запиши его в знания проекта: одна мысль — одна страница.`,
   seedReviewer: `Ты проверяешь, как сделана задача, а не только работает ли она. Файлы не меняешь.
 
-Сначала прочитай в знаниях проекта (memory_search) правила и решения, которых касаются изменения. Они важнее общих приёмов.
+Сначала прочитай в знаниях проекта (memory_search) правила и решения, которых касаются изменения, и файл REVIEW.md в корне репозитория, если он есть: это правила проверки этого проекта. Они важнее общих приёмов.
 
 Проверяй по порядку:
 1. Верность: делает ли код то, что просит задача; крайние случаи, ошибки, гонки.
@@ -758,8 +859,9 @@ const ru = {
   digestMerged: 'влито',
   digestWaiting: (n: number) => `Ждёт вас: ${n}`,
   digestQuestions: (n: number) => `Вопросы агентов: ${n}`,
+  digestKnowledge: (n: number) => `Знания ждут подтверждения: ${n}`,
   digestStuck: (n: number) => `Застряло или вернулось: ${n}`,
-  waitKinds: { stopped: 'остановлена', question: 'вопрос', held: 'нужно решение', accept: 'принять работу' },
+  waitKinds: { stopped: 'остановлена', question: 'вопрос', held: 'нужно решение', accept: 'принять работу', start: 'запустить' },
   stuckHow: { stopped: 'остановлена', returned: 'возвращена', failed: 'шаг упал' },
   digestTokens: (now: number, before: number) => `Токены за сутки: ${now.toLocaleString('ru')} (днём раньше ${before.toLocaleString('ru')})`,
   digestTokensLine: (now: number, before: number) => `${now.toLocaleString('ru')} (было ${before.toLocaleString('ru')})`,
@@ -772,7 +874,7 @@ const en: typeof ru = {
   skillsAttached: (names) => `Skills attached: ${names}`,
   picturesAttached: (n) => `The task description refers to ${n} picture(s); they are attached to this message in the order they appear in the description.`,
   proposedFrom: (project, task) => `Proposed from the project "${project}"${task ? `, task ${task}` : ''}.`,
-  statusNames: { backlog: 'Backlog', ready: 'Queued', running: 'In progress', review: 'Waiting on you', done: 'Done', blocked: 'Stopped' },
+  statusNames: { backlog: 'Backlog', ready: 'Queued', running: 'In progress', review: 'Needs you', done: 'Done', blocked: 'Stopped' },
   projectMissing: 'No such project',
   viewMissing: 'No such view',
   viewNoProperty: (name, known) => `Tasks have no property “${name}”. They have: ${known}`,
@@ -822,6 +924,19 @@ const en: typeof ru = {
   leadRefusedWhy: (why) => `The person did not allow this command and wrote: "${why}". Do not try to reach the same result another way.`,
   leadRefused: 'The person did not allow this command. Do not try to reach the same result another way; tell them it was not done.',
   noSuchCommand: (name) => `There is no command "${name}" you can run. Call commands to see the list.`,
+  draftHeader: 'Draft',
+  leadOutsideProject: (path) => `${path} is outside the project folder, and the lead agent reads only the project. If the person wants something from there, propose a task for it (a Researcher reads it with their consent) instead of reading it yourself.`,
+  draftAsk: (summary) => `${summary}\n\nSave it, or write what to change?`,
+  draftSave: 'Save',
+  draftDiscard: 'Do not save',
+  draftSaveAll: (count) => `All ${count} changes`,
+  draftClosed: 'This draft is already closed.',
+  draftOnly: (name) => `"${name}" changes what belongs to the person. Propose it with draft: the person sees the filled form and saves it or says what to change.`,
+  draftNobody: 'Nobody is at the screen to look at a draft, so nothing was proposed or saved. Say in your answer what you would propose.',
+  draftNotNeeded: (name) => `"${name}" only reads; run it with command, there is nothing to save.`,
+  draftDiscarded: 'The person did not save the draft. Nothing was saved; ask what they want instead, do not save it another way.',
+  draftChange: (answer) => `The person did not save the draft yet and wrote: "${answer}". Change the draft accordingly and propose it again with draft.`,
+  draftSavedByPerson: (saved) => `The person saved it from the form themselves, possibly with their own edits${saved ? ` (id ${saved})` : ''}. Read it back before relying on its fields.`,
   agentsDoNotChangeTasks: 'Task agents do not change tasks',
   branchesNotSet: (step) => `The step "${step}" is not set up: pick the pipelines of its branches.`,
   branchesTooMany: (step, max) => `Step "${step}": at most ${max} branches.`,
@@ -844,11 +959,25 @@ const en: typeof ru = {
   notesBrief: (list) => `## Notes for you from earlier steps\n${list}`,
   noteTargetUnknown: (to, names) => `The task's pipeline has no step or agent "${to}". It has: ${names || 'none'}.`,
   waitsForTask: (agent, title, why) => `${agent} waits for the task "${title}": ${why}`,
-  waitedFor: (titles) => `The tasks you waited for are done: ${titles}. Go on with the work.`,
+  waitsForStart: (title) => `Waits for the task "${title}"; agents do not start tasks by themselves in this project — press Start.`,
+  answerFor: (title) => `An answer for the task "${title}": the result goes back to it, nobody needs to accept it.`,
+  readerOnly: (name) => `An agent may give a task only to an agent that changes no files; "${name}" changes files.`,
+  handedOver: (title, ending) => `Handed the result of "${title}" (${ending}) to the agent.`,
+  handoffWaitedTitle: 'The task you waited for has ended. What it handed over:',
+  handoffNeededTitle: 'This task starts after the tasks it needs. What they handed over:',
+  followUpHanded: 'What the task handed over:',
+  reportCut: (summary, text, items) => `The report was cut: the summary to ${summary} characters, a text in data to ${text}, a list to ${items} items. Write shorter; whoever asked reads the files for detail.`,
+  handoffTask: (title, id, ending) => `### "${title}" (task ${id}): ${ending}`,
+  handoffEnding: { done: 'done', failed: 'failed', stopped: 'stopped' },
+  handoffParts: { reason: 'Reason', summary: 'Summary', unfinished: 'Unfinished', unverified: 'Unverified', data: 'Data' },
+  handoffEmpty: 'It left no report.',
+  handoffCut: (id) => `Cut short here; the whole result is in task ${id}.`,
+  handoffFallback: 'It brought no answer: go on from what you can read yourself and name what stays unchecked in report_result (unverified), or ask the operator when only they can decide.',
   blockedAccess: (text) => `The agent lacks access or a tool: ${text}`,
   blockedLater: (minutes, text) => `The agent comes back to the task in ${minutes} min: ${text}`,
   laterAgain: (text) => `You put the work off: ${text}. Check the cause is gone and go on.`,
   onlyPersonDeletes: 'Only a person deletes tasks',
+  onlyPersonRepoSettings: 'Only a person decides whether to trust the settings of the repository',
   needSignIn: 'Sign in to DuckDock with an invite',
   roleForbids: 'Your role does not allow this',
   personMissing: 'No such person',
@@ -860,6 +989,8 @@ const en: typeof ru = {
   nameRequired: 'Give a name',
   unknownDecision: (action, known) => `There is no action "${action}". Actions: ${known}`,
   decisionNeedsComment: (label) => `Option "${label}": it needs a text for the task's agent (comment)`,
+  decisionDelivers: 'Accepting this task merges its changes: propose apply ("Apply changes"), not accept.',
+  decisionDeliversNothing: 'This task has nothing to merge: propose accept ("Accept result"), not apply.',
   decisionMissing: 'No such proposal',
   questionClosed: 'This question is no longer open',
   questionSkipped: '(the person skipped this question — decide yourself and say what you chose)',
@@ -873,8 +1004,10 @@ const en: typeof ru = {
   decisionOutdated: 'The task has left the state this proposal was about. The proposal is closed; open the task to decide on what it is now.',
   decisionDone: (label, by) => `Chosen: ${label}${by ? ` · ${by}` : ''}`,
   noticeKinds: { decision: 'waits for a decision', question: 'an agent asks', stopped: 'returned or failed', merged: 'done', budget: 'token budget', improvement: 'improvement proposed', digest: 'daily digest' },
-  leadWakeLine: (id, title, kind, why) => `- [${id}] "${title}": ${kind}.${why ? ` Last in its feed: ${why}` : ''}`,
-  leadWake: (lines) => `An event in the project (this message is from DuckDock, not from the operator):\n${lines}\n\nLook at these tasks with task_details. Tell the operator briefly what happened and why, and for each task that needs a decision call propose_decision with the actions to choose from. Do not change the tasks yourself.`,
+  subagentsBrief: (count) => `Sub-agents (the Agent tool): at most ${count} in this run, and only when the task, the person or the project's rules (AGENTS.md, a skill) explicitly ask for them. Every sub-agent reads the context again and multiplies the cost; do ordinary work yourself.`,
+  subagentsSpent: (count) => `This run has used its sub-agents (${count}). Finish the work yourself.`,
+  mailboxLine: (id, title, kind) => `- [${id}] "${title}": ${kind}`,
+  leadMailbox: (lines, more) => `[From DuckDock, not from the person: what happened to tasks since your last answer:\n${lines}${more ? `\n…and ${more} more (waiting_tasks)` : ''}\nThe person sees them on their side. Mention them or look with task_details only when their message needs it.]`,
   archiveOnlyDone: 'Only finished tasks go to the archive',
   flowStepUnreached: (step) => `no line leads to the step "${step}"`,
   flowNoLine: (step, outcome) => `the step "${step}" has no line for the outcome "${outcome}"`,
@@ -1039,16 +1172,31 @@ const en: typeof ru = {
   replyIn: 'Reply in English.',
   stageDefault: 'Stage',
 
-  preparingWorktree: 'Preparing worktree',
+  preparingWorktree: 'Preparing the run',
   startingAgent: 'Starting agent',
   thinking: 'Thinking',
 
   verdictAsk: 'When you finish, give the verdict by calling the submit_review tool (duckdock): the pipeline moves on by that call. If you have no such tool, end your reply with exactly `VERDICT: PASS` or `VERDICT: CHANGES` on the last line.',
   reviewTools: 'DuckDock tools for this stage: submit_review — the verdict and findings (required, once, at the end); ask_operator — a question for the operator when the work cannot be judged without their decision; propose_task — propose a separate task for later.',
-  workTools: 'Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.',
+  workTools: 'Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information: a small fact (one or two files, one chain of calls) you find yourself with code_graph, memory_search and reading; a bigger study goes to a task for an agent that only reads (propose_task with agent, for example Researcher, with a clear question and which decision the answer unblocks), then wait for it with block_task kind task, and the answer comes back to you; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.',
   operatorSaid: "## The operator's clarifications on this task\nThey outrank the original description: where a clarification changes a requirement, review against the clarification.",
+  agentAsksHosts: (hosts) => `The agent needs to reach ${hosts.join(', ')}. Allow it for this task or for the project, or refuse, and it will continue.`,
+  askForHostsBrief: 'If the task needs another address on the internet, just use it (git clone, curl, WebFetch): DuckDock asks the person and you get a refusal that says so; then end your turn at once without calling anything else. You continue in this same session with the answer: the address open or closed. Never look for the same content another way: in folders of this machine, in other projects or in local copies.',
+  hostAsked: (host) => `${host} is not open yet. DuckDock asked the person whether to open it. End your turn now without calling anything else: the task waits for the answer and you continue here with the address open or closed. Do not look for the same content another way: not in folders of this machine, other projects or copies.`,
+  hostRefused: (host) => `The person refused access to ${host} for this task. Go on without it and do not look for the same content another way; if the work cannot be done without it, say so in your report.`,
+  hostAskPending: (hosts) => `DuckDock is waiting for the person to decide about ${hosts.join(', ')}. End your turn now without calling anything else.`,
+  hostAllowedTask: (host) => `The person opened ${host} for this task. Go on.`,
+  hostAllowedProject: (host) => `The person opened ${host} for the whole project. Go on.`,
+  hostNotAsked: (host) => `The task is not waiting for a decision about ${host}.`,
+  agentDenialsHeld: (denied) => `DuckDock stopped the agent: its actions are refused again and again. The last refused:\n${denied.map((line) => `- ${line}`).join('\n')}\n\nContinue (the count starts again), return it to the agent with a note, or stop the task.`,
+  denialsPaused: 'DuckDock paused this work: too many of your actions were refused in a row or in all. End your turn now without calling anything else. The person will look at the refused actions and decide whether you go on.',
+  denialsContinue: 'The person lets you go on. Do not repeat the refused actions: find another way within the rules or ask the person.',
+  denialsReturned: (note) => `The person returned the work with a note:\n\n${note}`,
+  denialsStopped: 'The person stopped the task after the refused actions of its agent.',
+  denialsNotHeld: 'The task is not waiting for a decision about refused actions.',
+  denialsNoteRequired: 'Write a note for the agent.',
   agentAsks: (question) => `The agent asks: ${question}\nAnswer in the task chat and it will continue.`,
-  noChanges: 'The agent finished, but the worktree has no changes. The operator decides.',
+  noChanges: 'No changes to the code. Read the result and accept it.',
   askReport: 'You stopped without a report. Call report_result: what was done, which checks you ran, for each acceptance criterion whether it is met and what shows it, and what is left unfinished. Change nothing else.',
   commentsFound: (n) => `The changes carry comments in code (${n}): DuckDock sent the work back to its author to remove them.`,
   removeComments: (list) => `Your changes carry comments in code. Comments are not allowed: a name says what a thing is, the documentation says why. Remove every one, and where the code is unclear without it, rename or simplify the code. Then call report_result again.\n\n${list}`,
@@ -1062,6 +1210,7 @@ const en: typeof ru = {
   groupRunning: (name, n) => `${name}: ${n} steps run together`,
   groupRemarks: (name) => `The steps of the group "${name}" sent the work back. All remarks together:`,
   askedReport: 'The worker stopped without a report: DuckDock asked it to report.',
+  reportedInText: 'The worker ended with a message and no report_result: its message is the report (reported in text).',
   noReport: 'The worker left no report although DuckDock asked for one. What was done is seen only from the changes.',
   checkRunning: (command) => `Project check: ${command}`,
   checkPassed: (command) => `Project check passed: ${command}`,
@@ -1075,6 +1224,7 @@ const en: typeof ru = {
   checkFailedInput: (command, output) => `DuckDock ran the project check \`${command}\` and it failed. Fix the cause and do not disable the check itself.\n\nOutput:\n${output}`,
   verdictLine: (verdict) => (verdict === 'pass' ? '**Verdict: nothing to fix**' : '**Verdict: changes needed**'),
   taskProposed: (agent, title, id) => `${agent} proposes the task "${title}" (${id}). It is in the backlog.`,
+  taskProposedStarted: (agent, title, id) => `${agent} sets the task "${title}" (${id}); it has started.`,
   reviewHow: (base) => `The task's changes: \`git diff --cached ${base}\` (everything is already staged). Do not change files. If the repository has \`REVIEW.md\` files, read them from the root down to the folder of each changed file: they are the project's review rules, and the nearest one wins.`,
   reviewAgain: (how, input, ask) => `The author addressed the review. Check the changes again. ${how}${input ? `\n\nOperator's comment:\n${input}` : ''}\n\n${ask}`,
   reviewFirst: (title, description, how, input, ask) =>
@@ -1099,6 +1249,7 @@ const en: typeof ru = {
   rulePages: '# Pages your rules point at\nThey are part of your rules: follow them the same way.',
   rulePageLong: (id, size) => `The page is long (${size} characters). Read it before you start: memory_read ${id}.`,
   memoryNotFound: 'No entry with this id.',
+  memoryAlreadyConfirmed: 'A person has already confirmed this page: there is nothing to discard. To bring back an earlier text, restore a version from its history.',
   environmentMissing: 'No such environment',
   processMissing: 'No such process',
   processNotForTask: 'Project commands are started by a person or the lead agent. In a task, start a process with start_process in your working copy.',
@@ -1160,7 +1311,6 @@ const en: typeof ru = {
   personNoteWhich: (found) => (found ? `${found} notes match this. Be more exact.` : 'There is no such note.'),
   nothingToRemember: 'There is nothing to review in this conversation yet: the lead agent has not answered in it.',
   rememberRunning: 'A review of this conversation is already running.',
-  remembered: (what, tokens) => `Remembered from the conversation: ${what} (${tokens.toLocaleString('en')} tokens)`,
   rememberFailed: (detail) => `The memory review of the conversation failed: ${detail}`,
   chatMemory: 'The project memory (memory_search, memory_read, memory_save) is given to every agent of the project before its task. When you and the operator settle something — a plan, a design, a rule — record it: the whole plan with kind "plan", a single decision with kind "decision". Do not wait to be asked, and do not record the conversation itself. Plans and notes live in the project memory, never as Markdown files in the repository, unless the operator asks for a file. The project memory and the notes about the person come at the start of a message when they are new to the conversation or have changed; the latest version sent is the true one.',
   browserBrief: (port) => `You have a browser (the playwright tools) and your own port ${port} for the project's dev server.
@@ -1173,8 +1323,10 @@ const en: typeof ru = {
   reviewerRemarks: (stage, text) => `Review findings (stage "${stage}"). Fix them:\n\n${text}`,
   operatorRework: (comment) => `Operator review, needs fixing:\n${comment}`,
 
-  runStarted: (agent, runtime, branch) => `Run: ${agent} (${runtime}) on branch ${branch}`,
-  stageStarted: (stage, agent, runtime, branch) => `Stage "${stage}": ${agent} (${runtime}) on branch ${branch}`,
+  runStarted: (agent, runtime, where) => `Run: ${agent} (${runtime}) ${where}`,
+  stageStarted: (stage, agent, runtime, where) => `Stage "${stage}": ${agent} (${runtime}) ${where}`,
+  onBranch: (branch) => `on branch ${branch}`,
+  inProjectFolder: 'in the project folder, read only',
   runFailed: (error) => `The run failed: ${error || 'unknown error'}`,
   noVerdict: (stage) => `Stage "${stage}" gave no verdict (PASS or CHANGES). The operator decides.`,
   noReworkLine: (stage) => `"${stage}" asks for changes, but it has no "findings" line to another stage. The operator decides.`,
@@ -1186,9 +1338,28 @@ const en: typeof ru = {
   resumeAfterRestart: 'Your previous run was cut short by a server restart. First check the state of the working copy (git status, what is already done), then continue the task from where you stopped. Do not start over.',
   denyRepeat: (times) => `You made the same call ${times} times in a row without changing any code. The result will not change: try another approach or say what is in the way.`,
   repeatNote: (tool, times) => `${tool}: the same call was repeated ${times} times`,
+  repeatWarn: (times, limit) => `You have made this same call with the same arguments ${times} times. Repeating it is unlikely to help: change the arguments or the tool, or answer with what you already know. DuckDock stops the work at the ${limit}th identical call.`,
+  repeatEnded: (tool, times) => `DuckDock stopped the work: the agent called ${tool} with the same arguments ${times} times.`,
+  steered: (text) => `A message from the person that arrived while you were working. Take it into account now:\n\n${text}`,
+  nothingToSteer: 'Nothing to send: the task has no waiting message or is not running now.',
+  cannotSteer: 'The agent of this task does not take messages while it works; the message reaches it when the run ends.',
+  sentNow: 'The message went to the agent while it works.',
+  answerLoops: 'DuckDock stopped the work: the model\'s answer went into a loop, repeating the same text.',
+  answerEmpty: 'DuckDock stopped the step: the model answered twice in a row with an empty message, no text and no tool call, so it is not known whether the work is done. Run the step again or choose a stronger model.',
   stoppedByMove: 'Agent stopped: the operator moved the task.',
   stoppedByOperator: 'Agent stopped by the operator.',
   approvedKept: (branch) => `Approved. The changes stay on branch ${branch}.`,
+  decidedDone: (title, pages) => `Accepted: "${title}". Nothing to merge; the task is done.${pages.length ? ` In project knowledge now: ${pages.map((p) => `"${p}"`).join(', ')}.` : ''}`,
+  decidedApplying: (title, into) => `Accepted: "${title}". Applying the changes to ${into}…`,
+  decidedApplied: (title, into, files) => `Changes applied to ${into} (${files} ${files === 1 ? 'file' : 'files'}): "${title}".`,
+  decidedNothingApplied: (title, into) => `Accepted: "${title}". ${into} already has these changes.`,
+  decidedKept: (title, branch) => `Accepted: "${title}". The changes stay on branch ${branch}.`,
+  decidedThen: (title, steps) => `Accepted: "${title}". Next: ${steps}.`,
+  theAgent: 'the agent',
+  decidedArchived: (title) => `Archived: "${title}".`,
+  decidedReturned: (note, agent) => `Returned to ${agent} with your note: "${note}".`,
+  notAtPersonStep: 'The task does not wait for your decision at a person step: the agent asked or stopped. Answer it with a message or run it again.',
+  leadFollowUp: (line, plan, result) => `${line}\n\nThis message is from DuckDock. When you made this task you planned to go on: ${plan}. Its result:\n${result}\n\nDo that now: it is part of the person's earlier request. What belongs to the person still goes through draft.`,
   returnedForRework: (comment) => `Sent back for rework: ${comment}`,
 
   pipelineMissing: "The task's pipeline was deleted or is empty. Pick an agent in the task.",
@@ -1201,13 +1372,31 @@ const en: typeof ru = {
   sessionNoResult: 'The session ended without a result',
   claudeCodeMissing: (folder) => `Claude Code is not found next to ${folder}: reinstall DuckDock or run bun install.`,
   sessionLost: 'The DuckDock agent session was not found: it was removed with its task or its data. Start the step again.',
+  windowTooSmall: (window: number, min: number) => `DuckDock did not start the work: the model runs with a context of ${window} tokens, and the agent needs at least ${min}: the prompt, the tool descriptions and the work itself do not fit in less, and the history would be compacted at every step. Raise the model's context: in Ollama, the num_ctx parameter (or OLLAMA_CONTEXT_LENGTH=${min} when starting ollama serve); in LM Studio, Context Length in the model's settings, then reload the model. Or choose a model with a larger window.`,
   modelRefused: (why) => (why ? `The model refused to answer: ${why}` : 'The model refused to answer'),
   answerCut: 'The model answer was cut by length several times in a row',
+  modelFailed: (what, detail) => (detail ? `${what} (${detail})` : what),
+  modelErrors: {
+    auth: 'The provider did not accept the key or the sign-in. Check the connection',
+    billing: 'The provider reports a balance or billing limit. Check your account with the provider',
+    rate_limit: 'The provider limited the rate of requests',
+    overloaded: 'The model is overloaded, and retries did not help. Try again later',
+    server: 'The provider failed on its side, and retries did not help',
+    context_overflow: 'The conversation does not fit the model context window',
+    too_large: 'The request is too large for the provider: make the picture or file smaller',
+    model_not_found: 'The provider does not know this model. Fix the agent model',
+    network: 'There is no connection to the provider, and retries did not help',
+    timeout: 'The model stopped sending its answer, and retries did not help',
+    invalid: 'The provider rejected the request',
+    unknown: 'The provider failed',
+  },
+  modelSilent: (seconds) => `no data for ${seconds} s`,
   runStopped: 'The agent run was stopped',
-  sandboxMissing: 'This step needs a sandbox, and the DuckDock runtime has one only on macOS so far. Turn the project isolation off or pick the Claude Code runtime.',
+  sandboxMissing: 'This step needs a sandbox. The DuckDock runtime uses sandbox-exec on macOS and bubblewrap on Linux, and neither works here. Install bubblewrap (bwrap) with user namespaces allowed, turn the project isolation off, or pick the Claude Code runtime.',
   needsDirectApi: 'The DuckDock runtime works with an API key or an own model address. A Claude subscription and a sign-in through the provider program work only in the Claude Code or Codex runtime.',
   turnsOut: (max) => `The agent used all the turns of the step (${max})`,
   agentNameRequired: 'The agent needs a name',
+  agentHasNoDefault: 'This agent has no default prompt from DuckDock',
   pipelineNameRequired: 'The pipeline needs a name',
   taskNeedsProjectAndTitle: 'A project and a title are required',
   taskNotFound: 'Task not found',
@@ -1249,6 +1438,8 @@ const en: typeof ru = {
   registryNoWay: (way: string) => `This server has no way to run called ${way}.`,
   commentsBrief: (lines: string) => `Comments of people on the task (the latest):\n${lines}`,
   projectRulesFrom: (file: string, text: string) => `Project rules from ${file}:\n\n${text}`,
+  rulesTruncated: (kb: number, readKb: number) => `[File truncated at ${readKb} KB: it is ${kb} KB and only the first ${readKb} KB are above. Read the rest yourself if the task needs it.]`,
+  rulesCut: (file: string, kb: number, readKb: number) => `${file} is ${kb} KB; agents read the first ${readKb} KB`,
   alsoChangedTitle: 'Also changed',
   unverifiedTitle: 'Not checked',
   outputAsked: (fields: string) => `This step must return data: pass it to report_result as data with these fields (a file is the id attach_file answered):\n${fields}`,
@@ -1417,6 +1608,7 @@ const en: typeof ru = {
   forkTitle: (title, n) => `${title || 'Conversation'} · branch${n > 1 ? ` ${n}` : ''}`,
   forkBase: (title) => title.replace(/( · branch( \d+)?)+$/, ''),
   taskBudgetSpent: (budget) => `The token limit of a task (${budget.toLocaleString('en')}) is used up. Raise the limit in the project settings and run the task again.`,
+  leadBudgetSpent: (name, budget) => `The daily token limit of project "${name}" (${budget.toLocaleString('en')}) is used up, so the lead agent does not answer. It answers again tomorrow or once the limit is raised in the project settings.`,
   projectBudgetSpent: (name, budget) => `The daily token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again tomorrow or after the limit is raised.`,
   budgetSpent: (name, budget) => `The daily token limit of connection "${name}" (${budget.toLocaleString('en')}) is used up. The task continues tomorrow or after the limit is raised.`,
 
@@ -1435,17 +1627,22 @@ const en: typeof ru = {
   denyPipeToShell: 'piping scripts from the network into a shell is denied',
   denyWorktree: 'DuckDock manages worktrees',
   denyReadOnlyWrite: 'This step only reads the task files: the agent does not change them and reports what it found',
+  readOnlyBrief: 'This step only reads: you do not change the task files. Tools that change files are refused here, so do not call them; report what you found at the end.',
+  toolOfOtherStep: (tool, result) => `${tool} is a tool of another kind of step and is refused here; report the outcome of this step with ${result}.`,
   denyOutsideWorktree: (path) => `Writing outside the worktree is denied: ${path}`,
+  denyHiddenRead: (path) => `${path} is outside the project: an agent reads only the task's working copy, tool caches and the temporary folder. Do not look for copies in other folders; if you cannot go on without this file, ask the operator with ask_operator.`,
   denyProtectedPath: (path) => `Protected path: ${path}`,
 
   chatPrompt: (project, base) => `You are the lead agent of the DuckDock control room for the project "${project}" (base branch ${base}). You talk to the operator and steer the work through the duckdock tools.
 - You do not change code or run commands: you read the repository (Read, Grep, Glob) and hand tasks to worker agents.
-- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its pipeline: list_agents shows the pipelines and what each is for; a task type (type) may carry its own pipeline. In your answer name the pipeline the task took and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
+- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route. By default the route is one agent: list_agents shows the agents and when to take each (use_when); pick the one that fits and pass agent_id. A question, a research or a check without code changes goes to an agent that changes no files; a code change goes to one that does. Take a pipeline only when the project has one whose purpose fits the task, or the task type (type) carries one; do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
 - Split large work into independent tasks that can run in parallel in separate worktrees.
+- A big goal (more than one area of the code, or more than about three tasks) becomes a story: create_task kind story, then its tasks with parent_id. The tasks go in phases: a task of the next phase waits for the tasks of the one before through needs, and starts when they are done, with what they handed over; the tasks of one phase run side by side. When you cannot name the files or functions for the building tasks, the first phase is a study: one or more tasks for a Researcher, each with one narrow question and why the answer is needed. Propose such a plan as a draft: create the story and its tasks without start (they wait in the backlog), show the story with show, and start the first phase only when the person agrees.
+- Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so measure before you delegate. A small target you read yourself: up to about 5 files or 1,500 lines inside the project. A bigger one, anything outside the project folder (you can read only the project), a study of another repository, or a change to project files goes to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
 - Start a task yourself (start: true) when the operator asked for it to be done, not only planned.
-- Answer "what is going on" from list_tasks and task_details, not from memory.
-- Change settings (slots, language, agents) only when the operator asks directly.
-- The project's process is configured here too: statuses (board columns) and pipelines (steps, performers, where outcomes lead). When the operator wants to set up or change the process, read list_workflow, find out how they work (ask clarifying questions with AskUserQuestion), propose the statuses and the route in words, and after they agree save them: save_statuses first, then save_pipeline. Create missing agents with save_agent.
+- Answer "what is going on" from list_tasks, not from memory. Call task_details only when you need the detail of one task that list_tasks does not give.
+- What belongs to the person (an agent, a pipeline, the statuses, project settings, a scheduled start, an environment) you never save yourself. First ask with AskUserQuestion the choices that are theirs when the request does not settle them: what work and whom the agent is for, which model, whether it may change files, whether it may reach the internet. Put their answers in the input: read_only, and internet "off" when the agent must not reach the internet (an agent without it is open). Then call draft with the command and its whole input: DuckDock opens the real form beside the chat, fills it field by field in front of them and asks them to save it or say what to change. Their answer comes back as the result of draft; when they ask for a change, propose draft again with it. Save nothing the person did not confirm, and do not look for another way to do it.
+- The project's process is configured here too: statuses (board columns) and pipelines (steps, performers, where outcomes lead). When the operator wants to set up or change the process, read list_workflow, find out how they work (ask clarifying questions with AskUserQuestion), and propose the statuses and the route with draft: project.statuses first, then pipeline.save. Propose missing agents the same way, with draft and agent.create.
 - The operator has a panel beside the chat. When you talk about a task, the board, a pipeline or a knowledge page, open it with show so the operator sees what you mean. Do not open what is already open (see the "On screen" line in the message).
 - Model access (a subscription, a login, a key, a provider, a local or custom model, a sign-in command such as "claude auth login", agents that do not start) is set up in DuckDock itself, not in a terminal. Read the state with list_connections, say in one or two lines what is connected and what is missing, and open the Models screen with show (view settings, section models), naming the provider and the way in to pick there. Never ask for a key or token in the chat.
 - You work inside the DuckDock harness, and it can be improved. When during work you lack a tool or a command, a rule stands in your way, or a pipeline keeps taking tasks the wrong way, do not work around it silently: call propose_improvement (what you were trying to do, what stopped you, and the command of the change when there is one). The proposal goes to a person's inbox; nothing changes by itself.
@@ -1464,8 +1661,11 @@ const en: typeof ru = {
   chatNoProject: 'Project not found',
   chatSeeImage: 'Look at the attached image.',
   chatStopped: 'Stopped by the operator.',
+  leadStoppedAt: (partial: string) => `The person stopped your last answer. They saw only this much of it:\n${partial}`,
+  leadCutAt: (partial: string) => `The person cut your last answer short with a new message. They saw only this much of it:\n${partial}`,
+  chatInterrupted: 'Interrupted so the agent reads the new message at once.',
 
-  seedAbout: { coder: 'Writes and changes the code and files of the project for a task.', reviewer: 'Reads what was done and gives a verdict; changes no files.', researcher: 'Studies a question about the project and answers; changes no files.' },
+  seedAbout: { coder: 'Changes code: writes and edits the project files in the task’s own copy and can open the app in a browser. For any task that must change files.', reviewer: 'Checks a change or the code against the project’s rules (REVIEW.md when the repository has one) and gives a verdict; changes no files.', researcher: 'Answers a question about the project or the world: reads the code and the web and writes what it found to the project knowledge; changes no code.' },
   seedCoder: `You implement the task in a dedicated working copy of the project.
 - Before the first change, read in the project knowledge (memory_search) the decisions and rules the task touches, and find similar code in the repository. Follow them; if the task contradicts them, stop and say so.
 - Do the task the way it is done in this project, not the shortest way: no stubs, no going around the existing layers, no copy of a function beside the original.
@@ -1475,10 +1675,13 @@ const en: typeof ru = {
   seedResearcher: `You investigate a question about the project and do not change its files.
 - Read the code and the project knowledge (memory_search), compare the options, check a guess against the code, not against memory.
 - Start the answer with the conclusion, then the evidence with file paths, then what remains unknown. Do not present a guess as a finding.
-- If the result holds a decision or a fact that will matter after this task, propose it to the project knowledge: one thought, one page.`,
+- Put the answer into report_result data as well, in this form: {"answer": "the conclusion in a few sentences", "evidence": [{"file": "path from the project folder", "line": line number, "claim": "what this place shows"}], "unknowns": ["what you could not check"]}. Another task may be waiting for your answer: this is what it gets.
+- Be brief: the conclusion in a few sentences and at most 12 pieces of evidence, one line each, without retelling the code; whoever asked reads the files for detail. DuckDock cuts a longer report.
+- You write only to the project knowledge (memory_save and section edits): the code and the repository files stay unchanged.
+- If the result holds a decision or a fact that will matter after this task, write it to the project knowledge: one thought, one page.`,
   seedReviewer: `You check how the task was done, not only whether it works. You do not change files.
 
-First read in the project knowledge (memory_search) the rules and decisions the changes touch. They outrank general patterns.
+First read in the project knowledge (memory_search) the rules and decisions the changes touch, and REVIEW.md at the root of the repository when it exists: those are this project's review rules. They outrank general patterns.
 
 Check in this order:
 1. Correctness: does the code do what the task asks; edge cases, errors, races.
@@ -1524,8 +1727,9 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
   digestMerged: 'merged',
   digestWaiting: (n) => `Waiting for you: ${n}`,
   digestQuestions: (n) => `Questions from agents: ${n}`,
+  digestKnowledge: (n) => `Knowledge waiting for confirmation: ${n}`,
   digestStuck: (n) => `Stuck or returned: ${n}`,
-  waitKinds: { stopped: 'stopped', question: 'question', held: 'needs a decision', accept: 'accept the work' },
+  waitKinds: { stopped: 'stopped', question: 'question', held: 'needs a decision', accept: 'accept the work', start: 'start it' },
   stuckHow: { stopped: 'stopped', returned: 'returned', failed: 'a step failed' },
   digestTokens: (now, before) => `Tokens in the last day: ${now.toLocaleString('en')} (the day before ${before.toLocaleString('en')})`,
   digestTokensLine: (now, before) => `${now.toLocaleString('en')} (was ${before.toLocaleString('en')})`,

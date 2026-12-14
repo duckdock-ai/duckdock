@@ -3,19 +3,21 @@ import { Text } from '@astryxdesign/core/Text';
 import type { Task } from '../platform/api';
 import { MergeNote, type MergeState } from './MergeNote';
 import { useT } from '../platform/i18n';
+import { mergesNext } from './decision';
+
 
 export function useAcceptLabel(task: Task, sending: boolean): string {
   const t = useT();
-  return sending ? t.task.sending : task.accept_label || t.task.accept;
+  if (sending) return t.task.sending;
+  if (task.accept_label) return task.accept_label;
+  if (mergesNext(task)) return t.task.applyChanges;
+  return task.branch ? t.task.accept : t.task.acceptResult;
 }
-
-const MERGE = 'merge';
-const mergesNext = (task: Task): boolean => (task.ahead ?? []).some((s) => s.kind === MERGE);
 
 function AfterAccept({ task }: { task: Task }) {
   const t = useT();
   const ahead = task.ahead ?? [];
-  const words = ahead.length ? t.task.thenSteps(ahead.map((s) => s.name).join(' → ')) : task.branch ? t.task.thenKept(task.branch) : '';
+  const words = ahead.length ? t.task.thenSteps(ahead.map((s) => s.name).join(' → ')) : task.branch ? (task.pipeline_id ? t.task.thenKept(task.branch) : t.task.thenKeptPlain(task.branch)) : '';
   return words ? <Text type="supporting" color="secondary">{words}</Text> : null;
 }
 

@@ -20,6 +20,9 @@ DuckDock runs coding agents, and agents run code. Read this before you decide wh
   hosts the project allows; a way out of that boundary is a vulnerability. With isolation off for
   a project, only guardrails remain: writes outside the worktree and protected paths (`.env`, `.git`,
   keys) are refused and a review step cannot edit files, but a command can still do what the host allows.
+- **The Claude Code settings of a repository are not loaded unless a person trusts them.** Hooks in
+  `.claude/settings.json` run outside the sandbox; a project loads that file only with its setting
+  `repo_settings` on. A repository's settings taking effect while it is off is a vulnerability.
 - **A plugin is trusted code.** It runs inside the server with everything the server can reach; what a
   plugin a person turned on does is not a finding.
 - **Text an agent reads is not trusted**: a repository, a web page, an issue. An instruction inside it

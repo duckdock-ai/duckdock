@@ -10,7 +10,6 @@ import { clone, initRepo, ownWorkspace } from '../projects/sources.js';
 import { manage, orRefuse } from '../projects/projectCommands.js';
 import { defaultProperties } from '../fields/properties.js';
 import { addBugsView } from '../tasks/taskTypes.js';
-import { starterPipeline } from '../flows/templates.js';
 import { importProject, parseParts } from './transfer.js';
 import { cloneAccess } from './versionControl.js';
 
@@ -41,7 +40,7 @@ async function repoOf(from: Source, actor: Actor, name = ''): Promise<{ repo_pat
 export const projectCreate = define({
   name: 'project.create',
   effect: 'write',
-  description: 'Create a project. `clone` is an address or a GitHub owner/name to clone; `connection` (a working GitHub or GitLab connection for that host, from source.hosts) signs the clone, so a private repository needs no login on this machine. `repo_path` is a folder on this machine: a repository is used as it is; a plain folder stays without git, and DuckDock keeps the history of its changes in its own data, so the diff, accepting and rolling back work the same; `init` makes the plain folder a repository instead. `own: true` makes a project without a folder of the person, for research and analysis: DuckDock keeps its files itself and new tasks take the research pipeline. The name is the folder name unless given.',
+  description: 'Create a project. `clone` is an address or a GitHub owner/name to clone; `connection` (a working GitHub or GitLab connection for that host, from source.hosts) signs the clone, so a private repository needs no login on this machine. `repo_path` is a folder on this machine: a repository is used as it is; a plain folder stays without git, and DuckDock keeps the history of its changes in its own data, so the diff, accepting and rolling back work the same; `init` makes the plain folder a repository instead. `own: true` makes a project without a folder of the person, for research and analysis: DuckDock keeps its files itself. A new project has no pipeline: each task goes to one agent chosen for it. The name is the folder name unless given.',
   input: z.object({ ...source, name: z.string().optional(), slots: z.number().optional() }),
   run: (input, actor) => {
     manage(actor);
@@ -49,7 +48,7 @@ export const projectCreate = define({
       const { repo_path, base_branch } = await repoOf(input, actor, input.name);
       const project = createProject({ name: input.name || (input.own ? m().ownWorkspace : repo_path.split('/').pop() ?? ''), repo_path, base_branch, slots: input.slots || DEFAULT_SLOTS });
       addBugsView(project.id);
-      updateProject(project.id, { pipeline_id: starterPipeline().id, properties: JSON.stringify(defaultProperties()) });
+      updateProject(project.id, { properties: JSON.stringify(defaultProperties()) });
       return getProject(project.id) ?? project;
     });
   },

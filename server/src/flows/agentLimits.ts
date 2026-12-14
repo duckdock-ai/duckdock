@@ -1,17 +1,20 @@
+import { z } from 'zod';
 import { effortOf } from '../platform/effort.shared.js';
 import { INTERNET_OFF } from '../agents/internet.shared.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { type GuardVerdict, type RunSpec } from '../agents/adapters/types.js';
-import { addEvent, getAgent, type Agent, type Stage } from '../db.js';
+import { homedir, tmpdir } from 'node:os';
+import { MALFORMED_CALL, NETWORK_ASK, summarize, type GuardVerdict, type RunSpec } from '../agents/adapters/types.js';
+import { addEvent, getAgent, getTask, taskReport, type Agent, type Stage } from '../db.js';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import { freePort } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
-import { allowedHosts, fileWriters, guard, isolated, isolationOf } from './policy.js';
+import { allowedHosts } from '../projects/hosts.js';
+import { fileWriters, guard, isolated, isolationOf } from './policy.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
+import { personAfter } from './route.js';
 
 export async function sandboxEnv(taskId: string, port: number): Promise<Record<string, string>> {
   return { DUCKDOCK_HOME: join(tmpdir(), `duckdock-sandbox-${taskId}`), ...(port ? { PORT: String(port), DUCKDOCK_WEB_PORT: String(port), DUCKDOCK_PORT: String(await freePort()) } : {}) };
@@ -22,9 +25,18 @@ export const readsOnly = (run: AgentRun) => run.type.readOnly === true || onlyRe
 const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(stage.agent_id)?.internet === INTERNET_OFF;
 const isolatedByStep = (stage: Stage) => offline(stage) || onlyReads(stage);
 const localOnly = (run: AgentRun) => offline(run.at.stage);
+const asksForHosts = (run: AgentRun) => !localOnly(run) && isolated(run.at.project);
+const NO_ACCESS = { allowed: [], refused: [] };
+const accessOf = (run: AgentRun) => taskReport(getTask(run.task.id) ?? run.task).access ?? NO_ACCESS;
 export function hostsFor(run: AgentRun): string[] | null {
   if (localOnly(run)) return [];
-  return isolated(run.at.project) ? allowedHosts(run.at.project) : null;
+  return isolated(run.at.project) ? [...allowedHosts(run.at.project), ...accessOf(run).allowed] : null;
+}
+function askedHost(run: AgentRun, host: string, refused: GuardVerdict): GuardVerdict {
+  if (!asksForHosts(run)) return refused;
+  if (accessOf(run).refused.includes(host)) return { allow: false, reason: m().hostRefused(host) };
+  if (!run.outcome.hosts.includes(host)) run.outcome.hosts.push(host);
+  return { allow: false, reason: m().hostAsked(host) };
 }
 export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort'> {
   const effort = effortOf(agent.effort);
@@ -32,7 +44,7 @@ export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort
 }
 export function reachBrief(run: AgentRun, port: number): string {
   const reach = hostsFor(run);
-  return [reach ? m().internetBrief(reach) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
+  return [reach ? m().internetBrief(reach) : '', asksForHosts(run) ? m().askForHostsBrief : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
 }
 export const browses = (agent: Pick<Agent, 'browser'>, stage: Stage) => !!agent.browser && stage.limits?.browser !== 'off';
 export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
@@ -41,39 +53,104 @@ export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
   return allowed ? Object.fromEntries(Object.entries(all).filter(([slug]) => allowed.includes(slug))) : all;
 }
 
-export const withoutToolsOf = (run: AgentRun): Pick<RunSpec, 'withoutTools'> => (readsOnly(run) ? { withoutTools: fileWriters() } : {});
-
-export function guardOf(run: AgentRun): RunSpec['guard'] {
-  const { task, state: { runId }, worktree } = run;
-  const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run) };
-  const agent = run.at.stage.name;
-  const repeats = repeatGuard((tool, times) => addEvent(task.id, 'guardrail', 'dock', m().repeatNote(tool, times), { runId, detail: JSON.stringify({ tool, agent, repeat: times }) }));
-  const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
-  return async (tool, toolInput, counted) => {
-    const own = (counted ? repeats.check(tool, toolInput) : null) ?? guard(at, tool, toolInput);
-    if (!own.allow || !counted) return told(tool, own);
-    return told(tool, await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input: toolInput, agent, who: 'task', project_id: task.project_id, task_id: task.id }));
+const SUBAGENT_TOOL = 'Agent';
+export const subagentsOf = (run: AgentRun): number => run.at.stage.limits?.subagents ?? getAgent(run.at.stage.agent_id)?.subagents ?? 0;
+interface PersonWaitRun { at: { pipeline: Pick<AgentRun['at']['pipeline'], 'stages' | 'edges'>; stage: Stage }; outcome: Pick<AgentRun['outcome'], 'question' | 'hosts' | 'denials'> }
+export function personWaits(run: PersonWaitRun, resumedAfterPerson: boolean): () => boolean {
+  const fromStart = resumedAfterPerson || personAfter(run.at.pipeline, run.at.stage);
+  return () => fromStart || !!run.outcome.question || run.outcome.hosts.length > 0 || run.outcome.denials.length > 0;
+}
+export function withoutToolsOf(run: AgentRun): Pick<RunSpec, 'withoutTools'> {
+  return subagentsOf(run) ? {} : { withoutTools: [SUBAGENT_TOOL] };
+}
+export const subagentBrief = (run: AgentRun): string => { const allowed = subagentsOf(run); return allowed ? m().subagentsBrief(allowed) : ''; };
+function subagentGuard(run: AgentRun) {
+  let started = 0;
+  return (tool: string): GuardVerdict | null => {
+    if (tool !== SUBAGENT_TOOL) return null;
+    started += 1;
+    return started > subagentsOf(run) ? { allow: false, reason: m().subagentsSpent(subagentsOf(run)) } : null;
   };
 }
 
-export function isolationFor(run: AgentRun, scratch: string): Pick<RunSpec, 'isolation'> {
+export const DENIALS_IN_A_ROW = 3;
+export const DENIALS_IN_ALL = 20;
+export const LAST_DENIALS_SHOWN = 5;
+function denialCount() {
+  let row = 0;
+  let all = 0;
+  const last: string[] = [];
+  return {
+    allowed: () => { row = 0; },
+    denied(line: string): string[] | null {
+      row += 1;
+      all += 1;
+      last.push(line);
+      last.splice(0, last.length - LAST_DENIALS_SHOWN);
+      return row >= DENIALS_IN_A_ROW || all >= DENIALS_IN_ALL ? [...last] : null;
+    },
+  };
+}
+
+const malformedCall = z.object({ tool: z.string(), raw: z.string() });
+function malformedVerdict(repeats: RepeatGuard, input: Record<string, unknown>, told: (tool: string, v: GuardVerdict) => GuardVerdict): GuardVerdict {
+  const call = malformedCall.parse(input);
+  const repeat = repeats.check(call.tool, { malformed: call.raw });
+  if (repeat.stop) return told(call.tool, repeat.stop);
+  return repeat.note ? { allow: true, note: repeat.note } : { allow: true };
+}
+
+export function guardOf(run: AgentRun, isolation?: RunSpec['isolation']): RunSpec['guard'] {
+  const { task, state: { runId }, worktree } = run;
+  const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run), unreadable: isolation?.denyRead ?? [] };
+  const agent = run.at.stage.name;
+  const repeats = repeatGuard((tool, times) => addEvent(task.id, 'guardrail', 'dock', m().repeatNote(tool, times), { runId, detail: JSON.stringify({ tool, agent, repeat: times }) }));
+  const subagents = subagentGuard(run);
+  const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
+  const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
+    const own = (counted ? subagents(tool) : null) ?? guard(at, tool, toolInput);
+    if (own.host) return told(tool, askedHost(run, own.host, own));
+    if (run.outcome.hosts.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().hostAskPending(run.outcome.hosts) });
+    if (!own.allow || !counted) return told(tool, own);
+    return told(tool, await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input: toolInput, agent, who: 'task', project_id: task.project_id, task_id: task.id }));
+  };
+  const denials = denialCount();
+  return async (tool, toolInput, counted) => {
+    if (tool === MALFORMED_CALL) return malformedVerdict(repeats, toolInput, told);
+    if (run.outcome.denials.length) return { allow: false, reason: m().denialsPaused };
+    const repeat = counted ? repeats.check(tool, toolInput) : {};
+    const verdict = repeat.stop ? told(tool, repeat.stop) : await judged(tool, toolInput, counted);
+    if (!counted || run.outcome.hosts.length) return verdict;
+    if (verdict.allow) { denials.allowed(); return repeat.note ? { ...verdict, note: repeat.note } : verdict; }
+    const paused = denials.denied(`${tool} ${summarize(toolInput)} — ${verdict.reason ?? m().deniedByPolicy}`);
+    if (!paused) return verdict;
+    run.outcome.denials = paused;
+    return { allow: false, reason: `${verdict.reason ?? m().deniedByPolicy}\n\n${m().denialsPaused}` };
+  };
+}
+
+export function isolationFor(run: AgentRun, scratch: string, runtime: string[]): Pick<RunSpec, 'isolation'> {
   const { project } = run.at;
   if (!isolated(project) && !isolatedByStep(run.at.stage)) return {};
-  return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run) }) };
+  return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime }) };
 }
-const REPEAT_NOTE = 5;
-const REPEAT_LIMIT = 20;
-const CHANGES_STATE = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+export const REPEAT_NOTE = 3;
+export const REPEAT_LIMIT = 20;
+const CHANGES_STATE = new Set(fileWriters());
+interface Repeat { note?: string; stop?: GuardVerdict }
+type RepeatGuard = ReturnType<typeof repeatGuard>;
 function repeatGuard(note: (tool: string, times: number) => void) {
   const seen = new Map<string, number>();
   return {
-    check(tool: string, input: Record<string, unknown>): GuardVerdict | undefined {
-      if (CHANGES_STATE.has(tool)) { seen.clear(); return undefined; }
+    check(tool: string, input: Record<string, unknown>): Repeat {
+      if (CHANGES_STATE.has(tool)) { seen.clear(); return {}; }
       const key = `${tool} ${JSON.stringify(input)}`;
       const times = (seen.get(key) ?? 0) + 1;
       seen.set(key, times);
-      if (times === REPEAT_NOTE) note(tool, times);
-      return times >= REPEAT_LIMIT ? { allow: false, reason: m().denyRepeat(times) } : undefined;
+      if (times >= REPEAT_LIMIT) return { stop: { allow: false, reason: m().denyRepeat(times), end: m().repeatEnded(tool, times) } };
+      if (times !== REPEAT_NOTE) return {};
+      note(tool, times);
+      return { note: m().repeatWarn(times, REPEAT_LIMIT) };
     },
   };
 }

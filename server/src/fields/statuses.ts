@@ -5,6 +5,7 @@ import { PASS } from '../shapes/pipeline.shared.js';
 import { CommandError, define } from '../platform/command.js';
 import { getProject, updateProject, START, type Pipeline, type Project, type Status, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
+import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
 
 export interface ProjectStatus { id: string; name: string; color: string; state: Status }
 
@@ -58,6 +59,8 @@ export const describeStatuses = (list: ProjectStatus[]) => list.map((s) => `${s.
 
 export const projectStatusesSet = define({
   name: 'project.statuses',
+  lead: 'draft',
+  form: () => projectSettingsForm(['statuses']),
   effect: 'write',
   description: `Set the statuses (board columns) of a project, in board order. Each status has a name, a colour (${STATUS_COLORS.join(', ')}) and the engine state it stands for: backlog (not handed to agents yet), ready (waits for a free slot), running (an agent or DuckDock works on it, at any step: analysis, development, a review done by an agent), review (waits for a person's decision), done, blocked (stopped, needs attention). Every engine state needs at least one status; the first status of a state is where tasks in that state are shown unless their pipeline step names another. Pass an id to keep an existing status.`,
   input: z.object({ project_id: z.string(), statuses: z.array(statusInput).min(1).max(MAX_STATUSES) }),

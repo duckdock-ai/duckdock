@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { PulseNote } from '../platform/PulseNote';
+import { useClock } from '../platform/clock';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
@@ -22,12 +23,13 @@ function stationsOf(task: Task, state: State, t: Dict): { stations: Station[]; c
   return { stations: [{ id: 'agent', name: agent?.name ?? t.dispatch.stationAgent, sub: agent?.runtime ?? t.dispatch.stationNotSelected }, { id: 'operator', name: t.common.you, sub: t.dispatch.stationReview }, done], current: 0 };
 }
 
-interface Props { task: Task; state: State; now: number; isOpen: boolean; onOpen: (id: string) => void; notify: (m: string) => void }
+interface Props { task: Task; state: State; isOpen: boolean; onOpen: (id: string) => void; notify: (m: string) => void }
 
-export function Lane({ task, state, now, isOpen, onOpen, notify }: Props) {
+export function Lane({ task, state, isOpen, onOpen, notify }: Props) {
   const t = useT();
   const { stations, current } = stationsOf(task, state, t);
   const working = task.status === 'running';
+  const now = useClock(working);
   const stalled = isStalled(task, now);
   const filled = Math.max(0, Math.min(current, stations.length - 1)) / (stations.length - 1);
   const status: ReactNode = working

@@ -1,4 +1,5 @@
 import { type AnySQLiteColumn, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { spentTokens } from './columns.js';
 import { tasks } from './tasks.js';
 import type { TrialEnd } from '../../shapes/trial.shared.js';
 
@@ -56,8 +57,7 @@ export const flowSteps = sqliteTable('flow_steps', {
     ended: integer(),
     tries: integer().notNull().default(0),
     part_of: text(),
-    tokens_in: integer().notNull().default(0),
-    tokens_out: integer().notNull().default(0),
+    ...spentTokens,
 }, (table) => [
   index('flow_steps_run').on(table.run_id, table.seq),
 ]);

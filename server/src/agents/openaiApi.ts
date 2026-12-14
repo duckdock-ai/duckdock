@@ -2,8 +2,7 @@ import OpenAI from 'openai';
 import { open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
 import { openaiTurn } from './openaiTurn.js';
-import { limitedTurn } from './adapters/duckdock/transcript.js';
-import { DEFAULT_OUTPUT_TOKENS } from './anthropicTurn.js';
+import { modelPort } from './modelPort.js';
 
 const NOT_CHAT_PREFIXES = ['babbage', 'davinci', 'computer-use', 'dall-e', 'text-embedding', 'tts', 'whisper', 'omni-moderation', 'sora'];
 const NOT_CHAT_PARTS = ['-image', '-transcribe', '-diarize', '-tts', '-realtime'];
@@ -22,5 +21,8 @@ export const openaiApi = sdkApi<OpenAI>({
     const response = await client.responses.create({ model, instructions: system, input: prompt, store: false });
     return { text: response.output_text.trim(), spent: { tokens_in: response.usage?.input_tokens ?? 0, tokens_out: response.usage?.output_tokens ?? 0 } };
   },
-  port: (client) => ({ limits: async () => ({ window: null, output: DEFAULT_OUTPUT_TOKENS }), turn: (request, output) => limitedTurn(() => openaiTurn(client, request, output)) }),
+  port: (client) => {
+    const own = client.withOptions({ maxRetries: 0 });
+    return modelPort({ baseUrl: own.baseURL }, (request, output, quiet, shape) => openaiTurn(own, request, output, quiet, shape));
+  },
 });

@@ -1,9 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, extname, join, relative } from 'node:path';
-import { Glob } from 'bun';
+import { dirname, extname } from 'node:path';
 import { z } from 'zod';
-import { git } from '../../../platform/gitRun.js';
-import { applyEdit } from './editMatch.js';
+import { applyEdit, type Edited } from './editMatch.js';
 import type { LoopTool, ToolAnswer } from './loop.js';
 import { changedAt, reach, readFirst, shown, type Scope } from './scope.js';
 import type { JsonObjectSchema } from './transcript.js';
@@ -17,7 +15,6 @@ export const FILE_BYTES = 10_485_760;
 export const IMAGE_BYTES = 5_242_880;
 export const EDIT_EXCERPT_LINES = 20;
 const SNIFF_BYTES = 8000;
-const SKIPPED = new Set(['.git', 'node_modules']);
 const IMAGES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 
 export function declared(input: z.ZodObject): JsonObjectSchema {
@@ -27,7 +24,7 @@ export function declared(input: z.ZodObject): JsonObjectSchema {
 
 const failed = (text: string): ToolAnswer => ({ text, isError: true });
 const numbered = (lines: string[], first: number) => lines.map((line, i) => `${first + i}\t${line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line}`);
-const binary = (bytes: Buffer) => bytes.subarray(0, SNIFF_BYTES).includes(0);
+export const binary = (bytes: Buffer) => bytes.subarray(0, SNIFF_BYTES).includes(0);
 
 function listing(scope: Scope, path: string): ToolAnswer {
   const entries = readdirSync(path, { withFileTypes: true }).map((e) => (e.isDirectory() ? `${e.name}/` : e.name)).sort();
@@ -92,7 +89,7 @@ function writeTool(scope: Scope): LoopTool {
       const stale = readFirst(scope, path);
       if (stale) return failed(stale);
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, input.content);
+      writeFileSync(path, existsSync(path) ? fileText(readFileSync(path, 'utf8')).stored(lf(input.content)) : input.content);
       scope.reads.set(path, changedAt(path));
       return { text: `Wrote ${input.content.split('\n').length} lines to ${shown(scope, path)}.` };
     },
@@ -106,20 +103,41 @@ const editInput = z.object({
   replace_all: z.boolean().optional().describe('Replace every place old_string occurs instead of exactly one'),
 });
 const BOM = '﻿';
-function edited(scope: Scope, path: string, input: z.infer<typeof editInput>): ToolAnswer {
-  const raw = readFileSync(path, 'utf8');
-  const bom = raw.startsWith(BOM);
-  const body = bom ? raw.slice(BOM.length) : raw;
-  const crlf = body.includes('\r\n');
-  const lf = (text: string) => text.replaceAll('\r\n', '\n');
-  const result = applyEdit(lf(body), lf(input.old_string), lf(input.new_string), input.replace_all === true);
-  if (!result.ok) return failed(result.reason);
-  writeFileSync(path, (bom ? BOM : '') + (crlf ? result.text.replaceAll('\n', '\r\n') : result.text));
-  scope.reads.set(path, changedAt(path));
-  const startLine = result.text.slice(0, result.first.from).split('\n').length;
-  const excerpt = result.text.slice(result.first.from, result.first.to).split('\n').slice(0, EDIT_EXCERPT_LINES);
-  return { text: `Edited ${shown(scope, path)}: ${result.count} ${result.count === 1 ? 'place' : 'places'}. Now from line ${startLine}:\n${numbered(excerpt, startLine).join('\n')}` };
+export interface FileText { body: string; stored(text: string): string }
+export function fileText(raw: string): FileText {
+  const bom = raw.startsWith(BOM) ? BOM : '';
+  const crlf = raw.includes('\r\n');
+  return { body: raw.slice(bom.length).replaceAll('\r\n', '\n'), stored: (text) => bom + (crlf ? text.replaceAll('\n', '\r\n') : text) };
 }
+
+type Change = Omit<z.infer<typeof editInput>, 'file_path'>;
+const lf = (text: string) => text.replaceAll('\r\n', '\n');
+function edited(scope: Scope, path: string, changes: Change[]): ToolAnswer {
+  const file = fileText(readFileSync(path, 'utf8'));
+  let text = file.body;
+  let last: Extract<Edited, { ok: true }> | null = null;
+  for (const [i, change] of changes.entries()) {
+    const result = applyEdit(text, lf(change.old_string), lf(change.new_string), change.replace_all === true);
+    if (!result.ok) return failed(changes.length > 1 ? `Edit ${i + 1} of ${changes.length}: ${result.reason}\nNo edit was made.` : result.reason);
+    text = result.text;
+    last = result;
+  }
+  if (!last) return failed('No edit was given.');
+  writeFileSync(path, file.stored(text));
+  scope.reads.set(path, changedAt(path));
+  const startLine = text.slice(0, last.first.from).split('\n').length;
+  const excerpt = text.slice(last.first.from, last.first.to).split('\n').slice(0, EDIT_EXCERPT_LINES);
+  const what = changes.length > 1 ? `${changes.length} edits` : `${last.count} ${last.count === 1 ? 'place' : 'places'}`;
+  return { text: `Edited ${shown(scope, path)}: ${what}. ${changes.length > 1 ? 'The last one' : 'Now'} from line ${startLine}:\n${numbered(excerpt, startLine).join('\n')}` };
+}
+
+function editable(scope: Scope, asked: string): string | ToolAnswer {
+  const path = reach(scope, asked, true);
+  if (!existsSync(path)) return failed(`${asked} does not exist; create it with Write.`);
+  const stale = readFirst(scope, path);
+  return stale ? failed(stale) : path;
+}
+
 function editTool(scope: Scope): LoopTool {
   return {
     name: 'Edit', parallel: false, input: editInput, inputSchema: declared(editInput),
@@ -127,74 +145,28 @@ function editTool(scope: Scope): LoopTool {
     run: (raw) => {
       const input = editInput.parse(raw);
       if (input.old_string === input.new_string) return failed('old_string and new_string are the same; nothing to change.');
-      const path = reach(scope, input.file_path, true);
-      if (!existsSync(path)) return failed(`${input.file_path} does not exist; create it with Write.`);
-      return readFirst(scope, path) ? failed(readFirst(scope, path) ?? '') : edited(scope, path, input);
+      const path = editable(scope, input.file_path);
+      return typeof path === 'string' ? edited(scope, path, [input]) : path;
     },
   };
 }
 
-async function filesUnder(scope: Scope, base: string): Promise<string[]> {
-  if (statSync(base).isFile()) return [base];
-  if (base === scope.cwd || base.startsWith(`${scope.cwd}/`)) {
-    const listed = await git(base, 'ls-files', '-z', '--cached', '--others', '--exclude-standard');
-    return listed.split('\0').filter(Boolean).map((name) => join(base, name)).filter((path) => existsSync(path));
-  }
-  return readdirSync(base, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.parentPath.split('/').some((part) => SKIPPED.has(part))).map((e) => join(e.parentPath, e.name));
-}
-
-const capped = (lines: string[], what: string) => (lines.length > FOUND_LIMIT ? `${lines.slice(0, FOUND_LIMIT).join('\n')}\n(${lines.length - FOUND_LIMIT} more ${what} not shown; narrow the search)` : lines.join('\n'));
-
-const globInput = z.object({
-  pattern: z.string().describe('A glob such as "src/**/*.ts", matched against paths relative to the folder'),
-  path: z.string().optional().describe('The folder to search in; the working copy when left out'),
+const multiEditInput = z.object({
+  file_path: z.string().describe('The file to change, relative to the working copy'),
+  edits: z.array(editInput.omit({ file_path: true })).min(1).describe('The edits, applied in order, each to the text the one before it left'),
 });
-function globTool(scope: Scope): LoopTool {
+function multiEditTool(scope: Scope): LoopTool {
   return {
-    name: 'Glob', parallel: true, input: globInput, inputSchema: declared(globInput),
-    description: `Find files by a glob pattern, newest first, at most ${FOUND_LIMIT}. Files git ignores are left out.`,
-    run: async (raw) => {
-      const input = globInput.parse(raw);
-      const base = reach(scope, input.path ?? '.', false);
-      const glob = new Glob(input.pattern);
-      const found = (await filesUnder(scope, base)).filter((path) => glob.match(relative(base, path))).sort((a, b) => changedAt(b) - changedAt(a));
-      return { text: found.length ? capped(found.map((path) => shown(scope, path)), 'files') : 'No files match.' };
+    name: 'MultiEdit', parallel: false, input: multiEditInput, inputSchema: declared(multiEditInput),
+    description: 'Make several Edit changes to one file that you have read, in order and all at once: if any edit does not apply, the file is left as it was. Each edit works like Edit (old_string, new_string, replace_all).',
+    run: (raw) => {
+      const input = multiEditInput.parse(raw);
+      const same = input.edits.findIndex((e) => e.old_string === e.new_string);
+      if (same !== -1) return failed(`Edit ${same + 1}: old_string and new_string are the same; nothing to change.`);
+      const path = editable(scope, input.file_path);
+      return typeof path === 'string' ? edited(scope, path, input.edits) : path;
     },
   };
 }
 
-const MODES = ['files_with_matches', 'content', 'count'] as const;
-const grepInput = z.object({
-  pattern: z.string().describe('A regular expression (JavaScript syntax)'),
-  path: z.string().optional().describe('A file or folder to search; the working copy when left out'),
-  glob: z.string().optional().describe('Only files whose path matches this glob, such as "*.ts"'),
-  output_mode: z.enum(MODES).optional().describe('files_with_matches (default): the files; content: the matching lines with numbers; count: matches per file'),
-  case_insensitive: z.boolean().optional(),
-});
-function matchesIn(path: string, regex: RegExp): string[] {
-  const bytes = readFileSync(path);
-  if (bytes.length > FILE_BYTES || binary(bytes)) return [];
-  return bytes.toString('utf8').split('\n').flatMap((line, i) => (regex.test(line) ? [`${i + 1}:${line.slice(0, LINE_CHARS)}`] : []));
-}
-function grepTool(scope: Scope): LoopTool {
-  return {
-    name: 'Grep', parallel: true, input: grepInput, inputSchema: declared(grepInput),
-    description: `Search file contents with a regular expression. Files git ignores are left out; at most ${FOUND_LIMIT} results.`,
-    run: async (raw) => {
-      const input = grepInput.parse(raw);
-      let regex: RegExp;
-      try { regex = new RegExp(input.pattern, input.case_insensitive ? 'i' : ''); } catch (e) { return failed(`The pattern is not a valid regular expression: ${e instanceof Error ? e.message : String(e)}`); }
-      const base = reach(scope, input.path ?? '.', false);
-      const glob = input.glob ? new Glob(input.glob) : null;
-      const byName = !input.glob?.includes('/');
-      const files = (await filesUnder(scope, base)).filter((path) => !glob || glob.match(byName ? basename(path) : relative(base, path)));
-      const hits = files.map((path) => ({ path: shown(scope, path), lines: matchesIn(path, regex) })).filter((h) => h.lines.length);
-      if (!hits.length) return { text: 'No matches.' };
-      const mode = input.output_mode ?? 'files_with_matches';
-      if (mode === 'count') return { text: capped(hits.map((h) => `${h.path}:${h.lines.length}`), 'files') };
-      return { text: mode === 'content' ? capped(hits.flatMap((h) => h.lines.map((line) => `${h.path}:${line}`)), 'lines') : capped(hits.map((h) => h.path), 'files') };
-    },
-  };
-}
-
-export const fileTools = (scope: Scope): LoopTool[] => [readTool(scope), writeTool(scope), editTool(scope), globTool(scope), grepTool(scope)];
+export const fileTools = (scope: Scope): LoopTool[] => [readTool(scope), writeTool(scope), editTool(scope), multiEditTool(scope)];

@@ -1,4 +1,5 @@
 import { TaskWatchers } from '../settings/People.ee';
+import { ShineText } from '../platform/ShineText';
 import { cameTo, followedLink, leftTasks, TaskTrail } from './TaskTrail';
 import { PluginGuard, useSlot } from '../platform/slots';
 import { BranchFact } from './BranchFact';
@@ -6,7 +7,8 @@ import { AddLine } from './AddLine';
 import { TaskSpend } from '../projects/Spend';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
-import { ChangesButton, Review } from '../projects/Review';
+import { Review } from '../projects/Review';
+import { DecisionBar } from './DecisionBar';
 import { CallLinks, StartValues } from './StartValues';
 import { TaskComments } from './TaskComments';
 import { formOf } from '../flows/StartFormEditor';
@@ -14,7 +16,7 @@ import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } fro
 import { TaskMenu, type Act } from './taskActions';
 import { hold, useSending } from '../platform/held';
 import { Said } from '../platform/Said';
-import { PulseNote, tokensText, spentOf, tokensCount } from '../platform/PulseNote';
+import { PulseNote, tokensText, tokensDetail, spentOf, tokensCount } from '../platform/PulseNote';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
 import { neighbour } from './shownTasks';
@@ -24,7 +26,7 @@ import { useMergeState, useTaskFact } from './MergeNote';
 import { heldBy, ReleaseTasks } from './Release';
 import { usePageMentions } from './pageMentions';
 import { TaskLinks } from './TaskLinks';
-import { AcceptNotes, PullLink, useAcceptLabel } from './Acceptance';
+import { PullLink, useAcceptLabel } from './Acceptance';
 import { ask } from '../platform/confirm';
 import { PropField, schemaOf, valuesOf } from '../platform/props';
 import { SkillPicker, parseSkills } from '../platform/SkillPicker';
@@ -36,10 +38,12 @@ import { ChatComposer, ChatLayout, ChatMessageList, ChatSystemMessage } from '@a
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
+import { HostAsk } from './HostAsk';
+import { DenialAsk } from './DenialAsk';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
-import { api, tellTask, criteriaOf, isStory, reportOf, needsOf, storyProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
+import { api, tellTask, criteriaOf, isStory, isStopped, reportOf, needsOf, storyProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
 import { MiniRoute } from '../flows/MiniRoute';
@@ -58,7 +62,7 @@ export function Account({ task }: { task: Task }) {
   const waits = task.status !== 'done' && held;
   return (
     <section className={`account${task.status === 'blocked' ? ' stopped' : ''}`} aria-label={t.task.account}>
-      {waits && <div className="account-part"><Text type="label">{task.status === 'blocked' ? t.task.accountStopped : t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown></div>}
+      {waits && <div className="account-part"><Text type="label">{task.status === 'blocked' ? t.task.accountStopped : t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown><HostAsk task={task} /><DenialAsk task={task} /></div>}
       {work && (
         <div className="account-part">
           <Text type="label">{t.task.accountWork(work.by)}</Text>
@@ -117,9 +121,10 @@ function Needs({ task, state, onChange }: { task: Task; state: State; onChange: 
       {needs.map((id) => {
         const other = state.tasks.find((x) => x.id === id);
         return (
-          <span key={id} className={`need${!other || other.status === 'done' ? ' met' : ''}`}>
+          <span key={id} className={`need${!other || other.status === 'done' ? ' met' : ''}${other && isStopped(other) ? ' stopped' : ''}`}>
             {other ? <><StatusMark status={other.status} label={t.status[other.status].title} />{link(other)}</> : <Text type="supporting" color="secondary">{t.task.needDone}</Text>}
             <button type="button" className="need-remove" aria-label={t.task.needRemove} onClick={() => onChange(needs.filter((x) => x !== id))}>×</button>
+            {other && isStopped(other) && <span className="need-why"><Text type="supporting" color="secondary">{t.task.needStopped(reportOf(other).held?.text ?? '')}</Text></span>}
           </span>
         );
       })}
@@ -259,7 +264,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
       {task.pull && <div className="prop"><dt>{t.task.propPull}</dt><dd><PullLink pull={task.pull} /></dd></div>}
       {inRelease && <div className="prop"><dt>{t.release.prop}</dt><dd><button type="button" className="link" onClick={() => showTask(inRelease.project_id, inRelease.id)}>{inRelease.title}</button></dd></div>}
       {(spentOf(task) > 0 || task.loops > 0) && (
-        <div className="prop"><dt>{t.task.propCost}</dt><dd><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text><TaskSpend task={task} /></dd></div>
+        <div className="prop"><dt>{t.task.propCost}</dt><dd className="prop-spent"><span title={tokensDetail(t, task)}><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text></span><TaskSpend task={task} /></dd></div>
       )}
     </dl>
   );
@@ -304,7 +309,7 @@ function StartBar({ task, busy, act }: Pick<Props, 'task'> & { busy: boolean; ac
   );
 }
 
-function ReviewBar({ task, state, busy, act, onReview }: Pick<Props, 'task' | 'state'> & { busy: boolean; act: Act; onReview: () => void }) {
+function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { busy: boolean; act: Act; onReview: () => void }) {
   const t = useT();
   const merge = useMergeState(task);
   const sending = useSending(busy);
@@ -315,19 +320,9 @@ function ReviewBar({ task, state, busy, act, onReview }: Pick<Props, 'task' | 's
   const missing = form ? missingOf(fieldsOf(form, t.lang), answers) : undefined;
   const approve = () => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', form ? { values: answers } : undefined)));
   return (
-    <div className="review-bar-box">
-    <div className="review-bar">
-      <div className="review-bar-text" title={t.task.reviewHow}>
-        <Text weight="medium">{t.task.reviewPrompt}</Text>
-        <AcceptNotes task={task} merge={merge} />
-      </div>
-      <div className="row wrap">
-        {task.worktree && <ChangesButton source={{ projectId: task.project_id, copy: task.id }} stamp={`${task.updated}`} onOpen={onReview} />}
-        <Button variant="primary" size="sm" label={label} isDisabled={busy || !!missing} onClick={approve} />
-      </div>
-    </div>
-    {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
-    </div>
+    <DecisionBar task={task} merge={merge} label={label} busy={busy} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
+      {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
+    </DecisionBar>
   );
 }
 
@@ -336,16 +331,43 @@ function decisionFormOf(task: Task, state: State): Record<string, unknown> | nul
   return formOf(stages.find((s) => s.id === task.stage_id)?.settings?.form ?? '');
 }
 
+function AnswerBar({ task }: Pick<Props, 'task'>) {
+  const t = useT();
+  return (
+    <div className="review-bar" role="status">
+      <div className="review-bar-text">
+        <Text weight="medium">{t.task.answerPrompt}</Text>
+        <Text type="supporting" color="secondary">{reportOf(task).held?.text || t.task.answerHow}</Text>
+      </div>
+    </div>
+  );
+}
+
+function DecidedBar({ task }: Pick<Props, 'task'>) {
+  const t = useT();
+  const decided = reportOf(task).decided;
+  if (!decided) return null;
+  const returned = decided.kind === 'returned';
+  return (
+    <div className="review-bar decided-bar" role="status">
+      <div className="review-bar-text">
+        <Text weight="medium">{decided.text}</Text>
+        <Text type="supporting" color="secondary">{returned ? t.task.decidedReturnedHow : t.task.decidedAcceptedHow}</Text>
+      </div>
+    </div>
+  );
+}
+
 interface Merged { merged: boolean; undone: boolean }
 function AcceptedBar({ task, project, busy, act }: Pick<Props, 'task' | 'project'> & { busy: boolean; act: Act }) {
   const t = useT();
   const state = useTaskFact<Merged>(task, 'done', 'merged', busy);
-  if (!state?.merged) return null;
+  if (!state?.merged) return <DecidedBar task={task} />;
   const undo = async () => { if (await ask(t.task.undoConfirm(project.base_branch), t.task.undo)) act(api(`/tasks/${task.id}/undo`, 'POST')); };
   return (
     <div className="review-bar accepted-bar">
       <div className="review-bar-text">
-        <Text weight="medium">{state.undone ? t.task.undoneTitle(project.base_branch) : t.task.mergedTitle(project.base_branch)}</Text>
+        <Text weight="medium">{state.undone ? t.task.undoneTitle(project.base_branch) : reportOf(task).decided?.text ?? t.task.mergedTitle(project.base_branch)}</Text>
         <Text type="supporting" color="secondary">{state.undone ? t.task.undoneHow : t.task.mergedHow}</Text>
       </div>
       {!state.undone && <Button size="sm" label={t.task.undo} isDisabled={busy} onClick={() => { void undo(); }} />}
@@ -353,9 +375,11 @@ function AcceptedBar({ task, project, busy, act }: Pick<Props, 'task' | 'project
   );
 }
 
-function StateBar({ task, project, state, busy, act, onReview }: Pick<Props, 'task' | 'project' | 'state'> & { busy: boolean; act: Act; onReview: () => void }) {
-  if (task.status === 'review') return <ReviewBar task={task} state={state} busy={busy} act={act} onReview={onReview} />;
+function StateBar({ task, project, state, busy, act, onReview, notify }: Pick<Props, 'task' | 'project' | 'state' | 'notify'> & { busy: boolean; act: Act; onReview: () => void }) {
+  if (task.status === 'review') return task.decides ? <ReviewBar task={task} state={state} busy={busy} act={act} onReview={onReview} notify={notify} /> : <AnswerBar task={task} />;
   if (task.status === 'done') return <AcceptedBar task={task} project={project} busy={busy} act={act} />;
+  const returned = reportOf(task).decided?.kind === 'returned';
+  if (returned && (task.status === 'ready' || task.status === 'running')) return <DecidedBar task={task} />;
   if (task.kind !== 'story' && (task.status === 'backlog' || task.status === 'ready')) return <StartBar task={task} busy={busy} act={act} />;
   return null;
 }
@@ -422,6 +446,7 @@ function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<ty
     if (!body) return;
     act(tellTask(task, body));
   };
+  const waiting = running && task.steers ? task.pending_input.trim() : '';
   return (
     <div className="chat">
       <ChatLayout
@@ -432,7 +457,14 @@ function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<ty
             onSubmit={send}
             isStopShown={running}
             onStop={onStop}
-            placeholder={inReview ? t.task.placeholderReview : running ? t.task.placeholderRunning : t.task.placeholderIdle}
+            placeholder={inReview ? (task.decides ? t.task.placeholderReview : t.task.placeholderAnswer) : running ? t.task.placeholderRunning : t.task.placeholderIdle}
+            drawer={waiting ? (
+              <div className="task-waiting">
+                <Text type="supporting" color="secondary">{t.task.waitingInput}</Text>
+                <span className="task-waiting-text" title={waiting}>{waiting}</span>
+                <Button size="sm" variant="secondary" label={t.task.sendNow} onClick={() => act(api(`/tasks/${task.id}/steer`, 'POST'))} />
+              </div>
+            ) : undefined}
           />
         }
       >
@@ -441,7 +473,7 @@ function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<ty
           {running && (
             <div className="tool-line working">
               <StatusDot variant="warning" isPulsing label={t.common.working} />
-              <code>{task.activity || t.common.workingNow}</code>
+              <ShineText text={task.activity || t.common.workingNow} />
               <PulseNote pulse={task.pulse} />
             </div>
           )}
@@ -502,7 +534,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
         </div>
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
         <TaskTitle task={task} editable={editable} act={act} />
-        <StateBar task={task} project={project} state={state} busy={busy} act={act} onReview={() => setTab('diff')} />
+        <StateBar task={task} project={project} state={state} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
         {!story && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
         {!story && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
       </div>

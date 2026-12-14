@@ -3,13 +3,17 @@ import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
 import './core.js';
 import { orm } from './connection.js';
-import { setTask } from './tasks.js';
-import { events, runs, tasks, type Task, type TaskEvent } from './schema/index.js';
+import { getTask, setTask } from './tasks.js';
+import { addSpent, TOKEN_WEIGHTS } from '../shapes/tokens.shared.js';
+import { RUN_KIND, events, runs, tasks, type Task, type TaskEvent } from './schema/index.js';
 
 const SUM_IN = sql<number>`COALESCE(SUM(${runs.tokens_in}), 0)`.mapWith(Number);
 const SUM_OUT = sql<number>`COALESCE(SUM(${runs.tokens_out}), 0)`.mapWith(Number);
+const SUM_READ = sql<number>`COALESCE(SUM(${runs.cache_read}), 0)`.mapWith(Number);
+const SUM_WRITE = sql<number>`COALESCE(SUM(${runs.cache_write}), 0)`.mapWith(Number);
+const SPENT = { tokens_in: SUM_IN, tokens_out: SUM_OUT, cache_read: SUM_READ, cache_write: SUM_WRITE };
 const COUNT = count();
-const BY_TOKENS = desc(sql`${SUM_IN} + ${SUM_OUT}`);
+const BY_TOKENS = desc(sql`${SUM_IN} - ${SUM_READ} + ${SUM_OUT}`);
 export const listEvents = (taskId: string): TaskEvent[] => orm.select().from(events).where(eq(events.task_id, taskId)).orderBy(events.id).all();
 export function addEvent(taskId: string, kind: string, actor: string, text: string, more: { runId?: string | null; detail?: string } = {}) {
   const runId = more.runId ?? null;
@@ -30,6 +34,12 @@ export function startRunRow(r: RunStart) {
   const author = r.person ?? (r.taskId ? orm.select({ author: tasks.author }).from(tasks).where(eq(tasks.id, r.taskId)).get()?.author : undefined) ?? '';
   orm.insert(runs).values({ id: r.id, task_id: r.taskId ?? '', agent_name: r.agent, runtime: r.runtime, status: 'running', started: Date.now(), ended: null, connection_id: r.connectionId, kind: r.kind, project_id: r.projectId, person_id: author }).run();
 }
+export interface RunningWork { tasks: { id: string; title: string }[]; lead_turns: number }
+export function runningWork(): RunningWork {
+  const working = orm.selectDistinct({ id: tasks.id, title: tasks.title }).from(runs).innerJoin(tasks, eq(tasks.id, runs.task_id)).where(eq(runs.status, 'running')).all();
+  const lead = orm.select({ n: COUNT }).from(runs).where(and(eq(runs.status, 'running'), eq(runs.kind, RUN_KIND.lead))).get()?.n ?? 0;
+  return { tasks: working, lead_turns: lead };
+}
 export function setRunContext(id: string, context: string): void { orm.update(runs).set({ context }).where(eq(runs.id, id)).run(); }
 export function startingContexts(): { kind: RunKind; agent_name: string; started: number; context: string }[] {
   const latest = orm.select({ kind: runs.kind, started: sql<number>`MAX(${runs.started})`.mapWith(Number).as("latest_started") }).from(runs).where(ne(runs.context, '')).groupBy(runs.kind).as('latest');
@@ -37,26 +47,33 @@ export function startingContexts(): { kind: RunKind; agent_name: string; started
 }
 export function markRunReviewable(id: string): void { orm.update(runs).set({ reviewable: 1 }).where(eq(runs.id, id)).run(); }
 export const reviewableRun = (taskId: string): { agent_name: string; connection_id: string | null } | undefined => orm.select({ agent_name: runs.agent_name, connection_id: runs.connection_id }).from(runs).where(and(eq(runs.task_id, taskId), eq(runs.reviewable, 1))).orderBy(desc(runs.started)).limit(1).get();
-export interface Spent { tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number }
+export interface Spent { tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; cache_write_hour?: number }
 export const NOTHING_SPENT: Spent = { tokens_in: 0, tokens_out: 0 };
 export function endRunRow(id: string, status: string, spent: Spent) {
-  orm.update(runs).set({ status, ended: Date.now(), tokens_in: spent.tokens_in, tokens_out: spent.tokens_out, cache_read: spent.cache_read ?? 0, cache_write: spent.cache_write ?? 0 }).where(eq(runs.id, id)).run();
+  orm.update(runs).set({ status, ended: Date.now(), tokens_in: spent.tokens_in, tokens_out: spent.tokens_out, cache_read: spent.cache_read ?? 0, cache_write: spent.cache_write ?? 0, cache_write_hour: spent.cache_write_hour ?? 0 }).where(eq(runs.id, id)).run();
+}
+export function addTaskSpent(taskId: string, spent: Spent) {
+  const task = getTask(taskId);
+  if (task) setTask(taskId, addSpent(task, spent), false);
 }
 export interface AgentSpend extends Spent { project_id: string; agent_name: string; runs: number }
 export function spendToday(): AgentSpend[] {
   const midnight = new Date().setHours(0, 0, 0, 0);
-  return orm.select({ project_id: runs.project_id, agent_name: runs.agent_name, runs: COUNT, tokens_in: SUM_IN, tokens_out: SUM_OUT }).from(runs).where(and(gte(runs.started, midnight), gt(sql`length(${runs.project_id})`, 0))).groupBy(runs.project_id, runs.agent_name).orderBy(BY_TOKENS).all();
+  return orm.select({ project_id: runs.project_id, agent_name: runs.agent_name, runs: COUNT, ...SPENT }).from(runs).where(and(gte(runs.started, midnight), gt(sql`length(${runs.project_id})`, 0))).groupBy(runs.project_id, runs.agent_name).orderBy(BY_TOKENS).all();
 }
 export interface KindSpend extends Spent { kind: RunKind; runs: number }
-const byKind = (where: ReturnType<typeof and>): KindSpend[] => orm.select({ kind: runs.kind, runs: COUNT, tokens_in: SUM_IN, tokens_out: SUM_OUT }).from(runs).where(where).groupBy(runs.kind).orderBy(BY_TOKENS).all();
+const byKind = (where: ReturnType<typeof and>): KindSpend[] => orm.select({ kind: runs.kind, runs: COUNT, ...SPENT }).from(runs).where(where).groupBy(runs.kind).orderBy(BY_TOKENS).all();
 export const finishedRunsSince = (taskId: string, kind: RunKind, since: number): number => orm.select({ n: COUNT }).from(runs).where(and(eq(runs.task_id, taskId), eq(runs.kind, kind), eq(runs.status, 'ok'), gte(runs.started, since))).get()?.n ?? 0;
 export const runsSince = (taskId: string, kind: RunKind, since: number): number => orm.select({ n: COUNT }).from(runs).where(and(eq(runs.task_id, taskId), eq(runs.kind, kind), gte(runs.started, since))).get()?.n ?? 0;
 export const taskSpend = (taskId: string): KindSpend[] => byKind(and(eq(runs.task_id, taskId)));
 export const projectSpend = (projectId: string, since: number): KindSpend[] => byKind(and(eq(runs.project_id, projectId), gte(runs.started, since)));
-export interface PersonSpend { person_id: string; tokens: number; runs: number }
+export interface PersonSpend { person_id: string; tokens: number; cached: number; runs: number }
 const SUM_ALL = sql<number>`COALESCE(SUM(${runs.tokens_in} + ${runs.tokens_out}), 0)`.mapWith(Number);
-export const spendByPerson = (since: number): PersonSpend[] => orm.select({ person_id: runs.person_id, runs: COUNT, tokens: SUM_ALL }).from(runs).where(gte(runs.started, since)).groupBy(runs.person_id).having(gt(SUM_ALL, 0)).orderBy(desc(SUM_ALL)).all();
-export const projectSpentSince = (projectId: string, since: number): number => orm.select({ tokens: SUM_ALL }).from(runs).where(and(eq(runs.project_id, projectId), gte(runs.started, since))).get()?.tokens ?? 0;
+const SUM_COUNTED = sql<number>`COALESCE(SUM(${runs.tokens_in} - ${runs.cache_read} + ${runs.tokens_out}), 0)`.mapWith(Number);
+export const spendByPerson = (since: number): PersonSpend[] => orm.select({ person_id: runs.person_id, runs: COUNT, tokens: SUM_COUNTED, cached: SUM_READ }).from(runs).where(gte(runs.started, since)).groupBy(runs.person_id).having(gt(SUM_ALL, 0)).orderBy(desc(SUM_COUNTED)).all();
+export const SUM_WEIGHTED = sql<number>`COALESCE(SUM((${runs.tokens_in} - ${runs.cache_read} - ${runs.cache_write}) * ${TOKEN_WEIGHTS.fresh} + (${runs.cache_write} - ${runs.cache_write_hour}) * ${TOKEN_WEIGHTS.write} + ${runs.cache_write_hour} * ${TOKEN_WEIGHTS.writeHour} + ${runs.cache_read} * ${TOKEN_WEIGHTS.read} + ${runs.tokens_out} * ${TOKEN_WEIGHTS.out}), 0)`.mapWith((value) => Math.round(Number(value)));
+export const taskSpentWeighted = (taskId: string): number => orm.select({ tokens: SUM_WEIGHTED }).from(runs).where(eq(runs.task_id, taskId)).get()?.tokens ?? 0;
+export const projectSpentSince = (projectId: string, since: number): number => orm.select({ tokens: SUM_WEIGHTED }).from(runs).where(and(eq(runs.project_id, projectId), gte(runs.started, since))).get()?.tokens ?? 0;
 const MAX_RESUMES = 3;
 export function recoverInterrupted() {
   const stuck: Task[] = orm.select().from(tasks).where(eq(tasks.status, 'running')).all();
@@ -74,4 +91,4 @@ export function recoverInterrupted() {
 }
 
 export interface CacheUse { kind: string; runs: number; tokens_in: number; cache_read: number; cache_write: number }
-export const cacheUseSince = (since: number): CacheUse[] => orm.select({ kind: runs.kind, runs: COUNT, tokens_in: SUM_IN, cache_read: sql<number>`COALESCE(SUM(${runs.cache_read}), 0)`.mapWith(Number), cache_write: sql<number>`COALESCE(SUM(${runs.cache_write}), 0)`.mapWith(Number) }).from(runs).where(and(gte(runs.started, since), gt(runs.tokens_in, 0))).groupBy(runs.kind).orderBy(desc(SUM_IN)).all();
+export const cacheUseSince = (since: number): CacheUse[] => orm.select({ kind: runs.kind, runs: COUNT, tokens_in: SUM_IN, cache_read: SUM_READ, cache_write: SUM_WRITE }).from(runs).where(and(gte(runs.started, since), gt(runs.tokens_in, 0))).groupBy(runs.kind).orderBy(desc(SUM_IN)).all();

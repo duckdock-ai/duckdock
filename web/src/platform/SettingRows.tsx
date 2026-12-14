@@ -1,29 +1,68 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Text } from '@astryxdesign/core/Text';
+import { pointMark } from './AgentPointer';
+import { useT } from './i18n';
+import { NavIcon } from './icons';
 
-export function SettingGroup({ title, hint, children }: { title?: string; hint?: string; children: ReactNode }) {
+const SETTING_KIND = 'setting';
+const marked = (mark: string | undefined) => (mark ? pointMark(SETTING_KIND, mark) : {});
+
+export function SettingGroup({ title, hint, more, mark, children }: { title?: string; hint?: string; more?: string; mark?: string; children: ReactNode }) {
   return (
-    <section className="set-group-panel">
-      {title && <header><Text weight="semibold">{title}</Text>{hint && <Text type="supporting" color="secondary">{hint}</Text>}</header>}
+    <section className="set-group-panel" {...marked(mark)}>
+      {title && <header><Text weight="semibold">{title}</Text>{hint && <GroupHint hint={hint} more={more} />}</header>}
       <div className="pref-rows">{children}</div>
     </section>
   );
 }
 
-export function SettingRow({ label, hint, wide, children }: { label: string; hint?: string; wide?: boolean; children: ReactNode }) {
+function GroupHint({ hint, more }: { hint: string; more: string | undefined }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
   return (
-    <div className={`pref-row${wide ? ' wide' : ''}`}>
-      <div className="pref-row-text"><Text weight="medium">{label}</Text>{hint && <Text type="supporting" color="secondary">{hint}</Text>}</div>
-      <div className="pref-row-control">{children}</div>
-    </div>
+    <Text type="supporting" color="secondary">
+      {hint}{more && open && <> {more}</>}
+      {more && <> <button type="button" className="set-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t.settings.learnLess : t.settings.learnMore}</button></>}
+    </Text>
   );
 }
 
-export function SubTabs<Id extends string>({ tabs, value, onChange, label }: { tabs: { id: Id; label: string }[]; value: Id; onChange: (id: Id) => void; label: string }) {
+const ROWS = '.pref-row, .transfer';
+function useRowCount() {
+  const body = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState(0);
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (!element) return undefined;
+    const update = () => setCount(element.querySelectorAll(ROWS).length);
+    const watcher = new MutationObserver(update);
+    update();
+    watcher.observe(element, { childList: true, subtree: true });
+    return () => watcher.disconnect();
+  }, []);
+  return { body, count };
+}
+
+export function SettingDisclosure({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  const { body, count } = useRowCount();
   return (
-    <nav className="set-subtabs" role="tablist" aria-label={label}>
-      {tabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={tab.id === value} className={tab.id === value ? 'on' : ''} onClick={() => onChange(tab.id)}>{tab.label}</button>)}
-    </nav>
+    <details className="set-disclosure">
+      <summary>
+        <span className="set-disclosure-text"><Text weight="semibold">{title}</Text>{hint && <Text type="supporting" color="secondary">{hint}</Text>}</span>
+        {count > 0 && <span className="set-disclosure-count">{count}</span>}
+        <span className="set-disclosure-caret"><NavIcon name="down" /></span>
+      </summary>
+      <div className="set-disclosure-body" ref={body}>{children}</div>
+    </details>
+  );
+}
+
+export function SettingRow({ label, hint, wide, mark, children }: { label: string; hint?: string; wide?: boolean; mark?: string; children: ReactNode }) {
+  return (
+    <div className={`pref-row${wide ? ' wide' : ''}`} {...marked(mark)}>
+      <div className="pref-row-text"><Text weight="medium">{label}</Text>{hint && <Text type="supporting" color="secondary">{hint}</Text>}</div>
+      <div className="pref-row-control">{children}</div>
+    </div>
   );
 }
 

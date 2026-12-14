@@ -22,6 +22,9 @@ export const agents = sqliteTable('agents', {
     read_only: integer().notNull().default(0),
     internet: text().notNull().default('open'),
     effort: text().notNull().default(''),
+    subagents: integer().notNull().default(0),
+    seed: text().notNull().default(''),
+    seed_hash: text().notNull().default(''),
 });
 
 export const connections = sqliteTable('connections', {
@@ -77,7 +80,7 @@ export const agentSessions = sqliteTable('agent_sessions', {
 export const agentSessionEntries = sqliteTable('agent_session_entries', {
     session_id: text().notNull().references((): AnySQLiteColumn => agentSessions.id, { onDelete: 'cascade' }),
     seq: integer().notNull(),
-    kind: text().$type<'message' | 'compaction'>().notNull(),
+    kind: text().$type<'message' | 'compaction' | 'shell'>().notNull(),
     body: text().notNull(),
     created: integer().notNull(),
 }, (table) => [primaryKey({ columns: [table.session_id, table.seq] })]);

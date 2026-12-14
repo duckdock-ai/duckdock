@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { BWRAP_MODE, runBwrap } from '../../../server/src/agents/adapters/duckdock/bwrapRun.js';
+import { runnerInBinary } from '../../../server/src/agents/adapters/duckdock/linuxSandbox.js';
 
 const Settings = z.object({
   DUCKDOCK_PORT: z.coerce.number().int().positive(),
@@ -6,7 +8,12 @@ const Settings = z.object({
   DUCKDOCK_HOME: z.string().min(1),
 });
 
-Settings.parse(process.env);
-process.stdin.on('close', () => process.exit(0));
-process.stdin.resume();
-await import('../../../server/src/index.js');
+const [mode, ...rest] = process.argv.slice(2);
+if (mode === BWRAP_MODE) runBwrap(rest, [BWRAP_MODE]);
+else {
+  Settings.parse(process.env);
+  runnerInBinary();
+  process.stdin.on('close', () => process.exit(0));
+  process.stdin.resume();
+  await import('../../../server/src/index.js');
+}
