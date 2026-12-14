@@ -15,6 +15,7 @@ export interface GradeContext {
   routeEvent: string | null;
   answer: string;
   tasksCreated: number;
+  tools: Record<string, number>;
 }
 
 export interface Grade { score: number; notes: string[] }
@@ -23,8 +24,10 @@ export interface TestRun { passed: string[]; failed: string[]; ok: boolean; tail
 
 const TAIL_CHARS = 800;
 
-export async function runTest(checkout: string, file: string): Promise<TestRun> {
-  const ran = await sh(['bun', 'test', file], { cwd: join(checkout, 'server'), env: hostEnv(), timeoutMs: TEST_TIMEOUT_MS });
+const SERVER_FOLDER = 'server';
+
+export async function runTest(checkout: string, file: string, folder = SERVER_FOLDER): Promise<TestRun> {
+  const ran = await sh(['bun', 'test', file], { cwd: join(checkout, folder), env: hostEnv(), timeoutMs: TEST_TIMEOUT_MS });
   const lines = `${ran.out}\n${ran.err}`.split('\n').map((line) => line.trim());
   const passed = lines.flatMap((line) => PASSED.exec(line)?.[1] ?? []);
   const failed = lines.flatMap((line) => FAILED.exec(line)?.[1] ?? []);

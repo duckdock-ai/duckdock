@@ -1,0 +1,84 @@
+name: evals
+
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+    inputs:
+      runtimes:
+        description: Runtimes to measure, comma separated (duckdock, claude-code, codex).
+        type: string
+        default: duckdock,claude-code,codex
+      model:
+        description: Model of the task agents and the lead agent.
+        type: string
+        default: haiku
+      reps:
+        description: Trials per case; pass^k is reported for k equal to this.
+        type: string
+        default: '3'
+      tasks:
+        description: Task ids, comma separated; empty runs the whole battery.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  battery:
+    name: Battery on real models
+    if: github.repository == 'duckdock-ai/duckdock'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      EVAL_ANTHROPIC_API_KEY: ${{ secrets.EVAL_ANTHROPIC_API_KEY }}
+      RUNTIMES: ${{ inputs.runtimes || 'duckdock,claude-code,codex' }}
+      MODEL: ${{ inputs.model || 'haiku' }}
+      REPS: ${{ inputs.reps || '3' }}
+      TASKS: ${{ inputs.tasks || '' }}
+      OUT: ${{ github.workspace }}/eval-results
+    steps:
+      - name: Look for the model key
+        id: key
+        run: |
+          if [ -z "$EVAL_ANTHROPIC_API_KEY" ]; then
+            echo "::notice title=Evals skipped::the repository secret EVAL_ANTHROPIC_API_KEY is not set, so no real-model eval runs"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check out main with its history, which holds the fixture commit
+        if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        if: steps.key.outputs.present == 'true'
+        uses: ./.github/actions/setup
+      - name: Git identity for the fixture commits
+        if: steps.key.outputs.present == 'true'
+        run: |
+          git config --global user.name "DuckDock CI"
+          git config --global user.email "ci@duckdock.invalid"
+          git config --global init.defaultBranch main
+      - name: Run the battery
+        if: steps.key.outputs.present == 'true'
+        run: bun run eval:battery "--arms=main=$GITHUB_WORKSPACE" "--runtimes=$RUNTIMES" "--model=$MODEL" "--reps=$REPS" --parallel=2 "--out=$OUT" ${TASKS:+"--tasks=$TASKS"}
+      - name: Write the readout
+        if: steps.key.outputs.present == 'true' && !cancelled()
+        run: |
+          bun run eval:report "$OUT" > /dev/null
+          cat "$OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the records and the readout
+        if: steps.key.outputs.present == 'true' && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: eval-results
+          path: eval-results
+          retention-days: 30

@@ -117,6 +117,28 @@ jobs:
       - name: Server tests; failed files rerun once to report which are flaky, the job fails either way
         run: bun scripts/test-ci.ts
 
+  evals:
+    name: Harness evals on a scripted model
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
+      - name: Git identity for the fixture commits
+        run: |
+          git config --global user.name "DuckDock CI"
+          git config --global user.email "ci@duckdock.invalid"
+          git config --global init.defaultBranch main
+      - name: Grading, the loop and tool use on DuckDock's own runtime, no model keys
+        run: bun run eval:mechanics
+
   web:
     name: Interface build
     runs-on: ubuntu-latest
@@ -150,7 +172,7 @@ jobs:
   gate:
     name: All checks pass
     if: ${{ always() }}
-    needs: [types, lint, schema, tests, web, workflows]
+    needs: [types, lint, schema, tests, evals, web, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
