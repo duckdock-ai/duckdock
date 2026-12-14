@@ -98,3 +98,32 @@ conversation is the author's job once it is answered.
 When a maintainer asks for changes, the pull request gets the label `waiting-for-author`. If nothing
 happens on it for 30 days it is marked `stale`, and 14 days later it is closed. Any push or reply resets
 the clock, and a closed pull request can be reopened.
+
+## For maintainers
+
+### How agents open pull requests
+
+An agent working on this repository opens its pull request as a GitHub App bot, not as a maintainer, so
+that a maintainer can approve it: GitHub does not let the author approve their own pull request, and
+`main` needs a code owner's approval. Commits keep the identity `DuckDock <duckdock-ai@users.noreply.github.com>`.
+
+```sh
+DUCKDOCK_BOT_APP_ID=<app id> DUCKDOCK_BOT_KEY_FILE=~/.config/duckdock-bot/key.pem \
+  bun scripts/bot-pr.ts --title "fix(board): keep the filter when a task moves" --body-file body.md
+```
+
+`scripts/bot-pr.ts` signs a JWT with the app's private key, asks GitHub for an installation token limited
+to this repository with Contents and Pull requests write (it lives at most an hour and is revoked at the
+end), pushes the current branch with that token as an extra header for that one `git push` (never in git
+config or the remote address), opens the pull request against `--base` (default `main`) and prints its
+address. If the branch already has an open pull request, the push updates it and its address is printed.
+The key and the token are never printed. Rulesets and required reviews stay as they are: a bot's pull
+request merges the same way as anyone's.
+
+### One-time setup
+
+The app must be installed on this repository with the repository permissions Contents: read and
+write and Pull requests: read and write. Its owner generates a private key on the app's settings page
+(Private keys → Generate a private key), saves the downloaded file as `~/.config/duckdock-bot/key.pem`
+with `chmod 600` (the script refuses a key others can read), and sets `DUCKDOCK_BOT_APP_ID` to the App ID
+shown at the top of that page. The key never goes into the repository or into DuckDock's data.

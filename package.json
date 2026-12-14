@@ -31,7 +31,8 @@
   },
   "devDependencies": {
     "jscpd": "^5.4.3",
-    "oxlint": "^1.97.0"
+    "oxlint": "^1.97.0",
+    "zod": "^4.6.7"
   },
   "workspaces": [
     "server",
