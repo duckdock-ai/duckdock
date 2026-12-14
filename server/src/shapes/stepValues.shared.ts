@@ -3,6 +3,9 @@ export const LENT_VALUES = ['task.step', 'task.delivers', 'gate.state'] as const
 export type LentValue = (typeof LENT_VALUES)[number];
 export const TASK_VALUES = ['task.id', 'task.title', 'task.description', 'task.branch', TASK_PROJECT, 'task.status', 'task.criteria', ...LENT_VALUES, 'report', 'previous'] as const;
 export const HAS_VALUE = 'task.has';
+export const SAME_FAILURES_VALUE = 'task.same_failures';
+export const DEFAULT_FAILURE_MINUTES = 60;
+export const sameFailuresPlace = (minutes: number): string => placeOf(`${SAME_FAILURES_VALUE}.${minutes}`);
 export const hasPlace = (kind: string): string => placeOf(`${HAS_VALUE}.${kind}`);
 export const STEP_VALUE = 'step';
 export const INPUT_VALUE = 'task.inputs';

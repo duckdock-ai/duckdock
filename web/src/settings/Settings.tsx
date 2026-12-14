@@ -49,6 +49,7 @@ import { CarriedFiles } from '../projects/CarriedFiles';
 import { SpendSettings } from '../projects/Spend';
 import { Leftovers } from './Leftovers';
 import { UpdateSettings } from './Updates';
+import { MachineSettings } from './MachineSettings';
 import { useDesktopUpdates } from '../platform/desktop';
 import { chooseTheme, THEMES, useThemeChoice, type ThemeChoice } from '../platform/theme';
 import { EXTENSIONS, extensionOf } from '../../../server/src/platform/screens.shared';
@@ -149,6 +150,7 @@ function GeneralSettings({ language, theme, updates, onLanguage, notify }: { lan
         <div className="set-free"><AboutYou notify={notify} /></div>
       </SettingGroup>
       <SettingDisclosure title={t.settings.advanced}>
+        <MachineSettings notify={notify} />
         <IntroductionSettings notify={notify} />
         <div {...pointMark('setting', 'leftovers')}><Leftovers notify={notify} /></div>
         <Text type="supporting" color="secondary">{t.settings.dataNote}</Text>

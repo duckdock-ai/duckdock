@@ -1,12 +1,14 @@
 import { taskReport, waitingOn, type Task, type TaskReport } from '../db.js';
 import { members, mode } from './people.ee.js';
+import { holdRepeatLimit } from '../settings/config.js';
 
-export const WAIT_KINDS = ['stopped', 'question', 'held', 'accept', 'start'] as const;
+export const WAIT_KINDS = ['repeated', 'stopped', 'question', 'held', 'accept', 'start'] as const;
 export type WaitKind = (typeof WAIT_KINDS)[number];
 type Audience = 'author' | 'managers';
 interface WaitRule { kind: WaitKind; when: (task: Task, report: TaskReport) => boolean; to: Audience[] }
 
 const WAITS: WaitRule[] = [
+  { kind: 'repeated', when: (task) => (task.status === 'review' || task.status === 'blocked') && task.hold_repeats >= holdRepeatLimit(), to: ['author', 'managers'] },
   { kind: 'stopped', when: (task) => task.status === 'blocked', to: ['author', 'managers'] },
   { kind: 'question', when: (task, report) => task.status === 'review' && report.held?.question === true, to: ['author'] },
   { kind: 'held', when: (task, report) => task.status === 'review' && !!report.held, to: ['author', 'managers'] },

@@ -31,6 +31,7 @@ const RECENT_TICK_MS = 3_600_000;
 const RECENT_SHOWN = 12;
 
 const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange' | 'red' | 'blue' }> = {
+  repeated: { again: true, tone: 'red' },
   question: { again: false, tone: 'blue' },
   stopped: { again: true, tone: 'red' },
   held: { again: false, tone: 'orange' },
@@ -72,6 +73,16 @@ function HeldNotes({ task, accepting, onDone }: { task: Task; accepting: Accepti
   );
 }
 
+function RepeatedNote({ task }: { task: Task }) {
+  const t = useT();
+  return (
+    <>
+      <Text>{t.mine.repeatedLine(task.hold_repeats, gist(task))}</Text>
+      <Text type="supporting" color="secondary">{t.mine.repeatedHint}</Text>
+    </>
+  );
+}
+
 function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
   const t = useT();
   const kind = task.waiting?.kind ?? 'accept';
@@ -108,6 +119,7 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
         <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={1}>{gist(task)}</Text></span>
       </summary>
       <div className="ask-card-body">
+        {kind === 'repeated' && <RepeatedNote task={task} />}
         <Account task={task} notify={notify} />
         {actions.accept && <AcceptNotes task={task} merge={merge} />}
         {actions.accept && <HeldNotes task={task} accepting={accepting} onDone={() => setReasoning(false)} />}

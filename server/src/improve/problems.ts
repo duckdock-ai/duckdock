@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { raise, settle } from '../people/attention.js';
-import { addProblem, getProject, getTask, hasOpenSubject, newId, openProblemsOf, PROBLEM_PLACES, resolveProblems, type Problem } from '../db.js';
+import { addProblem, getProject, getTask, hasOpenSubject, newId, openProblemsOf, openSystemProblems, resolveProblems, tasksHeldBy, type Problem } from '../db.js';
+import { resolveSystemProblem } from '../flows/systemProblems.js';
+import { when } from '../platform/lifecycle.js';
 import type { ProblemGroup, ProblemLine, ProblemPlace } from '../shapes/problems.shared.js';
 import { actorName, agentActor, CommandError, define, isPerson, run, type Actor } from '../platform/command.js';
 import { addRunTools } from '../flows/runtools.js';
@@ -33,9 +35,24 @@ function titleOf(key: string, taskId: string | null): string {
   return getTask(taskId)?.title ?? taskId;
 }
 
+const SYSTEM_GROUP = 'system:';
+const REPORTED_PLACES = ['task', 'environment'] as const satisfies readonly ProblemPlace[];
+function systemGroups(projectId: string): ProblemGroup[] {
+  return openSystemProblems().flatMap((problem) => {
+    const held = tasksHeldBy(problem.id);
+    if (problem.project_id !== projectId && !held.some((id) => getTask(id)?.project_id === projectId)) return [];
+    const line: ProblemLine = { what: problem.what, seen: '', agents: [], tasks: held, times: held.length, first: problem.created, last: problem.created, ids: [problem.id] };
+    return [{ key: `${SYSTEM_GROUP}${problem.id}`, place: 'system' as const, task_id: null, title: m().systemProblemTitle(held.length), lines: [line], last: problem.created }];
+  });
+}
+
 export function problemGroups(projectId: string): ProblemGroup[] {
+  return [...systemGroups(projectId), ...reportedGroups(projectId)];
+}
+
+function reportedGroups(projectId: string): ProblemGroup[] {
   const grouped = new Map<string, { place: ProblemPlace; task_id: string | null; lines: Map<string, ProblemLine> }>();
-  for (const problem of openProblemsOf(projectId)) {
+  for (const problem of openProblemsOf(projectId).filter((one) => one.place !== 'system')) {
     const key = groupKeyOf(problem);
     const group = grouped.get(key) ?? { place: problem.place === 'task' && problem.task_id ? 'task' : 'environment', task_id: problem.place === 'task' ? problem.task_id : null, lines: new Map() };
     lineOf(group.lines, problem);
@@ -63,7 +80,7 @@ export const problemReport = define({
   effect: 'write',
   description: 'Record a problem an agent ran into with its task or with the environment it works in, for a person to see in For me. It never stops the work.',
   input: z.object({
-    place: z.enum(PROBLEM_PLACES).default('task'),
+    place: z.enum(REPORTED_PLACES).default('task'),
     what: z.string().trim().max(WHAT_CHARS).default(''),
     seen: z.string().trim().max(SEEN_CHARS).default(''),
   }),
@@ -72,7 +89,7 @@ export const problemReport = define({
     const what = input.what || input.seen;
     if (!what) return { recorded: false };
     const place: ProblemPlace = input.place === 'task' && agent.taskId ? 'task' : 'environment';
-    const problem = addProblem({ id: newId(), project_id: agent.projectId, task_id: agent.taskId, place, what, seen: input.what ? input.seen : '', agent: agent.name, run_id: null });
+    const problem = addProblem({ id: newId(), project_id: agent.projectId, task_id: agent.taskId, place, what, seen: input.what ? input.seen : '', agent: agent.name, run_id: null, fingerprint: null, connection_id: null });
     const key = groupKeyOf(problem);
     announceGroup(agent.projectId, key, titleOf(key, problem.task_id), what);
     return { recorded: true };
@@ -82,7 +99,7 @@ export const problemReport = define({
 export const problemList = define({
   name: 'problem.list',
   effect: 'read',
-  description: 'Open problems agents reported in a project, grouped: one group per task for problems with a task, one group for the environment. Repeated reports of the same problem are counted in one line.',
+  description: 'Open problems of a project, grouped: one group per system problem (group key system:<id>: one cause holds several tasks, which wait without spending tries), one group per task for problems an agent reported with a task, one group for the environment. Repeated reports of the same problem are counted in one line.',
   input: z.object({ project_id: z.string() }),
   run: (input) => problemGroups(input.project_id),
 });
@@ -95,6 +112,7 @@ export const problemResolve = define({
   run: (input, actor) => {
     if (!isPerson(actor)) throw new CommandError('forbidden', m().problemResolveIsPersons);
     if (!getProject(input.project_id)) throw new CommandError('not_found', m().projectMissing);
+    if (input.group.startsWith(SYSTEM_GROUP)) return { resolved: resolveSystemProblem(input.group.slice(SYSTEM_GROUP.length), actorName(actor)) };
     const group = problemGroups(input.project_id).find((one) => one.key === input.group);
     if (!group) throw new CommandError('not_found', m().problemGroupMissing);
     const resolved = resolveProblems(group.lines.flatMap((line) => line.ids), actorName(actor));
@@ -103,9 +121,14 @@ export const problemResolve = define({
   },
 });
 
+when('systemProblem', (event) => {
+  if (event.opened) raise({ project_id: event.projectId, subject: subjectOf(event.projectId, `${SYSTEM_GROUP}${event.problemId}`), kind: 'problem', title: m().problemNoticeTitle(m().systemProblemTitle(event.tasks)), text: event.what, people: [] });
+});
+when('systemProblemLifted', (event) => settle(subjectOf(event.projectId, `${SYSTEM_GROUP}${event.problemId}`)));
+
 export const PROBLEM_RECORDED = 'Recorded for a person. Nobody answers during this run; go on with the work.';
 const fromTool = (value: unknown): string => (typeof value === 'string' ? value : '');
-const placeOf = (value: unknown): ProblemPlace => PROBLEM_PLACES.find((place) => place === value) ?? 'task';
+const placeOf = (value: unknown): ProblemPlace => REPORTED_PLACES.find((place) => place === value) ?? 'task';
 
 export const reportProblemTool: DockTool = {
   name: 'report_problem',
@@ -115,7 +138,7 @@ export const reportProblemTool: DockTool = {
     properties: {
       what: { type: 'string', description: 'What is broken, in one or two sentences' },
       seen: { type: 'string', description: 'How you saw it: the command, tool or file and what it answered, in one or two lines' },
-      place: { type: 'string', enum: [...PROBLEM_PLACES], description: 'task: the problem is with this task (its description, its files, its criteria); environment: with where the work runs (keys, services, tools, the machine)' },
+      place: { type: 'string', enum: [...REPORTED_PLACES], description: 'task: the problem is with this task (its description, its files, its criteria); environment: with where the work runs (keys, services, tools, the machine)' },
     },
     required: ['what'],
   },

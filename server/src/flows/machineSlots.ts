@@ -1,0 +1,82 @@
+import { cpus, loadavg, totalmem } from 'node:os';
+import { z } from 'zod';
+import { availableMemory } from '../platform/machine.js';
+import { define } from '../platform/command.js';
+import { queueChanged } from '../platform/lifecycle.js';
+import { GIB, MIB } from '../platform/units.js';
+import { machineSettings } from '../settings/config.js';
+
+export const AGENT_MEMORY_BYTES = GIB;
+export const MACHINE_SLOTS_MIN = 2;
+export const MACHINE_SLOTS_MAX = 8;
+export const MEMORY_FLOOR_MIN_MB = 1024;
+export const MEMORY_SAMPLE_MS = 5_000;
+export const MEMORY_RECHECK_MS = 30_000;
+const OWN_STEPS_PER_AGENT = 2;
+const FLOOR_SHARE_OF_TOTAL = 0.1;
+const UNKNOWN_MEMORY_PLACES = 1;
+
+export type MachineWork = 'agent' | 'dock';
+export type MachineWait = 'slots' | 'memory' | 'unknown';
+interface Sample { free: number; at: number }
+
+let probe: () => Promise<number> = availableMemory;
+let sample: Sample | null = null;
+let sampling: Promise<void> | null = null;
+
+export function measureMemoryWith(next: () => Promise<number>): void {
+  probe = next;
+  sample = null;
+}
+
+export function sampleMemory(): Promise<void> {
+  sampling ??= probe()
+    .catch(() => 0)
+    .then((free) => {
+      const first = sample === null;
+      sample = { free, at: Date.now() };
+      if (first) queueChanged();
+    })
+    .finally(() => { sampling = null; });
+  return sampling;
+}
+
+function freeMemory(): number | null {
+  if (!sample || Date.now() - sample.at > MEMORY_SAMPLE_MS) void sampleMemory();
+  return sample && sample.free > 0 ? sample.free : null;
+}
+
+const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+export const slotsByMemory = (total: number): number => clamp(Math.floor(total / AGENT_MEMORY_BYTES), MACHINE_SLOTS_MIN, MACHINE_SLOTS_MAX);
+
+export interface Machine { slots: Record<MachineWork, number>; free: number | null; floor: number }
+export function machineNow(): Machine {
+  const chosen = machineSettings();
+  const total = totalmem();
+  const agents = chosen.slots ?? slotsByMemory(total);
+  const floor = chosen.floorMb === null ? Math.max(MEMORY_FLOOR_MIN_MB * MIB, total * FLOOR_SHARE_OF_TOTAL) : chosen.floorMb * MIB;
+  return { slots: { agent: agents, dock: chosen.ownSteps ?? agents * OWN_STEPS_PER_AGENT }, free: freeMemory(), floor };
+}
+
+export function machineWait(machine: Machine, taken: Record<MachineWork, number>, work: MachineWork): MachineWait | null {
+  if (machine.free === null) return taken.agent + taken.dock + 1 > UNKNOWN_MEMORY_PLACES ? 'unknown' : null;
+  if (taken[work] + 1 > machine.slots[work]) return 'slots';
+  return machine.free < machine.floor ? 'memory' : null;
+}
+
+let load: { taken: Record<MachineWork, number>; waitingForMemory: number } = { taken: { agent: 0, dock: 0 }, waitingForMemory: 0 };
+export function noteMachineLoad(taken: Record<MachineWork, number>, waitingForMemory: number): void {
+  load = { taken: { ...taken }, waitingForMemory };
+}
+
+export const machineStatus = define({
+  name: 'machine.status', effect: 'read',
+  description: 'The load of the machine DuckDock runs on: load average, processors, total and free memory in bytes, how many agents may run at once on the machine and how many run now, the free memory below which nothing new starts, and how many tasks wait for memory.',
+  input: z.object({}),
+  run: async () => {
+    await sampleMemory();
+    const machine = machineNow();
+    const { taken, waitingForMemory } = load;
+    return { load: loadavg()[0] ?? 0, cpus: cpus().length, mem_total: totalmem(), mem_free: machine.free ?? 0, machine_slots: machine.slots.agent, machine_taken: taken.agent, memory_floor: machine.floor, waiting_for_memory: waitingForMemory };
+  },
+});

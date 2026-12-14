@@ -161,7 +161,7 @@ const GIT_ALIAS = /^alias\.([^=]+)=(.*)$/s;
 export const SHELL_ALIAS = '!';
 
 export const baseName = (word: string) => word.split('/').at(-1) ?? word;
-const named = (word: string, name: string) => word === name || (GLOB_MARK.test(word) && new Bun.Glob(word).match(name));
+const named = (word: string, name: string) => word === name || (GLOB_MARK.test(word) && !WILDCARD_ONLY.test(word) && new Bun.Glob(word).match(name));
 export const nameIn = (word: string, names: string[]): string | undefined => {
   const program = baseName(word);
   if (!GLOB_MARK.test(program)) return names.find((name) => name === program);
@@ -313,7 +313,7 @@ function expandWord(word: string, vars: Map<string, string[]>): Expanded {
 function seenOf(piece: ShellPiece, vars: Map<string, string[]>): Seen[] {
   const words = piece.argv.flatMap(expandBraces);
   const expanded = words.map((word) => expandWord(word, vars));
-  const unknown = programsAt(words).some((at) => expanded[at]?.unresolved === true || PROGRAM_SUBSTITUTED.test(words[at] ?? ''));
+  const unknown = programsAt(words).some((at) => expanded[at]?.unresolved === true || PROGRAM_SUBSTITUTED.test(words[at] ?? '') || WILDCARD_ONLY.test(baseName(words[at] ?? '')));
   return product(expanded.map((one) => one.values)).map((argv) => ({ argv: argv.filter((word, at) => word !== '' || words[at] === ''), lead: piece.lead, unknown }));
 }
 

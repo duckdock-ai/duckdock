@@ -72,8 +72,16 @@ export const promptText = (hash: string): string | undefined => orm.select({ tex
 export function setRunModel(id: string, model: string) {
   if (model) orm.update(runs).set({ model }).where(eq(runs.id, id)).run();
 }
-export function endRunRow(id: string, status: string, spent: Spent, model = '') {
-  orm.update(runs).set({ status, ended: Date.now(), ...spentColumns(spent), ...(model ? { model } : {}) }).where(eq(runs.id, id)).run();
+export const RUN_ERROR_CHARS = 2000;
+export interface RunFailed { failure: string; error: string; fingerprint: string | null }
+export function endRunRow(id: string, status: string, spent: Spent, model = '', failed: RunFailed | null = null) {
+  const failure = failed ? { failure: failed.failure, error: redacted(failed.error).slice(0, RUN_ERROR_CHARS), fingerprint: failed.fingerprint } : {};
+  orm.update(runs).set({ status, ended: Date.now(), ...spentColumns(spent), ...(model ? { model } : {}), ...failure }).where(eq(runs.id, id)).run();
+}
+export const lastEndedRun = (taskId: string): RunRow | undefined => orm.select().from(runs).where(and(eq(runs.task_id, taskId), sql`${runs.ended} IS NOT NULL`)).orderBy(desc(runs.ended)).limit(1).get();
+export function tasksFailedWith(fingerprint: string, since: number): string[] {
+  const rows = orm.selectDistinct({ task: runs.task_id }).from(runs).where(and(eq(runs.fingerprint, fingerprint), gte(runs.ended, since))).all();
+  return rows.map((row) => row.task).filter((taskId) => lastEndedRun(taskId)?.fingerprint === fingerprint);
 }
 export function addTaskSpent(taskId: string, spent: Spent) {
   const task = getTask(taskId);

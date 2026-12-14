@@ -22,6 +22,7 @@ export const flowStore = {
   moveRun: (id: string, versionId: string) => { orm.update(flowRuns).set({ version_id: versionId }).where(and(eq(flowRuns.id, id), isNull(flowRuns.ended))).run(); },
   addInterruption: (id: string): number => orm.update(flowSteps).set({ interrupted: sql`${flowSteps.interrupted} + 1` }).where(eq(flowSteps.id, id)).returning({ interrupted: flowSteps.interrupted }).get()?.interrupted ?? 0,
   addTry: (id: string) => { orm.update(flowSteps).set({ tries: sql`${flowSteps.tries} + 1` }).where(eq(flowSteps.id, id)).run(); },
+  giveTryBack: (id: string) => { orm.update(flowSteps).set({ tries: sql`MAX(${flowSteps.tries} - 1, 0)` }).where(eq(flowSteps.id, id)).run(); },
   addTokens: (id: string, spent: Billed) => { orm.update(flowSteps).set({ tokens_in: sql`${flowSteps.tokens_in} + ${spent.tokens_in}`, tokens_out: sql`${flowSteps.tokens_out} + ${spent.tokens_out}`, cache_read: sql`${flowSteps.cache_read} + ${spent.cache_read ?? 0}`, cache_write: sql`${flowSteps.cache_write} + ${spent.cache_write ?? 0}`, cache_write_hour: sql`${flowSteps.cache_write_hour} + ${spent.cache_write_hour ?? 0}`, weighted: sql`${flowSteps.weighted} + ${spent.weighted ?? 0}` }).where(eq(flowSteps.id, id)).run(); },
   version: (id: string): FlowVersion | undefined => orm.select().from(flowVersions).where(eq(flowVersions.id, id)).get(),
   versionsOf: (flowId: string): FlowVersion[] => orm.select().from(flowVersions).where(eq(flowVersions.flow_id, flowId)).orderBy(desc(flowVersions.n)).all(),

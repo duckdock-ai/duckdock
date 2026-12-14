@@ -42,13 +42,13 @@ const propsOf = (t: Task) => { const p = getProject(t.project_id); const r = p ?
 const projectNamed = (ref: string) => listProjects().find((p) => p.id === ref) ?? listProjects().find((p) => p.name.toLowerCase() === ref.trim().toLowerCase());
 const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
-const URGENCY: WaitKind[] = ['stopped', 'question', 'held', 'accept', 'start'];
+const URGENCY: WaitKind[] = ['repeated', 'stopped', 'question', 'held', 'accept', 'start'];
 function waitingFor(projectId: string, personId: string | undefined) {
   return listTasks().filter((t) => t.project_id === projectId && !t.archived).flatMap((t) => {
     const waiting = waitingOf(t);
     if (!waiting || (personId && waiting.people.length && !waiting.people.includes(personId))) return [];
     const { held, work, review } = taskReport(t);
-    return [{ id: t.id, title: t.title, waits: waiting.kind, why: held?.text, done: work?.summary, unfinished: work?.unfinished || undefined, review: review ? `${review.verdict}: ${review.summary}` : undefined, posted_by: authorName(t) || undefined }];
+    return [{ id: t.id, title: t.title, waits: waiting.kind, why: held?.text, done: work?.summary, unfinished: work?.unfinished || undefined, review: review ? `${review.verdict}: ${review.summary}` : undefined, posted_by: authorName(t) || undefined, repeats: t.hold_repeats > 1 ? t.hold_repeats : undefined }];
   }).sort((a, b) => URGENCY.indexOf(a.waits) - URGENCY.indexOf(b.waits));
 }
 
@@ -91,7 +91,7 @@ export function boardTools({ project, turn: { sender }, lead, tool }: Desk) {
 
     tool('remove_view', viewRemove.description, { id: z.string() }, async ({ id }) => attempt(() => { if (getView(id)?.project_id !== project.id) return m().viewMissing; return run(viewRemove, { id }, lead); })),
 
-    tool('waiting_tasks', 'The tasks of this project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.', {}, async () =>
+    tool('waiting_tasks', 'The tasks of this project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept); repeated means the same step stopped for the same reason several times in a row (repeats), so doing the same again will likely not help: propose a different decision (another agent, a clearer or split task). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.', {}, async () =>
       text(waitingFor(project.id, sender?.id))),
   ];
 }

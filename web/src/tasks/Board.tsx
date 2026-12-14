@@ -354,6 +354,14 @@ function CardRoute({ task, state }: { task: Task; state: State }) {
   );
 }
 
+function CardActivity({ task, stalled, now }: { task: Task; stalled: boolean; now: number }) {
+  const t = useT();
+  if (task.status === 'ready') return task.activity ? <div className="activity"><code>{task.activity}</code></div> : null;
+  if (task.hold_repeats > 1 && (task.status === 'review' || task.status === 'blocked')) return <div className="card-meta"><Badge variant="red" label={t.board.repeats(task.hold_repeats)} /></div>;
+  if (task.status !== 'running') return null;
+  return <div className="activity"><code>{stalled ? t.common.noActivityFor(elapsed(task.heartbeat, now, t)) : task.activity || `${harbourWord(t.common.harbour, task.id, now)}…`}</code></div>;
+}
+
 function CardSpend({ task, now }: { task: Task; now: number }) {
   const t = useT();
   if (!(task.status === 'running' || spentOf(task) > 0 || task.loops > 0)) return null;
@@ -418,11 +426,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: 
       </div>
       <TaskBadges task={task} />
       <CardPulls task={task} />
-      {task.status === 'running' && (
-        <div className="activity">
-          <code>{stalled ? t.common.noActivityFor(elapsed(task.heartbeat, now, t)) : task.activity || `${harbourWord(t.common.harbour, task.id, now)}…`}</code>
-        </div>
-      )}
+      <CardActivity task={task} stalled={stalled} now={now} />
       {parent && <div className="card-meta"><button className="link" onClick={(e) => { e.stopPropagation(); onOpen(parent.id); }}><EpicChip epic={parent} /></button></div>}
       <CardMarks task={task} />
       {asker && <div className="card-meta"><Text type="supporting" color="secondary" maxLines={1}>{t.board.answerFor(asker.title)}</Text></div>}

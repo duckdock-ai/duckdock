@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { query } from './claudeCode.js';
-import { getConnection, listConnections, setConnection, spentToday, type Agent, type Connection } from '../db.js';
+import { getConnection, LIFTED_BY, liftProblemsOfConnection, listConnections, setConnection, spentToday, type Agent, type Connection } from '../db.js';
 import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
 import { accounts, claudeSignedIn, installHint, programOf, programRuns, settingsAt, type Provider } from '../people/auth.js';
 import { z } from 'zod';
@@ -181,7 +181,9 @@ export function checkConnection(id: string): Promise<Connection> {
       reason = e instanceof Unreachable ? 'unreachable' : e instanceof Missing ? 'missing' : errorFailure(e);
     }
     const limited = reason === LIMIT_REASON;
-    return present(setConnection(id, { checked: Date.now(), ok: ok || limited ? 1 : 0, detail, version, reason, account, ...(ok ? { limited_until: null } : {}) }), 'connection');
+    const checked = present(setConnection(id, { checked: Date.now(), ok: ok || limited ? 1 : 0, detail, version, reason, account, ...(ok ? { limited_until: null } : {}) }), 'connection');
+    if (ok) liftProblemsOfConnection(id, LIFTED_BY.check);
+    return checked;
   })().finally(() => checking.delete(id));
   checking.set(id, job);
   return job;
@@ -200,7 +202,7 @@ export const connectionBudgetSpent = (c: Connection): string => (c.daily_budget_
 
 export class ConnectionLimited extends Error {}
 export class ConnectionRefused extends Error {}
-const ACCOUNT_FAILURES = new Set(['sign_in', 'rejected', 'billing']);
+export const ACCOUNT_FAILURES = new Set(['sign_in', 'rejected', 'billing']);
 export function markFailed(id: string, said: string, reason: Failure): Connection | null {
   if (!ACCOUNT_FAILURES.has(reason)) return null;
   return setConnection(id, { ok: 0, checked: Date.now(), reason, detail: said.slice(0, DETAIL_CHARS) }) ?? null;

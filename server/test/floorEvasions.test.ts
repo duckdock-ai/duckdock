@@ -30,6 +30,8 @@ const SUDO_SPELLINGS = [
   'sudo${IFS}ls',
   "su''do ls",
   's\\\nudo ls',
+  's* -n true',
+  '/usr/bin/su* ls',
   'echo hi && su\\\ndo ls',
   "$'\\163udo' ls",
   "$'\\x73\\x75do' ls",
@@ -181,7 +183,16 @@ const FINDING_LOOK_ALIKES = [
   'git commit -m "one\ntwo"',
 ];
 
-const UNKNOWN_PROGRAMS = ['$EDITOR notes.md', '"$TOOL" --help', '$(which python3) -V', '`which node` -v', 'env $RUNNER build', 'ls && $X', "sh -c '$(which python3) -V'"];
+const WILDCARD_WORDS = [
+  `bun -e "import { Cron } from 'croner'; const job = new Cron('0 * * * *'); console.log(job.nextRun())"`,
+  `bun -e "const rows = JSON.parse(text); console.log(rows['*'])"`,
+  "tail -n 5 log | cat -A | cut -d' ' -f1-3 *.txt",
+  'tail -n 5 log | cat -A | cut -d* -f1',
+  'ls * | head',
+  'cat -A ? | head',
+];
+
+const UNKNOWN_PROGRAMS = ['* push', '? --help', '$EDITOR notes.md', '"$TOOL" --help', '$(which python3) -V', '`which node` -v', 'env $RUNNER build', 'ls && $X', "sh -c '$(which python3) -V'"];
 const KNOWN_PROGRAMS = ['ls -la', 'T=node; $T -v', 'echo $HOME', 'git log --format=%H', 'cat "$FILE"', '${CC:-cc} main.c', 'echo "$(date)"', 'git commit -m "$(cat msg)"', 'echo "today is $(date) and $(whoami)"'];
 
 const CATALOGUE_NOT_FLOOR = [
@@ -225,6 +236,10 @@ test.each(FINDINGS)('a command that hides what it runs is refused and says why: 
 });
 
 test.each(FINDING_LOOK_ALIKES)('escapes written as text, other alphabets, tabs and newlines are not findings: %p', (command) => {
+  expect(reasonOf(command)).toBeNull();
+});
+
+test.each(WILDCARD_WORDS)('a bare wildcard among the arguments names no program: %p', (command) => {
   expect(reasonOf(command)).toBeNull();
 });
 
