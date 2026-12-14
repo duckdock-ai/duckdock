@@ -26,6 +26,14 @@ Decisions that belong to a person (acceptance, people and roles, the settings of
 question in the chat and run on behalf of that person after consent. Without a person at the screen such
 commands are not run.
 
+### Where it runs
+
+The lead agent runs on any working connection, like a task agent. In *Settings › Models › Models by role* you
+pick its model, its account and its runtime: Claude Code, Codex or DuckDock's own. When the account cannot serve
+that runtime, or its program is not installed, the lead agent moves to DuckDock's own runtime, then to the
+runtime of the account. So with only an OpenAI key, or your own OpenAI-compatible server, the chat works on
+DuckDock's own runtime. On Codex it answers without streaming and takes your next message as a new turn.
+
 ### Conversation mode
 
 A conversation with the lead agent has a mode, and only a person changes it:

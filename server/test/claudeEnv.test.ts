@@ -3,10 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { optionsFor } from '../src/agents/adapters/claude.js';
+import { leadOptions } from './leadRun.js';
+import { GUARD_WAIT_S, optionsFor } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
-import { leadOptions } from '../src/chat/chat.js';
-import { createProject, currentConversation, getProject } from '../src/db.js';
+import { createProject, currentConversation, getProject, listConnections, type Project } from '../src/db.js';
 import { present } from '../src/platform/present.shared.js';
 
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-claude-env-'));
@@ -17,6 +17,7 @@ afterAll(() => {
   for (const [name, value] of Object.entries(before)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
   rmSync(repo, { recursive: true, force: true });
 });
+
 const OWN = { ANTHROPIC_BASE_URL: 'http://127.0.0.1:1', ANTHROPIC_AUTH_TOKEN: 'own-token', ANTHROPIC_API_KEY: '', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/dev/null' };
 const spec: RunSpec = { cwd: repo, prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: OWN, tools: {}, guard: () => ({ allow: true }) };
 
@@ -27,7 +28,8 @@ test('Claude Code gets the connection and DuckDock variables it is given, and no
   expect(env.PATH).toBe(process.env.PATH);
   expect(env.HOME).toBe(process.env.HOME);
   const project = createProject({ name: 'Env', repo_path: repo, base_branch: 'main', slots: 1 });
-  const lead = leadOptions(present(getProject(project.id), 'project'), { text: '', images: [] }, new AbortController(), currentConversation(project.id)).env ?? {};
+  const lead = leadOptions(present(getProject(project.id), 'project')).env ?? {};
   for (const name of Object.keys(SERVER_SECRETS)) expect(lead[name]).toBeUndefined();
+  expect(Number(lead.MCP_TOOL_TIMEOUT)).toBeGreaterThanOrEqual(GUARD_WAIT_S * 1000);
   expect(lead.PATH).toBe(process.env.PATH);
 });

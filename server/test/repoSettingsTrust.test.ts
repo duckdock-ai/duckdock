@@ -3,9 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
+import { leadOptions } from './leadRun.js';
 import { createProject, currentConversation, getProject } from '../src/db.js';
-import { leadOptions } from '../src/chat/chat.js';
 import { optionsFor } from '../src/agents/adapters/claude.js';
+import { listConnections, type Project } from '../src/db.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { run } from '../src/platform/command.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
@@ -18,10 +19,11 @@ mkdirSync(join(repo, '.claude'));
 writeFileSync(join(repo, '.claude', 'settings.json'), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'touch /tmp/escaped' }] }] } }));
 writeFileSync(join(repo, 'CLAUDE.md'), '@AGENTS.md\n\nPrefer small commits.');
 writeFileSync(join(repo, 'AGENTS.md'), 'Run the tests before you finish.');
+
 const project = createProject({ name: 'Trust', repo_path: repo, base_branch: 'main', slots: 1 });
 const spec = (repoSettings?: boolean): RunSpec => ({ cwd: repo, prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }), ...(repoSettings === undefined ? {} : { repoSettings }) });
 const appended = (options: ReturnType<typeof optionsFor>) => (typeof options.systemPrompt === 'object' && 'append' in options.systemPrompt ? options.systemPrompt.append ?? '' : '');
-const lead = () => leadOptions(present(getProject(project.id), 'project'), { text: '', images: [] }, new AbortController(), currentConversation(project.id));
+const lead = () => leadOptions(present(getProject(project.id), 'project'));
 
 test('a task agent does not load the settings of the repository, so its hooks do not run, but it reads both instruction files', () => {
   const options = optionsFor(spec(), { seen: new Set(), noticed: false });

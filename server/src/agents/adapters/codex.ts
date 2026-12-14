@@ -27,7 +27,7 @@ function argsFor(spec: RunSpec, toolArgs: string[]): string[] {
   const prompt = spec.sessionId ? spec.prompt : [spec.systemPrompt, unreadAgentRules(spec.cwd), missedRules(spec.cwd, AGENT_RULES, CLAUDE_RULES), skillsText(spec.pluginParts?.skills ?? []), spec.prompt].filter(Boolean).join('\n\n');
   return spec.sessionId
     ? ['exec', 'resume', spec.sessionId, '--json', ...effortArgs(spec), ...toolArgs, prompt]
-    : ['exec', '--json', '--sandbox', 'workspace-write', ...(spec.model ? ['--model', spec.model] : []), ...effortArgs(spec), ...toolArgs, prompt];
+    : ['exec', '--json', '--sandbox', spec.readsOnly ? 'read-only' : 'workspace-write', ...(spec.model ? ['--model', spec.model] : []), ...effortArgs(spec), ...toolArgs, prompt];
 }
 
 function completedEvents(it: z.infer<typeof item>): AgentEvent[] {
@@ -53,6 +53,7 @@ export const codex: AgentRuntime = {
     const tools = codexTools({ ...spec.tools, ...spec.pluginParts?.mcp });
     const child = spawn('codex', argsFor(spec, tools.args), { cwd: spec.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: codexEnv(spec.env, tools.env) });
     spec.abort.signal.addEventListener('abort', () => child.kill('SIGTERM'));
+    spec.halt?.addEventListener('abort', () => child.kill('SIGTERM'));
     let stderr = '';
     child.stderr.on('data', (d) => (stderr = (stderr + d).slice(-STDERR_TAIL_CHARS)));
     const exit = new Promise<number | null>((res) => { child.on('close', res); child.on('error', () => res(1)); });

@@ -35,6 +35,8 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: fakeQuery }));
 
 const { createProject, listChat } = await import('../src/db.js');
+const { claudeLeadReady } = await import('./leadRun.js');
+claudeLeadReady();
 const { chatBusy, chatQueue, sendChat, waiting } = await import('../src/chat/chat.js');
 const { chatSendNow, chatStop } = await import('../src/chat/chatCommands.js');
 const { run } = await import('../src/platform/command.js');
@@ -81,4 +83,14 @@ test('Send now keeps what the lead wrote as cut short and starts the next turn w
   expect(prompts).toHaveLength(before + 2);
   expect(prompts.at(-1)).toContain(PARTIAL);
   expect(prompts.at(-1)).toContain('Make it short instead');
+});
+
+test('Stop before the lead has started its runtime ends the turn without running it', async () => {
+  const early = createProject({ name: 'Stop early', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
+  const before = prompts.length;
+  sendChat(early.id, 'Never mind');
+  run(chatStop, { project_id: early.id }, operator);
+  while (chatBusy(early.id)) await new Promise((resolve) => setTimeout(resolve));
+  expect(prompts).toHaveLength(before);
+  expect(listChat(early.id).map((line) => line.role)).toEqual(['user', 'system']);
 });

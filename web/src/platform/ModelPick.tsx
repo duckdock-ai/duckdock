@@ -15,10 +15,11 @@ const DIALOG_WIDTH = 480;
 export const effortsOf = (models: OfferedModel[] | null, model: string) => (models?.find((x) => (model ? x.id === model : x.standard))?.efforts ?? []);
 export const accountName = (t: Dict, connections: Connection[], id: string | null) => connections.find((c) => c.id === id)?.name ?? t.modelRoles.automatic;
 
-interface FieldProps { runtime: string; connections: Connection[]; value: Picked; emptyModel: string; emptyAccount?: string | null; accountHint?: string; withEffort?: boolean; marks?: Partial<Record<keyof Picked, Record<string, string>>>; onChange: (picked: Picked) => void }
+interface FieldProps { runtime: string | null; connections: Connection[]; value: Picked; emptyModel: string; emptyAccount?: string | null; accountHint?: string; withEffort?: boolean; marks?: Partial<Record<keyof Picked, Record<string, string>>>; onChange: (picked: Picked) => void }
 export function ModelPickFields({ runtime, connections, value, emptyModel, emptyAccount, accountHint, withEffort, marks = {}, onChange }: FieldProps) {
   const t = useT();
-  const models = useModels(runtime, value.account || null);
+  const offered = runtime === null ? connections : connections.filter((c) => c.runtimes.includes(runtime));
+  const models = useModels(runtime ?? connections.find((c) => c.id === value.account)?.runtime ?? '', value.account || null);
   const set = (part: Partial<Picked>) => onChange({ ...value, ...part });
   const efforts = withEffort ? effortsOf(models, value.model) : [];
   return (
@@ -27,7 +28,7 @@ export function ModelPickFields({ runtime, connections, value, emptyModel, empty
         <div {...marks.account}>
           <Selector
             label={t.modelRoles.account} description={accountHint ?? t.modelRoles.accountHint} value={value.account} onChange={(next) => set({ account: next ?? AUTOMATIC, model: '', effort: '' })}
-            options={[{ value: AUTOMATIC, label: emptyAccount ?? t.modelRoles.automatic }, ...connections.filter((c) => c.runtimes.includes(runtime)).map((c) => ({ value: c.id, label: c.ok ? c.name : t.modelRoles.broken(c.name) }))]}
+            options={[{ value: AUTOMATIC, label: emptyAccount ?? t.modelRoles.automatic }, ...offered.map((c) => ({ value: c.id, label: c.ok ? c.name : t.modelRoles.broken(c.name) }))]}
           />
         </div>
       )}
@@ -41,7 +42,7 @@ export function ModelPickFields({ runtime, connections, value, emptyModel, empty
           <Selector label={t.chat.effort} description={t.agents.effortHint} value={value.effort} onChange={(next) => set({ effort: next ?? '' })} options={[{ value: '', label: t.chat.effortAuto }, ...efforts.map((level) => ({ value: level, label: t.chat.efforts[level] }))]} />
         </div>
       )}
-      {!connections.some((c) => c.runtimes.includes(runtime)) && <Text type="supporting" color="secondary">{t.modelRoles.noAccount}</Text>}
+      {!offered.length && <Text type="supporting" color="secondary">{t.modelRoles.noAccount}</Text>}
     </>
   );
 }

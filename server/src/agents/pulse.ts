@@ -48,6 +48,8 @@ export function pulseMeter(started = Date.now(), hourByDefault = false) {
   };
 }
 
+export const spentOf = (pulse: Pulse | null | undefined) => ({ tokens_in: pulse?.input ?? 0, tokens_out: pulse?.tokens ?? 0, cache_read: pulse?.cacheRead ?? 0, cache_write: pulse?.cacheWrite ?? 0, cache_write_hour: pulse?.cacheWriteHour ?? 0 });
+
 export const openingLine = (agent: string, pulse: Pulse | null | undefined): string => (pulse?.opening ? `prompt prefix of ${agent}: ${pulse.opening.read} tokens reused, ${pulse.opening.written} written` : '');
 
 const pulses = new Map<string, Pulse>();

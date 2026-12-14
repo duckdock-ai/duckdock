@@ -97,6 +97,8 @@ export async function* anthropicTurn(client: AnthropicStreams, request: TurnRequ
     if (ev.type === 'message_delta') yield { kind: 'output', tokens: ev.usage.output_tokens };
     else if (ev.type === 'content_block_start' && ev.content_block.type === 'thinking') yield { kind: 'thinking', on: true };
     else if (ev.type === 'content_block_stop') yield { kind: 'thinking', on: false };
+    else if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') yield { kind: 'text', text: ev.delta.text, thinking: false };
+    else if (ev.type === 'content_block_delta' && ev.delta.type === 'thinking_delta') yield { kind: 'text', text: ev.delta.thinking, thinking: true };
   }
   const final = await stream.finalMessage();
   const parts = final.content.flatMap(partOf);

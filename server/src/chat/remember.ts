@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { askModelSpent } from '../agents/ask.js';
+import { askService } from '../agents/ask.js';
 import { rememberInterval, serviceRun } from '../settings/config.js';
-import { addChat, endRunRow, getConversation, getProject, newId, NOTHING_SPENT, RUN_KIND, saidSince, spokenSince, startRunRow, updateConversation, type ChatMessage, type Conversation, type Project } from '../db.js';
+import { addChat, getConversation, getProject, RUN_KIND, saidSince, spokenSince, updateConversation, type ChatMessage, type Conversation, type Project } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, define, isPerson, personOf, run, type Actor, type PersonRef } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -64,17 +64,10 @@ async function reviewed(project: Project, conversation: Conversation, lines: Cha
   const transcript = transcriptOf(lines);
   const prompt = [aboutPerson(sender), memoryBrief(project.id, transcript), `<conversation>\n${transcript}\n</conversation>`].filter(Boolean).join('\n\n');
   const role = serviceRun('memory');
-  const id = newId();
-  startRunRow({ id, kind: RUN_KIND.memory, projectId: project.id, agent: MEMORY_AGENT, runtime: 'claude-code', connectionId: role.connectionId, person: sender?.id });
-  let spent = NOTHING_SPENT;
-  let ok = false;
   try {
-    const answer = await askModelSpent({ system: SYSTEM, prompt, model: role.model, connectionId: role.connectionId });
-    spent = { ...NOTHING_SPENT, ...answer.spent };
-    ok = true;
-    return { said: readJson(objectIn(answer.text), facts, NO_FACTS), tokens: spent.tokens_in + spent.tokens_out };
+    const answer = await askService({ kind: RUN_KIND.memory, projectId: project.id, agent: MEMORY_AGENT, person: sender?.id }, { system: SYSTEM, prompt, model: role.model, connectionId: role.connectionId });
+    return { said: readJson(objectIn(answer.text), facts, NO_FACTS), tokens: answer.spent.tokens_in + answer.spent.tokens_out };
   } finally {
-    endRunRow(id, ok ? 'ok' : 'error', spent);
     announce({ type: 'state' });
   }
 }

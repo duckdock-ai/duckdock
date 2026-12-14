@@ -14,8 +14,7 @@ import { addEvent, addTaskSpent, runningTasks, endRunRow, getAgent, getProject, 
 import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
-import { openingLine, setTaskPulse } from '../agents/pulse.js';
-import type { Pulse } from '../agents/pulse.shared.js';
+import { openingLine, setTaskPulse, spentOf } from '../agents/pulse.js';
 import { gate, joinOf, memberFailed, memberStopped, recordOf, JOINED, REWORK, type Joined, type MemberEnd } from './group.js';
 import { markStepStart, stageAll } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
@@ -316,7 +315,6 @@ export function accept(task: Task, values?: Record<string, unknown>) {
   tick();
 }
 
-const tokensOf = (pulse: Pulse | null | undefined) => ({ tokens_in: pulse?.input ?? 0, tokens_out: pulse?.tokens ?? 0, cache_read: pulse?.cacheRead ?? 0, cache_write: pulse?.cacheWrite ?? 0, cache_write_hour: pulse?.cacheWriteHour ?? 0 });
 
 export function personStage(task: Task): Stage | null {
   const route = routeIfAny(task);
@@ -375,7 +373,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType, 
     if (e instanceof ConnectionLimited) run.limited = true;
     if (e instanceof ConnectionRefused || e instanceof PlaceRefused) run.refused = e.message;
   } finally {
-    const spent = tokensOf(run.pulse);
+    const spent = spentOf(run.pulse);
     const opening = openingLine(step.stage.name, run.pulse);
     if (opening) console.log(`duckdock run ${runId}: ${opening}`);
     if (!part) setTaskPulse(task.id, null);

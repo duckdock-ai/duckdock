@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { askModelSpent } from '../agents/ask.js';
+import { askService } from '../agents/ask.js';
 import { roleRun } from '../settings/config.js';
-import { connectionFor } from '../agents/connections.js';
-import { NOTHING_SPENT, endRunRow, getProject, getTask, newId, RUN_KIND, runsSince, startRunRow, taskCriteria, type Project, type Task } from '../db.js';
+import { getProject, getTask, RUN_KIND, runsSince, taskCriteria, type Project, type Task } from '../db.js';
 import { CommandError, define } from '../platform/command.js';
 import { taskDiff } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
@@ -13,7 +12,6 @@ const CLAIM_CHARS = 4000;
 const CHANGE_CHARS = 30_000;
 const DOUBTER = 'Doubter';
 const NOTHING = 'NOTHING';
-const RUNTIME = 'claude-code';
 
 const SYSTEM = `You are the doubter. Another agent did a piece of work and claims a result. You see the task, the change it made and its claim. You do not see its reasoning and you owe it no agreement.
 
@@ -45,17 +43,9 @@ function asked(task: Task, change: string, claim: string): string {
 
 async function doubted(project: Project, task: Task, claim: string): Promise<string> {
   const change = await taskDiff(project, task).catch(() => '');
-  const id = newId();
-  startRunRow({ id, kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: DOUBTER, runtime: RUNTIME, connectionId: connectionFor({ runtime: RUNTIME, connection_id: roleRun('doubt').connectionId })?.id ?? null });
-  let spent = NOTHING_SPENT;
-  let ok = false;
-  try {
-    const role = roleRun('doubt');
-    const answer = await askModelSpent({ system: SYSTEM, prompt: asked(task, change, claim), model: role.model || undefined, connectionId: role.connectionId });
-    spent = answer.spent;
-    ok = true;
-    return answer.text;
-  } finally { endRunRow(id, ok ? 'ok' : 'error', spent); }
+  const role = roleRun('doubt');
+  const answer = await askService({ kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: DOUBTER }, { system: SYSTEM, prompt: asked(task, change, claim), model: role.model || undefined, connectionId: role.connectionId });
+  return answer.text;
 }
 
 export const doubtAsk = define({

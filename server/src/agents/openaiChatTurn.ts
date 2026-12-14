@@ -160,6 +160,9 @@ function* take(state: Assembly, raw: unknown): Generator<TurnEvent> {
   const delta = choice?.delta;
   if (!delta) return;
   yield* thinkingOf(state, delta);
+  const reasoned = delta.reasoning_content || delta.reasoning;
+  if (reasoned) yield { kind: 'text', text: reasoned, thinking: true };
+  if (delta.content) yield { kind: 'text', text: delta.content, thinking: false };
   state.text += delta.content ?? '';
   state.refusal += delta.refusal ?? '';
   for (const d of delta.tool_calls ?? []) takeCall(state, d);

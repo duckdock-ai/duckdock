@@ -9,7 +9,7 @@ import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
 import { accounts, claudeSignedIn, installHint, programOf, programRuns, settingsAt, type Provider } from '../people/auth.js';
 import { z } from 'zod';
 import { m } from '../platform/i18n.js';
-import { failureOf, LEAD_RUNTIME, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
+import { failureOf, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
 import { ModelError, type ModelErrorKind } from './adapters/duckdock/transcript.js';
 import type { AgentEventOf } from './adapters/types.js';
 import { directApiOf, DUCKDOCK_RUNTIME, type DirectApi } from './directApi.js';
@@ -212,13 +212,14 @@ async function signedInElsewhere(c: Connection): Promise<boolean> {
   return now !== c.account;
 }
 
-function poolOf(agent: Agent): Connection[] {
+type Placed = Pick<Agent, 'runtime' | 'connection_id' | 'model'>;
+function poolOf(agent: Placed): Connection[] {
   const own = getConnection(agent.connection_id);
   const others = listConnections().filter((c) => serves(c, agent.runtime) && c.id !== own?.id);
   return !own ? others : limitedUntil(own) ? [own, ...others.filter((c) => c.provider === own.provider)] : [own];
 }
 
-export async function requireConnection(agent: Agent): Promise<Connection> {
+export async function requireConnection(agent: Placed): Promise<Connection> {
   const pool = poolOf(agent);
   let refusal = m().noConnection(agent.runtime);
   for (const [at, candidate] of pool.entries()) {
@@ -231,28 +232,28 @@ export async function requireConnection(agent: Agent): Promise<Connection> {
 }
 
 export interface Place { connection: Connection; runtime: string; model: string }
-async function runtimeFor(c: Connection, wanted: string): Promise<string | null> {
-  for (const runtime of new Set([wanted, c.runtime, DUCKDOCK_RUNTIME])) if (serves(c, runtime) && await runtimeRuns(runtime)) return runtime;
+export const TASK_RUNTIME_ORDER = (c: Connection): string[] => [c.runtime, DUCKDOCK_RUNTIME];
+async function runtimeFor(c: Connection, wanted: string, order: (c: Connection) => string[]): Promise<string | null> {
+  for (const runtime of new Set([wanted, ...order(c)])) if (serves(c, runtime) && await runtimeRuns(runtime)) return runtime;
   return null;
 }
-const workingElsewhere = (agent: Agent) => listConnections().find((c) => c.ok && !limitedUntil(c) && !serves(c, agent.runtime));
+const workingElsewhere = (agent: Placed) => listConnections().find((c) => c.ok && !limitedUntil(c) && !serves(c, agent.runtime));
 
-export async function placeAgent(agent: Agent): Promise<Place> {
+export async function placeAgent(agent: Placed, order = TASK_RUNTIME_ORDER): Promise<Place> {
   const connection = await requireConnection(agent).catch((e: unknown) => {
     const other = e instanceof ConnectionRefused && !getConnection(agent.connection_id) ? workingElsewhere(agent) : undefined;
     if (!other) throw e;
     return other;
   });
-  const runtime = await runtimeFor(connection, agent.runtime);
+  const runtime = await runtimeFor(connection, agent.runtime, order);
   if (!runtime) throw new ConnectionRefused(programMissing(connection.runtime));
   if (runtime === agent.runtime) return { connection, runtime, model: modelFor(connection, agent.model) };
   const api = directApiOf(connection);
   return { connection, runtime, model: api && runtime === DUCKDOCK_RUNTIME ? await servedModel(connection, api) : modelIds(connection.models)[0] ?? '' };
 }
 
-export const servesLead = (c: Connection): boolean => serves(c, LEAD_RUNTIME);
 
-export function limitLiftsAt(agent: Agent): number | null {
+export function limitLiftsAt(agent: Placed): number | null {
   const pool = poolOf(agent);
   const lifts = pool.flatMap((c) => limitedUntil(c) ?? []);
   if (!lifts.length) return null;

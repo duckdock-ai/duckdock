@@ -1,7 +1,6 @@
-import { DUCKDOCK_SERVER } from '../platform/toolServer.js';
-import { createSdkMcpServer, tool as sdkTool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { getTask, lineSaid, listAgents, type Project } from '../db.js';
+import { addChat, getTask, lineSaid, listAgents, type Project } from '../db.js';
+import type { SharedTool } from '../flows/bridge.js';
 import { m } from '../platform/i18n.js';
 import { commandNamed, commands, ConsentNeeded, LEAD_MODES, type LeadMode, type Listed } from '../platform/command.js';
 import { pluginToolsFor, withinTime } from '../plugins/tools.js';
@@ -9,8 +8,9 @@ import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
 import { leadAllowed, leadConsent, type ConsentPlace } from './leadConsent.js';
 import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.js';
-import { PLAN_TOOLS } from './turnSteps.js';
-import { Desk, MakeTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
+import { ASK_TOOL, PLAN_TOOLS } from './turnSteps.js';
+import { asking } from './chatQuestions.js';
+import { Desk, MakeTool, inputProblem, type LeadTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 
 const MAX_COMMAND_INPUT_SHOWN = 600;
 const MAX_FIELD_SHOWN = 120;
@@ -104,22 +104,58 @@ interface Asked { project: Project; turn: Turn; signal: AbortSignal; conversatio
 const consent = (at: Asked, asked: ConsentNeeded): Promise<string | null> =>
   leadConsent(placeOf(at, at.conversation.id), { command: asked.command, shown: shownInput(asked.input), about: commandNamed(asked.command)?.effect === 'destructive' ? m().ask.riskDestructive : m().ask.riskWrite, lasting: true });
 
-const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft']);
+const MAX_QUESTIONS = 4;
+const MAX_OPTIONS = 6;
+const askShape = {
+  questions: z.array(z.object({
+    question: z.string().describe('The whole question, ending with a question mark'),
+    header: z.string().describe('A label of one or two words shown above it'),
+    multiSelect: z.boolean().default(false).describe('Whether the person may pick several options'),
+    options: z.array(z.object({ label: z.string(), description: z.string().default('') })).min(1).max(MAX_OPTIONS),
+  })).min(1).max(MAX_QUESTIONS),
+};
+const ASK_DESCRIPTION = 'Ask the person you are answering when you need their choice to go on: one to four questions, each with options to pick from (they can always write their own answer instead). The result is their answers. Ask only what you cannot find out with your tools.';
+function askTool({ project, turn, signal, tool, lead }: Desk) {
+  return tool(ASK_TOOL, ASK_DESCRIPTION, askShape, async (input) => {
+    if (!turn.asked) return text(m().showNobody);
+    const { answers, why } = await asking(project.id, input, signal);
+    if (!answers) return text(m().unanswered[why ?? 'stopped']);
+    const said = Object.entries(answers).map(([question, answer]) => `${question}\n→ ${answer}`).join('\n\n');
+    addChat(project.id, 'user', said, lead.conversationId ? { conversationId: lead.conversationId } : {});
+    return text(said);
+  });
+}
+
+const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft', ASK_TOOL]);
 const PLUGIN_DESCRIPTION_CHARS = 1024;
 export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(name);
-export const LEAD_BUILTIN_TOOLS = ['Read', 'Grep', 'Glob', 'ToolSearch', ...PLAN_TOOLS];
-const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) => sdkTool(name, description, shape, async (args, extra) => {
-  try { return await handler(args, extra); } catch (e) {
-    if (!(e instanceof ConsentNeeded)) throw e;
-    const refusal = await consent(at, e);
-    return refusal ? text(refusal) : handler(args, extra);
-  }
-}, { alwaysLoad: alwaysLoaded(name) });
+export const LEAD_READS = ['Read', 'Grep', 'Glob'];
+export const LEAD_BUILTIN_TOOLS = [...LEAD_READS, 'ToolSearch', ...PLAN_TOOLS];
+const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) => ({
+  name, description, shape,
+  handler: async (args) => {
+    const parsed = z.object(shape).safeParse(args);
+    if (!parsed.success) return inputProblem(parsed.error);
+    try { return await handler(parsed.data); } catch (e) {
+      if (!(e instanceof ConsentNeeded)) throw e;
+      const refusal = await consent(at, e);
+      return refusal ? text(refusal) : handler(parsed.data);
+    }
+  },
+});
 
-export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(desk), ...agentTools(desk), ...memoryTools(desk), ...workflowTools(desk), ...operatorTools(desk), ...commandTools(desk), ...pluginTools(desk)];
-export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation) {
+const jsonObject = z.object({ type: z.literal('object'), properties: z.record(z.string(), z.unknown()), required: z.array(z.string()).optional() }).loose();
+const saidText = (said: { content: { text: string }[] }) => said.content.map((part) => part.text).join('\n');
+export const sharedLeadTool = (tool: LeadTool): SharedTool => ({
+  name: tool.name, description: tool.description, loaded: alwaysLoaded(tool.name),
+  inputSchema: jsonObject.parse(z.toJSONSchema(z.object(tool.shape), { io: 'input' })),
+  run: async (args) => saidText(await tool.handler(args)),
+});
+
+export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(desk), ...agentTools(desk), ...memoryTools(desk), ...workflowTools(desk), ...operatorTools(desk), ...commandTools(desk), ...pluginTools(desk), askTool(desk)];
+export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation): SharedTool[] {
   const { sender } = turn;
   const agreed = (command: string) => leadAllowed(placeOf({ project, turn, signal }, conversation.id), command);
   const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: sender, mode: modeOf(conversation), agreed, confirmed: draftConfirmed, message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
-  return createSdkMcpServer({ name: DUCKDOCK_SERVER, tools: leadToolList(desk) });
+  return leadToolList(desk).map(sharedLeadTool);
 }

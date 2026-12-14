@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Effort } from '../../../platform/effort.shared.js';
 import { m } from '../../../platform/i18n.js';
-import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox } from '../types.js';
+import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox, type Steered } from '../types.js';
 import { noticeDue } from '../turnsNotice.js';
 import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS, windowRefusal } from './compaction.js';
 import { turnMeter } from './meter.js';
@@ -9,7 +9,7 @@ import { checkedCall, rawArguments } from './toolCallRepair.js';
 import { openSession, type SessionStore } from './sessionStore.js';
 import { loops } from './repetition.js';
 import { capped, resultChars } from './toolOutput.js';
-import { callsOf, textOf, ModelError, ModelLimited, PERSON_WAIT_CACHE_TTL, type Answer, type JsonObjectSchema, type Message, type ModelLimits, type ModelPort, type Part, type Picture, type ToolDecl } from './transcript.js';
+import { callsOf, textOf, ModelError, ModelLimited, PERSON_WAIT_CACHE_TTL, type Answer, type JsonObjectSchema, type Message, type ModelLimits, type ModelPort, type Part, type Picture, type ToolDecl, type TurnEvent } from './transcript.js';
 
 export const TOOL_ERROR_CHARS = 2048;
 export const EMPTY_ANSWER_NOTE = 'Your last answer was empty. Continue the task, or say what you finished and why.';
@@ -47,6 +47,8 @@ export interface LoopSpec {
   fork: boolean;
   taskId: string | null;
   compactor?: Compactor | undefined;
+  streams?: boolean | undefined;
+  compactOnly?: boolean | undefined;
 }
 export interface Compactor { port: ModelPort; model: string; output: number }
 
@@ -145,13 +147,31 @@ async function* compactNow(run: Run): AsyncGenerator<AgentEvent, boolean> {
   return true;
 }
 
+function drafter() {
+  let index = -1;
+  let thinking: boolean | null = null;
+  return function* drafted(ev: TurnEvent): Generator<AgentEvent> {
+    if (ev.kind === 'retry') yield { type: 'draft', draft: { kind: 'retry', attempt: ev.attempt, max: ev.max, delayMs: ev.delayMs, error: ev.error } };
+    if (ev.kind !== 'text') return;
+    if (thinking !== ev.thinking) {
+      index += 1;
+      thinking = ev.thinking;
+      yield { type: 'draft', draft: { kind: 'block', index, block: ev.thinking ? 'thinking' : 'text' } };
+    }
+    yield { type: 'draft', draft: { kind: 'delta', index, text: ev.text } };
+  };
+}
+
 async function* ask(run: Run): AsyncGenerator<AgentEvent, Answer> {
-  const { port, model, effort, signal } = run.spec;
+  const { port, model, effort, signal, streams } = run.spec;
   let answer: Answer | null = null;
   const cacheTtl = run.spec.waitsOnPerson?.() ? PERSON_WAIT_CACHE_TTL : undefined;
+  const drafted = drafter();
+  if (streams) yield { type: 'draft', draft: { kind: 'message' } };
   for await (const ev of port.turn({ model, effort, signal, system: run.system, tools: run.decls, messages: run.context, sessionId: run.id, cacheTtl }, run.limits.output)) {
     if (ev.kind === 'answer') answer = ev.answer;
     if (run.meter.take(ev)) yield { type: 'pulse', pulse: run.meter.pulse() };
+    if (streams) yield* drafted(ev);
   }
   if (!answer) throw new Error(m().sessionNoResult);
   return answer;
@@ -160,6 +180,7 @@ async function* ask(run: Run): AsyncGenerator<AgentEvent, Answer> {
 function* told(message: Message): Generator<AgentEvent> {
   for (const part of message.parts) {
     if (part.type === 'text' && part.text.trim()) yield { type: 'message', text: part.text };
+    else if (part.type === 'thinking' && part.text.trim()) yield { type: 'thinking', text: part.text };
     else if (part.type === 'tool_call') yield { type: 'tool_call', name: part.name, summary: summarize(part.input), id: part.id, input: part.input };
   }
 }
@@ -218,7 +239,7 @@ async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
   if (run.turns >= run.spec.maxTurns) return { type: 'finished', ok: false, error: m().turnsOut(run.spec.maxTurns), outOfTurns: true };
   run.turns += 1;
   const steered = run.spec.inbox?.take() ?? [];
-  if (steered.length) remember(run, { role: 'user', parts: steered.map((text): Part => ({ type: 'text', text })) });
+  if (steered.length) remember(run, { role: 'user', parts: steered.flatMap(steeredParts) });
   let answer: Answer;
   try {
     if (compactionDue(run.lastInput, run.limits.window)) yield* compactNow(run);
@@ -253,12 +274,25 @@ async function* limitsFor(spec: LoopSpec): AsyncGenerator<AgentEvent, ModelLimit
   return null;
 }
 
+const steeredParts = (one: Steered): Part[] => (typeof one === 'string' ? [{ type: 'text', text: one }] : [...one.images.map((picture): Part => ({ type: 'image', picture })), { type: 'text', text: one.text }]);
+
+function* filled(run: Run): Generator<AgentEvent> {
+  if (!run.spec.streams || !run.limits.window || !run.lastInput) return;
+  const total = run.lastInput;
+  yield { type: 'context', measured: { total, parts: [], systemTools: [], mcpTools: [], promptSections: [] }, fill: { total, max: run.limits.window, model: run.spec.model, parts: [] } };
+}
+
+async function* compactedOnly(run: Run): AsyncGenerator<AgentEvent, Finished> {
+  run.lastInput = 0;
+  return (yield* compactNow(run)) ? { type: 'finished', ok: true } : failed(m().nothingToCompact);
+}
+
 export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
   const limits = yield* limitsFor(spec);
   if (!limits) return;
   const opened = openSession(spec.store, { sessionId: spec.sessionId, fork: spec.fork, taskId: spec.taskId, system: spec.system });
   if (!opened) { yield failed(m().sessionLost); return; }
-  yield { type: 'started', sessionId: opened.id };
+  yield { type: 'started', sessionId: opened.id, model: spec.model };
   const tools = new Map(spec.tools.map((t) => [t.name, t]));
   const decls = declared(spec.store, opened.id, opened.tools, spec.tools);
   const run: Run = {
@@ -267,13 +301,15 @@ export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
     turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, ended: null, emptied: false,
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };
-  remember(run, { role: 'user', parts: spec.prompt });
   let end: Finished | null = null;
   try {
+    if (spec.compactOnly) end = yield* compactedOnly(run);
+    else remember(run, { role: 'user', parts: spec.prompt });
     while (!end) end = yield* step(run);
   } catch (error) {
     end = yield* modelFailed(run.spec.signal, error);
   }
+  yield* filled(run);
   yield { type: 'usage', turns: run.turns };
   yield end;
 }

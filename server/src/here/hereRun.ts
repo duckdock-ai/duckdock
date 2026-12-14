@@ -21,6 +21,7 @@ import { proseRulesText } from '../platform/prose.js';
 import type { Actor } from '../platform/command.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import type { Pulse } from '../agents/pulse.shared.js';
+import { spentOf } from '../agents/pulse.js';
 import type { HereLineShown } from './here.shared.js';
 import { hereGuard } from './hereGuard.js';
 import { windowOf } from './hereWindow.js';
@@ -91,6 +92,8 @@ const toolName = (name: string) => name.replace(DUCKDOCK_TOOL, '');
 const inputOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, INPUT_CHARS) : v])) : {});
 
 const handlers: AgentEventHandlers<Watch> = {
+  thinking: () => {},
+  draft: () => {},
   started: (ev, w) => { if (w.turn.keepSession) setHereSession(w.turn.session.id, { session_id: ev.sessionId }); },
   message: (ev, w) => { sayLine(w.turn.session.id, w.turn.said, ev.text); },
   tool_call: (ev, w) => {
@@ -128,7 +131,6 @@ const handlers: AgentEventHandlers<Watch> = {
 
 const watchOf = (turn: Turn, window: number | null): Watch => ({ turn, open: new Map(), calls: new Map(), last: null, steps: 0, pulse: null, input: 0, window, ok: false, error: '' });
 
-const tokensOf = (pulse: Pulse | null) => ({ tokens_in: pulse?.input ?? 0, tokens_out: pulse?.tokens ?? 0, cache_read: pulse?.cacheRead ?? 0, cache_write: pulse?.cacheWrite ?? 0, cache_write_hour: pulse?.cacheWriteHour ?? 0 });
 
 async function turnRan(turn: Turn, abort: AbortController): Promise<void> {
   const started = Date.now();
@@ -143,7 +145,7 @@ async function turnRan(turn: Turn, abort: AbortController): Promise<void> {
     if (!cutOf()) throw e;
   } finally {
     made.close();
-    const spentNow = tokensOf(w.pulse);
+    const spentNow = spentOf(w.pulse);
     endRunRow(runId, w.ok ? 'ok' : 'error', spentNow);
     addHereSpend(turn.session.id, spentNow);
     announce({ type: 'here_session', session_id: turn.session.id });

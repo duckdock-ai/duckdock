@@ -98,7 +98,7 @@ function Failed({ done, onFix, onOther }: { done: Done; onFix: () => void; onOth
   );
 }
 
-function Connected({ name, detail, lead, onNext }: { name: string; detail: string; lead: boolean; onNext: () => void }) {
+function Connected({ name, detail, onNext }: { name: string; detail: string; onNext: () => void }) {
   const t = useT();
   return (
     <div className="intro-moment">
@@ -106,7 +106,6 @@ function Connected({ name, detail, lead, onNext }: { name: string; detail: strin
       <Decoded text={t.firstRun.connected(name)} />
       <Text type="supporting" color="secondary">{t.firstRun.replied}</Text>
       {detail && <code className="intro-reply">{detail}</code>}
-      {!lead && <Text type="supporting" color="secondary">{t.models.leadNeedsClaude}</Text>}
       <Button variant="primary" size="lg" label={t.firstRun.continue} onClick={onNext} />
     </div>
   );
@@ -146,7 +145,7 @@ export function ModelStep({ connections, onNext, notify }: { connections: Connec
     setPhase({ at: 'pick' });
     if (drop) void api(`/connections/${drop}`, 'DELETE').catch((e: Error) => notify(e.message));
   };
-  if (phase.at === 'done' && phase.done.ok) return <Connected name={nameOf(t, phase.offered)} detail={phase.done.detail} lead={phase.done.lead} onNext={onNext} />;
+  if (phase.at === 'done' && phase.done.ok) return <Connected name={nameOf(t, phase.offered)} detail={phase.done.detail} onNext={onNext} />;
   if (phase.at === 'done') return <Failed done={phase.done} onFix={() => setPhase({ at: 'form', offered: phase.offered, draft: phase.draft })} onOther={other} />;
   if (phase.at === 'checking') return <div className="intro-card intro-checking" role="status"><LeadBlob size={CHECKING_DUCK} busy saying="" /><span><Text weight="semibold">{t.firstRun.checking(nameOf(t, phase.offered))}</Text><Text type="supporting" color="secondary">{t.firstRun.checkingNote}</Text></span></div>;
   if (phase.at === 'form') return <KeyForm key={phase.offered.id} offered={phase.offered} kept={phase.draft} made={made?.id ?? null} locked={!!made?.fresh} onBack={other} onCheck={(draft) => check(phase.offered, draft)} onAccount={reload} notify={notify} />;

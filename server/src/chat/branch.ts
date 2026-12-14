@@ -1,4 +1,4 @@
-import { forkSession, getSessionMessages } from '@anthropic-ai/claude-agent-sdk';
+import { runtimes } from '../agents/adapters/index.js';
 import { z } from 'zod';
 import { branchConversation, chatLineIn, listChat, listConversations, currentConversation, getProject, openConversation, promptAfter, updateConversation, type ChatMessage, type Conversation, type Project } from '../db.js';
 import { announce } from '../platform/bus.js';
@@ -10,7 +10,8 @@ import { readJson } from '../platform/stored.js';
 
 const place = z.object({ project_id: z.string(), message_id: z.coerce.number().int() });
 const outOfReach = () => new CommandError('conflict', m().lineOutOfReach);
-const chainOf = (project: Project, sessionId: string) => getSessionMessages(sessionId, { dir: project.repo_path });
+const historyOf = (conversation: Conversation) => runtimes[conversation.session_runtime]?.history;
+const chainOf = async (project: Project, conversation: Conversation, sessionId: string): Promise<string[]> => (await historyOf(conversation)?.chain(sessionId, project.repo_path)) ?? [];
 const imagesOf = (line: ChatMessage): string[] => readJson(line.images, z.array(z.string()), []);
 
 function quiet(projectId: string): { project: Project; conversation: Conversation } {
@@ -28,10 +29,10 @@ function lineAt(conversation: Conversation, id: number): ChatMessage {
 
 async function cutBefore(project: Project, conversation: Conversation, prompt: ChatMessage): Promise<{ kept: string[]; last: string | null }> {
   if (!conversation.session_id || !prompt.uuid) throw outOfReach();
-  const chain = await chainOf(project, conversation.session_id);
-  const at = chain.findIndex((entry) => entry.uuid === prompt.uuid);
+  const chain = await chainOf(project, conversation, conversation.session_id);
+  const at = chain.indexOf(prompt.uuid);
   if (at < 0) throw outOfReach();
-  return { kept: chain.slice(0, at).map((entry) => entry.uuid), last: chain[at - 1]?.uuid ?? null };
+  return { kept: chain.slice(0, at), last: chain[at - 1] ?? null };
 }
 
 export const chatRewind = define({
@@ -60,14 +61,15 @@ export const chatRestore = define({
 
 async function forkedSession(project: Project, conversation: Conversation, cut: ChatMessage | undefined, title: string) {
   const uuids = new Map<string, string>();
-  if (!conversation.session_id) return { session: null, uuids };
-  const chain = await chainOf(project, conversation.session_id);
-  const kept = cut ? (await cutBefore(project, conversation, cut)).kept : chain.map((entry) => entry.uuid);
+  const history = historyOf(conversation);
+  if (!conversation.session_id || !history) return { session: null, uuids };
+  const chain = await chainOf(project, conversation, conversation.session_id);
+  const kept = cut ? (await cutBefore(project, conversation, cut)).kept : chain;
   if (!kept.length) return { session: null, uuids };
-  const forked = await forkSession(conversation.session_id, { dir: project.repo_path, title, ...(cut ? { upToMessageId: kept.at(-1) } : {}) });
-  const copy = await chainOf(project, forked.sessionId);
-  if (copy.length === kept.length) kept.forEach((uuid, i) => uuids.set(uuid, copy[i]?.uuid ?? ''));
-  return { session: forked.sessionId, uuids };
+  const forked = await history.fork(conversation.session_id, project.repo_path, title, cut ? kept.at(-1) ?? null : null);
+  const copy = await chainOf(project, conversation, forked);
+  if (copy.length === kept.length) kept.forEach((uuid, i) => uuids.set(uuid, copy[i] ?? ''));
+  return { session: forked, uuids };
 }
 
 export const conversationFork = define({
@@ -81,7 +83,7 @@ export const conversationFork = define({
     const branches = listConversations(project.id).filter((c) => c.title !== base && m().forkBase(c.title) === base).length;
     const title = m().forkTitle(base, branches + 1);
     const { session, uuids } = await forkedSession(project, conversation, cut, title);
-    const branch = branchConversation(conversation, { title, session_id: session, before: cut?.id ?? null, uuids });
+    const branch = branchConversation(conversation, { title, session_id: session, session_runtime: session ? conversation.session_runtime : '', before: cut?.id ?? null, uuids });
     openConversation(project.id, branch.id);
     return { id: branch.id, text: line.role === 'user' ? line.text : '', images: line.role === 'user' ? imagesOf(line) : [] };
   },
@@ -89,9 +91,9 @@ export const conversationFork = define({
 
 async function retryPoint(project: Project, conversation: Conversation, prompt: ChatMessage): Promise<string | null> {
   if (!conversation.session_id || !prompt.uuid) return null;
-  const chain = await chainOf(project, conversation.session_id);
-  const at = chain.findIndex((entry) => entry.uuid === prompt.uuid);
-  return at < 0 ? (chain.at(-1)?.uuid ?? null) : (chain[at - 1]?.uuid ?? null);
+  const chain = await chainOf(project, conversation, conversation.session_id);
+  const at = chain.indexOf(prompt.uuid);
+  return at < 0 ? (chain.at(-1) ?? null) : (chain[at - 1] ?? null);
 }
 
 export const chatRetry = define({
