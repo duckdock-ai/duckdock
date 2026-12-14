@@ -5,11 +5,39 @@ import { Text } from '@astryxdesign/core/Text';
 import { command, type ProblemGroup, type State } from '../platform/api';
 import { useT } from '../platform/i18n';
 
+const TRAILING_STOP = /[.\s]+$/;
 interface Props { projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }
-interface CardProps { group: ProblemGroup; state: State; isFirst: boolean; busy: boolean; onOpen: (id: string) => void; onResolve: (key: string) => void }
+interface CardProps { group: ProblemGroup; state: State; isFirst: boolean; busy: boolean; onOpen: (id: string) => void; onResolve: (key: string) => void; onProbe: (id: string) => void }
 
-function GroupCard({ group, state, isFirst, busy, onOpen, onResolve }: CardProps) {
+function SystemCard({ group, state, isFirst, busy, onOpen, onResolve, onProbe }: CardProps) {
   const t = useT();
+  const line = group.lines[0];
+  if (!line) return null;
+  const titled = (id: string) => state.tasks.find((task) => task.id === id)?.title ?? id;
+  return (
+    <details className="ask-card problem-card" open={isFirst}>
+      <summary className="ask-card-head">
+        <Badge variant="red" label={t.problems.places.system} />
+        <span className="ask-card-title"><Text weight="semibold" maxLines={2}>{group.title}</Text></span>
+      </summary>
+      <div className="ask-card-body">
+        <Text>{t.problems.systemText(line.what.replace(TRAILING_STOP, ''))}</Text>
+        <details className="problem-tasks">
+          <summary><Text type="supporting" color="secondary">{t.problems.showTasks(line.tasks.length)}</Text></summary>
+          <span className="improve-tasks">{line.tasks.map((id) => <button key={id} type="button" className="improve-task" onClick={() => onOpen(id)}>{titled(id)}</button>)}</span>
+        </details>
+        <footer className="ask-card-foot">
+          <Button variant="secondary" size="sm" isDisabled={busy || !line.tasks.length} label={t.problems.tryOne} onClick={() => onProbe(line.ids[0] ?? '')} />
+          <Button variant="primary" size="sm" isDisabled={busy} label={t.problems.fixed} onClick={() => onResolve(group.key)} />
+        </footer>
+      </div>
+    </details>
+  );
+}
+
+function GroupCard({ group, state, isFirst, busy, onOpen, onResolve, onProbe }: CardProps) {
+  const t = useT();
+  if (group.place === 'system') return <SystemCard group={group} state={state} isFirst={isFirst} busy={busy} onOpen={onOpen} onResolve={onResolve} onProbe={onProbe} />;
   const titled = (id: string) => state.tasks.find((task) => task.id === id)?.title ?? id;
   const times = group.lines.reduce((sum, line) => sum + line.times, 0);
   return (
@@ -51,6 +79,10 @@ export function Problems({ projectId, state, onOpen, notify }: Props) {
     setBusy(true);
     command('problem.resolve', { project_id: projectId, group: key }).then(() => { notify(t.problems.resolved); load(); }).catch((e: Error) => notify(e.message)).finally(() => setBusy(false));
   };
+  const probe = (id: string) => {
+    setBusy(true);
+    command('problem.probe', { id }).then(() => { notify(t.problems.tried); load(); }).catch((e: Error) => notify(e.message)).finally(() => setBusy(false));
+  };
   if (!groups.length) return null;
   return (
     <section className="mine-part problems" aria-label={t.problems.title}>
@@ -59,7 +91,7 @@ export function Problems({ projectId, state, onOpen, notify }: Props) {
         <Text color="secondary" hasTabularNumbers>{groups.length}</Text>
       </header>
       <Text type="supporting" color="secondary">{t.problems.hint}</Text>
-      {groups.map((group, i) => <GroupCard key={group.key} group={group} state={state} isFirst={i === 0} busy={busy} onOpen={onOpen} onResolve={resolve} />)}
+      {groups.map((group, i) => <GroupCard key={group.key} group={group} state={state} isFirst={i === 0} busy={busy} onOpen={onOpen} onResolve={resolve} onProbe={probe} />)}
     </section>
   );
 }

@@ -9,6 +9,7 @@ import { ask } from '../platform/confirm';
 import { FormCard, useDraft } from '../platform/FormList';
 import { SettingGroup, SettingLink } from '../platform/SettingRows';
 import { useT, type Dict } from '../platform/i18n';
+import { ON_BY_DEFAULT } from '../../../server/src/shapes/ruleDefaults.shared';
 import { addSettingsPart, type SettingsPartProps } from '../platform/settingsParts';
 import { commandFields } from '../../../server/src/flows/commandFields.shared';
 import { checksOf, type Check } from '../../../server/src/shapes/condition.shared';
@@ -109,7 +110,7 @@ function RuleRow({ rule, owner, state, offered, report, days, notify, onDone }: 
   const [open, setOpen] = useState(false);
   const turn = (on: boolean) => api('/commands/rule.save', 'POST', { ...owner, ...draftOf(rule), checks: rule.checks, off: !on }).then(onDone).catch((e: Error) => notify(e.message));
   if (open) return <div className="set-free"><RuleForm owner={owner} state={state} offered={offered} from={draftOf(rule)} report={report} days={days} notify={notify} onDone={() => { setOpen(false); onDone(); }} /></div>;
-  const hint = [ruleLine(t, rule), rule.turned_on_by ? t.rules.by(rule.turned_on_by) : ''].filter(Boolean).join(' · ');
+  const hint = [ruleLine(t, rule), rule.turned_on_by === ON_BY_DEFAULT ? t.rules.onByDefault : rule.turned_on_by ? t.rules.by(rule.turned_on_by) : ''].filter(Boolean).join(' · ');
   const took = report && report.took > 0 ? t.rules.took(report.took) : undefined;
   return (
     <SettingLink label={`${rule.position + 1}. ${rule.name}`} hint={hint} value={took} dim={rule.off} onOpen={() => setOpen(true)}

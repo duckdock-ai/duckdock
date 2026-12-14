@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { api, type State } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
-import { EVIDENCE_FIELDS, evidencePlace, inputPlace, placeOf, propPlace, stepPlace, TASK_VALUES, type AnswerField, type StepAnswer } from '../../../server/src/shapes/stepValues.shared';
+import { DEFAULT_FAILURE_MINUTES, EVIDENCE_FIELDS, evidencePlace, inputPlace, placeOf, propPlace, sameFailuresPlace, stepPlace, TASK_VALUES, type AnswerField, type StepAnswer } from '../../../server/src/shapes/stepValues.shared';
 
 const MENU_WIDTH = 320;
 const MENU_MAX_HEIGHT = 420;
@@ -59,7 +59,7 @@ export function useValueSections(): ValueSection[] {
     return { title: t.flow.values.fromStep(name), id: name, items: [{ label: t.flow.values.result, place: stepPlace(name), note: known ? stepPlace(name) : t.flow.values.tryFirst }, ...described, ...others] };
   };
   return [
-    { title: t.flow.values.task, id: 'task', items: TASK_VALUES.filter((id) => !RUN_VALUES.includes(id)).map(plain) },
+    { title: t.flow.values.task, id: 'task', items: [...TASK_VALUES.filter((id) => !RUN_VALUES.includes(id)).map(plain), { label: t.flow.values.sameFailures(DEFAULT_FAILURE_MINUTES), place: sameFailuresPlace(DEFAULT_FAILURE_MINUTES), note: sameFailuresPlace(DEFAULT_FAILURE_MINUTES) }] },
     ...named(t.form.startForm, 'inputs', fields.inputs, inputPlace),
     ...named(t.flow.values.props, 'props', fields.props, propPlace),
     { title: t.flow.values.run, id: 'run', items: RUN_VALUES.map(plain) },

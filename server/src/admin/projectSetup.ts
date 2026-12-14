@@ -1,3 +1,4 @@
+import { applyDefaultRules } from '../flows/ruleCommands.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -53,6 +54,7 @@ export const projectCreate = define({
       addBugsView(project.id);
       updateProject(project.id, { properties: JSON.stringify(defaultProperties()) });
       applyTemplate(project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
+      applyDefaultRules(project.id);
       return getProject(project.id) ?? project;
     });
   },
@@ -70,6 +72,7 @@ export const projectImport = define({
       const { repo_path, base_branch, plain } = await repoOf(input, actor);
       const report = await importProject(input.archive, { repoPath: repo_path, baseBranch: base_branch, name: input.name, parts: parseParts(input.parts), actor });
       applyTemplate(report.project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
+      applyDefaultRules(report.project.id);
       return report;
     });
   },

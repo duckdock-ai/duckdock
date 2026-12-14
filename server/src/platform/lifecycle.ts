@@ -22,12 +22,15 @@ export interface Lifecycle {
   pullChanged: { taskId: string; number: number; state: string; review: string; checks: string; comments: number; threads: number; mergeable: string; head: string };
   reviewRepeated: { taskId: string; kind: string; pulls: number; samples: string };
   askAnswered: { askId: string };
+  runFailed: { taskId: string; failure: string; error: string; fingerprint: string };
+  systemProblem: { problemId: string; projectId: string; what: string; tasks: number; opened: boolean };
+  systemProblemLifted: { problemId: string; projectId: string; by: string };
   lessonKept: { taskId: string; source: 'finding' | 'lesson'; place: string; title: string; text: string; seen: number };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
 const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = {
   runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [],
-  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [],
+  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], systemProblem: [], systemProblemLifted: [],
 };
 export const queueChanged = () => announce('queueChanged', {});
 
@@ -45,7 +48,7 @@ type TaskKey = { [K in keyof Lifecycle]: Lifecycle[K] extends { taskId: string }
 const PUBLIC: Record<TaskEventName, TaskKey> = {
   'task.created': 'taskCreated', 'task.moved': 'taskMoved', 'task.waits': 'waitsForPerson', 'step.finished': 'stepFinished', 'fork.started': 'forkStarted', 'branch.arrived': 'branchArrived',
   'evidence.recorded': 'evidenceRecorded', 'evidence.outdated': 'evidenceOutdated', 'decision.made': 'decisionMade',
-  'run.over': 'runOver', 'task.failed': 'taskFailed', 'schedule.fired': 'scheduleFired', 'service.event': 'serviceEvent', 'pull_request.changed': 'pullChanged', 'lesson.kept': 'lessonKept', 'review.repeated': 'reviewRepeated',
+  'run.over': 'runOver', 'task.failed': 'taskFailed', 'schedule.fired': 'scheduleFired', 'service.event': 'serviceEvent', 'pull_request.changed': 'pullChanged', 'lesson.kept': 'lessonKept', 'review.repeated': 'reviewRepeated', 'run.failed': 'runFailed',
 };
 
 export type TaskEventFields = Record<string, string | number>;

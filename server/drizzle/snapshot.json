@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "da1e2160-13b1-4be0-a3c4-845e668ffc4f",
+  "id": "65a218ff-d786-4cc9-9ca1-9858f7abff25",
   "prevIds": [
-    "01363d3a-08d0-4779-b656-3a90ea3636bb"
+    "da1e2160-13b1-4be0-a3c4-845e668ffc4f"
   ],
   "ddl": [
     {
@@ -4603,6 +4603,36 @@
       "entityType": "columns"
     },
     {
+      "table": "runs",
+      "name": "failure",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runs",
+      "name": "error",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runs",
+      "name": "fingerprint",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "task_ext",
       "name": "task_id",
       "type": "text",
@@ -4799,6 +4829,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "problem_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -7323,6 +7363,26 @@
       "entityType": "columns"
     },
     {
+      "table": "problems",
+      "name": "fingerprint",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "problems",
+      "name": "connection_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "pull_watches",
       "name": "task_id",
       "type": "text",
@@ -7797,6 +7857,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "runs",
+      "name": "runs_fingerprint",
+      "columns": [
+        {
+          "value": "fingerprint",
+          "isExpression": false
+        },
+        {
+          "value": "ended",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "task_ext",
       "name": "task_ext_plugin",
       "columns": [
@@ -8119,6 +8197,20 @@
       ],
       "isUnique": false,
       "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "problems",
+      "name": "problems_open_fingerprint",
+      "columns": [
+        {
+          "value": "fingerprint",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "\"problems\".\"resolved\" IS NULL",
       "origin": "manual",
       "entityType": "indexes"
     },

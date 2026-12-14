@@ -11,7 +11,7 @@ import { chainEdges, delivers, readingRoute, skipped, standardRoute, watchingRou
 import { agentMaxLoops, ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
-import { watchOf, claimWaiting, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { watchOf, claimWaiting, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, LIFTED_BY, liftProblemsOfConnection, openProblemWith, type RunFailed, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
@@ -37,6 +37,7 @@ import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
+import { joinOpenProblem, runFailedOf } from './systemProblems.js';
 import { MEMORY_RECHECK_MS, machineNow, machineWait, noteMachineLoad, type Machine, type MachineWait, type MachineWork } from './machineSlots.js';
 
 export const stepErrorInput = (step: string, error: string) => `The previous step "${step}" failed with this error:\n${error}\n\nFind the cause and do what this step is for.`;
@@ -131,7 +132,7 @@ function wakeHere(seat: Seat, gate: Gate) {
 function queued(seats: Seat[]): { task: Task; seat: Seat }[] {
   const ranked = seats.flatMap((seat) => {
     const schema = projectProperties(seat.project);
-    return readyTasks(seat.project.id).filter((task) => !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, seat, rank: priorityRank(schema, taskProps(task)) }));
+    return readyTasks(seat.project.id).filter((task) => !task.problem_id && !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, seat, rank: priorityRank(schema, taskProps(task)) }));
   });
   return ranked.sort((a, b) => a.rank - b.rank || a.task.updated - b.task.updated);
 }
@@ -446,6 +447,11 @@ async function runAgent(task: Task, step: Omit<Place, 'runId'>, type: StepType) 
   await afterRun(run);
 }
 
+function failedOf(run: AgentRun): RunFailed | null {
+  if (run.state.detached || run.ok || run.limited) return null;
+  return runFailedOf({ error: run.error, failure: run.failure, refused: run.refused, connectionId: run.connectionId ?? getAgent(run.at.stage.agent_id)?.connection_id ?? null });
+}
+
 async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType): Promise<AgentRun> {
   const runId = newId();
   const state: Active = { abort: new AbortController(), runId, detached: false, timedOut: false };
@@ -455,6 +461,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType):
   const run: AgentRun = { task, at: { ...step, runId }, type, state, pulse: null, spend: runSpend(''), ok: false, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: '', closeBridge: () => {}, calls: new Map(), called: 0 };
   try {
     const started = await startAgent(run);
+    run.connectionId = started.connectionId;
     for await (const ev of started.stream) handleAgentEvent(onAgentEvent, ev, { run, started });
     remember(run, started);
     if (started.port && !run.inPlace) await collectScreenshots(task.id, run.worktree).catch(() => {});
@@ -471,7 +478,8 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType):
     if (state.timedOut) { run.ok = false; run.error = m().stepTimedOut(step.stage.name, timeoutMs / MINUTE_MS); }
     run.closeBridge();
     untrack(task.id, state);
-    endRunRow(runId, state.detached ? 'stopped' : run.ok ? 'ok' : 'error', spent, run.spend.model());
+    run.failed = failedOf(run);
+    endRunRow(runId, state.detached ? 'stopped' : run.ok ? 'ok' : 'error', spent, run.spend.model(), run.failed);
     addTaskSpent(task.id, spent);
     stepSpent(task.id, spent);
   }
@@ -494,6 +502,14 @@ function workSettled(run: AgentRun): Promise<void> {
 
 const turnsHeld = (stage: string, turns: number, summary: string): string => [m().turnsUsedUp(stage, turns), summary ? m().turnsSummary(summary) : ''].filter(Boolean).join('\n\n');
 
+function joinedProblem(task: Task, at: Place, failed: RunFailed): boolean {
+  if (!failed.fingerprint || !openProblemWith(failed.fingerprint) || !stillHeld(task.id, holdOf(at))) return false;
+  releaseRun(task.id, at.token);
+  joinOpenProblem(task.id, failed.fingerprint);
+  return true;
+}
+const announceFailed = (taskId: string, failed: RunFailed | null | undefined) => { if (failed?.fingerprint) announce('runFailed', { taskId, failure: failed.failure, error: failed.error, fingerprint: failed.fingerprint }); };
+
 async function afterRun(run: AgentRun) {
   const { task, at, state } = run;
   const now = getTask(task.id);
@@ -501,6 +517,9 @@ async function afterRun(run: AgentRun) {
   if (state.detached) { stepEnds(task.id, { status: 'stopped' }); return; }
   if (run.parked) { settle(now, at, holds(m().spendParked(at.stage.name, run.parked))); return; }
   if (run.outOfTurns) { settle(now, at, { ...holds(turnsHeld(at.stage.name, run.outOfTurns, run.turnsSummary ?? '')), turns: run.outOfTurns }); return; }
+  if (run.ok && run.connectionId) liftProblemsOfConnection(run.connectionId, LIFTED_BY.run);
+  if (run.failed && joinedProblem(now, at, run.failed)) return;
+  announceFailed(task.id, run.failed);
   if (!run.ok && run.refused) { settle(now, at, holds(run.refused)); return; }
   if (!run.ok) {
     const lifts = await limitLifts(run);

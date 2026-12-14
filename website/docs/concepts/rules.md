@@ -6,8 +6,8 @@ description: Rules that act on task events, the sets of rules DuckDock ships, th
 # Rules and evidence
 
 A **rule** says what DuckDock does by itself when something happens to a task: "when a task waits for a
-person, if its criteria are met and it touches no sensitive place, accept it". A project has no rules until a
-person adds them. Rules live in <Label>Settings › Project settings › Automation</Label>, under
+person, if its criteria are met and it touches no sensitive place, accept it". A new project starts with one
+protective set, **System problems**, on by default; every other rule is added by a person. Rules live in <Label>Settings › Project settings › Automation</Label>, under
 <Label>Rules</Label>.
 
 ## What a rule is made of
@@ -36,6 +36,7 @@ on, signed with your name; rules copied from the same set before are replaced. A
 | **Solo** | Assess the risk, and accept a task that meets its criteria and touches no sensitive place. |
 | **Team** | Assess the risk, hold the decision while the criteria are unmet or the risk is high, accept small tasks with nothing to merge, and merge small ones whose check passed. |
 | **Many projects** | Like Team, and assess the risk again when evidence goes outdated; it does not merge by itself. |
+| **System problems** | On by default in a new project. When the same run error hits three tasks within an hour (`{{task.same_failures.60}}` greater than 2), or a connection refuses a key, a sign-in or billing, the tasks wait on one shared problem in <Label>For me</Label> and spend no attempts. It only pauses tasks and opens the problem: it never accepts, merges or spends. Turn it off or change the numbers like any rule. |
 | **Make it a check** | When a review finding comes back in the same place, a lesson changes the same skill again, or the same kind of review remark comes in several pull requests, put a task in the backlog: an agent proposes a lint rule, a test or a check command that catches it by itself. |
 
 "Small" in the shipped sets means at most 10 files and 400 changed lines. Change the numbers in your copy.

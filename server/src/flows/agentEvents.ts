@@ -78,6 +78,7 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     run.error = ev.error ?? '';
     if (ev.outOfTurns) { run.outOfTurns = started.agent.max_turns; run.turnsSummary = ev.summary ?? ''; }
     const failure = ev.ok ? null : runFailure(ev);
+    run.failure = failure ?? undefined;
     if (failure === 'rate_limit') { run.limited = true; run.limitNoted = noteLimit(started.connectionId); }
     const failed = failure ? markFailed(started.connectionId, run.error, failure) : null;
     if (failed) run.refused = m().connectionFailed(failed.name, failed.detail);

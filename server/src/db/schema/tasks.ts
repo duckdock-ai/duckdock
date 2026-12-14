@@ -27,6 +27,7 @@ export const tasks = sqliteTable('tasks', {
     session_id: text(),
     pending_input: text().notNull().default(''),
     activity: text().notNull().default(''),
+    problem_id: text(),
     turns: integer().notNull().default(0),
     run_started: integer(),
     heartbeat: integer(),
@@ -96,8 +97,12 @@ export const runs = sqliteTable('runs', {
     weighted: integer().notNull().default(0),
     details: text().notNull().default('{}'),
     prompt_hash: text().notNull().default(''),
+    failure: text(),
+    error: text(),
+    fingerprint: text(),
 }, (table) => [
   index('runs_project').on(table.project_id, table.started),
+  index('runs_fingerprint').on(table.fingerprint, table.ended),
 ]);
 
 export const prompts = sqliteTable('prompts', {
