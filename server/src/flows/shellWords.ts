@@ -12,14 +12,19 @@ const MAX_BRACE_WORDS = 64;
 const NESTED_SCRIPT = /[\s;&|`<>()]|\$\(/;
 export const MAX_SHELL_NESTING = 4;
 
-interface Scan { text: string; at: number; word: string | null; argv: string[]; commands: string[][] }
+export interface ShellPiece { argv: string[]; lead: string }
+interface Scan { text: string; at: number; word: string | null; argv: string[]; lead: string; pieces: ShellPiece[] }
 
 const add = (scan: Scan, piece: string) => { scan.word = (scan.word ?? '') + piece; };
 const endWord = (scan: Scan) => { if (scan.word !== null) scan.argv.push(scan.word); scan.word = null; };
-function endCommand(scan: Scan) {
+function endCommand(scan: Scan, separator: string) {
   endWord(scan);
-  if (scan.argv.length) scan.commands.push(scan.argv);
+  if (scan.argv.length) {
+    scan.pieces.push({ argv: scan.argv, lead: scan.lead });
+    scan.lead = '';
+  }
   scan.argv = [];
+  scan.lead += separator;
 }
 
 function singleQuoted(scan: Scan) {
@@ -74,19 +79,21 @@ function step(scan: Scan) {
   else if (ch === "'") singleQuoted(scan);
   else if (ch === '"') doubleQuoted(scan);
   else if (ch === '$' && next === "'") ansiQuoted(scan);
-  else if (ch === '$' && next === '(') { endCommand(scan); scan.at += 2; }
+  else if (ch === '$' && next === '(') { endCommand(scan, '$('); scan.at += 2; }
   else if (ifs) { endWord(scan); scan.at += ifs.length; }
   else if (BLANKS.has(ch)) { endWord(scan); scan.at += 1; }
-  else if (SEPARATORS.has(ch)) { endCommand(scan); scan.at += 1; }
+  else if (SEPARATORS.has(ch)) { endCommand(scan, ch); scan.at += 1; }
   else { add(scan, ch); scan.at += 1; }
 }
 
-export function simpleCommands(text: string): string[][] {
-  const scan: Scan = { text, at: 0, word: null, argv: [], commands: [] };
+export function shellPieces(text: string): ShellPiece[] {
+  const scan: Scan = { text, at: 0, word: null, argv: [], lead: '', pieces: [] };
   while (scan.at < text.length) step(scan);
-  endCommand(scan);
-  return scan.commands;
+  endCommand(scan, '');
+  return scan.pieces;
 }
+
+export const nestedScript = (word: string): boolean => NESTED_SCRIPT.test(word);
 
 export function expandBraces(word: string): string[] {
   const group = BRACE_GROUP.exec(word);
@@ -96,8 +103,8 @@ export function expandBraces(word: string): string[] {
 }
 
 export function commandLines(text: string, depth = 0): string[][] {
-  const lines = simpleCommands(text).map((argv) => argv.flatMap(expandBraces));
+  const lines = shellPieces(text).map((piece) => piece.argv.flatMap(expandBraces));
   if (depth >= MAX_SHELL_NESTING) return lines;
-  const nested = lines.flat().filter((word) => NESTED_SCRIPT.test(word)).flatMap((word) => commandLines(word, depth + 1));
+  const nested = lines.flat().filter(nestedScript).flatMap((word) => commandLines(word, depth + 1));
   return [...lines, ...nested];
 }

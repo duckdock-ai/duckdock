@@ -39,7 +39,7 @@ Apart from where a command runs, some tool calls are refused whatever the isolat
 | Read-only step | Any write tool. |
 | Outside the working copy | A write to a path outside the task's working copy. |
 | Protected paths | A write to `.env` files, to anything under `.git/`, to `id_rsa` and `id_ed25519` keys and to `.pem` files. |
-| Shell commands | `git push`, `sudo`, `git worktree`, a recursive `rm` of `/`, `~` or `$HOME`, and a download piped into a shell. |
+| Shell commands | `git push`, `sudo`, `git worktree`, a recursive `rm` of `/`, `~`, `$HOME` or a system folder, and code that is downloaded or decoded and then run by a shell. Commands are read the way the shell reads them, so quoting or escaping a name does not get around a rule. |
 
 ## Read-only steps
 
