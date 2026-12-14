@@ -159,6 +159,7 @@ export const pluginEnable = define({
   name: 'plugin.enable',
   effect: 'write',
   lead: 'ask',
+  grants: true,
   description: 'Turn on a plugin from the plugins folder. Its code then runs inside the DuckDock server with everything the server can reach.',
   input: named,
   run: async ({ id }, actor) => {

@@ -50,7 +50,9 @@ if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandErr
 Every change in DuckDock is a command. Commands live next to their area in `<area>Commands.ts`
 files (25 of them, from `server/src/tasks/taskCommands.ts` to `server/src/services/serviceCommands.ts`)
 and are kept in one registry (`commands()` in `server/src/platform/command.ts`), which the lead agent
-reaches through its `commands`, `command_shape` and `command` tools. The writes that still bypass a
+reaches through its `commands` (a page of names, searched by words), `command_shape` and `command` tools.
+A command that widens what agents may reach or where data goes declares `grants: true`; the lead agent is then
+asked every time, also when another command runs it. The writes that still bypass a
 command are listed in §11; a task that touches one moves it into a command first and does not add
 another direct write.
 
@@ -178,8 +180,8 @@ Used:
 | Named cache | `cache({ name, ttlMs, maxEntries, dropOn })` in `server/src/platform/cache.ts`; `agents.models` in `server/src/agents/models.ts` | A value kept only to avoid asking again is a named cache with a size limit, a time to live or none, and the bus events that make it wrong; never a module `Map` with a timestamp. A `Map` that holds state stays a `Map` |
 
 When code branches on a union's tag, handle every variant and make a new variant a compile error: a
-`switch` whose `default` assigns the value to `never`, as `server/src/flows/dispatcher.ts`,
-`server/src/flows/group.ts` and `server/src/shapes/viewFilter.shared.ts` do:
+`switch` whose `default` assigns the value to `never`, as `server/src/flows/dispatcher.ts` and
+`server/src/shapes/viewFilter.shared.ts` do:
 
 ```ts
 default: { const never: never = result; return never; }
@@ -219,8 +221,13 @@ Rules:
   `DUCKDOCK_HOME`. The engine gives every run a sandbox `DUCKDOCK_HOME` (`sandboxEnv` in
   `server/src/flows/agentLimits.ts`). Never start anything on 4400/4401 or write to `~/.duckdock`.
 - Text for a person goes through the dictionary even when it is an error. Text addressed to an agent
-  (tool descriptions and tool answers such as `'summary is required'`) is English and stays next to
-  the tool.
+  (tool descriptions and tool answers such as `'summary is required'`, what a step hands to the next
+  agent such as `checkFailedInput` in `server/src/flows/stepPolicy.ts`, the note after a restart) is
+  English, whatever language people use, and stays next to the code that writes it; a snapshot pins it
+  (`server/test/agentInputs.test.ts`, `server/test/promptSurface.test.ts`). So a change of language does
+  not change what an agent reads or break its cached prompt.
+- The one exception is a seeded agent prompt (`seedCoder` and the other seeds): a person reads and edits
+  it as their own text, so it comes from the dictionary in the workspace language.
 
 **Today:** the port variables are read with `Number(...)` rather than a schema, and a few person-facing
 literals are not in the dictionary yet (§11).
@@ -412,6 +419,7 @@ Known gaps, kept here so nobody mistakes them for the pattern. Each is a follow-
 | `JSON.parse(...) as T` without a schema | the interface, which has no schema library (31 files; `grep -rn "JSON.parse" web/src`); the `*.shared.ts` readers the interface imports parse to `unknown` and narrow by hand | §6 |
 | Port variables read with `Number(...)` instead of a schema | `server/src/platform/http.ts`, `cli/src/lib/env.ts`, `web/vite.config.ts` | §5 |
 | Person-facing literals outside the dictionaries | refusals thrown in `server/src/platform/files.ts` | §5 |
+| Agent-facing texts still in the dictionaries: the lead agent's system prompt and side-question prompt, and the briefs a task agent gets before its first turn (`memoryBrief`, `environmentBrief`, `internetBrief` and others) | `server/src/platform/i18n.ts` | §5 |
 | Bare `catch {}` and `.catch(() => {})` with no named reason (19 places) | `server/src/platform/git.ts`, `server/src/platform/merge.ts`, `server/src/flows/dispatcher.ts`, `server/src/tasks/taskCommands.ts`, `server/src/agents/connections.ts` and others | §13 |
 | Entity types and constants declared twice | `server/src/db.ts` and `web/src/platform/api.ts`; `PARTS` in `server/src/admin/transfer.ts` and `web/src/projects/parts.ts`; option colours in `server/src/fields/properties.ts` and `web/src/platform/props.tsx` | §8 |
 | Tools written by hand per entry instead of generated from commands | `server/src/chat/leadDesk.ts`, `server/src/flows/runtools.ts`, `server/src/chat/operator.ts` | §7 |

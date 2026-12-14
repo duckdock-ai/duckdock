@@ -152,6 +152,14 @@ failed with the reason.
 | `proves` | The step counts as proof of the work, as a check does. |
 | `needsProof` | The step cannot be reached from code changes without a proving step in between. |
 | `together` | The step can stand inside a group. |
+| `records` | The kinds of evidence the step records, such as `review`. An agent step that records `review` has its verdict and findings kept as review evidence, and `{{task.has.review}}` is yes for a route with it. |
+| `merges` | The step merges the task's branch. The merge outlook before a decision is taken from the next step ahead marked so. |
+| `delivers` | The step delivers the work (a merge, a pull request), so accepting a task with it ahead applies changes. |
+| `standard` | A place the type takes in a route DuckDock builds itself: `after-work`, `last`, `delivery`, or `pull-delivery` for a task taken from a pull request. |
+
+A setting's `pick` also tells DuckDock what the setting holds: a setting picked as `service` must name a working
+connection, and one picked as `pipeline` or `pipelines` must name pipelines that exist, before the pipeline is
+published.
 
 An outcome is `{ id, to, rework?, failure? }`:
 
@@ -174,6 +182,7 @@ The second argument of `api.step` is for steps DuckDock performs itself:
 | `run(ctx)` | Performs the step. `ctx` holds `task`, `project`, `stage` and `timeoutMs`. |
 | `inWorktree` | `true` makes sure the task has a working copy before `run` is called. |
 | `idle(project)` | Return `true` to have the step passed by in a project where it has nothing to do. |
+| `tryOut({ stage, task, author })` | Lets a person try one step of this type from the editor without a task going through the pipeline (`pipeline.try_step`). Returns what was sent and the answer: `{ passed, status, sent, answer, fields }`, or a result made with `api.holds`. |
 
 The step's own settings are in `ctx.stage.settings`, by setting id.
 

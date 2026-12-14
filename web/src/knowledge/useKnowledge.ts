@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, type Project } from '../platform/api';
+import { api, REQUEST_HEADER, type Project } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { linkTarget, pageLink, sectionLink } from '../../../server/src/knowledge/links.shared';
 import { ROUTE_CHANGED, routeChanged } from '../platform/route';
@@ -67,7 +67,7 @@ export function useKnowledge(project: Project, notify: (m: string) => void, onOp
   }
 
   const post = async (body: Record<string, unknown>): Promise<Entry | null> => {
-    const res = await fetch(`/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch(`/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json', [REQUEST_HEADER]: '1' }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (res.status === CONFLICT && data.current) { setConflict(data.current as Entry); return null; }
     if (!res.ok) throw new Error(data.error ?? String(res.status));

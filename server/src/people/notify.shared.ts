@@ -1,7 +1,7 @@
 export const NOTIFY_CHANNELS = ['inbox', 'desktop', 'chat'] as const;
 export type NotifyChannel = (typeof NOTIFY_CHANNELS)[number];
 
-export const NOTIFY_KINDS = ['decision', 'question', 'stopped', 'merged', 'budget', 'improvement', 'digest', 'answered', 'permission'] as const;
+export const NOTIFY_KINDS = ['decision', 'question', 'stopped', 'merged', 'budget', 'improvement', 'problem', 'digest', 'answered', 'permission'] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 export type KindChannels = Record<NotifyChannel, boolean>;
@@ -17,6 +17,7 @@ export const DEFAULT_KIND_RULES: KindRules = {
   merged: INBOX_ONLY,
   budget: ALL_ON,
   improvement: INBOX_ONLY,
+  problem: INBOX_ONLY,
   digest: INBOX_ONLY,
   answered: DESKTOP_ONLY,
   permission: ALL_ON,

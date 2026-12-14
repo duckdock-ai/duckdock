@@ -1,4 +1,5 @@
 import { leadCommands, leadModels } from '../chat/leadSetup.js';
+import { leadProbe } from '../chat/chat.js';
 import type { Hono } from 'hono';
 import { serviceAuthorize, serviceAuthorized, serviceCheck, serviceConnect, serviceDelete, serviceList, serviceUpdate } from '../services/serviceCommands.js';
 import { agentCreate, agentDelete, agentTakeDefaultPrompt, agentUpdate } from '../agents/agentCommands.js';
@@ -24,7 +25,7 @@ export function setupRoutes(app: Hono<Env>): void {
   app.get('/api/projects/:id/chat/commands', async (c) => {
     const project = getProject(c.req.param('id'));
     if (!project) return c.json({ error: m().chatNoProject }, HTTP.notFound);
-    try { return c.json(await leadCommands(project)); }
+    try { return c.json(await leadCommands(project, (place) => leadProbe(project, place))); }
     catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, HTTP.upstream); }
   });
   app.get('/api/chat/models', async (c) => {

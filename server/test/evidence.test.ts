@@ -29,7 +29,7 @@ const GOALS = 'Write the hello file';
 const PLAIN_ROUTE = 'Write the plain file';
 const REVIEW_TWICE = 'Review until the name is right';
 const SERVED = 'Write the served file';
-const firstAsked = new Map<string, string>();
+const firstAsked = new Map<string, { system: string; first: string }>();
 const FINDINGS = [{ file: 'hello.txt', line: 1, severity: 'minor', text: 'Say hello in full' }, { file: 'hello.txt', severity: 'minor', text: 'End with a newline' }];
 const SCRIPTS: Record<string, (n: number) => Response> = {
   [REVIEWED]: (n) => (n === 0 ? calls('submit_review', { verdict: 'pass', summary: 'The greeting is fine.', findings: FINDINGS }) : said('Done.')),
@@ -56,7 +56,7 @@ const model = Bun.serve({
     const asked = askedShape.parse(await req.json());
     if (JSON.stringify(asked.system ?? '').includes('You are the doubter')) return plainAnswer('NOTHING');
     const first = JSON.stringify(asked.messages[0]?.content ?? '');
-    if (first.includes(SERVED) && !firstAsked.has(SERVED)) firstAsked.set(SERVED, first);
+    if (first.includes(SERVED) && !firstAsked.has(SERVED)) firstAsked.set(SERVED, { system: JSON.stringify(asked.system ?? ''), first });
     if (first.includes(REVIEW_TWICE)) return first.includes('submit_review') ? reviewTwice(asked.messages) : writeAgain(asked.messages);
     const title = Object.keys(SCRIPTS).find((one) => first.includes(one));
     const script = title ? SCRIPTS[title] : undefined;
@@ -260,10 +260,11 @@ test.if(sandboxReady())('review findings settled in a later round are proposed a
   expect(proposals[0]?.body).toContain('`r2.txt:1`');
 }, TEST_WITHIN_MS);
 
-test('a confirmed standard reaches the worker before it starts', async () => {
+test('a confirmed standard reaches the worker before it starts, in the system prompt that every task of the project shares, not in the first message of the task', async () => {
   await dock.call('memory.save', { project_id: projectId, kind: 'standard', title: 'Files end with a newline', body: 'Every text file ends with exactly one newline.' }, z.unknown());
   const made = await dock.call('task.create', { project_id: projectId, title: SERVED, description: 'Write served.txt.', agent_id: coder, start: true }, idShape);
   await waiting(made.id);
-  const first = firstAsked.get(SERVED) ?? '';
-  expect(first).toContain('Every text file ends with exactly one newline.');
+  const asked = firstAsked.get(SERVED);
+  expect(asked?.system).toContain('Every text file ends with exactly one newline.');
+  expect(asked?.first).not.toContain('Every text file ends with exactly one newline.');
 }, TEST_WITHIN_MS);

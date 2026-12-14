@@ -11,6 +11,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { api } from '../platform/api';
+import { OPEN_LINK_PATH } from '../../../server/src/platform/request.shared';
 import { ask } from '../platform/confirm';
 import { LicenseCard, teamsOn, useLicense } from './License';
 import { dictionaries, useT, type Dict, type Language } from '../platform/i18n';
@@ -26,6 +27,7 @@ interface People { mode: Session['mode']; roles: Role[]; people: Person[]; invit
 const EFFECTS = ['read', 'write', 'destructive'];
 const PEOPLE_EVENT = 'duckdock-people';
 const JOIN_PATH = '/join/';
+const linkCode = () => (window.location.pathname.startsWith(OPEN_LINK_PATH) ? decodeURIComponent(window.location.pathname.slice(OPEN_LINK_PATH.length)) : '');
 const WAIT_POLL_MS = 4000;
 const IDLE_AFTER_MS = 300_000;
 const IDLE_CHECK_MS = 30_000;
@@ -68,7 +70,13 @@ export const roleName = (t: Dict, role: Role | undefined, id: string) => role?.n
 export function useSession(): [Session | null, () => void] {
   const [session, setSession] = useState<Session | null>(null);
   const load = useCallback(() => { api<Session>('/session').then(setSession).catch(() => undefined); }, []);
-  useEffect(() => { load(); window.addEventListener('duckdock-signin', load); return () => window.removeEventListener('duckdock-signin', load); }, [load]);
+  useEffect(() => {
+    const code = linkCode();
+    if (code) { void api('/session/local', 'POST', { code }).catch(() => undefined).finally(() => window.location.replace('/')); return undefined; }
+    load();
+    window.addEventListener('duckdock-signin', load);
+    return () => window.removeEventListener('duckdock-signin', load);
+  }, [load]);
   return [session, load];
 }
 
@@ -92,6 +100,7 @@ export function Entrance({ session, onIn }: { session: Session; onIn: () => void
   const join = () => api('/join', 'POST', { token, name }).then(() => { window.history.replaceState(null, '', '/'); onIn(); }).catch((e: Error) => setError(e.message));
   useEffect(() => { if (!session.waiting) return undefined; const timer = setInterval(onIn, WAIT_POLL_MS); return () => clearInterval(timer); }, [session.waiting, onIn]);
   if (session.waiting) return <div className="center"><div className="entrance"><Text weight="bold" size="lg">DuckDock</Text><Text color="secondary">{t.waitingForOwner}</Text></div></div>;
+  if (session.mode === 'local') return <LocalEntrance t={t} onIn={onIn} />;
   return (
     <div className="center">
       <form className="entrance" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void join(); }}>
@@ -104,6 +113,23 @@ export function Entrance({ session, onIn }: { session: Session; onIn: () => void
             <Button type="submit" variant="primary" label={t.join} isDisabled={!name.trim()} />
           </>
         ) : <Text color="secondary">{t.needInvite}</Text>}
+      </form>
+    </div>
+  );
+}
+
+function LocalEntrance({ t, onIn }: { t: Dict['people']; onIn: () => void }) {
+  const [key, setKey] = useState('');
+  const [error, setError] = useState('');
+  const open = () => api('/session/local', 'POST', { key: key.trim() }).then(onIn).catch((e: Error) => setError(e.message));
+  return (
+    <div className="center">
+      <form className="entrance" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void open(); }}>
+        <Text weight="bold" size="lg">DuckDock</Text>
+        <Text color="secondary">{t.machineHint}</Text>
+        <TextInput label={t.machineKey} type="password" value={key} onChange={setKey} />
+        {error && <span className="decision-error" role="alert">{error}</span>}
+        <Button type="submit" variant="primary" label={t.machineOpen} isDisabled={!key.trim()} />
       </form>
     </div>
   );

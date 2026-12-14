@@ -163,11 +163,11 @@ describe('the guard of a folder session', () => {
 });
 
 describe('the guard hook of Claude Code', () => {
-  test('waits for a person and blocks on failure only in a session that asks one; a task guard keeps the default', () => {
+  test('waits for a person only in a session that asks one, and blocks on failure in every session', () => {
     const spec: RunSpec = { cwd: tmpdir(), prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }) };
     const hookOf = (one: RunSpec) => optionsFor(one, turnsOf()).hooks?.PreToolUse?.[0];
     expect(hookOf(spec)?.timeout).toBeUndefined();
-    expect(hookOf(spec)?.onFailure).toBeUndefined();
+    expect(hookOf(spec)?.onFailure).toBe('block');
     expect(hookOf({ ...spec, asksPerson: true })).toMatchObject({ timeout: GUARD_WAIT_S, onFailure: 'block' });
   });
 });

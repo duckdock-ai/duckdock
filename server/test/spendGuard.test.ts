@@ -29,7 +29,7 @@ function runOf(projectName: string): AgentRun {
   const task = createTask({ project_id: project.id, title: 'Work on it' });
   const runId = newId();
   startRunRow({ id: runId, kind: RUN_KIND.work, projectId: project.id, taskId: task.id, agent: 'Coder', runtime: 'duckdock', model: REFERENCE_MODEL, connectionId: null });
-  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
+  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null, token: '' };
   return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId, detached: false, timedOut: false }, pulse: null, spend: runSpend(REFERENCE_MODEL), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
 const port = (answer: (n: number) => Answer, seen: { n: number }): ModelPort => ({

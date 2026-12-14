@@ -213,7 +213,7 @@ function FlowCanvas({ editor, state, project, picker, stickies, groups, trial, r
         <ReactFlow proOptions={canvasOptions}
           nodes={shown.nodes} edges={shown.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} forceColorMode={canvasMode} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }} minZoom={MIN_ZOOM} disableKeyboardA11y
           onNodesChange={(changes) => editor.onNodesChange(withMembersMoved(changes, shown.nodes))} onEdgesChange={editor.onEdgesChange}
-          onConnect={(c) => editor.link(c.source, c.target, c.sourceHandle ?? PASS)}
+          onConnect={(c) => editor.addLine(c.source, c.target, c.sourceHandle ?? PASS)}
           edgesReconnectable reconnectRadius={RECONNECT_RADIUS} connectionRadius={SNAP_RADIUS} onReconnect={(line: RouteEdge, c) => editor.relink(line, c)}
           onReconnectEnd={(e, line: RouteEdge, end, made) => { const to = made.isValid || end !== 'target' ? null : stepUnder(e); if (to && to !== line.source && to !== START) editor.relink(line, { source: line.source, target: to, sourceHandle: line.sourceHandle ?? null }); }}
           onConnectEnd={(e, made) => connectEnd(e, made, editor, picker)}
@@ -274,7 +274,7 @@ function connectEnd(e: MouseEvent | TouchEvent, made: FinalConnectionState, edit
   if (made.isValid || !made.fromNode || made.fromHandle?.type !== 'source') return;
   const from = { source: made.fromNode.id, on: made.fromHandle.id ?? PASS };
   const to = stepUnder(e);
-  if (to && to !== from.source && to !== START) { editor.link(from.source, to, from.on); return; }
+  if (to && to !== from.source && to !== START) { editor.addLine(from.source, to, from.on); return; }
   const at = 'changedTouches' in e ? e.changedTouches[0] : e;
   if (at && !to) picker.atPoint({ x: at.clientX, y: at.clientY }, from);
 }

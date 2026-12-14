@@ -32,6 +32,7 @@ const OVERFLOW_TEXT = [
 const NOT_OVERFLOW_TEXT = [/rate limit/i, /too many requests/i, /max[_ ]tokens must be less than/i, /too many tokens(?: per day)?, please wait/i];
 const OVERFLOW_CODES = new Set(['context_length_exceeded', 'model_context_window_exceeded']);
 const TOO_LARGE_TEXT = /request entity too large|payload too large|request too large|image.{0,40}(?:too large|exceeds|dimensions)/i;
+const THINKING_BINDING_TEXT = /bound to a different conversation|invalid `?signature`? in `?thinking`? block/i;
 const QUOTA_CODES = new Set(['insufficient_quota', 'usage_not_included', 'billing_error', 'credit_limit_exceeded', 'creditlimitexceeded']);
 const QUOTA_TEXT = /insufficient[-_\s]?(?:quota|balance|funds)|(?<!token_)quota[-_\s]?exceeded|credit balance|budget exceeded|billing/i;
 const AUTH_CODES = new Set(['authentication_error', 'permission_error', 'permission_denied', 'invalid_api_key', 'api_key_invalid']);
@@ -102,6 +103,7 @@ export function kindOf(failure: Failure): ModelErrorKind {
   if (failure.status === HTTP.notFound || has(failure.codes, MODEL_CODES)) return 'model_not_found';
   const server = serverKind(failure);
   if (server) return server;
+  if (clientScoped(failure.status) && THINKING_BINDING_TEXT.test(failure.text)) return 'thinking_binding';
   return failure.status === undefined ? 'unknown' : 'invalid';
 }
 

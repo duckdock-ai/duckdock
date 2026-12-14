@@ -5,6 +5,13 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **Agents see their real limits.** An agent's first message names when the step started, its turns,
+  the step timeout and what is left of the task's token budget; about every ten minutes it is told how
+  much time has passed.
+- **Agents report a broken task or environment without stopping.** `report_problem` is there for every
+  agent; the reports reach *For me*, grouped per task and for the environment, with repeats counted.
+- **Delegation when it pays off.** Workers and the lead agent read what they need themselves and hand a
+  study away only when it is a separate question, instead of a fixed count of files.
 - **Spending limits hold during a run.** A run that crosses the task, daily or new weekly limit stops at
   its next tool call, and the task waits for you with the reason and its session kept. Tokens of
   sub-agents count toward the limits, and each run is weighed by the price of the model it ran on.
@@ -12,6 +19,24 @@ version is cut is in `RELEASING.md`.
   failing gets a note on the third failure in a row and ends the run on the twentieth. The spending of
   a task lists every run with its model, its tokens by kind, the time and failures of each tool, and
   what each sub-agent cost.
+- **Codex runs under DuckDock's limits.** Every Codex tool call passes DuckDock's guard, the turn
+  limit and the repeat limits; in an isolated or read-only run Codex works inside DuckDock's sandbox
+  with the project's hosts, and its tokens count toward budgets and summaries. A step whose runtime
+  cannot hold a limit it needs is refused with the plain reason before the work starts.
+- **Safety checks fail closed.** A plugin check that breaks, or a Claude Code guard hook that fails,
+  now refuses the call instead of letting it run. A review step, or any agent that may only read, is
+  write-protected by the system sandbox even in a project with isolation off, and it cannot start
+  host processes. Outside tool servers' read-only hints are not trusted, each tool server call has
+  its own time limit, and DuckDock's own tool servers limit how often one run or person calls them.
+- **The lead agent works with any model connection.** It runs on Claude Code, on DuckDock's own runtime
+  or on Codex, chosen in *Settings → Models → Models by role*; when its account does not fit that runtime,
+  it moves to DuckDock's own. So the chat works with only an OpenAI key or your own OpenAI-compatible
+  server, with streaming, questions, drafts, steering and compaction. Background work (the doubter,
+  the digest, the memory and improvement reviews, the writing help) also runs on any working connection.
+- **The lead agent asks before what widens access.** Changing DuckDock's own settings, sending
+  notifications to a chat service, importing a project with its settings, and installing or turning on
+  plugins, marketplaces and MCP servers are asked about every time, in every mode. The question also
+  comes when one command runs another inside it, and one answer covers the whole call.
 - **Chat with the lead agent in a terminal.** `duckdock` with no command opens the project's
   conversation in the terminal: the answer as it is written, each step with ✓ or ✗, the agent's
   questions and drafts answered in place, a status line with the time, the model and the context.

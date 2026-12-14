@@ -1,10 +1,10 @@
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { z } from 'zod';
 import { learningInterval, learningOn } from '../settings/config.js';
-import { addEvent, endRunRow, getProject, getTask, newId, NOTHING_SPENT, RUN_KIND, startRunRow, type Task } from '../db.js';
+import { addEvent, endRunRow, getProject, getTask, newId, NOTHING_SPENT, RUN_KIND, skillChangesOf, startRunRow, tasksChangingSkill, type Task } from '../db.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { when } from '../platform/lifecycle.js';
+import { announce, when } from '../platform/lifecycle.js';
 import { forkedReview, reviewableOf } from './forkedReview.js';
 
 export const LESSONS_AGENT = 'Lessons';
@@ -42,6 +42,11 @@ Do not keep:
 
 Most real work teaches something: a correction, a command that had to be found, a step a skill missed. "Nothing to save" is an allowed answer, but it is not the expected one: give it only after you have looked for each of the three kinds above. End with one sentence saying what you saved and why, or why there was nothing.`;
 
+function keptLesson(task: Task, skill: string): void {
+  const why = skillChangesOf(skill).find((change) => change.task_id === task.id)?.why ?? '';
+  announce('lessonKept', { taskId: task.id, source: 'lesson', place: skill, title: skill, text: why, seen: tasksChangingSkill(skill, task.project_id) });
+}
+
 async function learn(task: Task) {
   const from = reviewableOf(task.id);
   if (!from) throw new CommandError('invalid', m().nothingToLearnFrom);
@@ -53,6 +58,7 @@ async function learn(task: Task) {
   const saved = [...new Set(told?.saved ?? [])];
   const tokens = (told?.tokens_in ?? 0) + (told?.tokens_out ?? 0);
   addEvent(task.id, 'system', 'dock', saved.length ? m().lessonsSaved(saved.join(', '), tokens) : m().lessonsNothing(tokens));
+  for (const skill of saved) keptLesson(task, skill);
   return { saved, tokens };
 }
 

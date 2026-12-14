@@ -2,13 +2,12 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { createProject, getProject, listAgents } from '../src/db.js';
 import { agentCreate, agentUpdate } from '../src/agents/agentCommands.js';
 import { m } from '../src/platform/i18n.js';
 import '../src/knowledge/skillCommands.js';
 import { draftConfirmed, draftDiscard, draftSave, openDraft, propose } from '../src/chat/drafts.js';
-import type { Desk } from '../src/chat/leadDesk.js';
+import { plainTool, type Desk } from '../src/chat/leadDesk.js';
 import { commandNamed, CommandError, run } from '../src/platform/command.js';
 import { onAnnounced } from '../src/platform/bus.js';
 import { shownDraftKeys, type Draft } from '../src/platform/draft.shared.js';
@@ -19,7 +18,7 @@ const project = createProject({ name: 'Drafts', repo_path: mkdtempSync(join(tmpd
 const lead = { kind: 'lead' as const, projectId: project.id, mode: 'auto' as const, confirmed: draftConfirmed };
 const desk: Desk = {
   project, turn: { text: '', images: [], asked: true }, signal: new AbortController().signal, lead,
-  tool: (name, description, shape, handler) => tool(name, description, shape, handler),
+  tool: plainTool,
 };
 const operator = { kind: 'operator' as const };
 

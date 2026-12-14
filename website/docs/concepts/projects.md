@@ -39,7 +39,7 @@ Project settings are changed in the interface or with the `project.update` comma
 | `carried` | Paths inside the repository that git ignores, such as `.env`, copied into the fresh working copy of every task before the prepare command. A path git does not ignore is not copied. |
 | `task_budget_tokens`, `daily_budget_tokens`, `weekly_budget_tokens` | Limits in tokens weighted by the price of each run's model, for one task, for the project per day and for the project over the last seven days; `0` means none. A run does not start past a limit, and a running one stops at its next tool call. |
 | `isolation` | `on` or `off`. See [Sandbox and isolation](./isolation.md). |
-| `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`. |
+| `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`, and ports of this machine, such as `localhost:5432` or `localhost:*`. |
 | `archive_days` | How long finished tasks stay on the board; `0` for always. |
 | `notify` | Which task events the lead agent hears about with the person's next message: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own [notification settings](../using/for-me-and-notifications.md). |
 | `agents_start` | `on`: subtasks a task agent proposes start at once, within slots and spending limits. Otherwise they wait in the backlog. |

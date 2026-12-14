@@ -52,18 +52,25 @@ function admit(owner: string): void {
   admitted.add(owner);
 }
 
-export async function startProcess(p: { projectId: string; taskId: string | null; name: string; command: string; cwd: string; timeoutMs: number | null; quietMs: number | null }): Promise<TaskProcess> {
+export interface Launched { file: string; args: string[]; env: NodeJS.ProcessEnv; close(): void }
+export type Launch = (command: string, port: number) => Promise<Launched>;
+const fromPerson: Launch = async (command) => ({ file: SHELL, args: ['-c', command], env: process.env, close: () => undefined });
+
+interface Asked { projectId: string; taskId: string | null; name: string; command: string; cwd: string; timeoutMs: number | null; quietMs: number | null }
+export async function startProcess(p: Asked, launch: Launch = fromPerson): Promise<TaskProcess> {
   const owner = p.taskId ?? p.projectId;
   admit(owner);
   try {
     mkdirSync(DIR, { recursive: true });
     const id = newId();
     const port = await freePort();
+    const launched = await launch(p.command, port);
     const out = openSync(logOf(id), 'a');
-    const child = spawn(SHELL, ['-c', p.command], { cwd: p.cwd, detached: true, stdio: ['ignore', out, out], env: { ...process.env, [PORT_VARIABLE]: String(port) } });
+    const child = spawn(launched.file, launched.args, { cwd: p.cwd, detached: true, stdio: ['ignore', out, out], env: { ...launched.env, [PORT_VARIABLE]: String(port) } });
     closeSync(out);
+    child.on('exit', () => launched.close());
     const birth = child.pid ? birthOf(child.pid) : null;
-    if (!child.pid || !birth) throw new CommandError('invalid', m().processNotStarted(p.command));
+    if (!child.pid || !birth) { launched.close(); throw new CommandError('invalid', m().processNotStarted(p.command)); }
     const made = addProcess({ id, project_id: p.projectId, task_id: p.taskId, name: p.name, command: p.command, cwd: p.cwd, port, pid: child.pid, pgid: child.pid, birth, timeout_ms: p.timeoutMs, quiet_ms: p.quietMs, started: Date.now() });
     const held: Live = { output: new ProcessOutput(logOf(id), KEPT_OUTPUT_BYTES) };
     live.set(id, held);
@@ -149,19 +156,25 @@ function reach(id: string, actor: Actor): TaskProcess {
   return p;
 }
 
+const startInput = z.object({
+  task_id: z.string(), name: z.string().trim().min(1).max(MAX_RUN_NAME_CHARS), command: z.string().trim().min(1).max(MAX_COMMAND_CHARS),
+  timeout_seconds: z.number().int().min(1).max(MAX_TIMEOUT_SECONDS).optional().describe('End it after this long, however it is doing'),
+  quiet_seconds: z.number().int().min(1).max(MAX_QUIET_SECONDS).optional().describe('End it when it has printed nothing for this long'),
+});
+export async function startTaskProcess(input: z.infer<typeof startInput>, actor: Actor, launch: Launch): Promise<ReturnType<typeof shownProcess>> {
+  const { task_id, name, command, timeout_seconds, quiet_seconds } = input;
+  const task = reachableTask(task_id, actor);
+  if (!task.worktree) throw new CommandError('invalid', m().noWorktree);
+  return shownProcess(await startProcess({ projectId: task.project_id, taskId: task.id, name, command, cwd: task.worktree, timeoutMs: timeout_seconds ? timeout_seconds * SECOND_MS : null, quietMs: quiet_seconds ? quiet_seconds * SECOND_MS : null }, launch));
+}
 export const processStart = define({
   name: 'process.start',
   effect: 'write',
   description: 'Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll.',
-  input: z.object({
-    task_id: z.string(), name: z.string().trim().min(1).max(MAX_RUN_NAME_CHARS), command: z.string().trim().min(1).max(MAX_COMMAND_CHARS),
-    timeout_seconds: z.number().int().min(1).max(MAX_TIMEOUT_SECONDS).optional().describe('End it after this long, however it is doing'),
-    quiet_seconds: z.number().int().min(1).max(MAX_QUIET_SECONDS).optional().describe('End it when it has printed nothing for this long'),
-  }),
-  run: async ({ task_id, name, command, timeout_seconds, quiet_seconds }, actor) => {
-    const task = reachableTask(task_id, actor);
-    if (!task.worktree) throw new CommandError('invalid', m().noWorktree);
-    return shownProcess(await startProcess({ projectId: task.project_id, taskId: task.id, name, command, cwd: task.worktree, timeoutMs: timeout_seconds ? timeout_seconds * SECOND_MS : null, quietMs: quiet_seconds ? quiet_seconds * SECOND_MS : null }));
+  input: startInput,
+  run: async (input, actor) => {
+    if (actor.kind === 'agent') throw new CommandError('forbidden', m().processOnlyFromRun);
+    return startTaskProcess(input, actor, fromPerson);
   },
 });
 export const processRun = define({
@@ -185,6 +198,7 @@ export const processList = define({
   input: z.object({ task_id: z.string() }),
   run: ({ task_id }, actor) => taskProcesses(reachableTask(task_id, actor).id).map(shownProcess),
 });
+const redactedRead = (read: { output: string; missed: boolean }) => ({ ...read, output: redacted(read.output) });
 export const processPoll = define({
   name: 'process.poll',
   effect: 'read',
@@ -194,7 +208,7 @@ export const processPoll = define({
     const mine = actor.kind === 'agent';
     if (wait_ms > 0 && reach(id, actor).state !== 'ended') await news(id, wait_ms);
     const p = reach(id, actor);
-    const read = mine ? outputOf(id).unread(ANSWER_BYTES) : { output: redacted(outputOf(id).tail(ANSWER_BYTES)), missed: false };
+    const read = mine ? redactedRead(outputOf(id).unread(ANSWER_BYTES)) : { output: redacted(outputOf(id).tail(ANSWER_BYTES)), missed: false };
     return { ...shownProcess(p), ...read, next: nextStep(p) };
   },
 });

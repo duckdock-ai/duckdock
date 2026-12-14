@@ -13,7 +13,7 @@ function manager(actor: Actor) {
 const settingValue = z.union([z.string(), z.number(), z.boolean()]).nullable().transform((v) => String(v ?? ''));
 
 export const settingsSet = define({
-  name: 'settings.set', effect: 'write', description: 'Change several settings of DuckDock itself at once: a record of setting keys to their new values.',
+  name: 'settings.set', grants: true, effect: 'write', description: 'Change several settings of DuckDock itself at once: a record of setting keys to their new values.',
   input: z.record(z.string(), settingValue),
   run: (input, actor) => {
     manager(actor);

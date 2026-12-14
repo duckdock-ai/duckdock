@@ -1,6 +1,6 @@
 import { baseName, codeWords, interpreterIn, nameIn, programsAt, seenPieces, SHELL_CODE_FLAG, SHELLS, type Seen } from './commandFloor.js';
 import { callAt, hasSubstitution, isOperand, positional, readable, strippedCall } from './shellCalls.js';
-import { MAX_SHELL_NESTING, PROGRAM_OUTPUT } from './shellWords.js';
+import { MAX_SHELL_NESTING, PROGRAM_OUTPUT } from '../platform/shellWords.js';
 
 const SCRIPT_FILE = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|tsx|jsx|rb|pl|php|lua|ps1)$/;
 const RELATIVE_PROGRAM = /^\.\.?\//;

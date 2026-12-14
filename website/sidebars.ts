@@ -51,7 +51,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Guides',
       collapsible: false,
-      items: ['guides/pull-request-and-ci', 'guides/release-many-tasks', 'guides/run-on-a-schedule', 'guides/provider-limits', 'guides/write-a-plugin'],
+      items: ['guides/pull-request-and-ci', 'guides/release-many-tasks', 'guides/run-on-a-schedule', 'guides/provider-limits', 'guides/evals', 'guides/write-a-plugin'],
     },
     {
       type: 'category',

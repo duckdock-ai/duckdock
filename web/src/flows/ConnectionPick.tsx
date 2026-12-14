@@ -5,7 +5,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import { shownNameKey } from '../../../server/src/platform/names.shared';
 import { AUTHOR_CONNECTION, type ServiceSpec } from '../../../server/src/services/services.shared';
-import { connectionOf, partsOf, serviceOfRef, services, type ServiceConnection, type State } from '../platform/api';
+import { connectionOf, partsOf, serviceOfRef, services, stepType, type ServiceConnection, type State } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
 import { Catalog } from '../settings/Catalog';
@@ -78,7 +78,7 @@ interface Props { shared: { label: string; description: string | undefined; valu
 export function ConnectionPick({ shared, data, set, state }: Props) {
   const t = useT();
   const [failed, setFailed] = useState('');
-  const wantsActions = data.kind === 'service';
+  const wantsActions = stepType(data.kind)?.settings.some((setting) => setting.pick === 'action') === true;
   const fits = (serviceId: string) => !wantsActions || canOf(serviceId).actions > 0;
   const offered = state.service_connections.filter((c) => c.shared && fits(c.service));
   const authorServices = [...new Set(state.service_connections.map((c) => c.service))].filter(fits);

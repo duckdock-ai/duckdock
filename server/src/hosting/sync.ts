@@ -1,10 +1,11 @@
-import { changePull, getTask, keepPulls, listTasks, noteSync, pullsIn, syncOf, type PullFacts, type PullRequestRow, type PullSyncRow } from '../db.js';
+import { changePull, changeWatch, getTask, keepPulls, liveWatches, type PullWatchRow, listTasks, noteSync, pullsIn, syncOf, type PullFacts, type PullRequestRow, type PullSyncRow } from '../db.js';
 import { HTTP } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
 import type { SignedReply } from '../services/serviceCommands.js';
 import { DETAILS_BATCH, GITHUB, OPEN_PAGE_SIZE, PAGE_SIZE, factsOf, listPulls, pullDetails, type HostConnection, type RepoPlace, type RestRow } from './github.js';
 import { isLive, livesFirst } from '../shapes/pulls.shared.js';
+import { branchMoved, checkRuns } from './githubWatch.js';
 import { asHostConnection, placeKey, samePlace, syncConnection, watchedRepos, type RepoOfProject } from './repos.js';
 
 export const PULL_POLL_MS = 60_000;
@@ -63,7 +64,21 @@ async function changedRows(c: HostConnection, place: RepoPlace, first: RestRow[]
 
 const unique = (rows: RestRow[]): RestRow[] => [...new Map(rows.map((row) => [row.number, row])).values()];
 const isActive = (row: PullRequestRow): boolean => !!row.task_id && ACTIVE.includes(getTask(row.task_id)?.status ?? '');
-const followed = (place: RepoPlace): number[] => pullsIn([place]).filter((row) => isLive(row) && (row.checks === 'pending' || isActive(row))).map((row) => row.number);
+const UNKNOWN_MERGE = 'unknown';
+const followed = (place: RepoPlace, watched: Set<string>): number[] => pullsIn([place]).filter((row) => isLive(row) && !watched.has(row.id) && (row.checks === 'pending' || row.mergeable === UNKNOWN_MERGE || isActive(row))).map((row) => row.number);
+
+async function watchedMoves(c: HostConnection, place: RepoPlace, watches: Map<string, PullWatchRow>): Promise<number[]> {
+  const moved: number[] = [];
+  for (const row of pullsIn([place]).filter((one) => isLive(one) && one.head_sha)) {
+    const watch = watches.get(row.id);
+    if (!watch) continue;
+    const runs = await checkRuns(c, place.repo, row.head_sha, watch.checks_sha === row.head_sha ? watch.checks_etag : '');
+    const base = await branchMoved(c, place.repo, row.base_ref, watch.base_etag);
+    if (runs.etag !== watch.checks_etag || row.head_sha !== watch.checks_sha || base.etag !== watch.base_etag) changeWatch(watch.task_id, { checks_etag: runs.etag, checks_sha: row.head_sha, base_etag: base.etag });
+    if (runs.changed || base.changed || row.mergeable === UNKNOWN_MERGE) moved.push(row.number);
+  }
+  return moved;
+}
 
 async function withDetails(c: HostConnection, place: RepoPlace, facts: PullFacts[], also: number[]): Promise<PullFacts[]> {
   const numbers = [...new Set([...facts.filter(isLive).map((one) => one.number), ...also])];
@@ -109,7 +124,9 @@ async function poll(place: RepoPlace, projectIds: string[]): Promise<void> {
   const cursor = had?.connection === found.id ? had.cursor ?? null : null;
   const rows = unchanged ? [] : unique(await changedRows(c, place, first.rows ?? [], cursor));
   const facts: PullFacts[] = rows.map((row) => factsOf(place, row));
-  const kept = await withDetails(c, place, facts, followed(place));
+  const watches = new Map(liveWatches().map((one) => [one.pull_id, one]));
+  const also = [...followed(place, new Set(watches.keys())), ...(await watchedMoves(c, place, watches))];
+  const kept = await withDetails(c, place, facts, also);
   if (kept.length) keepPulls(kept, now);
   const newest = Math.max(cursor ?? 0, ...rows.map((row) => Date.parse(row.updated_at)));
   note(place, had, { connection: found.id, etag: unchanged ? etag : first.reply.headers.etag ?? '', last_modified: first.reply.headers['last-modified'] ?? '', cursor: newest || cursor, polled: now, next_at: nextPoll(first.reply, now), rate_reset: null, problem: '' });

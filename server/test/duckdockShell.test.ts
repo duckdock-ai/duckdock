@@ -7,7 +7,7 @@ import { runLoop } from '../src/agents/adapters/duckdock/loop.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import { RESULT_CHARS } from '../src/agents/adapters/duckdock/toolOutput.js';
 import type { Answer, ModelPort, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
-import { startProxy, targetOf } from '../src/agents/adapters/duckdock/proxy.js';
+import { isLocalAddress, startProxy, targetOf } from '../src/agents/adapters/duckdock/proxy.js';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { FETCH_BYTES, pageText, webFetchTool } from '../src/agents/adapters/duckdock/webFetch.js';
@@ -35,7 +35,7 @@ function placeOf(isolated: boolean, proxy: string | null = null): ShellPlace {
   const work = mkdtempSync(join(tmpdir(), 'duckdock-shell-'));
   const outside = mkdtempSync(join(tmpdir(), 'duckdock-outside-'));
   const scope = scopeOf(work, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-')));
-  return { scope, env: { PATH: process.env.PATH ?? '', HOME: outside, ANTHROPIC_API_KEY: 'sk-secret', OPENAI_API_KEY: 'sk-other' }, isolation: isolated ? { write: [work], denyWrite: [join(work, '.git', 'hooks')], denyRead: [outside], read: [work] } : null, proxy };
+  return { scope, env: { PATH: process.env.PATH ?? '', HOME: outside, ANTHROPIC_API_KEY: 'sk-secret', OPENAI_API_KEY: 'sk-other' }, isolation: isolated ? { write: [work], denyWrite: [join(work, '.git', 'hooks')], denyRead: [outside], read: [work], local: { any: false, ports: [], never: [] } } : null, proxy };
 }
 const bashTool = (place: ShellPlace): LoopTool => shellTools(place).tools[0] ?? fail('Bash');
 const fail = (name: string): never => { throw new Error(name); };
@@ -89,7 +89,7 @@ test.if(sandboxReady())('with isolation the shell writes only inside the working
     expect((await run(bash, { command: 'echo x > .git/hooks/pre-commit' })).isError).toBe(true);
     const blocked = await run(bash, { command: 'curl -sS -m 5 https://example.com 2>&1' });
     expect(blocked.isError).toBe(true);
-    expect(asked).toEqual(['example.com']);
+    expect(asked).toEqual(['example.com:443']);
   } finally { proxy.close(); }
 });
 
@@ -97,11 +97,24 @@ test('the proxy reads both kinds of request and lets through only what the check
   expect(targetOf('CONNECT registry.npmjs.org:443 HTTP/1.1\r\n\r\n')).toEqual({ host: 'registry.npmjs.org', port: 443, tunnel: true });
   expect(targetOf('GET http://bun.sh/docs HTTP/1.1\r\n\r\n')).toEqual({ host: 'bun.sh', port: 80, tunnel: false });
   expect(targetOf('GET /docs HTTP/1.1\r\n\r\n')).toBeNull();
-  const proxy = await startProxy(async (host) => ({ allow: host === '127.0.0.1', reason: 'closed' }));
+  const proxy = await startProxy(async (host) => ({ allow: host === `127.0.0.1:${server.port}` || host === `localhost:${server.port}`, reason: 'closed' }));
   try {
     expect(await (await fetch(`http://127.0.0.1:${server.port}/`, { proxy: proxy.url })).text()).toContain('Hi');
     const refused = await fetch('http://example.invalid/', { proxy: proxy.url });
     expect([refused.status, await refused.text()]).toEqual([403, 'closed']);
+  } finally { proxy.close(); }
+});
+
+test('a name that leads back to this machine is checked as this machine, port and all', async () => {
+  const seen: string[] = [];
+  const proxy = await startProxy(async (host) => { seen.push(host); return { allow: !host.startsWith('localhost:'), reason: 'this machine' }; });
+  try {
+    const refused = await fetch(`http://localhost.:${server.port}/`, { proxy: proxy.url });
+    expect([refused.status, await refused.text()]).toEqual([403, 'this machine']);
+    expect(seen).toEqual([`localhost.:${server.port}`, `localhost:${server.port}`]);
+    expect(isLocalAddress('::ffff:127.0.0.1')).toBe(true);
+    expect(isLocalAddress('0.0.0.0')).toBe(true);
+    expect(isLocalAddress('93.184.216.34')).toBe(false);
   } finally { proxy.close(); }
 });
 

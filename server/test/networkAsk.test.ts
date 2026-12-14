@@ -13,6 +13,7 @@ import { askAnswer } from '../src/flows/permissionCommands.js';
 import { createProject, createTask, getProject, getTask, listEvents, livePermissionRules, noteReport, openAsksOfTask, setTask, type Stage, type Task } from '../src/db.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
 import { runSpend } from '../src/agents/runSpend.js';
+import { STATUS_EVENT, readMove } from '../src/shapes/taskMoves.shared.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-network-ask-'));
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
@@ -21,7 +22,7 @@ const project = createProject({ name: 'Research', repo_path: copy, base_branch: 
 const stage: Stage = { id: 's1', name: 'Research', agent_id: '', kind: 'work' };
 
 function runOf(task: Task): AgentRun {
-  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
+  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null, token: '' };
   return { task, at, type: { readOnly: true } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
 
@@ -75,4 +76,13 @@ test('allowing for the project makes a project rule, refusing keeps it closed wi
   expect((await guardOf(again)(NETWORK_ASK, { host: 'example.com' }, false)).reason).toContain('refused');
   expect(again.outcome.asks).toEqual([]);
   expect(() => run(askAnswer, { id: asked['example.com'] ?? '', choice: 'task' }, operator)).toThrow();
+});
+
+test('a person who answers the request of a task is recorded as the one who sent it back to work', async () => {
+  const task = createTask({ project_id: project.id, title: 'Answered by a person' });
+  const ids = await heldAsking(task, ['example.org']);
+  run(askAnswer, { id: ids['example.org'], choice: 'refuse', note: '' }, operator);
+  expect(getTask(task.id)?.status).toBe('ready');
+  const moved = readMove(listEvents(task.id).findLast((e) => e.kind === STATUS_EVENT)?.detail);
+  expect(moved).toMatchObject({ to: 'ready', person: true });
 });

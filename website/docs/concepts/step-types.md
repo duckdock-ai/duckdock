@@ -15,7 +15,6 @@ here; a [plugin](../guides/write-a-plugin.md) can add more through the same regi
 | [`work`](#work) | agent | Changes code in the task's working copy. | `pass` |
 | [`review`](#review) | agent, read only | Reads the change and gives a verdict. | `pass`, `changes` |
 | [`knowledge`](#knowledge) | agent, read only | Compares the project knowledge with what was done. | `pass` |
-| [`group`](#group) | agents, read only | Runs several read-only steps at the same time. | `pass`, `changes` |
 | [`check`](#check) | DuckDock | Runs the project's check command. | `pass`, `fail` |
 | [`command`](#command) | DuckDock | Runs the command from the step settings. | `pass`, `fail` |
 | [`model`](#model) | DuckDock | Model check: tries every order of events and shows where the code breaks its own rules. | `pass`, `fail` |
@@ -23,6 +22,7 @@ here; a [plugin](../guides/write-a-plugin.md) can add more through the same regi
 | [`push`](#push) | DuckDock | Pushes the base branch to a remote. | `pass` |
 | [`pull`](#pull) | DuckDock | Pushes the task branch and opens a pull request. | `pass` |
 | [`checks`](#checks) | DuckDock | Waits for the checks of the pull request. | `pass`, `fail` |
+| [`watch`](#watch) | DuckDock | Keeps the pull request healthy until it is merged or closed. | `pass`, `fix` |
 | [`environment`](#environment) | DuckDock | Refreshes the project's environments. | `pass`, `fail` |
 | [`service`](#service) | DuckDock | Does a ready action in a connected service. | `pass`, `fail` |
 | [`request`](#request) | DuckDock | Sends a signed request to a connected service. | `pass` |
@@ -32,7 +32,8 @@ here; a [plugin](../guides/write-a-plugin.md) can add more through the same regi
 | [`switch`](#switch) | DuckDock | Takes the first branch whose checks fit. | one per branch, `else` |
 | [`call`](#call) | DuckDock | Runs another pipeline as a child task and waits for it. | `pass`, `fail` |
 | [`each`](#each) | DuckDock | Runs another pipeline once per item of a list. | `pass`, `fail` |
-| [`branches`](#branches) | DuckDock | Runs several pipelines at once and waits for all or the first. | `pass`, `fail` |
+| [`join`](#join) | DuckDock | Gathers the branches a fork started and passes their results on. | `pass`; `changes`, `conflict` by its settings |
+| [`take`](#take) | DuckDock | Merges one branch chosen earlier into the task's working copy. | `pass`, `conflict` |
 | [`human`](#human) | person | Waits for your decision. | `pass`, `changes` |
 
 ### Where an outcome leads
@@ -43,7 +44,7 @@ line anywhere.
 | Outcome | Default direction | Counts as |
 |---|---|---|
 | `pass` | The next step. | |
-| `changes` from `review` or `group` | The author: the last step before it where an agent changed files. | A rework round. |
+| `changes` from `review` or `join` | The author: the last step before it where an agent changed files. | A rework round. |
 | `changes` from `human` | The first step of the pipeline. | |
 | `fail` | The author. | A rework round and a failure. |
 | `conflict` | The author. | A rework round. |
@@ -54,7 +55,6 @@ line anywhere.
   **needs proof** (`review`, `human`, `merge`) can be reached from code changes without a proving step in
   between.
 - **Timed** means the step's policy can set a time limit per try.
-- **Together** means the step can stand inside a `group`.
 
 ## Steps an agent performs
 
@@ -82,7 +82,7 @@ The agent only reads and gives a verdict: done, or remarks. The write tool is re
 from the shell is closed by isolation.
 
 - **Outcomes:** `pass`; `changes` returns the work to the author as a rework round.
-- **Timed. Needs proof. Together.**
+- **Timed. Needs proof.**
 
 ### `knowledge` {#knowledge}
 
@@ -91,16 +91,7 @@ record a new decision. It does not touch files. The proposals become knowledge w
 [Knowledge](./knowledge.md#knowledge-travels-with-the-task).
 
 - **Outcomes:** `pass`.
-- **Timed. Together.**
-
-### `group` {#group}
-
-Two to six steps that run at the same time in the one working copy of the task. Only steps marked *together*
-go inside. The group waits for all of them and gives one outcome. See
-[Steps together](./pipelines.md#steps-together).
-
-- **Outcomes:** `pass`; `changes` when at least one member returned the work.
-- The retry policy does not apply to a group or to its members.
+- **Timed.**
 
 ## Steps DuckDock performs
 
@@ -109,7 +100,7 @@ go inside. The group waits for all of them and gives one outcome. See
 DuckDock runs the check command from the project settings in the task's working copy.
 
 - **Outcomes:** `pass`; `fail` returns the task to the author with the output of the command.
-- **Timed. Proves. Together.** Without a time limit in the policy, the command has ten minutes.
+- **Timed. Proves.** Without a time limit in the policy, the command has ten minutes.
 - After the check has failed more than twice on a task, the task stops and waits for a person instead of
   going back again.
 - In a project without a check command the step is skipped, and the pipeline's drawing leaves it out.
@@ -126,7 +117,7 @@ its author with the output.
 | `command` | yes | The command to run, for example `bun test`. |
 
 - **Outcomes:** `pass`, `fail`.
-- **Timed. Proves. Together.**
+- **Timed. Proves.**
 
 ### `model` {#model}
 
@@ -144,7 +135,7 @@ built-in skill `model-check` tells it how.
 - **Outcomes:** `pass` when the rules hold. `fail` returns the task to its author with the shortest path to
   the break, step by step. It also fails when code a model covers changed and nobody confirmed the model still
   matches it.
-- **Timed. Proves. Together.**
+- **Timed. Proves.**
 - After the check you see a chart of the model's states, with the broken rules marked. The *Project review*
   tab shows the charts of the whole repository.
 - Java 11 or newer must be on the machine (`JAVA_HOME` or `PATH`). The checker program is installed from the
@@ -208,7 +199,34 @@ DuckDock reads the checks of the task's pull request.
 - While any check is running the task is parked without a slot and read again half a minute later. Past the
   step's time limit, an hour unless set, it waits for a person.
 
-Both hosting steps are shown at work in
+### `watch` {#watch}
+
+DuckDock watches the task's pull request while it is open. The task waits without a slot and spends no tokens
+until something changes on the request.
+
+| What changed | What the step does |
+|---|---|
+| A check failed | Reads the end of its log. A log that shows one of the flaky causes gets the check re-run; any other failure goes to the worker with the log (`fix`). |
+| A person who can write to the repository left a remark | The remark goes to the worker, who fixes it and answers in the thread. The answer is posted after the push, and the thread is resolved only when a fix was pushed. Remarks from others stay for you. |
+| The request conflicts with its base | DuckDock merges the base into the branch in the task's working copy. A clean merge is pushed; conflicts go to the worker; conflicts in protected files stay yours. Never a force-push. |
+| The request was merged or closed, or the time is up | The step ends (`pass`). |
+
+| Setting | Default | What it is |
+|---|---|---|
+| `watch_days` | `7` | How long to watch. |
+| `watch_pushes` | `3` | Fixes per problem; after that the problem is handed to you with what was tried. |
+| `watch_protected` | `.github/**`, `CODEOWNERS`, `AGENTS.md`, `CLAUDE.md`, `.claude/**`, hooks, secret-shaped names | Path patterns, one per line, that change only with your word. |
+| `watch_to_person` | redesign, security, design debate | Lines of `reason \| comment or check \| pattern`. A match goes to you, not to the worker. |
+| `watch_flaky` | timeouts, connection resets, runner shutdowns and the like | Patterns that make a failed check worth a re-run. |
+| `watch_never` | | Commands the worker must not run while watching, one per line: a program, its words, `-flags` and `"text"` inside an argument. They are added to the ones always refused: merge, approve, auto-merge and force-push. |
+| `watch_repeats` | `2` | In how many pull requests a remark of one kind must come before the event `review.repeated`. |
+
+- **Outcomes:** `pass` when the watch ends; `fix` returns the task to the worker with what to fix.
+- While the watch runs, the refused commands and the protected files are deny rules of the task under *Settings → Permissions*; they are revoked when the watch ends.
+- Every reaction is a line in the task history. The task card shows *Watching #N · checks · threads open*.
+- *For me* lists the request when the watch hands you a problem and when it is green and waits for your merge.
+
+Both hosting steps and the watch are shown at work in
 [A pipeline through a pull request and CI](../guides/pull-request-and-ci.md).
 
 ### `environment` {#environment}
@@ -359,16 +377,36 @@ their results. The tasks run side by side as far as the slots allow.
 
 - **Outcomes:** `pass` when every child finishes; `fail` when any stops.
 
-### `branches` {#branches}
+### `join` {#join}
 
-Starts the chosen pipelines as child tasks at the same time and waits for them.
+Where the branches of a fork meet. See [Branches that run at the same time](./pipelines.md#branches).
 
 | Setting | Required | What it is |
 |---|---|---|
-| `flows` | yes | The pipelines; each runs as its own child task. |
-| `join` | no | `all` (wait for every branch, the default) or `any` (the first to reach the end; the others are stopped). |
+| `wait` | no | `all` (the default) or `first`: the first branch to arrive; the others are stopped. |
+| `gather` | no | `list` (the default): the branches in order; `fields`: every field of their outputs as a list of values. |
+| `blind` | no | `on`: shuffle the branches and label them A, B, C, without step or agent names. |
+| `returns` | no | `on`: a branch that arrived by a returning outcome sends the work back with all the remarks. |
+| `files` | no | `apart` (the default): changes stay in the branches' git branches; `together`: merge them into the task. |
+| `ask` | no | A text for the next ducks, before the joined results; values can be inserted. |
 
-- **Outcomes:** `pass`, `fail`.
+- **Output:** `arrived`, `skipped`, `failed`, `text` (the joined results, which the next agent also gets),
+  `branches` (label, state, text, output, and outside blind mode the step, the child task and its spend),
+  and with `gather: fields` also `fields`.
+- **Outcomes:** `pass`; `changes` with `returns: on`; `conflict` with `files: together`.
+- A join reached without a fork, for example from either side of a condition, passes at once with the one
+  branch that came.
+- A join cannot be turned off.
+
+### `take` {#take}
+
+Merges one branch into the task's working copy: a branch a join kept with `files: apart`, chosen later.
+
+| Setting | Required | What it is |
+|---|---|---|
+| `take` | yes | The label of a branch in an earlier join (A, B…) or the name of a git branch; values can be inserted, such as `{{step.Votes.fields.choice.0}}`. |
+
+- **Outcomes:** `pass`; `conflict` when the branch does not merge.
 
 ## Steps a person performs
 

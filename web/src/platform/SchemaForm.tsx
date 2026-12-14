@@ -9,6 +9,7 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { fieldsOf, isShown, type Field, type FieldValues, type StoredFile } from '../../../server/src/platform/fields.shared';
 import { useT } from './i18n';
+import { REQUEST_HEADER } from './api';
 
 export { fieldsOf, isShown, startingValues, type Field, type FieldValues } from '../../../server/src/platform/fields.shared';
 
@@ -16,7 +17,7 @@ const SIGNED_OUT = 401;
 export async function uploadFile(projectId: string, file: File): Promise<StoredFile> {
   const body = new FormData();
   body.append('file', file);
-  const res = await fetch(`/api/projects/${projectId}/files`, { method: 'POST', body });
+  const res = await fetch(`/api/projects/${projectId}/files`, { method: 'POST', headers: { [REQUEST_HEADER]: '1' }, body });
   const data: unknown = await res.json().catch(() => ({}));
   if (res.status === SIGNED_OUT) window.dispatchEvent(new Event('duckdock-signin'));
   const answer = typeof data === 'object' && data !== null ? data : {};

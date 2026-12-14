@@ -18,8 +18,9 @@ const told = (taskIds: (string | null)[]) => {
   announce({ type: 'pulls' });
 };
 
-const pullMoved = (had: PullRequestRow | undefined, now: PullRequestRow): boolean => !had || had.state !== now.state || had.review !== now.review || had.checks !== now.checks;
-const pullChanged = (taskId: string, row: PullRequestRow): void => lifecycle('pullChanged', { taskId, number: row.number, state: row.state, review: row.review, checks: row.checks });
+const MOVES: (keyof PullRequestRow)[] = ['state', 'review', 'checks', 'comments', 'threads_open', 'mergeable', 'head_sha'];
+const pullMoved = (had: PullRequestRow | undefined, now: PullRequestRow): boolean => !had || MOVES.some((key) => had[key] !== now[key]);
+const pullChanged = (taskId: string, row: PullRequestRow): void => lifecycle('pullChanged', { taskId, number: row.number, state: row.state, review: row.review, checks: row.checks, comments: row.comments, threads: row.threads_open, mergeable: row.mergeable, head: row.head_sha });
 
 export const getPull = (id: string): PullRequestRow | undefined => orm.select().from(pullRequests).where(eq(pullRequests.id, id)).get();
 export const pullAt = (place: PullPlace, number: number): PullRequestRow | undefined =>
@@ -82,6 +83,6 @@ export const shownPull = (row: PullRequestRow): PullShown => ({
   id: row.id, host: row.host, repo: row.repo, number: row.number, title: row.title, url: row.url, author: row.author, author_bot: row.author_bot === 1,
   state: among(PULL_STATES, row.state, 'open'), head_ref: row.head_ref, base_ref: row.base_ref, fork: !!row.head_repo && row.head_repo.toLowerCase() !== row.repo.toLowerCase(), can_modify: row.can_modify === 1,
   labels: readJson(row.labels, names, []), review: among(REVIEW_STATES, row.review, ''), review_requested: readJson(row.review_requested, names, []),
-  checks: among(CHECK_STATES, row.checks, ''), checks_counts: readJson(row.checks_counts, counts, NO_CHECKS), comments: row.comments, threads_open: row.threads_open,
+  checks: among(CHECK_STATES, row.checks, ''), checks_counts: readJson(row.checks_counts, counts, NO_CHECKS), comments: row.comments, threads_open: row.threads_open, mergeable: row.mergeable,
   additions: row.additions, deletions: row.deletions, files: row.files, task_id: row.task_id, origin: among(PULL_ORIGINS, row.origin, 'outside'), host_created: row.host_created, host_updated: row.host_updated,
 });

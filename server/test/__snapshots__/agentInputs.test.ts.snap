@@ -1,0 +1,45 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`what a task agent is handed after a step is English whatever language people use, and changes only with its snapshot 1`] = `
+{
+  "call": "The called task "Child" (t1) stopped or was archived. See its events.",
+  "check": 
+"DuckDock ran the project check \`bun test\` and it failed. Fix the cause and do not disable the check itself.
+
+Output:
+1 failed"
+,
+  "checks": 
+"The checks of the pull request failed. Fix the cause and hand the work over again.
+
+lint https://ci/1"
+,
+  "each": "Did not get to the end: Child (t1). See their events.",
+  "error": 
+"The previous step "Build" failed with this error:
+exit 2
+
+Find the cause and do what this step is for."
+,
+  "join": "The branches that met at "Reviews" sent the work back. All remarks together:",
+  "joinConflict": 
+"The changes of the branch "A" conflict with the task's working copy. Files:
+a.ts
+Bring them together by hand."
+,
+  "merge": "While you worked, branch main moved ahead and your changes conflict with it. Run \`git merge main\` in the worktree, resolve the conflicts so that both the changes from main and your task survive, finish the merge with a commit and check that the project builds.",
+  "models": 
+"DuckDock checked the project's models and the check failed. Work through each one and do not weaken a rule to make it pass.
+
+## Orders (orders.tla)
+violated"
+,
+  "outside": "The run in the outside service ended as "failure": https://ci/2. Find the cause and fix it.",
+  "restart": "Your previous run was cut short by a server restart. First check the state of the working copy (git status, what is already done), then continue the task from where you stopped. Do not start over.",
+  "review": 
+"Review findings (step "Review"). Fix them:
+
+- a.ts:3 missing check"
+,
+}
+`;

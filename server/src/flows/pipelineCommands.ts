@@ -6,7 +6,7 @@ import { fieldsOf } from '../platform/fields.shared.js';
 import { announce } from '../platform/bus.js';
 import { actorName, CommandError, define } from '../platform/command.js';
 import { NEW_ITEM } from '../platform/draft.shared.js';
-import { publishFlow, restoreFlow } from './flow.js';
+import { flowOf, publishFlow, restoreFlow } from './flow.js';
 import { withTask } from './stepText.js';
 import { createPipeline, flowStore, deletePipeline, getPipeline, getProject, getTask, listAgents, listPipelines, listTasks, updatePipeline, updateProject, noLayout, storedLayout, END, START, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage } from '../db.js';
 import { skillNames } from '../db/skillNames.js';
@@ -20,19 +20,18 @@ import { SHARED_ONLY, findConnection, viewerOf } from '../services/connectionOwn
 import { serviceSpec } from '../services/serviceRegistry.js';
 import { authorService } from '../services/services.shared.js';
 import { extensionFlowProblems, type FlowDraft } from './extensionPoints.js';
-import { chainTarget, MAX_MEMBERS, MIN_MEMBERS, PASS, stepType, stepTypes, type StepType, chainEdges } from './steps.js';
-import { STEP } from '../shapes/steps.shared.js';
-import { triedStep } from './serviceStep.js';
+import { chainTarget, PASS, stepType, stepTypes, type StepType, chainEdges } from './steps.js';
+import { stepRun, type StepSetting } from './stepRegistry.js';
+import { lineId } from '../shapes/fork.shared.js';
 import { groupsChecked } from './groupCommands.js';
 import type { StepPins } from '../shapes/trial.shared.js';
 import { storedFields } from './stepField.js';
 import type { StepAnswer } from '../shapes/stepValues.shared.js';
 import { MAX_VERSION_ABOUT_CHARS, MAX_VERSION_NAME_CHARS } from '../shapes/versionNote.shared.js';
-import { MAX_STEP_MINUTES, MAX_STEP_NAME_CHARS, MAX_STEP_NOTE_CHARS, MAX_TRIES, MAX_WAIT_SECONDS, type StepLimits, type StepPolicy } from '../shapes/pipeline.shared.js';
+import { MAX_LOOPS, MAX_STEP_MINUTES, MAX_STEP_NAME_CHARS, MAX_STEP_NOTE_CHARS, MAX_TRIES, MAX_WAIT_SECONDS, type StepLimits, type StepPolicy } from '../shapes/pipeline.shared.js';
 
 const DONE = 'done';
 export const MAX_STEPS = 24;
-const MAX_LOOPS = 10;
 const MAX_SETTING = 500;
 const MAX_INPUTS = 20;
 const MAX_PIPELINE_NAME_CHARS = 80;
@@ -68,7 +67,7 @@ function readLimits(type: StepType, given: z.infer<typeof stepLimits> | undefine
   return Object.keys(limits).length ? { limits } : {};
 }
 function readPolicy(type: StepType, given: z.infer<typeof stepPolicy> | undefined): { policy?: StepPolicy } {
-  if (!given || type.group) return {};
+  if (!given) return {};
   if (byHuman(type)) return given.answer_hours ? { policy: { answer_hours: given.answer_hours } } : {};
   const policy: StepPolicy = {
     ...(given.tries && given.tries > 1 ? { tries: given.tries, ...(given.wait_seconds ? { wait_seconds: given.wait_seconds } : {}) } : {}),
@@ -86,6 +85,9 @@ const PROBLEM: { [K in FlowProblem['kind']]: (p: Extract<FlowProblem, { kind: K 
   noLine: (p) => m().flowNoLine(p.step, p.outcome),
   noProof: (p) => m().flowNoProof(p.author, p.step),
   endless: (p) => m().flowEndless(p.step),
+  forkNoJoin: (p) => m().flowForkNoJoin(p.step, p.outcome),
+  forkLoops: (p) => m().flowForkLoops(p.step, p.outcome),
+  joinShared: (p) => m().flowJoinShared(p.step),
 };
 const said = <K extends FlowProblem['kind']>(p: Extract<FlowProblem, { kind: K }>) => PROBLEM[p.kind as K](p);
 const unconfirmedIn = (stages: Stage[], edges: PipelineEdge[]) => unconfirmedSteps(stages, edges).map((one) => m().flowUnconfirmed(one.step, one.command));
@@ -93,22 +95,41 @@ function draftOf(name: string, stages: Stage[], edges: PipelineEdge[]): FlowDraf
   const nameOf = (id: string) => stages.find((s) => s.id === id)?.name ?? id;
   return { name, steps: stages.map((s) => ({ name: s.name, kind: s.kind, settings: { ...s.settings } })), edges: edges.map((e) => ({ from: nameOf(e.from), to: nameOf(e.to), on: e.on })) };
 }
-const CONNECTED_KINDS: string[] = [STEP.service, STEP.request];
-const connectionProblems = (stages: Stage[]) => stages.flatMap((stage) => {
-  if (!CONNECTED_KINDS.includes(stage.kind)) return [];
-  const ref = stage.settings?.connection?.trim() ?? '';
+const picked = (stage: Stage, picks: NonNullable<StepSetting['pick']>[]): StepSetting[] => (stepType(stage.kind)?.settings ?? []).filter((setting) => setting.pick !== undefined && picks.includes(setting.pick));
+const connectionProblems = (stages: Stage[]) => stages.flatMap((stage) => picked(stage, ['service']).flatMap((setting) => {
+  const ref = stage.settings?.[setting.id]?.trim() ?? '';
   if (!ref) return [m().flowNoConnection(stage.name)];
   const asAuthor = authorService(ref);
   const known = asAuthor === undefined ? !!findConnection(ref, SHARED_ONLY) : !!serviceSpec(asAuthor);
-  return known ? [] : [m().flowConnectionGone(stage.name, stage.settings?.[shownNameKey('connection')] || ref)];
-});
-const CALLING_KINDS: string[] = [STEP.call, STEP.each];
-const flatStages = (stages: Stage[]): Stage[] => stages.flatMap((stage) => [stage, ...(stage.members ?? [])]);
+  return known ? [] : [m().flowConnectionGone(stage.name, stage.settings?.[shownNameKey(setting.id)] || ref)];
+}));
+const calledFlows = (stage: Stage): string[] => picked(stage, ['pipeline']).flatMap((setting) => (stage.settings?.[setting.id] ?? '').split(',').map((id) => id.trim()).filter(Boolean));
+const callsOf = (stages: Stage[]): string[] => stages.flatMap(calledFlows);
 export function pipelineLacks(pipeline: Pick<Pipeline, 'stages'>): string[] {
-  const stages = flatStages(pipeline.stages);
+  const stages = pipeline.stages;
   const kinds = stages.flatMap((stage) => (stepType(stage.kind) ? [] : [m().lackStepType(stage.name, stage.kind)]));
-  const calls = stages.flatMap((stage) => (CALLING_KINDS.includes(stage.kind) && !getPipeline(stage.settings?.flow ?? '') ? [m().lackCalledFlow(stage.name)] : []));
+  const calls = stages.flatMap((stage) => (picked(stage, ['pipeline']).length && (!calledFlows(stage).length || calledFlows(stage).some((id) => !getPipeline(id))) ? [m().lackCalledFlow(stage.name)] : []));
   return [...kinds, ...connectionProblems(stages), ...calls];
+}
+
+export function callCircle(self: Pick<Pipeline, 'id' | 'name'>, stages: Stage[]): string[] | null {
+  const seen = new Set<string>();
+  const walk = (ids: string[], path: string[]): string[] | null => {
+    for (const id of ids) {
+      if (id === self.id) return [...path, self.name];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const called = flowOf({ pipeline_id: id, run_id: null });
+      const found = called ? walk(callsOf(called.stages), [...path, called.name]) : null;
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(callsOf(stages), [self.name]);
+}
+function refuseCallCircle(self: Pick<Pipeline, 'id' | 'name'>, stages: Stage[]) {
+  const circle = callCircle(self, stages);
+  if (circle) throw new CommandError('invalid', m().flowNotReady([m().flowCallsItself(circle.join(' → '))]));
 }
 const ownRules = (name: string, stages: Stage[], edges: PipelineEdge[]) => [...unconfirmedIn(stages, edges), ...connectionProblems(stages), ...extensionFlowProblems(draftOf(name, stages, edges))];
 function refuseBroken(name: string, stages: Stage[], edges: PipelineEdge[]) {
@@ -119,29 +140,19 @@ function refuseBroken(name: string, stages: Stage[], edges: PipelineEdge[]) {
 
 const stepExtras = { skills: z.array(z.string()).optional(), settings: z.record(z.string(), z.string()).optional(), note: z.string().trim().max(MAX_STEP_NOTE_CHARS).optional().describe('A short note for people on why the step is here'), note_shown: z.boolean().optional().describe('Show the note on the diagram in place of the step description') };
 const noteOf = (s: { note?: string | undefined; note_shown?: boolean | undefined }) => (s.note ? { note: s.note, ...(s.note_shown ? { note_shown: true } : {}) } : {});
-const memberInput = z.object({ name: z.string().trim().min(1).max(MAX_STEP_NAME_CHARS), type: z.string(), agent: z.string().optional(), ...stepExtras });
-function groupMembers(type: StepType, i: number, made: () => Stage[]): { members?: Stage[] } {
-  if (!type.group) return {};
-  const members = made();
-  const wrong = members.find((x) => !stepType(x.kind)?.together);
-  if (wrong) throw new CommandError('invalid', m().memberNotTogether(i + 1, wrong.name, wrong.kind, stepTypes().filter((t) => t.together).map((t) => t.id).join(', ')));
-  if (members.length < MIN_MEMBERS || members.length > MAX_MEMBERS) throw new CommandError('invalid', m().groupSize(i + 1, MIN_MEMBERS, MAX_MEMBERS));
-  if (new Set(members.map((x) => x.name)).size !== members.length) throw new CommandError('invalid', m().stepNamesUnique);
-  return { members };
-}
-const hasAgent = (type: StepType) => byAgent(type) && !type.group;
+const hasAgent = (type: StepType) => byAgent(type);
 const rulesOf = z.object({ policy: stepPolicy.optional(), limits: stepLimits.optional() });
 function stepRules(type: StepType, step: object) {
   const { policy, limits } = rulesOf.parse(step);
   return { ...readPolicy(type, policy), ...readLimits(type, limits) };
 }
 
-const stepInput = memberInput.extend({
-  members: z.array(memberInput).optional(),
+const stepInput = z.object({
+  name: z.string().trim().min(1).max(MAX_STEP_NAME_CHARS), type: z.string(), agent: z.string().optional(), ...stepExtras,
   status: z.string().optional(),
   policy: stepPolicy.optional(),
   limits: stepLimits.optional(),
-  next: z.record(z.string(), z.string()).optional(),
+  next: z.record(z.string(), z.union([z.string(), z.array(z.string()).min(1)])).optional(),
 });
 type StepInput = z.infer<typeof stepInput>;
 
@@ -152,7 +163,7 @@ export function describePipeline(p: Pipeline): string {
   const name = (id: string) => (id === END ? DONE : p.stages.find((s) => s.id === id)?.name ?? id);
   const lines = p.stages.map((s, i) => {
     const out = p.edges.filter((e) => e.from === s.id).map((e) => `${e.on} → ${name(e.to)}`).join(', ');
-    return `  ${i + 1}. ${s.name} (${s.kind}${s.members ? `: ${s.members.map((x) => `${x.name} [${x.kind}${x.agent_id ? `, agent ${agents.get(x.agent_id) ?? x.agent_id}` : ''}]`).join(' + ')}` : ''}${s.agent_id ? `, agent ${agents.get(s.agent_id) ?? s.agent_id}` : ''}${s.status ? `, status ${s.status}` : ''}${s.policy ? `, policy ${JSON.stringify(s.policy)}` : ''}): ${out || 'no way out: the task waits for the operator'}`;
+    return `  ${i + 1}. ${s.name} (${s.kind}${s.agent_id ? `, agent ${agents.get(s.agent_id) ?? s.agent_id}` : ''}${s.status ? `, status ${s.status}` : ''}${s.policy ? `, policy ${JSON.stringify(s.policy)}` : ''}): ${out || 'no way out: the task waits for the operator'}`;
   });
   return `${p.name} [${p.id}] rework rounds ≤ ${p.max_loops}${p.purpose ? `\n  for: ${p.purpose}` : ''}\n${lines.join('\n')}`;
 }
@@ -182,16 +193,15 @@ function statusOf(asked: string | undefined, i: number, projectId: string | unde
   return status;
 }
 
-function toStage(s: StepInput | z.infer<typeof memberInput>, i: number, projectId: string | undefined, keep: Stage | undefined): Stage {
+function toStage(s: StepInput, i: number, projectId: string | undefined, keep: Stage | undefined): Stage {
   const type = stepType(s.type);
   if (!type) throw new CommandError('invalid', m().unknownStepType(i + 1, s.type, stepTypes().map((t) => t.id).join(', ')));
   const agents = listAgents();
   const agent = hasAgent(type) ? agents.find((a) => a.id === s.agent || a.name === s.agent) : undefined;
   if (hasAgent(type) && !agent) throw new CommandError('invalid', m().stepNeedsAgent(i + 1, s.agent ?? '', agents.map((a) => a.name).join(', ')));
   const settings = readSettings(type, s.settings, i);
-  const status = statusOf('status' in s ? s.status : undefined, i, projectId);
-  const members = groupMembers(type, i, () => ('members' in s ? s.members ?? [] : []).map((x) => toStage(x, i, projectId, keep?.members?.find((k) => k.name === x.name))));
-  return { id: keep?.id ?? newStepId(), name: s.name, kind: type.id, agent_id: agent?.id ?? '', ...(s.skills?.length ? { skills: s.skills } : {}), ...(status ? { status: status.id } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s), ...members };
+  const status = statusOf(s.status, i, projectId);
+  return { id: keep?.id ?? newStepId(), name: s.name, kind: type.id, agent_id: agent?.id ?? '', ...(s.skills?.length ? { skills: s.skills } : {}), ...(status ? { status: status.id } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s) };
 }
 
 export function toEdges(steps: Pick<StepInput, 'next'>[], stages: Stage[]): PipelineEdge[] {
@@ -201,24 +211,28 @@ export function toEdges(steps: Pick<StepInput, 'next'>[], stages: Stage[]): Pipe
   stages.forEach((stage, i) => {
     for (const outcome of outcomesOf(stepType(stage.kind)?.outcomes, stage)) {
       const named = steps[i]?.next?.[outcome.id];
-      const to = named === undefined ? chainTarget(stages, i, outcome) : named === DONE ? END : byName.get(named);
-      if (named !== undefined && !to) throw new CommandError('invalid', m().unknownNextStep(i + 1, named));
-      if (to && to !== stage.id) edges.push({ from: stage.id, to, on: outcome.id });
+      const targets = named === undefined ? [chainTarget(stages, i, outcome)] : (Array.isArray(named) ? named : [named]).map((one) => {
+        const to = one === DONE ? END : byName.get(one);
+        if (!to) throw new CommandError('invalid', m().unknownNextStep(i + 1, one));
+        return to;
+      });
+      for (const to of new Set(targets)) if (to && to !== stage.id) edges.push({ from: stage.id, to, on: outcome.id });
     }
   });
   return edges;
 }
 
-const TRIED_KINDS = [STEP.request, STEP.service] as const;
 export const pipelineTryStep = define({
   name: 'pipeline.try_step',
   effect: 'write',
-  description: 'Try one step of the kind request or service right now, without a task going through a pipeline: DuckDock sends what the step would send and returns the answer of the service. The action is real: a message is posted, a workflow is started. Give task_id to fill the task fields in from that task; without it they are left empty.',
-  input: z.object({ type: z.enum(TRIED_KINDS), name: z.string().trim().max(MAX_STEP_NAME_CHARS).default(''), settings: z.record(z.string(), z.string()), task_id: z.string().optional() }),
+  description: 'Try one step right now, without a task going through a pipeline, if its type can be tried (`tries` in the step types; request and service can): DuckDock sends what the step would send and returns the answer of the service. The action is real: a message is posted, a workflow is started. Give task_id to fill the task fields in from that task; without it they are left empty.',
+  input: z.object({ type: z.string(), name: z.string().trim().max(MAX_STEP_NAME_CHARS).default(''), settings: z.record(z.string(), z.string()), task_id: z.string().optional() }),
   run: async ({ type, name, settings, task_id }, actor) => {
     const task = task_id ? getTask(task_id) ?? null : null;
     if (task_id && !task) throw new CommandError('not_found', m().taskNotFound);
-    const tried = await triedStep(type, { name, settings }, task, viewerOf(actor));
+    const tryOut = stepRun(type)?.tryOut;
+    if (!tryOut) throw new CommandError('invalid', m().stepNotTried(type));
+    const tried = await tryOut({ stage: { name, settings }, task, author: viewerOf(actor) });
     if (isHeld(tried)) throw new CommandError('invalid', tried.text);
     return tried;
   },
@@ -279,6 +293,7 @@ function flowOfInput({ id, name, project_id, steps }: SavedFlowInput) {
   const stages = steps.map((s, i) => toStage(s, i, project_id, old?.stages.find((x) => x.name === s.name)));
   const edges = toEdges(steps, stages);
   refuseEndlessLoop(stages, edges);
+  if (old) refuseCallCircle(old, stages);
   const unconfirmed = ownRules(name, stages, edges);
   if (unconfirmed.length) throw new CommandError('invalid', m().flowNotReady(unconfirmed));
   return { old, stages, edges };
@@ -295,7 +310,7 @@ export const pipelineSave = define({
   effect: 'write',
   lead: 'draft',
   form: (input) => ({ place: { view: 'pipelines', item: input.id ?? NEW_ITEM }, shows: proposedFlow(input) }),
-  description: 'Create a pipeline, or replace the steps of an existing one (pass id). Steps are given in order; each has a type from the step types, an agent when an agent performs it, optionally the project status tasks are shown in at the step, and optionally `next`: where an outcome leads, by step name ("done" ends the route). A step of type group runs its `members` (two to six steps that do not change files, each with a name, a type and an agent when an agent performs it) at the same time and waits for all of them: it passes when every member passed, and returns the work once with all their remarks together when any of them did. Outcomes left out follow the order: pass goes to the next step, a returning outcome goes back to the nearest step that changes code.',
+  description: 'Create a pipeline, or replace the steps of an existing one (pass id). Steps are given in order; each has a type from the step types, an agent when an agent performs it, optionally the project status tasks are shown in at the step, and optionally `next`: where an outcome leads, by step name ("done" ends the route). An outcome given a list of step names leads to all of them at once: each runs as its own branch, and the branches meet at the nearest step of the type join that every one of them reaches; the join waits for them and passes their results on together. Outcomes left out follow the order: pass goes to the next step, a returning outcome goes back to the nearest step that changes code.',
   input: savedFlowInput,
   run: (input, actor) => {
     const { name, purpose, max_loops, inputs } = input;
@@ -310,27 +325,26 @@ export const pipelineSave = define({
 });
 
 
-const graphMember = z.object({
+export const graphStage = z.object({
   id: z.string().min(1).max(MAX_STEP_ID_CHARS).optional(), name: z.string().trim().max(MAX_STEP_NAME_CHARS).optional(), kind: z.string(), agent_id: z.string().optional(),
   ...stepExtras,
+  status: z.string().max(MAX_STATUS_CHARS).optional(), policy: stepPolicy.optional(), limits: stepLimits.optional(),
 });
-export const graphStage = graphMember.extend({ status: z.string().max(MAX_STATUS_CHARS).optional(), policy: stepPolicy.optional(), limits: stepLimits.optional(), members: z.array(graphMember).optional() });
 export const graphEdge = z.object({ from: z.string(), to: z.string(), on: z.string().default(PASS) });
 
-function graphToStage(s: z.infer<typeof graphStage> | z.infer<typeof graphMember>, i: number): Stage {
+function graphToStage(s: z.infer<typeof graphStage>, i: number): Stage {
   const type = stepType(s.kind);
   if (!type) throw new CommandError('invalid', m().unknownStepType(i + 1, s.kind, stepTypes().map((t) => t.id).join(', ')));
   const byAgent = hasAgent(type);
   if (byAgent && !listAgents().some((a) => a.id === s.agent_id)) throw new CommandError('invalid', m().stepNeedsAgent(i + 1, s.agent_id ?? '', listAgents().map((a) => a.name).join(', ')));
   const settings = readSettings(type, s.settings, i);
   const skills = skillNames(s.skills);
-  const status = 'status' in s ? s.status : undefined;
-  const members = groupMembers(type, i, () => ('members' in s ? s.members ?? [] : []).map((x) => graphToStage(x, i)));
-  return { id: s.id ?? newStepId(), name: s.name || m().stageDefault, kind: type.id, agent_id: byAgent ? s.agent_id ?? '' : '', ...(skills.length ? { skills } : {}), ...(status ? { status } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s), ...members };
+  const status = s.status;
+  return { id: s.id ?? newStepId(), name: s.name || m().stageDefault, kind: type.id, agent_id: byAgent ? s.agent_id ?? '' : '', ...(skills.length ? { skills } : {}), ...(status ? { status } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s) };
 }
 
 function refuseEndlessLoop(stages: Stage[], edges: PipelineEdge[]) {
-  const counted = (e: PipelineEdge) => { const type = stepType(stages.find((s) => s.id === e.from)?.kind ?? ''); return byHuman(type) || type?.outcomes.find((o) => o.id === e.on)?.rework === true; };
+  const counted = (e: PipelineEdge) => { const type = stepType(stages.find((s) => s.id === e.from)?.kind ?? ''); const intoJoin = stepType(stages.find((s) => s.id === e.to)?.kind ?? '')?.joins === true; return byHuman(type) || (type?.outcomes.find((o) => o.id === e.on)?.rework === true && !intoJoin); };
   const next = (id: string) => edges.filter((e) => e.from === id && !counted(e)).map((e) => e.to);
   const done = new Set<string>();
   const walk = (id: string, path: string[]): string | null => {
@@ -354,7 +368,7 @@ function graphToEdges(raw: z.infer<typeof graphEdge>[], stages: Stage[]): Pipeli
     const from = byId.get(e.from);
     const okFrom = e.from === START ? e.on === PASS : !!from && outcomesOf(stepType(from.kind)?.outcomes, from).some((o) => o.id === e.on);
     const okTo = e.to === END || kinds.has(e.to);
-    const key = `${e.from}:${e.on}`;
+    const key = lineId(e);
     if (!okFrom || !okTo || e.from === e.to || seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -382,10 +396,10 @@ export const pipelineGraphSave = define({
   name: 'pipeline.graph',
   lead: 'draft',
   effect: 'write',
-  description: 'Create a pipeline, or change the draft of one (pass id), from its graph: stages, edges by outcome and the layout of nodes. A new pipeline is published at once; a change to one waits for pipeline.publish.',
+  description: 'Create a pipeline, or change the draft of one (pass id), from its graph: stages, edges by outcome and the layout of nodes. Several edges may leave one outcome: the task then forks into branches that run at the same time and meet at the nearest step of the type join that every branch reaches. A new pipeline is published at once; a change to one waits for pipeline.publish.',
   input: z.object({
     id: z.string().optional(), name: z.string().trim().max(MAX_PIPELINE_NAME_CHARS).optional(), purpose: purposeInput, max_loops: z.number().int().min(0).max(MAX_LOOPS).optional(),
-    stages: z.array(graphStage).max(MAX_STEPS).optional(), edges: z.array(graphEdge).optional(), layout: storedLayout.optional().describe('Where each step stands on the canvas, {x, y} by step id in steps; the bends of the lines in bends: by line id ("<from step id>:<outcome>"), the alternating x and y of the line\'s segments, omit bends to draw lines straight; and sticky notes for people in notes: by note id, {x, y, w, h, text, color}, the text in Markdown and the color one of yellow, orange, red, green, blue, purple, gray; and frames around adjacent steps in groups: by group id, {name, description, steps} with step ids, by the rules of pipeline.group'),
+    stages: z.array(graphStage).max(MAX_STEPS).optional(), edges: z.array(graphEdge).optional(), layout: storedLayout.optional().describe('Where each step stands on the canvas, {x, y} by step id in steps; the bends of the lines in bends: by line id ("<from step id>:<outcome>:<to step id>"), the alternating x and y of the line\'s segments, omit bends to draw lines straight; and sticky notes for people in notes: by note id, {x, y, w, h, text, color}, the text in Markdown and the color one of yellow, orange, red, green, blue, purple, gray; and frames around adjacent steps in groups: by group id, {name, description, steps} with step ids, by the rules of pipeline.group'),
     failure_flow: z.string().nullable().optional().describe('Id of the flow a new task is put on when a task of this flow fails; null for none'),
     inputs: startForm,
   }),
@@ -418,6 +432,7 @@ export const pipelinePublish = define({
     if (!p) throw new CommandError('not_found', m().noSuchPipeline);
     if (!p.stages.length) throw new CommandError('invalid', m().pipelineEmpty);
     refuseBroken(p.name, p.stages, p.edges);
+    refuseCallCircle(p, p.stages);
     const v = publishFlow(id, actorName(actor), { name: name ?? '', note: note ?? '' });
     return { id, version: v?.n ?? 0 };
   },

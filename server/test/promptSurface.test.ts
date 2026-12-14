@@ -2,18 +2,18 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { createProject } from '../src/db.js';
 import { leadSystemPrompt } from '../src/chat/chat.js';
-import { alwaysLoaded, leadToolList } from '../src/chat/leadTools.js';
-import type { Desk } from '../src/chat/leadDesk.js';
+import { leadToolList, sharedLeadTool } from '../src/chat/leadTools.js';
+import { plainTool, type Desk } from '../src/chat/leadDesk.js';
 import { runSystemPrompt } from '../src/flows/agentStart.js';
 import { runToolsOf } from '../src/flows/bridge.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 import '../src/tasks/taskTools.js';
+import '../src/improve/problems.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { builtinTools } from '../src/agents/adapters/duckdock/toolSet.js';
 
@@ -30,14 +30,14 @@ const noContract = { doubt: false, marks: false };
 const desk: Desk = {
   project, turn: { text: '', images: [] }, signal: new AbortController().signal,
   lead: { kind: 'lead', projectId: project.id },
-  tool: (name, description, shape, handler) => tool(name, description, shape, handler),
+  tool: plainTool,
 };
 
-const leadSurface = () => leadToolList(desk).map((one) => ({ name: one.name, loaded: alwaysLoaded(one.name), description: one.description, input: z.toJSONSchema(z.object(one.inputSchema)) }));
+const leadSurface = () => leadToolList(desk).map(sharedLeadTool).map((one) => ({ name: one.name, loaded: one.loaded ?? false, description: one.description, input: one.inputSchema }));
 const runSurface = (ctx: ToolContext) => runToolsOf(ctx).map((one) => ({ name: one.name, loaded: one.loaded ?? false, effect: one.effect ?? null, description: one.description, input: one.inputSchema }));
 
 test('the lead agent system prompt changes only with its snapshot', () => {
-  expect(leadSystemPrompt({ name: project.name, base_branch: project.base_branch, repo_path: repo, repo_settings: project.repo_settings })).toMatchSnapshot();
+  expect(leadSystemPrompt({ name: project.name, base_branch: project.base_branch })).toMatchSnapshot();
 });
 
 test('the lead agent tool list changes only with its snapshot', () => {

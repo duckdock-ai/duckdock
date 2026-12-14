@@ -1,13 +1,22 @@
+import { lookup } from 'node:dns/promises';
 import { connect, createServer, type Server, type Socket } from 'node:net';
+import { networkInterfaces } from 'node:os';
 
 export const HEAD_BYTES = 16_384;
 const HTTP_PORT = 80;
 const HTTPS_PORT = 443;
 const LOOPBACK = '127.0.0.1';
 const HEAD_END = '\r\n\r\n';
+const LOCAL_NAME = 'localhost';
+const UNSPECIFIED = ['0.0.0.0', '::'];
+const MAPPED = /^::ffff:/;
 
 export type HostCheck = (host: string) => Promise<{ allow: boolean; reason?: string }>;
+export type LocalAnswer = (path: string, body: string) => Promise<string | null>;
 export interface Proxy { url: string; close(): void }
+export const LOCAL_BODY_BYTES = 1_048_576;
+const LENGTH_HEADER = /^content-length:\s*(\d+)\s*$/im;
+const LOCAL_METHOD = 'POST';
 
 interface Target { host: string; port: number; tunnel: boolean }
 
@@ -46,7 +55,52 @@ function relay(client: Socket, target: Target, initial: Buffer) {
   client.on('close', () => upstream.destroy());
 }
 
-function serve(client: Socket, check: HostCheck) {
+const named = (host: string, port: number) => `${host.includes(':') ? `[${host}]` : host}:${port}`;
+const isLoopback = (address: string) => address.startsWith('127.') || address === '::1';
+const ownAddresses = () => new Set([...UNSPECIFIED, ...Object.values(networkInterfaces()).flatMap((all) => (all ?? []).map((one) => one.address))]);
+export const isLocalAddress = (raw: string): boolean => { const address = raw.replace(MAPPED, ''); return isLoopback(address) || ownAddresses().has(address); };
+
+async function reached(target: Target, check: HostCheck): Promise<{ address: string } | { status: string; reason: string }> {
+  const asked = await check(named(target.host, target.port));
+  if (!asked.allow) return { status: '403 Forbidden', reason: asked.reason ?? `${target.host} is not allowed` };
+  const found = await lookup(target.host, { all: true }).catch(() => []);
+  const [first] = found;
+  if (!first) return { status: '502 Bad Gateway', reason: `could not resolve ${target.host}` };
+  if (!found.some((one) => isLocalAddress(one.address))) return { address: first.address };
+  const local = await check(named(LOCAL_NAME, target.port));
+  return local.allow ? { address: first.address } : { status: '403 Forbidden', reason: local.reason ?? `${target.host} is this machine` };
+}
+
+function answered(client: Socket, status: string, text: string) {
+  client.end(`HTTP/1.1 ${status}\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: ${Buffer.byteLength(text)}\r\n\r\n${text}`);
+}
+
+function localRequest(head: string): string | null {
+  const [method = '', target = ''] = head.split('\r\n', 1)[0]?.split(' ') ?? [];
+  return method === LOCAL_METHOD && target.startsWith('/') ? target : null;
+}
+
+function serveLocal(client: Socket, path: string, first: Buffer, length: number, local: LocalAnswer) {
+  if (length > LOCAL_BODY_BYTES) { refuse(client, '413 Payload Too Large', 'too large'); return; }
+  let body = first;
+  const done = () => {
+    void local(path, body.subarray(0, length).toString('utf8')).then(
+      (text) => (text === null ? refuse(client, '404 Not Found', 'not here') : answered(client, '200 OK', text)),
+      (error: unknown) => refuse(client, '500 Internal Server Error', error instanceof Error ? error.message : String(error)),
+    );
+  };
+  if (body.length >= length) { done(); return; }
+  const more = (chunk: Buffer) => {
+    body = Buffer.concat([body, chunk]);
+    if (body.length < length) return;
+    client.off('data', more);
+    done();
+  };
+  client.on('data', more);
+  client.resume();
+}
+
+function serve(client: Socket, check: HostCheck, local?: LocalAnswer) {
   let head = Buffer.alloc(0);
   const onData = (chunk: Buffer) => {
     head = Buffer.concat([head, chunk]);
@@ -54,19 +108,22 @@ function serve(client: Socket, check: HostCheck) {
     if (end === -1 && head.length < HEAD_BYTES) return;
     client.off('data', onData);
     client.pause();
-    const target = end === -1 ? null : targetOf(head.toString('latin1'));
+    const text = end === -1 ? '' : head.toString('latin1', 0, end);
+    const path = local ? localRequest(text) : null;
+    if (path && local) { serveLocal(client, path, head.subarray(end + HEAD_END.length), Number(LENGTH_HEADER.exec(text)?.[1] ?? 0), local); return; }
+    const target = end === -1 ? null : targetOf(text);
     if (!target) { refuse(client, '400 Bad Request', 'not a proxy request'); return; }
-    void check(target.host).then((verdict) => {
-      if (!verdict.allow) { refuse(client, '403 Forbidden', verdict.reason ?? `${target.host} is not allowed`); return; }
-      relay(client, target, target.tunnel ? head.subarray(end + HEAD_END.length) : closingHead(head, end));
+    void reached(target, check).then((where) => {
+      if (!('address' in where)) { refuse(client, where.status, where.reason); return; }
+      relay(client, { ...target, host: where.address }, target.tunnel ? head.subarray(end + HEAD_END.length) : closingHead(head, end));
     });
   };
   client.on('data', onData);
   client.on('error', () => client.destroy());
 }
 
-export function startProxy(check: HostCheck): Promise<Proxy> {
-  const server: Server = createServer((client) => serve(client, check));
+export function startProxy(check: HostCheck, local?: LocalAnswer): Promise<Proxy> {
+  const server: Server = createServer((client) => serve(client, check, local));
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, LOOPBACK, () => {

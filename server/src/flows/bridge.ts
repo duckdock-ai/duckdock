@@ -11,14 +11,19 @@ import { z } from 'zod';
 import { extensionRunTools } from './extensionPoints.js';
 import { loadedAtStart, ofOtherRole, runMayHave, STEP_RESULT } from './runToolSets.js';
 import { m } from '../platform/i18n.js';
+import { rateLimit } from '../platform/rateLimit.js';
 
 const RUN_TOKEN_BYTES = 24;
 export const RPC_UNAUTHORIZED = -32001;
+export const RPC_RATE_LIMITED = -32029;
+export const MCP_CALLS_PER_WINDOW = 300;
+export const MCP_RATE_WINDOW_MS = 60_000;
+const calls = rateLimit(MCP_CALLS_PER_WINDOW, MCP_RATE_WINDOW_MS);
 
 const runs = new Map<string, ToolContext>();
 const tools = (): (DockTool | SlowTool)[] => [...memoryTools, ...diagramTools, ...runTools(), ...processTools, ...modelTools, ...serviceTools];
 const refusedHere = (name: string, ctx: ToolContext) => (): never => { throw new Error(m().toolOfOtherStep(name, STEP_RESULT[ctx.role])); };
-export const runToolsOf = (ctx: ToolContext): McpTool<ToolContext>[] => [...tools(), ...extensionRunTools(ctx)].filter((tool) => runMayHave(tool, ctx)).map((tool) => ({ ...tool, loaded: loadedAtStart(tool, ctx), ...(ofOtherRole(tool, ctx) ? { run: refusedHere(tool.name, ctx) } : {}) }));
+export const runToolsOf = (ctx: ToolContext): McpTool<ToolContext>[] => [...tools(), ...extensionRunTools(ctx)].filter((tool) => runMayHave(tool, ctx)).map((tool) => ({ ...tool, loaded: loadedAtStart(tool), ...(ofOtherRole(tool, ctx) ? { run: refusedHere(tool.name, ctx) } : {}) }));
 
 export interface RunToolParts { tools: Record<string, ToolSpec>; native: NativeTool[]; close: () => void }
 export function runToolParts(ctx: ToolContext, ownTools: boolean): RunToolParts {
@@ -27,13 +32,20 @@ export function runToolParts(ctx: ToolContext, ownTools: boolean): RunToolParts 
   return { tools: { [DUCKDOCK_SERVER]: bridge.spec }, native: [], close: bridge.close };
 }
 
+const bridged = (token: string): ToolSpec => ({ type: 'http', url: localUrl('/mcp'), headers: { Authorization: `Bearer ${token}` } });
 export function openBridge(ctx: ToolContext): { spec: ToolSpec; close: () => void } {
   const token = randomBytes(RUN_TOKEN_BYTES).toString('hex');
   runs.set(token, ctx);
-  return {
-    spec: { type: 'http', url: localUrl('/mcp'), headers: { Authorization: `Bearer ${token}` } },
-    close: () => { runs.delete(token); },
-  };
+  return { spec: bridged(token), close: () => { runs.delete(token); } };
+}
+
+export type SharedTool = NativeTool & { loaded?: boolean };
+const toolSets = new Map<string, SharedTool[]>();
+export function toolParts(tools: SharedTool[], ownTools: boolean): RunToolParts {
+  if (ownTools) return { tools: {}, native: tools, close: () => {} };
+  const token = randomBytes(RUN_TOKEN_BYTES).toString('hex');
+  toolSets.set(token, tools);
+  return { tools: { [DUCKDOCK_SERVER]: bridged(token) }, native: [], close: () => { toolSets.delete(token); } };
 }
 
 const fail = (code: number, message: string) => ({ jsonrpc: '2.0', id: null, error: { code, message } });
@@ -70,8 +82,16 @@ export async function serveMcp<Who>(c: Context, tools: McpTool<Who>[], who: Who,
   finally { await server.close(); }
 }
 
+export function overRate(c: Context, caller: string): Response | null {
+  const wait = calls.take(caller);
+  return wait === null ? null : c.json(fail(RPC_RATE_LIMITED, m().mcpRateLimited(wait)), HTTP.tooMany, { 'retry-after': String(wait) });
+}
+
 export async function handleBridge(c: Context): Promise<Response> {
-  const ctx = runs.get((c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, ''));
+  const token = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const ctx = runs.get(token);
+  const set = toolSets.get(token);
+  if (set) return overRate(c, token) ?? serveMcp(c, set.map((tool): McpTool<null> => ({ ...tool, run: (args) => tool.run(args) })), null, DUCKDOCK_SERVER);
   if (!ctx) return c.json(fail(RPC_UNAUTHORIZED, 'unknown or expired run token'), HTTP.unauthorized);
-  return serveMcp(c, runToolsOf(ctx), ctx, DUCKDOCK_SERVER);
+  return overRate(c, token) ?? serveMcp(c, runToolsOf(ctx), ctx, DUCKDOCK_SERVER);
 }

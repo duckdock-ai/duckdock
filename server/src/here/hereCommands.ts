@@ -8,6 +8,7 @@ import { CommandError, define, mayManage, run, type Actor } from '../platform/co
 import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
 import { runProgram } from '../platform/shell.js';
+import { folderConfinement } from '../flows/confinement.js';
 import { projectCreate } from '../admin/projectSetup.js';
 import { runCheck } from '../flows/stepPolicy.js';
 import { isolated, sandboxRefusal } from '../flows/policy.js';
@@ -167,10 +168,11 @@ export const hereCheck = define({
   run: async (input, actor) => {
     person(actor);
     const session = sessionOf(input.id);
-    const command = getProject(session.project_id)?.check_command ?? '';
-    if (!command) throw new CommandError('invalid', m().here.noCheck);
+    const project = getProject(session.project_id);
+    const command = project?.check_command ?? '';
+    if (!project || !command) throw new CommandError('invalid', m().here.noCheck);
     const line = sayLine(session.id, 'step', 'check', JSON.stringify({ name: 'check', input: { command }, ok: null, output: '' }));
-    const result = await runCheck(command, session.folder);
+    const result = await runCheck(command, session.folder, folderConfinement(project, session.folder, null));
     const output = result.output.slice(-OUTPUT_TAIL);
     announce({ type: 'here_step', session_id: session.id, line: line.id, ok: result.ok, output });
     return { ok: result.ok, output };

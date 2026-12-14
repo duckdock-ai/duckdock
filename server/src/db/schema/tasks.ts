@@ -2,13 +2,15 @@ import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text } f
 import { spentTokens } from './columns.js';
 import { projectId } from './projects.js';
 
-export const STATUSES = ['backlog', 'ready', 'running', 'review', 'done', 'blocked'] as const;
-export type Status = (typeof STATUSES)[number];
+import { TASK_STATES, type TaskState } from '../../shapes/taskStates.shared.js';
+
+export const STATUSES = TASK_STATES;
+export type Status = TaskState;
 export const PROCESS_STATES = ['running', 'stopping', 'ended'] as const;
 export type ProcessState = (typeof PROCESS_STATES)[number];
 export const END_REASONS = ['exit', 'signal', 'stopped', 'task-over', 'timeout', 'quiet', 'lost'] as const;
 export type EndReason = (typeof END_REASONS)[number];
-export const RUN_KIND = { work: 'work', review: 'review', learning: 'learning', improvement: 'improvement', lead: 'lead', memory: 'memory', doubt: 'doubt', aside: 'aside', digest: 'digest', here: 'here' } as const;
+export const RUN_KIND = { work: 'work', review: 'review', learning: 'learning', improvement: 'improvement', lead: 'lead', memory: 'memory', doubt: 'doubt', aside: 'aside', digest: 'digest', here: 'here', commit: 'commit' } as const;
 export type RunKind = typeof RUN_KIND[keyof typeof RUN_KIND];
 export const TASK_KINDS = ['task', 'story'] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
@@ -28,6 +30,7 @@ export const tasks = sqliteTable('tasks', {
     turns: integer().notNull().default(0),
     run_started: integer(),
     heartbeat: integer(),
+    run_token: text().notNull().default(''),
     created: integer().notNull(),
     updated: integer().notNull(),
     pipeline_id: text(),
@@ -55,6 +58,7 @@ export const tasks = sqliteTable('tasks', {
     conversation_id: text(),
     follow_up: text().notNull().default(''),
     origin: text().notNull().default(''),
+    lane: text().notNull().default(''),
 });
 
 export const taskExt = sqliteTable('task_ext', {

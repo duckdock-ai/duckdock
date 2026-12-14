@@ -6,7 +6,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { INTERNET_OFF } from '../../../server/src/agents/internet.shared';
 import { MAX_SUBAGENTS } from '../../../server/src/agents/subagents.shared';
-import { soloAgent } from '../../../server/src/shapes/performers.shared';
+import { byAgent } from '../../../server/src/shapes/performers.shared';
 import type { StepLimits } from '../../../server/src/shapes/pipeline.shared';
 import { stepType } from '../platform/api';
 import { useT } from '../platform/i18n';
@@ -30,7 +30,7 @@ function without<K extends keyof StepLimits>(limits: StepLimits, key: K): StepLi
   return rest;
 }
 
-export const canLimit = (kind: string): boolean => soloAgent(stepType(kind));
+export const canLimit = (kind: string): boolean => byAgent(stepType(kind));
 
 function ReachItem({ icon, label, hint, children }: { icon: IconName; label: string; hint?: string | undefined; children: ReactNode }) {
   return (

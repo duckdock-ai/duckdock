@@ -99,12 +99,16 @@ and `403` when the role of the person does not allow the route.
 
 | How DuckDock is opened | Who a request is |
 |---|---|
-| To this machine only (the default) | The operator of the machine. Nobody signs in. |
+| To this machine only (the default) | The operator of the machine, who holds its key: the `x-duckdock-local` header, or the cookie a browser gets from the link of `duckdock dashboard`. |
 | To people by invite | A signed-in person, by the `duckdock_session` cookie, with the rights of their role. |
 
-When DuckDock is open to people, a program on the same machine acts as the operator by sending the key of the
-machine in the `x-duckdock-local` header. The key is in the file `local.key` in the data folder; whoever reads that
-file is the operator. The `duckdock` command does this for you.
+A program on the same machine acts as the operator by sending the key of the machine in the `x-duckdock-local`
+header. The key is in the file `local.key` in the data folder; whoever reads that file is the operator. The
+`duckdock` command and the desktop app do this for you. A request without the key, or a session, gets `401`.
+
+Every request must also come to an address of DuckDock's own (`localhost`, an IP address, `DUCKDOCK_HOST` or a
+name in `DUCKDOCK_ALLOWED_HOSTS`). A request a browser sends from another page, and a change that is neither JSON
+nor carries the header `x-duckdock-request`, `x-duckdock-local` or `authorization`, gets `403`.
 
 The three command routes are open only to those who may manage DuckDock.
 
@@ -136,7 +140,7 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 |---|---|
 | Projects | `project.create`, `project.update`, `project.repository`, `project.statuses` |
 | Tasks | `task.create`, `task.update`, `task.approve`, `task.reject`, `task.runFrom`, `task.undo` |
-| Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.publish`, `pipeline.versions`, `pipeline.trial`, `pipeline.pin`, `pipeline.group`, `pipeline.try_run`, `pipeline.runs` |
+| Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.templates`, `pipeline.from_template`, `pipeline.publish`, `pipeline.versions`, `pipeline.trial`, `pipeline.pin`, `pipeline.group`, `pipeline.try_run`, `pipeline.runs` |
 | Schedules | `trigger.list`, `trigger.save`, `trigger.fire`, `trigger.remove` |
 | Environments | `environment.save`, `environment.refresh`, `environment.stop`, `environment.remove` |
 | Agents and connections | `agent.create`, `connection.create`, `connection.check`, `connection.usage`, `tool_server.create` |

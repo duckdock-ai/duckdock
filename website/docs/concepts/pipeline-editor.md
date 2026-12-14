@@ -53,8 +53,15 @@ from its last step. The start and the end of the pipeline are never in a frame, 
 most. When an edit breaks this rule, the frame is removed before saving and you are told which. The lead agent
 frames steps by name with `pipeline.group` and `pipeline.ungroup`.
 
-A frame is not the same as the [`group` step](./step-types.md#group), which runs several checks at the same
-time.
+A frame is not the same as a [fork](./pipelines.md#branches), which runs several ducks at the same time.
+
+## Several lines from one outcome {#forks}
+
+Dragging a new line from an outcome adds a line; the lines already there stay. Two or more lines from one
+outcome make a fork, and the branches meet at a [`join`](./step-types.md#join) duck. Dragging the end of an
+existing line moves only that line. In the step panel, *Another branch* under an outcome adds a line to a
+chosen step, and each extra line has its own field to move or remove it. The join's card shows how it
+gathers in one line, for example *all · as a list · blind*.
 
 ## The step panel
 

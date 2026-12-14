@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { posix } from 'node:path';
 import { ASSIGNMENT, baseName, codeWords, GLOB_MARK, GIT_DASHED, gitOptionsEnd, nameIn, OPEN_PROGRAM, programsAt, SHELL_ALIAS, SHELL_CODE_FLAG, SHELLS, seenPieces, statementsOf, WRAPPERS, type Seen } from './commandFloor.js';
-import { nestedScript } from './shellWords.js';
+import { nestedScript } from '../platform/shellWords.js';
 
 export const GIT = 'git';
 const EVAL = 'eval';

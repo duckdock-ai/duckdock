@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { askModelSpent } from '../agents/ask.js';
-import { connectionFor } from '../agents/connections.js';
-import { endRunRow, getProject, improvementsOf, lastRunOf, listAgents, listPipelines, listProjects, newId, NOTHING_SPENT, RUN_KIND, startRunRow, tasksStartedSince, type Project } from '../db.js';
+import { askService } from '../agents/ask.js';
+import { getProject, improvementsOf, lastRunOf, listAgents, listPipelines, listProjects, newId, RUN_KIND, tasksStartedSince, type Project } from '../db.js';
 import { listSkills } from '../knowledge/skills.js';
 import { CommandError, commandNamed, define, isPerson, mayManage, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -16,7 +15,6 @@ const WINDOW_DAYS = 14;
 const MAX_PROPOSALS = 5;
 const MIN_CONFIDENCE = 0.7;
 const PROMPT_CHARS = 1500;
-const RUNTIME = 'claude-code';
 
 const SYSTEM = `You are the improvement reviewer of DuckDock, a harness that delegates software work to AI agents through tasks. A task goes through a pipeline of steps (work, review, check, person, merge); agents with prompts, skills and tools perform the steps; the lead agent talks to people and routes each task to a pipeline by its purpose.
 
@@ -105,20 +103,12 @@ export async function reviewProject(project: Project): Promise<Reviewed> {
   reviewing.add(project.id);
   const runId = newId();
   const role = serviceRun('improvement');
-  startRunRow({ id: runId, kind: RUN_KIND.improvement, projectId: project.id, agent: IMPROVER, runtime: RUNTIME, model: role.model, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null });
-  let spent = NOTHING_SPENT;
-  let model = role.model;
-  let ok = false;
   try {
-    const said = await askModelSpent({ system: SYSTEM, prompt: asked(project, signals), model: role.model || undefined, connectionId: role.connectionId });
-    spent = said.spent;
-    model = said.model;
+    const said = await askService({ id: runId, kind: RUN_KIND.improvement, projectId: project.id, agent: IMPROVER }, { system: SYSTEM, prompt: asked(project, signals), model: role.model || undefined, connectionId: role.connectionId }, (told) => answerOf(told.text) !== null);
     const answer = answerOf(said.text);
     if (!answer) throw new CommandError('invalid', `${m().improveUnreadable}: ${said.text.slice(0, UNREADABLE_SHOWN_CHARS)}`);
-    ok = true;
-    return { ...file(project, answer, runId), tokens: spent.tokens_in + spent.tokens_out };
+    return { ...file(project, answer, runId), tokens: said.spent.tokens_in + said.spent.tokens_out };
   } finally {
-    endRunRow(runId, ok ? 'ok' : 'error', spent, model);
     reviewing.delete(project.id);
   }
 }

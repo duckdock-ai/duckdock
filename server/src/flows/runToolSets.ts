@@ -1,12 +1,7 @@
 import type { RunRole, ToolContext } from '../knowledge/memory.js';
 
-const WORKING_SET: readonly string[] = ['report_result', 'submit_review', 'ask_operator', 'block_task', 'leave_note', 'propose_task', 'memory_search', 'memory_read'];
+const WORKING_SET: readonly string[] = ['report_result', 'submit_review', 'ask_operator', 'report_problem', 'block_task', 'leave_note', 'propose_task', 'memory_search', 'memory_read'];
 export const STEP_RESULT: Record<RunRole, string> = { work: 'report_result', review: 'submit_review' };
-const LOADED_WHEN: Record<string, (ctx: ToolContext) => boolean> = {
-  ask_doubter: (ctx) => ctx.contract?.doubt === true,
-  attach_file: (ctx) => !!ctx.output,
-  skill_read: (ctx) => !!ctx.skills?.length,
-};
 const LINKED_ONLY = ['linked_files', 'linked_read', 'linked_search', 'linked_knowledge'];
 
 export interface RunToolShape { name: string; roles?: RunRole[] }
@@ -17,8 +12,7 @@ export const ofOtherRole = (tool: RunToolShape, ctx: ToolContext): boolean => !!
 
 export function runMayHave(tool: RunToolShape, ctx: ToolContext): boolean {
   if (ctx.only && !ctx.only.includes(tool.name)) return false;
-  if (LINKED_ONLY.includes(tool.name) && !ctx.linked?.length) return false;
-  return !ofOtherRole(tool, ctx) || WORKING_SET.includes(tool.name);
+  return !LINKED_ONLY.includes(tool.name) || !!ctx.linked?.length;
 }
 
-export const loadedAtStart = (tool: RunToolShape, ctx: ToolContext): boolean => WORKING_SET.includes(tool.name) || named(tool, ctx) || LOADED_WHEN[tool.name]?.(ctx) === true;
+export const loadedAtStart = (tool: RunToolShape): boolean => WORKING_SET.includes(tool.name);

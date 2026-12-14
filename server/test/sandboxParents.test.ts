@@ -20,7 +20,7 @@ function placed(hiddenParent: string) {
   const work = join(parent, 'work');
   for (const folder of [work, join(parent, 'keys'), duckdock, scratch]) mkdirSync(folder, { recursive: true });
   writeFileSync(join(parent, 'keys', 'id'), 'secret');
-  const isolation = isolationOf({ worktree: work, repo: work, home: duckdock, scratch, readOnly: false, user, runtime: [] });
+  const isolation = isolationOf({ worktree: work, repo: work, home: duckdock, scratch, readOnly: false, user, runtime: [], branch: null, local: { any: false, ports: [], never: [] } });
   return { work, sibling: join(parent, 'keys'), isolation };
 }
 

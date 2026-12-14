@@ -10,10 +10,12 @@ import { actionRequest } from '../services/actionRequest.js';
 import { ACTION_INPUT, filledPath, refOf, runSince, type RunWatch, type ServiceAction } from '../services/services.shared.js';
 import { type StepResult, type Held, ends, holds, waits, isHeld } from '../shapes/stepResult.shared.js';
 import { PASS } from './steps.js';
-import { STEP } from '../shapes/steps.shared.js';
 import { answerFields } from './stepField.js';
-import type { AnswerField } from '../shapes/stepValues.shared.js';
+import type { Tried } from '../shapes/stepValues.shared.js';
+import type { TryOut } from './stepRegistry.js';
 import { withTask } from './stepText.js';
+
+export const outsideRunFailedInput = (state: string, link: string) => `The run in the outside service ended as "${state}": ${link}. Find the cause and fix it.`;
 
 const REFUSAL_CHARS = 600;
 const RUN_POLL_MS = 20_000;
@@ -73,7 +75,7 @@ async function watched(task: Task, stage: Stage, { action, watch, values, sendin
   } catch (e) { return holds(m().requestRefused(stage.name, via.name, 0, whyOf(e))); }
   if (run?.done) {
     const output = { command: label, passed: run.passed, output: `${run.state}\n${run.link}` };
-    return run.passed ? ends(PASS, { note: m().outsideRunPassed(stage.name, run.link), output }) : ends(FAIL, { note: m().outsideRunFailed(stage.name, run.state, run.link), input: m().outsideRunFailedInput(run.state, run.link), output });
+    return run.passed ? ends(PASS, { note: m().outsideRunPassed(stage.name, run.link), output }) : ends(FAIL, { note: m().outsideRunFailed(stage.name, run.state, run.link), input: outsideRunFailedInput(run.state, run.link), output });
   }
   if (!run && !woken) {
     const sent = await send(task, stage, sending);
@@ -104,12 +106,16 @@ export async function serviceStep(task: Task, stage: Stage, waiting: Waiting): P
   return settled(stage, acting.sending.via, await send(task, stage, acting.sending));
 }
 
-export interface Tried { passed: boolean; status: number; sent: string; answer: string; fields: AnswerField[] }
-export async function triedStep(kind: string, stage: Settings, task: Task | null, author: string): Promise<Tried | Held> {
-  const asked = kind === STEP.request ? requestOf(stage, task, author) : actionOf(stage, task, author);
-  if (isHeld(asked)) return asked;
-  const sending = 'sending' in asked ? asked.sending : asked;
+async function tried(sending: Sending): Promise<Tried> {
   const { method, path, body } = sending;
   const { reply, agreed } = await answered(sending);
   return { passed: agreed, status: reply.status, sent: `${method} ${path}${body ? `\n${body}` : ''}`, answer: reply.body, fields: answerFields(reply.body) };
+}
+export async function triedRequest({ stage, task, author }: TryOut): Promise<Tried | Held> {
+  const asked = requestOf(stage, task, author);
+  return isHeld(asked) ? asked : tried(asked);
+}
+export async function triedAction({ stage, task, author }: TryOut): Promise<Tried | Held> {
+  const asked = actionOf(stage, task, author);
+  return isHeld(asked) ? asked : tried(asked.sending);
 }

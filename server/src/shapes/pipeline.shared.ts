@@ -56,4 +56,5 @@ export function taskNeeds(task: { needs?: string }): string[] {
 }
 export const STOPPED_STATUS = 'blocked';
 export const waitEnds = (waiter: { stage_id?: string | null }, need: { status: string }): boolean => need.status === 'done' || (!!waiter.stage_id && need.status === STOPPED_STATUS);
-export const JOINS = ['all', 'any'] as const;
+
+export const MAX_LOOPS = 10;

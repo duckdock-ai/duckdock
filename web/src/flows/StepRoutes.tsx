@@ -93,14 +93,20 @@ export function StepOutput({ step, editor }: Props) {
       <h3 className="ndv-section-title">{t.flow.ndv.output}</h3>
       <div className="ndv-fields">
         {outcomesOf(stepType(step.data.kind)?.outcomes, step.data).map((o) => {
-          const now = editor.edges.find((e) => e.source === step.id && e.data?.on === o.id)?.target ?? NOWHERE;
-          const options = [
+          const lines = editor.edges.filter((e) => e.source === step.id && e.data?.on === o.id);
+          const targets = [
             ...others.map((n) => ({ value: n.id, label: n.data.name, icon: <NavIcon name={stepIcon(n.data.kind)} /> })),
             ...(o.id === PASS ? [{ value: END, label: t.steps.end, description: t.steps.endHint, icon: <NavIcon name="stepCheck" /> }] : []),
-            { type: 'divider' as const },
-            { value: NOWHERE, label: t.steps.outcomeNone },
           ];
-          return <Selector key={o.id} size="sm" label={t.steps.onOutcome(outcomeText(t, o.id))} value={now} options={options} onChange={(v) => editor.link(step.id, v || null, o.id)} />;
+          const options = [...targets, { type: 'divider' as const }, { value: NOWHERE, label: t.steps.outcomeNone }];
+          const first = lines[0];
+          return (
+            <div key={o.id} className="ndv-outcome">
+              <Selector size="sm" label={t.steps.onOutcome(outcomeText(t, o.id))} value={first?.target ?? NOWHERE} options={options} onChange={(v) => (first && v ? editor.retarget(first, v) : editor.link(step.id, v || null, o.id))} />
+              {lines.slice(1).map((line) => <Selector key={line.id} size="sm" label={t.steps.andAlso} value={line.target} options={options} onChange={(v) => (v ? editor.retarget(line, v) : editor.dropEdge(line.id))} />)}
+              {first && <Selector size="sm" label={t.steps.alsoTo} description={t.steps.alsoToHint} value={NOWHERE} options={[{ value: NOWHERE, label: t.steps.alsoNone }, ...targets.filter((one) => !lines.some((line) => line.target === one.value))]} onChange={(v) => { if (v) editor.addLine(step.id, v, o.id); }} />}
+            </div>
+          );
         })}
       </div>
     </section>
