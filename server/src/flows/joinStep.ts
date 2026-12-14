@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { addEvent, createTask, flowStore, getAgent, getTask, moveTask, newId, setTask, type FlowStep, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { readJson } from '../platform/stored.js';
 import { m } from '../platform/i18n.js';
-import { TASK_BRANCHES, branchFrom, commitWork, mergeBranchIn } from '../platform/git.js';
+import { TASK_BRANCHES, branchFrom, commitWork, dropTaskCopy, mergeBranchIn, removeWorktree } from '../platform/git.js';
 import { byHuman } from '../shapes/performers.shared.js';
 import { PASS, START } from '../shapes/pipeline.shared.js';
 import { ends, holds, type StepResult } from '../shapes/stepResult.shared.js';
@@ -114,8 +114,19 @@ async function brought(task: Task, project: Project, branches: Branch[]): Promis
   for (const one of writing) {
     const files = await mergeBranchIn(place.worktree, one.branch ?? '');
     if (files.length) return { label: one.label, files };
+    const child = getTask(one.task);
+    if (child) { await dropTaskCopy(project, child); setTask(child.id, { worktree: null }, false); }
   }
   return null;
+}
+
+async function putAway(project: Project, branches: Branch[]): Promise<void> {
+  for (const one of branches.filter((branch) => branch.own)) {
+    const child = getTask(one.task);
+    if (!child?.worktree) continue;
+    await removeWorktree(project, child);
+    setTask(child.id, { worktree: null }, false);
+  }
 }
 
 async function settled(task: Task, project: Project, stage: Stage, all: Branch[]): Promise<StepResult> {
@@ -131,6 +142,7 @@ async function settled(task: Task, project: Project, stage: Stage, all: Branch[]
     const clash = await brought(task, project, branches);
     if (clash) return ends(JOIN_CONFLICT, { note: m().joinConflict(stage.name, clash.label, clash.files.join(', ')), input: m().joinConflictInput(clash.label, clash.files.join('\n')), output });
   }
+  await putAway(project, branches);
   if (verdict === JOIN_VERDICT.return) {
     const remarks = arrived.filter((one) => one.returned).map((one, i) => `${i + 1}. ${one.label}\n${one.text}`).join('\n\n');
     return ends(JOIN_RETURN, { note, input: `${m().joinRemarks(stage.name)}\n\n${remarks}`, output });

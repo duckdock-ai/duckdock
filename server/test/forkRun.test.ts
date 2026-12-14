@@ -127,6 +127,19 @@ test('two writing branches work in their own copies and the join brings both cha
   expect(finished.branch).toStartWith('duckdock/');
   expect(git(repo, 'show', `${finished.branch}:left.txt`)).toBe('Writer Left');
   expect(git(repo, 'show', `${finished.branch}:right.txt`)).toBe('Writer Right');
+  for (const child of children) expect(git(repo, 'branch', '--list', child.branch ?? '')).toBe('');
+}, TEST_WITHIN_MS);
+
+test('a join that keeps the branches apart lets a later take duck bring in only the chosen one', async () => {
+  const stages = [work('writer-left', writer), work('writer-right', writer), { id: 'apart', name: 'Apart', kind: 'join' }, { id: 'pick', name: 'Pick', kind: 'take', settings: { take: 'Writer Right' } }];
+  const edges = [{ from: '$start', to: 'writer-left', on: 'pass' }, { from: '$start', to: 'writer-right', on: 'pass' }, { from: 'writer-left', to: 'apart', on: 'pass' }, { from: 'writer-right', to: 'apart', on: 'pass' }, { from: 'apart', to: 'pick', on: 'pass' }, { from: 'pick', to: '$end', on: 'pass' }, { from: 'pick', to: '$end', on: 'conflict' }];
+  const flow = await dock.call('pipeline.graph', { name: 'Apart', ...graphOf(stages, edges) }, idShape);
+  const task = await dock.call('task.create', { project_id: projectId, title: `${WRITING} apart`, pipeline: flow.id, start: true }, idShape);
+  const finished = await done(task.id);
+  expect(git(repo, 'show', `${finished.branch}:right.txt`)).toBe('Writer Right');
+  expect(() => git(repo, 'show', `${finished.branch}:left.txt`)).toThrow();
+  const children = (await tasks()).filter((one) => one.called_by === task.id);
+  for (const child of children) expect(git(repo, 'branch', '--list', child.branch ?? '')).toContain(child.branch ?? '');
 }, TEST_WITHIN_MS);
 
 test('a pipeline made from the council template is an own copy whose start forks to three proposals', async () => {
