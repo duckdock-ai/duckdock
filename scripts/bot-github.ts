@@ -5,6 +5,11 @@ import { z } from 'zod';
 export const GITHUB_API = 'https://api.github.com';
 export const GITHUB_SITE = 'https://github.com';
 export const TOKEN_PERMISSIONS = { contents: 'write', pull_requests: 'write' } as const;
+export const WORKFLOWS_FOLDER = '.github/workflows/';
+export type TokenPermissions = Readonly<Record<string, 'write'>>;
+
+export const touchesWorkflows = (files: string[]): boolean => files.some((file) => file.startsWith(WORKFLOWS_FOLDER));
+export const tokenPermissions = (files: string[]): TokenPermissions => (touchesWorkflows(files) ? { ...TOKEN_PERMISSIONS, workflows: 'write' } : TOKEN_PERMISSIONS);
 const API_VERSION = '2022-11-28';
 const CLOCK_SKEW_SECONDS = 60;
 const JWT_LIFETIME_SECONDS = 540;
@@ -70,10 +75,10 @@ async function expect<T>(call: Call, schema: z.ZodType<T>): Promise<T> {
 const Installation = z.object({ id: z.number().int().positive() });
 const Token = z.object({ token: z.string().min(1), expires_at: z.string() });
 
-export async function mintToken(input: { api: string; jwt: string; repository: Repository }): Promise<{ token: string; expiresAt: string }> {
-  const { api, jwt, repository } = input;
+export async function mintToken(input: { api: string; jwt: string; repository: Repository; permissions: TokenPermissions }): Promise<{ token: string; expiresAt: string }> {
+  const { api, jwt, repository, permissions } = input;
   const installation = await expect({ api, bearer: jwt, method: 'GET', path: `/repos/${repository.owner}/${repository.name}/installation` }, Installation);
-  const minted = await expect({ api, bearer: jwt, method: 'POST', path: `/app/installations/${installation.id}/access_tokens`, body: { repositories: [repository.name], permissions: TOKEN_PERMISSIONS } }, Token);
+  const minted = await expect({ api, bearer: jwt, method: 'POST', path: `/app/installations/${installation.id}/access_tokens`, body: { repositories: [repository.name], permissions } }, Token);
   return { token: minted.token, expiresAt: minted.expires_at };
 }
 

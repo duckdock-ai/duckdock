@@ -30,7 +30,7 @@ would block a hotfix.
 
 | Workflow | When | What | Required |
 |---|---|---|---|
-| `check.yml` | every pull request, every push to `main` or `release/*`, called by `release.yml` on the claimed commit | The gate (`bun run check`) as parallel jobs: types; lint, copies, layers, version; migrations, schema, proofs; server tests (a file that fails is run once more and reported as flaky); the interface build; actionlint over the workflows with `.github/actionlint.yaml`. The job **All checks pass** collects them. | yes, **All checks pass** |
+| `check.yml` | every pull request, every push to `main` or `release/*`, called by `release.yml` on the claimed commit | The gate (`bun run check`) as parallel jobs: types; lint, copies, layers, version; migrations, schema, proofs; server tests (a file that fails is run once more and reported as flaky); harness evals on a scripted model (`bun run eval:mechanics`, no model keys); the interface build; actionlint over the workflows with `.github/actionlint.yaml`. The job **All checks pass** collects them. | yes, **All checks pass** |
 | `pr-title.yml` | a pull request is opened, edited, pushed or reopened | `bun scripts/commit-message.ts` over the title, the description and every commit. | yes, **Commit messages** |
 | `cla.yml` | turned off in the repository; when on: a pull request is opened, pushed or reopened; a comment on a pull request that signs or starts with `/cla-check`; by hand with a pull request number | See [The contributor licence agreement](#the-contributor-licence-agreement). | no |
 | `dependabot-auto-merge.yml` | a pull request Dependabot opened or pushed to | When the update is a group of minor and patch versions (`dependabot/fetch-metadata`), turns on auto-merge by squash. It never approves: the pull request still waits for the code owner's approval and every required check. The merge is made with the workflow's token, so it starts no `push` workflow on `main`; the next canary and the weekly scans cover that commit. | no |
@@ -88,6 +88,7 @@ gh attestation verify <downloaded file> --repo duckdock-ai/duckdock
 |---|---|---|---|
 | `stale.yml` | weekdays at 09:17 UTC; by hand, dry by default | Only pull requests with the label `waiting-for-author` (a maintainer asked for changes) or `stale`: after 30 quiet days it adds `stale` and says so, 14 days later it closes the pull request with a note on how to come back. Any activity removes `stale`. Issues and pull requests that wait on a maintainer are never touched. | no |
 | `scorecard.yml` | every push to `main`, weekly, a change of branch protection, by hand | OpenSSF Scorecard: pinned actions, token permissions, branch protection, dangerous workflow patterns. Results go to the Security tab and to the public Scorecard API. Runs only in `duckdock-ai/duckdock`. | no |
+| `evals.yml` | every day at 02:41 UTC; by hand with runtimes, model, trials and tasks | The evals battery on real models (`evals/README.md`), Haiku and three trials per case by default, on DuckDock's own runtime, Claude Code and Codex (a runtime this runner lacks is skipped and named in the readout). Reads the key from the repository secret `EVAL_ANTHROPIC_API_KEY`; without it the job ends at once with a notice. The readout goes into the run summary, the records into the `eval-results` artifact. Runs only in `duckdock-ai/duckdock`. | no |
 | `osv-scanner.yml` | Mondays at 09:00 UTC; a push to `main` that changes `bun.lock` or `website/bun.lock`; by hand | Looks up every locked dependency of both lockfiles in the OSV database through the reusable workflow `google/osv-scanner-action`. Reports only (`fail-on-vuln: false`); results go to the Security tab. | no |
 
 CodeQL runs as GitHub's default setup (JavaScript, TypeScript and the workflows themselves), turned on by
@@ -118,6 +119,9 @@ An alert on the Security tab is fixed or dismissed; it is never left open to be 
   the script again.
 - `permissions` are read-only at the top; a job asks for the writes it needs.
 - `actions/checkout` keeps no credentials (`persist-credentials: false`).
+- The agents' bot (`scripts/bot-pr.ts`) pushes with an installation token that has Workflows write only
+  when the commits it pushes touch `.github/workflows/`; every other push gets Contents and Pull requests
+  write alone.
 - A value from an event reaches a shell only through `env`, never inside `run:` as `${{ }}`.
 - Workflows started by `pull_request_target` or `issue_comment` never check out or run the code of a
   pull request.
