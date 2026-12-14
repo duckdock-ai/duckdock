@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { fakeModel, type Reply } from './fakeModel.js';
 
 export interface FakeCall { id: string; name: string; args: string }
-export interface FakeTurn { text?: string; calls?: FakeCall[]; cut?: boolean; hold?: boolean; input?: number; output?: number; cached?: number }
+export interface FakeThought { text: string; signature: string }
+export interface FakeTurn { thinking?: FakeThought; text?: string; calls?: FakeCall[]; cut?: boolean; hold?: boolean; input?: number; output?: number; cached?: number }
 export type Protocol = 'anthropic' | 'responses' | 'chat';
 export interface Received { protocol: Protocol; body: Record<string, unknown> }
 export interface ScriptedModel { url: string; requests: Received[]; arrived(count: number): Promise<void>; stop(): void }
@@ -19,6 +20,13 @@ function anthropicFrames(turn: FakeTurn, n: number): Frame[] {
   const u = usageOf(turn);
   const frames: Frame[] = [{ event: 'message_start', data: { type: 'message_start', message: { id: `msg_${n}`, type: 'message', role: 'assistant', model: 'm', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: u.input, output_tokens: 0, cache_read_input_tokens: u.cached, cache_creation_input_tokens: 0 } } } }];
   let index = 0;
+  if (turn.thinking) {
+    frames.push({ event: 'content_block_start', data: { type: 'content_block_start', index, content_block: { type: 'thinking', thinking: '', signature: '' } } });
+    frames.push({ event: 'content_block_delta', data: { type: 'content_block_delta', index, delta: { type: 'thinking_delta', thinking: turn.thinking.text } } });
+    frames.push({ event: 'content_block_delta', data: { type: 'content_block_delta', index, delta: { type: 'signature_delta', signature: turn.thinking.signature } } });
+    frames.push({ event: 'content_block_stop', data: { type: 'content_block_stop', index } });
+    index += 1;
+  }
   if (turn.text) {
     frames.push({ event: 'content_block_start', data: { type: 'content_block_start', index, content_block: { type: 'text', text: '' } } });
     for (const piece of halves(turn.text)) frames.push({ event: 'content_block_delta', data: { type: 'content_block_delta', index, delta: { type: 'text_delta', text: piece } } });
