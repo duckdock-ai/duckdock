@@ -41,9 +41,9 @@ the first public commit; history before it is not published.
 
 | Tag | What it is | Who makes it |
 |---|---|---|
-| `vX.Y.Z-rc.N` | A **claim**: the N-th attempt to release `X.Y.Z` from one commit of `main` or `release/X.Y`. An annotated tag whose message is a JSON record: the version, the attempt, the commit and the lanes to run. | A maintainer, with `bun scripts/release.ts claim` |
+| `vX.Y.Z-rc.N` | A **claim**: the N-th attempt to release `X.Y.Z` from one commit of `main` or `release/X.Y`. An annotated tag whose message is a JSON record: the version, the attempt, the commit and the parts to build. | A maintainer, with `bun scripts/release.ts claim` |
 | `vX.Y.Z` | The released version. | GitHub, when a maintainer publishes the draft release |
-| `vX.Y.Z-canary.<YYYYMMDDHHmm>` | A **canary**: a preview build of `main`, the next patch after the newest stable version, stamped with its UTC time. An annotated tag with a JSON record: the commit, the lanes and whether a red suite holds it back. | `canary.yml` |
+| `vX.Y.Z-canary.<YYYYMMDDHHmm>` | A **canary**: a preview build of `main`, the next patch after the newest stable version, stamped with its UTC time. An annotated tag with a JSON record: the commit, the parts and when it goes out. | `canary.yml` |
 
 The ruleset **version tags** lets only an admin create, move or delete a `v*` tag other than a canary.
 The ruleset **canary tags** lets the canary workflow create one, and nobody move or delete one.
@@ -54,37 +54,37 @@ The ruleset **canary tags** lets the canary workflow create one, and nobody move
 (`workflow_dispatch`) with a claim tag; the workflows and scripts come from `main`, the code under test
 is the claimed commit. It refuses to run anywhere else.
 
-1. **Admit** (`bun scripts/release.ts admit`): the run is the one on `main`; the tag is annotated and the
+1. **Intake** (`bun scripts/release.ts intake`): the run is the one on `main`; the tag is annotated and the
    same on GitHub as fetched; its commit is on `main` (a canary) or on `main` or a `release/*` branch (a
    stable version); its record matches the tag; a canary owns one draft pre-release; `vX.Y.Z` is not
    published yet. For a stable version, the claimed tree carries `X.Y.Z` in both manifests and a
-   `## X.Y.Z` section in the changelog. Admission writes the policy (`stable` or `canary`), the update
-   channel (`latest` or `canary`), one flag per lane and one run flag per job.
-2. **Lanes.** Every lane is on unless the claim turned it off (`--only`, `--with`, `--without`):
+   `## X.Y.Z` section in the changelog. Intake writes the kind (`stable` or `canary`), the update
+   channel (`latest` or `canary`), the parts and whether each job runs.
+2. **Parts.** Every part is built unless the claim left it out (`--only`, `--add`, `--drop`):
    `checks` (the gate of `check.yml`), `install` (`install.yml`: a fresh install, and the newest stable
    version updated to this commit), `macos`, `windows` and `linux` (the packages, from `desktop.yml`),
    `smoke` (each package installed silently and its server started) and `sbom` (the SPDX bill of
-   materials). `scripts/release-rules.ts` is the table.
+   materials). `scripts/release-rules.ts` says which job each part runs.
 3. **Candidates.** The packages are built from the claimed commit with the version stamped in: `X.Y.Z`,
    or `X.Y.Z-canary.<stamp>`. Each build writes the update descriptions of its channel: `latest*.yml`
-   for a stable version, `canary*.yml` for a canary. **Stage the verified candidate files** writes
+   for a stable version, `canary*.yml` for a canary. **Checksum and attest the packages** writes
    `SHA256SUMS` and a build provenance attestation of every file.
-4. **All release acceptance checks pass**: every job a lane asked for succeeded and every job a lane
-   turned off was skipped.
-5. **Publication**, which differs by policy and only there:
-   - a stable version waits for acceptance and for an approval in the `release` environment, then
+4. **Gate: built and tested**: every job a part asked for succeeded and every job of a part left
+   out was skipped.
+5. **Publication**, which differs by kind and only there:
+   - a stable version waits for the gate and for an approval in the `release` environment, then
      creates the **draft** release `vX.Y.Z` on the claimed commit, with the changelog section and the
      notes of the pull requests since the previous version. A draft of an earlier claim is replaced.
    - a canary publishes its draft **pre-release**, never marked latest, once its packages are built and
-     smoked; when the claim says so (`requireGreen`, the default for a canary started by hand) it also
-     waits for acceptance. A suite that fails afterwards turns the run red but does not take the canary
+     smoked; when the claim says so (`publishAfter: all`, the default for a canary started by hand) it also
+     waits for the gate. A suite that fails afterwards turns the run red but does not take the canary
      back.
    A release is published only when all three desktop packages were built: a release without one
    platform's update description would break that platform's updates.
-6. **All artifact publication succeeded** and **Release is green** close the run.
+6. **Gate: release finished** closes the run: every job, publication included, ended as the claim asks.
 
-Two stable runs never overlap (`stable-release`), and two canary builds never overlap
-(`canary-release-pipeline`); a canary never queues a stable version behind it. Every attached file has a
+Two stable runs never overlap (`duckdock-stable-build`), and two canary builds never overlap
+(`duckdock-canary-build`); a canary never queues a stable version behind it. Every attached file has a
 build provenance attestation: `gh attestation verify <file> --repo duckdock-ai/duckdock`.
 
 ## Cutting a version
@@ -95,8 +95,8 @@ build provenance attestation: `gh attestation verify <file> --repo duckdock-ai/d
    in both manifests. Open a pull request "Release X.Y.Z" and merge it.
 3. **Claim.** On the merged commit (`git switch main && git pull`), `bun scripts/release.ts claim X.Y.Z`
    says which claim it would make; add `--apply` to tag `vX.Y.Z-rc.N`, push the tag and start
-   `release.yml` on `main` with it. `--without=install` (or `--only=…`, `--with=…`) narrows the lanes.
-4. **Approve.** When acceptance is green the run waits in the `release` environment. Approve it; it
+   `release.yml` on `main` with it. `--drop=install` (or `--only=…`, `--add=…`) changes the parts.
+4. **Approve.** When the gate is green the run waits in the `release` environment. Approve it; it
    creates the draft `vX.Y.Z`.
 5. **Publish.** Read the draft, install a package if you want, then publish it by hand. Publishing creates
    the tag `vX.Y.Z` on the claimed commit; nothing is published by a merge or a tag. If something is
@@ -120,14 +120,14 @@ Only when the fix cannot wait for the next version from `main`.
 
 ## Canaries
 
-`canary.yml` runs every day at 06:41 UTC and by hand (Actions, `canary`, Run workflow). The schedule
+`canary.yml` runs every day at 05:23 UTC and by hand (Actions, `canary`, Run workflow). The schedule
 cuts at most one new canary a day; a run by hand can cut one at any time:
 
 - the tip of `main` is already the last canary's commit: when that canary is still an unpublished draft
   and no build of it is running, its build is started again; otherwise the day is a no-op;
 - otherwise it tags `vX.Y.Z-canary.<stamp>` on the tip of `main`, creates its draft pre-release with the
   notes since the previous canary, and starts `release.yml` with it. A canary started by hand waits for
-  every suite unless *require_green* is turned off; the daily one publishes once its packages are built
+  every part unless *publish_after* is set to `build`; the daily one publishes once its packages are built
   and smoked.
 
 A newer canary build replaces an older one still waiting in the queue. Afterwards the workflow deletes

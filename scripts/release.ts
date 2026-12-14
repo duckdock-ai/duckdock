@@ -1,239 +1,242 @@
 import { appendFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { z } from 'zod';
 import {
-  CANARY_KEEP, CHANNEL_OF, CLAIM_SCHEMA, CONTROLLER_REF, CONTROLLER_WORKFLOW, RELEASE_LINES, STABLE_TAG,
-  canariesNewestFirst, canariesToPrune, canaryCore, canaryStamp, canaryTag, gateFailures, jobsToRun, laneFlags, lanesOfFlags,
-  newestStable, nextAttempt, parseClaim, parseList, payloadOf, platformsOf, policyOfTag, selectLanes,
-  type CanaryClaim, type Needs, type Policy, type StableClaim,
+  CANARIES_KEPT, MAIN_REF, PUBLISH_AFTER, RECORD_FORMAT, RELEASE_BRANCHES, RELEASE_WORKFLOW, UPDATE_CHANNEL, VERSION_TAG,
+  canariesNewestFirst, canariesToPrune, canaryCore, canaryStamp, canaryTag, chooseParts, jobsToRun, kindOfTag, newestStable,
+  nextAttempt, platformsOf, readParts, readRecord, releaseOfTag, splitNames, unmetJobs,
+  type CanaryRecord, type JobResults, type Kind, type PublishAfter, type StableRecord,
 } from './release-rules.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const SHA = /^[0-9a-f]{40}$/;
-const ACTIVE_RUN = ['queued', 'in_progress', 'waiting', 'pending', 'requested'];
-const RUN_LIST_LIMIT = '50';
+const FULL_SHA = /^[0-9a-f]{40}$/;
+const UNFINISHED_RUN = new Set(['queued', 'in_progress', 'waiting', 'pending', 'requested']);
+const RECENT_RUNS = '50';
 
-function refuse(message: string): never {
+function fail(message: string): never {
   process.stderr.write(`release: ${message}\n`);
   process.exit(1);
 }
 
-function run(command: string[], input?: string): string {
-  const ran = Bun.spawnSync(command, { cwd: ROOT, stdin: input === undefined ? 'ignore' : new TextEncoder().encode(input), stdout: 'pipe', stderr: 'pipe' });
-  if (ran.exitCode !== 0) throw new Error(`${command.join(' ')}: ${ran.stderr.toString().trim()}`);
-  return ran.stdout.toString().trim();
+function sh(command: string[], input?: string): string {
+  const done = Bun.spawnSync(command, { cwd: ROOT, stdin: input === undefined ? 'ignore' : new TextEncoder().encode(input), stdout: 'pipe', stderr: 'pipe' });
+  if (done.exitCode !== 0) throw new Error(`${command.join(' ')}: ${done.stderr.toString().trim()}`);
+  return done.stdout.toString().trim();
 }
 
-const attempt = (command: string[]): string | null => { try { return run(command); } catch { return null; } };
-const git = (...args: string[]) => run(['git', ...args]);
-const say = (line: string) => process.stdout.write(`${line}\n`);
+const shOrNull = (command: string[]): string | null => { try { return sh(command); } catch { return null; } };
+const git = (...words: string[]) => sh(['git', ...words]);
+const print = (line: string) => process.stdout.write(`${line}\n`);
 
-const args = process.argv.slice(2);
-const command = args[0];
-const flag = (name: string) => args.includes(`--${name}`);
-const option = (name: string) => args.find((one) => one.startsWith(`--${name}=`))?.slice(name.length + '--='.length);
-const apply = flag('apply');
+const [verb, ...rest] = process.argv.slice(2);
+const hasFlag = (name: string) => rest.includes(`--${name}`);
+const valueOf = (name: string) => rest.find((word) => word.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
+const applying = hasFlag('apply');
 
-function env(name: string): string {
+function required(name: string): string {
   const value = process.env[name];
-  if (!value) refuse(`${name} is not set`);
+  if (!value) fail(`the environment has no ${name}`);
   return value;
 }
 
-function repository(): string {
-  return process.env.GITHUB_REPOSITORY ?? run(['gh', 'repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
+const repoName = (): string => process.env.GITHUB_REPOSITORY ?? sh(['gh', 'repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
+
+function setOutputs(values: Record<string, string>) {
+  const text = Object.entries(values).map(([key, value]) => `${key}=${value}`).join('\n');
+  const file = process.env.GITHUB_OUTPUT;
+  if (file) appendFileSync(file, `${text}\n`);
+  print(text);
 }
 
-function emit(values: Record<string, string>) {
-  const lines = Object.entries(values).map(([key, value]) => `${key}=${value}`);
-  const output = process.env.GITHUB_OUTPUT;
-  if (output) appendFileSync(output, `${lines.join('\n')}\n`);
-  say(lines.join('\n'));
-}
-
-function summary(text: string) {
+function addSummary(text: string) {
   const file = process.env.GITHUB_STEP_SUMMARY;
   if (file) appendFileSync(file, `${text}\n`);
 }
 
-const releaseLineRefspecs = RELEASE_LINES.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
-const onLines = (commit: string, lines: string[]) => git('for-each-ref', '--contains', commit, '--format=%(refname)', ...lines.map((line) => `refs/remotes/origin/${line}`)) !== '';
+const branchRefspecs = RELEASE_BRANCHES.map((branch) => `+refs/heads/${branch}:refs/remotes/origin/${branch}`);
+const reachableFrom = (commit: string, branches: string[]) => git('for-each-ref', '--contains', commit, '--format=%(refname)', ...branches.map((branch) => `refs/remotes/origin/${branch}`)) !== '';
 
-interface ReleaseView { tagName: string; isDraft: boolean; isPrerelease: boolean }
+const releaseState = z.object({ isDraft: z.boolean(), isPrerelease: z.boolean() });
+type ReleaseState = z.infer<typeof releaseState>;
 
-function releaseOf(repo: string, tag: string): ReleaseView | null {
-  const raw = attempt(['gh', 'release', 'view', tag, '--repo', repo, '--json', 'tagName,isDraft,isPrerelease']);
-  if (raw === null) return null;
-  const view: unknown = JSON.parse(raw);
-  if (typeof view !== 'object' || view === null) return null;
-  const fields = Object.fromEntries(Object.entries(view));
-  if (typeof fields.tagName !== 'string' || typeof fields.isDraft !== 'boolean' || typeof fields.isPrerelease !== 'boolean') return null;
-  return { tagName: fields.tagName, isDraft: fields.isDraft, isPrerelease: fields.isPrerelease };
+function githubRelease(repo: string, tag: string): ReleaseState | null {
+  const raw = shOrNull(['gh', 'release', 'view', tag, '--repo', repo, '--json', 'isDraft,isPrerelease']);
+  const read = raw === null ? null : releaseState.safeParse(JSON.parse(raw));
+  return read?.success ? read.data : null;
 }
 
-function checkController() {
-  const repo = env('GITHUB_REPOSITORY');
-  const expected = `${repo}/.github/workflows/${CONTROLLER_WORKFLOW}@${CONTROLLER_REF}`;
-  if (process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || process.env.GITHUB_REF !== CONTROLLER_REF || process.env.GITHUB_WORKFLOW_REF !== expected) {
-    refuse(`a release runs only as ${expected} started by workflow_dispatch`);
-  }
+function requireMainDispatch() {
+  const workflowRef = `${required('GITHUB_REPOSITORY')}/.github/workflows/${RELEASE_WORKFLOW}@${MAIN_REF}`;
+  const fromMain = process.env.GITHUB_REF === MAIN_REF && process.env.GITHUB_WORKFLOW_REF === workflowRef;
+  if (process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || !fromMain) fail(`releases are built only by ${workflowRef}, started by hand`);
 }
 
-function custody(claimTag: string): { object: string; commit: string } {
-  const ref = `refs/tags/${claimTag}`;
-  git('fetch', '--quiet', '--no-tags', 'origin', `+${ref}:${ref}`, ...releaseLineRefspecs);
-  const object = git('rev-parse', ref);
+function pinTag(tag: string): string {
+  const ref = `refs/tags/${tag}`;
+  git('fetch', '--quiet', '--no-tags', 'origin', `+${ref}:${ref}`, ...branchRefspecs);
+  const tagObject = git('rev-parse', ref);
   const commit = git('rev-parse', `${ref}^{commit}`);
-  if (git('cat-file', '-t', object) !== 'tag') refuse(`${claimTag} must be an annotated tag`);
-  if (!SHA.test(commit)) refuse(`${claimTag} names no exact commit`);
-  const remote = new Map(git('ls-remote', 'origin', ref, `${ref}^{}`).split('\n').filter(Boolean).map((line) => { const [sha = '', name = ''] = line.split(/\s+/); return [name, sha]; }));
-  if (remote.get(ref) !== object || remote.get(`${ref}^{}`) !== commit) refuse(`${claimTag} moved: the tag on GitHub is not the one fetched`);
-  return { object, commit };
+  if (git('cat-file', '-t', tagObject) !== 'tag') fail(`${tag} is a lightweight tag; a release needs an annotated one`);
+  if (!FULL_SHA.test(commit)) fail(`${tag} does not point at a commit`);
+  const listed = git('ls-remote', 'origin', ref, `${ref}^{}`).split('\n').map((line) => line.split(/\s+/));
+  const shaOf = (name: string) => listed.find((fields) => fields[1] === name)?.[0];
+  if (shaOf(ref) !== tagObject || shaOf(`${ref}^{}`) !== commit) fail(`${tag} on GitHub differs from the copy just fetched`);
+  return commit;
 }
 
-function previousStable(commit: string): string {
-  return attempt(['git', 'describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', '--exclude', '*-*', `${commit}^`]) ?? '';
+const stableBefore = (commit: string): string => shOrNull(['git', 'describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', '--exclude', '*-*', `${commit}^`]) ?? '';
+
+function checkBranch(kind: Kind, commit: string) {
+  if (kind === 'canary' && !reachableFrom(commit, ['main'])) fail(`${commit} is not on main, and canaries are cut only from main`);
+  if (kind === 'stable' && !reachableFrom(commit, RELEASE_BRANCHES)) fail(`${commit} is on neither main nor a release/* branch`);
 }
 
-function admit() {
-  checkController();
-  const repo = env('GITHUB_REPOSITORY');
-  const claimTag = env('RELEASE_CLAIM_TAG');
-  const policy = policyOfTag(claimTag);
-  const { object, commit } = custody(claimTag);
-  const claim = parseClaim(git('tag', '-l', claimTag, '--format=%(contents)'), claimTag, commit);
-  if (policy === 'canary' && !onLines(commit, ['main'])) refuse(`${commit} is not on main: only main is cut as a canary`);
-  if (policy === 'stable' && !onLines(commit, RELEASE_LINES)) refuse(`${commit} is not on main or a release/* branch`);
-  const payload = payloadOf(claimTag);
-  const release = releaseOf(repo, payload.tag);
-  if (policy === 'canary' && (!release || !release.isDraft || !release.isPrerelease)) refuse(`the canary ${claimTag} must own one draft pre-release; a published canary is never changed`);
-  if (policy === 'stable' && release && !release.isDraft) refuse(`${payload.tag} is published; a published release is never changed`);
-  const requireGreen = claim.kind === 'canary' ? claim.requireGreen : true;
-  emit({
-    'claim-tag': claimTag, 'claim-object': object, tag: payload.tag, commit, version: payload.version, policy,
-    channel: CHANNEL_OF[policy], lanes: JSON.stringify(laneFlags(claim.lanes)), jobs: JSON.stringify(jobsToRun(claim.lanes, policy)),
-    platforms: JSON.stringify(platformsOf(claim.lanes)), 'require-green': String(requireGreen),
-    previous: policy === 'stable' ? previousStable(commit) : '',
+function checkGithubRelease(kind: Kind, repo: string, tag: string) {
+  const existing = githubRelease(repo, tag);
+  if (kind === 'canary' && !(existing?.isDraft && existing.isPrerelease)) fail(`${tag} has no draft pre-release to fill, or it is already out`);
+  if (kind === 'stable' && existing && !existing.isDraft) fail(`${tag} is already out and stays as it is`);
+}
+
+function intake() {
+  requireMainDispatch();
+  const repo = required('GITHUB_REPOSITORY');
+  const claim = required('CLAIM');
+  const kind = kindOfTag(claim);
+  const commit = pinTag(claim);
+  const record = readRecord(git('tag', '-l', claim, '--format=%(contents)'), claim, commit);
+  checkBranch(kind, commit);
+  const release = releaseOfTag(claim);
+  checkGithubRelease(kind, repo, release.tag);
+  const publishAfter: PublishAfter = record.kind === 'canary' ? record.publishAfter : 'all';
+  setOutputs({
+    claim, tag: release.tag, commit, version: release.version, kind, channel: UPDATE_CHANNEL[kind],
+    parts: JSON.stringify(record.parts), runs: JSON.stringify(jobsToRun(record.parts, kind)),
+    platforms: JSON.stringify(platformsOf(record.parts)), 'publish-after': publishAfter,
+    previous: kind === 'stable' ? stableBefore(commit) : '',
   });
-  summary([
-    `## ${policy === 'stable' ? 'Stable' : 'Canary'} candidate ${claimTag}`, '',
-    `Commit: ${commit}`, `Version: ${payload.version}`, `Payload tag: ${payload.tag}`, `Update channel: ${CHANNEL_OF[policy]}`,
-    `Lanes on: ${claim.lanes.join(', ') || 'none'}`,
-    `Publication ${requireGreen ? 'waits for every suite' : 'waits only for the built and smoked candidate'}`,
+  addSummary([
+    `## ${claim}`, '',
+    `| | |`, `|---|---|`, `| Kind | ${kind} |`, `| Commit | ${commit} |`, `| Version | ${release.version} |`, `| Release tag | ${release.tag} |`,
+    `| Update channel | ${UPDATE_CHANNEL[kind]} |`, `| Parts | ${record.parts.join(', ') || 'none'} |`,
+    `| Published after | ${publishAfter === 'all' ? 'every part passed' : 'the packages are built and smoked'} |`,
   ].join('\n'));
 }
 
-function needsOf(): Needs {
-  const raw: unknown = JSON.parse(env('RELEASE_NEEDS'));
-  if (typeof raw !== 'object' || raw === null) refuse('RELEASE_NEEDS is not an object');
-  return Object.fromEntries(Object.entries(raw).map(([job, value]) => [job, { result: typeof value === 'object' && value !== null && 'result' in value && typeof value.result === 'string' ? value.result : undefined }]));
-}
+const resultsSchema = z.record(z.string(), z.object({ result: z.string().optional() }).loose());
 
-function policyOf(value: string): Policy {
+function readKind(value: string): Kind {
   if (value === 'stable' || value === 'canary') return value;
-  refuse(`unknown release policy "${value}"`);
+  fail(`KIND must be stable or canary, not ${value}`);
 }
 
-function gate() {
-  const required = args.slice(1).filter((one) => !one.startsWith('--'));
-  const needs = needsOf();
-  if (needs.admit?.result !== 'success') refuse(`release blocked: admit=${needs.admit?.result ?? 'missing'}`);
-  const failures = gateFailures(needs, required, lanesOfFlags(JSON.parse(env('LANES'))), policyOf(env('POLICY')));
-  if (failures.length) refuse(`release blocked: ${failures.join(', ')}`);
-  say(`release: ${required.join(', ')} as the claim expects`);
+function expectJobs() {
+  const jobs = rest.filter((word) => !word.startsWith('--'));
+  const results: JobResults = resultsSchema.parse(JSON.parse(required('RESULTS')));
+  const unmet = unmetJobs(results, jobs, readParts(JSON.parse(required('PARTS'))), readKind(required('KIND')));
+  if (unmet.length) fail(`not releasable: ${unmet.join('; ')}`);
+  print(`release: ${jobs.join(', ')} ended as the claim asks`);
 }
 
-function laneChoice(policy: Policy) {
-  return selectLanes({ only: parseList(option('only')), with: parseList(option('with')), without: parseList(option('without')), policy });
-}
+const pickParts = () => chooseParts({ only: splitNames(valueOf('only')), add: splitNames(valueOf('add')), drop: splitNames(valueOf('drop')) });
 
-function verifyTree(commit: string, tag: string) {
+function checkTree(commit: string, tag: string) {
   const tree = mkdtempSync(join(tmpdir(), 'duckdock-claim-'));
-  run(['sh', '-c', `git archive "$0" package.json desktop/package.json CHANGELOG.md | tar -x -C "$1"`, commit, tree]);
-  say(run([process.execPath, join(ROOT, 'scripts', 'version.ts'), 'verify', tag, `--tree=${tree}`]));
+  sh(['sh', '-c', `git archive "$0" package.json desktop/package.json CHANGELOG.md | tar -x -C "$1"`, commit, tree]);
+  print(sh([process.execPath, join(ROOT, 'scripts', 'version.ts'), 'verify', tag, `--tree=${tree}`]));
 }
 
-function dispatch(tag: string) {
-  run(['gh', 'workflow', 'run', CONTROLLER_WORKFLOW, '--ref', CONTROLLER_REF.replace('refs/heads/', ''), '-f', `tag=${tag}`]);
-  say(`started ${CONTROLLER_WORKFLOW} on main for ${tag}`);
+function startBuild(tag: string) {
+  sh(['gh', 'workflow', 'run', RELEASE_WORKFLOW, '--ref', MAIN_REF.replace('refs/heads/', ''), '-f', `tag=${tag}`]);
+  print(`${RELEASE_WORKFLOW} is building ${tag} from main`);
 }
 
-function claim() {
-  const version = args[1];
-  if (!version || !STABLE_TAG.test(`v${version}`)) refuse('usage: release.ts claim X.Y.Z [--only=a,b] [--with=a] [--without=a] [--apply]');
-  git('fetch', '--quiet', '--tags', 'origin', ...releaseLineRefspecs);
+function claimVersion() {
+  const version = rest[0];
+  if (!version || !VERSION_TAG.test(`v${version}`)) fail('usage: release.ts claim X.Y.Z [--only=a,b] [--add=a] [--drop=a] [--apply]');
+  git('fetch', '--quiet', '--tags', 'origin', ...branchRefspecs);
   const commit = git('rev-parse', 'HEAD');
-  if (!onLines(commit, RELEASE_LINES)) refuse(`HEAD ${commit} is not on origin/main or an origin/release/* branch: merge first`);
+  if (!reachableFrom(commit, RELEASE_BRANCHES)) fail(`HEAD ${commit} is not on origin/main or an origin/release/* branch yet; merge it first`);
   const tags = git('tag', '--list', 'v*').split('\n');
-  if (tags.includes(`v${version}`)) refuse(`v${version} exists: a version is released once`);
-  const next = nextAttempt(tags, version);
-  const tag = `v${version}-rc.${next}`;
-  verifyTree(commit, tag);
-  const record: StableClaim = { schema: CLAIM_SCHEMA, kind: 'stable', version, attempt: next, commit, lanes: laneChoice('stable') };
+  if (tags.includes(`v${version}`)) fail(`v${version} is already released`);
+  const attempt = nextAttempt(tags, version);
+  const tag = `v${version}-rc.${attempt}`;
+  checkTree(commit, tag);
+  const record: StableRecord = { format: RECORD_FORMAT, kind: 'stable', version, attempt, commit, parts: pickParts() };
   const message = JSON.stringify(record);
-  say(`claim ${tag} on ${commit}\n${message}`);
-  if (!apply) { say('dry run: nothing tagged or started; add --apply'); return; }
+  print(`${tag} would claim ${commit}\n${message}`);
+  if (!applying) { print('dry run; --apply tags it and starts the build'); return; }
   git('tag', '-a', tag, '-m', message, commit);
   git('push', 'origin', `refs/tags/${tag}`);
-  dispatch(tag);
+  startBuild(tag);
 }
 
-function activeRun(tag: string): boolean {
-  const raw: unknown = JSON.parse(run(['gh', 'run', 'list', '--workflow', CONTROLLER_WORKFLOW, '--limit', RUN_LIST_LIMIT, '--json', 'displayTitle,status']));
-  if (!Array.isArray(raw)) return false;
-  return raw.some((one: unknown) => typeof one === 'object' && one !== null && 'displayTitle' in one && 'status' in one && one.displayTitle === `Canary release ${tag}` && typeof one.status === 'string' && ACTIVE_RUN.includes(one.status));
+const runList = z.array(z.object({ displayTitle: z.string(), status: z.string() }));
+
+function buildRunning(tag: string): boolean {
+  const runs = runList.parse(JSON.parse(sh(['gh', 'run', 'list', '--workflow', RELEASE_WORKFLOW, '--limit', RECENT_RUNS, '--json', 'displayTitle,status'])));
+  return runs.some((one) => one.displayTitle === `Release ${tag}` && UNFINISHED_RUN.has(one.status));
 }
 
-function resume(repo: string, last: string) {
-  const release = releaseOf(repo, last);
-  if (!release || !release.isDraft) { say(`no new commits on main since ${last}: nothing to do`); return; }
-  if (activeRun(last)) { say(`${last} is still being built: nothing to do`); return; }
-  say(`resuming the unpublished canary ${last}`);
-  if (apply) dispatch(last);
+function retryUnpublished(repo: string, tag: string) {
+  if (!githubRelease(repo, tag)?.isDraft) { print(`main has not moved since ${tag}, which is out; today has no canary`); return; }
+  if (buildRunning(tag)) { print(`${tag} is being built right now; leaving it alone`); return; }
+  print(`${tag} never went out; building it again`);
+  if (applying) startBuild(tag);
 }
 
-function createTag(repo: string, tag: string, message: string, commit: string) {
-  const object: unknown = JSON.parse(run(['gh', 'api', '--method', 'POST', `repos/${repo}/git/tags`, '--input', '-'], JSON.stringify({ tag, message, object: commit, type: 'commit' })));
-  const sha = typeof object === 'object' && object !== null && 'sha' in object && typeof object.sha === 'string' ? object.sha : refuse(`GitHub made no tag object for ${tag}`);
-  run(['gh', 'api', '--method', 'POST', `repos/${repo}/git/refs`, '--input', '-'], JSON.stringify({ ref: `refs/tags/${tag}`, sha }));
+const createdTag = z.object({ sha: z.string() });
+
+function pushAnnotatedTag(repo: string, tag: string, message: string, commit: string) {
+  const made = createdTag.safeParse(JSON.parse(sh(['gh', 'api', '--method', 'POST', `repos/${repo}/git/tags`, '--input', '-'], JSON.stringify({ tag, message, object: commit, type: 'commit' }))));
+  if (!made.success) fail(`GitHub did not return the tag object of ${tag}`);
+  sh(['gh', 'api', '--method', 'POST', `repos/${repo}/git/refs`, '--input', '-'], JSON.stringify({ ref: `refs/tags/${tag}`, sha: made.data.sha }));
 }
 
-function canary() {
-  const repo = repository();
+function publishAfterFlag(): PublishAfter {
+  const chosen = valueOf('publish-after') ?? 'all';
+  const known = PUBLISH_AFTER.find((one) => one === chosen);
+  if (!known) fail(`--publish-after is ${PUBLISH_AFTER.join(' or ')}, not ${chosen}`);
+  return known;
+}
+
+function cutCanary() {
+  const repo = repoName();
   const head = git('rev-parse', 'HEAD');
   git('fetch', '--quiet', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main');
-  if (head !== git('rev-parse', 'refs/remotes/origin/main')) refuse(`HEAD ${head} is not the tip of main`);
+  if (head !== git('rev-parse', 'refs/remotes/origin/main')) fail(`HEAD ${head} is behind or ahead of origin/main`);
   const tags = git('tag', '--list', 'v*').split('\n').filter(Boolean);
-  const last = canariesNewestFirst(tags)[0];
-  if (last && git('rev-parse', `${last}^{commit}`) === head) { resume(repo, last); return; }
+  const previous = canariesNewestFirst(tags)[0];
+  if (previous && git('rev-parse', `${previous}^{commit}`) === head) { retryUnpublished(repo, previous); return; }
   const core = canaryCore(tags);
   const tag = canaryTag(core, canaryStamp(new Date()));
-  if (tags.includes(tag)) refuse(`${tag} exists`);
-  const record: CanaryClaim = { schema: CLAIM_SCHEMA, kind: 'canary', version: core, commit: head, lanes: laneChoice('canary'), requireGreen: !flag('no-require-green') };
+  if (tags.includes(tag)) fail(`${tag} is taken`);
+  const record: CanaryRecord = { format: RECORD_FORMAT, kind: 'canary', version: core, commit: head, parts: pickParts(), publishAfter: publishAfterFlag() };
   const message = JSON.stringify(record);
-  const since = last ?? newestStable(tags) ?? '';
-  say(`canary ${tag} on ${head}, notes since ${since || 'the start'}\n${message}`);
-  if (!apply) { say('dry run: nothing tagged or started; add --apply'); return; }
-  createTag(repo, tag, message, head);
+  const notesFrom = previous ?? newestStable(tags) ?? '';
+  print(`${tag} would mark ${head}; notes start at ${notesFrom || 'the first commit'}\n${message}`);
+  if (!applying) { print('dry run; --apply tags it, drafts its pre-release and starts the build'); return; }
+  pushAnnotatedTag(repo, tag, message, head);
   const notes = `A preview build of main at ${head}. It is offered only to apps with Get preview versions turned on, and is tested less than a stable version.`;
-  run(['gh', 'release', 'create', tag, '--repo', repo, '--draft', '--prerelease', '--latest=false', '--verify-tag', '--title', `DuckDock ${tag.slice(1)}`, '--notes', notes, ...(since ? ['--generate-notes', '--notes-start-tag', since] : [])]);
-  dispatch(tag);
+  sh(['gh', 'release', 'create', tag, '--repo', repo, '--draft', '--prerelease', '--latest=false', '--verify-tag', '--title', `DuckDock ${tag.slice(1)}`, '--notes', notes, ...(notesFrom ? ['--generate-notes', '--notes-start-tag', notesFrom] : [])]);
+  startBuild(tag);
 }
 
-function prune() {
-  const repo = repository();
-  const raw: unknown = JSON.parse(run(['gh', 'api', '--paginate', '--slurp', `repos/${repo}/releases?per_page=100`]));
-  const pages: unknown[] = Array.isArray(raw) ? raw : [];
-  const listed = pages.flatMap((page) => (Array.isArray(page) ? page : [])).flatMap((one: unknown) => (typeof one === 'object' && one !== null && 'tag_name' in one && typeof one.tag_name === 'string' && 'prerelease' in one && one.prerelease === true ? [one.tag_name] : []));
-  const doomed = canariesToPrune(listed, CANARY_KEEP);
-  if (!doomed.length) { say(`release: at most ${CANARY_KEEP} canary releases, nothing to prune`); return; }
-  for (const tag of doomed) {
-    say(`${apply ? 'deleting' : 'would delete'} the canary release ${tag}; its tag stays`);
-    if (apply) run(['gh', 'release', 'delete', tag, '--repo', repo, '--yes']);
+const releasePage = z.array(z.array(z.object({ tag_name: z.string(), prerelease: z.boolean() }).loose()));
+
+function pruneCanaries() {
+  const repo = repoName();
+  const pages = releasePage.parse(JSON.parse(sh(['gh', 'api', '--paginate', '--slurp', `repos/${repo}/releases?per_page=100`])));
+  const prereleases = pages.flat().filter((one) => one.prerelease).map((one) => one.tag_name);
+  const old = canariesToPrune(prereleases, CANARIES_KEPT);
+  if (!old.length) { print(`release: ${CANARIES_KEPT} canary releases or fewer; none to delete`); return; }
+  for (const tag of old) {
+    print(`${applying ? 'deleting' : 'would delete'} the release of ${tag} (the tag is kept)`);
+    if (applying) sh(['gh', 'release', 'delete', tag, '--repo', repo, '--yes']);
   }
 }
 
-const COMMANDS: Record<string, () => void> = { admit, gate, claim, canary, prune };
-const chosen = command ? COMMANDS[command] : undefined;
-if (!chosen) refuse('usage: release.ts claim X.Y.Z [--only=…] [--with=…] [--without=…] [--apply] | canary [--no-require-green] [--apply] | prune [--apply] | admit | gate <job…>');
-try { chosen(); } catch (error) { refuse(error instanceof Error ? error.message : String(error)); }
+const VERBS: Record<string, () => void> = { claim: claimVersion, canary: cutCanary, prune: pruneCanaries, intake, expect: expectJobs };
+const handler = verb ? VERBS[verb] : undefined;
+if (!handler) fail('usage: release.ts claim X.Y.Z [--only=…] [--add=…] [--drop=…] [--apply] | canary [--publish-after=all|build] [--apply] | prune [--apply] | intake | expect <job…>');
+try { handler(); } catch (error) { fail(error instanceof Error ? error.message : String(error)); }
