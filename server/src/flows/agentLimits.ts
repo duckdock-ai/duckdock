@@ -28,14 +28,14 @@ export async function sandboxEnv(taskId: string, port: number): Promise<Record<s
 const onlyReads = (stage: Stage) => stage.limits?.files === 'read' || getAgent(stage.agent_id)?.read_only === 1;
 export const readsOnly = (run: AgentRun) => run.type.readOnly === true || onlyReads(run.at.stage);
 const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(stage.agent_id)?.internet === INTERNET_OFF;
-const isolatedByStep = (stage: Stage) => offline(stage) || onlyReads(stage);
 const localOnly = (run: AgentRun) => offline(run.at.stage);
+export const runIsolated = (run: AgentRun): boolean => isolated(run.at.project) || offline(run.at.stage) || readsOnly(run);
 const asksForHosts = (run: AgentRun) => !localOnly(run) && isolated(run.at.project);
 const ANY = '*';
 const scopedOf = (run: AgentRun): Scoped => ({
   project: run.at.project.id, person: personKey(run.task.author), step: `${run.at.pipeline.id}/${run.at.stage.id}`, agent: run.at.stage.agent_id ?? '', task: run.task.id, session: '',
 });
-const whereOf = (run: AgentRun) => ({ folder: run.worktree, boxed: isolated(run.at.project) || isolatedByStep(run.at.stage) });
+const whereOf = (run: AgentRun) => ({ folder: run.worktree, boxed: runIsolated(run) });
 const allowedByRules = (run: AgentRun): string[] =>
   livePermissionRulesOf('host', scopesOf(scopedOf(run))).filter((rule) => rule.effect === 'allow' && rule.pattern !== ANY && !rule.once).map((rule) => rule.pattern);
 export function hostsFor(run: AgentRun): string[] | null {
@@ -167,7 +167,6 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation']): RunSpe
   };
 }
 
-export const runIsolated = (run: AgentRun): boolean => isolated(run.at.project) || isolatedByStep(run.at.stage);
 export function isolationFor(run: AgentRun, scratch: string, runtime: string[]): Pick<RunSpec, 'isolation'> {
   const { project } = run.at;
   if (!runIsolated(run)) return {};

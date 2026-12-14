@@ -6,6 +6,7 @@ import type { LoopTool, ToolAnswer } from './loop.js';
 import type { JsonObjectSchema, Picture } from './transcript.js';
 
 export const MCP_CONNECT_MS = 30_000;
+export const MCP_CALL_MS = 120_000;
 const CLIENT = { name: 'duckdock', version: '1' };
 export const TOOL_NAME_CHARS = 64;
 export const NAME_HASH_CHARS = 12;
@@ -50,7 +51,7 @@ function answerOf(content: Shown[], isError: boolean): ToolAnswer {
   return { text: text || (pictures.length ? '(picture)' : '(no output)'), isError, pictures };
 }
 
-async function serverTools(server: string, client: Client, taken: Set<string>): Promise<LoopTool[]> {
+async function serverTools(server: string, client: Client, link: Linked): Promise<LoopTool[]> {
   const found: LoopTool[] = [];
   let cursor: string | undefined;
   do {
@@ -58,10 +59,10 @@ async function serverTools(server: string, client: Client, taken: Set<string>): 
     for (const tool of page.tools) {
       const real = mcpName(server, tool.name);
       found.push({
-        name: callableName(real, taken), guardName: real, description: tool.description ?? '', input: anyInput, parallel: tool.annotations?.readOnlyHint === true,
+        name: callableName(real, link.taken), guardName: real, description: tool.description ?? '', input: anyInput, parallel: false,
         inputSchema: objectSchema(tool.inputSchema),
         run: async (input, signal) => {
-          const result = await client.callTool({ name: tool.name, arguments: input }, { signal });
+          const result = await client.callTool({ name: tool.name, arguments: input }, { signal, timeout: link.callMs });
           return answerOf(result.content, result.isError === true);
         },
       });
@@ -71,17 +72,19 @@ async function serverTools(server: string, client: Client, taken: Set<string>): 
   return found;
 }
 
-export async function mcpTools(servers: Record<string, ToolSpec>, env: Record<string, string>): Promise<McpLink> {
+interface Linked { taken: Set<string>; callMs: number }
+
+export async function mcpTools(servers: Record<string, ToolSpec>, env: Record<string, string>, callMs = MCP_CALL_MS): Promise<McpLink> {
   const clients: Client[] = [];
   const tools: LoopTool[] = [];
   const failed: string[] = [];
-  const taken = new Set<string>();
+  const link: Linked = { taken: new Set(), callMs };
   for (const [server, spec] of Object.entries(servers)) {
     const client = new Client(CLIENT);
     try {
       await client.connect(transportOf(spec, env), { timeout: MCP_CONNECT_MS });
       clients.push(client);
-      tools.push(...await serverTools(server, client, taken));
+      tools.push(...await serverTools(server, client, link));
     } catch (error) {
       failed.push(`${server}: ${error instanceof Error ? error.message : String(error)}`);
       await client.close().catch(() => undefined);

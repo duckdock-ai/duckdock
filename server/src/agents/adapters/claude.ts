@@ -5,6 +5,7 @@ import { measuredOf } from './contextUsage.js';
 import { claudeRulesOf, claudeSettingSources } from './projectRules.js';
 import { agentEnv } from './hostEnv.js';
 import { noticeDue } from './turnsNotice.js';
+import { failsClosed } from './guarded.js';
 import { prefixKey, prefixTurn } from './prefixKey.js';
 import type { Options, SDKAssistantMessage, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { query } from '../claudeCode.js';
@@ -47,6 +48,7 @@ function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
 }
 
 export function optionsFor(spec: RunSpec, turns: Turns): Options {
+  const guard = failsClosed(spec.guard);
   const options: Options = {
     cwd: spec.cwd,
     abortController: spec.abort,
@@ -57,15 +59,16 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
     env: agentEnv(spec.env),
     canUseTool: async (name, input) => {
-      const v = await spec.guard(name, input, false);
+      const v = await guard(name, input, false);
       return v.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: v.reason ?? m().deniedByPolicy };
     },
     hooks: {
       PreToolUse: [{
-        ...(spec.asksPerson ? { timeout: GUARD_WAIT_S, onFailure: 'block' as const } : {}),
+        onFailure: 'block',
+        ...(spec.asksPerson ? { timeout: GUARD_WAIT_S } : {}),
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PreToolUse') return {};
-          const v = await spec.guard(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>, true);
+          const v = await guard(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>, true);
           if (v.allow) return {};
           return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: v.reason ?? m().deniedByPolicy } };
         }],

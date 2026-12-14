@@ -11,9 +11,14 @@ import { z } from 'zod';
 import { extensionRunTools } from './extensionPoints.js';
 import { loadedAtStart, ofOtherRole, runMayHave, STEP_RESULT } from './runToolSets.js';
 import { m } from '../platform/i18n.js';
+import { rateLimit } from '../platform/rateLimit.js';
 
 const RUN_TOKEN_BYTES = 24;
 export const RPC_UNAUTHORIZED = -32001;
+export const RPC_RATE_LIMITED = -32029;
+export const MCP_CALLS_PER_WINDOW = 300;
+export const MCP_RATE_WINDOW_MS = 60_000;
+const calls = rateLimit(MCP_CALLS_PER_WINDOW, MCP_RATE_WINDOW_MS);
 
 const runs = new Map<string, ToolContext>();
 const tools = (): (DockTool | SlowTool)[] => [...memoryTools, ...diagramTools, ...runTools(), ...processTools, ...modelTools, ...serviceTools];
@@ -70,8 +75,14 @@ export async function serveMcp<Who>(c: Context, tools: McpTool<Who>[], who: Who,
   finally { await server.close(); }
 }
 
+export function overRate(c: Context, caller: string): Response | null {
+  const wait = calls.take(caller);
+  return wait === null ? null : c.json(fail(RPC_RATE_LIMITED, m().mcpRateLimited(wait)), HTTP.tooMany, { 'retry-after': String(wait) });
+}
+
 export async function handleBridge(c: Context): Promise<Response> {
-  const ctx = runs.get((c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, ''));
+  const token = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const ctx = runs.get(token);
   if (!ctx) return c.json(fail(RPC_UNAUTHORIZED, 'unknown or expired run token'), HTTP.unauthorized);
-  return serveMcp(c, runToolsOf(ctx), ctx, DUCKDOCK_SERVER);
+  return overRate(c, token) ?? serveMcp(c, runToolsOf(ctx), ctx, DUCKDOCK_SERVER);
 }
