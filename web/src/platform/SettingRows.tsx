@@ -7,10 +7,11 @@ import { NavIcon } from './icons';
 const SETTING_KIND = 'setting';
 const marked = (mark: string | undefined) => (mark ? pointMark(SETTING_KIND, mark) : {});
 
-export function SettingGroup({ title, hint, more, mark, children }: { title?: string; hint?: string; more?: string; mark?: string; children: ReactNode }) {
+interface GroupProps { title?: string; hint?: string; more?: string; mark?: string; badge?: ReactNode; children: ReactNode }
+export function SettingGroup({ title, hint, more, mark, badge, children }: GroupProps) {
   return (
     <section className="set-group-panel" {...marked(mark)}>
-      {title && <header><Text weight="semibold">{title}</Text>{hint && <GroupHint hint={hint} more={more} />}</header>}
+      {title && <header><span className="set-group-title"><Text weight="semibold">{title}</Text>{badge}</span>{hint && <GroupHint hint={hint} more={more} />}</header>}
       <div className="pref-rows">{children}</div>
     </section>
   );
