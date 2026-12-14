@@ -86,16 +86,22 @@ const HEADING_SHIFT = 1;
 const DEEPEST_HEADING = 6;
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decoded = (text: string) => text.replace(/&(#\d+|[a-z]+);/gi, (whole, name: string) => (name.startsWith('#') ? String.fromCodePoint(Number(name.slice(1))) : ENTITIES[name.toLowerCase()] ?? whole));
+const TOKEN = /<[^<>]*>?|[^<]+|</g;
+const TAG = /^<\/?\s*([a-z0-9]+)/i;
+const BREAK_TAGS = ['p', 'table', 'ul', 'ol', 'div'];
+function tagText(tag: string): string {
+  const name = TAG.exec(tag)?.[1]?.toLowerCase() ?? '';
+  const closing = tag.startsWith('</');
+  const level = /^h([1-6])$/.exec(name)?.[1];
+  if (level) return closing ? '\n\n' : `\n\n${'#'.repeat(Math.min(DEEPEST_HEADING, Number(level) + HEADING_SHIFT))} `;
+  if (BREAK_TAGS.includes(name)) return '\n\n';
+  if (name === 'li' && !closing) return '\n- ';
+  if (name === 'br' || (name === 'tr' && closing)) return '\n';
+  if ((name === 'td' || name === 'th') && !closing) return ' | ';
+  return '';
+}
 export function htmlToMarkdown(html: string): string {
-  return decoded(html
-    .replace(/<h([1-6])[^>]*>/gi, (_, level: string) => `\n\n${'#'.repeat(Math.min(DEEPEST_HEADING, Number(level) + HEADING_SHIFT))} `)
-    .replace(/<\/h[1-6]>|<\/?p[^>]*>|<\/?table[^>]*>/gi, '\n\n')
-    .replace(/<li[^>]*>/gi, '\n- ')
-    .replace(/<br\s*\/?>|<\/tr>/gi, '\n')
-    .replace(/<t[dh][^>]*>/gi, ' | ')
-    .replace(/<[^>]+>/g, ''))
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return (html.match(TOKEN) ?? []).map((token) => (token.startsWith('<') ? tagText(token) : decoded(token))).join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 async function docxText(bytes: Uint8Array): Promise<ParsedDocument> {
   const mammoth = await import('mammoth');
