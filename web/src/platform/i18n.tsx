@@ -437,7 +437,7 @@ const ru = {
     offHint: 'Изоляция выключена: командная строка агента может всё, что может ваш пользователь на этой машине, — писать в любые папки, ходить в сеть, запускать скачанное.',
     toggle: 'Изолировать командную строку агентов',
     turnedOn: 'Изоляция включена', turnedOff: 'Изоляция выключена',
-    hosts: 'Разрешённые адреса', hostsHint: 'По одному в строке. Звёздочка в начале — все поддомены: *.github.com. Свой компьютер (localhost) разрешён всегда.', hostsSaved: 'Адреса сохранены', hostsNone: 'Пока ни одного: агенты достают только до этого компьютера',
+    hosts: 'Разрешённые адреса', hostsHint: 'По одному в строке. Звёздочка в начале — все поддомены: *.github.com. Порты этого компьютера открываются по одному: localhost:5432, или все сразу: localhost:*. Порты самого DuckDock закрыты всегда.', hostsSaved: 'Адреса сохранены', hostsNone: 'Пока ни одного: агенты не выходят в сеть, а на этом компьютере достают только до своих процессов',
   },
   startForm: {
     about: 'Что спросить у человека или ведущего агента, когда задача запускается на этом пайплайне.', fieldTitle: 'Название поля', kind: 'Тип', hint: 'Подсказка', choices: 'Варианты', choicesHint: 'Через запятую', accept: 'Какие файлы', acceptHint: 'Например image/*, .pdf, .glb', required: 'Обязательное',
@@ -2665,7 +2665,7 @@ const en: Dict = {
     offHint: 'Isolation is off: the shell of an agent can do whatever your user can on this machine: write anywhere, reach the network, run what it downloads.',
     toggle: 'Isolate the shell of agents',
     turnedOn: 'Isolation is on', turnedOff: 'Isolation is off',
-    hosts: 'Allowed hosts', hostsHint: 'One per line. A leading star means every subdomain: *.github.com. This machine (localhost) is always allowed.', hostsSaved: 'Hosts saved', hostsNone: 'None yet: agents reach only this machine',
+    hosts: 'Allowed hosts', hostsHint: 'One per line. A leading star means every subdomain: *.github.com. Ports of this machine open one by one, localhost:5432, or all at once, localhost:*. The ports of DuckDock itself stay closed.', hostsSaved: 'Hosts saved', hostsNone: 'None yet: agents stay off the network and reach only their own processes on this machine',
   },
   pointer: { says: (who, act) => `${who} ${act}`, opens: (who, what) => `${who} opens: ${what}`, fills: (who) => `${who} fills in`, waits: (who) => `${who} waits for your answer`, back: (who) => `${who} goes back`, acts: { creates: 'creates', changes: 'changes', opens: 'opens', writes: 'writes to the agent', removes: 'removes' } },
   drafts: { note: (who) => `${who} proposes this. Nothing is saved yet.`, faster: 'Faster', showAll: 'Show all now', pace: 'Draft playback', paceHint: 'How fast the lead agent fills a form in front of you. Kept in this browser.', paces: { normal: 'Normal', slow: 'Slow', instant: 'Instant' }, save: 'Save', discard: 'Do not save', shows: (who) => `${who} proposes a draft`, title: 'Draft', changes: 'What changes', taken: (taken, all) => `${taken} of ${all} chosen`, saveTaken: (count) => `Save the chosen ${count}` },

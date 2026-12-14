@@ -16,7 +16,7 @@ const outside = realpathSync(mkdtempSync(join(root, 'outside-')));
 const placeOf = (isolated: boolean): ShellPlace => ({
   scope: scopeOf(work, [], scratch),
   env: { PATH: process.env.PATH ?? '' },
-  isolation: isolated ? { write: [work], read: [work], denyRead: [outside], denyWrite: [] } : null,
+  isolation: isolated ? { write: [work], read: [work], denyRead: [outside], denyWrite: [], local: { any: false, ports: [], never: [] } } : null,
   proxy: null,
 });
 

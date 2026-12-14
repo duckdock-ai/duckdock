@@ -25,7 +25,7 @@ export function keepModeRules(session: Pick<HereSession, 'id' | 'mode'>, by: str
   if (rules.length ? current !== wanted : current !== undefined) replaceTemplateRules({ scope: 'session', id: session.id }, wanted, rules, by);
 }
 
-function hostsOf(session: HereSession): string[] | null {
+export function hostsOf(session: HereSession): string[] | null {
   const project = getProject(session.project_id);
   return project && isolated(project) ? allowedHosts(project) : null;
 }

@@ -77,7 +77,7 @@ export async function workbench(spec: RunSpec): Promise<Workbench> {
   const proxy = spec.isolation ? await startProxy(async (host) => spec.guard(NETWORK_ASK, { host }, false)) : null;
   const env = agentEnv(spec.env);
   const shells = shellLog(dbSessionStore);
-  const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, processes: shells };
+  const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, processes: shells, localPorts: spec.localPorts };
   const servers = await mcpTools({ ...spec.tools, ...spec.pluginParts?.mcp }, env);
   const builtins = builtinTools(place, spec.model);
   const without = new Set(spec.withoutTools ?? []);

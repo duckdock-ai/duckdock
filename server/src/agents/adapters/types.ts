@@ -47,12 +47,14 @@ export interface RunSpec {
   waitsOnPerson?: () => boolean;
   resumedAfterPerson?: boolean;
   isolation?: Isolation;
+  localPorts?: () => number[];
   plugins?: string[];
   pluginConfigs?: Record<string, { options: Record<string, unknown> }>;
   pluginParts?: { skills: SkillRef[]; mcp: Record<string, ToolSpec> };
 }
 
-export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[] }
+export interface LocalReach { any: boolean; ports: number[]; never: number[] }
+export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach }
 
 export type AgentEvent =
   | { type: 'started'; sessionId: string }

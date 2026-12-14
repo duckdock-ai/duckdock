@@ -6,7 +6,7 @@ import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { MALFORMED_CALL, NETWORK_ASK, summarize, type GuardVerdict, type RunSpec } from '../agents/adapters/types.js';
-import { addEvent, getAgent, getAsk, livePermissionRulesOf, type Agent, type Stage } from '../db.js';
+import { addEvent, getAgent, getAsk, getTask, livePermissionRulesOf, type Agent, type Stage } from '../db.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
 import { openAsk, personKey } from './asks.js';
 import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
@@ -16,7 +16,8 @@ import { DUCKDOCK_HOME } from '../platform/home.js';
 import { freePort } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
 import { allowedHosts } from '../projects/hosts.js';
-import { fileWriters, guard, isolated, isolationOf } from './policy.js';
+import { fileWriters, guard, isolated, isolationOf, localReachOf } from './policy.js';
+import { runningPorts } from './confinement.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
 import { personAfter } from './route.js';
@@ -136,9 +137,9 @@ function malformedVerdict(repeats: RepeatGuard, input: Record<string, unknown>, 
   return repeat.note ? { allow: true, note: repeat.note } : { allow: true };
 }
 
-export function guardOf(run: AgentRun, isolation?: RunSpec['isolation']): RunSpec['guard'] {
+export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 0): RunSpec['guard'] {
   const { task, state: { runId }, worktree } = run;
-  const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run), unreadable: isolation?.denyRead ?? [] };
+  const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run), unreadable: isolation?.denyRead ?? [], localPorts: runPorts(run, port) };
   const agent = run.at.stage.name;
   const repeats = repeatGuard((tool, times) => addEvent(task.id, 'guardrail', 'dock', m().repeatNote(tool, times), { runId, detail: JSON.stringify({ tool, agent, repeat: times }) }));
   const subagents = subagentGuard(run);
@@ -168,10 +169,13 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation']): RunSpe
 }
 
 export const runIsolated = (run: AgentRun): boolean => isolated(run.at.project) || isolatedByStep(run.at.stage);
+export const runPorts = (run: AgentRun, port: number) => (): number[] => [...(port ? [port] : []), ...runningPorts(run.task.id)()];
 export function isolationFor(run: AgentRun, scratch: string, runtime: string[]): Pick<RunSpec, 'isolation'> {
   const { project } = run.at;
   if (!runIsolated(run)) return {};
-  return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime }) };
+  const branch = run.inPlace ? null : getTask(run.task.id)?.branch ?? null;
+  const local = localReachOf(hostsFor(run));
+  return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime, branch, local }) };
 }
 export const REPEAT_NOTE = 3;
 export const REPEAT_LIMIT = 20;

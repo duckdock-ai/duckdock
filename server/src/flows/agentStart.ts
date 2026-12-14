@@ -29,7 +29,8 @@ import { AgentRun, Started, agentSessions } from './agentRun.js';
 import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.js';
 import { noteNeeded } from './handoff.js';
 import { runCheck } from './stepPolicy.js';
-import { browses, effortOfRun, guardOf, hostsFor, isolationFor, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { folderConfinement, runLaunch } from './confinement.js';
+import { browses, effortOfRun, guardOf, hostsFor, isolationFor, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 
 async function performerOf(run: AgentRun) {
@@ -59,7 +60,7 @@ export async function workplace(project: Project, task: Task): Promise<{ worktre
   if (made) noteCarried(task, await carryFiles(project, worktree));
   if (!made || !command) return { worktree, branch };
   setTask(task.id, { activity: m().preparing(command), heartbeat: Date.now() }, false);
-  const prepared = await runCheck(command, worktree);
+  const prepared = await runCheck(command, worktree, folderConfinement(project, worktree, { id: task.id, branch }));
   if (!prepared.ok) {
     await dropWorktree(project, worktree);
     throw new Error(m().prepareFailed(command, prepared.output));
@@ -149,8 +150,9 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     sessionId,
     abort: run.state.abort,
     env,
-    tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run)) } : {}) },
-    guard: guardOf(run, limits.isolation),
+    tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run), port) } : {}) },
+    guard: guardOf(run, limits.isolation, port),
+    localPorts: runPorts(run, port),
     ...inboxOf(run, runtime),
     waitsOnPerson: personWaits(run, afterPerson),
     resumedAfterPerson: afterPerson,
@@ -159,5 +161,6 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     ...extensionRunParts(project.id),
     ...limits,
   };
+  ctx.launch = runLaunch({ readOnly: readsOnly(run), guard: spec.guard, isolation: limits.isolation, env: sandbox, ports: runPorts(run, port) });
   return { agent, sessionKey, session, stream: runtime.start(spec), port, connectionId: connection.id, again: { runtime, spec, ctx } };
 }

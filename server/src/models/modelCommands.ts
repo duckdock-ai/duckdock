@@ -10,7 +10,7 @@ import { proofsOf } from './coverage.js';
 import { codeAbout, codeOverview, findingsOf, projectGraph } from './projectGraph.js';
 import { FINDING } from './codeGraph.shared.js';
 import { PLAN_ACTIONS } from '../shapes/plan.shared.js';
-import { codeGraphAt } from './codeGraph.js';
+import { codeGraphAt, serverPlaceOf } from './codeGraph.js';
 import { baseTexts, git, taskDiff } from '../platform/git.js';
 import { checkModels, type ModelRun } from './check.js';
 import { confirm, driftOf, readModel } from './manifest.js';
@@ -113,11 +113,12 @@ export const taskChangeMap = define({
     if (!task.worktree) throw new CommandError('invalid', m().noWorktree);
     const owner = project(task.project_id);
     const diff = await taskDiff(owner, task);
-    const graph = await codeGraphAt(task.worktree, diff);
+    const isolation = serverPlaceOf(owner, task.worktree, task);
+    const graph = await codeGraphAt(task.worktree, diff, undefined, isolation);
     const asked = { plan: planOf(task.id), proofs: proofsOf(task.worktree, graph) };
     if (!graph.analysed || !removesLines(diff)) return changeMap(graph, diff, { ...asked, before: null });
     const texts = await baseTexts(owner, task, pathsOf(diff));
-    return changeMap(graph, diff, { ...asked, before: { graph: await codeGraphAt(task.worktree, diff, texts), texts } });
+    return changeMap(graph, diff, { ...asked, before: { graph: await codeGraphAt(task.worktree, diff, texts, isolation), texts } });
   },
 });
 
@@ -143,7 +144,7 @@ export const taskPlan = define({
   },
 });
 
-const projectCode = async (id: string) => { const root = project(id).repo_path; return projectGraph(await codeGraphAt(root, await git(root, 'status', '--porcelain').catch(() => ''))); };
+const projectCode = async (id: string) => { const root = project(id).repo_path; return projectGraph(await codeGraphAt(root, await git(root, 'status', '--porcelain').catch(() => ''), undefined, null)); };
 
 export const projectCodeWhole = define({
   name: 'project.code_whole',

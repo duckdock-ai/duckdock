@@ -65,7 +65,11 @@ export const sourcePick = define({
 
 const MAX_HOSTS = 100;
 const MAX_HOST_CHARS = 253;
-const hostRule = z.string().trim().toLowerCase().max(MAX_HOST_CHARS).regex(/^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/);
+const MAX_PORT = 65_535;
+const NAMED_HOST = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+const LOCAL_PORT = /^localhost:(\*|[1-9]\d{0,4})$/;
+const localPortFits = (rule: string) => !LOCAL_PORT.test(rule) || rule.endsWith(':*') || Number(rule.split(':')[1]) <= MAX_PORT;
+const hostRule = z.string().trim().toLowerCase().max(MAX_HOST_CHARS).refine((rule) => NAMED_HOST.test(rule) || LOCAL_PORT.test(rule)).refine(localPortFits);
 
 export const projectRepository = define({
   name: 'project.repository',

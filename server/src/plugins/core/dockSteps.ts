@@ -23,12 +23,13 @@ import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, checksStep, pullStep } from
 import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
 import { CHECK_RETRIES, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import { folderConfinement } from '../../flows/confinement.js';
 import { EVIDENCE_KIND, EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
 
 const MAX_WAIT_MINUTES = 10_080;
 const CHECK_TAIL_CHARS = 2000;
 async function checked(project: Project, task: Task, worktree: string, step: string, timeoutMs?: number) {
-  const check = await runCheck(project.check_command, worktree, timeoutMs);
+  const check = await runCheck(project.check_command, worktree, folderConfinement(project, worktree, task), timeoutMs);
   const data = { command: project.check_command, output: check.output.slice(-CHECK_TAIL_CHARS) };
   await recordEvidence({ task, project, kind: EVIDENCE_KIND.check, step, source: EVIDENCE_SOURCE.check, status: check.ok ? 'passed' : 'failed', data });
   return check;
@@ -119,12 +120,12 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
   [STEP.command]: {
     inWorktree: true,
     trial: true,
-    run: async ({ task, stage, timeoutMs }) => {
+    run: async ({ project, task, stage, timeoutMs }) => {
       const command = stage.settings?.command?.trim();
       if (!command) return holds(m().stepNotSet(stage.name));
       if (!task.worktree) return holds(m().noWorktree);
       setTask(task.id, { activity: m().checkRunning(command), heartbeat: Date.now() }, false);
-      const result = await runCheck(command, task.worktree, timeoutMs);
+      const result = await runCheck(command, task.worktree, folderConfinement(project, task.worktree, task), timeoutMs);
       const output = { command, passed: result.ok, output: result.output };
       return result.ok ? ends(PASS, { note: m().commandPassed(stage.name, command), output }) : ends('fail', { note: m().commandFailed(stage.name, command), input: m().checkFailedInput(command, result.output), output });
     },

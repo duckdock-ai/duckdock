@@ -20,7 +20,7 @@ const outside = join(root, 'outside.txt');
 for (const folder of [work, scratch, secrets, hooks]) mkdirSync(folder, { recursive: true });
 writeFileSync(join(secrets, 'key'), 'secret');
 writeFileSync(join(root, 'token'), 'token');
-const isolation: Isolation = { write: [work, scratch], read: [work], denyRead: [secrets, join(root, 'token')], denyWrite: [hooks] };
+const isolation: Isolation = { write: [work, scratch], read: [work], denyRead: [secrets, join(root, 'token')], denyWrite: [hooks], local: { any: false, ports: [], never: [] } };
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const placeOf = (proxy: string | null): ShellPlace => ({ scope: scopeOf(work, [], scratch), env: { PATH: process.env.PATH ?? '' }, isolation, proxy });
