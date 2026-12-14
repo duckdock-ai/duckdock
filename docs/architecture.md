@@ -401,6 +401,10 @@ A template is a ready set of the four things above, not a special mode.
 The rule: the simple case stays simple. A project from a folder with one person sees a board of three columns and
 a flow of two steps; the words "release", "environment", "CI" appear only where they have been set up.
 
+### Hidden keys
+
+A key that shows up in what an agent or a command prints is hidden before DuckDock stores or shows it: every line of the task feed (tool calls and their output, failures), every chat line and the live draft of the lead agent, notices, the refusal text of a command, the output of a process as people read it, and the log. One module does it (`server/src/platform/redact.ts`) from rules kept as data in `server/src/platform/secretShapes.shared.ts`: the shapes of provider keys and tokens (also used by the secrets step of the gate), a private key block, a signed token, and a value after a name such as token, secret, password or key when it looks random. A hash, a commit id, a UUID, a path and a plain word stay. The key is replaced by `[hidden key]`. What an agent itself reads from a tool is left whole: an agent that reads a file and writes it back would otherwise write the placeholder over the real value.
+
 ## What we do not do
 
 - A board does not get its own statuses and its own tasks: it is a view of the shared tasks.

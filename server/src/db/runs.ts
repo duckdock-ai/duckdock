@@ -1,3 +1,4 @@
+import { redacted } from '../platform/redact.js';
 import { and, count, desc, eq, gt, gte, ne, sql } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
@@ -18,12 +19,12 @@ export const listEvents = (taskId: string): TaskEvent[] => orm.select().from(eve
 export function addEvent(taskId: string, kind: string, actor: string, text: string, more: { runId?: string | null; detail?: string } = {}) {
   const runId = more.runId ?? null;
   const detail = more.detail ?? '';
-  const event = orm.insert(events).values({ task_id: taskId, run_id: runId, ts: Date.now(), kind, actor, text, detail }).returning().get();
+  const event = orm.insert(events).values({ task_id: taskId, run_id: runId, ts: Date.now(), kind, actor, text: redacted(text), detail: redacted(detail) }).returning().get();
   announce({ type: 'event', event });
   return event;
 }
 export function setEventDetail(id: number, detail: string) {
-  const event = orm.update(events).set({ detail }).where(eq(events.id, id)).returning().get();
+  const event = orm.update(events).set({ detail: redacted(detail) }).where(eq(events.id, id)).returning().get();
   if (event) announce({ type: 'event', event });
 }
 
