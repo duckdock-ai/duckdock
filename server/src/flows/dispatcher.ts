@@ -37,6 +37,7 @@ import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
+import { MEMORY_RECHECK_MS, machineNow, machineWait, noteMachineLoad, type Machine, type MachineWait, type MachineWork } from './machineSlots.js';
 
 export const stepErrorInput = (step: string, error: string) => `The previous step "${step}" failed with this error:\n${error}\n\nFind the cause and do what this step is for.`;
 
@@ -78,42 +79,90 @@ function aloneAt(task: Task, running: boolean): string[] {
   } catch { return []; }
 }
 
-function wakeHere(p: Project, taken: Record<Performer, number>, places: Record<Performer, number>) {
-  for (const t of runningTasks(p.id).filter((one) => waitsHere(one) && !sleeps(one))) {
+interface Seat { project: Project; places: Record<Performer, number>; taken: Record<Performer, number>; held: Set<string> }
+interface Gate { machine: Machine; taken: Record<MachineWork, number>; waitsForMemory: number }
+let memoryTimer: ReturnType<typeof setTimeout> | undefined;
+
+function seatOf(project: Project): Seat {
+  const taken: Record<Performer, number> = { agent: 0, dock: 0, human: 0 };
+  const running = runningTasks(project.id);
+  for (const t of running.filter((one) => !waitsHere(one))) taken[workOf(t)] += 1;
+  return { project, places: placesFor(project), taken, held: new Set(running.flatMap((t) => aloneAt(t, true))) };
+}
+
+const machineLabels = () => [m().waitsForMemory, m().waitsForMachine];
+function waitForMachine(task: Task, wait: MachineWait, gate: Gate) {
+  if (wait !== 'slots') gate.waitsForMemory += 1;
+  const label = wait === 'slots' ? m().waitsForMachine : m().waitsForMemory;
+  if (task.activity === label) return;
+  setTask(task.id, { activity: label }, false);
+  const { machine } = gate;
+  say(task.id, null, wait === 'slots' ? m().waitsForMachineLine(machine.slots.agent) : wait === 'memory' ? m().waitsForMemoryLine(machine.free ?? 0, machine.floor) : m().memoryUnknown);
+}
+
+function roomFor(task: Task, work: Performer, seat: Seat, gate: Gate): boolean {
+  if (seat.taken[work] + 1 > seat.places[work]) {
+    if (machineLabels().includes(task.activity)) setTask(task.id, { activity: '' }, false);
+    return false;
+  }
+  const wait = work === PERFORMER.human ? null : machineWait(gate.machine, gate.taken, work);
+  if (wait) waitForMachine(task, wait, gate);
+  return wait === null;
+}
+
+function seated(work: Performer, seat: Seat, gate: Gate) {
+  seat.taken[work] += 1;
+  if (work !== PERFORMER.human) gate.taken[work] += 1;
+}
+
+function wakeHere(seat: Seat, gate: Gate) {
+  for (const t of runningTasks(seat.project.id).filter((one) => waitsHere(one) && !sleeps(one))) {
     const work = workOf(t);
-    if (taken[work] + 1 > places[work]) continue;
+    if (!roomFor(t, work, seat, gate)) continue;
     const woken = claimWaiting(t.id);
     if (!woken) continue;
-    taken[work] += 1;
+    seated(work, seat, gate);
     const stage = stageAt(routeIfAny(woken) ?? { stages: [] }, woken.stage_id);
     if (stage) addEvent(t.id, 'system', 'dock', m().wokeToCheck(stage.name));
-    void runTask(woken, p);
+    void runTask(woken, seat.project);
   }
+}
+
+function queued(seats: Seat[]): { task: Task; seat: Seat }[] {
+  const ranked = seats.flatMap((seat) => {
+    const schema = projectProperties(seat.project);
+    return readyTasks(seat.project.id).filter((task) => !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, seat, rank: priorityRank(schema, taskProps(task)) }));
+  });
+  return ranked.sort((a, b) => a.rank - b.rank || a.task.updated - b.task.updated);
+}
+
+function startIfRoom(t: Task, seat: Seat, gate: Gate) {
+  const alone = aloneAt(t, false);
+  if (alone.some((name) => seat.held.has(name))) return;
+  const work = workOf(t);
+  if (!roomFor(t, work, seat, gate)) return;
+  const claimed = claimTask(t.id, m().preparingWorktree);
+  if (!claimed) return;
+  seated(work, seat, gate);
+  for (const name of alone) seat.held.add(name);
+  void runTask(claimed, seat.project);
+}
+
+function recheckMemory(waiting: boolean) {
+  clearTimeout(memoryTimer);
+  memoryTimer = waiting ? setTimeout(tick, MEMORY_RECHECK_MS) : undefined;
 }
 
 export function tick() {
   noAnswers();
   wakeAtNext();
-  for (const p of listProjects()) {
-    const places = placesFor(p);
-    const taken: Record<Performer, number> = { agent: 0, dock: 0, human: 0 };
-    for (const t of runningTasks(p.id).filter((one) => !waitsHere(one))) taken[workOf(t)] += 1;
-    wakeHere(p, taken, places);
-    const schema = projectProperties(p);
-    const waiting = readyTasks(p.id).filter((task) => !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, rank: priorityRank(schema, taskProps(task)) })).sort((a, b) => a.rank - b.rank);
-    const held = new Set(runningTasks(p.id).flatMap((t) => aloneAt(t, true)));
-    for (const { task: t } of waiting) {
-      const alone = aloneAt(t, false);
-      if (alone.some((name) => held.has(name))) continue;
-      const work = workOf(t);
-      if (taken[work] + 1 > places[work]) continue;
-      const claimed = claimTask(t.id, m().preparingWorktree);
-      if (!claimed) continue;
-      taken[work] += 1;
-      for (const name of alone) held.add(name);
-      void runTask(claimed, p);
-    }
-  }
+  const seats = listProjects().map(seatOf);
+  const gate: Gate = { machine: machineNow(), taken: { agent: 0, dock: 0 }, waitsForMemory: 0 };
+  for (const seat of seats) { gate.taken.agent += seat.taken.agent; gate.taken.dock += seat.taken.dock; }
+  for (const seat of seats) wakeHere(seat, gate);
+  for (const { task, seat } of queued(seats)) startIfRoom(task, seat, gate);
+  noteMachineLoad(gate.taken, gate.waitsForMemory);
+  recheckMemory(gate.waitsForMemory > 0);
 }
 
 function routeOf(task: Task): Pipeline {

@@ -21,7 +21,7 @@ const KNOWN: Record<string, string> = {
   'projects/linked.ts': 'git reads of a linked project',
   'projects/sources.ts': 'git and gh to read where a project comes from',
   'services/hostCommands.ts': 'gh and other host programs with fixed arguments',
-  'admin/machine.ts': 'vm_stat for the machine view',
+  'platform/machine.ts': 'vm_stat for the free memory of the machine',
   'agents/connections.ts': 'version and sign-in checks of agent programs',
   'people/auth.ts': 'sign-in programs the operator starts',
   'knowledge/skillInstall.ts': 'git clone of a skill the operator installs',
