@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { referenceMentions, scannedFile } from './reference-names.js';
+import { CORE_STEP_TYPES } from '../server/src/plugins/core/coreStepTypes.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const STANDARD = 'docs/engineering.md';
@@ -175,12 +176,44 @@ function settingsTableDrift(settings: Set<string>): string[] {
   return [...settings].filter((key) => !listed.includes(key)).map((key) => `${CONFIG_PAGE} does not list the setting ${key}`);
 }
 
+const STEP_PAGE = 'website/docs/concepts/step-types.md';
+const STEP_HEADING = /^### `([\w.-]+)`/;
+const FIRST_CELL = /^\|([^|]*)\|/;
+
+function stepSections(): Map<string, string[]> {
+  const sections = new Map<string, string[]>();
+  let current: string[] | null = null;
+  for (const line of readFileSync(join(ROOT, STEP_PAGE), 'utf8').split('\n')) {
+    const id = STEP_HEADING.exec(line)?.[1];
+    if (id) { current = []; sections.set(id, current); } else if (line.startsWith('## ')) current = null;
+    else current?.push(line);
+  }
+  return sections;
+}
+
+function stepTypesDrift(): string[] {
+  const sections = stepSections();
+  const declared = CORE_STEP_TYPES.map((type) => type.id);
+  return [
+    ...CORE_STEP_TYPES.flatMap((type) => {
+      const settings = type.settings ?? [];
+      const rows = (sections.get(type.id) ?? []).flatMap((line) => matches(FIRST_CELL.exec(line)?.[1] ?? '', CODE_SPAN));
+      return [
+        ...(type.does ? [] : [`the step type ${type.id} has no does: say what it does in its declaration`]),
+        ...settings.filter((setting) => !setting.does).map((setting) => `the setting ${setting.id} of the step type ${type.id} has no does: say what it is in its declaration`),
+        ...(sections.has(type.id) ? settings.filter((setting) => !rows.includes(setting.id)).map((setting) => `${STEP_PAGE} does not describe the setting ${setting.id} of the step type ${type.id}`) : [`${STEP_PAGE} has no section for the step type ${type.id}`]),
+      ];
+    }),
+    ...[...sections.keys()].filter((id) => !declared.includes(id)).map((id) => `${STEP_PAGE} describes the step type ${id}, which no declaration has`),
+  ];
+}
+
 function referenceNames(): string[] {
   const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((path) => path && scannedFile(path) && existsSync(join(ROOT, path)));
   return tracked.flatMap((path) => referenceMentions(readFileSync(join(ROOT, path), 'utf8')).map(({ line, name }) => `${path}:${line} names "${name}"; say what DuckDock does in its own words`));
 }
 
-const found = [...GUIDES.flatMap(missingPaths), ...areaDrift(), ...layerDrift(), ...referenceNames(), ...siteDrift()];
+const found = [...GUIDES.flatMap(missingPaths), ...areaDrift(), ...layerDrift(), ...referenceNames(), ...siteDrift(), ...stepTypesDrift()];
 for (const line of found) console.error(`  ${line}`);
 if (found.length) { console.error(`\ndocs: ${found.length} findings. Change the guides, the docs site or the lint layers in the same change as the code.`); process.exit(1); }
 console.log('docs: ok');

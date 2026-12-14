@@ -72,6 +72,7 @@ export default {
     api.step(
       {
         id: 'release-notes.changelog',
+        does: 'Passes when the task changed the changelog file.',
         performer: 'dock',
         section: 'checks',
         proves: true,
@@ -80,7 +81,7 @@ export default {
           { id: 'fail', to: 'author', rework: true, failure: true },
         ],
         settings: [
-          { id: 'file', required: true, words: { en: { label: 'Changelog file', hint: 'A path in the repository', example: 'CHANGELOG.md' } } },
+          { id: 'file', required: true, does: 'The changelog file, a path in the repository.', words: { en: { label: 'Changelog file', hint: 'A path in the repository', example: 'CHANGELOG.md' } } },
         ],
         words: { en: { label: 'Changelog', hint: 'Passes when the task changed the changelog file.' } },
       },
@@ -145,7 +146,8 @@ failed with the reason.
 | `performer` | Who performs it: `agent`, `dock` or `human`. |
 | `section` | Where the step panel of the editor lists the type: `agents`, `people`, `checks`, `git`, `services`, `branching`, `waiting` or `pipelines`. |
 | `outcomes` | The outcomes the step can end with. |
-| `settings` | The settings a step of this type takes: each has an `id`, may be `required`, and carries `words`. |
+| `does` | One sentence in English on what the step does. The lead agent reads it in `list_workflow` when it builds a pipeline. |
+| `settings` | The settings a step of this type takes: each has an `id`, may be `required`, carries `words`, and says in `does` what it is. |
 | `words` | What the editor shows, per language: `label`, `hint`, `example`. Without the current language, `en` is shown. |
 | `readOnly` | The step does not change files. |
 | `timed` | The step's policy can set a time limit per try. |

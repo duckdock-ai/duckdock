@@ -13,9 +13,10 @@ export interface StepOutcome {
 }
 export interface OutcomeWhen { setting: string; is: string }
 export interface StepWords { label: string; hint?: string; example?: string }
-export interface StepSetting { id: string; required?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: readonly string[]; fallback?: string; values?: boolean; long?: boolean; words?: Record<string, StepWords> }
+export interface StepSetting { id: string; does?: string; required?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: readonly string[]; fallback?: string; values?: boolean; long?: boolean; words?: Record<string, StepWords> }
 export interface StepType {
   id: string;
+  does?: string;
   performer: Performer;
   section: StepSection;
   outcomes: StepOutcome[];
@@ -45,6 +46,26 @@ export interface StepRun {
   trial?: true;
   tryOut?: (asked: TryOut) => Promise<Tried | Held>;
   run: (ctx: { task: Task; project: Project; stage: Stage; timeoutMs: number; signal?: AbortSignal }) => Promise<StepResult>;
+}
+
+const outcomeLine = (o: StepOutcome) => {
+  const notes = [o.rework ? 'counts as a rework round' : '', o.when ? `only when ${o.when.setting} is ${o.when.is}` : ''].filter(Boolean);
+  return `${o.id} → ${o.to}${notes.length ? ` (${notes.join('; ')})` : ''}`;
+};
+const settingLine = (s: StepSetting) => {
+  const facts = [s.required ? 'required' : '', s.choices ? s.choices.join(' | ') : '', s.fallback !== undefined ? `default ${s.fallback.replace(/\n/g, ', ')}` : ''].filter(Boolean);
+  return `  - ${s.id}${facts.length ? ` (${facts.join('; ')})` : ''}${s.does ? `: ${s.does}` : ''}`;
+};
+export function describeStepType(t: StepType): string {
+  const facts = [
+    `performed by ${t.performer}${t.readOnly ? ' (read-only)' : ''}`,
+    `outcomes: ${t.outcomes.map(outcomeLine).join(', ')}`,
+    t.records?.length ? `records evidence: ${t.records.join(', ')}` : '',
+    t.proves ? 'proves the work' : '',
+    t.needsProof ? 'needs proof before it' : '',
+  ].filter(Boolean);
+  const settings = t.settings?.length ? `\n  settings:\n${t.settings.map(settingLine).join('\n')}` : '';
+  return `${t.id}: ${t.does ? `${t.does} ` : ''}${facts.join('; ')}${settings}`;
 }
 
 const types = new Map<string, StepType>();

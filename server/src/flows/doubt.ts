@@ -5,7 +5,8 @@ import { getProject, getTask, RUN_KIND, runsSince, taskCriteria, type Project, t
 import { CommandError, define } from '../platform/command.js';
 import { taskDiff } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
-import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
+import { EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
+import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 
 export const DOUBT_ROUNDS = 3;
 const CLAIM_CHARS = 4000;

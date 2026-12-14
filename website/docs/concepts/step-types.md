@@ -246,6 +246,11 @@ service has, and fill in the fields of that action; the key comes from the conne
 shared connection, or "the task author's" connection of a service (`@author:github`): then the author's own
 connection is used, or the shared one when they have none.
 
+| Setting | Required | What it is |
+|---|---|---|
+| `connection` | yes | A shared service connection, or `@author:<service>` for the task author's own. |
+| `action` | yes | The action of that service. Its fields follow. |
+
 | Service | Actions |
 |---|---|
 | GitHub | Comment on an issue or pull request, create, read or close an issue, add a label, open or merge a pull request, run a workflow, run a workflow and wait for its result, create a release |
@@ -419,6 +424,9 @@ The task waits for you: accept it, or return it with a comment.
 | `form` | no | A decision form: fields the person fills in when accepting, which later steps read. |
 | `accept` | no | The name of the accepting button. Empty: <Label>Apply changes</Label> when a merge follows, <Label>Accept result</Label> when the task has no branch, otherwise <Label>Accept</Label>. |
 | `back` | no | The name of the returning button. Empty: <Label>Return with a remark</Label>. |
+| `criteria` | no | The decision criteria: checks over the evidence and the task's values, such as `{{evidence.check.status}}` equals `passed`, that must hold to accept. Without the evidence a criterion is not met. |
+| `criteria_combine` | no | `all` (the default): every criterion must hold; `any`: one is enough. |
+| `criteria_block` | no | `on`: the task cannot be accepted while the criteria do not hold, unless a person accepts anyway and gives a reason. |
 
 - **Outcomes:** `pass`; `changes` sends the task back to the first step.
 - **Needs proof.**

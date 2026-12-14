@@ -5,8 +5,8 @@ import { commitWork, revisionOf, type CommitWriter } from '../platform/git.js';
 import { readJson } from '../platform/stored.js';
 import { checksOf, passes, type Check } from '../shapes/condition.shared.js';
 import { announce } from '../platform/lifecycle.js';
+import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 
-export const EVIDENCE_KIND = { review: 'review', check: 'check', goals: 'goals', risk: 'risk', links: 'links' } as const;
 export const EVIDENCE_SOURCE = { review: 'review', check: 'check', worker: 'worker', doubter: 'doubter', person: 'person', risk: 'risk' } as const;
 export const OPEN_FIELD = 'open';
 const YES = 'yes';
