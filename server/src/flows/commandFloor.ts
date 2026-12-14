@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { posix } from 'node:path';
 import type { Messages } from '../platform/i18n.js';
-import { commandLines, expandBraces, MAX_SHELL_NESTING, nestedScript, shellPieces, type ShellPiece } from './shellWords.js';
+import { commandLines, expandBraces, MAX_SHELL_NESTING, nestedScript, PROGRAM_OUTPUT, shellPieces, type ShellPiece } from './shellWords.js';
 
 export type DenyKey = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
 
@@ -54,6 +54,18 @@ const REDIRECT_AMPERSANDS = /[<>]&|&>|\|&/g;
 const BACKGROUND = '&';
 const FED = /[(<`]/;
 const SUBSTITUTION = /\$\(|`|<\(/;
+const MAX_COMMAND_CHARS = 128_000;
+const MAX_SIMPLE_COMMANDS = 25_000;
+const MAX_VARIANTS = 16;
+const INVISIBLE = /[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/u;
+const CONTROL_CODES = { lastLow: 0x1f, tab: 0x09, newline: 0x0a, carriageReturn: 0x0d, delete: 0x7f } as const;
+const KEPT_CONTROLS: number[] = [CONTROL_CODES.tab, CONTROL_CODES.newline, CONTROL_CODES.carriageReturn];
+const VARIABLE = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-])(?:(:?[-=?+])([^}]*))?\}|([A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-]))/g;
+const ASSIGNED_VALUE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
+const LITERAL_VARIABLES = new Set(['HOME']);
+const DEFAULTING = new Set([':-', '-', ':=', '=']);
+const ALTERNATE = new Set([':+', '+']);
+const PROGRAM_SUBSTITUTED = /^(\$\(|`)/;
 
 const GIT_DENY: [string, DenyKey][] = [['push', 'denyGitPush'], ['worktree', 'denyWorktree']];
 const GIT_PROGRAM = 'git';
@@ -150,10 +162,11 @@ function runnerOf(argv: string[]): Runner | null {
   return null;
 }
 
+interface Seen extends ShellPiece { unknown: boolean }
 const substitutesSource = (word: string) => SUBSTITUTION.test(word) && shellPieces(word).some((piece) => FED.test(piece.lead) && isCodeSource(piece.argv));
 const endsStatement = (lead: string) => STATEMENT_ENDS.some((end) => lead.includes(end)) || lead.replace(REDIRECT_AMPERSANDS, '').includes(BACKGROUND);
-function statementsOf(pieces: ShellPiece[]): ShellPiece[][] {
-  const statements: ShellPiece[][] = [];
+function statementsOf(pieces: Seen[]): Seen[][] {
+  const statements: Seen[][] = [];
   for (const piece of pieces) {
     const last = statements.at(-1);
     if (!last || endsStatement(piece.lead)) statements.push([piece]); else last.push(piece);
@@ -161,17 +174,71 @@ function statementsOf(pieces: ShellPiece[]): ShellPiece[][] {
   return statements;
 }
 
-function runsFetchedCode(statement: ShellPiece[]): boolean {
+function runsFetchedCode(statement: Seen[]): boolean {
   let runnerSeen = false;
   for (const [at, piece] of statement.entries()) {
-    const runner = runnerOf(piece.argv);
+    const runner = piece.unknown ? 'stdin' : runnerOf(piece.argv);
     const piped = piece.lead.includes(PIPE) && statement.slice(0, at).some((one) => isCodeSource(one.argv));
     if (runner === 'stdin' && piped) return true;
+    if (piece.lead.includes(PROGRAM_OUTPUT) && isCodeSource(piece.argv)) return true;
     if (runnerSeen && FED.test(piece.lead) && isCodeSource(piece.argv)) return true;
     runnerSeen ||= runner !== null;
     if (runnerSeen && piece.argv.some(substitutesSource)) return true;
   }
   return false;
+}
+
+function assignmentsOf(pieces: ShellPiece[]): Map<string, string[]> {
+  const values = new Map<string, string[]>();
+  for (const word of pieces.flatMap((piece) => piece.argv)) {
+    const assigned = ASSIGNED_VALUE.exec(word);
+    if (assigned?.[1] !== undefined && assigned[2] !== undefined) values.set(assigned[1], [...(values.get(assigned[1]) ?? []), assigned[2]]);
+  }
+  return values;
+}
+
+interface Expanded { values: string[]; unresolved: boolean }
+function choicesOf(match: RegExpExecArray, vars: Map<string, string[]>): Expanded {
+  const [whole, braced, operator = '', word = '', plain] = match;
+  const name = braced ?? plain ?? '';
+  if (LITERAL_VARIABLES.has(name)) return { values: [whole], unresolved: false };
+  const known = vars.get(name);
+  if (ALTERNATE.has(operator)) return { values: [word, ''], unresolved: false };
+  const fallback = DEFAULTING.has(operator) ? [word] : [];
+  if (known) return { values: [...known, ...fallback], unresolved: false };
+  return fallback.length ? { values: fallback, unresolved: false } : { values: [''], unresolved: true };
+}
+const product = (lists: string[][]): string[][] => lists.reduce<string[][]>((all, list) => all.flatMap((done) => list.map((one) => [...done, one])).slice(0, MAX_VARIANTS), [[]]);
+function spliced(word: string, matches: RegExpExecArray[], picked: string[]): string {
+  let text = '';
+  let from = 0;
+  for (const [at, match] of matches.entries()) {
+    text += word.slice(from, match.index) + (picked[at] ?? '');
+    from = match.index + match[0].length;
+  }
+  return text + word.slice(from);
+}
+function expandWord(word: string, vars: Map<string, string[]>): Expanded {
+  const matches = [...word.matchAll(VARIABLE)];
+  if (!matches.length) return { values: [word], unresolved: false };
+  const choices = matches.map((match) => choicesOf(match, vars));
+  return { values: product(choices.map((one) => one.values)).map((picked) => spliced(word, matches, picked)), unresolved: choices.some((one) => one.unresolved) };
+}
+function seenOf(piece: ShellPiece, vars: Map<string, string[]>): Seen[] {
+  const words = piece.argv.flatMap(expandBraces);
+  const expanded = words.map((word) => expandWord(word, vars));
+  const unknown = programsAt(words).some((at) => expanded[at]?.unresolved === true || PROGRAM_SUBSTITUTED.test(words[at] ?? ''));
+  return product(expanded.map((one) => one.values)).map((argv) => ({ argv: argv.filter((word, at) => word !== '' || words[at] === ''), lead: piece.lead, unknown }));
+}
+
+const hasControl = (text: string) => [...text].some((ch) => {
+  const code = ch.codePointAt(0) ?? 0;
+  return (code <= CONTROL_CODES.lastLow && !KEPT_CONTROLS.includes(code)) || code === CONTROL_CODES.delete;
+});
+function findingOf(command: string): DenyKey | null {
+  if (INVISIBLE.test(command)) return 'denyInvisible';
+  if (hasControl(command)) return 'denyControl';
+  return command.length > MAX_COMMAND_CHARS ? 'denyUnchecked' : null;
 }
 
 function gitSubcommand(argv: string[], from: number): string {
@@ -204,17 +271,34 @@ function deniedSubcommand(subcommand: string): DenyKey | null {
   return GIT_DENY.find(([name]) => named(first, name))?.[1] ?? null;
 }
 
+function seenPieces(command: string): Seen[] | null {
+  const pieces = shellPieces(command);
+  if (pieces.length > MAX_SIMPLE_COMMANDS) return null;
+  const vars = assignmentsOf(pieces);
+  return pieces.flatMap((piece) => seenOf(piece, vars));
+}
+
 function shellDenial(command: string, depth: number): DenyKey | null {
-  const pieces = shellPieces(command).map((piece) => ({ argv: piece.argv.flatMap(expandBraces), lead: piece.lead }));
+  const pieces = seenPieces(command);
+  if (!pieces) return 'denyUnchecked';
   if (pieces.some((piece) => programIn(piece.argv, PRIVILEGE) !== undefined)) return 'denySudo';
   if (pieces.some((piece) => removesSystem(piece.argv))) return 'denyRmRoot';
   if (statementsOf(pieces).some(runsFetchedCode)) return 'denyPipeToShell';
-  if (depth >= MAX_SHELL_NESTING) return null;
-  for (const word of pieces.flatMap((piece) => piece.argv).filter(nestedScript)) {
-    const nested = shellDenial(word, depth + 1);
-    if (nested) return nested;
+  const nested = pieces.flatMap((piece) => piece.argv).filter(nestedScript);
+  if (depth >= MAX_SHELL_NESTING) return nested.length ? 'denyUnchecked' : null;
+  for (const word of nested) {
+    const denial = shellDenial(word, depth + 1);
+    if (denial) return denial;
   }
   return null;
 }
 
-export const commandDenial = (command: string): DenyKey | null => shellDenial(command, 0) ?? gitDenial(command);
+function hasUnknownProgram(command: string, depth: number): boolean {
+  const pieces = seenPieces(command) ?? [];
+  if (pieces.some((piece) => piece.unknown || piece.lead.includes(PROGRAM_OUTPUT))) return true;
+  return depth < MAX_SHELL_NESTING && pieces.flatMap((piece) => piece.argv).filter(nestedScript).some((word) => hasUnknownProgram(word, depth + 1));
+}
+
+const readable = (command: string) => command.normalize('NFKC');
+export const commandDenial = (command: string): DenyKey | null => findingOf(command) ?? shellDenial(readable(command), 0) ?? gitDenial(readable(command));
+export const unknownProgram = (command: string): boolean => hasUnknownProgram(readable(command), 0);

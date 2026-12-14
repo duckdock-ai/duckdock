@@ -11,6 +11,8 @@ const BRACE_GROUP = /^(.*?)\{([^{}]*,[^{}]*)\}(.*)$/s;
 const MAX_BRACE_WORDS = 64;
 const NESTED_SCRIPT = /[\s;&|`<>()]|\$\(/;
 export const MAX_SHELL_NESTING = 4;
+export const PROGRAM_OUTPUT = '@';
+const ASSIGNED = /^[A-Za-z_][A-Za-z0-9_]*=/;
 
 export interface ShellPiece { argv: string[]; lead: string }
 interface Scan { text: string; at: number; word: string | null; argv: string[]; lead: string; pieces: ShellPiece[] }
@@ -71,6 +73,9 @@ function ansiQuoted(scan: Scan) {
   }
 }
 
+const atProgram = (scan: Scan) => scan.word === null && scan.argv.every((word) => ASSIGNED.test(word));
+const opens = (scan: Scan, separator: string) => endCommand(scan, atProgram(scan) ? `${separator}${PROGRAM_OUTPUT}` : separator);
+
 function step(scan: Scan) {
   const ch = scan.text[scan.at] ?? '';
   const next = scan.text[scan.at + 1] ?? '';
@@ -79,7 +84,8 @@ function step(scan: Scan) {
   else if (ch === "'") singleQuoted(scan);
   else if (ch === '"') doubleQuoted(scan);
   else if (ch === '$' && next === "'") ansiQuoted(scan);
-  else if (ch === '$' && next === '(') { endCommand(scan, '$('); scan.at += 2; }
+  else if (ch === '$' && next === '(') { opens(scan, '$('); scan.at += 2; }
+  else if (ch === '`') { opens(scan, ch); scan.at += 1; }
   else if (ifs) { endWord(scan); scan.at += ifs.length; }
   else if (BLANKS.has(ch)) { endWord(scan); scan.at += 1; }
   else if (SEPARATORS.has(ch)) { endCommand(scan, ch); scan.at += 1; }
