@@ -9,10 +9,10 @@ import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
 import { accounts, claudeSignedIn, installHint, programOf, programRuns, settingsAt, type Provider } from '../people/auth.js';
 import { z } from 'zod';
 import { m } from '../platform/i18n.js';
-import { failureOf, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
+import { DUCKDOCK_RUNTIME, failureOf, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
 import { ModelError, type ModelErrorKind } from './adapters/duckdock/transcript.js';
 import type { AgentEventOf } from './adapters/types.js';
-import { directApiOf, DUCKDOCK_RUNTIME, type DirectApi } from './directApi.js';
+import { directApiOf, type DirectApi } from './directApi.js';
 import { present } from '../platform/present.shared.js';
 
 const KEY_BYTES = 32;

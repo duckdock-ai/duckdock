@@ -86,28 +86,71 @@ tools.
 
 ## Search
 
-### By words
+Agents search four kinds of knowledge with one search (`memory_search`, and `memory_read` to read a finding):
 
-A page is cut into chunks: by `##` sections, and a long section into smaller parts. Chunks have their own
-full-text index, rebuilt when the page changes. Search by words always works.
+| Source | What is in it | Marked as |
+|---|---|---|
+| **Pages** | The knowledge pages of the project | `rule` when a person confirmed the page, `note` otherwise |
+| **Documents** | Files of the repository: README and `docs/` when turned on, in every format DuckDock reads | `note`, as of a commit of the main branch |
+| **Past tasks** | Done and stopped tasks: what was asked, the report and hand-off, the review, the decisions and what people said | `history` |
+| **Conversations** | Earlier conversations with the lead agent: the questions, the final answers, what was decided and saved | `history` |
 
-### Search terms
+Every finding says which it is, so an agent follows a rule, checks a note against the code and treats history
+as past work that may be out of date. Raw tool output and run logs are never indexed. Search is per project, so
+findings follow the access to the project.
 
-So that a question finds a page written in other words or another language, a small model writes search
-terms for each chunk once, in Russian and English. The terms go into the same full-text index. The model is
-the setting <Setting>knowledge_terms_model</Setting> (`haiku` by default); empty turns this off.
+### Documents of the repository
 
-### By meaning
+Documents stay in the repository and are read from the main branch: nothing is copied into knowledge. Turn them
+on in <Label>Knowledge</Label> → search, in the Knowledge step of the first run, or with the command `knowledge.documents` and
+a list of globs (README and `docs/` by default). `AGENTS.md` and `CLAUDE.md` are never taken: agents get them
+as rules already. A file is read again only when its content on the main branch changes: when DuckDock
+starts, when a task starts and when a task is done.
 
-Search by meaning is optional. It is turned on by the setting <Setting>knowledge_embed_model</Setting>, and the
-vector service is at <Setting>knowledge_embed_url</Setting> (a service that speaks the Ollama API). Vectors are
-computed in the background and compared in the server process, with no separate store. The two lists, by
-words and by meaning, are merged by rank.
+Markdown and text, PDF and Word (DOCX) are read out of the box; a [plugin](./skills-and-plugins.md) adds other
+formats with `api.documentParser`. A Word document is read as plain text. A PDF keeps its page numbers, so a finding cites the page (`section p12:
+page 12`). A scanned PDF without a text layer, an encrypted file or one over 20 MB is listed as left out, with
+the reason, in <Label>Knowledge</Label> → search and in the first run.
+
+### Knowledge about the files an agent touches
+
+A page that names a file or a folder in backquotes (`` `src/billing/fees.ts` ``) reaches the agent that opens,
+edits or runs that file, once per session, the same way the rules of a folder do. A confirmed standard or
+gotcha comes whole; any other page comes as a pointer. A page that names many paths is an overview and is left
+out.
+
+### At the start
+
+A task agent starts with a short list of what is related to its task, as pointers with the section that
+matched, from the same search. A new conversation with the lead agent starts with a pointer to earlier
+conversations on the same subject when they are among the first findings.
+
+### By words, terms and meaning
+
+Every source is cut into chunks by sections, with the path of headings (`Payments › Refunds`). Search by
+words always works. So that a question finds text written in other words or in another language, the model
+of a connection writes search terms in Russian and English for every chunk once (<Setting>knowledge_terms_model</Setting>; on a
+connection that does not serve that model, its cheapest one).
+
+Search by meaning is optional and runs through a connection with the OpenAI API: Ollama, LM Studio, vLLM or a
+cloud service. Choose the connection and the model in <Label>Knowledge</Label> → search, or with `knowledge.vectors`; the
+model answers a real request before anything is saved. A local model is the default; a connection that is
+not on this machine is marked, because the text of the knowledge goes there, and the lead agent asks a person
+before choosing it. `bge-m3` finds text written in another language than the question. The lists by words
+and by meaning are merged by rank.
 
 Failures are not hidden. If the service does not answer, search goes by words and says so in the tool answer
-and on a banner in <Label>Knowledge</Label>.
+and in Knowledge.
 
-All three settings are in [Configuration](../reference/configuration.md#settings).
+### Text that gives orders
+
+Text from documents, tasks and agents may try to give orders to an agent. Invisible characters are taken out
+of what is searched, and a chunk whose text reads like instructions (ignore the earlier rules, speak as the
+system, send secrets out, hidden HTML) is marked in every finding and listed for a person in Knowledge →
+search. The mark is a signal, not a block: what agents may do is set by the rights of their step and by a
+person's confirmation.
+
+All settings are described in [Configuration](../reference/configuration.md#settings).
 
 ## Skills
 

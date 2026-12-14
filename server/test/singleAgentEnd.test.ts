@@ -50,7 +50,8 @@ const model = Bun.serve({
   fetch: async (req) => {
     if (new URL(req.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     const { messages } = askedShape.parse(await req.json());
-    const first = JSON.stringify(messages[0]?.content ?? '');
+    const whole = JSON.stringify(messages[0]?.content ?? '');
+    const first = whole.slice(Math.max(0, whole.indexOf(String.raw`\n\n---\n\n`)));
     const title = Object.keys(SCRIPTS).find((one) => first.includes(one));
     const script = title ? SCRIPTS[title] : undefined;
     if (title) asked.set(title, (asked.get(title) ?? 0) + 1);

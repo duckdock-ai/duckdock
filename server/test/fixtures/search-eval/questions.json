@@ -1,0 +1,1203 @@
+{
+ "questions": [
+  {
+   "ask": "как вернуть деньги клиенту",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Возвраты идут на исходный способ оплаты"
+    }
+   ]
+  },
+  {
+   "ask": "refund to another card",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Возвраты идут на исходный способ оплаты"
+    }
+   ]
+  },
+  {
+   "ask": "сколько идёт возврат на карту",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Возвраты идут на исходный способ оплаты"
+    }
+   ]
+  },
+  {
+   "ask": "спор по платежу с банком",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Chargeback rules"
+    }
+   ]
+  },
+  {
+   "ask": "customer disputed the charge",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Chargeback rules"
+    }
+   ]
+  },
+  {
+   "ask": "percent()",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Chargeback rules"
+    }
+   ]
+  },
+  {
+   "ask": "which package manager do we use",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Use pnpm"
+    }
+   ]
+  },
+  {
+   "ask": "каким менеджером пакетов пользуемся",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Use pnpm"
+    }
+   ]
+  },
+  {
+   "ask": "pnpm-lock.yaml",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Use pnpm"
+    }
+   ]
+  },
+  {
+   "ask": "сколько задач идёт одновременно",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Очередь задач и слоты"
+    }
+   ]
+  },
+  {
+   "ask": "how many tasks run in parallel",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Очередь задач и слоты"
+    }
+   ]
+  },
+  {
+   "ask": "heron-42",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Release codename"
+    }
+   ]
+  },
+  {
+   "ask": "как называется релиз",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Release codename"
+    }
+   ]
+  },
+  {
+   "ask": "как восстановить данные после сбоя",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Резервные копии базы"
+    }
+   ]
+  },
+  {
+   "ask": "database backup schedule",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Резервные копии базы"
+    }
+   ]
+  },
+  {
+   "ask": "how do people log in",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Authentication: passkeys first"
+    }
+   ]
+  },
+  {
+   "ask": "вход без пароля",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Authentication: passkeys first"
+    }
+   ]
+  },
+  {
+   "ask": "как писать commit message",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Формат сообщений коммитов"
+    }
+   ]
+  },
+  {
+   "ask": "too many requests error",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Rate limits for the public API"
+    }
+   ]
+  },
+  {
+   "ask": "ограничение числа запросов",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Rate limits for the public API"
+    }
+   ]
+  },
+  {
+   "ask": "можно ли писать hex цвет",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Тёмная тема и цвета"
+    }
+   ]
+  },
+  {
+   "ask": "where does a task keep its files",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Worktree per task"
+    }
+   ]
+  },
+  {
+   "ask": "что запускается перед merge",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Проверка перед слиянием"
+    }
+   ]
+  },
+  {
+   "ask": "когда приходит письмо",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Email notifications"
+    }
+   ]
+  },
+  {
+   "ask": "how long are events kept",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Логи и их хранение"
+    }
+   ]
+  },
+  {
+   "ask": "какая модель у ревьюера",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Model choice for agents"
+    }
+   ]
+  },
+  {
+   "ask": "branch naming",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Как называть ветки"
+    }
+   ]
+  },
+  {
+   "ask": "почему диспетчер завис",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Incident: stuck dispatcher on 2026-11-02"
+    }
+   ]
+  },
+  {
+   "ask": "untranslated string",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Перевод интерфейса"
+    }
+   ]
+  },
+  {
+   "ask": "где лежат токены",
+   "lang": "ru",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Secrets storage"
+    }
+   ]
+  },
+  {
+   "ask": "spending cap per day",
+   "lang": "en",
+   "group": "short",
+   "answer": [
+    {
+     "page": "Стоимость запусков"
+    }
+   ]
+  },
+  {
+   "ask": "How does a task get its own copy of the code to work in?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "README.md",
+     "needles": [
+      "code changes happen in **their own git worktree**",
+      "Every task has its own branch and worktree"
+     ]
+    },
+    {
+     "file": "docs/contributing.md",
+     "needles": [
+      "each in its own git worktree"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Does the lead agent ask the person before running something that cannot be undone?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "By default a destructive command requires confirmation"
+     ]
+    },
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "whether the lead agent asks the person first"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "How are the keys of model connections kept on disk?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "stored encrypted like every key"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Why is the system prompt not changed when a session is resumed?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "keeps the system prompt of its first turn: a new one sent later is ignored",
+      "a resumed conversation keeps the system prompt of its first turn"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "How does signing in to GitHub work without a client secret?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "no client secret or private key lives on the person's machine"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "How does the interface learn that data changed on the server?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "Everything the server tells the interface over `/api/stream`"
+     ]
+    },
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "The interface never polls for data a change event can deliver"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Can a review step change files in the repository?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "The rights of an agent are set in three places"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "What can a plugin register and how is it mounted?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "A plugin adds to DuckDock through one contract"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Where do I put a new text that a person sees in the interface?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "Add every new string to both dictionaries"
+     ]
+    },
+    {
+     "file": "docs/contributing.md",
+     "needles": [
+      "every string a person sees is in both dictionaries"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "What does a reviewer look at in a pull request?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/review.md",
+     "needles": [
+      "Read the task and its acceptance criteria first"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "How should limits and timeouts be written in code?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "A named constant at the top of the module that owns it"
+     ]
+    },
+    {
+     "file": "docs/review.md",
+     "needles": [
+      "A limit, timeout, port or path written as a literal"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "How does one project run in several environments?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "An environment is a place where the project is running",
+      "A project does not have to resemble another one"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "What happens to a test that passes only sometimes?",
+   "lang": "en",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "A test that passes only sometimes is a bug in the test or the code"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как агент задачи предлагает правку знаний и когда она попадает в знания?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "is a proposal (`memory_proposals`), not an entry"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как работают расписания и шаги хостинга?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "**Schedules.** A project has schedules",
+      "**Starts by an event.** The same record starts tasks"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Сколько задач одновременно выполняется в одном проекте?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "Each kind has its own slots in the project"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Какие роли бывают у людей и что каждая может делать?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "**Access mode** is the setting `access`"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как работает поиск по смыслу и что будет, если сервис векторов не отвечает?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "Search by meaning is optional",
+      "Failures are not hidden. If the service does not answer"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как перенести данные DuckDock на другую машину или сделать резервную копию?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "A project archive (`project.import`"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Что показывает первый запуск и какие у него шаги?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "the first run is an introduction to the product"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как установить DuckDock?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "README.md",
+     "needles": [
+      "Get it from the [latest release]",
+      "curl -fsSL https://raw.githubusercontent.com/duckdock-ai/duckdock/main/install.sh"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Кого ждёт задача, остановленная на человеке?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "is the one place that answers what a task waits for from a person"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Можно ли запускать сервер на порту 4400 во время разработки?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "Never start anything on 4400/4401"
+     ]
+    },
+    {
+     "file": "docs/contributing.md",
+     "needles": [
+      "Ports 4400 and 4401 and the folder"
+     ]
+    },
+    {
+     "file": "docs/review.md",
+     "needles": [
+      "Anything that runs on ports 4400 or 4401"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как задача возвращается на доработку после проверки?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "A failed check sends the work back to the agent"
+     ]
+    },
+    {
+     "file": "README.md",
+     "needles": [
+      "A reviewing agent reads the change and passes it or sends it back"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как подписывать коммиты и оформлять pull request?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/contributing.md",
+     "needles": [
+      "Work on a short branch from `main`"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Почему в коде нет комментариев?",
+   "lang": "ru",
+   "group": "long",
+   "answer": [
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "**No comments in code**, of any kind"
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Should new clients still use the implicit grant?",
+   "lang": "en",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      8,
+      15
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Which PKCE challenge method should be used?",
+   "lang": "en",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      7,
+      8
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "How must the authorization server compare redirect URIs?",
+   "lang": "en",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Is the resource owner password credentials grant still allowed?",
+   "lang": "en",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "How should refresh tokens of public clients be protected?",
+   "lang": "en",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      9,
+      35,
+      36
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Which HTTP redirect status code must not be used after the user submits credentials?",
+   "lang": "en",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      34,
+      35
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "How can a client defend against mix-up attacks?",
+   "lang": "en",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      19,
+      20,
+      21
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как защитить страницу авторизации от кликджекинга?",
+   "lang": "ru",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      38,
+      39
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как ограничить права токена доступа?",
+   "lang": "ru",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      9
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Чем опасны открытые редиректоры и как их избежать?",
+   "lang": "ru",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      33
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как защититься от CSRF в потоке авторизации?",
+   "lang": "ru",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      7,
+      26
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Можно ли передавать токен доступа в строке запроса URL?",
+   "lang": "ru",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      19
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как предотвратить внедрение чужого кода авторизации?",
+   "lang": "ru",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      22,
+      23
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "Как утекают коды и токены через заголовок Referer?",
+   "lang": "ru",
+   "group": "pdf",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      17,
+      18
+     ]
+    }
+   ]
+  },
+  {
+   "ask": "why did we stop using Redis for sessions?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Drop the Redis cache for sessions"
+    }
+   ]
+  },
+  {
+   "ask": "какая задача убрала экспорт в XML и почему?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Remove the legacy XML export"
+    }
+   ]
+  },
+  {
+   "ask": "which task added limits on how often the API can be called?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Rate limit the public API"
+    }
+   ]
+  },
+  {
+   "ask": "почему отказались от SMS для второго фактора?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Добавить двухфакторный вход"
+    }
+   ]
+  },
+  {
+   "ask": "where are invoice files stored now?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Move invoice PDFs to object storage"
+    }
+   ]
+  },
+  {
+   "ask": "кто и почему вернул задачу про счета на доработку?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Move invoice PDFs to object storage"
+    }
+   ]
+  },
+  {
+   "ask": "which mail service do we use now and why did we change it?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "task": "Switch the e-mail provider"
+    }
+   ]
+  },
+  {
+   "ask": "what did we decide about pushing notifications to the browser?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Notifications in the browser"
+    }
+   ]
+  },
+  {
+   "ask": "что мы решили про хранение вложений к задачам?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Хранение вложений"
+    }
+   ]
+  },
+  {
+   "ask": "what did we decide last week about the release schedule?",
+   "lang": "en",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Release cadence"
+    }
+   ]
+  },
+  {
+   "ask": "когда переносить аналитику с основной базы?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Analytics database"
+    }
+   ]
+  },
+  {
+   "ask": "кто утверждает релиз?",
+   "lang": "ru",
+   "group": "history",
+   "answer": [
+    {
+     "conversation": "Release cadence"
+    }
+   ]
+  }
+ ],
+ "starts": [
+  {
+   "title": "Keep GitLab tokens per person instead of shared",
+   "lang": "en",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "A service connection is either shared or one person's own"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Review steps must not be able to write files",
+   "lang": "en",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "The rights of an agent are set in three places"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Add a new step type from a plugin",
+   "lang": "en",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "A plugin adds to DuckDock through one contract"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Fix a flaky test in the dispatcher",
+   "lang": "en",
+   "answer": [
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "A test that passes only sometimes is a bug in the test or the code"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Remove support for the implicit grant in our OAuth client",
+   "lang": "en",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      8,
+      15
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Add PKCE to the sign-in flow",
+   "lang": "en",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      7,
+      8
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Показывать человеку, что задача ждёт его решения",
+   "lang": "ru",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "is the one place that answers what a task waits for from a person"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Ускорить поиск по знаниям",
+   "lang": "ru",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "Search by meaning is optional"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Перенос данных между установками DuckDock",
+   "lang": "ru",
+   "answer": [
+    {
+     "file": "docs/architecture.md",
+     "needles": [
+      "A project archive (`project.import`"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Проверять адрес возврата точным совпадением",
+   "lang": "ru",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Ротация refresh-токенов для публичных клиентов",
+   "lang": "ru",
+   "answer": [
+    {
+     "file": "docs/specs/oauth-security-bcp.pdf",
+     "pages": [
+      9,
+      35,
+      36
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Добавить новый язык интерфейса",
+   "lang": "ru",
+   "answer": [
+    {
+     "file": "docs/engineering.md",
+     "needles": [
+      "Add every new string to both dictionaries"
+     ]
+    }
+   ]
+  }
+ ],
+ "hints": [
+  {
+   "first": "Let's design how notifications reach the browser",
+   "answer": "Notifications in the browser"
+  },
+  {
+   "first": "Нужно решить, где лежат файлы задач",
+   "answer": "Хранение вложений"
+  },
+  {
+   "first": "Plan the next release and its date",
+   "answer": "Release cadence"
+  },
+  {
+   "first": "Отчёты тормозят, может пора вынести аналитику?",
+   "answer": "Analytics database"
+  },
+  {
+   "first": "Fix the typo on the pricing page",
+   "answer": ""
+  },
+  {
+   "first": "Добавь тёмную тему в настройки",
+   "answer": ""
+  },
+  {
+   "first": "Write unit tests for the cart total",
+   "answer": ""
+  },
+  {
+   "first": "Переименуй кнопку «Сохранить» в «Готово»",
+   "answer": ""
+  }
+ ]
+}

@@ -19,11 +19,12 @@ import { PROVIDERS } from '../people/auth.js';
 import { m } from '../platform/i18n.js';
 import { CommandError, run, type Actor } from '../platform/command.js';
 import { readEntry } from '../knowledge/memory.js';
-import { searchConversations, taskReport, waitsFor } from '../db.js';
+import { KNOWLEDGE_SOURCES, searchConversations, taskReport, waitsFor } from '../db.js';
 import { pageLink } from '../knowledge/links.shared.js';
 import { CHANGES_FILES, taskCreate, taskMessage, taskUpdate } from '../tasks/taskCommands.js';
 import { ENDS_SAID, pipelineEnds } from '../flows/ends.js';
-import { foundEntry, outline, searchByMeaning } from '../knowledge/memory.js';
+import { foundByMeaning, outline, readSection } from '../knowledge/memory.js';
+import { outlineIndexed, readIndexed } from '../knowledge/sources.js';
 import { memoryPlace, memorySave, memorySection } from '../knowledge/memoryCommands.js';
 import { improvementPropose, proposalShape } from '../improve/improvements.js';
 import { listModels } from '../agents/models.js';
@@ -175,13 +176,11 @@ export function memoryTools({ project, lead, tool }: Desk) {
       const found = searchConversations(project.id, query);
       return text(found.length ? found.map((f) => ({ conversation: f.title || f.conversation_id, when: new Date(f.ts).toISOString().slice(0, ISO_MINUTE_CHARS), who: f.role === 'user' ? 'operator' : 'you', text: f.text.slice(0, FOUND_MESSAGE_CHARS) })) : m().memoryNothing);
     }),
-    tool('memory_search', 'Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning. A hit names the section that matched.', { query: z.string() }, async ({ query }) => {
-      const { found, note } = await searchByMeaning(project.id, query);
-      return text(found.length ? [...found.map((e) => foundEntry(e, query)), ...(note ? [note] : [])] : note || m().memoryNothing);
-    }),
-    tool('memory_read', 'Read one memory entry in full by its id. After the text come the entries under it, the entries it links to and the entries that link to it.', { id: z.string() }, async ({ id }) => {
+    tool('memory_search', 'Search what the project knows: the knowledge pages, the documents of the repository, past tasks and earlier conversations, by words and, when search by meaning is set up, by meaning. A finding names its id, whether it is a rule, a note or history, and the section or page that matched.', { query: z.string(), source: z.enum(KNOWLEDGE_SOURCES).optional().describe('Search only this kind of knowledge') }, async ({ query, source }) => text(await foundByMeaning(project.id, query, { sources: source ? [source] : [] }))),
+    tool('memory_read', 'Read one finding in full by its id: a knowledge page (after its text come the entries under it, the entries it links to and the entries that link to it), a document of the repository, a past task or an earlier conversation. Pass section to read only that part.', { id: z.string(), section: z.string().optional() }, async ({ id, section }) => {
       const e = getMemory(id);
-      return text(e && e.project_id === project.id ? readEntry(e) : m().memoryNotFound);
+      if (e && e.project_id === project.id) return text(section ? readSection(e, section) : readEntry(e));
+      return text(readIndexed(project.id, id, section) ?? m().memoryNotFound);
     }),
     tool('memory_move', 'Put a memory entry under another entry, or at the top level when parent is omitted.', { id: z.string(), parent: z.string().optional() }, async ({ id, parent }) => {
       const e = getMemory(id);
@@ -190,7 +189,7 @@ export function memoryTools({ project, lead, tool }: Desk) {
     }),
     tool('memory_outline', 'List the sections of a memory entry: ids, headings, sizes, first lines. Use before editing a long entry.', { id: z.string() }, async ({ id }) => {
       const e = getMemory(id);
-      return text(e && e.project_id === project.id ? outline(e) : m().memoryNotFound);
+      return text(e && e.project_id === project.id ? outline(e) : outlineIndexed(project.id, id) ?? m().memoryNotFound);
     }),
     tool('memory_edit_section', 'Rewrite one section of a memory entry (the plan included) and leave the rest untouched. Prefer this to memory_save for an existing entry. `section` is an id from memory_outline; to add a section omit it and pass `heading`.', {
       id: z.string(), section: z.string().optional(), heading: z.string().optional(), body: z.string(),

@@ -9,7 +9,7 @@ import { skillNames } from '../db/skillNames.js';
 import { runToolParts } from '../flows/bridge.js';
 import { emptyOutcome } from '../flows/runtools.js';
 import { fileWriters, isolated, isolationOf, localReachOf, refuseShutPlace } from '../flows/policy.js';
-import { memoryBrief, type ToolContext } from '../knowledge/memory.js';
+import { memoryBriefFor, type ToolContext } from '../knowledge/memory.js';
 import { runSkills, skillsPrompt } from '../knowledge/skills.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { allowedHosts } from '../projects/hosts.js';
@@ -59,9 +59,9 @@ function modeNoteOf(turn: Turn, sessionId: string | null): string {
   return note;
 }
 
-function firstBrief(project: Project, session: HereSession, text: string, skills: string): string {
+async function firstBrief(project: Project, session: HereSession, text: string, skills: string): Promise<string> {
   const hosts = isolated(project) ? m().internetBrief(allowedHosts(project)) : '';
-  return [m().here.placeBrief(session.folder), memoryBrief(project.id, text), environmentBrief(project.id), hosts, hosts ? m().here.hostsBrief : '', skills].filter(Boolean).join('\n\n');
+  return [m().here.placeBrief(session.folder), await memoryBriefFor(project.id, text), environmentBrief(project.id), hosts, hosts ? m().here.hostsBrief : '', skills].filter(Boolean).join('\n\n');
 }
 
 async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSpec; runtime: AgentRuntime; connectionId: string; close: () => void }> {
@@ -83,7 +83,7 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
   const ctx: ToolContext = { projectId: project.id, taskId: null, author: agent.name, readOnly, role: readOnly ? 'review' : 'work', outcome: emptyOutcome(), skills, worktree: session.folder, only: HERE_TOOLS };
   const own = runToolParts(ctx, runtime.ownTools === true);
   const sessionId = turn.keepSession ? session.session_id : null;
-  const brief = sessionId ? '' : firstBrief(project, session, turn.text, skillsPrompt(skills));
+  const brief = sessionId ? '' : await firstBrief(project, session, turn.text, skillsPrompt(skills));
   const note = turn.keepSession && stopped.delete(session.id) ? m().here.wasStopped : '';
   const mode = modeNoteOf(turn, sessionId);
   const spec: RunSpec = {

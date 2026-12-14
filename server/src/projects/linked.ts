@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { getProject, type Project } from '../db.js';
-import { memoryBrief, searchMemory, type DockTool } from '../knowledge/memory.js';
+import { foundByMeaning, memoryBrief, type DockTool } from '../knowledge/memory.js';
 import { z } from 'zod';
 import { listOf, readJson } from '../platform/stored.js';
 
@@ -15,8 +15,6 @@ const LIST_LIMIT = 300;
 const SEARCH_LIMIT = 80;
 const NOTE_CHARS = 300;
 const GIT_OUTPUT_BYTES = 8_388_608;
-const KNOWLEDGE_FOUND = 5;
-const KNOWLEDGE_ENTRY_CHARS = 4000;
 
 const linkShape = z.object({ project_id: z.string(), note: z.string().catch('') });
 export function parseLinks(raw: unknown, self?: string): ProjectLink[] {
@@ -47,7 +45,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 export const findLinked = (linked: LinkedProject[] | undefined, name: string) => (linked ?? []).find((p) => p.name.toLowerCase() === name.toLowerCase() || p.id === name);
 const unknown = (linked: LinkedProject[] | undefined, name: string) => `No linked project "${name}". Linked: ${(linked ?? []).map((p) => p.name).join(', ') || 'none'}.`;
 const gitOut = (cwd: string, args: string[]) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: GIT_OUTPUT_BYTES, timeout: 15000 }); } catch (e) { return String((e as { stdout?: string }).stdout ?? ''); } };
-const inLinked = (read: (p: LinkedProject, args: Record<string, unknown>) => string): DockTool['run'] => (args, ctx) => {
+const inLinked = (read: (p: LinkedProject, args: Record<string, unknown>) => string | Promise<string>): DockTool['run'] => (args, ctx) => {
   const p = findLinked(ctx.linked, str(args.project));
   return p ? read(p, args) : unknown(ctx.linked, str(args.project));
 };
@@ -96,8 +94,7 @@ const linkedKnowledge: DockTool = {
   inputSchema: { type: 'object', properties: { project: projectProp, query: { type: 'string' } }, required: ['project'] },
   run: inLinked((p, args) => {
     if (!str(args.query)) return memoryBrief(p.id) || 'That project has no knowledge entries.';
-    const found = searchMemory(p.id, str(args.query)).slice(0, KNOWLEDGE_FOUND);
-    return found.length ? found.map(({ entry }) => `## ${entry.title}\n${entry.body.slice(0, KNOWLEDGE_ENTRY_CHARS)}`).join('\n\n---\n\n') : 'Nothing found.';
+    return foundByMeaning(p.id, str(args.query));
   }),
 };
 

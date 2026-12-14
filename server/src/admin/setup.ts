@@ -1,13 +1,18 @@
 import { z } from 'zod';
 import { checkConnection } from '../agents/connections.js';
-import { listConnections, listProjects } from '../db.js';
-import { checkEmbedder, findEmbedders } from '../knowledge/embeddings.js';
+import { getProject, listConnections, listProjects } from '../db.js';
+import { checkEmbedder, embedConnections, embedderNow, findEmbedders, ollamaHere, ollamaModels, suggestedEmbedder } from '../knowledge/embeddings.js';
+import { knowledgeVectors } from '../knowledge/indexCommands.js';
+import { DEFAULT_DOCUMENT_GLOBS, documentGlobs, previewDocuments } from '../knowledge/documents.js';
+import { placeService } from '../agents/ask.js';
+import { connectionCreate } from '../agents/connectionCommands.js';
+import { DUCKDOCK_RUNTIME, providerSpec } from '../agents/providers.shared.js';
 import { accounts } from '../people/auth.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { EMBED_MODEL, embedderSettings, MODEL_ROLES, setupLater, termsModel } from '../settings/config.js';
+import { embedderSettings, MODEL_ROLES, roleRun, setupLater, termsModel } from '../settings/config.js';
 import { installCommand, machineSteps } from './programs.js';
-import { SETUP_STATE, SETUP_STEPS, type SetupChecked, type SetupStatus, type SetupStep } from './setup.shared.js';
+import { SETUP_STATE, SETUP_STEPS, type SetupChecked, type SetupFix, type SetupStatus, type SetupStep } from './setup.shared.js';
 
 const NAMES_SHOWN = 3;
 
@@ -29,29 +34,41 @@ function projectStep(): SetupStep {
 }
 
 const TERMS_DEFAULT = 'haiku';
-function termsStep(): SetupStep {
+async function termsStep(): Promise<SetupStep> {
   const words = m().setup;
   const model = termsModel();
-  const fix = model ? null : { kind: 'setting' as const, key: MODEL_ROLES.terms.model, value: TERMS_DEFAULT, label: words.termsOn(TERMS_DEFAULT) };
+  const place = model ? null : await placeService({ connectionId: roleRun('terms').connectionId, model: TERMS_DEFAULT }).catch(() => null);
+  const fix = model ? null : { kind: 'setting' as const, key: MODEL_ROLES.terms.model, value: TERMS_DEFAULT, label: words.termsOn(place?.model || TERMS_DEFAULT) };
   return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(model) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
+}
+
+const OLLAMA_OPENAI = 'ollama-openai';
+async function localWithSuggested(): Promise<string> {
+  for (const c of embedConnections().filter((x) => x.local)) if ((await findEmbedders(c.id)).models.some((x) => x.name === suggestedEmbedder)) return c.id;
+  return '';
+}
+async function vectorsFix(): Promise<SetupFix> {
+  const words = m().setup;
+  const ready = await localWithSuggested();
+  if (ready) return { kind: 'run', name: knowledgeVectors.name, input: { connection_id: ready, model: suggestedEmbedder }, label: words.vectorsOn(suggestedEmbedder) };
+  const here = await ollamaModels(ollamaHere()).catch(() => null);
+  if (!here) return { kind: 'command', command: installCommand('ollama'), label: words.vectorsInstall };
+  if (!here.some((x) => x.name === suggestedEmbedder)) return { kind: 'command', command: `ollama pull ${suggestedEmbedder}`, label: words.vectorsPull(suggestedEmbedder) };
+  const spec = providerSpec(OLLAMA_OPENAI);
+  return { kind: 'run', name: connectionCreate.name, input: { name: spec?.name ?? OLLAMA_OPENAI, runtime: DUCKDOCK_RUNTIME, provider: OLLAMA_OPENAI, auth: 'endpoint', base_url: spec?.baseUrl ?? '', models: suggestedEmbedder }, label: words.vectorsConnect };
 }
 
 async function vectorsStep(): Promise<SetupStep> {
   const words = m().setup;
-  const { model, url } = embedderSettings();
+  const embedder = embedderNow();
   const base = { id: 'vectors' as const, required: false, title: words.vectors, benefit: words.vectorsBenefit };
-  if (model) return { ...base, state: SETUP_STATE.done, value: words.onWith(model), hint: '', checkable: true, fix: null };
-  const found = await findEmbedders(url);
-  const has = found.models.some((x) => x.name === found.suggested);
-  const fix = has ? { kind: 'setting' as const, key: EMBED_MODEL, value: found.suggested, label: words.vectorsOn(found.suggested) }
-    : found.reachable ? { kind: 'command' as const, command: `ollama pull ${found.suggested}`, label: words.vectorsPull(found.suggested) }
-      : { kind: 'command' as const, command: installCommand('ollama'), label: words.vectorsInstall };
-  return { ...base, state: SETUP_STATE.optional, value: words.off, hint: '', checkable: false, fix };
+  if (embedder) return { ...base, state: SETUP_STATE.done, value: words.onWith(embedder.model), hint: '', checkable: true, fix: null };
+  return { ...base, state: SETUP_STATE.optional, value: words.off, hint: '', checkable: false, fix: await vectorsFix() };
 }
 
 export async function setupStatus(): Promise<SetupStatus> {
   const [git, ...programs] = await machineSteps();
-  const steps = [...(git ? [git] : []), await agentStep(), projectStep(), termsStep(), await vectorsStep(), ...programs];
+  const steps = [...(git ? [git] : []), await agentStep(), projectStep(), await termsStep(), await vectorsStep(), ...programs];
   return { ready: steps.every((s) => s.state !== SETUP_STATE.todo), later: setupLater(), steps };
 }
 
@@ -63,7 +80,8 @@ const CHECKS: Partial<Record<SetupStep['id'], () => Promise<SetupChecked>>> = {
     return { ok: !!ok, detail: ok ? m().setup.agentAnswers(connection.name, detail) : reason || detail };
   },
   vectors: async () => {
-    const checked = await checkEmbedder(embedderSettings());
+    const { connectionId, model } = embedderSettings();
+    const checked = await checkEmbedder({ connectionId, model });
     return { ok: checked.ok, detail: checked.ok ? m().setup.vectorsAnswer(checked.dimensions) : checked.error };
   },
 };
@@ -86,5 +104,26 @@ export const setupCheck = define({
     const check = CHECKS[step];
     if (!check) throw new CommandError('invalid', m().setup.notCheckable(step));
     return check();
+  },
+});
+
+export const setupKnowledge = define({
+  name: 'setup.knowledge',
+  effect: 'read',
+  description: 'What the knowledge step of the first run offers for a project, without changing anything: the documents of its repository DuckDock would search (README and docs/ in every format it reads, PDF and Word included) with how many chunks each gives and which are left out and why, the rule files agents already get, the model that would write the search terms and how many requests that takes once, and whether search by meaning can be turned on with a model on this machine.',
+  input: z.object({ project_id: z.string() }),
+  run: async ({ project_id }) => {
+    const project = getProject(project_id);
+    if (!project) throw new CommandError('not_found', m().projectMissing);
+    const globs = documentGlobs(project);
+    const preview = await previewDocuments(project, globs.length ? globs : DEFAULT_DOCUMENT_GLOBS);
+    const terms = roleRun('terms');
+    const place = terms.model ? await placeService(terms).catch(() => null) : null;
+    const embedder = embedderNow();
+    return {
+      documents: { on: globs.length > 0, globs: globs.length ? globs : DEFAULT_DOCUMENT_GLOBS, files: preview.documents, rules: preview.rules },
+      terms: { on: !!terms.model, model: place?.model || terms.model, connection: place?.connection.name ?? '', requests: preview.documents.reduce((sum, d) => sum + d.chunks, 0) },
+      vectors: { on: !!embedder, model: embedder?.model ?? '', fix: embedder ? null : await vectorsFix() },
+    };
   },
 });

@@ -2,4 +2,4 @@
 
 exports[`two task runs of one project send DuckDock's own runtime the same bytes up to the first message 1`] = `"4e243c9952ae37b8"`;
 
-exports[`the Coder, the Researcher and the Reviewer of one project send DuckDock's own runtime the same tool list, so a run of one role reads the tools another role wrote 1`] = `"cd747c4b7f91633f"`;
+exports[`the Coder, the Researcher and the Reviewer of one project send DuckDock's own runtime the same tool list, so a run of one role reads the tools another role wrote 1`] = `"add47931b6858c06"`;

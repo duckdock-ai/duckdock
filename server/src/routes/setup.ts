@@ -12,7 +12,7 @@ import { m } from '../platform/i18n.js';
 import { escapeMarkup } from '../platform/markup.js';
 import { z } from 'zod';
 import { listModels } from '../agents/models.js';
-import { setupCheck, setupRead } from '../admin/setup.js';
+import { setupCheck, setupKnowledge, setupRead } from '../admin/setup.js';
 import { hostCliConnect, hostDeviceCancel, hostDevicePoll, hostDeviceStart, hostOptions } from '../services/hostCommands.js';
 import { hostRepositories } from '../services/hostRepos.js';
 import { toolServerCheck, toolServerCreate, toolServerDelete, toolServerUpdate } from '../agents/toolServerCommands.js';
@@ -21,6 +21,7 @@ const CLOSE_AFTER_MS = 2500;
 
 export function setupRoutes(app: Hono<Env>): void {
   app.get('/api/setup', (c) => command(c, setupRead, {}));
+  app.get('/api/projects/:id/setup/knowledge', (c) => command(c, setupKnowledge, { project_id: c.req.param('id') }));
   app.post('/api/setup/check', async (c) => command(c, setupCheck, await c.req.json()));
   app.get('/api/projects/:id/chat/commands', async (c) => {
     const project = getProject(c.req.param('id'));

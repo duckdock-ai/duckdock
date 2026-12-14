@@ -9,6 +9,7 @@ import { getTask, setTask } from '../db.js';
 import { addTaskAction, addTaskBadge, addTaskField, pluginFieldId, setPluginFields, type TaskActionSpec, type TaskBadgeSpec, type TaskFieldSpec } from '../fields/taskExtensions.js';
 import type { ProductSpec, ServiceSpec } from '../services/services.shared.js';
 import type { Plugin, PluginApi, PluginTool } from './plugin.js';
+import { registerDocumentParser, type DocumentParser } from '../knowledge/documentParsers.js';
 import { TOOL_NAME, addPluginTool, mcpNameOf } from './tools.js';
 import { addSettings, readPluginSetting, secretField } from './settings.js';
 import { openPluginStore, readStoreSpec } from './store.js';
@@ -33,10 +34,12 @@ export interface Mounted {
   tools: string[];
   hooks: string[];
   tasks: string[];
+  formats: string[];
   settings: boolean;
   store: boolean;
 }
 
+export const noParts = (): Pick<Mounted, 'steps' | 'performs' | 'services' | 'commands' | 'tools' | 'hooks' | 'tasks' | 'formats' | 'settings' | 'store'> => ({ steps: [], performs: [], services: [], commands: [], tools: [], hooks: [], tasks: [], formats: [], settings: false, store: false });
 const mounted = new Map<string, Mounted>();
 const undoing = new Map<string, (() => void)[]>();
 
@@ -114,6 +117,10 @@ function apiOf(plugin: Mounted, undo: (() => void)[]): PluginApi {
       undo.push(addTaskBadge(plugin.id, spec));
       plugin.tasks.push(`badge ${spec.id}`);
     },
+    documentParser(spec: DocumentParser) {
+      undo.push(registerDocumentParser({ ...spec, id: `${plugin.id}.${spec.id}` }));
+      plugin.formats.push(...spec.extensions);
+    },
     on(event: Observed, observer: (payload: Record<string, unknown>) => unknown) {
       if (!OBSERVED.includes(event)) throw new Error(`there is no event "${String(event)}"; known: ${OBSERVED.join(', ')}`);
       undo.push(addObserver(plugin.id, event, (payload) => observer(payload as Record<string, unknown>)));
@@ -146,7 +153,7 @@ const rollBack = (undo: (() => void)[]) => { for (const one of undo.reverse()) o
 export function mount(plugin: Plugin, source: PluginSource): Mounted {
   const before = mounted.get(plugin.id);
   if (before?.state === 'on') throw new Error(`the plugin "${plugin.id}" is already on`);
-  const record: Mounted = { id: plugin.id, name: plugin.name ?? plugin.id, version: plugin.version ?? '', source, state: 'on', error: '', steps: [], performs: [], services: [], commands: [], tools: [], hooks: [], tasks: [], settings: false, store: false };
+  const record: Mounted = { id: plugin.id, name: plugin.name ?? plugin.id, version: plugin.version ?? '', source, state: 'on', error: '', ...noParts() };
   const undo: (() => void)[] = [];
   try {
     plugin.register(apiOf(record, undo));
@@ -154,7 +161,7 @@ export function mount(plugin: Plugin, source: PluginSource): Mounted {
   } catch (e) {
     rollBack(undo);
     if (source === 'core') throw e;
-    Object.assign(record, { state: 'failed', error: e instanceof Error ? e.message : String(e), steps: [], performs: [], services: [], commands: [], tools: [], hooks: [], tasks: [], settings: false, store: false });
+    Object.assign(record, { state: 'failed', error: e instanceof Error ? e.message : String(e), ...noParts() });
   }
   mounted.set(plugin.id, record);
   return record;
@@ -165,7 +172,7 @@ export function unmount(id: string): void {
   if (!record || record.source === 'core') return;
   rollBack(undoing.get(id) ?? []);
   undoing.delete(id);
-  mounted.set(id, { ...record, state: 'off', steps: [], performs: [], services: [], commands: [], tools: [], hooks: [], tasks: [], settings: false, store: false });
+  mounted.set(id, { ...record, state: 'off', ...noParts() });
 }
 
 export function drop(id: string): void {
