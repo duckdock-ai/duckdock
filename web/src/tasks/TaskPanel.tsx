@@ -43,6 +43,7 @@ import { DenialAsk } from './DenialAsk';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
+import { useFeedWindow } from '../platform/useFeedWindow';
 import { api, tellTask, criteriaOf, isStory, isStopped, reportOf, needsOf, storyProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
@@ -447,6 +448,7 @@ function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<ty
     act(tellTask(task, body));
   };
   const waiting = running && task.steers ? task.pending_input.trim() : '';
+  const events = useFeedWindow(feed.events);
   return (
     <div className="chat">
       <ChatLayout
@@ -469,7 +471,8 @@ function TaskChat({ task, feed, act, onStop }: { task: Task; feed: ReturnType<ty
         }
       >
         <ChatMessageList density="compact" align="top">
-          {feed.events.map((e) => <Message key={e.id} e={e} />)}
+          {events.top}
+          {events.shown.map((e) => <Message key={e.id} e={e} />)}
           {running && (
             <div className="tool-line working">
               <StatusDot variant="warning" isPulsing label={t.common.working} />
