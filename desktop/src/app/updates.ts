@@ -73,7 +73,7 @@ export function configureUpdates(input: unknown) {
   else if (!before.automatic && next.automatic) checkWhenDue();
 }
 
-export async function applyUpdate(): Promise<void> {
+export async function applyUpdate(handOff: () => void): Promise<void> {
   if (state.kind === 'available') await shell.openExternal(state.download);
-  else if (state.kind === 'ready') autoUpdater.quitAndInstall();
+  else if (state.kind === 'ready') { handOff(); autoUpdater.quitAndInstall(); }
 }

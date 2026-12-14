@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useClock } from '../platform/clock';
 import { FormCard, FormList } from '../platform/FormList';
 import { Button } from '@astryxdesign/core/Button';
 import { Popover } from '@astryxdesign/core/Popover';
@@ -11,14 +12,15 @@ import { useT } from '../platform/i18n';
 
 const mine = (state: State, projectId: string) => (state.environments ?? []).filter((e) => e.project_id === projectId || e.serves.includes(projectId));
 
-interface MarksProps { state: State; project: Project; now: number; notify: (m: string) => void; placement?: 'above' | 'below' }
-export function EnvironmentMarks({ state, project, now, notify, placement = 'below' }: MarksProps) {
-  return <>{mine(state, project.id).map((e) => <EnvironmentMark key={e.id} env={e} state={state} project={project} now={now} notify={notify} placement={placement} />)}</>;
+interface MarksProps { state: State; project: Project; notify: (m: string) => void; placement?: 'above' | 'below' }
+export function EnvironmentMarks({ state, project, notify, placement = 'below' }: MarksProps) {
+  return <>{mine(state, project.id).map((e) => <EnvironmentMark key={e.id} env={e} state={state} project={project} notify={notify} placement={placement} />)}</>;
 }
 
-function EnvironmentMark({ env, state, project, now, notify, placement }: Omit<MarksProps, 'placement'> & { env: Environment; placement: 'above' | 'below' }) {
+function EnvironmentMark({ env, state, project, notify, placement }: Omit<MarksProps, 'placement'> & { env: Environment; placement: 'above' | 'below' }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const now = useClock(open);
   const fail = (e: Error) => notify(e.message);
   const commit = env.revisions[project.id];
   const busy = env.state === 'updating';

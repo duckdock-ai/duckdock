@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type Dispatch, type DragEvent, type MouseEvent, type ReactNode, type SetStateAction } from 'react';
+import { diffLines } from '../platform/diffLines';
 import { More } from '../platform/More';
 import { PageTitle } from './PageTitle';
 import { AreaRecords, PageProps, schemaOfArea } from './PageRecords';
@@ -17,10 +18,12 @@ import { DiagramView } from './Diagram';
 import { linkTarget, linkedPages, pageLink } from '../../../server/src/knowledge/links.shared';
 import { useKnowledge, type Draft, type Entry, type Kind, type Knowledge } from './useKnowledge';
 import { NavIcon } from '../platform/icons';
+import { SourceLine, sourceText } from './PageSource';
+import type { ShownSource } from '../../../server/src/knowledge/pageSource.shared';
 
 const PAGE_MENU_HEIGHT = 480;
 const MENTIONS_SHOWN = 8;
-interface Version { version: number; title: string; body: string; author: string; ts: number }
+interface Version { version: number; title: string; body: string; author: string; ts: number; source: ShownSource }
 type Mode = 'read' | 'history';
 interface View { graph: boolean; mode: Mode; picked: number | null }
 const TEXT: View = { graph: false, mode: 'read', picked: null };
@@ -33,25 +36,6 @@ const MAX_DEPTH = 8;
 const TREE_INDENT = 6;
 const TREE_LEVEL_INDENT = 14;
 
-export function diffLines(before: string, after: string): { sign: ' ' | '+' | '-'; text: string }[] {
-  const a = before.split('\n'), b = after.split('\n');
-  const lcs: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  const cell = (i: number, j: number) => lcs[i]?.[j] ?? 0;
-  for (let i = a.length - 1; i >= 0; i--) {
-    const row = lcs[i] ?? [];
-    for (let j = b.length - 1; j >= 0; j--) row[j] = a[i] === b[j] ? cell(i + 1, j + 1) + 1 : Math.max(cell(i + 1, j), cell(i, j + 1));
-  }
-  const out: { sign: ' ' | '+' | '-'; text: string }[] = [];
-  let i = 0, j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { out.push({ sign: ' ', text: a[i] ?? '' }); i++; j++; }
-    else if (cell(i + 1, j) >= cell(i, j + 1)) out.push({ sign: '-', text: a[i++] ?? '' });
-    else out.push({ sign: '+', text: b[j++] ?? '' });
-  }
-  while (i < a.length) out.push({ sign: '-', text: a[i++] ?? '' });
-  while (j < b.length) out.push({ sign: '+', text: b[j++] ?? '' });
-  return out;
-}
 const KINDS: Kind[] = ['plan', 'decision', 'note', 'diagram'];
 const KIND_ORDER: Record<Kind, number> = { plan: 0, decision: 1, note: 1, diagram: 1, area: 2 };
 
@@ -81,6 +65,10 @@ function usePageActions(k: Knowledge, project: Project, notify: (m: string) => v
     api(`/memory/${e.id}`, 'DELETE').then(() => { if (k.draft?.id === e.id) k.close(); return load(); }).catch((err) => notify(err.message));
   };
   const confirm = (e: Entry) => api(`/memory/${e.id}/confirm`, 'POST').then(load).catch((err) => notify(err.message));
+  const discard = async (e: Entry) => {
+    if (!await ask(t.memory.discardAsk(e.title), t.memory.discard)) return;
+    api<{ page: Entry | null }>(`/memory/${e.id}/discard`, 'POST').then((done) => { if (!done.page && k.draft?.id === e.id) k.close(); return load(); }).catch((err) => notify(err.message));
+  };
   const copyLink = (e: Entry) => { void navigator.clipboard.writeText(`[${e.title}](${pageLink(project.id, e.id)})`).then(() => notify(t.memory.linkCopied)); };
   const duplicate = async (e: Entry) => {
     try { const made = await post({ kind: e.kind === 'plan' ? 'note' : e.kind, title: t.memory.copyOf(e.title), body: e.body, ...(e.parent_id ? { parent_id: e.parent_id } : {}) }); await load(); if (made) open(made); }
@@ -89,7 +77,7 @@ function usePageActions(k: Knowledge, project: Project, notify: (m: string) => v
   const setStatus = (e: Entry, status: Entry['status']) => post({ id: e.id, kind: e.kind, title: e.title, body: e.body, base_version: e.version, status }).then(load).catch((err) => notify(err.message));
   const rename = (e: Entry) => { open(e); setFocusTitle(e.id); };
   const history = (e: Entry) => { open(e); showHistory(); };
-  return { focusTitle, clearFocus: () => setFocusTitle(null), place, start, remove, confirm, copyLink, duplicate, setStatus, rename, history };
+  return { focusTitle, clearFocus: () => setFocusTitle(null), place, start, remove, confirm, discard, copyLink, duplicate, setStatus, rename, history };
 }
 
 function moveMenu(e: Entry, all: Entry[], a: PageActions, t: Dict) {
@@ -215,7 +203,7 @@ function useVersions(page: Entry | undefined, view: View, setView: SetView, noti
   return { listed, shown, changes };
 }
 
-function PageHistory({ k, versions, onPick, notify }: { k: Knowledge; versions: ReturnType<typeof useVersions>; onPick: (version: number) => void; notify: (m: string) => void }) {
+function PageHistory({ k, projectId, versions, onPick, notify }: { k: Knowledge; projectId: string; versions: ReturnType<typeof useVersions>; onPick: (version: number) => void; notify: (m: string) => void }) {
   const t = useT();
   const { current } = k;
   const { listed, shown, changes } = versions;
@@ -227,13 +215,19 @@ function PageHistory({ k, versions, onPick, notify }: { k: Knowledge; versions: 
           <li key={v.version}>
             <button className={v.version === shown?.version ? 'active' : ''} onClick={() => onPick(v.version)}>
               <Text weight="medium">{t.memory.version(v.version)}</Text>
-              <Text type="supporting" color="secondary">{who(t, v.author)} · {new Date(v.ts).toLocaleString(t.time.locale, { dateStyle: 'short', timeStyle: 'short' })}</Text>
+              <Text type="supporting" color="secondary">{sourceText(t, v.source)} · {new Date(v.ts).toLocaleString(t.time.locale, { dateStyle: 'short', timeStyle: 'short' })}</Text>
             </button>
           </li>
         ))}
       </ol>
       <div className="memory-diff">
-        {shown && current && shown.version !== current.version && <div className="row end"><Button size="sm" label={t.memory.restore} onClick={() => void restore(shown)} /></div>}
+        {shown && (
+          <div className="row memory-diff-head">
+            <Text type="supporting" color="secondary"><SourceLine projectId={projectId} source={shown.source} notify={notify} /></Text>
+            <span className="spacer" />
+            {current && shown.version !== current.version && <Button size="sm" label={t.memory.restore} onClick={() => void restore(shown)} />}
+          </div>
+        )}
         <pre>{changes.map((c, i) => <span key={i} className={c.sign === '+' ? 'add' : c.sign === '-' ? 'del' : ''}>{c.sign} {c.text}{'\n'}</span>)}</pre>
       </div>
     </div>
@@ -255,10 +249,12 @@ function PageBar({ k, actions, mode, onMode }: { k: Knowledge; actions: PageActi
   );
 }
 
-function PageHead({ k, draft, actions, onOpenTask }: { k: Knowledge; draft: Draft; actions: PageActions; onOpenTask: (id: string) => void }) {
+interface PageHeadProps { k: Knowledge; draft: Draft; actions: PageActions; projectId: string; onOpenTask: (id: string) => void; notify: (m: string) => void }
+function PageHead({ k, draft, actions, projectId, onOpenTask, notify }: PageHeadProps) {
   const t = useT();
   const { current } = k;
-  const fromTask = current?.task_id;
+  const source = current?.source;
+  const fromTask = current?.task_id && current.task_id !== source?.task?.id ? current.task_id : null;
   return (
     <header className="page-head">
       {current && <PageIcon icon={current.icon} onPick={(icon) => { void actions.place(current.id, { icon }); }} />}
@@ -266,13 +262,15 @@ function PageHead({ k, draft, actions, onOpenTask }: { k: Knowledge; draft: Draf
       {current && (
         <div className="row page-meta">
           <Text type="supporting" color="secondary">
-            {t.memory.groups[current.kind]} · {t.memory.by(who(t, current.author))} · {new Date(current.updated).toLocaleString(t.time.locale, { dateStyle: 'medium', timeStyle: 'short' })}
+            {t.memory.groups[current.kind]} · {source ? null : `${t.memory.by(who(t, current.author))} · `}{new Date(current.updated).toLocaleString(t.time.locale, { dateStyle: 'medium', timeStyle: 'short' })}
           </Text>
+          {source && <Text type="supporting" color="secondary"><SourceLine projectId={projectId} source={source} notify={notify} /></Text>}
           {current.status === 'obsolete' && <Badge label={t.memory.obsolete} />}
           {!current.confirmed && (
             <span className="unconfirmed" title={t.memory.unconfirmedHint}>
               <Badge label={t.memory.unconfirmed} />
               <Button variant="secondary" size="sm" label={t.memory.confirm} onClick={() => { void actions.confirm(current); }} />
+              <Button variant="ghost" size="sm" label={t.memory.discard} tooltip={t.memory.discardHint} onClick={() => { void actions.discard(current); }} />
             </span>
           )}
           {fromTask && <Button variant="ghost" size="sm" label={t.memory.fromTask} onClick={() => onOpenTask(fromTask)} />}
@@ -333,7 +331,7 @@ function OpenPage({ k, draft, project, actions, view, setView, versions, onOpenT
     <>
       <div className="page-top" data-kind={draft.kind}>
         <PageBar k={k} actions={actions} mode={view.mode} onMode={(mode) => setView((v) => ({ ...v, mode }))} />
-        <PageHead k={k} draft={draft} actions={actions} onOpenTask={onOpenTask} />
+        <PageHead k={k} draft={draft} actions={actions} projectId={project.id} onOpenTask={onOpenTask} notify={notify} />
       </div>
       {current && recordOf && <PageProps page={current} schema={schemaOfArea(recordOf)} onChanged={() => { void k.load(); }} notify={notify} />}
       {flash && current && flash.id === current.id && <div className="memory-note live">{t.memory.changedBy(flash.author)}</div>}
@@ -346,7 +344,7 @@ function OpenPage({ k, draft, project, actions, view, setView, versions, onOpenT
           </div>
         </div>
       )}
-      {history && <PageHistory k={k} versions={versions} onPick={(picked) => setView((v) => ({ ...v, picked }))} notify={notify} />}
+      {history && <PageHistory k={k} projectId={project.id} versions={versions} onPick={(picked) => setView((v) => ({ ...v, picked }))} notify={notify} />}
       {!history && current && drawn && <DiagramView page={current} notify={notify} onChanged={async () => { const list = await api<Entry[]>(`/projects/${project.id}/memory`); await k.load(); const fresh = list.find((e) => e.id === current.id); if (fresh) k.open(fresh); }} />}
       {!history && !drawn && draft.id && <PageText k={k} draft={draft} project={project} />}
       {!history && <PageFoot k={k} notify={notify} />}

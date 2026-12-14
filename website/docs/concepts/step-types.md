@@ -386,7 +386,7 @@ The task waits for you: accept it, or return it with a comment.
 - **Needs proof.**
 - A person step takes no slot.
 
-The default pipeline ends with this step and a merge after it.
+A task given to one agent ends with this step, and with a merge after it when the agent changes files.
 
 ## Common to every step
 

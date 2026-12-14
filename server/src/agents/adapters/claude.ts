@@ -1,7 +1,11 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { real } from './duckdock/scope.js';
 import { measuredOf } from './contextUsage.js';
-import { AGENT_RULES, CLAUDE_RULES, missedRules } from './projectRules.js';
-import { hostEnv } from './hostEnv.js';
+import { claudeRulesOf, claudeSettingSources } from './projectRules.js';
+import { agentEnv } from './hostEnv.js';
 import { noticeDue } from './turnsNotice.js';
+import { prefixKey, prefixTurn } from './prefixKey.js';
 import type { Options, SDKAssistantMessage, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { query } from '../claudeCode.js';
 import { pulseMeter } from '../pulse.js';
@@ -26,6 +30,12 @@ function noticeNow(turns: Turns, max: number): boolean {
   return true;
 }
 
+const SLUG_CHARS = 200;
+export function claudeSessionFiles(cwd: string, env: Record<string, string>): string[] {
+  const slug = real(cwd).replace(/[^a-zA-Z0-9]/g, '-');
+  return slug.length > SLUG_CHARS ? [] : [join(env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects', slug)];
+}
+
 function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   return {
     enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
@@ -34,16 +44,16 @@ function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   };
 }
 
-function optionsFor(spec: RunSpec, turns: Turns): Options {
+export function optionsFor(spec: RunSpec, turns: Turns): Options {
   const options: Options = {
     cwd: spec.cwd,
     abortController: spec.abort,
     permissionMode: 'acceptEdits',
-    settingSources: ['project'],
-    systemPrompt: { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, missedRules(spec.cwd, CLAUDE_RULES, AGENT_RULES)].filter(Boolean).join('\n\n') },
+    settingSources: claudeSettingSources(spec.repoSettings === true),
+    systemPrompt: { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, claudeRulesOf(spec.cwd, spec.repoSettings === true)].filter(Boolean).join('\n\n') },
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
-    env: { ...hostEnv(), ...spec.env },
+    env: agentEnv(spec.env),
     canUseTool: async (name, input) => {
       const v = await spec.guard(name, input, false);
       return v.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: v.reason ?? m().deniedByPolicy };
@@ -68,7 +78,7 @@ function optionsFor(spec: RunSpec, turns: Turns): Options {
   if (Object.keys(spec.tools).length) options.mcpServers = spec.tools;
   if (spec.withoutTools?.length) options.disallowedTools = spec.withoutTools;
   if (spec.plugins?.length) options.plugins = spec.plugins.map((path) => ({ type: 'local', path }));
-  options.settings = { disableClaudeAiConnectors: true, ...(spec.pluginConfigs && Object.keys(spec.pluginConfigs).length ? { pluginConfigs: spec.pluginConfigs } : {}) };
+  options.settings = { promptCacheTtl: taskCacheTtl(spec), ...(spec.pluginConfigs && Object.keys(spec.pluginConfigs).length ? { pluginConfigs: spec.pluginConfigs } : {}) };
   if (spec.model) options.model = spec.model;
   if (spec.effort) options.effort = spec.effort;
   if (spec.sessionId) options.resume = spec.sessionId;
@@ -111,11 +121,14 @@ function eventsOf(msg: SDKMessage): AgentEvent[] {
   return [];
 }
 
+export const taskCacheTtl = (spec: Pick<RunSpec, 'resumedAfterPerson'>): '5m' | '1h' => (spec.resumedAfterPerson ? '1h' : '5m');
+
 export const claudeCode: AgentRuntime = {
   id: 'claude-code',
   label: 'Claude Code',
   forks: true,
   available: async () => true,
+  sessionFiles: claudeSessionFiles,
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
     const turns: Turns = { seen: new Set(), noticed: false };
@@ -129,23 +142,29 @@ export const claudeCode: AgentRuntime = {
       ];
       yield { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null } as SDKUserMessage;
     }
-    const meter = pulseMeter();
+    const meter = pulseMeter(Date.now(), taskCacheTtl(spec) === '1h');
     yield { type: 'pulse', pulse: meter.pulse() };
-    const session = query({ prompt: pictures.length ? withPictures() : spec.prompt, options: { ...options, includePartialMessages: true } });
-    let measured = false;
-    for await (const msg of session) {
-      if (msg.type === 'system' && msg.subtype === 'init' && !measured) {
-        measured = true;
-        const usage = await session.getContextUsage({ detail: 'full' }).catch((e: unknown) => { console.error('duckdock context measure failed:', e instanceof Error ? e.message : String(e)); return null; });
-        if (usage) yield { type: 'context', measured: measuredOf(usage) };
+    const opening = await prefixTurn(prefixKey(options), spec.abort.signal);
+    try {
+      const session = query({ prompt: pictures.length ? withPictures() : spec.prompt, options: { ...options, includePartialMessages: true } });
+      let measured = false;
+      for await (const msg of session) {
+        if (msg.type === 'system' && msg.subtype === 'init' && !measured) {
+          measured = true;
+          const usage = await session.getContextUsage({ detail: 'full' }).catch((e: unknown) => { console.error('duckdock context measure failed:', e instanceof Error ? e.message : String(e)); return null; });
+          if (usage) yield { type: 'context', measured: measuredOf(usage) };
+        }
+        if (msg.type === 'stream_event') {
+          if (msg.event.type === 'message_start') opening.answered();
+          if (!msg.parent_tool_use_id && meter.take(msg.event)) yield { type: 'pulse', pulse: meter.pulse() };
+          continue;
+        }
+        if (msg.type === 'assistant' && !msg.parent_tool_use_id) turns.seen.add(msg.message.id);
+        if (msg.type === 'result') finished = true;
+        yield* eventsOf(msg);
       }
-      if (msg.type === 'stream_event') {
-        if (!msg.parent_tool_use_id && meter.take(msg.event)) yield { type: 'pulse', pulse: meter.pulse() };
-        continue;
-      }
-      if (msg.type === 'assistant' && !msg.parent_tool_use_id) turns.seen.add(msg.message.id);
-      if (msg.type === 'result') finished = true;
-      yield* eventsOf(msg);
+    } finally {
+      opening.answered();
     }
     if (!finished) yield { type: 'finished', ok: false, error: m().sessionNoResult };
   },

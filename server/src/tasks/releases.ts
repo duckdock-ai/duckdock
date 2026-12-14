@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CommandError, define } from '../platform/command.js';
 import { addEvent, createTask, getPipeline, getProject, getTask, listTasks, releaseTasks, setTask, taskReport, updateProject, type Project, type Status, type Task } from '../db.js';
-import { accept } from '../flows/dispatcher.js';
+import { accept, awaitsDecision } from '../flows/dispatcher.js';
 import { flowOf } from '../flows/flow.js';
 import { m } from '../platform/i18n.js';
 import { when, queueChanged } from '../platform/lifecycle.js';
@@ -97,7 +97,7 @@ function released(releaseId: string) {
   const { to } = releaseRuleOf(project);
   for (const task of held) {
     setTask(task.id, { named_status: to }, false);
-    if (task.status !== 'review') continue;
+    if (!awaitsDecision(task)) continue;
     addEvent(task.id, 'review', DOCK, m().acceptedByRelease(release.title));
     accept(task);
   }

@@ -11,6 +11,7 @@ import { COMMENT } from '../shapes/taskComments.shared.js';
 import { startBrief } from '../fields/inputFiles.js';
 import { fieldsOf } from '../platform/fields.shared.js';
 import { AgentRun } from './agentRun.js';
+import { neededBrief } from './handoff.js';
 
 function accepted(task: Task): string {
   const list = (of: Pick<Task, 'criteria'>) => taskCriteria(of).map((c) => `- ${c.text}`).join('\n');
@@ -37,7 +38,7 @@ function outputBrief(form: Record<string, unknown> | null, language: string): st
 export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | null): Promise<string> {
   const { task, at: { project }, type } = run;
   const stated = Object.entries(readableProps(projectProperties(project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
-  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage())].filter(Boolean).join('\n\n');
+  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage())].filter(Boolean).join('\n\n');
   const notes = takeNotes(task.id, [run.at.stage.name, getAgent(run.at.stage.agent_id)?.name ?? '']);
   const input = [notes, run.part?.input ?? fresh.pending_input.trim()].filter(Boolean).join('\n\n');
   if (type.readOnly !== true) return sessionId ? input || m().workContinue : m().workFirst(fresh.title, described, input);

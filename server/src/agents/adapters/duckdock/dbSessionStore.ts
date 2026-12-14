@@ -16,17 +16,26 @@ const part = z.discriminatedUnion('type', [
 ]);
 const message: z.ZodType<Message> = z.object({ role: z.enum(['user', 'assistant']), parts: z.array(part) });
 const compaction = z.object({ messages: z.array(message), before: z.number(), after: z.number() });
+const shell = z.object({ pid: z.number().int(), started: z.number(), live: z.boolean() });
 
 function entryOf(row: AgentSessionEntry): Added[] {
   if (row.kind === 'message') {
     const read = readJson(row.body, message);
     return read ? [{ kind: 'message', message: read }] : [];
   }
+  if (row.kind === 'shell') {
+    const read = readJson(row.body, shell);
+    return read ? [{ kind: 'shell', ...read }] : [];
+  }
   const read = readJson(row.body, compaction);
   return read ? [{ kind: 'compaction', ...read }] : [];
 }
 
-const bodyOf = (entry: Added): string => JSON.stringify(entry.kind === 'message' ? entry.message : { messages: entry.messages, before: entry.before, after: entry.after });
+function bodyOf(entry: Added): string {
+  if (entry.kind === 'message') return JSON.stringify(entry.message);
+  if (entry.kind === 'shell') return JSON.stringify({ pid: entry.pid, started: entry.started, live: entry.live });
+  return JSON.stringify({ messages: entry.messages, before: entry.before, after: entry.after });
+}
 
 export const dbSessionStore: SessionStore = {
   create: (taskId, system) => {

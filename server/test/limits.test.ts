@@ -38,11 +38,12 @@ test('a free connection of the same provider lets the task go on at once, anothe
 });
 
 test('a revoked key or spent credit marks the connection failed so later tasks stop before running; an ordinary error does not', async () => {
-  const { markFailed, requireConnection, ConnectionRefused } = await import('../src/agents/connections.js');
+  const { markFailed, requireConnection, runFailure, ConnectionRefused } = await import('../src/agents/connections.js');
   const revoked = createConnection({ name: 'Revoked', runtime: 'claude-code', provider: 'anthropic', auth: 'api_key' });
+  const failedWith = (said: string) => markFailed(revoked.id, said, runFailure({ type: 'finished', ok: false, error: said }));
   setConnection(revoked.id, { ok: 1, checked: Date.now() });
-  expect(markFailed(revoked.id, 'Error: tool crashed halfway')).toBeNull();
-  expect(markFailed(revoked.id, 'API Error: 401 invalid x-api-key')?.ok).toBe(0);
+  expect(failedWith('Error: tool crashed halfway')).toBeNull();
+  expect(failedWith('API Error: 401 invalid x-api-key')?.ok).toBe(0);
   const lone = createAgent({ name: 'Lone', connection_id: revoked.id });
   expect(await requireConnection(lone).catch((e: unknown) => e)).toBeInstanceOf(ConnectionRefused);
 });

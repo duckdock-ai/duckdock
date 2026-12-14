@@ -1,9 +1,12 @@
 import { type StepResult, type Waiting, ends, holds, waits } from '../shapes/stepResult.shared.js';
 import { stepType, PASS } from './steps.js';
-import { BLOCK, formatResult, formatReview, VERDICTS, type Blocked, type Verdict } from './runtools.js';
-import { addEvent, getTask, noteReport, setTask, taskNeeds, type Task } from '../db.js';
+import { BLOCK, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
+import { addEvent, getTask, noteReport, setTask, type Project, type Task } from '../db.js';
+import { endingOf, handTo } from './handoff.js';
+import { waitEnds } from '../shapes/pipeline.shared.js';
 import { MINUTE_MS } from '../platform/units.js';
-import { hasChanges } from '../platform/git.js';
+import { dropTaskCopy, hasChanges } from '../platform/git.js';
+import { readsOnly } from './agentLimits.js';
 import { m } from '../platform/i18n.js';
 import { addedComments } from './noComments.js';
 import { AgentRun } from './agentRun.js';
@@ -19,7 +22,7 @@ function asksAgain(task: Task, run: AgentRun): boolean {
   const unmet = outcome.result?.criteria.filter((c) => !c.met).map((c) => `- ${c.text}`) ?? [];
   const reportAsk = { asked: askedForReport, said: m().askedReport, input: m().askReport };
   const criteriaAsk = { asked: askedForCriteria, said: m().askedCriteria(unmet.length), input: m().askCriteria(unmet.join('\n')) };
-  const ask = !outcome.result ? reportAsk : unmet.length ? criteriaAsk : null;
+  const ask = !outcome.result ? reportAsk : unmet.length && !readsOnly(run) ? criteriaAsk : null;
   if (!ask || ask.asked.has(task.id)) {
     askedForReport.delete(task.id);
     askedForCriteria.delete(task.id);
@@ -52,12 +55,29 @@ function blockedResult(task: Task, run: AgentRun, blocked: Blocked): StepResult 
     setTask(task.id, { pending_input: m().laterAgain(blocked.text) }, false);
     return waits(Date.now() + blocked.minutes * MINUTE_MS);
   }
-  const titles = taskNeeds(getTask(task.id) ?? task).map((id) => getTask(id)?.title ?? id).join(', ');
-  setTask(task.id, { status: 'ready', activity: '', pending_input: m().waitedFor(titles) });
+  const waiter = getTask(task.id) ?? task;
+  const awaited = getTask(blocked.task);
+  if (awaited && waitEnds(waiter, awaited)) handTo(waiter, awaited, endingOf(awaited));
+  setTask(task.id, { status: 'ready', activity: '' });
   return null;
 }
 
+async function unchanged(task: Task, project: Project): Promise<StepResult> {
+  const now = getTask(task.id) ?? task;
+  await dropTaskCopy(project, now);
+  setTask(task.id, { worktree: null, branch: null }, false);
+  return holds(m().noChanges);
+}
+
+function reportedInText(task: Task, run: AgentRun) {
+  const said = run.lastMessage.trim();
+  if (run.outcome.result || !said || stepType(run.at.stage.kind)?.readOnly) return;
+  run.outcome.result = { summary: said.slice(0, REPORT_SUMMARY_CHARS), checks: [], criteria: [], unfinished: '' };
+  addEvent(task.id, 'system', 'dock', m().reportedInText, { runId: run.state.runId });
+}
+
 export async function conclude(task: Task, run: AgentRun): Promise<StepResult | null> {
+  reportedInText(task, run);
   const { at: { project, stage }, state: { runId }, outcome, worktree } = run;
   if (outcome.result) {
     noteReport(task.id, { work: { by: stage.name, ts: Date.now(), ...outcome.result } });
@@ -65,11 +85,14 @@ export async function conclude(task: Task, run: AgentRun): Promise<StepResult | 
   }
   if (outcome.review) noteReport(task.id, { review: { by: stage.name, ts: Date.now(), verdict: outcome.review.verdict, summary: outcome.review.summary, findings: outcome.review.findings.length } });
   if (task.pending_input.trim()) { setTask(task.id, { status: 'ready', activity: '' }); return null; }
+  if (outcome.denials.length) return holds(m().agentDenialsHeld(outcome.denials), true, [], outcome.denials);
+  if (outcome.hosts.length) return holds(m().agentAsksHosts(outcome.hosts), true, outcome.hosts);
   if (outcome.question) return holds(m().agentAsks(outcome.question), true);
   if (outcome.blocked) return blockedResult(task, run, outcome.blocked);
   if (!stepType(stage.kind)?.readOnly) {
-    if (worktree && !(await hasChanges(project, worktree))) return holds(m().noChanges);
-    const sentBack = await withoutComments(task, run);
+    const writable = !readsOnly(run) && !!worktree;
+    if (writable && !(await hasChanges(project, worktree))) return unchanged(task, project);
+    const sentBack = writable ? await withoutComments(task, run) : undefined;
     if (sentBack !== undefined) return sentBack;
     if (asksAgain(task, run)) return null;
     if (!outcome.result) noteReport(task.id, { work: { by: stage.name, ts: Date.now(), summary: m().noReport, checks: [], criteria: [], unfinished: '' } });

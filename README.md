@@ -24,9 +24,9 @@
 > code, its own route of steps and a result you accept or send back. Expect rough edges and changes
 > between versions.
 
-You hand out the work, agents do it. Every task runs through **your pipeline** (an agent builds, the
-project's checks run, another agent reviews, you decide) in **its own git worktree**, so your copy is
-never touched. Agents read the **project's knowledge** before they start and add to it as they go.
+You hand out the work, agents do it. Every task goes to the agent that fits it, or through **your
+pipeline** (an agent builds, the project's checks run, another agent reviews, you decide); code changes happen
+in **their own git worktree**, so your copy is never touched. Agents read the **project's knowledge** before they start and add to it as they go.
 Nothing lands in your code until **you approve it**.
 
 DuckDock is self-hosted: a desktop app for macOS, Windows and Linux, or a server you install from the
@@ -45,7 +45,7 @@ fair-code licence.
 
 <table>
 <tr><td><b>A board of tasks</b></td><td>Every task has its own branch and worktree, a live feed of what the agent did, the diff, the checks, the cost and a report. Several tasks run at once without stepping on each other.</td></tr>
-<tr><td><b>Pipelines of ducks</b></td><td>A task walks through steps called ducks: an agent builds, the project's check command runs, another agent reviews, a person decides, the change merges or opens a pull request and waits for CI. A new project starts with one pipeline, <i>Regular task</i>; draw your own on the canvas or ask the lead agent to build one.</td></tr>
+<tr><td><b>Pipelines of ducks</b></td><td>A task walks through steps called ducks: an agent builds, the project's check command runs, another agent reviews, a person decides, the change merges or opens a pull request and waits for CI. A new project starts with three agents and no pipeline: each task goes to one agent; draw a pipeline on the canvas or ask the lead agent to build one when you want more steps.</td></tr>
 <tr><td><b>A lead agent in the chat</b></td><td>Tell it what you want in plain words. It reads the repository, splits the work into tasks, picks a pipeline for each and reports back. It never writes code itself: it has no file writes and no shell.</td></tr>
 <tr><td><b>Project knowledge</b></td><td>Decisions, rules and notes of the project as pages. Agents get them before a task and search them while they work; what a task teaches comes back to you as a proposal.</td></tr>
 <tr><td><b>Skills that learn</b></td><td>Instructions for a kind of work in the standard <code>SKILL.md</code> format, loaded when they fit. After a task DuckDock writes what it taught into the skill, with a journal and a rollback.</td></tr>
@@ -57,7 +57,7 @@ fair-code licence.
 <table>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/task-dark.webp"><img src="docs/images/task-light.webp" alt="A task waiting for the person: the pipeline run with each duck's state, the worker's report, the review and the Accept button"></picture></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/step-panel-dark.webp"><img src="docs/images/step-panel-light.webp" alt="The Regular task pipeline on the canvas with the step panel of its Build duck open"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/step-panel-dark.webp"><img src="docs/images/step-panel-light.webp" alt="A pipeline on the canvas with the step panel of its Build duck open"></picture></td>
 </tr>
 <tr>
 <td align="center">A task and its pipeline run</td>

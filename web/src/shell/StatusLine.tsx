@@ -1,4 +1,5 @@
 import { PluginSlot } from '../platform/slots';
+import { useClock } from '../platform/clock';
 import { useState, type ReactNode } from 'react';
 import { Blob, lookOf } from '../agents/Blob';
 import { Button } from '@astryxdesign/core/Button';
@@ -8,7 +9,8 @@ import { api, elapsed, taskRoute, type AgentSpend, type Project, type State, typ
 import { EnvironmentMarks } from '../projects/Environments';
 import { ProjectCommands } from './Commands';
 import { useT } from '../platform/i18n';
-import { compact, spentOf, tokensCount } from '../platform/PulseNote';
+import { compact, spentOf, tokensCount, tokensDetail } from '../platform/PulseNote';
+import { addSpent } from '../../../server/src/shapes/tokens.shared';
 
 const WORKING_BLOB = 36;
 export function WorkingDucks({ state, tasks, onOpen }: Pick<StatusLineProps, 'state' | 'tasks' | 'onOpen'>) {
@@ -27,15 +29,16 @@ export function WorkingDucks({ state, tasks, onOpen }: Pick<StatusLineProps, 'st
   );
 }
 
-interface StatusLineProps { project: Project; state: State; tasks: Task[]; now: number; onOpen: (taskId: string) => void; onCommands: () => void; notify: (m: string) => void; children?: ReactNode }
+interface StatusLineProps { project: Project; state: State; tasks: Task[]; onOpen: (taskId: string) => void; onCommands: () => void; notify: (m: string) => void; children?: ReactNode }
 
-export function StatusLine({ project, state, tasks, now, onOpen, onCommands, notify, children }: StatusLineProps) {
+export function StatusLine({ project, state, tasks, onOpen, onCommands, notify, children }: StatusLineProps) {
   const t = useT();
   const running = tasks.filter((x) => x.status === 'running');
   const all = (state.processes ?? []).filter((p) => p.project_id === project.id);
   const processes = all.filter((p) => p.task_id);
   const started = all.length - processes.length;
   const spend = (state.spend_today ?? []).filter((a) => a.project_id === project.id);
+  const now = useClock(running.length > 0 || all.length > 0);
   const titleOf = (id: string | null) => tasks.find((x) => x.id === id)?.title ?? '';
   return (
     <div className="status-line" aria-label={t.statusLine.aria}>
@@ -71,7 +74,7 @@ export function StatusLine({ project, state, tasks, now, onOpen, onCommands, not
         </Mark>
       )}
       <TodaySpend spend={spend} />
-      <EnvironmentMarks state={state} project={project} now={now} notify={notify} placement="above" />
+      <EnvironmentMarks state={state} project={project} notify={notify} placement="above" />
       <PluginSlot name="status" props={{ project }} />
       {children && <span className="status-end">{children}</span>}
     </div>
@@ -94,14 +97,15 @@ const TODAY_WIDTH = 320;
 function TodaySpend({ spend }: { spend: AgentSpend[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const total = spend.reduce((sum, a) => sum + spentOf(a), 0);
+  const all = spend.reduce(addSpent, { tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0 });
+  const total = spentOf(all);
   const rows = [...spend].sort((a, b) => spentOf(b) - spentOf(a));
   const card = (
     <div className="breakdown-card">
       <div className="breakdown-head"><b>{t.statusLine.todayTitle}</b><span>{compact(t, total)}</span></div>
       {rows.length ? (
         <>
-          <Text type="supporting" color="secondary">{t.statusLine.todayFlow(compact(t, rows.reduce((sum, a) => sum + a.tokens_in, 0)), compact(t, rows.reduce((sum, a) => sum + a.tokens_out, 0)))}</Text>
+          <Text type="supporting" color="secondary" hasTabularNumbers>{tokensDetail(t, all)}</Text>
           <div className="breakdown-bar">{rows.map((a, i) => <span key={a.agent_name} className={i === 0 ? 'talk' : ''} style={{ flexGrow: spentOf(a) }} />)}</div>
           <ul className="breakdown-parts">
             {rows.map((a, i) => (
@@ -122,7 +126,7 @@ function TodaySpend({ spend }: { spend: AgentSpend[] }) {
     <Popover content={card} isOpen={open} onOpenChange={setOpen} placement="above" alignment="start" width={TODAY_WIDTH}>
       <button type="button" className="run-mark">
         <span className="run-dot" aria-hidden="true" />
-        <span>{t.statusLine.today(tokensCount(t, total))}</span>
+        <span>{t.statusLine.today(tokensCount(t, total), compact(t, all.cache_read))}</span>
       </button>
     </Popover>
   );

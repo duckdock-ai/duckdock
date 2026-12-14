@@ -44,7 +44,8 @@ import { stageIn } from './flowGraph';
 import { FlowVersions } from './FlowVersions';
 import { useT } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
-import { useAgentEdits } from './agentEdits';
+import { useAgentEdits, useFlowDraft } from './agentEdits';
+import { DraftNote, draftAt, saveDraft, saveMark, useDraft, type Owned } from '../platform/drafts';
 import { StepAnswersProvider } from './StepValues';
 import { StepPanel } from './StepPanel';
 import { LinePanel } from './LinePanel';
@@ -340,7 +341,7 @@ function FlowCode({ editor, notify, onClose }: { editor: FlowEditor; notify: (m:
 }
 
 type Window = 'settings' | 'code' | 'walk';
-interface HeaderProps extends Props { editor: FlowEditor; onWindow: (w: Window) => void; agent: ReturnType<typeof useAgentEdits>; runsOpen: boolean; onRuns: () => void; shownRun: RunShown | null; trying: boolean; onTrying: () => void }
+interface HeaderProps extends Props { draft: Owned | null; editor: FlowEditor; onWindow: (w: Window) => void; agent: ReturnType<typeof useAgentEdits>; runsOpen: boolean; onRuns: () => void; shownRun: RunShown | null; trying: boolean; onTrying: () => void }
 
 function HeaderLine({ editor, agent, route }: { editor: FlowEditor; agent: ReturnType<typeof useAgentEdits>; route: string[] }) {
   const t = useT();
@@ -357,7 +358,23 @@ function HeaderLine({ editor, agent, route }: { editor: FlowEditor; agent: Retur
   return <Text type="supporting" color="secondary" maxLines={2}>{route.length ? t.pipelines.words(route.join(' → '), editor.maxLoops) : t.pipelines.wordsEmpty}</Text>;
 }
 
-function FlowHeader({ editor, state, project, back, onClose, notify, onWindow, agent, runsOpen, onRuns, shownRun, onRun, trying, onTrying }: HeaderProps) {
+function FlowSave({ draft, editor }: { draft: Owned | null; editor: FlowEditor }) {
+  const t = useT();
+  return draft ? null : <Button variant="primary" size="sm" label={t.common.save} isDisabled={!editor.dirty || !!editor.issue} onClick={editor.save} />;
+}
+
+function FlowDraftNote({ draft: owned, notify }: { draft: Owned | null; notify: (m: string) => void }) {
+  const t = useT();
+  if (!owned) return null;
+  const { draft } = owned;
+  return (
+    <DraftNote draft={draft} notify={notify}>
+      <span {...saveMark()}><Button variant="primary" size="sm" label={t.drafts.save} onClick={() => { saveDraft(draft).catch((e: Error) => notify(e.message)); }} /></span>
+    </DraftNote>
+  );
+}
+
+function FlowHeader({ draft, editor, state, project, back, onClose, notify, onWindow, agent, runsOpen, onRuns, shownRun, onRun, trying, onTrying }: HeaderProps) {
   const t = useT();
   const backLabel = back ? t.pipelines.backTo(back) : t.pipelines.backToBoard;
   const current = editor.saved;
@@ -404,8 +421,9 @@ function FlowHeader({ editor, state, project, back, onClose, notify, onWindow, a
         />
         {current && <IconButton variant={runsOpen ? 'secondary' : 'ghost'} size="sm" label={t.canvas.runs} tooltip={t.canvas.runsHint} icon={<NavIcon name="history" />} onClick={onRuns} />}
         {current && <Button variant={trying ? 'primary' : 'secondary'} size="sm" label={t.trial.open} tooltip={t.trial.openHint} icon={<NavIcon name="play" />} onClick={onTrying} />}
-        <Button variant="primary" size="sm" label={t.common.save} isDisabled={!editor.dirty || !!editor.issue} onClick={editor.save} />
+        <FlowSave draft={draft} editor={editor} />
       </div>
+      <FlowDraftNote draft={draft} notify={notify} />
       {shownRun ? <RunBanner run={shownRun} state={state} onClose={() => onRun?.(null)} /> : <HeaderLine editor={editor} agent={agent} route={route} />}
       <FlowLacks lacks={editor.saved?.lacks} />
     </header>
@@ -442,6 +460,8 @@ function Editor(props: Props) {
   const { state, project, notify } = props;
   const editor = useFlowEditor(state, project, notify, props.flow);
   const agent = useAgentEdits(editor, notify);
+  const draft = draftAt(useDraft(), 'pipelines', props.flow ?? null);
+  useFlowDraft(editor, draft);
   const [panel, setPanel] = useState(true);
   const [renaming, setRenaming] = useState<string | null>(null);
   const run = props.run ?? null;
@@ -460,7 +480,7 @@ function Editor(props: Props) {
   const shownRun = useRun(run, state, notify);
   return (
     <div className="editor">
-      <FlowHeader {...props} editor={editor} onWindow={setShown} agent={agent} runsOpen={runsOpen} onRuns={() => setRunsOpen(!runsOpen)} shownRun={run ? shownRun : null} trying={trying.on} onTrying={trying.toggle} />
+      <FlowHeader {...props} draft={draft} editor={editor} onWindow={setShown} agent={agent} runsOpen={runsOpen} onRuns={() => setRunsOpen(!runsOpen)} shownRun={run ? shownRun : null} trying={trying.on} onTrying={trying.toggle} />
       <div className={`editor-body${step || shownTrial ? ' with-step' : ''}${runs ? ' with-runs' : ''}`}>
         {run ? <RunCanvas run={shownRun} draft={draftOf(state, shownRun)} agents={state.agents} beside={!!runs} /> : <FlowCanvas editor={editor} state={state} project={project} picker={picker} stickies={stickies} groups={groups} trial={shownTrial} renaming={renaming} onRename={setRenaming} onOpenStep={() => setPanel(true)} />}
         {runs && <RunsPanel pipelineId={runs} state={state} picked={run} notify={notify} onPick={(id) => props.onRun?.(id)} onClose={() => setRunsOpen(false)} />}

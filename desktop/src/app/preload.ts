@@ -28,6 +28,10 @@ const bridge: DesktopBridge = {
     },
   },
   chooseFolder: () => ipcRenderer.invoke(CHANNELS.chooseFolder),
+  server: {
+    restart: () => ipcRenderer.invoke(CHANNELS.serverRestart),
+    openLog: () => ipcRenderer.invoke(CHANNELS.serverOpenLog),
+  },
 };
 
 contextBridge.exposeInMainWorld(BRIDGE_NAME, bridge);

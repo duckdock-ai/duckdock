@@ -3,7 +3,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { api, type KnowledgeProposal } from '../platform/api';
 import { useT } from '../platform/i18n';
-import { diffLines } from '../knowledge/Memory';
+import { diffLines } from '../platform/diffLines';
 
 const STATUS_COLOR: Record<KnowledgeProposal['status'], string> = { open: 'blue', accepted: 'green', rejected: 'gray' };
 const STALE_COLOR = 'orange';

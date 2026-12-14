@@ -1,9 +1,11 @@
 import { platform } from 'node:os';
 import type { Isolation } from '../types.js';
+import { bwrapReady, linuxConfined } from './linuxSandbox.js';
 import { real } from './scope.js';
 
 export const SEATBELT = '/usr/bin/sandbox-exec';
 const MAC = 'darwin';
+const LINUX = 'linux';
 
 export interface Confined { file: string; args: string[] }
 
@@ -45,9 +47,10 @@ export function seatbeltProfile(isolation: Isolation, network: 'open' | 'local')
   return params;
 }
 
-export const sandboxReady = (): boolean => platform() === MAC;
+export const sandboxReady = (): boolean => platform() === MAC || (platform() === LINUX && bwrapReady());
 
 export function confined(command: string, isolation: Isolation, network: 'open' | 'local'): Confined {
+  if (platform() === LINUX) return linuxConfined(command, isolation, network);
   const { rules, values } = seatbeltProfile(isolation, network);
   return { file: SEATBELT, args: ['-p', rules.join('\n'), ...values.flatMap(([name, value]) => ['-D', `${name}=${value}`]), 'bash', '-c', command] };
 }

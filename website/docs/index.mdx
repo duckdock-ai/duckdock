@@ -8,29 +8,30 @@ hide_table_of_contents: true
 ---
 
 <Hero>
-  DuckDock is a control room for AI coding agents. Tasks run through your pipeline, each in its own git worktree;
+  DuckDock is a control room for AI coding agents. Each task goes to an agent or through your pipeline, and code changes happen in a git worktree of their own;
   agents use your project's knowledge; and nothing lands in your code until you approve it. It runs on your own
   machine, as a desktop app or a service, with Claude Code, Codex, API keys or a local model.
 </Hero>
 
 ## How work goes
 
-Every piece of work is a task, and every task follows a pipeline of steps. In the interface a step is called a
-duck. The pipeline a new project comes with:
+Every piece of work is a task. A new project has three agents and no pipeline: the lead agent gives each task
+to the one that fits. A task for Coder walks these steps, called ducks in the interface:
 
-<Route label="The Regular task pipeline">
-  <Step by="agent" name="Build" kind="work" />
+<Route label="A task for Coder">
+  <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="agent" name="Code review" kind="review" />
   <Step by="you" name="Acceptance" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
 1. You ask the lead agent in the chat, or create a task on the board.
-2. A worker agent builds in a working copy of its own. The project's check command runs.
-3. A reviewing agent reads the change and either passes it or sends it back; the rounds are limited.
-4. The task waits for you. You read the report and the diff, then accept or send it back.
-5. DuckDock merges the accepted work into the base branch. An agent cannot merge.
+2. Coder builds in a working copy of its own. The project's check command runs.
+3. The task waits for you. You read the report and the diff, then apply the changes or send them back.
+4. DuckDock merges the applied work into the base branch. An agent cannot merge.
+
+A question for Researcher or a check for Reviewer needs no copy and no merge: you read the result and accept it.
+For more steps, such as a second agent's review, build a pipeline with the lead agent or in the editor.
 
 ## Start here
 

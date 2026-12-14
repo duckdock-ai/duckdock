@@ -170,10 +170,6 @@ export function PluginsPage({ plugins, servers, folder, projectId, onSkills, not
   const onDrop = (e: DragEvent) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); setOver(false); upload.send(e.dataTransfer.files); };
   return (
     <div className={`panel-body conn-page plugins-page${over ? ' dropping' : ''}`} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }} onDrop={onDrop}>
-      <header className="conn-hero">
-        <h1>{t.pluginsPage.title}</h1>
-        <Text color="secondary">{t.pluginsPage.subtitle}</Text>
-      </header>
       <div className="conn-bar">
         <FilterTabs filter={filter} counts={counts} onFilter={setFilter} />
         <div className="conn-tools">

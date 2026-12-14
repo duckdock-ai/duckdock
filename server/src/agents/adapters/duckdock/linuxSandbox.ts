@@ -1,0 +1,61 @@
+import { spawnSync } from 'node:child_process';
+import { lstatSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Isolation } from '../types.js';
+import { real } from './scope.js';
+import { BWRAP_MODE } from './bwrapRun.js';
+
+export const BWRAP = 'bwrap';
+export const BWRAP_RUNNER = fileURLToPath(new URL('./bwrapRun.ts', import.meta.url));
+let runner: string[] = [BWRAP_RUNNER];
+export function runnerInBinary() { runner = [BWRAP_MODE]; }
+const PROBE_TIMEOUT_MS = 10_000;
+const EMPTY_FILE = '/dev/null';
+const NAMESPACES = ['--unshare-user', '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--unshare-cgroup-try', '--new-session', '--die-with-parent'];
+
+export interface LinuxConfined { file: string; args: string[] }
+
+const kindOf = (path: string): 'dir' | 'file' | null => {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat) return null;
+  return stat.isDirectory() ? 'dir' : 'file';
+};
+
+function masked(paths: string[]): string[] {
+  return paths.map(real).flatMap((path) => {
+    const kind = kindOf(path);
+    if (kind === 'dir') return ['--tmpfs', path, '--remount-ro', path];
+    return kind === 'file' ? ['--ro-bind', EMPTY_FILE, path] : [];
+  });
+}
+
+const bound = (flag: '--ro-bind' | '--bind', paths: string[]): string[] => paths.map(real).filter((path) => kindOf(path)).flatMap((path) => [flag, path, path]);
+
+const baseOf = (freshProc: boolean): string[] => ['--ro-bind', '/', '/', '--dev', '/dev', ...(freshProc ? ['--proc', '/proc'] : [])];
+
+export function bwrapArgs(isolation: Isolation, network: 'open' | 'local', freshProc = true): string[] {
+  return [
+    ...baseOf(freshProc),
+    ...masked(isolation.denyRead),
+    ...bound('--ro-bind', isolation.read),
+    ...bound('--bind', isolation.write),
+    ...bound('--ro-bind', isolation.denyWrite),
+    ...NAMESPACES,
+    ...(network === 'local' ? ['--unshare-net'] : []),
+  ];
+}
+
+const runs = (freshProc: boolean): boolean => spawnSync(BWRAP, [...baseOf(freshProc), ...NAMESPACES, '--unshare-net', 'true'], { timeout: PROBE_TIMEOUT_MS, stdio: 'ignore' }).status === 0;
+
+export interface BwrapSetup { freshProc: boolean }
+let setup: BwrapSetup | null | undefined;
+export function bwrapSetup(): BwrapSetup | null {
+  if (setup !== undefined) return setup;
+  setup = runs(true) ? { freshProc: true } : runs(false) ? { freshProc: false } : null;
+  return setup;
+}
+export const bwrapReady = (): boolean => bwrapSetup() !== null;
+
+export function linuxConfined(command: string, isolation: Isolation, network: 'open' | 'local'): LinuxConfined {
+  return { file: process.execPath, args: [...runner, 'outer', command, ...bwrapArgs(isolation, network, bwrapSetup()?.freshProc)] };
+}

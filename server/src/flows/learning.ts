@@ -1,7 +1,7 @@
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { z } from 'zod';
 import { learningInterval, learningOn } from '../settings/config.js';
-import { addEvent, endRunRow, getProject, getTask, newId, RUN_KIND, startRunRow, type Task } from '../db.js';
+import { addEvent, endRunRow, getProject, getTask, newId, NOTHING_SPENT, RUN_KIND, startRunRow, type Task } from '../db.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
@@ -49,7 +49,7 @@ async function learn(task: Task) {
   startRunRow({ id: runId, kind: RUN_KIND.learning, projectId: task.project_id, taskId: task.id, agent: LESSONS_AGENT, runtime: from.runtime, connectionId: from.connectionId });
   let told: Awaited<ReturnType<typeof forkedReview>> = null;
   try { told = await forkedReview(task.id, REVIEW, mayUse); }
-  finally { endRunRow(runId, told?.ok ? 'ok' : 'error', { tokens_in: told?.tokens_in ?? 0, tokens_out: told?.tokens_out ?? 0, cache_read: told?.cache_read ?? 0, cache_write: told?.cache_write ?? 0 }); }
+  finally { endRunRow(runId, told?.ok ? 'ok' : 'error', told ?? NOTHING_SPENT); }
   const saved = [...new Set(told?.saved ?? [])];
   const tokens = (told?.tokens_in ?? 0) + (told?.tokens_out ?? 0);
   addEvent(task.id, 'system', 'dock', saved.length ? m().lessonsSaved(saved.join(', '), tokens) : m().lessonsNothing(tokens));

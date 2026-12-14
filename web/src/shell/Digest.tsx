@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
-import type { Stuck, TaskRef } from '../../../server/src/notify/report.shared';
+import { waitingCount, type Stuck, type TaskRef } from '../../../server/src/notify/report.shared';
 import { api, type Digest } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { compact } from '../platform/PulseNote';
@@ -28,7 +28,8 @@ export function DigestCard({ here, onOpen, onWeek, notify }: Props) {
   }, [load]);
   if (!digest) return null;
   const send = () => { setSending(true); api('/digest/send', 'POST').then(() => notify(t.notify.digestSentNow)).catch((e: Error) => notify(e.message)).finally(() => setSending(false)); };
-  const waiting = digest.waiting.length + digest.questions.length;
+  const waiting = waitingCount(digest);
+  const waitingSub = [digest.questions.length ? words.questionsOf(digest.questions.length) : '', digest.knowledge.length ? words.knowledgeOf(digest.knowledge.length) : ''].filter(Boolean).join(' · ');
   const quiet = !digest.finished.length && !waiting && !digest.stuck.length && !digest.tokens;
   return (
     <section className="digest" aria-label={words.title}>
@@ -43,7 +44,7 @@ export function DigestCard({ here, onOpen, onWeek, notify }: Props) {
         <>
           <div className="stat-row">
             <StatTile label={words.finished} value={digest.finished.length} sub={words.mergedOf(digest.finished.filter((f) => f.merged).length)} />
-            <StatTile label={words.waiting} value={waiting} sub={digest.questions.length ? words.questionsOf(digest.questions.length) : undefined} />
+            <StatTile label={words.waiting} value={waiting} sub={waitingSub || undefined} />
             <StatTile label={words.stuck} value={digest.stuck.length} />
             <StatTile label={words.tokens} value={compact(t, digest.tokens)} change={{ now: digest.tokens, before: digest.tokens_before, better: 'none' }} against={words.dayBefore} />
           </div>

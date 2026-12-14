@@ -5,10 +5,12 @@ import { z } from 'zod';
 import { fieldsOf } from '../platform/fields.shared.js';
 import { announce } from '../platform/bus.js';
 import { actorName, CommandError, define } from '../platform/command.js';
+import { NEW_ITEM } from '../platform/draft.shared.js';
 import { publishFlow, restoreFlow } from './flow.js';
 import { withTask } from './stepText.js';
 import { createPipeline, flowStore, deletePipeline, getPipeline, getProject, getTask, listAgents, listPipelines, listTasks, updatePipeline, updateProject, noLayout, storedLayout, END, START, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage } from '../db.js';
 import { skillNames } from '../db/skillNames.js';
+import { MAX_SUBAGENTS } from '../agents/subagents.shared.js';
 import { m } from '../platform/i18n.js';
 import { projectStatuses } from '../fields/statuses.js';
 import { flowProblems, type FlowProblem } from './route.js';
@@ -58,10 +60,11 @@ const stepLimits = z.object({
   network: z.enum(['local']).optional().describe('The step reaches only this machine; it runs isolated even when the project is not'),
   browser: z.enum(['off']).optional().describe('The step gets no browser even when its agent has one'),
   tools: z.array(z.string().max(MAX_TOOL_SLUG_CHARS)).max(MAX_STEP_TOOLS).optional().describe('Slugs of the tool servers the step may use; an empty list means none, leaving it out means all'),
+  subagents: z.number().int().min(0).max(MAX_SUBAGENTS).optional().describe(`How many sub-agents one run of the step may start (the Agent tool), 0 to ${MAX_SUBAGENTS}; leaving it out takes the agent's own setting, which is 0, off, unless changed`),
 });
 function readLimits(type: StepType, given: z.infer<typeof stepLimits> | undefined): { limits?: StepLimits } {
   if (!given || !hasAgent(type)) return {};
-  const limits: StepLimits = { ...(given.files ? { files: given.files } : {}), ...(given.network ? { network: given.network } : {}), ...(given.browser ? { browser: given.browser } : {}), ...(given.tools ? { tools: given.tools } : {}) };
+  const limits: StepLimits = { ...(given.files ? { files: given.files } : {}), ...(given.network ? { network: given.network } : {}), ...(given.browser ? { browser: given.browser } : {}), ...(given.tools ? { tools: given.tools } : {}), ...(given.subagents !== undefined ? { subagents: given.subagents } : {}) };
   return Object.keys(limits).length ? { limits } : {};
 }
 function readPolicy(type: StepType, given: z.infer<typeof stepPolicy> | undefined): { policy?: StepPolicy } {
@@ -257,29 +260,46 @@ const startForm = z.record(z.string(), z.unknown()).nullable().optional()
   .refine((form) => !form || fieldsOf(form, 'en').length > 0, { message: 'inputs is a JSON Schema of type object with properties' })
   .describe('The start form of the pipeline: a JSON Schema object (type "object", properties, required). A field of format "file" takes a file; x-duckdock-widget "long" is a long text; x-duckdock-words.ru gives the Russian title and description. New tasks on the pipeline are created with its values. null removes the form.');
 
+const savedFlowInput = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(1).max(MAX_PIPELINE_NAME_CHARS),
+  purpose: purposeInput,
+  max_loops: z.number().int().min(0).max(MAX_LOOPS).optional(),
+  project_id: z.string().optional(),
+  steps: z.array(stepInput).min(1).max(MAX_STEPS),
+  inputs: startForm,
+});
+type SavedFlowInput = z.infer<typeof savedFlowInput>;
+
+function flowOfInput({ id, name, project_id, steps }: SavedFlowInput) {
+  const old = id ? getPipeline(id) : undefined;
+  if (id && !old) throw new CommandError('not_found', m().noSuchPipeline);
+  const names = new Set(steps.map((s) => s.name));
+  if (names.size !== steps.length) throw new CommandError('invalid', m().stepNamesUnique);
+  const stages = steps.map((s, i) => toStage(s, i, project_id, old?.stages.find((x) => x.name === s.name)));
+  const edges = toEdges(steps, stages);
+  refuseEndlessLoop(stages, edges);
+  const unconfirmed = ownRules(name, stages, edges);
+  if (unconfirmed.length) throw new CommandError('invalid', m().flowNotReady(unconfirmed));
+  return { old, stages, edges };
+}
+
+function proposedFlow(input: SavedFlowInput): Pipeline {
+  const { old, stages, edges } = flowOfInput(input);
+  const base: Pipeline = old ?? { id: '', name: input.name, purpose: '', stages: [], edges: [], max_loops: input.max_loops ?? 0, created: Date.now(), layout: noLayout(), published_id: null, inputs: null };
+  return { ...base, name: input.name, purpose: input.purpose ?? base.purpose, stages, edges, layout: noLayout(), ...(input.max_loops !== undefined ? { max_loops: input.max_loops } : {}) };
+}
+
 export const pipelineSave = define({
   name: 'pipeline.save',
   effect: 'write',
+  lead: 'draft',
+  form: (input) => ({ place: { view: 'pipelines', item: input.id ?? NEW_ITEM }, shows: proposedFlow(input) }),
   description: 'Create a pipeline, or replace the steps of an existing one (pass id). Steps are given in order; each has a type from the step types, an agent when an agent performs it, optionally the project status tasks are shown in at the step, and optionally `next`: where an outcome leads, by step name ("done" ends the route). A step of type group runs its `members` (two to six steps that do not change files, each with a name, a type and an agent when an agent performs it) at the same time and waits for all of them: it passes when every member passed, and returns the work once with all their remarks together when any of them did. Outcomes left out follow the order: pass goes to the next step, a returning outcome goes back to the nearest step that changes code.',
-  input: z.object({
-    id: z.string().optional(),
-    name: z.string().trim().min(1).max(MAX_PIPELINE_NAME_CHARS),
-    purpose: purposeInput,
-    max_loops: z.number().int().min(0).max(MAX_LOOPS).optional(),
-    project_id: z.string().optional(),
-    steps: z.array(stepInput).min(1).max(MAX_STEPS),
-    inputs: startForm,
-  }),
-  run: ({ id, name, purpose, max_loops, project_id, steps, inputs }, actor) => {
-    const old = id ? getPipeline(id) : undefined;
-    if (id && !old) throw new CommandError('not_found', m().noSuchPipeline);
-    const names = new Set(steps.map((s) => s.name));
-    if (names.size !== steps.length) throw new CommandError('invalid', m().stepNamesUnique);
-    const stages = steps.map((s, i) => toStage(s, i, project_id, old?.stages.find((x) => x.name === s.name)));
-    const edges = toEdges(steps, stages);
-    refuseEndlessLoop(stages, edges);
-    const unconfirmed = ownRules(name, stages, edges);
-    if (unconfirmed.length) throw new CommandError('invalid', m().flowNotReady(unconfirmed));
+  input: savedFlowInput,
+  run: (input, actor) => {
+    const { name, purpose, max_loops, inputs } = input;
+    const { old, stages, edges } = flowOfInput(input);
     const form = inputs !== undefined ? { inputs } : {};
     const saved = old ? (updatePipeline(old.id, { name, purpose, stages, edges, layout: noLayout(), ...form, ...(max_loops !== undefined ? { max_loops } : {}) }), old) : createPipeline({ name, purpose, stages, edges, ...form, ...(max_loops !== undefined ? { max_loops } : {}) });
     publishFlow(saved.id, actorName(actor));
@@ -360,6 +380,7 @@ function checkedLayout(layout: PipelineLayout | undefined, old: Pipeline | undef
 
 export const pipelineGraphSave = define({
   name: 'pipeline.graph',
+  lead: 'draft',
   effect: 'write',
   description: 'Create a pipeline, or change the draft of one (pass id), from its graph: stages, edges by outcome and the layout of nodes. A new pipeline is published at once; a change to one waits for pipeline.publish.',
   input: z.object({
@@ -443,6 +464,7 @@ export const pipelineDelete = define({
 
 export const projectPipelineSet = define({
   name: 'project.pipeline',
+  lead: 'draft',
   effect: 'write',
   description: 'Set the default pipeline of a project by id or name; null leaves the project without one.',
   input: z.object({ project_id: z.string(), pipeline: z.string().nullable() }),

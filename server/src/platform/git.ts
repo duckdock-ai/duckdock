@@ -204,19 +204,26 @@ export async function removeWorktree(project: GitProject, task: GitTask): Promis
   await forgetStepStart(project.repo_path, task.id);
 }
 
+export async function dropTaskCopy(project: GitProject, task: GitTask): Promise<void> {
+  await removeWorktree(project, task);
+  if (task.branch?.startsWith(TASK_BRANCHES)) await git(project.repo_path, 'branch', '-D', task.branch);
+}
 
-export interface MergeOutlook { behind: number; ahead: number; files: number; conflicts: string[] }
+
+export interface MergeOutlook { behind: number; ahead: number; files: number; conflicts: string[]; uncommitted: boolean }
 export async function mergeState(project: GitProject, task: GitTask, target = project.base_branch): Promise<MergeOutlook> {
   const { worktree } = task;
-  if (!worktree || !existsSync(worktree)) return { behind: 0, ahead: 0, files: 0, conflicts: [] };
+  if (!worktree || !existsSync(worktree)) return { behind: 0, ahead: 0, files: 0, conflicts: [], uncommitted: false };
   const tip = await looseCommit(worktree, 'state');
   const counted = async (range: string) => Number((await git(worktree, 'rev-list', '--count', range)).trim());
   const behind = await counted(`${tip}..${target}`);
   const ahead = await counted(`${target}..HEAD`);
   const files = (await git(worktree, 'diff', '--name-only', `${target}...${tip}`)).split('\n').filter(Boolean).length;
-  if (!behind) return { behind, ahead, files, conflicts: [] };
+  const treeOf = async (commit: string) => (await git(worktree, 'rev-parse', `${commit}^{tree}`)).trim();
+  const uncommitted = (await treeOf(tip)) !== (await treeOf('HEAD'));
+  if (!behind) return { behind, ahead, files, conflicts: [], uncommitted };
   const out = await new Promise<{ ok: boolean; text: string }>((resolve) => {
     execFile('git', ['merge-tree', '--write-tree', '--name-only', '--no-messages', target, tip], { cwd: worktree, maxBuffer: MERGE_TREE_OUTPUT_BYTES }, (err, stdout) => resolve({ ok: !err, text: stdout }));
   });
-  return { behind, ahead, files, conflicts: out.ok ? [] : out.text.split('\n').slice(1).map((l) => l.trim()).filter(Boolean) };
+  return { behind, ahead, files, conflicts: out.ok ? [] : out.text.split('\n').slice(1).map((l) => l.trim()).filter(Boolean), uncommitted };
 }

@@ -49,6 +49,10 @@ const paths = {
   stepWork: <path d="M9 8l-4 4 4 4M15 8l4 4-4 4M13 6l-2 12" />,
   stepReview: <><path d="M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6z" /><circle cx="12" cy="12" r="2.5" /></>,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  checkbox: <><rect x="4.5" y="4.5" width="15" height="15" rx="3" /><path d="M8.5 12.2l2.5 2.5 4.5-5" /></>,
+  hash: <path d="M9.5 4.5l-2 15M16.5 4.5l-2 15M5 9h15M4 15h15" />,
+  calendar: <><rect x="4.5" y="5.5" width="15" height="14" rx="2.5" /><path d="M4.5 10h15M8.5 3.5v4M15.5 3.5v4" /></>,
+  text: <path d="M5 6.5h14M12 6.5v12M9 18.5h6" />,
   stepCheck: <><circle cx="12" cy="12" r="8" /><path d="M8.5 12.2l2.4 2.4 4.6-5" /></>,
   stepHuman: <><circle cx="12" cy="8.5" r="3.2" /><path d="M5.5 19a6.5 6.5 0 0 1 13 0" /></>,
   stepCommand: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M7.5 10l2.5 2-2.5 2M12.5 14.5h4" /></>,
@@ -75,6 +79,7 @@ const paths = {
   play: <path d="M8.5 6v12l9.5-6z" />,
   sticky: <><path d="M5 5h14v9l-5 5H5z" /><path d="M14 19v-5h5" /></>,
   voice: <path d="M3.75 9.75v4.5M7.875 6v12M12 3.75v16.5M16.125 6.75v10.5M20.25 9.75v4.5" />,
+  coins: <><ellipse cx="10" cy="7.5" rx="5.5" ry="2.5" /><path d="M4.5 7.5v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4" /><path d="M8.5 16.4c.5 1.2 2.8 2.1 5.5 2.1 3 0 5.5-1.1 5.5-2.5v-4c0-1.2-1.8-2.2-4.2-2.4" /></>,
   pin: <><path d="M9.5 4.5h5M10.5 4.5v5.2L7.5 13h9l-3-3.3V4.5" /><path d="M12 13v6.5" /></>,
 } satisfies Record<string, ReactNode>;
 

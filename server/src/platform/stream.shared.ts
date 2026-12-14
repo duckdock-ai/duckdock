@@ -1,5 +1,6 @@
 import type { Pulse } from '../agents/pulse.shared.js';
 import type { ChatQuestion } from '../chat/question.shared.js';
+import type { DraftShown } from './draft.shared.js';
 import type { Pointed } from './pointer.shared.js';
 import type { PanelView, Section } from './screens.shared.js';
 
@@ -23,11 +24,13 @@ export interface StreamEvents<E extends StreamEntities> {
   people: Nothing;
   show: Shown;
   point: Pointed;
+  draft: DraftShown;
   conversations: InProject;
   chat: { message: E['message'] };
   chat_update: { message: E['message'] };
   chat_busy: InProject & { busy: boolean };
   chat_queue: InProject;
+  chat_returned: InProject & { person: string | null; items: { text: string; images: { type: string; data: string }[] }[] };
   chat_aside: InProject;
   chat_cleared: InProject;
   chat_draft: InProject & { text: string; tool: string; pulse: Pulse };
@@ -46,7 +49,7 @@ export function deliver<E extends StreamEntities>(handlers: Partial<StreamHandle
 
 const KINDS: Record<StreamKind, true> = {
   state: true, task: true, task_deleted: true, event: true, auth: true, memory: true, knowledge_index: true, charts: true, notice: true, notices: true, people: true, show: true,
-  point: true, conversations: true, chat: true, chat_update: true, chat_busy: true, chat_queue: true, chat_aside: true, chat_cleared: true, chat_draft: true, chat_question: true, flow_edit: true,
+  point: true, draft: true, conversations: true, chat: true, chat_update: true, chat_busy: true, chat_queue: true, chat_returned: true, chat_aside: true, chat_cleared: true, chat_draft: true, chat_question: true, flow_edit: true,
 };
 export function received<E extends StreamEntities>(data: unknown): StreamEvent<E> | null {
   if (typeof data !== 'object' || data === null || !('type' in data) || typeof data.type !== 'string' || !Object.hasOwn(KINDS, data.type)) return null;

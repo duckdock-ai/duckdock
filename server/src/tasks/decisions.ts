@@ -1,19 +1,23 @@
 import { z } from 'zod';
 import { CommandError, run, type Actor } from '../platform/command.js';
-import { addChat, getChatMessage, getTask, setChatText } from '../db.js';
+import { addChat, getChatMessage, getProject, getTask, setChatText, type Task } from '../db.js';
+import { stepsAhead } from '../flows/dispatcher.js';
+import { stepType } from '../flows/steps.js';
 import { m } from '../platform/i18n.js';
 import { taskApprove, taskReject } from './reviewCommands.js';
 import { taskArchive, taskMessage, taskUpdate } from './taskCommands.js';
 import { parseJson } from '../platform/stored.js';
 
-interface DecisionAction { comment?: boolean; run: (taskId: string, comment: string, actor: Actor) => unknown }
+type Delivery = 'none' | 'delivers';
+interface DecisionAction { comment?: boolean; delivery?: Delivery; hint: string; run: (taskId: string, comment: string, actor: Actor) => unknown }
 export const DECISION_ACTIONS: Record<string, DecisionAction> = {
-  accept: { run: (id, _, actor) => run(taskApprove, { id }, actor) },
-  return: { comment: true, run: (id, comment, actor) => run(taskReject, { id, comment }, actor) },
-  message: { comment: true, run: (id, text, actor) => run(taskMessage, { id, text }, actor) },
-  retry: { run: (id, _, actor) => run(taskUpdate, { id, status: 'ready' }, actor) },
-  archive: { run: (id, _, actor) => run(taskArchive, { id, archived: true }, actor) },
-  nothing: { run: () => undefined },
+  accept: { delivery: 'none', hint: 'accept the result; nothing is merged (the task has no changes, or its route delivers nothing)', run: (id, _, actor) => run(taskApprove, { id }, actor) },
+  apply: { delivery: 'delivers', hint: 'apply the changes: accept, and the route merges them or opens a pull request as the project is set', run: (id, _, actor) => run(taskApprove, { id }, actor) },
+  return: { comment: true, hint: 'send the task back to its agent with the comment as the remark', run: (id, comment, actor) => run(taskReject, { id, comment }, actor) },
+  message: { comment: true, hint: 'write the comment to the task agent', run: (id, text, actor) => run(taskMessage, { id, text }, actor) },
+  retry: { hint: 'queue the task to run again', run: (id, _, actor) => run(taskUpdate, { id, status: 'ready' }, actor) },
+  archive: { hint: 'put the task in the archive', run: (id, _, actor) => run(taskArchive, { id, archived: true }, actor) },
+  nothing: { hint: 'leave the task as it is', run: () => undefined },
 };
 const MAX_OPTIONS = 5;
 const MAX_LABEL_CHARS = 60;
@@ -29,14 +33,21 @@ const stored = proposal.extend({
 });
 export type Decision = z.infer<typeof stored>;
 
+function deliveryOf(task: Task): Delivery {
+  const project = getProject(task.project_id);
+  return project && stepsAhead(task, project).some((s) => stepType(s.kind)?.delivers === true) ? 'delivers' : 'none';
+}
+
 export function propose(projectId: string, raw: unknown) {
   const given = proposal.parse(raw);
   const task = getTask(given.task_id);
   if (!task || task.project_id !== projectId) throw new CommandError('not_found', m().taskNotFound);
+  const delivery = deliveryOf(task);
   for (const o of given.options) {
     const action = DECISION_ACTIONS[o.action];
     if (!action) throw new CommandError('invalid', m().unknownDecision(o.action, Object.keys(DECISION_ACTIONS).join(', ')));
     if (action.comment && !o.comment) throw new CommandError('invalid', m().decisionNeedsComment(o.label));
+    if (action.delivery && action.delivery !== delivery) throw new CommandError('invalid', delivery === 'delivers' ? m().decisionDelivers : m().decisionDeliversNothing);
   }
   return addChat(projectId, 'decision', JSON.stringify({ ...given, chosen: null, result: null, at: { status: task.status, stage_id: task.stage_id }, outdated: false } satisfies Decision));
 }

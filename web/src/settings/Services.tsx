@@ -226,10 +226,6 @@ export function ServicesPanel({ connections, servers, pipelines, notify }: { con
   const custom = services().find((s) => s.id === OWN_SERVICE);
   return (
     <div className="panel-body conn-page">
-      <header className="conn-hero">
-        <h1>{t.services.title}</h1>
-        <Text color="secondary">{t.services.subtitle}</Text>
-      </header>
       <div className="conn-bar">
         <div className="conn-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'services'} className={tab === 'services' ? 'on' : ''} onClick={() => setTab('services')}>{t.services.tabServices}<i>{connections.length}</i></button>

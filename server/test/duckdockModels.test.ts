@@ -23,7 +23,8 @@ test('an Anthropic request keeps thinking, drops the other provider reasoning an
   expect(body.messages[1]?.content).toEqual([{ type: 'thinking', thinking: 'hm', signature: 's' }, { type: 'text', text: 'reading' }, { type: 'tool_use', id: 'c1', name: 'Read', input: { file_path: 'a.ts' } }]);
   expect(body.messages[2]?.content).toEqual([{ type: 'tool_result', tool_use_id: 'c1', is_error: false, content: [{ type: 'text', text: 'body' }] }, { type: 'text', text: 'note', cache_control: { type: 'ephemeral' } }]);
   expect(body.thinking).toBeUndefined();
-  expect(anthropicRequest({ ...request(history), effort: 'high' }, OUTPUT)).toMatchObject({ thinking: { type: 'adaptive' }, output_config: { effort: 'high' } });
+  expect(anthropicRequest({ ...request(history), model: 'claude-opus-4-6', effort: 'high' }, OUTPUT)).toMatchObject({ thinking: { type: 'adaptive' }, output_config: { effort: 'high' } });
+  expect(anthropicRequest({ ...request(history), effort: 'high' }, OUTPUT).thinking).toBeUndefined();
 });
 
 test('an OpenAI request turns calls and results into items and keeps only its own reasoning', () => {

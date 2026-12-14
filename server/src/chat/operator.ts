@@ -1,4 +1,5 @@
 import { describePipeline, describeStepTypes, pipelineSave, projectPipelineSet } from '../flows/pipelineCommands.js';
+import { weightedOf } from '../shapes/tokens.shared.js';
 import { describeStatuses, projectStatuses, projectStatusesSet } from '../fields/statuses.js';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Context } from 'hono';
@@ -35,7 +36,7 @@ const project = (ref: unknown): Project => {
 };
 const task = (id: unknown): Task => { const t = getTask(str(id)); if (!t) throw new Error(m().taskNotFound); return t; };
 const stageName = (t: Task) => (t.pipeline_id && t.stage_id ? getPipeline(t.pipeline_id)?.stages.find((s) => s.id === t.stage_id)?.name ?? '' : '');
-const taskLine = (t: Task) => `[${t.id}] ${t.status}${stageName(t) ? ` @ ${stageName(t)}` : ''} — ${t.title}${t.activity ? ` (${t.activity})` : ''}${t.tokens_in + t.tokens_out ? ` ${t.tokens_in + t.tokens_out} tokens` : ''}`;
+const taskLine = (t: Task) => `[${t.id}] ${t.status}${stageName(t) ? ` @ ${stageName(t)}` : ''} — ${t.title}${t.activity ? ` (${t.activity})` : ''}${weightedOf(t) ? ` ${weightedOf(t)} tokens weighted by price, ${t.cache_read} of them read from cache` : ''}`;
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object' as const, properties, required });
 const S = { type: 'string' };
 

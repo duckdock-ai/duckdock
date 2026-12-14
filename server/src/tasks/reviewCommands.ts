@@ -1,9 +1,11 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
-import { stepEnds } from '../flows/flow.js';
 import { CommandError, define, isPerson, type Actor } from '../platform/command.js';
-import { addEvent, getProject, getTask, setTask } from '../db.js';
-import { accept, decisionForm, stepsAhead } from '../flows/dispatcher.js';
+import { addEvent, getAgent, getProject, getTask, noteReport, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { echoDecision } from '../people/attention.js';
+import { flowOf, stepEnds } from '../flows/flow.js';
+import { isAuthor, stepType } from '../flows/steps.js';
+import { accept, awaitsDecision, decisionForm, stepsAhead } from '../flows/dispatcher.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import { m } from '../platform/i18n.js';
 import { announce } from '../platform/bus.js';
@@ -24,8 +26,24 @@ function decided(id: string, actor: Actor) {
 function waiting(id: string, actor: Actor) {
   const { task, project } = decided(id, actor);
   if (task.status === 'running') throw new CommandError('conflict', m().agentStillRunning);
+  if (!awaitsDecision(task)) throw new CommandError('conflict', m().notAtPersonStep);
   markOwn(task.id, actor);
   return { task, project };
+}
+
+function acceptedLine(task: Task, project: Project, steps: Stage[]): { line: string; echo: boolean } {
+  const merge = steps.find((s) => stepType(s.kind)?.merges === true);
+  if (merge) return { line: m().decidedApplying(task.title, merge.settings?.into?.trim() || project.base_branch), echo: false };
+  if (steps.length) return { line: m().decidedThen(task.title, steps.map((s) => s.name).join(' → ')), echo: true };
+  if (task.branch) return { line: m().decidedKept(task.title, task.branch), echo: true };
+  return { line: m().decidedDone(task.title, taskPages(task.id).map((p) => p.title)), echo: true };
+}
+
+function reworker(task: Task): string {
+  const flow = task.pipeline_id ? flowOf(task) : undefined;
+  const author = flow?.stages.find(isAuthor);
+  const agent = getAgent(author ? author.agent_id : task.agent_id);
+  return agent?.name ?? author?.name ?? m().theAgent;
 }
 
 export const taskApprove = define({
@@ -38,9 +56,13 @@ export const taskApprove = define({
     const { task, project } = waiting(input.id, actor);
     const form = decisionForm(task);
     const values = form ? checkedValues(form, input.values ?? {}) : undefined;
-    const ahead = stepsAhead(task, project).map((s) => s.name);
+    const steps = stepsAhead(task, project);
+    const ahead = steps.map((s) => s.name);
     addEvent(task.id, 'review', signed(actor), ahead.length ? m().approvedThen(ahead.join(' → ')) : task.branch ? m().approvedKept(task.branch) : m().approved, { detail: JSON.stringify({ verdict: PASS }) });
+    const decision = acceptedLine(task, project, steps);
+    noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line } });
     accept(task, values);
+    if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
     return { ok: true };
   },
 });
@@ -82,7 +104,10 @@ export const taskReject = define({
     const { task } = waiting(input.id, actor);
     addEvent(task.id, 'review', signed(actor), m().returnedForRework(input.comment), { detail: JSON.stringify({ correction: input.comment, verdict: CHANGES }) });
     stepEnds(task.id, { status: 'done', outcome: 'changes', note: input.comment });
+    const line = m().decidedReturned(input.comment, reworker(task));
+    noteReport(task.id, { decided: { ts: Date.now(), kind: 'returned', text: line } });
     setTask(task.id, { status: 'ready', pending_input: m().operatorRework(input.comment) });
+    echoDecision(getTask(task.id) ?? task, line, false);
     queueChanged();
     return { ok: true };
   },

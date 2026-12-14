@@ -30,7 +30,7 @@ export function ModelRoles({ connections, notify }: { connections: Connection[];
     api('/settings', 'PATCH', patch).then(() => { setValues((before) => ({ ...before, ...patch })); setOpened(null); }).catch((e: Error) => notify(e.message));
   };
   return (
-    <SettingGroup title={t.modelRoles.title} hint={t.modelRoles.hint}>
+    <SettingGroup mark="model_roles" title={t.modelRoles.title} hint={t.modelRoles.hint}>
       {ROLE_IDS.map((role) => {
         const model = values[ROLES[role].model] ?? '';
         return (

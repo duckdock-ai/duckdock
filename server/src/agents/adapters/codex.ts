@@ -1,13 +1,16 @@
-import { AGENT_RULES, CLAUDE_RULES, missedRules } from './projectRules.js';
+import { AGENT_RULES, CLAUDE_RULES, missedRules, unreadAgentRules } from './projectRules.js';
 import type { Effort } from '../../platform/effort.shared.js';
 import { z } from 'zod';
 import { readJson } from '../../platform/stored.js';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { codexTools, skillsText } from './codexTools.js';
+import { agentEnv } from './hostEnv.js';
 import { RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type RunSpec } from './types.js';
 
 const STDERR_TAIL_CHARS = 2000;
+
+export const codexEnv = (passed: Record<string, string>, toolServers: Record<string, string>): Record<string, string> => agentEnv({ ...passed, ...toolServers });
 
 const item = z.object({
   type: z.string().optional(), text: z.string().optional(), command: z.unknown().optional(), exit_code: z.number().nullable().optional(),
@@ -20,7 +23,7 @@ const CODEX_EFFORT: Record<Effort, string> = { low: 'low', medium: 'medium', hig
 const effortArgs = (spec: RunSpec): string[] => (spec.effort ? ['-c', `model_reasoning_effort=${CODEX_EFFORT[spec.effort]}`] : []);
 
 function argsFor(spec: RunSpec, toolArgs: string[]): string[] {
-  const prompt = spec.sessionId ? spec.prompt : [spec.systemPrompt, missedRules(spec.cwd, AGENT_RULES, CLAUDE_RULES), skillsText(spec.pluginParts?.skills ?? []), spec.prompt].filter(Boolean).join('\n\n');
+  const prompt = spec.sessionId ? spec.prompt : [spec.systemPrompt, unreadAgentRules(spec.cwd), missedRules(spec.cwd, AGENT_RULES, CLAUDE_RULES), skillsText(spec.pluginParts?.skills ?? []), spec.prompt].filter(Boolean).join('\n\n');
   return spec.sessionId
     ? ['exec', 'resume', spec.sessionId, '--json', ...effortArgs(spec), ...toolArgs, prompt]
     : ['exec', '--json', '--sandbox', 'workspace-write', ...(spec.model ? ['--model', spec.model] : []), ...effortArgs(spec), ...toolArgs, prompt];
@@ -47,7 +50,7 @@ export const codex: AgentRuntime = {
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
     const tools = codexTools({ ...spec.tools, ...spec.pluginParts?.mcp });
-    const child = spawn('codex', argsFor(spec, tools.args), { cwd: spec.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...spec.env, ...tools.env } });
+    const child = spawn('codex', argsFor(spec, tools.args), { cwd: spec.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: codexEnv(spec.env, tools.env) });
     spec.abort.signal.addEventListener('abort', () => child.kill('SIGTERM'));
     let stderr = '';
     child.stderr.on('data', (d) => (stderr = (stderr + d).slice(-STDERR_TAIL_CHARS)));

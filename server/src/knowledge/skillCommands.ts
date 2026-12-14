@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { addSkillChange, forgetSkillUsage, getProject, getSetting, setSetting, getSkillChange, noteSkillChanged, skillChangesOf, undoSkillChange } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { actorName, CommandError, define, mayManage, type Actor } from '../platform/command.js';
+import type { DraftForm } from '../platform/draft.shared.js';
 import { m } from '../platform/i18n.js';
 import { DAY_MS } from '../platform/units.js';
 import { threatsIn, workaroundsIn } from './skillGuard.js';
@@ -39,6 +40,12 @@ function own(name: string): Skill {
 }
 const nameIn = (text: string) => text.match(/^---\r?\n[\s\S]*?^name:\s*(.+)$[\s\S]*?\r?\n---/m)?.[1]?.trim().replace(/^["']|["']$/g, '') ?? '';
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+const SKILLS_PLACE = { view: 'customize', section: 'skills' } as const;
+const textAt = (path: string | undefined) => (path && existsSync(path) ? readFileSync(path, 'utf8') : '');
+const knownPath = (name: string, projectId?: string) => listed(projectId).find((s) => s.name === name)?.path;
+const fileOf = (skill: Skill | undefined, file: string) => (skill ? resolve(skillDir(skill), file) : undefined);
+const skillText = (name: string, description: string, instructions: string, learned = '') => `---\nname: ${name}\ndescription: ${oneLine(description)}\n${learned ? `learned: ${learned}\n` : ''}---\n\n${instructions}\n`;
+const shownChange = (field: string, before: string, after: string): DraftForm => ({ place: SKILLS_PLACE, card: true, change: { field, before, after } });
 
 export const skillList = define({
   name: 'skill.list',
@@ -65,6 +72,8 @@ export const skillShow = define({
 export const skillEnable = define({
   name: 'skill.enable',
   effect: 'write',
+  lead: 'draft',
+  form: () => ({ place: SKILLS_PLACE, card: true }),
   description: 'Turn a skill on or off by name. A skill that is off stays in the list but is not given to any agent, even where it is attached.',
   input: z.object({ name: z.string(), enabled: z.boolean() }),
   run: ({ name, enabled }, actor) => {
@@ -80,13 +89,15 @@ export const skillEnable = define({
 export const skillCreate = define({
   name: 'skill.create',
   effect: 'write',
+  lead: 'draft',
+  form: ({ name, description, instructions }) => shownChange('instructions', '', skillText(name, description, instructions)),
   description: 'Create a skill in the DuckDock library: a name of lowercase letters, digits and hyphens, a one-sentence description that says when to use it, and the instructions in Markdown.',
   input: z.object({ name: slug, description: z.string().trim().min(1), instructions: z.string().trim().min(1) }),
   run: ({ name, description, instructions }, actor) => {
     manage(actor);
     const dir = join(dockSkillsDir(), name);
     if (existsSync(dir) || listed().some((s) => s.name === name)) throw new CommandError('conflict', m().skillExists(name));
-    write({ name, path: join(dir, ENTRY), next: `---\nname: ${name}\ndescription: ${oneLine(description)}\n---\n\n${instructions}\n`, op: OP.create, why: '', pinned: false }, actor);
+    write({ name, path: join(dir, ENTRY), next: skillText(name, description, instructions), op: OP.create, why: '', pinned: false }, actor);
     return { name };
   },
 });
@@ -120,6 +131,8 @@ const mayLearn = (actor: Actor) => actor.kind === 'agent' || mayManage(actor);
 export const skillLearn = define({
   name: 'skill.learn',
   effect: 'write',
+  lead: 'draft',
+  form: ({ name, description, instructions, project_id }) => shownChange('instructions', textAt(knownPath(name, project_id)), skillText(name, description, instructions)),
   description: 'Save a lesson as a skill of the DuckDock library: create it, or replace the text of one the library owns. name: lowercase letters, digits and hyphens, the class of work; description: one sentence saying when to use it; instructions: the whole skill in Markdown. A skill created this way is offered to every agent of the project it was learned in.',
   input: z.object({ name: slug, description: z.string().trim().min(1).max(MAX_DESCRIPTION_CHARS), instructions: z.string().trim().min(1).max(MAX_SKILL_CHARS), project_id: z.string(), why }),
   run: ({ name, description, instructions, project_id, why: reason }, actor) => {
@@ -136,6 +149,8 @@ export const skillLearn = define({
 export const skillPatch = define({
   name: 'skill.patch',
   effect: 'write',
+  lead: 'draft',
+  form: ({ name, old, fresh, project_id }) => { const before = textAt(knownPath(name, project_id)); return shownChange('fresh', before, before.replace(old, () => fresh)); },
   description: 'Change one place of a skill the DuckDock library owns: `old` is the exact text to replace, it must occur once in the skill; `fresh` is what goes there. The header keeps its name.',
   input: z.object({ name: slug, old: z.string().min(1), fresh: z.string(), project_id: z.string().optional(), why }),
   run: ({ name, old, fresh, project_id, why: reason }, actor) => {
@@ -173,6 +188,8 @@ function placeOf(skill: Skill, file: string): string {
 export const skillFileWrite = define({
   name: 'skill.file.write',
   effect: 'write',
+  lead: 'draft',
+  form: ({ name, file, text }) => shownChange('text', textAt(fileOf(listed().find((s) => s.name === name), file)), text),
   description: 'Add or replace one supporting file of a skill of the DuckDock library: long reference material, a template, a script or an asset that SKILL.md points to. The path is relative to the skill and starts with references/, templates/, scripts/ or assets/.',
   input: z.object({ name: slug, file: z.string().trim().min(1), text: z.string(), project_id: z.string().optional(), why }),
   run: ({ name, file, text, project_id, why: reason }, actor) => {
@@ -187,6 +204,8 @@ export const skillFileWrite = define({
 export const skillFileRemove = define({
   name: 'skill.file.remove',
   effect: 'write',
+  lead: 'draft',
+  form: ({ name, file }) => shownChange('file', textAt(fileOf(listed().find((s) => s.name === name), file)), ''),
   description: 'Remove one supporting file of a skill of the DuckDock library. SKILL.md itself is not removed this way. The change is recorded and can be rolled back.',
   input: z.object({ name: slug, file: z.string().trim().min(1), project_id: z.string().optional(), why }),
   run: ({ name, file, project_id, why: reason }, actor) => {
@@ -202,6 +221,8 @@ export const skillFileRemove = define({
 export const skillPin = define({
   name: 'skill.pin',
   effect: 'write',
+  lead: 'draft',
+  form: () => ({ place: SKILLS_PLACE, card: true }),
   description: 'Pin a skill or let it go. Agents and the background review cannot change a pinned skill; people still can.',
   input: z.object({ name: z.string(), pinned: z.boolean() }),
   run: ({ name, pinned }, actor) => { manage(actor); found(name); setSkillPinned(name, pinned); changed(); return { ok: true }; },
@@ -239,6 +260,8 @@ export const skillRollback = define({
 export const skillEdit = define({
   name: 'skill.edit',
   effect: 'write',
+  lead: 'draft',
+  form: ({ name, text }) => shownChange('text', textAt(knownPath(name)), text),
   description: 'Replace the SKILL.md text of a skill from the DuckDock library. The text keeps its header with the same name.',
   input: z.object({ name: z.string(), text: z.string().min(1).max(MAX_FILE_BYTES) }),
   run: ({ name, text }, actor) => {
@@ -263,6 +286,8 @@ function placed(files: { path: string; base64: string }[]) {
 export const skillImport = define({
   name: 'skill.import',
   effect: 'write',
+  lead: 'draft',
+  form: () => ({ place: SKILLS_PLACE, card: true }),
   description: 'Add a skill to the DuckDock library from files: SKILL.md at the root together with its supporting files, or one folder that holds them. Each file is a path and its content in base64.',
   input: z.object({ files: z.array(z.object({ path: z.string().min(1), base64: z.string() })).min(1).max(MAX_FILES) }),
   run: ({ files }, actor) => {

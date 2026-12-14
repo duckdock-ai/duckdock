@@ -1,5 +1,5 @@
 import { outcomesOf } from '../shapes/outcomes.shared.js';
-import { byHuman } from '../shapes/performers.shared.js';
+import { byDock, byHuman } from '../shapes/performers.shared.js';
 import type { Pipeline, PipelineEdge, Stage } from '../db.js';
 import { PASS, START } from '../shapes/pipeline.shared.js';
 import { END, isAuthor, needsProofAt, provesAt, stepType } from './steps.js';
@@ -29,6 +29,17 @@ function pastIdle(flow: Flow, line: string, idle: (stage: Stage) => boolean) {
     next = stageAt(flow, to);
   }
   return { to, next };
+}
+
+export function personAfter(flow: Pick<Flow, 'stages' | 'edges'>, from: Stage): boolean {
+  const seen = new Set<string>([from.id]);
+  for (let next = stageAt(flow, lineFrom(flow.edges, from.id, PASS)); next && !seen.has(next.id); next = stageAt(flow, lineFrom(flow.edges, next.id, PASS))) {
+    const type = stepType(next.kind);
+    if (byHuman(type)) return true;
+    if (!byDock(type)) return false;
+    seen.add(next.id);
+  }
+  return false;
 }
 
 export function moveBy(flow: Flow, from: Stage, outcome: string, loops: number, idle: (stage: Stage) => boolean): Move {

@@ -1,7 +1,7 @@
 import { leadCommands, leadModels } from '../chat/leadSetup.js';
 import type { Hono } from 'hono';
 import { serviceAuthorize, serviceAuthorized, serviceCheck, serviceConnect, serviceDelete, serviceList, serviceUpdate } from '../services/serviceCommands.js';
-import { agentCreate, agentDelete, agentUpdate } from '../agents/agentCommands.js';
+import { agentCreate, agentDelete, agentTakeDefaultPrompt, agentUpdate } from '../agents/agentCommands.js';
 import { accountAt, accounts } from '../people/auth.js';
 import { getConnection, getProject } from '../db.js';
 import { connectionCheck, connectionCreate, connectionUsage, endpointModels, providerList, connectionDelete, connectionUpdate, signInCancel, signInInput, signInStart } from '../agents/connectionCommands.js';
@@ -44,6 +44,7 @@ export function setupRoutes(app: Hono<Env>): void {
   app.post('/api/agents', async (c) => command(c, agentCreate, await c.req.json()));
   app.patch('/api/agents/:id', async (c) => command(c, agentUpdate, { ...(await body(c)), id: c.req.param('id') }));
   app.delete('/api/agents/:id', (c) => command(c, agentDelete, { id: c.req.param('id') }));
+  app.post('/api/agents/:id/default-prompt', (c) => command(c, agentTakeDefaultPrompt, { id: c.req.param('id') }));
 
   app.get('/api/model-providers', (c) => command(c, providerList, {}));
   app.get('/api/services', (c) => command(c, serviceList, {}));

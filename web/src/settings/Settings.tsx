@@ -1,24 +1,25 @@
 import { spentOf } from '../platform/PulseNote';
 import { AgentsStartSettings } from '../projects/AgentsStart';
-import { SaveBar, SettingGroup, SettingRow, SubTabs } from '../platform/SettingRows';
-import { SettingsLayout } from './SettingsNav';
+import { RepoSettingsTrust } from '../projects/RepoSettings';
+import { SaveBar, SettingDisclosure, SettingGroup, SettingRow } from '../platform/SettingRows';
+import { SettingsFrame, SettingsHome, useLanding, type Crumb, type HomeGroup, type SearchEntry } from './SettingsFrame';
+import { APP_GROUPS, PART_ICONS, PROJECT_GROUPS, PROJECT_PARTS, PROJECTS_ROWS, SECTION_ICONS, SETTING_MARKS, partOf, sectionTitle, type ProjectPart } from './settingsPlaces';
 import { IntroductionSettings } from './Introduction';
-import { showSection } from '../platform/route';
-const SETTINGS_SECTIONS: Section[] = ['project', 'general', 'notifications', 'people', 'accounts', 'models'];
-const EXTENSIONS: Section[] = ['services', 'skills', 'plugins'];
+import { showProjectSettings, showSection, showSettingsHome, showSettingsPlace, SETTINGS_HOME, type Place } from '../platform/route';
 import { useBranches } from '../platform/useBranches';
-import { Pick } from '../platform/Pick';
 import { PageIcon } from '../knowledge/PageIcon';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { pointMark } from '../platform/AgentPointer';
 import { EnvironmentSettings } from '../projects/Environments';
 import { IsolationSettings } from '../projects/Isolation';
-import { schemaOf, type Property } from '../platform/props';
+import { schemaOf, valuesOf, type Property } from '../platform/props';
 import { PropertyEditor } from '../platform/PropertyEditor';
+import { StatusesEditor } from './StatusesEditor';
 import { ask } from '../platform/confirm';
 import { PARTS, type Part } from '../projects/parts';
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Switch } from '@astryxdesign/core/Switch';
 import { PluginsPage } from './PluginsPage';
 import { Text } from '@astryxdesign/core/Text';
@@ -26,8 +27,9 @@ import { NamedCommandSettings } from '../projects/NamedCommands';
 import { settingsParts } from '../platform/settingsParts';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { api, noticeRules, type DesktopUpdatePreferences, type NoticeRules, type Project, type State, STATES, STATUS_COLORS, statusesOf, type ProjectStatus } from '../platform/api';
-import { LANGUAGES, useT, type Language } from '../platform/i18n';
+import { api, noticeRules, type DesktopUpdatePreferences, type NoticeRules, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
+import { LANGUAGES, useT, type Dict, type Language } from '../platform/i18n';
+import { chooseDraftPace, DRAFT_PACES, usePaceChoice } from '../platform/drafts';
 import { AccountsPanel } from '../projects/Accounts';
 import { PeoplePanel, type Session } from './People.ee';
 import { ModelsPanel } from './Models';
@@ -41,40 +43,89 @@ import { CarriedFiles } from '../projects/CarriedFiles';
 import { SpendSettings } from '../projects/Spend';
 import { Leftovers } from './Leftovers';
 import { UpdateSettings } from './Updates';
+import { useDesktopUpdates } from '../platform/desktop';
 import { chooseTheme, THEMES, useThemeChoice, type ThemeChoice } from '../platform/theme';
-import { extensionOf } from '../../../server/src/platform/screens.shared';
+import { EXTENSIONS, extensionOf } from '../../../server/src/platform/screens.shared';
 
+type Open = (section: Section, part: ProjectPart | null) => void;
 interface Props {
-  state: State; project: Project | undefined; section: Section; language: Language;
-  onSection: (s: Section) => void; onProject: (id: string) => void; onLanguage: (v: string | null) => void; onClose: () => void; notify: (m: string) => void;
+  state: State; project: Project | undefined; section: Place; item: string | null; language: Language;
+  onOpen: (section: Place, item: string | null) => void; onProject: (id: string) => void; onLanguage: (v: string | null) => void; onClose: () => void; notify: (m: string) => void;
   session: Session; onSession: () => void;
 }
 
-export function SettingsPage({ state, project, section, language, session, onSession, onSection, onProject, onLanguage, onClose, notify }: Props) {
+const isExtension = (section: Section) => EXTENSIONS.some((one) => one === section);
+
+function searchEntries(t: Dict, state: State, project: Project | undefined, open: Open, onProject: (id: string) => void): SearchEntry[] {
+  const projectContext = (part?: ProjectPart) => (part ? `${t.settings.projectSettings} › ${t.settings.projectParts[part]}` : t.settings.projectSettings);
+  const sections = APP_GROUPS.flatMap((group) => (group.sections === PROJECTS_ROWS ? [] : group.sections));
+  return [
+    ...sections.map((section) => ({ key: `section:${section}`, label: sectionTitle(t, section), context: t.settings.title, open: () => open(section, null) })),
+    ...state.projects.map((one) => ({ key: `project:${one.id}`, label: one.name, context: t.settings.projectSettings, open: () => onProject(one.id) })),
+    ...(project ? PROJECT_PARTS.map((part) => ({ key: `part:${part}`, label: t.settings.projectParts[part], context: projectContext(), open: () => open('project', part) })) : []),
+    ...SETTING_MARKS.filter((one) => project || one.section !== 'project').map((one) => ({ key: `mark:${one.mark}`, label: one.label(t), context: one.section === 'project' ? projectContext(one.part) : sectionTitle(t, one.section), mark: one.mark, open: () => open(one.section, one.part ?? null) })),
+  ];
+}
+
+export function SettingsPage({ state, project, section, item, language, session, onSession, onOpen, onProject, onLanguage, onClose, notify }: Props) {
   const t = useT();
   const theme = useThemeChoice();
-  const titles: Record<Section, string> = { project: t.settings.project, general: t.settings.general, notifications: t.notify.title, people: t.people.title, accounts: t.accounts.title, models: t.settings.models, services: t.services.title, skills: t.settings.skills, plugins: t.plugins.title };
-  const pick = (id: Section) => (id === 'project' && project ? onProject(project.id) : SETTINGS_SECTIONS.includes(id) ? onSection(id) : showSection(id));
-  const others = state.projects.length > 1 && project;
+  useLanding(`${section}:${item ?? ''}`);
+  const open: Open = (to, part) => (isExtension(to) ? showSection(to) : onOpen(to, part));
+  const search = searchEntries(t, state, project, open, onProject);
+  const home: Crumb = { label: t.settings.title, open: () => onOpen(SETTINGS_HOME, null) };
+  if (section === SETTINGS_HOME) {
+    return <SettingsFrame trail={[]} title={t.settings.title} lead={t.settings.homeLead} search={search}><AppHome state={state} language={language} open={open} onProject={onProject} /></SettingsFrame>;
+  }
+  if (section === 'project') {
+    if (!project) return <SettingsFrame trail={[home, { label: t.settings.projectSettings }]} title={t.settings.projectSettings} search={search}><Text color="secondary">{t.settings.noProject}</Text></SettingsFrame>;
+    return <ProjectForm key={`${project.id}:${project.slots}:${project.pipeline_id}`} project={project} state={state} part={partOf(item)} home={home} search={search} open={open} onProject={onProject} onClose={onClose} notify={notify} />;
+  }
   return (
-    <SettingsLayout current={section} hidden={state.projects.length ? [] : ['project']} flagged={state.connections.some((c) => c.checked && !c.ok) ? ['models'] : []} onPick={pick}>
-        <div className="set-page">
-          <div className="set-hero">
-            <div>
-              <h1>{section === 'project' && project ? project.name : titles[section]}</h1>
-              <Text color="secondary">{t.settings.leads[section] ?? ''}</Text>
-            </div>
-            {section === 'project' && others && <Selector label={t.settings.groupProjects} isLabelHidden width={220} value={project.id} onChange={(v) => v && onProject(v)} options={state.projects.map((p) => ({ value: p.id, label: p.name }))} />}
-          </div>
-          {section === 'project' && <ProjectSettings key={project?.id} project={project} state={state} onClose={onClose} notify={notify} />}
-          {section === 'general' && <GeneralSettings language={language} theme={theme} updates={state.desktop_updates} onLanguage={onLanguage} notify={notify} />}
-          {section === 'notifications' && <NotificationSettings notify={notify} />}
-          {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
-          {section === 'accounts' && <AccountsPanel notify={notify} />}
-          {section === 'models' && <ModelsPanel connections={state.connections} agents={state.agents} notify={notify} />}
-        </div>
-    </SettingsLayout>
+    <SettingsFrame trail={[home, { label: sectionTitle(t, section) }]} title={sectionTitle(t, section)} lead={t.settings.leads[section] ?? ''} search={search}>
+      {section === 'general' && <GeneralSettings language={language} theme={theme} updates={state.desktop_updates} onLanguage={onLanguage} notify={notify} />}
+      {section === 'notifications' && <NotificationSettings notify={notify} />}
+      {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
+      {section === 'accounts' && <AccountsPanel notify={notify} />}
+      {section === 'models' && <ModelsPanel connections={state.connections} agents={state.agents} notify={notify} />}
+    </SettingsFrame>
   );
+}
+
+function VersionNote({ open }: { open: Open }) {
+  const t = useT();
+  const desktop = useDesktopUpdates();
+  if (!desktop?.version) return null;
+  const { state } = desktop;
+  const fresh = state.kind === 'available' || state.kind === 'ready' ? state.version : null;
+  return (
+    <>
+      <Text type="supporting" color="secondary" hasTabularNumbers>{t.settings.versionLine(desktop.version)}</Text>
+      {fresh && <Button variant="ghost" size="sm" label={t.settings.updateReady(fresh)} onClick={() => open('general', null)} />}
+    </>
+  );
+}
+
+function AppHome({ state, language, open, onProject }: { state: State; language: Language; open: Open; onProject: (id: string) => void }) {
+  const t = useT();
+  const broken = state.connections.some((c) => c.checked && !c.ok);
+  const meta: Partial<Record<Section, ReactNode>> = {
+    general: LANGUAGES.find((one) => one.value === language)?.label,
+    models: broken ? <StatusDot variant="error" label={t.connections.failed} /> : undefined,
+  };
+  const groups: HomeGroup[] = APP_GROUPS.map((group) => ({
+    key: group.id, title: t.settings.appGroups[group.id].title, hint: t.settings.appGroups[group.id].hint,
+    rows: group.sections === PROJECTS_ROWS
+      ? state.projects.map((one) => ({ key: one.id, icon: SECTION_ICONS.project, title: one.name, hint: one.repo_path, meta: one.base_branch, open: () => onProject(one.id) }))
+      : group.sections.map((section) => ({ key: section, icon: SECTION_ICONS[section], title: sectionTitle(t, section), hint: t.settings.sectionHints[section] ?? '', meta: meta[section], open: () => open(section, null) })),
+  }));
+  return <SettingsHome groups={groups} footer={<VersionNote open={open} />} />;
+}
+
+function DraftPaceChoice() {
+  const t = useT();
+  const pace = usePaceChoice();
+  return <Selector label={t.drafts.pace} isLabelHidden options={DRAFT_PACES.map((value) => ({ value, label: t.drafts.paces[value] }))} value={pace} onChange={(v) => { const chosen = DRAFT_PACES.find((one) => one === v); if (chosen) chooseDraftPace(chosen); }} />;
 }
 
 function GeneralSettings({ language, theme, updates, onLanguage, notify }: { language: Language; theme: ReturnType<typeof useThemeChoice>; updates: DesktopUpdatePreferences; onLanguage: (v: string | null) => void; notify: (m: string) => void }) {
@@ -82,57 +133,34 @@ function GeneralSettings({ language, theme, updates, onLanguage, notify }: { lan
   return (
     <>
       <SettingGroup title={t.settings.lookTitle}>
-        <SettingRow label={t.app.language} hint={t.settings.languageDescription}><Selector label={t.app.language} isLabelHidden options={LANGUAGES} value={language} onChange={onLanguage} /></SettingRow>
-        <SettingRow label={t.settings.theme} hint={t.settings.themeDescription}><Selector label={t.settings.theme} isLabelHidden options={THEMES.map((value) => ({ value, label: t.settings.themes[value] }))} value={theme} onChange={(v) => { if (v) chooseTheme(v as ThemeChoice); }} /></SettingRow>
+        <SettingRow mark="language" label={t.app.language} hint={t.settings.languageDescription}><Selector label={t.app.language} isLabelHidden options={LANGUAGES} value={language} onChange={onLanguage} /></SettingRow>
+        <SettingRow mark="draft_pace" label={t.drafts.pace} hint={t.drafts.paceHint}><DraftPaceChoice /></SettingRow>
+        <SettingRow mark="theme" label={t.settings.theme} hint={t.settings.themeDescription}><Selector label={t.settings.theme} isLabelHidden options={THEMES.map((value) => ({ value, label: t.settings.themes[value] }))} value={theme} onChange={(v) => { if (v) chooseTheme(v as ThemeChoice); }} /></SettingRow>
       </SettingGroup>
       <UpdateSettings preferences={updates} notify={notify} />
-      <SettingGroup title={t.settings.leadTitle}>
+      <SettingGroup title={t.settings.leadTitle} mark="about_you">
         <div className="set-free"><AboutYou notify={notify} /></div>
       </SettingGroup>
-      <IntroductionSettings notify={notify} />
-      <Leftovers notify={notify} />
-      <Text type="supporting" color="secondary">{t.settings.dataNote}</Text>
+      <SettingDisclosure title={t.settings.advanced}>
+        <IntroductionSettings notify={notify} />
+        <div {...pointMark('setting', 'leftovers')}><Leftovers notify={notify} /></div>
+        <Text type="supporting" color="secondary">{t.settings.dataNote}</Text>
+      </SettingDisclosure>
     </>
   );
 }
 
-export function CustomizePage({ state, project, section, onSection, notify }: { state: State; project: Project | undefined; section: Section; onSection: (s: Section) => void; notify: (m: string) => void }) {
+export function CustomizePage({ state, project, section, notify }: { state: State; project: Project | undefined; section: Place; notify: (m: string) => void }) {
+  const t = useT();
   const shownSection = extensionOf(section);
+  const trail: Crumb[] = [{ label: t.settings.title, open: showSettingsHome }, { label: sectionTitle(t, shownSection) }];
+  const search = searchEntries(t, state, project, (to, part) => (isExtension(to) ? showSection(to) : showSettingsPlace(to, part)), showProjectSettings);
   return (
-    <SettingsLayout current={shownSection} hidden={project ? [] : ['project']} onPick={(id) => (EXTENSIONS.includes(id) ? onSection(id) : showSection(id))}>
-        {shownSection === 'services' && <ServicesPanel connections={state.service_connections} servers={state.tool_servers} pipelines={state.pipelines} notify={notify} />}
-        {shownSection === 'skills' && <SkillsPanel project={project} notify={notify} />}
-        {shownSection === 'plugins' && <PluginsPage plugins={state.plugins ?? []} servers={state.tool_servers} folder={state.plugins_folder} projectId={project?.id ?? ''} onSkills={() => onSection('skills')} notify={notify} />}
-    </SettingsLayout>
-  );
-}
-
-function ProjectSettings({ project, state, onClose, notify }: { project: Project | undefined; state: State; onClose: () => void; notify: (m: string) => void }) {
-  const t = useT();
-  if (!project) return <div className="form-body"><Text color="secondary">{t.settings.noProject}</Text></div>;
-  return <ProjectForm key={`${project.slots}:${project.pipeline_id}`} project={project} state={state} onClose={onClose} notify={notify} />;
-}
-
-function StatusesEditor({ statuses, onChange }: { statuses: ProjectStatus[]; onChange: (next: ProjectStatus[]) => void }) {
-  const t = useT();
-  const patchStatus = (i: number, f: Partial<ProjectStatus>) => onChange(statuses.map((s, j) => (j === i ? { ...s, ...f } : s)));
-  const moveStatus = (i: number, by: number) => { const next = [...statuses]; const [s] = next.splice(i, 1); if (s) next.splice(i + by, 0, s); onChange(next); };
-  return (
-    <div className="transfer">
-      <Text type="label">{t.settings.statusesTitle}</Text>
-      <Text type="supporting" color="secondary">{t.settings.statusesHint}</Text>
-      {statuses.map((s, i) => (
-        <div key={i} className="status-edit">
-          <button type="button" className="status-color" title={t.settings.optionColor} aria-label={t.settings.optionColor} onClick={() => patchStatus(i, { color: STATUS_COLORS[(STATUS_COLORS.indexOf(s.color) + 1) % STATUS_COLORS.length] ?? 'gray' })}><span className={`pip pip-${s.color}`} /></button>
-          <input value={s.name} maxLength={40} placeholder={t.settings.statusName} aria-label={t.settings.statusName} onChange={(e) => patchStatus(i, { name: e.target.value })} />
-          <Pick label={t.settings.statusState} value={s.state} options={STATES.map((state) => ({ value: state, label: t.status[state].title }))} onChange={(next) => patchStatus(i, { state: STATES.find((state) => state === next) ?? s.state })} />
-          <button type="button" disabled={i === 0} onClick={() => moveStatus(i, -1)} aria-label={t.settings.moveUp} title={t.settings.moveUp}>↑</button>
-          <button type="button" disabled={i === statuses.length - 1} onClick={() => moveStatus(i, 1)} aria-label={t.settings.moveDown} title={t.settings.moveDown}>↓</button>
-          <button type="button" disabled={statuses.filter((x) => x.state === s.state).length < 2} onClick={() => onChange(statuses.filter((_, j) => j !== i))} aria-label={t.common.delete} title={t.common.delete}>×</button>
-        </div>
-      ))}
-      <div><button type="button" className="skill-add" onClick={() => onChange([...statuses, { id: '', name: '', color: 'gray', state: 'running' }])}>+ {t.settings.statusAdd}</button></div>
-    </div>
+    <SettingsFrame trail={trail} title={sectionTitle(t, shownSection)} lead={{ services: t.services.subtitle, plugins: t.pluginsPage.subtitle, skills: '' }[shownSection]} search={search}>
+      {shownSection === 'services' && <ServicesPanel connections={state.service_connections} servers={state.tool_servers} pipelines={state.pipelines} notify={notify} />}
+      {shownSection === 'skills' && <SkillsPanel project={project} notify={notify} />}
+      {shownSection === 'plugins' && <PluginsPage plugins={state.plugins ?? []} servers={state.tool_servers} folder={state.plugins_folder} projectId={project?.id ?? ''} onSkills={() => showSection('skills')} notify={notify} />}
+    </SettingsFrame>
   );
 }
 
@@ -153,7 +181,8 @@ function ExportParts({ project }: { project: Project }) {
   );
 }
 
-function ProjectForm({ project, state, onClose, notify }: { project: Project; state: State; onClose: () => void; notify: (m: string) => void }) {
+interface FormProps { project: Project; state: State; part: ProjectPart | null; home: Crumb; search: SearchEntry[]; open: Open; onProject: (id: string) => void; onClose: () => void; notify: (m: string) => void }
+function ProjectForm({ project, state, part, home, search, open, onProject, onClose, notify }: FormProps) {
   const t = useT();
   const [name, setName] = useState(project.name);
   const [slots, setSlots] = useState(project.slots);
@@ -170,6 +199,8 @@ function ProjectForm({ project, state, onClose, notify }: { project: Project; st
   const storedProps = schemaOf(project).filter((one) => !one.plugin);
   const pluginProps = schemaOf(project).filter((one) => one.plugin);
   const [props, setProps] = useState<Property[]>(storedProps);
+  const projectTasks = state.tasks.filter((task) => task.project_id === project.id);
+  const usedBy = (id: string) => t.settings.propUsedBy(projectTasks.filter((task) => valuesOf(task)[id] !== undefined).length);
   const storedStatuses = statusesOf(project);
   const [statuses, setStatuses] = useState<ProjectStatus[]>(storedStatuses);
   const dirty = name !== project.name || slots !== project.slots || archiveDays !== (project.archive_days ?? 0) || JSON.stringify(rules) !== JSON.stringify(noticeRules(project)) || branch !== project.base_branch || pipeline !== (project.pipeline_id ?? '') || check !== project.check_command || prepare !== project.prepare_command || icon !== project.icon || JSON.stringify(links) !== JSON.stringify(stored) || JSON.stringify(props) !== JSON.stringify(storedProps) || JSON.stringify(statuses) !== JSON.stringify(storedStatuses);
@@ -178,8 +209,6 @@ function ProjectForm({ project, state, onClose, notify }: { project: Project; st
     if (!await ask(t.settings.removeConfirm(project.name), t.settings.removeProject)) return;
     api(`/projects/${project.id}`, 'DELETE').then(() => { localStorage.removeItem('duckdock.project'); onClose(); window.history.replaceState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); }).catch((e) => notify(e.message));
   };
-  const [part, setPart] = useState<ProjectPart>('basics');
-  const parts: { id: ProjectPart; label: string }[] = PROJECT_PARTS.map((id) => ({ id, label: t.settings.projectParts[id] }));
   const rulesTable = (
     <div className="rules" style={{ '--rule-channels': state.notice_channels.length } as CSSProperties}>
       <span />
@@ -195,54 +224,72 @@ function ProjectForm({ project, state, onClose, notify }: { project: Project; st
   const bodies: Record<ProjectPart, () => ReactNode> = {
     basics: () => (
         <SettingGroup>
-          <SettingRow label={t.common.name}><div className="project-named"><PageIcon icon={icon} onPick={setIcon} /><TextInput label={t.common.name} isLabelHidden value={name} onChange={setName} /></div></SettingRow>
+          <SettingRow mark="name" label={t.common.name}><div className="project-named"><PageIcon icon={icon} onPick={setIcon} /><TextInput label={t.common.name} isLabelHidden value={name} onChange={setName} /></div></SettingRow>
           <SettingRow label={t.project.slots} hint={t.project.slotsDescription}><div {...pointMark('setting', 'slots')}><NumberInput label={t.project.slots} isLabelHidden value={slots} onChange={setSlots} min={1} max={8} isIntegerOnly hasNumberSteppers /></div></SettingRow>
-          <SettingRow label={t.settings.baseBranch} hint={t.settings.baseBranchDescription}><Selector label={t.settings.baseBranch} isLabelHidden value={branch} onChange={(v) => setBranch(v ?? branch)} options={[...new Set([project.base_branch, ...branches])].map((one) => ({ value: one, label: one }))} /></SettingRow>
+          <SettingRow mark="base_branch" label={t.settings.baseBranch} hint={t.settings.baseBranchDescription}><Selector label={t.settings.baseBranch} isLabelHidden value={branch} onChange={(v) => setBranch(v ?? branch)} options={[...new Set([project.base_branch, ...branches])].map((one) => ({ value: one, label: one }))} /></SettingRow>
           <SettingRow label={t.settings.defaultPipeline} hint={t.settings.defaultPipelineDescription}><div {...pointMark('setting', 'pipeline_id')}><Selector label={t.settings.defaultPipeline} isLabelHidden value={pipeline} onChange={(v) => setPipeline(v ?? '')} options={[{ value: '', label: t.settings.noPipeline }, ...state.pipelines.map((p) => ({ value: p.id, label: p.name }))]} /></div></SettingRow>
-          <SettingRow label={t.settings.archiveDays} hint={t.settings.archiveDaysHint}><NumberInput label={t.settings.archiveDays} isLabelHidden value={archiveDays} onChange={setArchiveDays} min={0} max={365} isIntegerOnly hasNumberSteppers /></SettingRow>
+          <SettingRow mark="archive_days" label={t.settings.archiveDays} hint={t.settings.archiveDaysHint}><NumberInput label={t.settings.archiveDays} isLabelHidden value={archiveDays} onChange={setArchiveDays} min={0} max={365} isIntegerOnly hasNumberSteppers /></SettingRow>
         </SettingGroup>
       ),
     code: () => (
         <>
-          <SettingGroup title={t.settings.projectParts.code}>
-            <SettingRow label={t.settings.projectPrepare} hint={t.settings.projectPrepareDescription}><TextInput label={t.settings.projectPrepare} isLabelHidden value={prepare} onChange={setPrepare} placeholder="bun install --frozen-lockfile" /></SettingRow>
-            <SettingRow label={t.settings.projectCheck} hint={t.settings.projectCheckDescription}><TextInput label={t.settings.projectCheck} isLabelHidden value={check} onChange={setCheck} placeholder="bun run typecheck && bun test" /></SettingRow>
+          <SettingGroup>
+            <SettingRow mark="prepare_command" label={t.settings.projectPrepare} hint={t.settings.projectPrepareDescription}><TextInput label={t.settings.projectPrepare} isLabelHidden value={prepare} onChange={setPrepare} placeholder="bun install --frozen-lockfile" /></SettingRow>
+            <SettingRow mark="check_command" label={t.settings.projectCheck} hint={t.settings.projectCheckDescription}><TextInput label={t.settings.projectCheck} isLabelHidden value={check} onChange={setCheck} placeholder="bun run typecheck && bun test" /></SettingRow>
             <div className="set-free"><RepositoryFacts project={project} draft={{ branch, prepare, check }} branches={branches} onTake={(patch) => { setBranch(patch.branch ?? branch); setPrepare(patch.prepare ?? prepare); setCheck(patch.check ?? check); }} /></div>
           </SettingGroup>
           <div {...pointMark('setting', 'commands')}><NamedCommandSettings project={project} notify={notify} /></div>
-          <CarriedFiles project={project} notify={notify} />
+          <div {...pointMark('setting', 'carried')}><CarriedFiles project={project} notify={notify} /></div>
         </>
       ),
-    access: () => (<><IsolationSettings project={project} notify={notify} /><EnvironmentSettings project={project} state={state} notify={notify} /></>),
-    automation: () => (<><AgentsStartSettings project={project} notify={notify} />{settingsParts('automation').map(({ id, component: Part }) => <div key={id} {...pointMark('setting', id)}><Part project={project} state={state} notify={notify} /></div>)}</>),
-    spending: () => <SpendSettings project={project} spentToday={(state.spend_today ?? []).filter((a) => a.project_id === project.id).reduce((sum, a) => sum + spentOf(a), 0)} notify={notify} />,
-    notices: () => <SettingGroup title={t.notices.rulesTitle} hint={t.notices.rulesHint}><SettingRow label={t.notices.rulesTitle} wide>{rulesTable}</SettingRow></SettingGroup>,
+    access: () => (<><div {...pointMark('setting', 'isolation')}><IsolationSettings project={project} notify={notify} /></div><div {...pointMark('setting', 'repo_settings')}><RepoSettingsTrust project={project} notify={notify} /></div><div {...pointMark('setting', 'environments')}><EnvironmentSettings project={project} state={state} notify={notify} /></div></>),
+    automation: () => (<><div {...pointMark('setting', 'agents_start')}><AgentsStartSettings project={project} notify={notify} /></div>{settingsParts('automation').map(({ id, component: Part }) => <div key={id} {...pointMark('setting', id)}><Part project={project} state={state} notify={notify} /></div>)}</>),
+    spending: () => <div {...pointMark('setting', 'daily_budget_tokens')}><SpendSettings project={project} spentToday={(state.spend_today ?? []).filter((a) => a.project_id === project.id).reduce((sum, a) => sum + spentOf(a), 0)} notify={notify} /></div>,
+    notices: () => <SettingGroup mark="notify" title={t.notices.rulesTitle} hint={t.notices.rulesHint}><div className="set-free">{rulesTable}</div></SettingGroup>,
     fields: () => (
         <>
-          <StatusesEditor statuses={statuses} onChange={setStatuses} />
-          <SettingGroup title={t.settings.propsTitle} hint={t.settings.propsHint}><SettingRow label={t.settings.propsTitle} wide><PropertyEditor props={props} onChange={setProps} flows={state.pipelines} /></SettingRow>{pluginProps.length > 0 && <SettingRow label={t.settings.propsFromPlugins} hint={t.settings.propsFromPluginsHint}><Text>{pluginProps.map((one) => `${one.name} · ${one.plugin}`).join(', ')}</Text></SettingRow>}</SettingGroup>
-          <SettingGroup title={t.settings.linksTitle} hint={t.settings.linksHint}><SettingRow label={t.settings.linksTitle} wide><ProjectLinks project={project} state={state} links={links} onChange={setLinks} /></SettingRow></SettingGroup>
+          <div {...pointMark('setting', 'statuses')}><StatusesEditor statuses={statuses} onChange={setStatuses} /></div>
+          <SettingGroup mark="properties" title={t.settings.propsTitle} hint={t.settings.propsHint} more={t.settings.propsMore}><PropertyEditor props={props} onChange={setProps} flows={state.pipelines} usedBy={usedBy} locked={pluginProps} /></SettingGroup>
+          <SettingGroup mark="links" title={t.settings.linksTitle} hint={t.settings.linksHint}><div className="set-free"><ProjectLinks project={project} state={state} links={links} onChange={setLinks} /></div></SettingGroup>
         </>
       ),
     data: () => (
         <>
-          <Snapshots project={project} notify={notify} />
-          <ExportParts project={project} />
-          <SettingGroup title={t.settings.dangerTitle}><SettingRow label={t.settings.removeProject} hint={t.settings.removeHint}><Button variant="destructive" label={t.settings.removeProject} onClick={remove} /></SettingRow></SettingGroup>
+          <div {...pointMark('setting', 'snapshots')}><Snapshots project={project} notify={notify} /></div>
+          <div {...pointMark('setting', 'export')}><ExportParts project={project} /></div>
+          <SettingGroup mark="remove" title={t.settings.dangerTitle}><SettingRow label={t.settings.removeProject} hint={t.settings.removeHint}><Button variant="destructive" label={t.settings.removeProject} onClick={remove} /></SettingRow></SettingGroup>
         </>
       ),
   };
+  const projectHome: Crumb = { label: t.settings.projectSettings, open: () => open('project', null) };
+  const others = state.projects.length > 1 ? <Selector label={t.settings.groupProjects} isLabelHidden width={220} value={project.id} onChange={(v) => v && onProject(v)} options={state.projects.map((p) => ({ value: p.id, label: p.name }))} /> : undefined;
+  const saveBar = <SaveBar dirty={dirty} canSave={!!name.trim() && !!branch.trim()} label={t.settings.unsaved} saveLabel={t.common.save} onSave={save} />;
+  if (!part) {
+    return (
+      <SettingsFrame trail={[home, { label: t.settings.projectSettings }]} title={project.name} lead={t.settings.leads.project ?? ''} aside={others} search={search}>
+        <ProjectHome project={project} open={open} />
+        {saveBar}
+      </SettingsFrame>
+    );
+  }
   return (
-    <>
-      <SubTabs tabs={parts} value={part} onChange={setPart} label={t.settings.project} />
+    <SettingsFrame trail={[home, projectHome, { label: t.settings.projectParts[part] }]} title={t.settings.projectParts[part]} lead={t.settings.partHints[part]} search={search}>
       {bodies[part]()}
-      <SaveBar dirty={dirty} canSave={!!name.trim() && !!branch.trim()} label={t.settings.unsaved} saveLabel={t.common.save} onSave={save} />
-    </>
+      {saveBar}
+    </SettingsFrame>
   );
 }
 
-const PROJECT_PARTS = ['basics', 'code', 'access', 'automation', 'spending', 'notices', 'fields', 'data'] as const;
-type ProjectPart = (typeof PROJECT_PARTS)[number];
+function ProjectHome({ project, open }: { project: Project; open: Open }) {
+  const t = useT();
+  const meta: Partial<Record<ProjectPart, ReactNode>> = { basics: project.base_branch, code: project.check_command ? <code>{project.check_command}</code> : undefined };
+  const groups: HomeGroup[] = PROJECT_GROUPS.map((group) => ({
+    key: group.id, title: t.settings.projectGroups[group.id].title, hint: t.settings.projectGroups[group.id].hint,
+    rows: group.parts.map((part) => ({ key: part, icon: PART_ICONS[part], title: t.settings.projectParts[part], hint: t.settings.partHints[part], meta: meta[part], open: () => open('project', part) })),
+  }));
+  return <SettingsHome groups={groups} />;
+}
+
 type Link = { project_id: string; note: string };
 
 function ProjectLinks({ project, state, links, onChange }: { project: Project; state: State; links: Link[]; onChange: (next: Link[]) => void }) {

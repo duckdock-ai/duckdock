@@ -1,4 +1,5 @@
-import { spentOf, tokensCount } from '../platform/PulseNote';
+import { spentOf, tokensCount, tokensDetail, tokensText } from '../platform/PulseNote';
+import { addSpent } from '../../../server/src/shapes/tokens.shared';
 import { useEffect, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
@@ -10,11 +11,12 @@ const NO_LIMIT = 0;
 const KINDS_WORTH_SPLITTING = 2;
 const KINDS = ['work', 'review', 'doubt', 'learning', 'lead', 'memory'] as const;
 type Kind = typeof KINDS[number];
-interface KindSpend { kind: Kind; tokens_in: number; tokens_out: number; runs: number }
+interface KindSpend { kind: Kind; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; runs: number }
 interface ProjectSpend { today: KindSpend[]; week: KindSpend[]; task_budget_tokens: number; daily_budget_tokens: number }
 
-const total = (rows: KindSpend[]) => rows.reduce((sum, row) => sum + spentOf(row), 0);
-const of = (rows: KindSpend[], kind: Kind) => { const row = rows.find((one) => one.kind === kind); return row ? spentOf(row) : 0; };
+const NONE = { tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0 };
+const total = (rows: KindSpend[]) => rows.reduce(addSpent, NONE);
+const of = (rows: KindSpend[], kind: Kind) => rows.find((one) => one.kind === kind) ?? NONE;
 
 export function SpendSettings({ project, spentToday, notify }: { project: Project; spentToday: number; notify: (m: string) => void }) {
   const t = useT();
@@ -25,7 +27,7 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
   useEffect(() => { api<ProjectSpend>(`/projects/${project.id}/spend`).then(setSpend).catch(() => setSpend(null)); }, [project.id, spentToday]);
   const same = perTask === (project.task_budget_tokens ?? NO_LIMIT) && perDay === (project.daily_budget_tokens ?? NO_LIMIT);
   const save = () => api(`/projects/${project.id}`, 'PATCH', { task_budget_tokens: perTask, daily_budget_tokens: perDay }).then(() => notify(words.saved)).catch((e: Error) => notify(e.message));
-  const shown = spend ? KINDS.filter((kind) => of(spend.week, kind) > 0) : [];
+  const shown = spend ? KINDS.filter((kind) => spentOf(of(spend.week, kind)) > 0) : [];
   return (
     <div className="transfer spend">
       <Text type="label">{words.title}</Text>
@@ -34,8 +36,8 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
         <table>
           <thead><tr><th /><th>{words.today}</th><th>{words.week}</th></tr></thead>
           <tbody>
-            {shown.map((kind) => <tr key={kind}><td>{words.kinds[kind]}</td><td>{tokensCount(t, of(spend.today, kind))}</td><td>{tokensCount(t, of(spend.week, kind))}</td></tr>)}
-            <tr className="spend-total"><td>{words.total}</td><td>{tokensCount(t, total(spend.today))}</td><td>{tokensCount(t, total(spend.week))}</td></tr>
+            {shown.map((kind) => <tr key={kind}><td>{words.kinds[kind]}</td><SpendCell spent={of(spend.today, kind)} /><SpendCell spent={of(spend.week, kind)} /></tr>)}
+            <tr className="spend-total"><td>{words.total}</td><SpendCell spent={total(spend.today)} whole /><SpendCell spent={total(spend.week)} whole /></tr>
           </tbody>
         </table>
       ) : <Text type="supporting" color="secondary">{words.none}</Text>}
@@ -46,6 +48,11 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
       <div className="row"><Button variant="secondary" size="sm" label={t.common.save} isDisabled={same} onClick={() => { void save(); }} /></div>
     </div>
   );
+}
+
+function SpendCell({ spent, whole = false }: { spent: KindSpend | typeof NONE; whole?: boolean }) {
+  const t = useT();
+  return <td title={tokensDetail(t, spent)}>{whole ? tokensText(t, spent) || tokensCount(t, 0) : tokensCount(t, spentOf(spent))}</td>;
 }
 
 export function TaskSpend({ task }: { task: Task }) {

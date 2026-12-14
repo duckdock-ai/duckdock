@@ -19,6 +19,7 @@ export function closeNotices(taskId: string, keepKind: string | null): Notice[] 
   const kindLeft = keepKind === null ? undefined : or(ne(notices.kind, keepKind), isNull(notices.kind));
   return orm.update(notices).set({ closed: Date.now() }).where(and(eq(notices.task_id, taskId), isNull(notices.closed), kindLeft)).returning().all().map(toNotice);
 }
+export const openNoticesOf = (projectId: string): Notice[] => orm.select().from(notices).where(and(eq(notices.project_id, projectId), isNull(notices.closed))).orderBy(desc(notices.id)).all().map(toNotice);
 export const listNotices = (limit: number): Notice[] => orm.select().from(notices).orderBy(sql`${notices.closed} IS NOT NULL`, desc(notices.id)).limit(limit).all().map(toNotice);
 export function readNotices(ids: number[] | null, projectId: string | null) {
   const now = Date.now();

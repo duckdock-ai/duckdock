@@ -62,7 +62,7 @@ function namedAgainst(now: { name: string; tokens: number }[], before: { name: s
 }
 
 function daysOf(w: Window, finished: Finished[], stuck: Stuck[], projectId: string): WeekDay[] {
-  const days = Array.from({ length: WEEK_DAYS }, (_, i): WeekDay => ({ day: new Date(w.since).setDate(new Date(w.since).getDate() + i), done: 0, stuck: 0, tokens: 0 }));
+  const days = Array.from({ length: WEEK_DAYS }, (_, i): WeekDay => ({ day: new Date(w.since).setDate(new Date(w.since).getDate() + i), done: 0, stuck: 0, tokens: 0, cached: 0 }));
   const at = (ts: number) => days.findLast((d) => d.day <= ts);
   for (const f of finished) { const d = at(f.at); if (d) d.done += 1; }
   const seen = new Set<string>();
@@ -72,7 +72,7 @@ function daysOf(w: Window, finished: Finished[], stuck: Stuck[], projectId: stri
     seen.add(`${d.day}:${s.id}`);
     d.stuck += 1;
   }
-  for (const r of tokenTimesWithin(w, projectId)) { const d = at(r.started); if (d) d.tokens += r.tokens; }
+  for (const r of tokenTimesWithin(w, projectId)) { const d = at(r.started); if (d) { d.tokens += r.tokens; d.cached += r.cached; } }
   return days;
 }
 
@@ -94,6 +94,7 @@ export function weekOf(projectId: string, weeksAgo = 0, now = Date.now()): Week 
   const role = (win: Window) => tokensWithin(win, projectId).map((r) => ({ name: r.kind, tokens: r.tokens }));
   const step = (win: Window) => stepsEndedWithin(win, projectId).map((s) => ({ name: s.name, tokens: s.tokens }));
   const byRole = namedAgainst(role(w), role(before));
+  const cached = (win: Window) => tokensWithin(win, projectId).reduce((sum, r) => sum + r.cached, 0);
   const touched = improvementsTouchedWithin(w, projectId);
   const inWeek = (at: number | null) => at !== null && at >= w.since && at < w.until;
   return {
@@ -102,7 +103,7 @@ export function weekOf(projectId: string, weeksAgo = 0, now = Date.now()): Week 
     lead_hours: leadHours(finished), lead_hours_before: leadHours(finishedBefore),
     hands_free: handsFree(finished), hands_free_before: handsFree(finishedBefore),
     returned: now7.returned, reviewed: now7.reviewed, returned_before: then7.returned, reviewed_before: then7.reviewed, reasons: reasonsOf(now7.list),
-    tokens: byRole.reduce((sum, r) => sum + r.tokens, 0), tokens_before: byRole.reduce((sum, r) => sum + r.before, 0), by_role: byRole, by_step: namedAgainst(step(w), step(before)),
+    tokens: byRole.reduce((sum, r) => sum + r.tokens, 0), tokens_before: byRole.reduce((sum, r) => sum + r.before, 0), cached: cached(w), cached_before: cached(before), by_role: byRole, by_step: namedAgainst(step(w), step(before)),
     lessons: lessonsWithin(w, projectId), decisions: decisionsWithin(w, projectId),
     improvements: touched, proposed: touched.filter((i) => inWeek(i.created)).length, accepted: touched.filter((i) => i.status === 'accepted' && inWeek(i.decided)).length,
     finished: finished.slice(0, LISTED), stuck_tasks: onePerTask(held(stuck)).slice(0, LISTED),
@@ -112,7 +113,7 @@ export function weekOf(projectId: string, weeksAgo = 0, now = Date.now()): Week 
 export const reportWeek = define({
   name: 'report.week',
   effect: 'read',
-  description: `How a week of a project went, counted from what DuckDock recorded, against the week before: tasks done and stuck by day; the median hours from a request to its acceptance; how many finished tasks went from the ask to the accept without a person stepping in (no message, comment or return from a person); how many tasks were returned and the top reasons with the tasks; tokens by kind of run (role) and by pipeline step; lessons (skill changes) and decision pages written; improvements proposed and accepted. weeks_ago 0 is the last ${WEEK_DAYS} days up to now, 1 the ${WEEK_DAYS} days before, up to ${MAX_WEEKS_BACK}. Use it to answer "how did the week go".`,
+  description: `How a week of a project went, counted from what DuckDock recorded, against the week before: tasks done and stuck by day; the median hours from a request to its acceptance; how many finished tasks went from the ask to the accept without a person stepping in (no message, comment or return from a person); how many tasks were returned and the top reasons with the tasks; tokens by kind of run (role) and by pipeline step (new input and output; cache reads, billed at about a twentieth, are given apart as cached); lessons (skill changes) and decision pages written; improvements proposed and accepted. weeks_ago 0 is the last ${WEEK_DAYS} days up to now, 1 the ${WEEK_DAYS} days before, up to ${MAX_WEEKS_BACK}. Use it to answer "how did the week go".`,
   input: z.object({ project_id: z.string(), weeks_ago: z.coerce.number().int().min(0).max(MAX_WEEKS_BACK).default(0) }),
   run: ({ project_id, weeks_ago }) => weekOf(project_id, weeks_ago),
 });

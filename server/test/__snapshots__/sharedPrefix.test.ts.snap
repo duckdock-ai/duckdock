@@ -1,0 +1,3 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`two task runs of one project send DuckDock's own runtime the same bytes up to the first message 1`] = `"61b573b010fa612b"`;

@@ -1,4 +1,5 @@
 import { isMoving } from '../../../server/src/shapes/progress.shared';
+import { useNow } from '../platform/clock';
 import { useState, type ReactNode } from 'react';
 import { NavIcon } from '../platform/icons';
 import { taskMark } from '../tasks/shownTasks';
@@ -7,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
-import { api, reportOf, type State, type Task, type WaitKind } from '../platform/api';
+import { api, reportOf, tellTask, type State, type Task, type WaitKind } from '../platform/api';
 import { Lane } from '../tasks/Lane';
 import { useMergeState } from '../tasks/MergeNote';
 import { AcceptNotes, useAcceptLabel } from '../tasks/Acceptance';
@@ -15,21 +16,23 @@ import { Account } from '../tasks/TaskPanel';
 import { useT } from '../platform/i18n';
 import { hold, useSending } from '../platform/held';
 import { Improvements } from './Improvements';
+import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
 import { DigestCard } from './Digest';
 import { showTask, showView } from '../platform/route';
 
 const RECENT_MS = 604_800_000;
+const RECENT_TICK_MS = 3_600_000;
 const RECENT_SHOWN = 12;
 
-const WAIT_ACTIONS: Record<WaitKind, { accept: boolean; reply: 'reject' | 'message'; again: boolean; tone: 'purple' | 'orange' | 'red' | 'blue' }> = {
-  question: { accept: false, reply: 'reject', again: false, tone: 'blue' },
-  stopped: { accept: false, reply: 'message', again: true, tone: 'red' },
-  held: { accept: true, reply: 'reject', again: false, tone: 'orange' },
-  accept: { accept: true, reply: 'reject', again: false, tone: 'purple' },
+const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange' | 'red' | 'blue' }> = {
+  question: { again: false, tone: 'blue' },
+  stopped: { again: true, tone: 'red' },
+  held: { again: false, tone: 'orange' },
+  accept: { again: false, tone: 'purple' },
+  start: { again: true, tone: 'blue' },
 };
 const URGENCY = Object.keys(WAIT_ACTIONS);
 const urgency = (task: Task) => URGENCY.indexOf(task.waiting?.kind ?? '');
-const REPLY_BODY = { reject: (text: string) => ({ comment: text }), message: (text: string) => ({ text }) };
 
 export type Scope = 'mine' | 'team';
 const concerns = (task: Task, me: string | null, scope: Scope): boolean => {
@@ -47,7 +50,7 @@ const gist = (task: Task): string => { const { held, work } = reportOf(task); re
 function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
   const t = useT();
   const kind = task.waiting?.kind ?? 'accept';
-  const actions = WAIT_ACTIONS[kind];
+  const actions = { ...WAIT_ACTIONS[kind], accept: task.decides === true };
   const words = t.mine.kinds[kind];
   const merge = useMergeState(task);
   const [text, setText] = useState('');
@@ -68,7 +71,7 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
         {task.author_name && <Text type="supporting" color="secondary">{t.mine.postedBy(task.author_name)}</Text>}
         <span className="ask-card-quick" onClick={(e) => e.preventDefault()}>
           {actions.accept && merge && !conflicts && <Button size="sm" isDisabled={busy} label={acceptLabel} onClick={accept} />}
-          {actions.again && <Button size="sm" isDisabled={busy} label={t.dispatch.runAgain} onClick={again} />}
+          {actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : t.dispatch.runAgain} onClick={again} />}
           <button type="button" className="icon-btn tip" aria-label={t.mine.details} onClick={() => onOpen(task.id)}><NavIcon name="openAside" /></button>
         </span>
         <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={1}>{gist(task)}</Text></span>
@@ -79,8 +82,8 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
         <TextArea label={words.reply} isLabelHidden placeholder={words.placeholder} value={text} onChange={setText} rows={2} />
         <footer className="ask-card-foot">
           {actions.accept && <Button variant="primary" size="sm" isDisabled={busy} label={acceptLabel} onClick={accept} />}
-          <Button variant={actions.accept ? 'secondary' : 'primary'} size="sm" isDisabled={busy || !text.trim()} label={replyLabel} onClick={() => act(api(`/tasks/${task.id}/${actions.reply}`, 'POST', REPLY_BODY[actions.reply](text.trim())))} />
-          {actions.again && <Button size="sm" isDisabled={busy} label={t.dispatch.runAgain} onClick={again} />}
+          <Button variant={actions.accept ? 'secondary' : 'primary'} size="sm" isDisabled={busy || !text.trim()} label={replyLabel} onClick={() => act(tellTask(task, text.trim()))} />
+          {actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : t.dispatch.runAgain} onClick={again} />}
         </footer>
       </div>
     </details>
@@ -88,24 +91,27 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
 }
 
 interface Props {
-  tasks: Task[]; state: State; now: number; openTask: string | null;
+  tasks: Task[]; state: State; openTask: string | null;
   me: string | null; before?: ReactNode; projectId: string;
   onOpen: (id: string) => void; notify: (m: string) => void;
 }
 
-export function Mine({ tasks, state, now, openTask, me, before, projectId, onOpen, notify }: Props) {
+export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, notify }: Props) {
   const t = useT();
   const [scope, setScope] = useState<Scope>('mine');
   const own = tasks.filter((task) => task.kind !== 'story' && concerns(task, me, scope));
   const needs = own.filter((task) => task.waiting).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
+  const pages = useWaitingPages(projectId);
+  const waits = needs.length + pages.length;
+  const now = useNow(RECENT_TICK_MS);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
 
   return (
     <main className="mine">
       {before}
       <header className="mine-top">
-        <Text size="xl" weight="semibold">{needs.length ? t.mine.heading(needs.length) : t.mine.headingClear}</Text>
+        <Text size="xl" weight="semibold">{waits ? t.mine.heading(waits) : t.mine.headingClear}</Text>
         <span className="spacer" />
         {me && (
           <SegmentedControl label={t.mine.scope} size="sm" value={scope} onChange={(v) => setScope(v === 'team' ? 'team' : 'mine')}>
@@ -118,16 +124,18 @@ export function Mine({ tasks, state, now, openTask, me, before, projectId, onOpe
       <DigestCard here={projectId} onOpen={(ref) => (ref.project_id === projectId ? onOpen(ref.id) : showTask(ref.project_id, ref.id))} onWeek={() => showView('week')} notify={notify} />
 
       <section className="mine-part" aria-label={t.mine.needs}>
-        {!needs.length && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}
+        {!waits && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}
         {needs.map((task, i) => <NeedCard key={task.id} task={task} isFirst={i === 0} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
       </section>
+
+      <KnowledgeWaiting projectId={projectId} pages={pages} notify={notify} />
 
       <Improvements projectId={projectId} state={state} onOpen={onOpen} notify={notify} />
 
       {going.length > 0 && (
         <section className="mine-part" aria-label={t.mine.going}>
           <header><Text weight="semibold">{t.mine.going}</Text><Text color="secondary" hasTabularNumbers>{going.length}</Text></header>
-          {going.map((task) => <Lane key={task.id} task={task} state={state} now={now} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
+          {going.map((task) => <Lane key={task.id} task={task} state={state} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
         </section>
       )}
 

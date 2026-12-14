@@ -1,4 +1,4 @@
-import { getMemory, getMemoryVersion, listMemory, matchMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal } from '../db.js';
+import { getMemory, getMemoryVersion, listMemory, matchMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal, type Source } from '../db.js';
 import { propose, seenPage } from './proposals.js';
 import { collectionTable, describeCollection, pagePropsSet } from './pageProperties.js';
 import { agentActor, run } from '../platform/command.js';
@@ -178,7 +178,7 @@ function proposePage(ctx: Pick<ToolContext, 'projectId' | 'author'> & { taskId: 
   try { return proposed(propose({ projectId: ctx.projectId, taskId: ctx.taskId, author: ctx.author, ...page, ...(id ? { id } : {}), ...(parent ? { parent } : {}), ...(reason ? { reason } : {}) })); } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
 const proposed = (p: Proposal) => m().memoryProposed(p.memory_id ?? p.id, p.title);
-export function editSection(ctx: Pick<ToolContext, 'projectId' | 'taskId' | 'author'> & { origin?: MemoryOrigin }, id: string, sectionId: string | undefined, heading: string | undefined, text: { body: string; reason?: string }): string {
+export function editSection(ctx: Pick<ToolContext, 'projectId' | 'taskId' | 'author'> & { origin?: MemoryOrigin; from?: Source }, id: string, sectionId: string | undefined, heading: string | undefined, text: { body: string; reason?: string }): string {
   const { projectId, author } = ctx;
   const { body } = text;
   const e = seenPage(id, ctx.taskId);
@@ -190,7 +190,7 @@ export function editSection(ctx: Pick<ToolContext, 'projectId' | 'taskId' | 'aut
   else if (heading?.trim()) sections.push({ id: '', heading: heading.trim(), body: body.trim() });
   else return `no section "${sectionId ?? ''}"; pass heading to add a new section. Sections: ${sections.map((s) => s.id).join(', ') || 'none'}`;
   if (ctx.taskId) return proposed(propose({ projectId, taskId: ctx.taskId, author, id: e.id, kind: e.kind, title: e.title, body: joinSections(sections), ...(text.reason ? { reason: text.reason } : {}) }));
-  const saved = saveMemory({ id: e.id, project_id: projectId, kind: e.kind, title: e.title, body: joinSections(sections), author, origin: ctx.origin ?? 'agent' });
+  const saved = saveMemory({ id: e.id, project_id: projectId, kind: e.kind, title: e.title, body: joinSections(sections), author, origin: ctx.origin ?? 'agent', ...(ctx.from ? { from: ctx.from } : {}) });
   return `saved ${saved.id} version ${saved.version}`;
 }
 

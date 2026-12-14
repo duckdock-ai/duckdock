@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CommandError, actorName, define } from '../platform/command.js';
+import { CommandError, actorName, define, isPerson } from '../platform/command.js';
 import { addProposal, decideProposal, getMemory, getMemoryVersion, getProposal, getTask, newId, rewriteProposal, saveMemory, taskProposals, type MemoryEntry, type MemoryKind, type Proposal } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
@@ -40,17 +40,17 @@ function merged(p: Proposal, page: MemoryEntry): string | null {
   const base = p.memory_id && p.base_version !== null ? getMemoryVersion(p.memory_id, p.base_version) : undefined;
   return base && base.title === p.title ? mergeSections(base.body, p.body, page.body) : null;
 }
-function land(p: Proposal, by: string, force = false): void {
+function land(p: Proposal, by: { name: string; person: boolean }, force = false): void {
   const page = p.memory_id ? getMemory(p.memory_id) : undefined;
   const body = page ? (force ? p.body : merged(p, page)) : p.body;
   if (body === null) throw new CommandError('conflict', m().proposalStale);
-  if (page) saveMemory({ id: page.id, project_id: p.project_id, kind: p.kind, title: p.title, body, author: p.author, origin: 'agent', accepted: true, task_id: p.task_id });
-  else saveMemory({ as: p.id, project_id: p.project_id, kind: p.kind, title: p.title, body: p.body, author: p.author, origin: 'agent', accepted: true, task_id: p.task_id, parent_id: p.parent_id });
-  decideProposal(p.id, 'accepted', by);
+  if (page) saveMemory({ id: page.id, project_id: p.project_id, kind: p.kind, title: p.title, body, author: p.author, origin: 'agent', accepted: by.person, task_id: p.task_id });
+  else saveMemory({ as: p.id, project_id: p.project_id, kind: p.kind, title: p.title, body: p.body, author: p.author, origin: 'agent', accepted: by.person, task_id: p.task_id, parent_id: p.parent_id });
+  decideProposal(p.id, 'accepted', by.name);
 }
 when('runOver', ({ taskId, how }) => {
   if (how !== 'done') return;
-  for (const p of openOf(taskId)) { try { land(p, DOCK); } catch (e) { if (!(e instanceof CommandError)) throw e; } }
+  for (const p of openOf(taskId)) { try { land(p, { name: DOCK, person: false }); } catch (e) { if (!(e instanceof CommandError)) throw e; } }
 });
 
 export interface ShownProposal extends Proposal { current: string; stale: boolean }
@@ -72,7 +72,7 @@ export const proposalAccept = define({
   input: z.object({ id: z.string(), title: z.string().trim().min(1).max(MAX_TITLE_CHARS).optional(), body: z.string().optional(), force: z.boolean().default(false) }),
   run: ({ id, title, body, force }, actor) => {
     const p = open(id);
-    land({ ...p, title: title ?? p.title, body: body ?? p.body }, actorName(actor), force);
+    land({ ...p, title: title ?? p.title, body: body ?? p.body }, { name: actorName(actor), person: isPerson(actor) }, force);
     return shown(reach(id));
   },
 });

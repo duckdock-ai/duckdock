@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import type { Agent } from '../platform/api';
 import { Duck, DUCK_EYE } from '../platform/Duck';
 import { useT } from '../platform/i18n';
+import { useMoves } from '../platform/moments';
 import { chance, DUCK_COLOURS, duckLook, lookFrom, lookParts, roleSeed, type DuckColour, type DuckEyes, type DuckGear } from './duckLook';
 
 const FEET_FROM_PX = 24;
@@ -44,7 +45,7 @@ const SECONDS = (n: number) => `${n.toFixed(2)}s`;
 type Mood = 'idle' | 'working' | 'thinking' | 'talking';
 const moodOf = (busy: boolean, saying: string, talking: boolean): Mood => (talking ? 'talking' : !busy ? 'idle' : saying ? 'working' : 'thinking');
 
-export function Blob({ look, size = 20, busy = false, saying = '', talking = false }: { look: string; size?: number; busy?: boolean; saying?: string; talking?: boolean }) {
+export function Blob({ look, size = 20, busy = false, saying = '', talking = false, still = false }: { look: string; size?: number; busy?: boolean; saying?: string; talking?: boolean; still?: boolean }) {
   const shape = useMemo(() => duckLook(look), [look]);
   const { moves } = shape;
   const style = {
@@ -52,9 +53,11 @@ export function Blob({ look, size = 20, busy = false, saying = '', talking = fal
     '--idle-s': SECONDS(moves.idleS), '--idle-delay': `-${SECONDS(moves.idleDelay)}`, '--blink-s': SECONDS(moves.blinkS), '--blink-delay': `-${SECONDS(moves.blinkDelay)}`,
   } as CSSProperties;
   const mood = moodOf(busy, saying, talking);
+  const self = useRef<SVGSVGElement>(null);
+  useMoves(self, mood !== 'idle', still);
   return (
     <Duck
-      size={size} feet={size >= FEET_FROM_PX} tuft={shape.tuft} eye={EYE_SHAPES[shape.eyes]} pose={shape.pose}
+      ref={self} size={size} feet={size >= FEET_FROM_PX} tuft={shape.tuft} eye={EYE_SHAPES[shape.eyes]} pose={shape.pose}
       className={`blob idle-${moves.idle} mood-${mood}${size < FEET_FROM_PX ? ' small' : ''}`} style={style}
       extra={size >= GEAR_FROM_PX && shape.pose.face !== 'front' ? GEAR_SHAPES[shape.gear] : null}
     />
@@ -118,8 +121,8 @@ export function ChattyBlob({ look, size, busy = true, saying = '', beside = fals
 
 const LEAD_LOOK = 'lead';
 const LEAD_BLOB = 32;
-export function LeadBlob({ size, busy = false, saying = '', chatty }: { size: number; busy?: boolean; saying?: string; chatty?: 'above' | 'beside' }) {
-  return chatty ? <ChattyBlob look={LEAD_LOOK} size={size} busy={busy} saying={saying} beside={chatty === 'beside'} /> : <Blob look={LEAD_LOOK} size={size} busy={busy} saying={saying} />;
+export function LeadBlob({ size, busy = false, saying = '', chatty, still = false }: { size: number; busy?: boolean; saying?: string; chatty?: 'above' | 'beside'; still?: boolean }) {
+  return chatty ? <ChattyBlob look={LEAD_LOOK} size={size} busy={busy} saying={saying} beside={chatty === 'beside'} /> : <Blob look={LEAD_LOOK} size={size} busy={busy} saying={saying} still={still} />;
 }
 export function LeadRow({ name, about, onClick }: { name: string; about: string; onClick: () => void }) {
   return (

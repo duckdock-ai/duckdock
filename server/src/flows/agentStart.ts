@@ -8,14 +8,16 @@ import { picturesIn } from '../platform/files.js';
 import { runSkills, skillsPrompt } from '../knowledge/skills.js';
 import { skillNames } from '../db/skillNames.js';
 import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { runToolParts } from './bridge.js';
 import { linkedPages } from '../knowledge/links.shared.js';
 import { projectGuides } from './projectGuides.js';
 import { proseRulesText } from '../platform/prose.js';
 import { attachedPages, memoryBrief, rulePages, type StepContract, type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
-import { type RunSpec } from '../agents/adapters/types.js';
-import { addEvent, getAgent, getTask, setTask, startRunRow, RUN_KIND, type Project, type Task } from '../db.js';
+import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
+import { type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
+import { addEvent, getAgent, getTask, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
 import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
 import { connectionEnv, modelFor, requireConnection } from '../agents/connections.js';
@@ -24,8 +26,9 @@ import { m } from '../platform/i18n.js';
 import { extensionRunParts } from './extensionPoints.js';
 import { AgentRun, Started, agentSessions } from './agentRun.js';
 import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.js';
+import { noteNeeded } from './handoff.js';
 import { runCheck } from './stepPolicy.js';
-import { browses, effortOfRun, guardOf, hostsFor, isolationFor, reachBrief, sandboxEnv, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { browses, effortOfRun, guardOf, hostsFor, isolationFor, reachBrief, readsOnly, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 
 async function performerOf(run: AgentRun) {
@@ -38,6 +41,8 @@ async function performerOf(run: AgentRun) {
   const refusal = overBudget(run.at.project, task);
   if (refusal) throw new Error(refusal);
   const connection = await requireConnection(agent);
+  const refused = await runtime.refusal?.(connection.id, modelFor(connection, agent.model));
+  if (refused) throw new Error(refused);
   startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: agent.runtime, connectionId: connection.id });
   return { agent, runtime, connection };
 }
@@ -62,15 +67,36 @@ export async function workplace(project: Project, task: Task): Promise<{ worktre
   return { worktree, branch };
 }
 
-async function copyFor(run: AgentRun): Promise<{ worktree: string; branch: string }> {
+const readsInPlace = (run: AgentRun): boolean => readsOnly(run) && run.type.readOnly !== true && !run.part && !(run.task.worktree && existsSync(run.task.worktree));
+
+async function copyFor(run: AgentRun): Promise<{ worktree: string; branch: string | null }> {
+  if (readsInPlace(run)) {
+    run.worktree = run.at.project.repo_path;
+    run.inPlace = true;
+    return { worktree: run.worktree, branch: null };
+  }
   const place = await workplace(run.at.project, run.task);
   run.worktree = place.worktree;
   if (run.type.readOnly !== true && !run.part) await markStepStart(place.worktree, run.task.id);
   return place;
 }
 
+const copyFields = (worktree: string, branch: string | null) => (branch ? { worktree, branch } : {});
+function startedLine(run: AgentRun, agent: string, runtime: string, branch: string | null): string {
+  const where = branch ? m().onBranch(branch) : m().inProjectFolder;
+  return run.task.pipeline_id ? m().stageStarted(run.at.stage.name, agent, runtime, where) : m().runStarted(agent, runtime, where);
+}
+
 const roleBrief = (isReview: boolean): string[] => (isReview ? [m().memoryReaderBrief, m().reviewTools] : [m().memoryBrief, m().workTools]);
-export const runSystemPrompt = (agentPrompt: string, isReview: boolean, contract: StepContract): string => [agentPrompt, ...roleBrief(isReview), contractBrief(contract), proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
+export const runSystemPrompt = (agentPrompt: string, isReview: boolean, contract: StepContract, readOnly: boolean): string => [agentPrompt, readOnly ? m().readOnlyBrief : '', ...roleBrief(isReview), contractBrief(contract), proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
+
+const limitsOf = (run: AgentRun, runtime: AgentRuntime, env: Record<string, string>) => isolationFor(run, env.DUCKDOCK_HOME ?? tmpdir(), runtime.sessionFiles?.(run.worktree, env) ?? []);
+
+function inboxOf(run: AgentRun, runtime: AgentRuntime): Pick<RunSpec, 'inbox'> {
+  if (!runtime.steers || run.part) return {};
+  run.state.inbox = [];
+  return { inbox: { take: () => (run.state.inbox?.splice(0) ?? []).map((text) => m().steered(text)) } };
+}
 
 export async function startAgent(run: AgentRun): Promise<Started> {
   const { task, at: { project, stage }, state: { runId } } = run;
@@ -84,23 +110,28 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const session = readJson(fresh.sessions, agentSessions, {})[sessionKey] ?? null;
   const sessionId = session?.id ?? null;
   let prompt = await promptFor(run, fresh, sessionId);
-  if (!run.part) setTask(task.id, { worktree, branch, pending_input: '', wake: null, activity: m().startingAgent, ...(inPipeline ? {} : { agent_id: agent.id }) }, false);
-  addEvent(task.id, 'system', 'dock', inPipeline ? m().stageStarted(stage.name, agent.name, runtime.label, branch) : m().runStarted(agent.name, runtime.label, branch), { runId });
+  if (!run.part) setTask(task.id, { ...copyFields(worktree, branch), pending_input: '', wake: null, activity: m().startingAgent, ...(inPipeline ? {} : { agent_id: agent.id }) }, false);
+  addEvent(task.id, 'system', 'dock', startedLine(run, agent.name, runtime.label, branch), { runId });
+  noteNeeded(fresh, runId, { sessionId, part: run.part });
 
   const port = browses(agent, stage) ? await freePort() : 0;
   const sandbox = await sandboxEnv(task.id, port);
   const linked = linkedProjects(project);
   const skills = runSkills(project, [...skillNames(agent.skills), ...skillNames(stage.skills), ...skillNames(fresh.skills)], runtime.id === 'claude-code');
   if (skills.length && !sessionId) addEvent(task.id, 'system', 'dock', m().skillsAttached(skills.map((s) => s.name).join(', ')), { runId });
+  if (!sessionId) for (const cut of cutRules(worktree)) addEvent(task.id, 'system', 'dock', m().rulesCut(cut.file, cut.kb, cut.read_kb), { runId });
   const ctx: ToolContext = { projectId: project.id, taskId: task.id, author: agent.name, readOnly: isReview, role: isReview ? 'review' : 'work', outcome: run.outcome, skills, linked, output: askedOutput(stage), worktree, contract: contractOf(stage), stepTools: run.type.tools };
   const own = runToolParts(ctx, runtime.ownTools === true);
   run.closeBridge = own.close;
   const pages = [...new Set([...readJson(fresh.pages, pageIds, []), ...linkedPages(fresh.description)])];
   const known = sessionId ? [] : [attachedPages(pages), memoryBrief(project.id, `${fresh.title}\n${fresh.description}`, pages)];
-  const runContext = [rulePages(agent.prompt, project.id), ...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), skillsPrompt(skills), linkedPrompt(linked)];
+  const runContext = [rulePages(agent.prompt, project.id), ...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(skills), linkedPrompt(linked)];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
   const images = sessionId ? [] : picturesIn(fresh.description);
   if (images.length) prompt = `${prompt}\n\n${m().picturesAttached(images.length)}`;
+  const env = { ...(runtime.ownTools ? {} : connectionEnv(connection)), ...sandbox };
+  const limits = limitsOf(run, runtime, env);
+  const afterPerson = sessionId !== null && !!taskReport(fresh).held;
   const spec: RunSpec = {
     cwd: worktree,
     taskId: task.id,
@@ -108,18 +139,22 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     native: own.native,
     images,
     prompt: brief ? `${brief}\n\n---\n\n${prompt}` : prompt,
-    systemPrompt: runSystemPrompt(agent.prompt, isReview, contractOf(stage)),
+    systemPrompt: runSystemPrompt(agent.prompt, isReview, contractOf(stage), readsOnly(run)),
     model: modelFor(connection, agent.model),
     ...effortOfRun(agent),
     maxTurns: agent.max_turns,
     sessionId,
     abort: run.state.abort,
-    env: { ...(runtime.ownTools ? {} : connectionEnv(connection)), ...sandbox },
+    env,
     tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run)) } : {}) },
-    guard: guardOf(run),
+    guard: guardOf(run, limits.isolation),
+    ...inboxOf(run, runtime),
+    waitsOnPerson: personWaits(run, afterPerson),
+    resumedAfterPerson: afterPerson,
     ...withoutToolsOf(run),
+    repoSettings: trustsRepoSettings(project),
     ...extensionRunParts(project.id),
-    ...isolationFor(run, sandbox.DUCKDOCK_HOME ?? tmpdir()),
+    ...limits,
   };
   return { agent, sessionKey, session, stream: runtime.start(spec), port, connectionId: connection.id, again: { runtime, spec, ctx } };
 }

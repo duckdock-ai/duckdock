@@ -140,6 +140,11 @@
 .intro-project { padding: var(--spacing-4); }
 .intro-flow { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .intro-flow .mini-route { justify-content: center; }
+.intro-agents { list-style: none; margin: var(--spacing-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--spacing-2); width: 100%; text-align: start; }
+.intro-agent { display: flex; align-items: flex-start; gap: var(--spacing-3); padding: var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); animation: intro-in 400ms var(--intro-ease) both; }
+.intro-agent-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.intro-agent-name { font-weight: 600; font-size: 13.5px; }
+.intro-agent-about { font-size: 12.5px; line-height: 1.4; color: var(--color-text-secondary); }
 .intro-starts { list-style: none; margin: calc(var(--spacing-3) * -1) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--spacing-3); }
 .intro-start { display: flex; flex-direction: column; gap: 6px; padding: var(--spacing-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); box-shadow: var(--shadow-low); animation: intro-in 400ms var(--intro-ease) both; }
 .intro-start-name { font-weight: 600; font-size: 14px; }

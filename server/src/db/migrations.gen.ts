@@ -11,5 +11,12 @@ import { migration as m8 } from './migrations/20261213134441_trials.js';
 import { migration as m9 } from './migrations/20261213141736_notify_settings.js';
 import { migration as m10 } from './migrations/20261213141738_notices_without_browser.js';
 import { migration as m11 } from './migrations/20261213150924_connection_owner.js';
+import { migration as m12 } from './migrations/20261213172240_task_conversation.js';
+import { migration as m13 } from './migrations/20261213174559_cache_split.js';
+import { migration as m14 } from './migrations/20261213180636_agent_subagents.js';
+import { migration as m15 } from './migrations/20261214052758_change.js';
+import { migration as m16 } from './migrations/20261214054929_knowledge_provenance.js';
+import { migration as m17 } from './migrations/20261214082845_agent_seed.js';
+import { migration as m18 } from './migrations/20261214100549_cache_write_hour.js';
 
-export const MIGRATIONS: Migration[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11];
+export const MIGRATIONS: Migration[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18];
