@@ -19,6 +19,7 @@ import type { Section } from '../platform/route';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { AgentText, feedOf, Steps } from './Feed';
+import { useFeedWindow } from '../platform/useFeedWindow';
 import { LeadBlob } from '../agents/Blob';
 import { Text } from '@astryxdesign/core/Text';
 import { api, decisionOf, onChat, type ChatLine, type ChatQuestion, type Project, type State, type Task } from '../platform/api';
@@ -197,6 +198,8 @@ function Messages({ project, chat, doing, pages, shown, onPost, notify, queue, t
   const t = useT();
   const { lines, busy, live, state, question } = chat;
   const lastAsked = lines.findLast((line) => line.role === 'user')?.id ?? 0;
+  const items = feedOf(lines);
+  const feed = useFeedWindow(items, shown === null ? -1 : items.findIndex((item) => item.kind === 'line' && item.line.id === shown));
   return (
     <ChatMessageList density="compact" align="top">
       {state === 'ready' && !lines.length && (
@@ -207,7 +210,8 @@ function Messages({ project, chat, doing, pages, shown, onPost, notify, queue, t
         </div>
       )}
       {state === 'failed' && <ChatSystemMessage>{t.chat.failed}</ChatSystemMessage>}
-      {feedOf(lines).map((item) => (item.kind === 'steps' ? <Steps key={item.id} lines={item.lines} /> : (item.line.role === 'follow_up' ? <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} /> : item.line.role === 'waiting' ? <WaitingLine key={item.line.id} line={item.line} tasks={tasks} /> : <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} />)))}
+      {feed.top}
+      {feed.shown.map((item) => (item.kind === 'steps' ? <Steps key={item.id} lines={item.lines} /> : (item.line.role === 'follow_up' ? <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} /> : item.line.role === 'waiting' ? <WaitingLine key={item.line.id} line={item.line} tasks={tasks} /> : <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} />)))}
       {busy && live.text && (
         <ChatMessage sender="assistant" name={t.chat.agent}>
           <ChatMessageBubble variant="ghost"><AgentText text={live.text} /></ChatMessageBubble>

@@ -108,11 +108,11 @@ export function AgentPointer() {
   useEffect(() => {
     if (!aim) return undefined;
     const wanted = aim;
-    const asked = Date.now();
     let frame = 0;
     let rest: ReturnType<typeof setTimeout> | undefined;
     let arrive: ReturnType<typeof setTimeout> | undefined;
     let reached: ReturnType<typeof setTimeout> | undefined;
+    let missing: ReturnType<typeof setTimeout> | undefined;
     let unscroll: () => void = () => undefined;
     const next = () => { setLanded(false); setWaiting((w) => w.slice(1)); };
     const watcher = new MutationObserver(() => land());
@@ -127,8 +127,9 @@ export function AgentPointer() {
     };
     function land() {
       const el = find(wanted);
-      if (!el) { if (Date.now() - asked > FRESH_MS) { watcher.disconnect(); wanted.after?.(); next(); } return; }
+      if (!el) return;
       watcher.disconnect();
+      clearTimeout(missing);
       unscroll = scrollToBand(el, () => {
         come(el);
         setLanded(true);
@@ -137,7 +138,8 @@ export function AgentPointer() {
         rest = setTimeout(next, dwellOf(wanted));
       });
     }
-    const watch = () => { watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [POINT_ATTR] }); land(); };
+    const giveUp = () => { watcher.disconnect(); wanted.after?.(); next(); };
+    const watch = () => { missing = setTimeout(giveUp, FRESH_MS); watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [POINT_ATTR] }); land(); };
     const door = wanted.shownFirst && wanted.go ? doorOf(wanted) : null;
     if (door) {
       come(door);
@@ -146,7 +148,7 @@ export function AgentPointer() {
       if (!find(wanted)) wanted.go?.();
       watch();
     }
-    return () => { watcher.disconnect(); unscroll(); cancelAnimationFrame(frame); clearTimeout(rest); clearTimeout(arrive); clearTimeout(reached); };
+    return () => { watcher.disconnect(); unscroll(); cancelAnimationFrame(frame); clearTimeout(rest); clearTimeout(arrive); clearTimeout(reached); clearTimeout(missing); };
   }, [aim]);
   return (
     <div className={`agent-pointer${out ? ' on' : ''}${landed ? ' landed' : ''}`} aria-hidden>
