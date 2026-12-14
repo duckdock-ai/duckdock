@@ -6,7 +6,7 @@ import { listSkills } from '../knowledge/skills.js';
 import { CommandError, commandNamed, define, isPerson, mayManage, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
-import { improvementDays, roleRun } from '../settings/config.js';
+import { improvementDays, serviceRun } from '../settings/config.js';
 import { CHANGE_COMMANDS, proposalShape, proposeImprovement, shownImprovement } from './improvements.js';
 import { DAY_MS, signalsOf } from './signals.js';
 
@@ -104,7 +104,7 @@ export async function reviewProject(project: Project): Promise<Reviewed> {
   if (reviewing.has(project.id)) throw new CommandError('conflict', m().improveRunning);
   reviewing.add(project.id);
   const runId = newId();
-  const role = roleRun('lead');
+  const role = serviceRun('improvement');
   startRunRow({ id: runId, kind: RUN_KIND.improvement, projectId: project.id, agent: IMPROVER, runtime: RUNTIME, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null });
   let spent = NOTHING_SPENT;
   let ok = false;

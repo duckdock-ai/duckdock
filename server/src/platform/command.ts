@@ -78,7 +78,7 @@ function formOf<I, O>(command: Command<I, O>, input: unknown): DraftForm | null 
   return parsed.success ? command.form(parsed.data) : null;
 }
 
-function leadDrafted(actor: Actor, command: { name: string; lead?: LeadUse }): void {
+export function leadDrafted(actor: Actor, command: { name: string; lead?: LeadUse }): void {
   if (actor.kind === 'lead' && command.lead === 'draft' && !actor.confirmed?.()) throw new CommandError('forbidden', draftOnly(command.name));
 }
 
