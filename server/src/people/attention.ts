@@ -4,6 +4,7 @@ import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
 import { addChat, addNotice, closeNotices, currentConversation, closeSubject, deleteNoticesOf, getConversation, getNotice, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
+import { midnight, weekAgo } from '../platform/days.js';
 import { wasOwn } from './ownAction.js';
 import { authorOnly, waitingOf } from './waiting.js';
 import { notifySettingsOf, recipientsOf } from './notifySettings.js';
@@ -128,18 +129,25 @@ export function raise(given: Raised): Notice {
 }
 export const settle = (subject: string) => { for (const closed of closeSubject(subject)) noticed(closed); };
 
-const midnight = () => new Date().setHours(0, 0, 0, 0);
-function watchBudget(projectId: string | undefined) {
-  const project = projectId ? getProject(projectId) : undefined;
-  if (!project || project.daily_budget_tokens <= 0) return;
-  const spent = projectSpentSince(project.id, midnight());
-  const share = spent / project.daily_budget_tokens;
+interface BudgetWindow { subject: string; since: () => number; limit: (p: Project) => number; title: (project: string, percent: number) => string; text: (spent: number, limit: number) => string }
+const BUDGET_WINDOWS: BudgetWindow[] = [
+  { subject: 'budget', since: midnight, limit: (p) => p.daily_budget_tokens, title: (project, percent) => m().budgetNoticeTitle(project, percent), text: (spent, limit) => m().budgetNoticeText(spent, limit) },
+  { subject: 'budget-week', since: weekAgo, limit: (p) => p.weekly_budget_tokens, title: (project, percent) => m().weekBudgetNoticeTitle(project, percent), text: (spent, limit) => m().weekBudgetNoticeText(spent, limit) },
+];
+function watchWindow(project: Project, window: BudgetWindow) {
+  const limit = window.limit(project);
+  if (limit <= 0) return;
+  const spent = projectSpentSince(project.id, window.since());
+  const share = spent / limit;
   const level = share >= 1 ? 'spent' : share >= BUDGET_NEAR_SHARE ? 'near' : null;
   if (!level) return;
-  const subject = `budget:${level}`;
-  if (raisedSince(project.id, 'budget', midnight()).some((n) => n.subject === subject)) return;
-  const percent = Math.round(share * PERCENT);
-  raise({ project_id: project.id, subject, kind: 'budget', title: m().budgetNoticeTitle(project.name, percent), text: m().budgetNoticeText(spent, project.daily_budget_tokens), people: [] });
+  const subject = `${window.subject}:${level}`;
+  if (raisedSince(project.id, 'budget', window.since()).some((n) => n.subject === subject)) return;
+  raise({ project_id: project.id, subject, kind: 'budget', title: window.title(project.name, Math.round(share * PERCENT)), text: window.text(spent, limit), people: [] });
+}
+function watchBudget(projectId: string | undefined) {
+  const project = projectId ? getProject(projectId) : undefined;
+  if (project) for (const window of BUDGET_WINDOWS) watchWindow(project, window);
 }
 
 export function watchAttention() {

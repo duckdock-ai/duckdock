@@ -46,10 +46,10 @@ async function learn(task: Task) {
   const from = reviewableOf(task.id);
   if (!from) throw new CommandError('invalid', m().nothingToLearnFrom);
   const runId = newId();
-  startRunRow({ id: runId, kind: RUN_KIND.learning, projectId: task.project_id, taskId: task.id, agent: LESSONS_AGENT, runtime: from.runtime, connectionId: from.connectionId });
+  startRunRow({ id: runId, kind: RUN_KIND.learning, projectId: task.project_id, taskId: task.id, agent: LESSONS_AGENT, runtime: from.runtime, model: '', connectionId: from.connectionId });
   let told: Awaited<ReturnType<typeof forkedReview>> = null;
   try { told = await forkedReview(task.id, REVIEW, mayUse, 'lessons'); }
-  finally { endRunRow(runId, told?.ok ? 'ok' : 'error', told ?? NOTHING_SPENT); }
+  finally { endRunRow(runId, told?.ok ? 'ok' : 'error', told ?? NOTHING_SPENT, told?.model ?? ''); }
   const saved = [...new Set(told?.saved ?? [])];
   const tokens = (told?.tokens_in ?? 0) + (told?.tokens_out ?? 0);
   addEvent(task.id, 'system', 'dock', saved.length ? m().lessonsSaved(saved.join(', '), tokens) : m().lessonsNothing(tokens));

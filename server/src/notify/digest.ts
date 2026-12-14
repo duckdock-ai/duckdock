@@ -80,19 +80,21 @@ async function leadOf(d: Digest): Promise<string> {
   const facts = factsForModel(d);
   const role = serviceRun('digest');
   const runId = newId();
-  startRunRow({ id: runId, kind: RUN_KIND.digest, projectId: '', agent: DIGEST_AUTHOR, runtime: RUNTIME, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null, person: d.person });
+  startRunRow({ id: runId, kind: RUN_KIND.digest, projectId: '', agent: DIGEST_AUTHOR, runtime: RUNTIME, model: role.model, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null, person: d.person });
   let spent = NOTHING_SPENT;
+  let model = role.model;
   let ok = false;
   try {
     const said = await askModelSpent({ system: m().digestLeadSystem, prompt: JSON.stringify(facts), model: role.model || undefined, connectionId: role.connectionId });
     spent = said.spent;
+    model = said.model;
     const lead = said.text.trim();
     ok = grounded(lead, facts);
     return ok ? lead : '';
   } catch (e) {
     console.error('duckdock digest lead failed:', e instanceof Error ? e.message : String(e));
     return '';
-  } finally { endRunRow(runId, ok ? 'ok' : 'error', spent); }
+  } finally { endRunRow(runId, ok ? 'ok' : 'error', spent, model); }
 }
 
 const line = (ref: TaskRef, tail: string) => `• ${ref.title}${ref.project ? ` (${ref.project})` : ''}${tail ? ` — ${tail}` : ''}`;

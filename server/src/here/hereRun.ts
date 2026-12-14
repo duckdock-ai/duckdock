@@ -21,6 +21,7 @@ import { proseRulesText } from '../platform/prose.js';
 import type { Actor } from '../platform/command.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import type { Pulse } from '../agents/pulse.shared.js';
+import { runSpend, type RunSpend } from '../agents/runSpend.js';
 import type { HereLineShown } from './here.shared.js';
 import { hereGuard } from './hereGuard.js';
 import { windowOf } from './hereWindow.js';
@@ -85,13 +86,16 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
   return { spec, runtime, connectionId: connection.id, close: own.close };
 }
 
-interface Watch { turn: Turn; open: Map<string, number>; calls: Map<number, { name: string; input: Record<string, unknown> }>; last: number | null; steps: number; pulse: Pulse | null; input: number; window: number | null; ok: boolean; error: string }
+interface Watch { turn: Turn; open: Map<string, number>; calls: Map<number, { name: string; input: Record<string, unknown> }>; last: number | null; steps: number; pulse: Pulse | null; spend: RunSpend; input: number; window: number | null; ok: boolean; error: string }
 
 const toolName = (name: string) => name.replace(DUCKDOCK_TOOL, '');
 const inputOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input).map(([k, v]) => [k, typeof v === 'string' ? v.slice(0, INPUT_CHARS) : v])) : {});
 
 const handlers: AgentEventHandlers<Watch> = {
-  started: (ev, w) => { if (w.turn.keepSession) setHereSession(w.turn.session.id, { session_id: ev.sessionId }); },
+  started: (ev, w) => {
+    w.spend.ranOn(ev.model ?? '');
+    if (w.turn.keepSession) setHereSession(w.turn.session.id, { session_id: ev.sessionId });
+  },
   message: (ev, w) => { sayLine(w.turn.session.id, w.turn.said, ev.text); },
   tool_call: (ev, w) => {
     const call = { name: toolName(ev.name), input: ev.input === undefined ? { summary: ev.summary } : inputOf(ev.input) };
@@ -108,7 +112,7 @@ const handlers: AgentEventHandlers<Watch> = {
     if (ev.id) w.open.delete(ev.id);
     if (id === w.last) w.last = null;
     const output = (ev.output ?? ev.text).slice(-OUTPUT_TAIL_CHARS);
-    setHereLine(id, JSON.stringify({ ...w.calls.get(id), ok: ev.ok, output }));
+    setHereLine(id, JSON.stringify({ ...w.calls.get(id), ok: ev.ok, output, ...(ev.ms === undefined ? {} : { ms: ev.ms }) }));
     w.calls.delete(id);
     announce({ type: 'here_step', session_id: w.turn.session.id, line: id, ok: ev.ok, output });
     showLive(w.turn.session.id, { tool: '' });
@@ -119,23 +123,23 @@ const handlers: AgentEventHandlers<Watch> = {
     const last = ev.pulse.input - w.input;
     w.input = ev.pulse.input;
     w.pulse = ev.pulse;
+    w.spend.pulse(ev.pulse);
     showLive(w.turn.session.id, last > 0 && w.window ? { pulse: ev.pulse, context: Math.min(PERCENT, Math.round((last / w.window) * PERCENT)) } : { pulse: ev.pulse });
   },
+  subagent: (ev, w) => { w.spend.subagent(ev.spend); },
   compacted: (ev, w) => { sayLine(w.turn.session.id, 'system', m().compacted(ev.before, ev.after)); },
   context: () => {},
   finished: (ev, w) => { w.ok = ev.ok; w.error = ev.outOfTurns ? m().here.outOfTurns : ev.error ?? ''; },
 };
 
-const watchOf = (turn: Turn, window: number | null): Watch => ({ turn, open: new Map(), calls: new Map(), last: null, steps: 0, pulse: null, input: 0, window, ok: false, error: '' });
-
-const tokensOf = (pulse: Pulse | null) => ({ tokens_in: pulse?.input ?? 0, tokens_out: pulse?.tokens ?? 0, cache_read: pulse?.cacheRead ?? 0, cache_write: pulse?.cacheWrite ?? 0, cache_write_hour: pulse?.cacheWriteHour ?? 0 });
+const watchOf = (turn: Turn, model: string, window: number | null): Watch => ({ turn, open: new Map(), calls: new Map(), last: null, steps: 0, pulse: null, spend: runSpend(model), input: 0, window, ok: false, error: '' });
 
 async function turnRan(turn: Turn, abort: AbortController): Promise<void> {
   const started = Date.now();
   const runId = newId();
   const made = await specOf(turn, abort);
-  startRunRow({ id: runId, kind: RUN_KIND.here, projectId: turn.session.project_id, agent: turn.agent.name, runtime: made.runtime.id, connectionId: made.connectionId });
-  const w = watchOf(turn, await windowOf(made.connectionId, made.spec.model));
+  startRunRow({ id: runId, kind: RUN_KIND.here, projectId: turn.session.project_id, agent: turn.agent.name, runtime: made.runtime.id, model: made.spec.model, connectionId: made.connectionId });
+  const w = watchOf(turn, made.spec.model, await windowOf(made.connectionId, made.spec.model));
   const cutOf = () => turnOf(turn.session.id)?.cut ?? null;
   try {
     for await (const ev of made.runtime.start(made.spec)) handleAgentEvent(handlers, ev, w);
@@ -143,8 +147,8 @@ async function turnRan(turn: Turn, abort: AbortController): Promise<void> {
     if (!cutOf()) throw e;
   } finally {
     made.close();
-    const spentNow = tokensOf(w.pulse);
-    endRunRow(runId, w.ok ? 'ok' : 'error', spentNow);
+    const spentNow = w.spend.total();
+    endRunRow(runId, w.ok ? 'ok' : 'error', spentNow, w.spend.model());
     addHereSpend(turn.session.id, spentNow);
     announce({ type: 'here_session', session_id: turn.session.id });
   }

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Effort } from '../../../platform/effort.shared.js';
 import { m } from '../../../platform/i18n.js';
-import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox } from '../types.js';
+import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AfterVerdict, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox, type ToolOutcome } from '../types.js';
 import { noticeDue } from '../turnsNotice.js';
 import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS, windowRefusal } from './compaction.js';
 import { turnMeter } from './meter.js';
@@ -39,6 +39,7 @@ export interface LoopSpec {
   maxTurns: number;
   signal: AbortSignal;
   guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
+  after?: ((outcome: ToolOutcome) => AfterVerdict) | undefined;
   store: SessionStore;
   scratch: string;
   inbox?: Inbox | undefined;
@@ -70,6 +71,7 @@ interface Run {
   overflows: number;
   ended: string | null;
   emptied: boolean;
+  took: Map<string, number>;
 }
 
 const failure = (id: string, text: string): ToolResult => ({ type: 'tool_result', id, text: text.slice(0, TOOL_ERROR_CHARS), isError: true, pictures: [] });
@@ -102,27 +104,47 @@ async function callTool(run: Run, call: ToolCall): Promise<ToolResult> {
     if (verdict.end) run.ended = verdict.end;
     return failure(call.id, verdict.reason ?? m().deniedByPolicy);
   }
+  const began = performance.now();
+  const ran = await ranTool(run, tool, parsed, call.id);
+  const name = tool.guardName ?? call.name;
+  const after = timed(run, call.id, { tool: name, input: parsed, ok: !ran.isError, ms: Math.round(performance.now() - began) });
+  const notes = [verdict.note, after.note].filter(Boolean).join('\n\n');
+  return notes ? { ...ran, text: `${ran.text}\n\n${notes}` } : ran;
+}
+
+async function ranTool(run: Run, tool: LoopTool, parsed: Record<string, unknown>, id: string): Promise<ToolResult> {
   try {
-    const answer = await tool.run(parsed, signal);
+    const answer = await tool.run(parsed, run.spec.signal);
     const text = capped(answer.text, resultChars(run.limits.window), run.spec.scratch);
-    return { type: 'tool_result', id: call.id, text: verdict.note ? `${text}\n\n${verdict.note}` : text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
+    return { type: 'tool_result', id, text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
   } catch (error) {
-    return failure(call.id, error instanceof Error ? error.message : String(error));
+    return failure(id, error instanceof Error ? error.message : String(error));
   }
 }
 
-const resultEvent = (r: ToolResult): AgentEvent => ({ type: 'tool_result', ok: !r.isError, text: r.text.slice(0, RESULT_TEXT_CHARS), id: r.id, output: r.text.slice(0, RESULT_OUTPUT_CHARS), images: r.pictures });
+function timed(run: Run, id: string, outcome: ToolOutcome): AfterVerdict {
+  run.took.set(id, outcome.ms);
+  const after = run.spec.after?.(outcome) ?? {};
+  if (after.end) run.ended ??= after.end;
+  return after;
+}
+
+function resultEvent(run: Run, r: ToolResult): AgentEvent {
+  const ms = run.took.get(r.id);
+  run.took.delete(r.id);
+  return { type: 'tool_result', ok: !r.isError, text: r.text.slice(0, RESULT_TEXT_CHARS), id: r.id, output: r.text.slice(0, RESULT_OUTPUT_CHARS), images: r.pictures, ...(ms === undefined ? {} : { ms }) };
+}
 
 async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEvent, ToolResult[]> {
   if (calls.every((c) => run.tools.get(c.name)?.parallel === true)) {
     const all = await Promise.all(calls.map((c) => callTool(run, c)));
-    for (const r of all) yield resultEvent(r);
+    for (const r of all) yield resultEvent(run, r);
     return all;
   }
   const results: ToolResult[] = [];
   for (const call of calls) {
     const r = await callTool(run, call);
-    yield resultEvent(r);
+    yield resultEvent(run, r);
     results.push(r);
   }
   return results;
@@ -258,13 +280,13 @@ export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
   if (!limits) return;
   const opened = openSession(spec.store, { sessionId: spec.sessionId, fork: spec.fork, taskId: spec.taskId, system: spec.system });
   if (!opened) { yield failed(m().sessionLost); return; }
-  yield { type: 'started', sessionId: opened.id };
+  yield { type: 'started', sessionId: opened.id, model: spec.model };
   const tools = new Map(spec.tools.map((t) => [t.name, t]));
   const decls = declared(spec.store, opened.id, opened.tools, spec.tools);
   const run: Run = {
     spec, id: opened.id, system: opened.system, context: opened.context,
     tools, decls, withdrawn: new Set(decls.flatMap((d) => (tools.has(d.name) ? [] : [d.name]))),
-    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, ended: null, emptied: false,
+    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, ended: null, emptied: false, took: new Map(),
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };
   remember(run, { role: 'user', parts: spec.prompt });

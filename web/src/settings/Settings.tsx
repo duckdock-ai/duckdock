@@ -314,7 +314,7 @@ function ProjectHome({ project, open }: { project: Project; open: Open }) {
     access: project.isolation === ISOLATION_OFF ? t.settings.notIsolated : t.settings.isolated,
     automation: project.agents_start === AGENTS_START_ON ? t.settings.startOnTheirOwn : t.settings.startByHand,
     fields: t.settings.fieldsMeta(statuses, fields),
-    spending: project.daily_budget_tokens ? t.settings.dayLimitMeta(tokensCount(t, project.daily_budget_tokens)) : t.settings.noLimitMeta,
+    spending: [project.daily_budget_tokens ? t.settings.dayLimitMeta(tokensCount(t, project.daily_budget_tokens)) : '', project.weekly_budget_tokens ? t.settings.weekLimitMeta(tokensCount(t, project.weekly_budget_tokens)) : ''].filter(Boolean).join(' · ') || t.settings.noLimitMeta,
   };
   const groups: HomeGroup[] = PROJECT_GROUPS.map((group) => ({
     key: group.id, title: t.settings.projectGroups[group.id].title, hint: t.settings.projectGroups[group.id].hint,

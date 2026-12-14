@@ -186,8 +186,9 @@ function refusalOf(c: Connection): string {
   if (!c.ok) return m().connectionFailed(c.name, c.detail);
   const until = limitedUntil(c);
   if (until) return m().connectionLimited(c.name, until);
-  return c.daily_budget_tokens > 0 && spentToday(c.id) >= c.daily_budget_tokens ? m().budgetSpent(c.name, c.daily_budget_tokens) : '';
+  return connectionBudgetSpent(c);
 }
+export const connectionBudgetSpent = (c: Connection): string => (c.daily_budget_tokens > 0 && spentToday(c.id) >= c.daily_budget_tokens ? m().budgetSpent(c.name, c.daily_budget_tokens) : '');
 
 export class ConnectionLimited extends Error {}
 export class ConnectionRefused extends Error {}

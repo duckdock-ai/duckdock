@@ -3,6 +3,7 @@ import type { SkillRef } from './codexTools.js';
 import type { Effort } from '../../platform/effort.shared.js';
 import type { Pulse } from '../pulse.shared.js';
 import type { ModelErrorKind } from './duckdock/transcript.js';
+import type { SubagentSpend } from '../runSpend.js';
 export const SUMMARY_CHARS = 160;
 export const RESULT_TEXT_CHARS = 500;
 export const RESULT_OUTPUT_CHARS = 6000;
@@ -10,6 +11,8 @@ export const NETWORK_ASK = 'SandboxNetworkAccess';
 export const MALFORMED_CALL = 'DuckDockMalformedCall';
 
 export interface GuardVerdict { allow: boolean; reason?: string; host?: string; note?: string; end?: string }
+export interface ToolOutcome { tool: string; input: Record<string, unknown>; ok: boolean; ms: number }
+export interface AfterVerdict { note?: string; end?: string }
 
 export type ToolSpec = ({ command: string; args: string[]; env?: Record<string, string> } | { type: 'http'; url: string; headers: Record<string, string> });
 
@@ -42,6 +45,7 @@ export interface RunSpec {
   withoutTools?: string[];
   repoSettings?: boolean;
   guard: (tool: string, input: Record<string, unknown>, counted: boolean) => GuardVerdict | Promise<GuardVerdict>;
+  after?: (outcome: ToolOutcome) => AfterVerdict;
   inbox?: Inbox;
   asksPerson?: boolean;
   waitsOnPerson?: () => boolean;
@@ -55,10 +59,11 @@ export interface RunSpec {
 export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[] }
 
 export type AgentEvent =
-  | { type: 'started'; sessionId: string }
+  | { type: 'started'; sessionId: string; model?: string }
   | { type: 'message'; text: string }
   | { type: 'tool_call'; name: string; summary: string; id?: string; input?: unknown }
-  | { type: 'tool_result'; ok: boolean; text: string; id?: string; output?: string; images?: { type: string; data: string }[] }
+  | { type: 'tool_result'; ok: boolean; text: string; id?: string; output?: string; images?: { type: string; data: string }[]; ms?: number }
+  | { type: 'subagent'; spend: SubagentSpend }
   | { type: 'usage'; turns: number }
   | { type: 'limited'; until: number | null }
   | { type: 'pulse'; pulse: Pulse }
@@ -69,7 +74,7 @@ export type AgentEvent =
 export type AgentEventOf<K extends AgentEvent['type']> = Extract<AgentEvent, { type: K }>;
 export type AgentEventHandlers<C> = { [K in AgentEvent['type']]: (ev: AgentEventOf<K>, ctx: C) => void };
 const unhandled = (ev: never): never => { throw new Error(`Unknown agent event: ${JSON.stringify(ev)}`); };
-export const noAgentEvents: AgentEventHandlers<unknown> = { started: () => {}, message: () => {}, tool_call: () => {}, tool_result: () => {}, usage: () => {}, limited: () => {}, pulse: () => {}, compacted: () => {}, context: () => {}, finished: () => {} };
+export const noAgentEvents: AgentEventHandlers<unknown> = { started: () => {}, message: () => {}, tool_call: () => {}, tool_result: () => {}, usage: () => {}, limited: () => {}, pulse: () => {}, subagent: () => {}, compacted: () => {}, context: () => {}, finished: () => {} };
 
 export function handleAgentEvent<C>(handlers: AgentEventHandlers<C>, ev: AgentEvent, ctx: C): void {
   switch (ev.type) {
@@ -81,6 +86,7 @@ export function handleAgentEvent<C>(handlers: AgentEventHandlers<C>, ev: AgentEv
     case 'usage': return handlers.usage(ev, ctx);
     case 'limited': return handlers.limited(ev, ctx);
     case 'pulse': return handlers.pulse(ev, ctx);
+    case 'subagent': return handlers.subagent(ev, ctx);
     case 'compacted': return handlers.compacted(ev, ctx);
     case 'finished': return handlers.finished(ev, ctx);
     default: return unhandled(ev);

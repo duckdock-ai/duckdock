@@ -155,7 +155,7 @@ test('a session resumes with its history and first system prompt, forks without 
   const id = first[0]?.type === 'started' ? first[0].sessionId : '';
   const seen: TurnRequest[] = [];
   const again = await eventsOf(specOf(fakePort([() => says('two')], seen), { store, sessionId: id, system: 'changed', prompt: [{ type: 'text', text: 'more' }] }));
-  expect(again[0]).toEqual({ type: 'started', sessionId: id });
+  expect(again[0]).toEqual({ type: 'started', sessionId: id, model: 'm' });
   expect(seen[0]?.system).toBe('sys');
   expect(seen[0]?.messages.map((msg) => msg.role)).toEqual(['user', 'assistant', 'user']);
   const forked = await eventsOf(specOf(fakePort([() => says('three')]), { store, sessionId: id, fork: true }));

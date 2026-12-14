@@ -12,8 +12,8 @@ const NO_LIMIT = 0;
 const KINDS_WORTH_SPLITTING = 2;
 const KINDS = ['work', 'review', 'doubt', 'learning', 'lead', 'memory'] as const;
 type Kind = typeof KINDS[number];
-interface KindSpend { kind: Kind; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; runs: number }
-interface ProjectSpend { today: KindSpend[]; week: KindSpend[]; task_budget_tokens: number; daily_budget_tokens: number }
+interface KindSpend { kind: Kind; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; weighted: number; runs: number }
+interface ProjectSpend { today: KindSpend[]; week: KindSpend[]; task_budget_tokens: number; daily_budget_tokens: number; weekly_budget_tokens: number }
 
 const NONE = { tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0 };
 const total = (rows: KindSpend[]) => rows.reduce(addSpent, NONE);
@@ -25,9 +25,10 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
   const [spend, setSpend] = useState<ProjectSpend | null>(null);
   const [perTask, setPerTask] = useState(project.task_budget_tokens ?? NO_LIMIT);
   const [perDay, setPerDay] = useState(project.daily_budget_tokens ?? NO_LIMIT);
+  const [perWeek, setPerWeek] = useState(project.weekly_budget_tokens ?? NO_LIMIT);
   useEffect(() => { api<ProjectSpend>(`/projects/${project.id}/spend`).then(setSpend).catch(() => setSpend(null)); }, [project.id, spentToday]);
-  const same = perTask === (project.task_budget_tokens ?? NO_LIMIT) && perDay === (project.daily_budget_tokens ?? NO_LIMIT);
-  const save = () => api(`/projects/${project.id}`, 'PATCH', { task_budget_tokens: perTask, daily_budget_tokens: perDay }).then(() => notify(words.saved)).catch((e: Error) => notify(e.message));
+  const same = perTask === (project.task_budget_tokens ?? NO_LIMIT) && perDay === (project.daily_budget_tokens ?? NO_LIMIT) && perWeek === (project.weekly_budget_tokens ?? NO_LIMIT);
+  const save = () => api(`/projects/${project.id}`, 'PATCH', { task_budget_tokens: perTask, daily_budget_tokens: perDay, weekly_budget_tokens: perWeek }).then(() => notify(words.saved)).catch((e: Error) => notify(e.message));
   const shown = spend ? KINDS.filter((kind) => spentOf(of(spend.week, kind)) > 0) : [];
   return (
     <SettingGroup title={words.title} hint={words.hint}>
@@ -44,6 +45,7 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
       </div>
       <SettingRow label={words.taskLimit} hint={words.taskLimitHint}><NumberInput label={words.taskLimit} isLabelHidden value={perTask} onChange={(v) => setPerTask(v ?? NO_LIMIT)} min={NO_LIMIT} /></SettingRow>
       <SettingRow label={words.dayLimit} hint={words.dayLimitHint}><NumberInput label={words.dayLimit} isLabelHidden value={perDay} onChange={(v) => setPerDay(v ?? NO_LIMIT)} min={NO_LIMIT} /></SettingRow>
+      <SettingRow label={words.weekLimit} hint={words.weekLimitHint}><NumberInput label={words.weekLimit} isLabelHidden value={perWeek} onChange={(v) => setPerWeek(v ?? NO_LIMIT)} min={NO_LIMIT} /></SettingRow>
       <div className="set-free row end"><Button variant="secondary" size="sm" label={t.common.save} isDisabled={same} onClick={() => { void save(); }} /></div>
     </SettingGroup>
   );

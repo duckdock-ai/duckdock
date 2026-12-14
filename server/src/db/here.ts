@@ -16,11 +16,11 @@ export const lastHereSession = (folder: string): HereSession | undefined => orm.
 export function setHereSession(id: string, fields: Partial<Omit<HereSession, 'id'>>): void {
   if (Object.keys(fields).length) orm.update(hereSessions).set({ ...fields, updated: Date.now() }).where(eq(hereSessions.id, id)).run();
 }
-export interface HereSpent { tokens_in: number; tokens_out: number; cache_read: number; cache_write: number }
+export interface HereSpent { tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; weighted: number }
 export function addHereSpend(id: string, spent: HereSpent): void {
   orm.update(hereSessions).set({
     tokens_in: sql`${hereSessions.tokens_in} + ${spent.tokens_in}`, tokens_out: sql`${hereSessions.tokens_out} + ${spent.tokens_out}`,
-    cache_read: sql`${hereSessions.cache_read} + ${spent.cache_read}`, cache_write: sql`${hereSessions.cache_write} + ${spent.cache_write}`, updated: Date.now(),
+    cache_read: sql`${hereSessions.cache_read} + ${spent.cache_read}`, cache_write: sql`${hereSessions.cache_write} + ${spent.cache_write}`, weighted: sql`${hereSessions.weighted} + ${spent.weighted}`, updated: Date.now(),
   }).where(eq(hereSessions.id, id)).run();
 }
 export function addHereLine(sessionId: string, role: HereRole, text: string, detail = ''): HereLine {
