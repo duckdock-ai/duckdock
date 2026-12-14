@@ -5,6 +5,10 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **The lead agent asks before what widens access.** Changing DuckDock's own settings, sending
+  notifications to a chat service, importing a project with its settings, and installing or turning on
+  plugins, marketplaces and MCP servers are asked about every time, in every mode. The question also
+  comes when one command runs another inside it, and one answer covers the whole call.
 - **Chat with the lead agent in a terminal.** `duckdock` with no command opens the project's
   conversation in the terminal: the answer as it is written, each step with ✓ or ✗, the agent's
   questions and drafts answered in place, a status line with the time, the model and the context.
