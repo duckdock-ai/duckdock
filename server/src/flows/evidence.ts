@@ -73,3 +73,9 @@ export function evidenceShown(task: Pick<Task, 'id'>, facts: TaskFacts): Evidenc
     return [{ kind: kind.key, name: kind.name, ...shownKind(rows, kind.counts) }];
   });
 }
+
+export function evidenceValue(taskId: string, path: string): string {
+  const [key = '', field = ''] = path.split('.');
+  const shown = shownKind(evidenceOfTask(taskId).filter((row) => row.kind === key), evidenceKindByKey(key)?.counts ?? '');
+  return field === 'open' ? String(shown.open ?? 0) : shown.state;
+}

@@ -142,3 +142,23 @@ test('a task DuckDock holds after a failing check still shows its evidence', asy
   const task = await waiting(made.id);
   expect(task.evidence?.map((one) => [one.kind, one.state])).toEqual([['check', 'failed']]);
 }, TEST_WITHIN_MS);
+
+const stageName = async (task: { id: string }) => {
+  const state = await dock.get('/api/state', z.object({ tasks: z.array(z.object({ id: z.string(), stage_id: z.string().nullable(), pipeline_id: z.string().nullable() })), pipelines: z.array(z.object({ id: z.string(), stages: z.array(z.object({ id: z.string(), name: z.string() })) })) }));
+  const now = state.tasks.find((one) => one.id === task.id);
+  return state.pipelines.find((one) => one.id === now?.pipeline_id)?.stages.find((one) => one.id === now?.stage_id)?.name;
+};
+const branchOn = (name: string, checks: object[]) => started(name, [
+  { name: 'Write', type: 'command', settings: { command: 'echo c > c.txt' } },
+  { name: 'Check', type: 'check' },
+  { name: 'Green', type: 'condition', settings: { checks: JSON.stringify(checks) }, next: { no: 'Not green' } },
+  { name: 'Agree', type: 'human', next: { pass: 'done' } },
+  { name: 'Not green', type: 'human' },
+]);
+
+test('a condition step reads evidence: its result, a missing kind and open items', async () => {
+  const green = await branchOn('Branch on evidence', [{ left: '{{evidence.check.status}}', operator: 'equals', right: 'passed' }, { left: '{{evidence.review.status}}', operator: 'equals', right: 'missing' }, { left: '{{evidence.check.open}}', operator: 'equals', right: '0' }]);
+  expect(await stageName(green)).toBe('Agree');
+  const red = await branchOn('Branch on missing', [{ left: '{{evidence.goals.status}}', operator: 'equals', right: 'passed' }]);
+  expect(await stageName(red)).toBe('Not green');
+}, TEST_WITHIN_MS);

@@ -12,3 +12,7 @@ export interface StepAnswer { name: string; fields: AnswerField[] }
 export const EVENT_VALUE = 'event';
 export const eventPlace = (path: string): string => placeOf(`${EVENT_VALUE}.${path}`);
 
+export const EVIDENCE_VALUE = 'evidence';
+export const EVIDENCE_FIELDS = ['status', 'open'] as const;
+export type EvidenceField = (typeof EVIDENCE_FIELDS)[number];
+export const evidencePlace = (kind: string, field: EvidenceField): string => placeOf(`${EVIDENCE_VALUE}.${kind}.${field}`);
