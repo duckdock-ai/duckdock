@@ -1,3 +1,4 @@
+import { redacted } from '../platform/redact.js';
 import { spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -193,7 +194,7 @@ export const processPoll = define({
     const mine = actor.kind === 'agent';
     if (wait_ms > 0 && reach(id, actor).state !== 'ended') await news(id, wait_ms);
     const p = reach(id, actor);
-    const read = mine ? outputOf(id).unread(ANSWER_BYTES) : { output: outputOf(id).tail(ANSWER_BYTES), missed: false };
+    const read = mine ? outputOf(id).unread(ANSWER_BYTES) : { output: redacted(outputOf(id).tail(ANSWER_BYTES)), missed: false };
     return { ...shownProcess(p), ...read, next: nextStep(p) };
   },
 });
@@ -205,7 +206,8 @@ export const processLog = define({
   run: ({ id, offset, limit }, actor) => {
     const p = reach(id, actor);
     const output = outputOf(id);
-    return { id: p.id, state: p.state, ...output.lines(limit, offset), truncated: output.truncated };
+    const shown = output.lines(limit, offset);
+    return { id: p.id, state: p.state, ...shown, text: redacted(shown.text), truncated: output.truncated };
   },
 });
 export const processStop = define({

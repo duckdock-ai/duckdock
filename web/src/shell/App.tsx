@@ -1,6 +1,8 @@
 import { StatusLine, WorkingDucks } from './StatusLine';
 import '../tasks/Release';
 import '../flows/Triggers';
+import '../flows/DecisionGate';
+import '../flows/Trust';
 import { showTheme } from '../platform/theme';
 import { PluginPage } from '../plugins/PluginPage';
 import { PluginSlot } from '../platform/slots';
@@ -90,6 +92,7 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     draft: (detail) => window.dispatchEvent(new CustomEvent<DraftShown>(DRAFTED, { detail })),
     conversations: announces('duckdock-conversations'),
     chat: emitChat, chat_update: emitChat, chat_busy: emitChat, chat_queue: emitChat, chat_returned: emitChat, chat_aside: emitChat, chat_cleared: emitChat, chat_draft: emitChat, chat_question: emitChat, chat_step: () => {},
+    here_line: () => {}, here_step: () => {}, here_busy: () => {}, here_live: () => {}, here_ask: () => {}, here_queue: () => {}, here_returned: () => {}, here_session: () => {},
     flow_edit: (edit) => { flowEdited(edit); pointAtFlow(edit.pipeline); load(); },
   };
 }

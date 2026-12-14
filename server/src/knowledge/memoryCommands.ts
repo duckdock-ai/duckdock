@@ -17,7 +17,7 @@ const liesUnder = (page: MemoryEntry | undefined, id: string): boolean => !!page
 export const memorySave = define({
   name: 'memory.save',
   effect: 'write',
-  description: 'Create a page of the project knowledge (kind plan, decision, note or area), or rewrite one by id. A project has one plan: saving a plan replaces it. An edit names the version it started from (base_version): when the page changed meanwhile, changes to different sections are merged and changes to the same section are refused, unless force is true.',
+  description: 'Create a page of the project knowledge (kind plan, decision, standard, gotcha, note or area; a confirmed standard or gotcha is given to every worker before it starts), or rewrite one by id. A project has one plan: saving a plan replaces it. An edit names the version it started from (base_version): when the page changed meanwhile, changes to different sections are merged and changes to the same section are refused, unless force is true.',
   input: z.object({
     project_id: z.string(),
     id: z.string().optional(),

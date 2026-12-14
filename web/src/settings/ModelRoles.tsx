@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useConfigValues } from './useConfigValues';
 import { Button } from '@astryxdesign/core/Button';
-import { api, command, type Connection } from '../platform/api';
+import { api, type Connection } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { accountName, ModelPickDialog, ModelValue, type Picked } from '../platform/ModelPick';
 import { useModelNames } from '../platform/useModels';
 import { SettingGroup, SettingRow } from '../platform/SettingRows';
 
 type Notify = (m: string) => void;
-interface Stored { key: string; value: string }
 const ROLES = {
   lead: { model: 'chat_model', connection: 'chat_connection' },
   doubt: { model: 'doubt_model', connection: 'doubt_connection' },
@@ -19,10 +19,9 @@ const RUNTIME = 'claude-code';
 
 export function ModelRoles({ connections, notify }: { connections: Connection[]; notify: Notify }) {
   const t = useT();
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useConfigValues(notify);
   const [opened, setOpened] = useState<Role | null>(null);
   const names = useModelNames(RUNTIME);
-  useEffect(() => { command<Stored[]>('config.get').then((all) => setValues(Object.fromEntries(all.map((one) => [one.key, one.value])))).catch((e: Error) => notify(e.message)); }, [notify]);
   const emptyOf = (role: Role) => (role === 'terms' ? t.modelRoles.off : t.agents.modelDefault);
   const several = connections.filter((c) => c.runtime === RUNTIME).length > 1;
   const save = (role: Role, picked: Picked) => {

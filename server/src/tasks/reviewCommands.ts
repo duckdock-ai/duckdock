@@ -1,7 +1,8 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { CommandError, define, isPerson, type Actor } from '../platform/command.js';
-import { addEvent, getAgent, getProject, getTask, noteReport, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { addEvent, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, noteReport, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { DAY_MS } from '../platform/units.js';
 import { echoDecision } from '../people/attention.js';
 import { flowOf, stepEnds } from '../flows/flow.js';
 import { isAuthor, stepType } from '../flows/steps.js';
@@ -13,11 +14,18 @@ import { mergedState, undoMerge, type Merged } from '../platform/git.js';
 import { markOwn } from '../people/ownAction.js';
 import { signed } from './taskCommands.js';
 import { PASS } from '../shapes/pipeline.shared.js';
+import { evidenceMoved } from '../flows/evidence.js';
+import { gateOf, unmetOf, type Gate } from '../flows/gate.js';
+import { logDecision } from './decisionLog.js';
 
 const CHANGES = 'changes';
+const LOG_DAYS = 30;
+const LOG_DAYS_MAX = 365;
+const OVERRIDE_CHARS = 1000;
+const unmetText = (gate: Gate): string => unmetOf(gate).map((check) => `${check.left} ${check.operator} ${check.right} (${check.value || '—'})`).join('; ');
 
 function decided(id: string, actor: Actor) {
-  if (!isPerson(actor)) throw new CommandError('forbidden', m().decisionIsPersons);
+  if (!isPerson(actor) && actor.kind !== 'rule') throw new CommandError('forbidden', m().decisionIsPersons);
   const task = getTask(id);
   const project = task && getProject(task.project_id);
   if (!task || !project) throw new CommandError('not_found', m().taskNotFound);
@@ -51,16 +59,28 @@ export const taskApprove = define({
   lead: 'ask',
   effect: 'write',
   description: 'Accept a task that waits for a decision. What happens next is what its pipeline has after the person: a merge, a pull request, or nothing, and then the branch is kept.',
-  input: z.object({ id: z.string(), values: z.record(z.string(), z.unknown()).optional().describe('Answers to the form of the person step the task waits at, when it has one: field id to value.') }),
-  run: (input, actor): { ok: true } => {
+  input: z.object({
+    id: z.string(),
+    values: z.record(z.string(), z.unknown()).optional().describe('Answers to the form of the person step the task waits at, when it has one: field id to value.'),
+    override: z.string().trim().max(OVERRIDE_CHARS).optional().describe('Why the person accepts although the decision criteria of the step are not met. Required when the step does not let an unmet task be accepted; recorded with the decision.'),
+    why: z.string().trim().max(OVERRIDE_CHARS).optional().describe('Why the person accepts, in their words, when they give a reason. Kept as a decision record in the project knowledge.'),
+  }),
+  run: async (input, actor): Promise<{ ok: true }> => {
+    await evidenceMoved(input.id, waiting(input.id, actor).project);
     const { task, project } = waiting(input.id, actor);
+    const gate = gateOf(task);
+    const override = input.override ?? '';
+    if (gate.state === 'unsatisfied' && gate.blocks && !override) throw new CommandError('conflict', m().gateHolds(unmetText(gate)));
+    if (gate.state === 'unsatisfied' && override) addEvent(task.id, 'review', signed(actor), m().acceptedDespite(override, unmetText(gate)), { detail: JSON.stringify({ override, unmet: unmetOf(gate) }) });
     const form = decisionForm(task);
     const values = form ? checkedValues(form, input.values ?? {}) : undefined;
     const steps = stepsAhead(task, project);
     const ahead = steps.map((s) => s.name);
     addEvent(task.id, 'review', signed(actor), ahead.length ? m().approvedThen(ahead.join(' → ')) : task.branch ? m().approvedKept(task.branch) : m().approved, { detail: JSON.stringify({ verdict: PASS }) });
     const decision = acceptedLine(task, project, steps);
-    noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line } });
+    noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(gate.state === 'unsatisfied' && override ? { override } : {}) } });
+    const overridden = gate.state === 'unsatisfied' && !!override;
+    logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
     accept(task, values);
     if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
     return { ok: true };
@@ -88,6 +108,7 @@ export const taskUndo = define({
     if (state.undone) throw new CommandError('conflict', m().undoAlready);
     try { await undoMerge(project, task); } catch (e) { throw new CommandError('conflict', e instanceof Error ? e.message : String(e)); }
     addEvent(task.id, 'system', signed(actor), m().undone(project.base_branch));
+    logDecision({ task, kind: 'undone', actor });
     announce({ type: 'state' });
     return { ok: true };
   },
@@ -102,6 +123,7 @@ export const taskReject = define({
   run: (input, actor): { ok: true } => {
     if (!input.comment) throw new CommandError('invalid', m().reworkCommentRequired);
     const { task } = waiting(input.id, actor);
+    logDecision({ task, kind: 'returned', actor, why: input.comment });
     addEvent(task.id, 'review', signed(actor), m().returnedForRework(input.comment), { detail: JSON.stringify({ correction: input.comment, verdict: CHANGES }) });
     stepEnds(task.id, { status: 'done', outcome: 'changes', note: input.comment });
     const line = m().decidedReturned(input.comment, reworker(task));
@@ -110,5 +132,17 @@ export const taskReject = define({
     echoDecision(getTask(task.id) ?? task, line, false);
     queueChanged();
     return { ok: true };
+  },
+});
+
+export const decisionLog = define({
+  name: 'decision.log',
+  effect: 'read',
+  description: 'The log of decisions on tasks: who accepted, returned, undid or accepted despite the criteria, why, and the evidence at that moment. Give task_id for one task, or project_id and days for a project.',
+  input: z.object({ task_id: z.string().optional(), project_id: z.string().optional(), days: z.number().int().min(1).max(LOG_DAYS_MAX).default(LOG_DAYS) }),
+  run: ({ task_id, project_id, days }) => {
+    if (task_id) return decisionsOfTask(task_id);
+    if (!project_id) throw new CommandError('invalid', m().decisionLogNeeds);
+    return decisionsSince(project_id, Date.now() - days * DAY_MS);
   },
 });

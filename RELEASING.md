@@ -9,7 +9,8 @@ How code reaches `main`, how a version is cut and what the workflows in `.github
 - **Squash merge only**, so `main` has one commit per pull request and a linear history. The pull
   request title becomes the commit subject: say what changed for the person, in one sentence.
 - Nobody pushes to `main` directly, and `main` is never force-pushed or deleted. A pull request needs
-  the checks **All checks pass**, **Commit messages** and **CLA Check**, and a code owner's approval.
+  the checks **All checks pass** and **Commit messages**, no new high or error CodeQL alert, and a code
+  owner's approval of its last push.
 - **A release branch `release/X.Y` exists only to patch a released version** and is cut on demand from
   its tag (see [A fix for a released version](#a-fix-for-a-released-version)). The same rules protect it
   as `main`: changes only through a pull request with **All checks pass** and **Commit messages** green
@@ -19,8 +20,9 @@ How code reaches `main`, how a version is cut and what the workflows in `.github
 ## Checks
 
 `.github/WORKFLOWS.md` describes every workflow: when it runs, what it does and whether a pull request
-needs it. Three checks are required on `main` and on `release/*`: **All checks pass**, **Commit
-messages** and **CLA Check**.
+needs it. Two checks are required on `main` and on `release/*`: **All checks pass** and **Commit
+messages**. The contributor licence check (`cla.yml`, status **CLA Check**) is turned off in the
+repository and is not required.
 
 A server test file that fails in CI is run once more. If it passes then, the run stays green and the
 file is reported as **flaky** in the run summary and as a warning on the file: find the cause, the
@@ -166,7 +168,8 @@ published address, set `DOCS_DEPLOY` to `on`, then run the `docs-site` workflow 
 `bun scripts/repo-settings.ts` prints every setting of the repository on GitHub: merge methods,
 security features, the Actions policy (SHA-pinned actions only, from an allowed list it reads from the
 workflows), labels, the `release` environment (its approver, and `main` as the only branch it serves),
-the rulesets and CodeQL's default setup. It sends
+the rulesets and CodeQL's default setup. It also deletes a label that is not in its list, unless an
+open issue or pull request carries it; then it names the label and keeps it. It sends
 nothing unless given `--apply`, and running it twice changes nothing more. The names of the required
 checks and of the CLA branch are read from the workflow files.
 
@@ -178,10 +181,9 @@ Rulesets and code scanning need `main` on GitHub, and once the rulesets exist no
 2. An organisation admin pushes the first commit of `main` (see below). No ruleset exists yet, so
    nothing blocks the push.
 3. `bun scripts/repo-settings.ts --apply` again: it finds `main` and creates the rulesets for `main`
-   and `release/*`, for version tags, for canary tags and for the `cla-signatures` branch, and turns
-   on CodeQL.
-4. From now on `main` changes only through pull requests. `cla.yml` runs from `main`, so the
-   **CLA Check** status appears on pull requests opened after step 2.
+   and `release/*`, for CodeQL results on `main`, for version tags, for canary tags and for the
+   `cla-signatures` branch, and turns on CodeQL.
+4. From now on `main` changes only through pull requests.
 
 Should `main` ever have to be pushed directly again, an admin sets the ruleset **main: history and
 checks** to disabled in Settings, Rules, pushes, and runs step 3 to make it active again.

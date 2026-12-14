@@ -2,6 +2,7 @@ import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { addChat, lastChatOf, setChatOutcome, setChatText } from '../db.js';
 import { announce } from '../platform/bus.js';
+import { redacted } from '../platform/redact.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { PLAN_STATES, planOf, planText, type PlanItem } from './plan.shared.js';
 
@@ -78,7 +79,7 @@ export function turnSteps(projectId: string, conversationId: string, say: (role:
         const ok = block.is_error !== true;
         if (step.line === null) { if (ok) plan({ name: step.name, input: step.input, result: msg.tool_use_result }); continue; }
         const ms = Date.now() - step.started;
-        const output = resultText(block.content);
+        const output = redacted(resultText(block.content));
         setChatOutcome(step.line, JSON.stringify({ ok, ms, output: output.slice(0, STEP_OUTPUT_CHARS), cut: Math.max(0, output.length - STEP_OUTPUT_CHARS) }));
         announce({ type: 'chat_step', project_id: projectId, line: step.line, ok, ms });
       }

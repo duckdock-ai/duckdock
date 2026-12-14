@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { askModelSpent } from '../agents/ask.js';
-import { rememberInterval, roleRun } from '../settings/config.js';
+import { rememberInterval, serviceRun } from '../settings/config.js';
 import { addChat, endRunRow, getConversation, getProject, newId, NOTHING_SPENT, RUN_KIND, saidSince, spokenSince, startRunRow, updateConversation, type ChatMessage, type Conversation, type Project } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, define, isPerson, personOf, run, type Actor, type PersonRef } from '../platform/command.js';
@@ -63,7 +63,7 @@ function applied(project: Project, said: Facts, actor: Actor): { notes: string[]
 async function reviewed(project: Project, conversation: Conversation, lines: ChatMessage[], sender?: PersonRef): Promise<{ said: Facts; tokens: number }> {
   const transcript = transcriptOf(lines);
   const prompt = [aboutPerson(sender), memoryBrief(project.id, transcript), `<conversation>\n${transcript}\n</conversation>`].filter(Boolean).join('\n\n');
-  const role = roleRun('terms');
+  const role = serviceRun('memory');
   const id = newId();
   startRunRow({ id, kind: RUN_KIND.memory, projectId: project.id, agent: MEMORY_AGENT, runtime: 'claude-code', connectionId: role.connectionId, person: sender?.id });
   let spent = NOTHING_SPENT;

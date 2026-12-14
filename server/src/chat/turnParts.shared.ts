@@ -1,7 +1,7 @@
 import type { Pulse } from '../agents/pulse.shared.js';
 
 export type DraftKind = 'text' | 'thinking';
-export interface DraftDelta { key: string; kind: DraftKind; delta: string }
+export interface DraftDelta { key: string; kind: DraftKind; delta: string; replace?: boolean }
 export interface DraftPart { key: string; kind: DraftKind; text: string }
 export type TurnStatus =
   | { kind: 'retry'; attempt: number; max: number; delay_ms: number; error: string; at: number }
@@ -12,10 +12,10 @@ export const NO_LIVE: LiveTurn = { parts: [], tool: '', pulse: null, status: nul
 
 export function withDeltas(parts: DraftPart[], deltas: DraftDelta[]): DraftPart[] {
   let next = parts;
-  for (const { key, kind, delta } of deltas) {
+  for (const { key, kind, delta, replace } of deltas) {
     const at = next.findIndex((part) => part.key === key);
     const found = next[at];
-    next = found ? next.map((part, i) => (i === at ? { ...found, text: found.text + delta } : part)) : [...next, { key, kind, text: delta }];
+    next = found ? next.map((part, i) => (i === at ? { ...found, text: replace ? delta : found.text + delta } : part)) : [...next, { key, kind, text: delta }];
   }
   return next;
 }

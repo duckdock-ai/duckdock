@@ -7,7 +7,8 @@ export type Actor =
   | { kind: 'operator'; person?: PersonRef }
   | { kind: 'lead'; projectId: string; conversationId?: string; behalf?: PersonRef; mode?: LeadMode; reviewing?: boolean; agreed?: (command: string) => boolean; confirmed?: () => boolean; message?: () => number | undefined }
   | { kind: 'agent'; name: string; projectId: string; taskId: string | null }
-  | { kind: 'external'; name: string; person?: PersonRef };
+  | { kind: 'external'; name: string; person?: PersonRef }
+  | { kind: 'rule'; name: string; ruleId: string; projectId: string; by: string };
 
 export const LEAD_MODES = ['read', 'ask', 'auto'] as const;
 export type LeadMode = (typeof LEAD_MODES)[number];
@@ -78,7 +79,7 @@ function formOf<I, O>(command: Command<I, O>, input: unknown): DraftForm | null 
   return parsed.success ? command.form(parsed.data) : null;
 }
 
-function leadDrafted(actor: Actor, command: { name: string; lead?: LeadUse }): void {
+export function leadDrafted(actor: Actor, command: { name: string; lead?: LeadUse }): void {
   if (actor.kind === 'lead' && command.lead === 'draft' && !actor.confirmed?.()) throw new CommandError('forbidden', draftOnly(command.name));
 }
 

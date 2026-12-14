@@ -48,7 +48,7 @@ async function learn(task: Task) {
   const runId = newId();
   startRunRow({ id: runId, kind: RUN_KIND.learning, projectId: task.project_id, taskId: task.id, agent: LESSONS_AGENT, runtime: from.runtime, connectionId: from.connectionId });
   let told: Awaited<ReturnType<typeof forkedReview>> = null;
-  try { told = await forkedReview(task.id, REVIEW, mayUse); }
+  try { told = await forkedReview(task.id, REVIEW, mayUse, 'lessons'); }
   finally { endRunRow(runId, told?.ok ? 'ok' : 'error', told ?? NOTHING_SPENT); }
   const saved = [...new Set(told?.saved ?? [])];
   const tokens = (told?.tokens_in ?? 0) + (told?.tokens_out ?? 0);

@@ -13,7 +13,7 @@ import { runToolParts } from './bridge.js';
 import { linkedPages } from '../knowledge/links.shared.js';
 import { projectGuides } from './projectGuides.js';
 import { proseRulesText } from '../platform/prose.js';
-import { attachedPages, memoryBrief, rulePages, type StepContract, type ToolContext } from '../knowledge/memory.js';
+import { attachedPages, memoryBrief, rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
@@ -124,7 +124,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const own = runToolParts(ctx, runtime.ownTools === true);
   run.closeBridge = own.close;
   const pages = [...new Set([...readJson(fresh.pages, pageIds, []), ...linkedPages(fresh.description)])];
-  const known = sessionId ? [] : [attachedPages(pages), memoryBrief(project.id, `${fresh.title}\n${fresh.description}`, pages)];
+  const standards = standardsBrief(project.id);
+  const known = sessionId ? [] : [standards.text, attachedPages(pages), memoryBrief(project.id, `${fresh.title}\n${fresh.description}`, [...pages, ...standards.ids])];
   const runContext = [rulePages(agent.prompt, project.id), ...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(skills), linkedPrompt(linked)];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
   const images = sessionId ? [] : picturesIn(fresh.description);

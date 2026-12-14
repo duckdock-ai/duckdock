@@ -9,6 +9,10 @@ import { useChangeTotals } from '../projects/Review';
 import { PullLink } from './Acceptance';
 import { decisionOutcome, mergesNext, middleCut, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
+import { EvidenceLine } from './EvidenceLine';
+import { GateLine } from './GateLine';
+import { rawCheck } from './gateWords';
+import { gateWordsOf } from './gateWordsOf';
 
 const RETURN_ROWS = 2;
 
@@ -29,6 +33,7 @@ function Details({ task, merge }: { task: Task; merge: MergeState | null }) {
     merge && mergesNext(task) ? `${t.steps.choices.merge_method?.[merge.method] ?? merge.method} · ${t.task.decisionCommits(merge.ahead)}` : '',
     merge?.uncommitted ? t.task.decisionUncommitted : '',
     merge && mergesNext(task) && outlookInDetails(merge) ? outlookLine(t, merge) : '',
+    ...(task.gate?.checks ?? []).map((check) => t.task.gateRaw(rawCheck(gateWordsOf(t), check), check.value)),
   ].filter(Boolean);
   if (!lines.length && !task.pull) return null;
   return (
@@ -42,31 +47,57 @@ function Details({ task, merge }: { task: Task; merge: MergeState | null }) {
   );
 }
 
-interface Props { task: Task; merge: MergeState | null; label: string; busy: boolean; isBlocked: boolean; onAccept: () => void; onReview: () => void; onReturn: (text: string) => void; notify: (m: string) => void; children?: ReactNode }
+interface Props { task: Task; merge: MergeState | null; label: string; busy: boolean; isBlocked: boolean; onAccept: (reason?: string) => void; onReview: () => void; onReturn: (text: string) => void; notify: (m: string) => void; children?: ReactNode }
+
+interface ReasonWords { label: string; hint: string; button: string }
+function ReasonForm({ busy, words, onAccept }: { busy: boolean; words: ReasonWords; onAccept: (reason: string) => void }) {
+  const [reason, setReason] = useState('');
+  return (
+    <div className="decision-form decision-return">
+      <TextArea label={words.label} rows={RETURN_ROWS} value={reason} onChange={setReason} description={words.hint} />
+      <div className="row end"><Button size="sm" variant="primary" label={words.button} isDisabled={busy || !reason.trim()} onClick={() => onAccept(reason.trim())} /></div>
+    </div>
+  );
+}
+
+function DecisionText({ task, merge, label, held, hasTotals, notify }: { task: Task; merge: MergeState | null; label: string; held: boolean; hasTotals: { files: number; plus: number; minus: number } | null; notify: (m: string) => void }) {
+  const t = useT();
+  const clash = !!merge?.conflicts.length;
+  return (
+    <div className="review-bar-text">
+      <Text weight="medium">{`${t.task.decisionYours} · ${decisionOutcome(t.task, task, merge, label)}`}</Text>
+      <span className="decision-facts">
+        {hasTotals && <Text type="supporting" color="secondary" hasTabularNumbers>{t.code.totals(hasTotals.files, hasTotals.plus, hasTotals.minus)}</Text>}
+        {hasTotals && task.branch && <Text type="supporting" color="secondary"><BranchFrom branch={task.branch} notify={notify} /></Text>}
+        {clash && merge && <span className="decision-clash">{outlookLine(t, merge)}</span>}
+        <Details task={task} merge={merge} />
+      </span>
+      <EvidenceLine evidence={task.evidence ?? []} behind={merge?.behind ?? 0} />
+      <GateLine gate={task.gate} />
+      {held && <Text type="supporting" color="secondary">{t.task.gateHeld}</Text>}
+    </div>
+  );
+}
+
 export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onReview, onReturn, notify, children }: Props) {
   const t = useT();
   const totals = useChangeTotals({ projectId: task.project_id, copy: task.id }, `${task.updated}`);
   const [returning, setReturning] = useState(false);
+  const [reasoning, setReasoning] = useState(false);
+  const held = task.gate?.state === 'unsatisfied' && task.gate.blocks;
+  const words = held ? { label: t.task.gateReason, hint: t.task.gateReasonHint, button: t.task.gateAnyway } : { label: t.task.decideWhyLabel, hint: t.task.decideWhyHint, button: label };
   const [text, setText] = useState('');
-  const clash = !!merge?.conflicts.length;
   const back = task.return_label ?? '';
   const send = () => { onReturn(text.trim()); setText(''); setReturning(false); };
   return (
     <div className="review-bar-box">
-      <div className={`review-bar decision-bar${clash ? ' clash' : ''}`}>
-        <div className="review-bar-text">
-          <Text weight="medium">{`${t.task.decisionYours} · ${decisionOutcome(t.task, task, merge, label)}`}</Text>
-          <span className="decision-facts">
-            {totals && <Text type="supporting" color="secondary" hasTabularNumbers>{t.code.totals(totals.files, totals.plus, totals.minus)}</Text>}
-            {totals && task.branch && <Text type="supporting" color="secondary"><BranchFrom branch={task.branch} notify={notify} /></Text>}
-            {clash && merge && <span className="decision-clash">{outlookLine(t, merge)}</span>}
-            <Details task={task} merge={merge} />
-          </span>
-        </div>
+      <div className={`review-bar decision-bar${merge?.conflicts.length ? ' clash' : ''}`}>
+        <DecisionText task={task} merge={merge} label={label} held={held} hasTotals={totals} notify={notify} />
         <div className="decision-actions">
           {totals && <Button size="sm" variant="ghost" label={t.task.decisionChanges} onClick={onReview} />}
           {back && <Button size="sm" variant="secondary" label={`${back}…`} isDisabled={busy} onClick={() => setReturning((was) => !was)} />}
-          <Button variant="primary" size="sm" label={label} isDisabled={busy || isBlocked} onClick={onAccept} />
+          <Button size="sm" variant={held ? 'secondary' : 'ghost'} label={`${held ? t.task.gateAnyway : t.task.decideWhy}…`} isDisabled={busy} onClick={() => setReasoning((was) => !was)} />
+          <Button variant="primary" size="sm" label={label} isDisabled={busy || isBlocked || held} onClick={() => onAccept()} />
         </div>
       </div>
       {returning && (
@@ -75,6 +106,7 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
           <div className="row end"><Button size="sm" variant="primary" label={back} isDisabled={busy || !text.trim()} onClick={send} /></div>
         </div>
       )}
+      {reasoning && <ReasonForm busy={busy} words={words} onAccept={(reason) => { setReasoning(false); onAccept(reason); }} />}
       {children}
     </div>
   );

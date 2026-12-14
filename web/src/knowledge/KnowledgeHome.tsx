@@ -7,8 +7,8 @@ import { RecordTable, type Column, type TableSort } from '../platform/RecordTabl
 import { SearchIndex } from './SearchIndex';
 import type { Entry, Kind } from './useKnowledge';
 
-const CARD_ICONS: Record<Kind, IconName> = { note: 'memory', decision: 'stepCheck', diagram: 'pipelines', area: 'board', plan: 'star' };
-const CARD_KINDS: Kind[] = ['note', 'decision', 'diagram', 'area', 'plan'];
+const CARD_ICONS: Record<Kind, IconName> = { note: 'memory', decision: 'stepCheck', standard: 'stepReview', gotcha: 'stepCheck', diagram: 'pipelines', area: 'board', plan: 'star' };
+const CARD_KINDS: Kind[] = ['note', 'decision', 'standard', 'gotcha', 'diagram', 'area', 'plan'];
 const ALL = '';
 const byTitle = (a: Entry, b: Entry) => a.title.localeCompare(b.title);
 const who = (t: Dict, author: string) => (author === 'operator' ? t.chat.you : author);

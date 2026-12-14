@@ -20,6 +20,8 @@ const said = (model: string, block: unknown) => ({ type: 'assistant', parent_too
 const ended = (id: string, content: string, extra: { is_error?: boolean; result?: unknown } = {}) => ({ type: 'user', parent_tool_use_id: null, tool_use_result: extra.result, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, ...(extra.is_error ? { is_error: true } : {}) }] } });
 const success = { type: 'result', subtype: 'success', is_error: false, result: 'ok', duration_ms: 1, usage: USAGE };
 const ANSWER = ['Looking ', 'at the ', 'code.'];
+const KEY = `${'sk-ant-' + 'api03-'}${'aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zC'}`;
+const SECRET_READ = `token = ${KEY}\n`;
 const TODOS = [{ content: 'Read the code', status: 'completed', activeForm: 'Reading the code' }, { content: 'Fix the bug', status: 'in_progress', activeForm: 'Fixing the bug' }];
 
 function* explored(model: string) {
@@ -34,7 +36,7 @@ function* explored(model: string) {
   yield { type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 10, retry_delay_ms: 500, error_status: 529, error: 'overloaded' };
   yield said(model, { type: 'tool_use', id: 'read-1', name: 'Read', input: { file_path: '/repo/a.ts' } });
   yield said(model, { type: 'tool_use', id: 'grep-1', name: 'Grep', input: { pattern: 'todo' } });
-  yield ended('read-1', 'line one\nline two');
+  yield ended('read-1', `line one\nline two\n${SECRET_READ}`);
   yield ended('grep-1', 'No such path', { is_error: true });
   yield said(model, { type: 'tool_use', id: 'plan-1', name: 'TodoWrite', input: { todos: TODOS } });
   yield ended('plan-1', 'Todos have been modified');
@@ -68,7 +70,8 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
     if (text.endsWith('Write slowly')) {
       yield { type: 'system', subtype: 'init', session_id: 'slow-session', model: 'claude-haiku-4-5' };
       yield stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
-      yield stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Half of it' } });
+      yield stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: `Half of it, with ${KEY.slice(0, 20)}` } });
+      yield stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: `${KEY.slice(20)} inside and more` } });
       streaming();
       await released();
     }
@@ -108,12 +111,12 @@ test('a turn keeps thinking, text, steps with their results and the plan in orde
   const lines = listChat(project.id);
   expect(lines.map((line) => line.role)).toEqual(['user', 'thinking', 'agent', 'tool', 'tool', 'plan', 'summary']);
   const sent = drafts.flatMap((draft) => draft.parts).filter((part) => part.kind === 'text').map((part) => part.delta).join('');
-  expect(sent).toBe(ANSWER.join(''));
-  expect(drafts.flatMap((draft) => draft.parts).filter((part) => part.kind === 'thinking').map((part) => part.delta).join('')).toBe('Let me look');
+  expect(sent).toBe('Looking at the ');
+  expect(drafts.flatMap((draft) => draft.parts).filter((part) => part.kind === 'thinking').map((part) => part.delta).join('')).toBe('Let me ');
   expect(drafts.some((draft) => JSON.stringify(draft.status).includes('"retry"') && JSON.stringify(draft.status).includes('overloaded'))).toBe(true);
   expect(drafts.some((draft) => JSON.stringify(draft.status).includes('"compacting"'))).toBe(true);
   const [read, grep] = lines.filter((line) => line.role === 'tool');
-  expect(outcomeOf(read?.outcome ?? '')).toMatchObject({ ok: true, output: 'line one\nline two', cut: 0 });
+  expect(outcomeOf(read?.outcome ?? '')).toMatchObject({ ok: true, output: 'line one\nline two\ntoken = [hidden key]\n', cut: 0 });
   expect(outcomeOf(grep?.outcome ?? '')).toMatchObject({ ok: false, output: 'No such path' });
   expect(steps.map((step) => [step.line, step.ok])).toEqual([[read?.id ?? 0, true], [grep?.id ?? 0, false]]);
   expect(planOf(lines.find((line) => line.role === 'plan')?.text ?? '').map((item) => [item.text, item.state])).toEqual([['Read the code', 'completed'], ['Fix the bug', 'in_progress']]);
@@ -137,13 +140,17 @@ test('a checklist built with task tools goes on from the last plan, and a change
   expect(switched[0]).toContain('claude-sonnet-4-5');
 });
 
-test('what the lead is writing can be read back after the event stream drops', async () => {
+test('what the lead is writing can be read back after the event stream drops, and a key in it is never shown', async () => {
   const project = newProject('Catch up');
   streamed = new Promise<void>((resolve) => { streaming = resolve; });
   sendChat(project.id, 'Write slowly');
   await streamed;
+  const deltas: string[] = [];
+  const stop = onAnnounced({ chat_draft: (event) => { if (event.project_id === project.id) deltas.push(...event.parts.map((part) => part.delta)); } });
   const parts = await until(async () => { const now = liveTurnOf(project.id).parts; return now.length ? now : undefined; }, DRAFT_WITHIN_MS, 'the live text');
-  expect(parts.map((part) => part.text)).toEqual(['Half of it']);
+  stop();
+  expect(deltas.join('')).not.toContain(KEY.slice(0, 20));
+  expect(parts.map((part) => part.text)).toEqual(['Half of it, with [hidden key] inside and ']);
   release();
   await idle(project.id);
   expect(liveTurnOf(project.id).parts).toEqual([]);
