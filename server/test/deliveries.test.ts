@@ -37,7 +37,12 @@ beforeAll(() => {
   watchChatDelivery();
   notifyStore.save(MACHINE_PERSON, { chat: JSON.stringify({ connection, channel: CHANNEL }), kinds: JSON.stringify({ problem: { chat: true }, digest: { chat: true } }), quiet: JSON.stringify({ on: false, from: '22:00', to: '08:00' }) });
 });
-afterAll(() => { setLanguage(before); removeService(); void chat.stop(true); });
+afterAll(() => {
+  for (let at = 1; at <= subjects; at += 1) settle(`deliveries:${at}`);
+  setLanguage(before);
+  removeService();
+  void chat.stop(true);
+});
 beforeEach(() => { said.length = 0; answer = () => Response.json({ ok: true, ts: SENT_TS, channel: CHANNEL }); });
 
 function notice(title: string) {
