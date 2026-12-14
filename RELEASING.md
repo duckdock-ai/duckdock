@@ -120,3 +120,4 @@ it has no remote and the script never pushes.
 ```sh
 bun scripts/snapshot.ts --block <private folder> --block <private repository>
 ```
+
