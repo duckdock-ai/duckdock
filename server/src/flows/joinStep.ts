@@ -15,6 +15,7 @@ import { forgetMissed, later, thisStep, wake } from './callStep.js';
 import { withTask } from './stepText.js';
 import { stopRun } from './agentRun.js';
 import { workplace } from './agentStart.js';
+import { announce } from '../platform/lifecycle.js';
 
 const BRANCH_TEXT_CHARS = 8000;
 const BRANCH_TITLE_SEPARATOR = ' · ';
@@ -34,11 +35,12 @@ export const laneOf = (task: Pick<Task, 'lane'>): Lane | null => (task.lane ? re
 export const sharesCopy = (task: Pick<Task, 'lane'>): boolean => laneOf(task)?.shares === true;
 export const arrivesAt = (task: Pick<Task, 'lane'>, next: Stage): boolean => laneOf(task)?.join === next.id;
 
-export function arrive(task: Task, by: string, input: string | undefined): void {
+export function arrive(task: Task, join: Stage, by: string, input: string | undefined): void {
   const lane = laneOf(task);
   if (!lane) return;
   setTask(task.id, { lane: JSON.stringify({ ...lane, arrived: true, by, ...(input ? { input: input.slice(0, BRANCH_TEXT_CHARS) } : {}) }) }, false);
   moveTask(task.id, m().branchArrived, { status: 'done', activity: '', stage_id: null });
+  announce('branchArrived', { taskId: task.id, join: join.name, outcome: by });
 }
 
 interface Branch { label: string; state: BranchState; by: string; returned: boolean; step: string; text: string; output: unknown; task: string; branch: string | null; own: boolean; spent: { tokens_in: number; tokens_out: number } }
@@ -158,12 +160,14 @@ async function forkedCopy(task: Task, project: Project, child: Task, writes: boo
 }
 
 interface Fork { task: Task; project: Project; flow: Pipeline; stage: Stage }
-async function spawned({ task, project, flow, stage }: Fork, start: Stage, line: number): Promise<Spawned> {
-  const writes = [...regionFrom(flow.edges, start.id, stage.id)].some((id) => { const one = stageAt(flow, id); return !!one && writesFiles(one) && !(isAuthor(one) && getAgent(one.agent_id)?.read_only === 1); });
-  const child = createTask({ project_id: task.project_id, title: `${task.title}${BRANCH_TITLE_SEPARATOR}${start.name}`, description: task.description, pipeline_id: task.pipeline_id, author: stage.name });
-  const now = Date.now();
+interface Start { start: Stage; line: number }
+const writesIn = (flow: Pipeline, start: Stage, join: Stage): boolean => [...regionFrom(flow.edges, start.id, join.id)].some((id) => { const one = stageAt(flow, id); return !!one && writesFiles(one) && !(isAuthor(one) && getAgent(one.agent_id)?.read_only === 1); });
+const childrenOf = ({ task, stage }: Fork, starts: Start[]): Task[] => starts.map(({ start }) => createTask({ project_id: task.project_id, title: `${task.title}${BRANCH_TITLE_SEPARATOR}${start.name}`, description: task.description, pipeline_id: task.pipeline_id, author: stage.name }));
+
+async function laid({ task, project, flow, stage }: Fork, child: Task, { start, line }: Start): Promise<Spawned> {
+  const writes = writesIn(flow, start, stage);
   const runId = newId();
-  flowStore.addRun({ id: runId, project_id: task.project_id, task_id: child.id, flow_id: flow.id, flow_name: flow.name, version_id: flow.version_id ?? '', status: 'running', source: 'branch', input: '{}', started: now, ended: null });
+  flowStore.addRun({ id: runId, project_id: task.project_id, task_id: child.id, flow_id: flow.id, flow_name: flow.name, version_id: flow.version_id ?? '', status: 'running', source: 'branch', input: '{}', started: Date.now(), ended: null });
   const lane: Lane = { join: stage.id, line, name: start.name, ...(writes ? {} : { shares: true }) };
   const copy = await forkedCopy(task, project, child, writes);
   const made = setTask(child.id, { called_by: task.id, inputs: task.inputs, pages: task.pages, skills: task.skills, run_id: runId, stage_id: start.id, pending_input: task.pending_input, lane: JSON.stringify(lane), ...copy }, false) ?? child;
@@ -185,10 +189,13 @@ async function forked(task: Task, project: Project, flow: Pipeline, stage: Stage
     return next && next.id !== stage.id ? [{ start: next, line }] : [];
   });
   if (!starts.length) return null;
+  const fork = { task, project, flow, stage };
+  const children = childrenOf(fork, starts);
   const spawn: Spawned[] = [];
-  for (const { start, line } of starts) spawn.push(await spawned({ task, project, flow, stage }, start, line));
+  for (const [at, child] of children.entries()) { const start = starts[at]; if (start) spawn.push(await laid(fork, child, start)); }
   setTask(task.id, { pending_input: '', activity: m().joinStarted(stage.name, spawn.length) }, false);
   addEvent(task.id, 'system', 'dock', m().forkStarted(stage.name, spawn.map(({ child }) => child.title).join(', ')));
+  announce('forkStarted', { taskId: task.id, step: stage.name, branches: spawn.length });
   return later(task.id, () => begin(flow, spawn));
 }
 

@@ -270,7 +270,7 @@ function settleEnded(task: Task, at: Place, result: Ended) {
   if (move.kind === 'done') { moveTask(task.id, m().whyRouteDone, { status: 'done', activity: '', stage_id: null }); finish(task.id); return; }
   if (move.kind === 'stuck') { hold(task.id, runId, { text: STUCK[move.why](stage.name, result.outcome, pipeline.max_loops) }); return; }
   const next = move.kind === 'fork' ? move.join : move.next;
-  if (arrivesAt(task, next)) { arrive(task, result.outcome, result.input); finish(task.id); return; }
+  if (arrivesAt(task, next)) { arrive(task, next, result.outcome, result.input); finish(task.id); return; }
   handOver(task, at, result, next);
 }
 const STUCK: Record<Extract<Move, { kind: 'stuck' }>['why'], (step: string, outcome: string, max: number) => string> = {
