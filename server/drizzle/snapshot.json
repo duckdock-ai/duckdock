@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "01363d3a-08d0-4779-b656-3a90ea3636bb",
+  "id": "da99be52-3d1a-46f1-a039-e7e1cef54238",
   "prevIds": [
-    "ba03249f-1113-46ae-9cba-718067d537df"
+    "01363d3a-08d0-4779-b656-3a90ea3636bb"
   ],
   "ddl": [
     {
@@ -48,6 +48,10 @@
     },
     {
       "name": "person_notes",
+      "entityType": "tables"
+    },
+    {
+      "name": "embedding_cache",
       "entityType": "tables"
     },
     {
@@ -1405,6 +1409,46 @@
     {
       "table": "person_notes",
       "name": "created",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "embedding_cache",
+      "name": "embedder",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "embedding_cache",
+      "name": "hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "embedding_cache",
+      "name": "vector",
+      "type": "blob",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "embedding_cache",
+      "name": "used",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -7565,6 +7609,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "embedding_cache",
+      "name": "embedding_cache_used",
+      "columns": [
+        {
+          "value": "used",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "memory",
       "name": "memory_project",
       "columns": [
@@ -8772,6 +8830,16 @@
       "columns": [
         "person",
         "note"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "embedding_cache",
+      "name": "embedding_cache_pk",
+      "columns": [
+        "embedder",
+        "hash"
       ],
       "nameExplicit": false,
       "entityType": "pks"

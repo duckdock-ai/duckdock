@@ -22,7 +22,7 @@ const DEFAULT_IMPROVEMENT_DAYS = 7;
 const MAX_IMPROVEMENT_DAYS = 365;
 const MAX_LEARNING_INTERVAL = 1000;
 export const EMBED_MODEL = 'knowledge_embed_model';
-const EMBED_URL = 'knowledge_embed_url';
+export const EMBED_CONNECTION = 'knowledge_embed_connection';
 const TERMS_MODEL = 'knowledge_terms_model';
 const DOUBT_MODEL = 'doubt_model';
 export const MODEL_ROLES = { lead: { model: 'chat_model', connection: 'chat_connection' }, doubt: { model: DOUBT_MODEL, connection: 'doubt_connection' }, terms: { model: TERMS_MODEL, connection: 'knowledge_terms_connection' } } as const;
@@ -66,8 +66,8 @@ export const SETTINGS: Setting[] = [
   { key: IMPROVEMENT_DAYS, description: 'How many days pass between two improvement reviews of a project: an agent reads how the work went (review returns, rejections, held and failed steps, refused tools, tokens) and proposes changes to pipelines, prompts, skills and tools for a person to accept. A review runs only when tasks were worked on since the last one. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_IMPROVEMENT_DAYS, `0 to ${MAX_IMPROVEMENT_DAYS}`), fallback: String(DEFAULT_IMPROVEMENT_DAYS) },
   { key: REMEMBER_INTERVAL, description: 'How many messages of a person in one conversation with the lead agent pass between two background reviews of that conversation (each reads only the messages since the previous one, in one short call on the model of the memory service role, by default the small model of the knowledge terms), which keep the standing facts said in it: about the person in their notes, about the project in the project knowledge. Runs only in a conversation where the lead agent acts on its own; what it writes into the project knowledge waits for a person to confirm it, and the conversation shows what was kept. 0, the default, turns it off and leaves only the review a person starts by hand: like the lessons, it is background model work the person turns on.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_REMEMBER_INTERVAL) },
   { key: TERMS_MODEL, description: 'Model of the connected agent that writes search terms for every section of a knowledge page, in Russian and English, so that a question finds a page written in other words or another language. A small model is enough. Empty turns this off.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: 'haiku' },
-  { key: EMBED_MODEL, description: 'Model that turns knowledge pages into vectors for search by meaning, as the embedding service names it (for example bge-m3, which finds a page written in another language than the question). Empty means search by words only.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
-  { key: EMBED_URL, description: 'Address of the embedding service that speaks the Ollama API; used only when the embedding model is set.', value: z.string().trim().url().max(MAX_HOST_CHARS), fallback: 'http://127.0.0.1:11434' },
+  { key: EMBED_MODEL, description: 'Model that turns knowledge into vectors for search by meaning, as the connection names it (for example bge-m3, which finds a page written in another language than the question). Empty means search by words only. Changed with knowledge.vectors, which checks the model with a real request first.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
+  { key: EMBED_CONNECTION, description: 'Connection (id) whose OpenAI-compatible API turns knowledge into vectors. A connection that is not on this machine sends the text of the knowledge to that service. Changed with knowledge.vectors.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: SETUP_LATER, description: 'Whether the first-run introduction is finished or put away: off opens it (welcome, how DuckDock works, connecting a model, the first project, the first piece of work) over the interface; on leaves only the setup list in Settings → General.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: UPDATE_CHECK, description: 'Whether the desktop app looks for a new version by itself: a short while after it starts, then once a day. on or off; off leaves only Check for updates in Settings and in the menu bar or tray menu.', value: z.enum(['on', 'off']), fallback: 'on' },
   { key: UPDATE_PREVIEW, description: 'Whether the desktop app is offered preview versions: on also offers the canary builds of main, published as pre-releases about once a day and tested less; off (the default) offers only published stable versions.', value: z.enum(['on', 'off']), fallback: 'off' },
@@ -122,7 +122,11 @@ export function serviceChosen(role: ServiceRole): boolean {
   const keys = serviceKeys(role);
   return !!(read(find(keys.model)) || (SERVICE_ROLES[role].account && read(find(keys.connection))));
 }
-export const embedderSettings = (): { model: string; url: string } => ({ model: read(find(EMBED_MODEL)), url: read(find(EMBED_URL)) });
+export const embedderSettings = (): { model: string; connectionId: string } => ({ model: read(find(EMBED_MODEL)), connectionId: read(find(EMBED_CONNECTION)) });
+export function setEmbedder(connectionId: string, model: string): void {
+  write(find(EMBED_CONNECTION), connectionId);
+  write(find(EMBED_MODEL), model);
+}
 
 function managed(actor: Actor, key: string): Setting {
   if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage);

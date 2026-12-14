@@ -125,6 +125,16 @@ export const memoryChunks = sqliteTable('memory_chunks', {
   index('memory_chunks_project').on(table.project_id),
 ]);
 
+export const embeddingCache = sqliteTable('embedding_cache', {
+    embedder: text().notNull(),
+    hash: text().notNull(),
+    vector: blob({ mode: 'buffer' }).notNull(),
+    used: integer().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.embedder, table.hash] }),
+  index('embedding_cache_used').on(table.used),
+]);
+
 export type Proposal = typeof memoryProposals.$inferSelect;
 export type SkillChange = typeof skillChanges.$inferSelect;
 export type SkillUsage = typeof skillUsage.$inferSelect;

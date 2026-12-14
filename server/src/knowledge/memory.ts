@@ -1,4 +1,4 @@
-import { getMemory, getMemoryVersion, listMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal, type Source } from '../db.js';
+import { chunksById, getMemory, getMemoryVersion, listMemory, placeMemory, type Chunk, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal, type Source } from '../db.js';
 import { propose, seenPage } from './proposals.js';
 import { collectionTable, describeCollection, pagePropsSet } from './pageProperties.js';
 import { agentActor, run } from '../platform/command.js';
@@ -8,7 +8,7 @@ import type { Skill } from './skills.js';
 import { linkedPages, pageLink } from './links.shared.js';
 import { gist, joinSections, mergeSections, splitSections } from './sections.shared.js';
 import { searchChunks } from './chunks.js';
-import { embedderOn, nearestChunks, type NearChunk } from './embeddings.js';
+import { embedderOn, nearestChunks } from './embeddings.js';
 import { m } from '../platform/i18n.js';
 import type { RunOutcome } from '../flows/runtools.js';
 
@@ -138,18 +138,19 @@ function related(e: MemoryEntry, all: MemoryEntry[]): string {
 export function foundEntry(f: Found, query: string, all: MemoryEntry[] = listMemory(f.entry.project_id)) {
   return { id: f.entry.id, kind: f.entry.kind, title: f.entry.title, trust: trustOf(f.entry), section: f.section, heading: f.heading, passage: passage(f.text, query), linked: related(f.entry, all) };
 }
+const inOrder = (near: { id: number }[]): Chunk[] => { const byId = new Map(chunksById(near.map((n) => n.id)).map((c) => [c.id, c])); return near.flatMap((n) => byId.get(n.id) ?? []); };
 const RANK_DAMPING = 60;
 const rankScore = (place: number) => 1 / (RANK_DAMPING + place + 1);
-const hitOf = (chunk: NearChunk): Found | undefined => { const entry = getMemory(chunk.memory_id); return entry && { entry, section: chunk.section, heading: chunk.heading, text: chunk.text }; };
-function bestPerPage(near: NearChunk[]): NearChunk[] {
+const hitOf = (chunk: Chunk): Found | undefined => { const entry = getMemory(chunk.memory_id); return entry && { entry, section: chunk.section, heading: chunk.heading, text: chunk.text }; };
+function bestPerPage(near: Chunk[]): Chunk[] {
   const seen = new Set<string>();
   return near.filter((c) => !seen.has(c.memory_id) && seen.add(c.memory_id));
 }
 export async function searchByMeaning(projectId: string, query: string, limit = FOUND): Promise<{ found: Found[]; note: string }> {
   const worded = searchMemory(projectId, query, limit);
   if (!embedderOn() || !query.trim()) return { found: worded, note: '' };
-  let near: NearChunk[];
-  try { near = bestPerPage(await nearestChunks(projectId, query, limit * CHUNKS_PER_PAGE)).slice(0, limit); }
+  let near: Chunk[];
+  try { near = bestPerPage(inOrder(await nearestChunks(projectId, query, limit * CHUNKS_PER_PAGE))).slice(0, limit); }
   catch (e) { return { found: worded, note: m().searchWordsOnly(e instanceof Error ? e.message : String(e)) }; }
   const scores = new Map<string, { hit: Found; score: number }>();
   worded.forEach((hit, place) => scores.set(hit.entry.id, { hit, score: rankScore(place) }));

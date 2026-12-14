@@ -49,6 +49,18 @@ function SettingFix({ fix, onChecked }: { fix: Extract<SetupFix, { kind: 'settin
   );
 }
 
+function RunFix({ fix, onChecked }: { fix: Extract<SetupFix, { kind: 'run' }>; onChecked: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState('');
+  const runIt = () => { setBusy(true); setFailed(''); api(`/commands/${encodeURIComponent(fix.name)}`, 'POST', fix.input).then(onChecked).catch((e: Error) => setFailed(e.message)).finally(() => setBusy(false)); };
+  return (
+    <div className="setup-fix">
+      <Button size="sm" variant="primary" label={fix.label} isLoading={busy} isDisabled={busy} onClick={runIt} />
+      {failed && <span className="setup-result bad">{failed}</span>}
+    </div>
+  );
+}
+
 function Items({ items, onChecked }: { items: SetupItem[]; onChecked: () => void }) {
   const words = useT().setup;
   const [copied, setCopied] = useState('');
@@ -67,7 +79,9 @@ function Items({ items, onChecked }: { items: SetupItem[]; onChecked: () => void
 }
 
 function Fix({ fix, onChecked }: { fix: SetupFix; onChecked: () => void }) {
-  return fix.kind === 'setting' ? <SettingFix fix={fix} onChecked={onChecked} /> : <CommandFix command={fix.command} label={fix.label} onChecked={onChecked} />;
+  if (fix.kind === 'setting') return <SettingFix fix={fix} onChecked={onChecked} />;
+  if (fix.kind === 'run') return <RunFix fix={fix} onChecked={onChecked} />;
+  return <CommandFix command={fix.command} label={fix.label} onChecked={onChecked} />;
 }
 
 function StepRow({ step, n, check, action, onCheck, onChecked }: { step: SetupStep; n: number; check: Check | undefined; action: SetupAction; onCheck: () => void; onChecked: () => void }) {

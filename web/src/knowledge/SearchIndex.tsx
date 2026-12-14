@@ -6,46 +6,43 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { api } from '../platform/api';
 import { useT } from '../platform/i18n';
-import { KIB, MIB, SECOND_MS } from '../platform/units';
+import { KIB, MIB } from '../platform/units';
 import { modelOptions, useModels } from '../platform/useModels';
 
 export const INDEX_CHANGED = 'duckdock-knowledge-index';
-const MODEL = 'knowledge_embed_model';
-const URL = 'knowledge_embed_url';
+const VECTORS_CONNECTION = 'knowledge_embed_connection';
 const TERMS = 'knowledge_terms_model';
 const DIALOG_WIDTH = 520;
-interface Status { pages: number; chunks: number; embedded: number; refused: number; termed: number; bytes: number; model: string; filling: boolean; error: string; termsModel: string; termsFilling: boolean; termsError: string }
+interface Status { pages: number; chunks: number; embedded: number; refused: number; termed: number; bytes: number; model: string; connection: string; local: boolean; filling: boolean; error: string; termsModel: string; termsFilling: boolean; termsError: string }
 const sizeText = (bytes: number) => (bytes >= MIB ? `${(bytes / MIB).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / KIB))} KB`);
 
-interface Found { reachable: boolean; error: string; suggested: string; models: { name: string; bytes: number }[] }
-interface Checked { ok: boolean; dimensions: number; ms: number; error: string }
-type CheckState = { at: 'idle' } | { at: 'checking' } | { at: 'done'; result: Checked };
-const IDLE: CheckState = { at: 'idle' };
+interface Found { reachable: boolean; error: string; suggested: string; local: boolean; models: { name: string; bytes: number }[] }
+interface EmbedConnection { id: string; name: string; local: boolean }
+interface Embedders { connections: EmbedConnection[]; found: Found | null }
 const TERMS_RUNTIME = 'claude-code';
 
-function useEmbedders(url: string, notify: (m: string) => void) {
+function useEmbedders(connection: string, notify: (m: string) => void) {
   const [turn, setTurn] = useState(0);
-  const asked = `${turn}:${url}`;
-  const [got, setGot] = useState<{ asked: string; found: Found } | null>(null);
+  const asked = `${turn}:${connection}`;
+  const [got, setGot] = useState<{ asked: string; embedders: Embedders } | null>(null);
   useEffect(() => {
-    if (!url) return undefined;
     let current = true;
-    api<Found>(`/knowledge/embedders?url=${encodeURIComponent(url)}`)
-      .then((found) => { if (current) setGot({ asked, found }); })
-      .catch((e: Error) => { if (current) { setGot({ asked, found: { reachable: false, error: e.message, suggested: '', models: [] } }); notify(e.message); } });
+    api<Embedders>(`/knowledge/embedders?connection=${encodeURIComponent(connection)}`)
+      .then((embedders) => { if (current) setGot({ asked, embedders }); })
+      .catch((e: Error) => { if (current) notify(e.message); });
     return () => { current = false; };
-  }, [url, asked, notify]);
-  return { found: got?.asked === asked ? got.found : null, refresh: () => setTurn((n) => n + 1) };
+  }, [connection, asked, notify]);
+  return { embedders: got?.asked === asked ? got.embedders : null, refresh: () => setTurn((n) => n + 1) };
 }
 
-function EmbedderPick({ found, model, onPick, onRefresh }: { found: Found | null; model: string; onPick: (model: string) => void; onRefresh: () => void }) {
+function ModelPick({ found, model, onPick, onRefresh }: { found: Found | null; model: string; onPick: (model: string) => void; onRefresh: () => void }) {
   const words = useT().memory.index;
   if (!found) return <Text type="supporting" color="secondary">{words.looking}</Text>;
   const names = found.models.map((x) => x.name);
-  const options = [{ value: '', label: words.modelOff }, ...found.models.map((x) => ({ value: x.name, label: `${x.name} · ${sizeText(x.bytes)}` })), ...(model && !names.includes(model) ? [{ value: model, label: model }] : [])];
+  const options = [...found.models.map((x) => ({ value: x.name, label: x.bytes ? `${x.name} · ${sizeText(x.bytes)}` : x.name })), ...(model && !names.includes(model) ? [{ value: model, label: model }] : [])];
   return (
     <>
-      <Selector label={words.model} description={words.modelHint} options={options} value={model} onChange={(v) => onPick(v ?? '')} />
+      {options.length > 0 && <Selector label={words.model} description={words.modelHint} options={options} value={model} onChange={(v) => onPick(v ?? '')} />}
       {!found.reachable && <div className="memory-note warn"><Text>{words.serviceDown(found.error)}</Text></div>}
       {found.reachable && names.length === 0 && <div className="memory-note"><Text>{words.noEmbedders(found.suggested)}</Text></div>}
       {(!found.reachable || names.length === 0) && <div className="row"><Button variant="secondary" size="sm" label={words.refresh} onClick={onRefresh} /></div>}
@@ -53,52 +50,76 @@ function EmbedderPick({ found, model, onPick, onRefresh }: { found: Found | null
   );
 }
 
+function VectorsPick({ connection, model, onConnection, onModel, notify }: { connection: string; model: string; onConnection: (id: string) => void; onModel: (model: string) => void; notify: (m: string) => void }) {
+  const words = useT().memory.index;
+  const { embedders, refresh } = useEmbedders(connection, notify);
+  if (!embedders) return <Text type="supporting" color="secondary">{words.looking}</Text>;
+  if (!embedders.connections.length) return <div className="memory-note"><Text>{words.noConnections}</Text></div>;
+  const chosen = embedders.connections.find((c) => c.id === connection);
+  const options = [{ value: '', label: words.connectionOff }, ...embedders.connections.map((c) => ({ value: c.id, label: `${c.name} · ${c.local ? words.here : words.away}` }))];
+  return (
+    <>
+      <Selector label={words.connection} description={words.connectionHint} options={options} value={connection} onChange={(v) => onConnection(v ?? '')} />
+      {chosen && !chosen.local && <div className="memory-note warn"><Text>{words.outside(chosen.name)}</Text></div>}
+      {chosen && <ModelPick found={embedders.found} model={model} onPick={onModel} onRefresh={refresh} />}
+    </>
+  );
+}
+
+function IndexFacts({ status }: { status: Status }) {
+  const words = useT().memory.index;
+  return (
+    <>
+      <dl className="index-facts">
+        <dt>{words.pages}</dt><dd>{status.pages}</dd>
+        <dt>{words.chunks}</dt><dd>{status.chunks}</dd>
+        <dt>{words.terms}</dt><dd>{status.termsModel ? words.vectorsOf(status.termed, status.chunks) : words.off}</dd>
+        <dt>{words.vectors}</dt><dd>{status.model ? words.vectorsOf(status.embedded, status.chunks) : words.off}</dd>
+        <dt>{words.size}</dt><dd>{sizeText(status.bytes)}</dd>
+      </dl>
+      {status.refused > 0 && <Text type="supporting" color="secondary">{words.refused(status.refused)}</Text>}
+      {status.termsError && <div className="memory-note warn"><Text>{words.termsFailed(status.termsError)}</Text></div>}
+      {status.error && <div className="memory-note warn"><Text>{words.failed(status.error)}</Text></div>}
+    </>
+  );
+}
+
 function SearchSetup({ status, onClose, notify }: { status: Status; onClose: () => void; notify: (m: string) => void }) {
   const t = useT();
   const words = t.memory.index;
+  const [connection, setConnection] = useState('');
   const [model, setModel] = useState(status.model);
-  const [url, setUrl] = useState('');
-  const [asked, setAsked] = useState('');
   const [terms, setTerms] = useState(status.termsModel);
-  const [check, setCheck] = useState<CheckState>(IDLE);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState('');
   const offered = useModels(TERMS_RUNTIME, null);
-  const { found, refresh } = useEmbedders(asked, notify);
-  useEffect(() => { api<{ value: string }[]>(`/config?key=${URL}`).then((got) => { const value = got[0]?.value ?? ''; setUrl(value); setAsked(value); }).catch((e: Error) => notify(e.message)); }, [notify]);
-  const pick = (name: string) => { setModel(name); setCheck(IDLE); };
-  const tried = async (): Promise<boolean> => {
-    setCheck({ at: 'checking' });
-    const result = await api<Checked>('/knowledge/embedders/check', 'POST', { url, model }).catch((e: Error): Checked => ({ ok: false, dimensions: 0, ms: 0, error: e.message }));
-    setCheck({ at: 'done', result });
-    return result.ok;
-  };
+  useEffect(() => { api<{ value: string }[]>(`/config?key=${VECTORS_CONNECTION}`).then((got) => setConnection(got[0]?.value ?? '')).catch((e: Error) => notify(e.message)); }, [notify]);
   const save = async () => {
-    if (model && !(await tried())) return;
-    api('/settings', 'PATCH', { [URL]: url, [MODEL]: model, [TERMS]: terms }).then(onClose).catch((e: Error) => notify(e.message));
+    setSaving(true);
+    setFailed('');
+    try {
+      await api('/settings', 'PATCH', { [TERMS]: terms });
+      await api('/knowledge/vectors', 'POST', { connection_id: connection, model: connection ? model : '' });
+      onClose();
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={DIALOG_WIDTH} maxHeight="88dvh" padding={4}>
       <DialogHeader title={words.title} subtitle={words.about} onOpenChange={onClose} />
       <div className="form-body">
-        <dl className="index-facts">
-          <dt>{words.pages}</dt><dd>{status.pages}</dd>
-          <dt>{words.chunks}</dt><dd>{status.chunks}</dd>
-          <dt>{words.terms}</dt><dd>{status.termsModel ? words.vectorsOf(status.termed, status.chunks) : words.off}</dd>
-          <dt>{words.vectors}</dt><dd>{status.model ? words.vectorsOf(status.embedded, status.chunks) : words.off}</dd>
-          <dt>{words.size}</dt><dd>{sizeText(status.bytes)}</dd>
-        </dl>
-        {status.refused > 0 && <Text type="supporting" color="secondary">{words.refused(status.refused)}</Text>}
-        {status.termsError && <div className="memory-note warn"><Text>{words.termsFailed(status.termsError)}</Text></div>}
-        {status.error && <div className="memory-note warn"><Text>{words.failed(status.error)}</Text></div>}
+        <IndexFacts status={status} />
         {offered?.length
           ? <Selector label={words.termsModel} description={words.termsHint} options={modelOptions(offered, terms, words.termsOff)} value={terms} onChange={(v) => setTerms(v ?? '')} />
           : <TextInput label={words.termsModel} description={words.termsHint} placeholder="haiku" value={terms} onChange={(v) => setTerms(v.trim())} />}
-        <TextInput label={words.url} description={words.urlHint} value={url} onChange={(v) => { setUrl(v); setCheck(IDLE); }} onBlur={() => setAsked(url.trim())} />
-        <EmbedderPick found={found} model={model} onPick={pick} onRefresh={refresh} />
-        {check.at === 'done' && <div className={`memory-note${check.result.ok ? '' : ' warn'}`}><Text>{check.result.ok ? words.checkOk(check.result.dimensions, (check.result.ms / SECOND_MS).toFixed(1)) : words.checkFailed(check.result.error)}</Text></div>}
+        <VectorsPick connection={connection} model={model} onConnection={(id) => { setConnection(id); setModel(''); setFailed(''); }} onModel={(name) => { setModel(name); setFailed(''); }} notify={notify} />
+        {failed && <div className="memory-note warn"><Text>{failed}</Text></div>}
         <div className="row end">
-          {model && <Button variant="secondary" label={check.at === 'checking' ? words.checking : words.check} isDisabled={check.at === 'checking'} onClick={() => { void tried(); }} />}
           <Button variant="ghost" label={t.common.cancel} onClick={onClose} />
-          <Button variant="primary" label={t.common.save} isDisabled={check.at === 'checking'} onClick={() => { void save(); }} />
+          <Button variant="primary" label={saving ? words.checking : t.common.save} isDisabled={saving || (!!connection && !model)} onClick={() => { void save(); }} />
         </div>
       </div>
     </Dialog>

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { createProject, saveMemory, setSetting, type MemoryEntry } from '../db.js';
+import { createConnection, createProject, saveMemory, setSetting, type MemoryEntry } from '../db.js';
+import { setEmbedder } from '../settings/config.js';
 import './chunks.js';
 import { fillEmbeddings, indexStatus } from './embeddings.js';
 import { fillTerms } from './terms.js';
@@ -31,7 +32,7 @@ const RUNS_ARG = /^runs=(\d+)$/;
 const ARGS_FROM = 2;
 const AGENT_TERMS = 'agent-terms';
 const TERMS_KEY = 'knowledge_terms_model';
-const EMBED_KEY = 'knowledge_embed_model';
+const LOCAL_OPENAI_API = 'http://localhost:11434/v1';
 const TERMS_MODEL = 'haiku';
 
 const flat = (text: string) => text.replace(/\s+/g, ' ');
@@ -123,22 +124,23 @@ const asked = process.argv.slice(ARGS_FROM);
 const runs = Number(asked.map((arg) => RUNS_ARG.exec(arg)?.[1]).find(Boolean) ?? 1);
 const vectorModel = asked.find((arg) => arg !== AGENT_TERMS && !RUNS_ARG.test(arg)) ?? '';
 setSetting(TERMS_KEY, '');
-setSetting(EMBED_KEY, '');
+setEmbedder('', '');
+const vectorsBy = vectorModel ? createConnection({ name: 'Ollama', runtime: 'duckdock', provider: 'ollama-openai', auth: 'endpoint', base_url: LOCAL_OPENAI_API, models: vectorModel }).id : '';
 console.log(`not indexed: ${CORPUS.filter((path) => !TEXT_FILE.test(path)).join(', ') || 'none'} (no reader for the format)`);
 console.log('| variant | questions | n | hit@1 | hit@3 | MRR@8 | chars | start pick |');
 console.log('|---|---|---|---|---|---|---|---|');
 for (let run = 1; run <= runs; run++) {
   setSetting(TERMS_KEY, '');
-  setSetting(EMBED_KEY, '');
+  setEmbedder('', '');
   const project = loadProject(run);
   if (run === 1) await score('words', project.id, project.titles);
   if (vectorModel) {
-    setSetting(EMBED_KEY, vectorModel);
+    setEmbedder(vectorsBy, vectorModel);
     if (run === 1) await timed(`vectors of ${indexStatus(project.id).chunks} chunks`, fillEmbeddings); else await fillEmbeddings();
     const status = indexStatus(project.id);
     if (status.error || status.embedded < status.chunks) throw new Error(`${vectorModel}: ${status.error || `${status.embedded} of ${status.chunks} chunks embedded`}`);
     if (run === 1) await score(`words + ${vectorModel}`, project.id, project.titles);
-    setSetting(EMBED_KEY, '');
+    setEmbedder('', '');
   }
   if (!asked.includes(AGENT_TERMS)) continue;
   setSetting(TERMS_KEY, TERMS_MODEL);
@@ -147,6 +149,6 @@ for (let run = 1; run <= runs; run++) {
   if (status.termsError || status.termed < status.chunks) throw new Error(`${AGENT_TERMS}: ${status.termsError || `${status.termed} of ${status.chunks} chunks have terms`}`);
   await score(`words + terms #${run}`, project.id, project.titles);
   if (!vectorModel) continue;
-  setSetting(EMBED_KEY, vectorModel);
+  setEmbedder(vectorsBy, vectorModel);
   await score(`words + terms + ${vectorModel} #${run}`, project.id, project.titles);
 }

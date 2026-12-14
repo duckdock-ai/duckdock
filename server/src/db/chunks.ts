@@ -1,7 +1,7 @@
-import { and, asc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import './core.js';
 import { orm } from './connection.js';
-import { memoryChunks, type Chunk } from './schema/index.js';
+import { embeddingCache, memoryChunks, type Chunk } from './schema/index.js';
 
 export type { Chunk } from './schema/index.js';
 export type ChunkDraft = Pick<Chunk, 'section' | 'part' | 'heading' | 'text' | 'hash'>;
@@ -53,3 +53,17 @@ export const embeddedChunks = (projectId: string, model: string): Chunk[] => orm
 export const markRefused = (id: number, model: string) => { orm.update(memoryChunks).set({ model, embedding: NO_EMBEDDING }).where(eq(memoryChunks.id, id)).run(); };
 export const chunksWithoutTerms = (limit: number): Chunk[] => orm.select().from(memoryChunks).where(eq(memoryChunks.terms_by, '')).orderBy(asc(memoryChunks.id)).limit(limit).all();
 export const saveTerms = (id: number, by: string, terms: string) => { orm.update(memoryChunks).set({ terms, terms_by: by }).where(eq(memoryChunks.id, id)).run(); };
+
+export const cachedVectors = (embedder: string, hashes: string[]): Map<string, Uint8Array> => {
+  if (!hashes.length) return new Map();
+  const rows = orm.select({ hash: embeddingCache.hash, vector: embeddingCache.vector }).from(embeddingCache).where(and(eq(embeddingCache.embedder, embedder), inArray(embeddingCache.hash, hashes))).all();
+  return new Map(rows.map((row) => [row.hash, row.vector]));
+};
+export const keepVector = (embedder: string, hash: string, vector: Uint8Array) => {
+  orm.insert(embeddingCache).values({ embedder, hash, vector: Buffer.from(vector), used: Date.now() }).onConflictDoUpdate({ target: [embeddingCache.embedder, embeddingCache.hash], set: { used: Date.now() } }).run();
+};
+export function trimVectorCache(most: number): void {
+  const edge = orm.select({ used: embeddingCache.used }).from(embeddingCache).orderBy(desc(embeddingCache.used)).limit(1).offset(most).get();
+  if (edge) orm.delete(embeddingCache).where(lte(embeddingCache.used, edge.used)).run();
+}
+export const chunksById = (ids: number[]): Chunk[] => (ids.length ? orm.select().from(memoryChunks).where(inArray(memoryChunks.id, ids)).all() : []);

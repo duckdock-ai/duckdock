@@ -1,13 +1,16 @@
 import { z } from 'zod';
 import { checkConnection } from '../agents/connections.js';
 import { listConnections, listProjects } from '../db.js';
-import { checkEmbedder, findEmbedders } from '../knowledge/embeddings.js';
+import { checkEmbedder, embedConnections, embedderNow, findEmbedders, ollamaHere, ollamaModels, suggestedEmbedder } from '../knowledge/embeddings.js';
+import { knowledgeVectors } from '../knowledge/indexCommands.js';
+import { connectionCreate } from '../agents/connectionCommands.js';
+import { DUCKDOCK_RUNTIME, providerSpec } from '../agents/providers.shared.js';
 import { accounts } from '../people/auth.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { EMBED_MODEL, embedderSettings, MODEL_ROLES, setupLater, termsModel } from '../settings/config.js';
+import { embedderSettings, MODEL_ROLES, setupLater, termsModel } from '../settings/config.js';
 import { installCommand, machineSteps } from './programs.js';
-import { SETUP_STATE, SETUP_STEPS, type SetupChecked, type SetupStatus, type SetupStep } from './setup.shared.js';
+import { SETUP_STATE, SETUP_STEPS, type SetupChecked, type SetupFix, type SetupStatus, type SetupStep } from './setup.shared.js';
 
 const NAMES_SHOWN = 3;
 
@@ -36,17 +39,28 @@ function termsStep(): SetupStep {
   return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(model) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
 }
 
+const OLLAMA_OPENAI = 'ollama-openai';
+async function localWithSuggested(): Promise<string> {
+  for (const c of embedConnections().filter((x) => x.local)) if ((await findEmbedders(c.id)).models.some((x) => x.name === suggestedEmbedder)) return c.id;
+  return '';
+}
+async function vectorsFix(): Promise<SetupFix> {
+  const words = m().setup;
+  const ready = await localWithSuggested();
+  if (ready) return { kind: 'run', name: knowledgeVectors.name, input: { connection_id: ready, model: suggestedEmbedder }, label: words.vectorsOn(suggestedEmbedder) };
+  const here = await ollamaModels(ollamaHere()).catch(() => null);
+  if (!here) return { kind: 'command', command: installCommand('ollama'), label: words.vectorsInstall };
+  if (!here.some((x) => x.name === suggestedEmbedder)) return { kind: 'command', command: `ollama pull ${suggestedEmbedder}`, label: words.vectorsPull(suggestedEmbedder) };
+  const spec = providerSpec(OLLAMA_OPENAI);
+  return { kind: 'run', name: connectionCreate.name, input: { name: spec?.name ?? OLLAMA_OPENAI, runtime: DUCKDOCK_RUNTIME, provider: OLLAMA_OPENAI, auth: 'endpoint', base_url: spec?.baseUrl ?? '', models: suggestedEmbedder }, label: words.vectorsConnect };
+}
+
 async function vectorsStep(): Promise<SetupStep> {
   const words = m().setup;
-  const { model, url } = embedderSettings();
+  const embedder = embedderNow();
   const base = { id: 'vectors' as const, required: false, title: words.vectors, benefit: words.vectorsBenefit };
-  if (model) return { ...base, state: SETUP_STATE.done, value: words.onWith(model), hint: '', checkable: true, fix: null };
-  const found = await findEmbedders(url);
-  const has = found.models.some((x) => x.name === found.suggested);
-  const fix = has ? { kind: 'setting' as const, key: EMBED_MODEL, value: found.suggested, label: words.vectorsOn(found.suggested) }
-    : found.reachable ? { kind: 'command' as const, command: `ollama pull ${found.suggested}`, label: words.vectorsPull(found.suggested) }
-      : { kind: 'command' as const, command: installCommand('ollama'), label: words.vectorsInstall };
-  return { ...base, state: SETUP_STATE.optional, value: words.off, hint: '', checkable: false, fix };
+  if (embedder) return { ...base, state: SETUP_STATE.done, value: words.onWith(embedder.model), hint: '', checkable: true, fix: null };
+  return { ...base, state: SETUP_STATE.optional, value: words.off, hint: '', checkable: false, fix: await vectorsFix() };
 }
 
 export async function setupStatus(): Promise<SetupStatus> {
@@ -63,7 +77,8 @@ const CHECKS: Partial<Record<SetupStep['id'], () => Promise<SetupChecked>>> = {
     return { ok: !!ok, detail: ok ? m().setup.agentAnswers(connection.name, detail) : reason || detail };
   },
   vectors: async () => {
-    const checked = await checkEmbedder(embedderSettings());
+    const { connectionId, model } = embedderSettings();
+    const checked = await checkEmbedder({ connectionId, model });
     return { ok: checked.ok, detail: checked.ok ? m().setup.vectorsAnswer(checked.dimensions) : checked.error };
   },
 };
