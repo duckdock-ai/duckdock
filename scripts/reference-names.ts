@@ -1,7 +1,7 @@
 const STUDIED = /(?<![\w/-])(hermes|nous research|openclaw|opencode|n8n|gstack)(?![\w/-])/gi;
 const INTEGRATIONS = ['Notion', 'Linear', 'Jira', 'Cursor', 'Codex'];
 const NAMES = INTEGRATIONS.join('|');
-const CITED = new RegExp(`\\b((as in|as with|like|after|the way|following|follows|unlike)\\s+(the\\s+)?(${NAMES})\\b|as (${NAMES}) (does|did|has|keeps|shows)\\b)`, 'g');
+const CITED = new RegExp(`\\b((as in|as with|like|after|the way|following|follows|unlike)\\s+(the\\s+)?(${NAMES})\\b|as (${NAMES}) (does|did|has|keeps|shows)\\b|\\b(${NAMES})('s\\b|\\s(keeps|likewise|allows|measured|gives its)\\b))`, 'g');
 const BINARY = '\u0000';
 
 export const REFERENCE_EXEMPT = ['THIRD_PARTY.md', 'scripts/reference-names.ts', 'server/test/referenceNames.test.ts'];
