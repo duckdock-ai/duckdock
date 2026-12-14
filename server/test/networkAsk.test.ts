@@ -12,6 +12,7 @@ import { run } from '../src/platform/command.js';
 import { askAnswer } from '../src/flows/permissionCommands.js';
 import { createProject, createTask, getProject, getTask, listEvents, livePermissionRules, noteReport, openAsksOfTask, setTask, type Stage, type Task } from '../src/db.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
+import { STATUS_EVENT, readMove } from '../src/shapes/taskMoves.shared.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-network-ask-'));
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
@@ -74,4 +75,13 @@ test('allowing for the project makes a project rule, refusing keeps it closed wi
   expect((await guardOf(again)(NETWORK_ASK, { host: 'example.com' }, false)).reason).toContain('refused');
   expect(again.outcome.asks).toEqual([]);
   expect(() => run(askAnswer, { id: asked['example.com'] ?? '', choice: 'task' }, operator)).toThrow();
+});
+
+test('a person who answers the request of a task is recorded as the one who sent it back to work', async () => {
+  const task = createTask({ project_id: project.id, title: 'Answered by a person' });
+  const ids = await heldAsking(task, ['example.org']);
+  run(askAnswer, { id: ids['example.org'], choice: 'refuse', note: '' }, operator);
+  expect(getTask(task.id)?.status).toBe('ready');
+  const moved = readMove(listEvents(task.id).findLast((e) => e.kind === STATUS_EVENT)?.detail);
+  expect(moved).toMatchObject({ to: 'ready', person: true });
 });

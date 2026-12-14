@@ -96,7 +96,9 @@ export function toldOf(ask: Ask, choice: AskChoice, note: string): string {
   return m().ask.allowed(ask.subject, m().ask.choices[choice]);
 }
 
-function resumeTask(ask: Ask, choice: AskChoice, told: string, by: string): void {
+interface Answerer { by: string; person: boolean }
+
+function resumeTask(ask: Ask, choice: AskChoice, told: string, { by, person }: Answerer): void {
   const task = ask.task_id ? getTask(ask.task_id) : undefined;
   if (!task) return;
   addEvent(task.id, 'user', by, told);
@@ -104,22 +106,22 @@ function resumeTask(ask: Ask, choice: AskChoice, told: string, by: string): void
   if (choice === 'stop') {
     for (const left of openAsksOfTask(task.id)) setAsk(left.id, { status: 'withdrawn', answered_at: Date.now() });
     noteReport(task.id, { held: null });
-    movedBy(task.id, { by, why: m().whyStopped }, () => setTask(task.id, { status: 'blocked', activity: '' }));
+    movedBy(task.id, { by, why: m().whyStopped, person }, () => setTask(task.id, { status: 'blocked', activity: '' }));
     return;
   }
   if (openAsksOfTask(task.id).length) { setTask(task.id, { pending_input: pending }); return; }
   noteReport(task.id, { held: null });
-  movedBy(task.id, { by, why: m().whyMessage }, () => setTask(task.id, { status: 'ready', pending_input: pending }));
+  movedBy(task.id, { by, why: m().whyMessage, person }, () => setTask(task.id, { status: 'ready', pending_input: pending }));
   queueChanged();
 }
 
-function settleSiblings(ask: Ask, rules: PermissionRule[], choice: AskChoice, by: string): void {
+function settleSiblings(ask: Ask, rules: PermissionRule[], choice: AskChoice, answerer: Answerer): void {
   const kind = askKindNamed(ask.kind);
   if (!kind || !rules.length || !REMEMBERING.includes(choice)) return;
   const siblings = openAsks().filter((one) => one.id !== ask.id && one.kind === ask.kind && one.project_id === ask.project_id);
   for (const one of siblings) {
     if (!kind.covers(rules, one.subject, { folder: one.place, boxed: true })) continue;
-    settle(one, choice, '', by, rules[0]?.id ?? null);
+    settle(one, choice, '', answerer, rules[0]?.id ?? null);
   }
 }
 
@@ -129,11 +131,11 @@ export function parkAsk(ask: Ask): void {
   raise({ project_id: ask.project_id, subject: noticeOf(ask), kind: 'permission', title: m().ask.noticeTitle(ask.agent || m().chatAgentName), text: ask.subject, people: ask.person ? [ask.person] : [] });
 }
 
-function settle(ask: Ask, choice: AskChoice, note: string, by: string, ruleId: string | null): void {
+function settle(ask: Ask, choice: AskChoice, note: string, answerer: Answerer, ruleId: string | null): void {
   settleNotice(noticeOf(ask));
-  setAsk(ask.id, { status: 'answered', choice, note, answered_by: by, answered_at: Date.now(), rule_id: ruleId });
+  setAsk(ask.id, { status: 'answered', choice, note, answered_by: answerer.by, answered_at: Date.now(), rule_id: ruleId });
   const told = toldOf(ask, choice, note);
-  if (ask.asker === 'task') resumeTask(ask, choice, told, by);
+  if (ask.asker === 'task') resumeTask(ask, choice, told, answerer);
   announce({ type: 'asks', project_id: ask.project_id });
   signal('askAnswered', { askId: ask.id });
 }
@@ -145,8 +147,9 @@ export function answerAsk(id: string, choice: AskChoice, note: string, actor: Ac
   if (ask.kind === PAUSE && choice === 'refuse' && !note) throw new CommandError('invalid', m().denialsNoteRequired);
   const by = personOf(actor)?.name ?? m().operator;
   const rules = rulesFrom(ask, choice, actor, by);
-  settle(ask, choice, note, by, rules[0]?.id ?? null);
-  settleSiblings(ask, rules, choice, by);
+  const answerer = { by, person: isPerson(actor) };
+  settle(ask, choice, note, answerer, rules[0]?.id ?? null);
+  settleSiblings(ask, rules, choice, answerer);
   return getAsk(id) ?? ask;
 }
 
