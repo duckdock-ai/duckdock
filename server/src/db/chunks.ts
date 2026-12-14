@@ -63,6 +63,7 @@ export const markRefused = (id: number, model: string) => { orm.update(knowledge
 export const chunksWithoutTerms = (limit: number): Chunk[] => orm.select().from(knowledgeChunks).where(eq(knowledgeChunks.terms_by, '')).orderBy(asc(knowledgeChunks.id)).limit(limit).all();
 export const saveTerms = (id: number, by: string, terms: string) => { orm.update(knowledgeChunks).set({ terms, terms_by: by, model: '', embedding: null }).where(eq(knowledgeChunks.id, id)).run(); };
 export const refOutline = (projectId: string, source: KnowledgeSourceId, ref: string): string[] => [...new Set(orm.select({ heading: knowledgeChunks.heading, pages: knowledgeChunks.pages }).from(knowledgeChunks).where(ownedBy(projectId, source, ref)).orderBy(asc(knowledgeChunks.id)).all().map((row) => row.heading || (row.pages ? `page ${row.pages}` : '')).filter(Boolean))];
+export const flaggedChunks = (projectId: string, limit: number): { ref: string; title: string; flag: string }[] => orm.selectDistinct({ ref: knowledgeChunks.ref, title: knowledgeChunks.title, flag: knowledgeChunks.flag }).from(knowledgeChunks).where(and(eq(knowledgeChunks.project_id, projectId), ne(knowledgeChunks.flag, ''))).limit(limit).all();
 export const chunksById = (ids: number[]): Chunk[] => (ids.length ? orm.select().from(knowledgeChunks).where(inArray(knowledgeChunks.id, ids)).all() : []);
 
 export const cachedVectors = (embedder: string, hashes: string[]): Map<string, Uint8Array> => {

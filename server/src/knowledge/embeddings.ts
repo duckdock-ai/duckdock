@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { embedderSettings } from '../settings/config.js';
-import { cachedVectors, chunkStats, type KnowledgeSourceId, embeddedChunks, getConnection, keepVector, listConnections, markRefused, pendingChunks, saveEmbedding, trimVectorCache, type Chunk, type ChunkStats, type Connection } from '../db.js';
+import { cachedVectors, chunkStats, flaggedChunks, type KnowledgeSourceId, embeddedChunks, getConnection, keepVector, listConnections, markRefused, pendingChunks, saveEmbedding, trimVectorCache, type Chunk, type ChunkStats, type Connection } from '../db.js';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { cache } from '../platform/cache.js';
 import { NO_KEY, open } from '../agents/connections.js';
@@ -153,11 +153,12 @@ export async function nearestChunks(projectId: string, query: string, limit: num
   return scored.sort((a, b) => b.near - a.near).slice(0, limit);
 }
 
-export interface IndexStatus extends ChunkStats, TermsStatus { model: string; connection: string; local: boolean; filling: boolean; error: string }
+const FLAGGED_SHOWN = 10;
+export interface IndexStatus extends ChunkStats, TermsStatus { model: string; connection: string; local: boolean; filling: boolean; error: string; flagged: { ref: string; title: string; flag: string }[] }
 export function indexStatus(projectId: string): IndexStatus {
   const embedder = embedderNow();
   const key = embedder?.key ?? '';
-  return { ...chunkStats(projectId, key), ...termsStatus(), model: embedder?.model ?? '', connection: embedder?.connection.name ?? '', local: embedder ? onThisMachine(embedder.connection.base_url) : true, filling: state.filling, error: embedder ? state.error : '' };
+  return { ...chunkStats(projectId, key), ...termsStatus(), model: embedder?.model ?? '', connection: embedder?.connection.name ?? '', local: embedder ? onThisMachine(embedder.connection.base_url) : true, filling: state.filling, error: embedder ? state.error : '', flagged: flaggedChunks(projectId, FLAGGED_SHOWN) };
 }
 
 const refill = () => { void fillEmbeddings(); };

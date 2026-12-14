@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { dropRef, everyMemory, getMemory, getSetting, matchChunks, replaceChunks, setSetting, type ChunkDraft, type FoundChunk, type KnowledgeSourceId, type MemoryEntry } from '../db.js';
 import { onAnnounced } from '../platform/bus.js';
 import { splitSections, type Section } from './sections.shared.js';
+import { INVISIBLE_SIGN, suspicionOf, withoutInvisible } from './suspicious.js';
 
 export const CHUNKER = '3';
 const CHUNKER_KEY = 'knowledge_chunker';
@@ -93,9 +94,14 @@ function parts(section: Section): Part[] {
   return out;
 }
 
-export const chunkText = (body: string): string[] => pieces(body.trim());
+export interface Marked { text: string; flag: string }
+export function chunkText(raw: string): Marked[] {
+  const clean = withoutInvisible(raw).trim();
+  const hidden = clean !== raw.trim() ? INVISIBLE_SIGN : '';
+  return pieces(clean).map((text) => ({ text, flag: [hidden, suspicionOf(text)].filter(Boolean).join('; ') }));
+}
 export function chunkBody(title: string, body: string): ChunkDraft[] {
-  return splitSections(body).flatMap((section) => parts(section).flatMap((part) => pieces(part.body).map((text) => ({ heading: part.heading, text }))).map(({ heading, text }, part) => ({ section: section.id, part, heading, text, hash: hashOf(title, heading, text) })));
+  return splitSections(body).flatMap((section) => parts(section).flatMap((part) => chunkText(part.body).map((piece) => ({ heading: part.heading, ...piece }))).map(({ heading, text, flag }, part) => ({ section: section.id, part, heading, text, flag, hash: hashOf(title, heading, text) })));
 }
 export function chunkPage(e: Pick<MemoryEntry, 'title' | 'body'>): ChunkDraft[] {
   const drafts = chunkBody(e.title, e.body);

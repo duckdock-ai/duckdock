@@ -14,7 +14,7 @@ export const INDEX_CHANGED = 'duckdock-knowledge-index';
 const VECTORS_CONNECTION = 'knowledge_embed_connection';
 const TERMS = 'knowledge_terms_model';
 const DIALOG_WIDTH = 520;
-interface Status { pages: number; chunks: number; embedded: number; refused: number; termed: number; bytes: number; model: string; connection: string; local: boolean; filling: boolean; error: string; termsModel: string; termsFilling: boolean; termsError: string }
+interface Status { pages: number; chunks: number; embedded: number; refused: number; termed: number; bytes: number; model: string; connection: string; local: boolean; filling: boolean; error: string; termsModel: string; termsFilling: boolean; termsError: string; flagged: { ref: string; title: string; flag: string }[] }
 const sizeText = (bytes: number) => (bytes >= MIB ? `${(bytes / MIB).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / KIB))} KB`);
 
 interface Found { reachable: boolean; error: string; suggested: string; local: boolean; models: { name: string; bytes: number }[] }
@@ -81,6 +81,7 @@ function IndexFacts({ status }: { status: Status }) {
       {status.refused > 0 && <Text type="supporting" color="secondary">{words.refused(status.refused)}</Text>}
       {status.termsError && <div className="memory-note warn"><Text>{words.termsFailed(status.termsError)}</Text></div>}
       {status.error && <div className="memory-note warn"><Text>{words.failed(status.error)}</Text></div>}
+      {status.flagged.length > 0 && <div className="memory-note warn"><Text>{words.flagged}</Text><ul className="index-flagged">{status.flagged.map((f) => <li key={`${f.ref}:${f.flag}`}><code>{f.title}</code> — {f.flag}</li>)}</ul></div>}
     </>
   );
 }

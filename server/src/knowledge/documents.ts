@@ -59,7 +59,7 @@ function fromFolder(project: Project, globs: string[], keep: (path: string) => b
 function draftsOf(path: string, parsed: ParsedDocument): ChunkDraft[] {
   if (parsed.kind === 'unreadable') return [];
   if (parsed.kind === 'markdown') return chunkBody(path, parsed.text);
-  return parsed.pages.flatMap((page) => chunkText(page.text).map((piece, part) => ({ section: pageSection(page.page), part, heading: '', text: piece, pages: String(page.page), hash: hashOf(path, String(page.page), piece) })));
+  return parsed.pages.flatMap((page) => chunkText(page.text).map((piece, part) => ({ section: pageSection(page.page), part, heading: '', text: piece.text, flag: piece.flag, pages: String(page.page), hash: hashOf(path, String(page.page), piece.text) })));
 }
 const formatOf = (path: string) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
 const versionOf = (listed: Listed) => `${CHUNKER}:${listed.version}`;

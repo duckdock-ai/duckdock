@@ -1510,6 +1510,7 @@ const ru = {
       serviceDown: (why: string) => `Подключение не отвечает: ${why}. Запустите службу или проверьте подключение.`,
       noEmbedders: (name: string) => `Подключение не отдаёт ни одной модели векторов. Проверенная для русского и английского — ${name}: выполните «ollama pull ${name}» и нажмите «Обновить».`,
       refresh: 'Обновить', checking: 'Проверяю модель…',
+      flagged: 'В этих местах текст похож на указания агенту. Агенты получают их как данные с пометкой; проверьте, откуда он взялся:',
       documents: {
         title: 'Искать в документах репозитория', about: (formats: string) => `Файлы остаются в репозитории и читаются с основной ветки; AGENTS.md и CLAUDE.md не берутся — агенты получают их как правила. Форматы: ${formats}.`,
         globs: 'Какие файлы', globsHint: 'Маски от корня репозитория, по одной в строке: README*, docs/**, specs/**/*.pdf.', apply: 'Применить', saving: 'Читаю файлы…',
@@ -3763,6 +3764,7 @@ const en: Dict = {
       serviceDown: (why) => `The connection does not answer: ${why}. Start the service or check the connection.`,
       noEmbedders: (name) => `The connection serves no embedding model. The proven one for Russian and English is ${name}: run "ollama pull ${name}" and press Refresh.`,
       refresh: 'Refresh', checking: 'Checking the model…',
+      flagged: 'Text in these places reads like orders to an agent. Agents get it as marked data; check where it came from:',
       documents: {
         title: 'Search the documents of the repository', about: (formats) => `The files stay in the repository and are read from the main branch; AGENTS.md and CLAUDE.md are not taken, agents get them as rules. Formats: ${formats}.`,
         globs: 'Which files', globsHint: 'Masks from the root of the repository, one per line: README*, docs/**, specs/**/*.pdf.', apply: 'Apply', saving: 'Reading the files…',
