@@ -59,6 +59,19 @@ test('Codex gets a blocking guard hook and no approval prompts; inside DuckDock\
   expect(boxed).toContain('web_search="disabled"');
 });
 
+test('a resumed Codex session is started with the same sandbox, approvals and hook as a new one', () => {
+  const { spec } = specOf([]);
+  const box = { write: [scratch], denyWrite: [copy], denyRead: [], read: [copy], local: { any: false, ports: [], never: [] } };
+  const settingsOf = (args: string[]) => args.filter((_, i) => args[i - 1] === '-c');
+  for (const shape of [spec, { ...spec, readsOnly: true }, { ...spec, isolation: box }]) {
+    const fresh = argsFor(shape, [], '{ hook }');
+    const resumed = argsFor({ ...shape, sessionId: 'thread-1' }, [], '{ hook }');
+    expect(resumed.slice(0, 3)).toEqual(['exec', 'resume', 'thread-1']);
+    expect(settingsOf(resumed)).toEqual(settingsOf(fresh));
+  }
+  expect(settingsOf(argsFor({ ...spec, readsOnly: true, sessionId: 'thread-1' }, [], '{ hook }'))).toContain('sandbox_mode="read-only"');
+});
+
 test('every Codex call passes the run guard, a refusal reaches Codex, and the tokens come from its events', async () => {
   const { spec, asked } = specOf([PLAIN_CALL, PUSH_CALL]);
   const events = await eventsOf(spec);
