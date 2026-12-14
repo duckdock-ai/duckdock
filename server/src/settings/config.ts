@@ -130,7 +130,7 @@ export const configGet = define({
   run: (input) => (input.key ? [find(input.key)] : SETTINGS).map((s) => ({ key: s.key, value: read(s), description: s.description })),
 });
 export const configSet = define({
-  name: 'config.set', lead: 'ask', effect: 'write', description: 'Change a setting of DuckDock itself. The value is checked before it is saved.',
+  name: 'config.set', lead: 'ask', grants: true, effect: 'write', description: 'Change a setting of DuckDock itself. The value is checked before it is saved.',
   input: z.object({ key: z.string(), value: z.string() }),
   run: (input, actor) => {
     const setting = managed(actor, input.key);

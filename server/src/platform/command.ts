@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { z } from 'zod';
 import { announce } from './bus.js';
 import type { PointAct, PointKind, Pointed } from './pointer.shared.js';
@@ -12,8 +13,9 @@ export type Actor =
 
 export const LEAD_MODES = ['read', 'ask', 'auto'] as const;
 export type LeadMode = (typeof LEAD_MODES)[number];
+export type ConsentRisk = Effect | 'grants';
 export class ConsentNeeded extends Error {
-  constructor(readonly command: string, readonly input: unknown) { super(command); }
+  constructor(readonly command: string, readonly input: unknown, readonly lasting: boolean, readonly risk: ConsentRisk) { super(command); }
 }
 
 export interface PersonRef { id: string; name: string; effects: Effect[]; manage: boolean }
@@ -39,6 +41,7 @@ export interface Command<I, O> {
   run: (input: I, actor: Actor) => O;
   touches?(input: I, output: O): Touch[];
   lead?: Exclude<LeadUse, 'free'>;
+  grants?: true | ((input: I) => boolean);
   rules?: Exclude<RuleUse, 'never'>;
   form?: (input: I) => DraftForm;
 }
@@ -48,7 +51,7 @@ export type RuleUse = (typeof RULE_USES)[number];
 
 export const LEAD_USES = ['free', 'ask', 'draft', 'never'] as const;
 export type LeadUse = (typeof LEAD_USES)[number];
-export interface Listed { name: string; effect: Effect; description: string; lead: LeadUse; rules: RuleUse; shape: () => unknown; problem: (input: unknown) => string | null; form: (input: unknown) => DraftForm | null; run: (input: unknown, actor: Actor) => unknown }
+export interface Listed { name: string; effect: Effect; description: string; lead: LeadUse; grants: boolean; rules: RuleUse; shape: () => unknown; problem: (input: unknown) => string | null; form: (input: unknown) => DraftForm | null; run: (input: unknown, actor: Actor) => unknown }
 const registry = new Map<string, Listed>();
 export const commands = () => [...registry.values()];
 export const commandNamed = (name: string) => registry.get(name);
@@ -68,14 +71,31 @@ export function onForbid(text: () => string, onlyReads: (name: string) => string
 export const forbiddenText = () => forbids();
 
 export function define<I, O>(c: Command<I, O>): Command<I, O> {
-  registry.set(c.name, { name: c.name, effect: c.effect, description: c.description, lead: c.lead ?? (c.effect === 'destructive' ? 'ask' : 'free'), rules: c.rules ?? 'never', shape: () => z.toJSONSchema(c.input, { io: 'input' }), problem: (input) => inputProblem(c, input), form: (input) => formOf(c, input), run: (input, actor) => run(c, input, actor) });
+  registry.set(c.name, { name: c.name, effect: c.effect, description: c.description, lead: leadUseOf(c, c.grants === true), grants: c.grants !== undefined, rules: c.rules ?? 'never', shape: () => z.toJSONSchema(c.input, { io: 'input' }), problem: (input) => inputProblem(c, input), form: (input) => formOf(c, input), run: (input, actor) => run(c, input, actor) });
   return c;
 }
 
-function leadMay(actor: Actor, name: string, effect: Effect, input: unknown): void {
-  if (actor.kind !== 'lead' || effect === 'read' || !actor.mode || actor.mode === 'auto' || actor.confirmed?.()) return;
-  if (actor.mode === 'read') throw new CommandError('forbidden', readOnly(name));
-  if (!actor.agreed?.(name)) throw new ConsentNeeded(name, input);
+type Grants<I> = Command<I, unknown>['grants'];
+const grantsOf = <I>(grants: Grants<I>, input: I): boolean => (typeof grants === 'function' ? grants(input) : grants === true);
+const leadUseOf = (c: { effect: Effect; lead?: LeadUse }, grants: boolean): LeadUse => c.lead ?? (grants || c.effect === 'destructive' ? 'ask' : 'free');
+
+interface LeadCall { name: string; input: unknown }
+const outerCall = new AsyncLocalStorage<LeadCall>();
+const consented = new AsyncLocalStorage<string>();
+export const consentedTo = <T>(command: string, work: () => T): T => consented.run(command, work);
+const withinCall = <T>(actor: Actor, call: LeadCall, work: () => T): T => (actor.kind !== 'lead' || outerCall.getStore() ? work() : outerCall.run(call, work));
+
+function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?: LeadUse; grants?: Grants<I> }, input: I): void {
+  if (actor.kind !== 'lead') return;
+  const grants = grantsOf(command.grants, input);
+  const use = leadUseOf(command, grants);
+  if (use === 'never') throw new CommandError('forbidden', forbids());
+  if (command.effect !== 'read' && actor.mode === 'read') throw new CommandError('forbidden', readOnly(command.name));
+  const needs = use === 'ask' || (command.effect !== 'read' && actor.mode === 'ask');
+  if (!needs || actor.confirmed?.()) return;
+  const outer = outerCall.getStore() ?? { name: command.name, input };
+  if (consented.getStore() === outer.name || actor.agreed?.(outer.name)) return;
+  throw new ConsentNeeded(outer.name, outer.input, use !== 'ask', grants ? 'grants' : command.effect);
 }
 
 function formOf<I, O>(command: Command<I, O>, input: unknown): DraftForm | null {
@@ -105,8 +125,10 @@ export function run<I, O>(command: Command<I, O>, input: unknown, actor: Actor):
   if (!allows(actor, command.effect)) throw new CommandError('forbidden', forbids());
   leadDrafted(actor, command);
   ruleMay(actor, command);
-  leadMay(actor, command.name, command.effect, parsed.data);
-  const output = command.run(parsed.data, actor);
-  if (command.touches) touched(actor, command.touches(parsed.data, output));
-  return output;
+  return withinCall(actor, { name: command.name, input: parsed.data }, () => {
+    leadMay(actor, command, parsed.data);
+    const output = command.run(parsed.data, actor);
+    if (command.touches) touched(actor, command.touches(parsed.data, output));
+    return output;
+  });
 }

@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { z } from 'zod';
 import { createConnection, createProject, deleteConnection, forgetSettingsStartingWith, getSetting, setConnection, setSetting } from '../src/db.js';
-import { CommandError, run, type Actor } from '../src/platform/command.js';
+import { CommandError, consentedTo, run, type Actor } from '../src/platform/command.js';
 import { assistRewrite } from '../src/knowledge/memoryCommands.js';
 import { configGet, configSet, roleRun, serviceModelSet, serviceRun } from '../src/settings/config.js';
 import { SERVICE_ROLES } from '../src/settings/serviceRoles.shared.js';
@@ -75,7 +75,7 @@ test('a role that keeps the account of the run takes no account of its own', () 
 test('the lead agent proposes a service model only as a draft, never by changing the setting itself', () => {
   forgetSettingsStartingWith('service_');
   expect(refusal(() => run(serviceModelSet, { role: 'writing', model: SMALL }, lead))).toBe('forbidden');
-  expect(refusal(() => run(configSet, { key: 'service_writing_model', value: SMALL }, lead))).toBe('forbidden');
+  expect(refusal(() => consentedTo('config.set', () => run(configSet, { key: 'service_writing_model', value: SMALL }, lead)))).toBe('forbidden');
   expect(serviceRun('writing')).toEqual(roleRun('lead'));
   const listed = run(configGet, { key: 'service_writing_model' }, lead);
   expect(listed[0]?.value).toBe('');

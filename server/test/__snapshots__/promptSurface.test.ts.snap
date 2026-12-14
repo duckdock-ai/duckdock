@@ -1603,13 +1603,19 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "show",
   },
   {
-    "description": "Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives name, effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and what it does. Narrow the list with a word. Prefer a dedicated tool when one fits; use these for the rest.",
+    "description": "Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives a page of names with their effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and the first line of what each does; command_shape gives the whole description and the input. Narrow the list with words, or read the next page. Prefer a dedicated tool when one fits; use these for the rest.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "about": {
-          "description": "A word to look for in names and descriptions",
+          "description": "Words to look for in names and descriptions; a command matches when it has every word",
           "type": "string",
+        },
+        "page": {
+          "description": "Which page of the list, from 1",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
         },
       },
       "type": "object",
@@ -1618,7 +1624,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "commands",
   },
   {
-    "description": "The input one command takes, as a JSON schema. Read it before running a command for the first time.",
+    "description": "One command in full: what it does, its effect, whether the person is asked first or it goes through draft, and its input as a JSON schema. Read it before running a command for the first time.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {

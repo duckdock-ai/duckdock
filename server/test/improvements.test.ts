@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { addEvent, addSkillChange, createAgent, createPipeline, createProject, endRunRow, flowStore, getAgent, getPipeline, getTask, listTasks, newId, RUN_KIND, startRunRow } from '../src/db.js';
-import { run, type Actor } from '../src/platform/command.js';
+import { consentedTo, ConsentNeeded, run, type Actor } from '../src/platform/command.js';
 import { taskCreate, taskUpdate } from '../src/tasks/taskCommands.js';
 import { signalsOf } from '../src/improve/signals.js';
 import { improvementAccept, improvementEvalSeed, improvementJudge, improvementList, improvementPropose, improvementReject } from '../src/improve/improvements.js';
@@ -69,7 +69,8 @@ test('a proposal is filed with evidence, accepted by a person through its comman
   expect(again.id).toBe(made.id);
   expect(again.evidence).toHaveLength(2);
 
-  await expect(run(improvementAccept, { id: made.id }, lead)).rejects.toThrow();
+  expect(() => run(improvementAccept, { id: made.id }, lead)).toThrow(ConsentNeeded);
+  await expect(consentedTo('improvement.accept', () => run(improvementAccept, { id: made.id }, lead))).rejects.toThrow();
   const accepted = await run(improvementAccept, { id: made.id }, operator);
   expect(accepted).toMatchObject({ status: 'accepted', decided_by: 'operator', result: 'pipeline.graph' });
   expect(getPipeline(flow.id)?.purpose).toBe('A feature or a change in several places');
