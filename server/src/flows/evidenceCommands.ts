@@ -1,13 +1,11 @@
 import { z } from 'zod';
-import { addEvidenceKind, EVIDENCE_APPLIES, EVIDENCE_STATUSES, evidenceKindByKey, evidenceKindList, evidenceOfTask, getProject, getTask, removeEvidenceKind, setEvidenceKind, taskCriteria, type Stage, type Task } from '../db.js';
+import { addEvidenceKind, EVIDENCE_STATUSES, evidenceKindByKey, evidenceKindList, evidenceOfTask, getProject, getTask, removeEvidenceKind, setEvidenceKind, type Task } from '../db.js';
 import { CommandError, define, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
-import { STEP } from '../shapes/steps.shared.js';
-import { routeIfAny } from './dispatcher.js';
-import { stepType } from './steps.js';
-import { byAgent } from '../shapes/performers.shared.js';
-import { EVIDENCE_SOURCE, evidenceShown, recordEvidence, type EvidenceShown, type TaskFacts } from './evidence.js';
+import { COMBINE, OPERATORS } from '../shapes/condition.shared.js';
+import { withTask } from './stepText.js';
+import { EVIDENCE_SOURCE, evidenceShown, recordEvidence, type EvidenceShown } from './evidence.js';
 
 const KEY_CHARS = 40;
 const NAME_CHARS = 60;
@@ -16,22 +14,14 @@ const DATA_CHARS = 20_000;
 const keyShape = z.string().trim().regex(/^[a-z][a-z0-9_]*$/).max(KEY_CHARS);
 const dataShape = z.record(z.string(), z.unknown());
 
-const hasStep = (stages: Stage[], found: (stage: Stage) => boolean): boolean => stages.some((stage) => found(stage) || hasStep(stage.members ?? [], found));
-export function taskFacts(task: Task): TaskFacts {
-  const project = getProject(task.project_id);
-  const stages = routeIfAny(task)?.stages ?? [];
-  return {
-    criteria: taskCriteria(task).length > 0 && hasStep(stages, (stage) => byAgent(stepType(stage.kind)) && !stepType(stage.kind)?.readOnly),
-    check: !!project?.check_command.trim() && hasStep(stages, (stage) => stage.kind === STEP.check),
-    review: hasStep(stages, (stage) => stage.kind === STEP.review),
-  };
-}
-export const taskEvidence = (task: Task): EvidenceShown[] => evidenceShown(task, taskFacts(task));
+export const taskEvidence = (task: Task): EvidenceShown[] => evidenceShown(task, (text) => withTask(text, task));
+const checkShape = z.object({ left: z.string(), operator: z.enum(OPERATORS), right: z.string() });
+const CHECKS_MAX = 12;
 
 export const evidenceKinds = define({
   name: 'evidence.kinds',
   effect: 'read',
-  description: 'List the kinds of evidence DuckDock keeps about tasks (review findings, the project check, the goals of the task, and any a team added): the key used in conditions, when a kind applies to a task, which data field counts open items, and whether it is off.',
+  description: 'List the kinds of evidence DuckDock keeps about tasks (review findings, the project check, the goals of the task, the risk of the change, and any a team added): the key used in conditions, the conditions under which a kind applies to a task, which data field counts open items, which data field is shown beside the result, and whether it is off.',
   input: z.object({}),
   run: () => evidenceKindList(),
 });
@@ -40,27 +30,31 @@ export const evidenceKindSave = define({
   name: 'evidence.kind_save',
   effect: 'write',
   lead: 'draft',
-  description: `Add a kind of evidence, or change one. A new kind needs a key (lower case, used in conditions as evidence.<key>) and a name. "applies" says when the kind belongs to a task: always, or only when the task's route has the step that gives it (criteria: a worker step and the task has criteria; check: a project check step; review: a review step). "counts" names the data field that counts open items. A kind DuckDock ships keeps its key and can only be renamed or turned off.`,
+  description: `Add a kind of evidence, or change one. A new kind needs a key (lower case, used in conditions as evidence.<key>) and a name. "applies" are conditions in the form of a condition step over the task's values, such as {{task.has.review}} equals yes (the route has a review step that runs) or {{task.criteria}} greater 0; no conditions means every task; "applies_combine" is all or any. "counts" names the data field that counts open items; "shows" names a data field shown beside the result. A kind DuckDock ships keeps its key and can only be renamed or turned off.`,
   input: z.object({
     id: z.string().optional(),
     key: keyShape.optional(),
     name: z.string().trim().max(NAME_CHARS).optional(),
-    applies: z.enum(EVIDENCE_APPLIES).optional(),
+    applies: z.array(checkShape).max(CHECKS_MAX).optional(),
+    applies_combine: z.enum(COMBINE).optional(),
     counts: z.string().trim().max(KEY_CHARS).optional(),
+    shows: z.string().trim().max(KEY_CHARS).optional(),
     position: z.number().int().min(0).optional(),
     off: z.boolean().optional(),
   }),
-  run: ({ id, key, name, applies, counts, position, off }) => {
-    const fields = { ...(name !== undefined ? { name } : {}), ...(applies ? { applies } : {}), ...(counts !== undefined ? { counts } : {}), ...(position !== undefined ? { position } : {}), ...(off !== undefined ? { off: off ? 1 : 0 } : {}) };
+  run: (given) => {
+    const { id, key, name, applies, off } = given;
+    const defined = Object.fromEntries(Object.entries({ applies: applies && JSON.stringify(applies), applies_combine: given.applies_combine, counts: given.counts, shows: given.shows, position: given.position }).filter(([, value]) => value !== undefined));
+    const own = { ...(name !== undefined ? { name } : {}), ...(off !== undefined ? { off: off ? 1 : 0 } : {}) };
     if (id) {
       const kind = evidenceKindList().find((one) => one.id === id);
       if (!kind) throw new CommandError('not_found', m().evidenceKindUnknown(id));
       if (key && key !== kind.key) throw new CommandError('invalid', m().evidenceKeyFixed);
-      return setEvidenceKind(id, fields);
+      return setEvidenceKind(id, kind.shipped ? own : { ...defined, ...own });
     }
     if (!key || !name) throw new CommandError('invalid', m().evidenceKindNeeds);
     if (evidenceKindByKey(key)) throw new CommandError('conflict', m().evidenceKeyTaken(key));
-    return addEvidenceKind({ key, name, shipped: '', applies: applies ?? 'always', counts: counts ?? '', position: position ?? evidenceKindList().length, off: off ? 1 : 0 });
+    return addEvidenceKind({ key, name, shipped: '', applies: JSON.stringify(applies ?? []), applies_combine: given.applies_combine ?? 'all', counts: given.counts ?? '', shows: given.shows ?? '', position: given.position ?? evidenceKindList().length, off: off ? 1 : 0 });
   },
 });
 
@@ -81,11 +75,13 @@ export const evidenceKindRemove = define({
 const sourceOf = (actor: Actor): string => {
   if (actor.kind === 'agent') return `agent:${actor.name}`;
   if (actor.kind === 'external') return `external:${actor.name}`;
+  if (actor.kind === 'rule') return `rule:${actor.name}`;
   return EVIDENCE_SOURCE.person;
 };
 
 export const evidenceRecord = define({
   name: 'evidence.record',
+  rules: 'free',
   effect: 'write',
   lead: 'never',
   description: 'Record evidence about a task: a result of a known kind (passed or failed) with its data, such as a scan, a test run or a sign-off. DuckDock binds it to the current state of the task\'s working copy, so a later change to the code makes it outdated. A task agent records only for its own task.',

@@ -4,7 +4,7 @@ import {
   ASK_CHOICES, RULE_EFFECTS, RULE_PLACES, RULE_SCOPES, type Ask, type PermissionRule,
 } from '../db.js';
 import { announce } from '../platform/bus.js';
-import { CommandError, define, mayManage, personOf, type Actor } from '../platform/command.js';
+import { CommandError, define, isPerson, mayManage, personOf, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { askKindIds, ruleMatchShape } from './askKinds.js';
 import { answerAsk, optionsOf, patternsOf, personKey } from './asks.js';
@@ -39,7 +39,7 @@ const ruleChange = {
 };
 
 function mayChange(rule: Pick<PermissionRule, 'scope' | 'scope_id'>, actor: Actor): void {
-  if (actor.kind === 'agent') throw new CommandError('forbidden', m().ask.onlyPerson);
+  if (!isPerson(actor) && actor.kind !== 'lead') throw new CommandError('forbidden', m().ask.onlyPerson);
   if (rule.scope === 'person' && rule.scope_id === personKey(personOf(actor)?.id)) return;
   if (!mayManage(actor)) throw new CommandError('forbidden', m().permissionNeedsManage);
 }

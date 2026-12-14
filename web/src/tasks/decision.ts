@@ -22,3 +22,6 @@ export function decisionOutcome(words: DecisionWords, task: Decided, merge: Outl
 }
 
 export const outlookInDetails = (merge: { behind: number; conflicts: string[] }): boolean => merge.behind > 0 && !merge.conflicts.length;
+
+export const isHeld = (gate: { held: boolean } | undefined): boolean => gate?.held === true;
+export const reasonOf = (gate: { held: boolean } | undefined, reason: string): { override: string } | { why: string } => (isHeld(gate) ? { override: reason } : { why: reason });

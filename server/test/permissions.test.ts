@@ -134,3 +134,15 @@ test('the lead agent with nobody at the screen leaves its question open instead 
   run(permissionRuleSet, { kind: 'app', pattern: 'task.delete', effect: 'allow', scope: 'session', scope_id: 'c1' }, operator);
   expect(leadAllowed(place, 'task.delete')).toBe(true);
 });
+
+test('an automation rule can neither answer a question nor change a permission rule', async () => {
+  const project = projectWith('strict');
+  const task = createTask({ project_id: project.id, title: 'By rule' });
+  await bash(runOf(task), 'touch made-by-rule');
+  const id = openAsksOfTask(task.id)[0]?.id ?? '';
+  const rule: Actor = { kind: 'rule', name: 'Accept small work', ruleId: 'r1', projectId: project.id, by: 'Ann', decides: true, event: {} };
+  expect(() => run(askAnswer, { id, choice: 'project' }, rule)).toThrow();
+  expect(() => run(permissionRuleSet, { kind: 'command', pattern: 'touch *', effect: 'allow', scope: 'project', scope_id: project.id }, rule)).toThrow();
+  expect(getAsk(id)?.status).toBe('open');
+  expect(decide({ kind: 'command', subject: 'touch other', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask' });
+});

@@ -122,7 +122,7 @@ function settingsForm(input: HostsGiven & Record<string, unknown>): DraftForm {
   return { ...form, change: { field: 'hosts', before: allowedHosts(project).join('\n'), after: after.join('\n') } };
 }
 
-const personsOnly = (given: unknown, actor: Actor) => { if (given !== undefined && !isPerson(actor)) throw new CommandError('forbidden', m().trustPersonOnly); };
+const personsOnly = (given: unknown, actor: Actor) => { if (given !== undefined && !isPerson(actor)) throw new CommandError('forbidden', m().riskPlacesPersonOnly); };
 const trustByPerson = (repoSettings: string | undefined, actor: Actor) => { if (repoSettings !== undefined && (actor.kind === 'lead' || actor.kind === 'agent')) throw new CommandError('forbidden', m().onlyPersonRepoSettings); };
 
 export const projectUpdate = define({

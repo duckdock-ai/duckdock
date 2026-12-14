@@ -7,7 +7,7 @@ import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { useChangeTotals } from '../projects/Review';
 import { PullRow } from '../platform/PullRow';
-import { decisionOutcome, mergesNext, middleCut, outlookInDetails } from './decision';
+import { decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
 import { EvidenceLine } from './EvidenceLine';
 import { GateLine } from './GateLine';
@@ -34,6 +34,7 @@ function Details({ task, merge }: { task: Task; merge: MergeState | null }) {
     merge?.uncommitted && mergesNext(task) ? t.task.decisionUncommitted : '',
     merge && mergesNext(task) && outlookInDetails(merge) ? outlookLine(t, merge) : '',
     ...(task.gate?.checks ?? []).map((check) => t.task.gateRaw(rawCheck(gateWordsOf(t), check), check.value)),
+    ...(task.gate?.holds ?? []).map((hold) => t.task.gateHeldBy(hold.by, hold.why)),
   ].filter(Boolean);
   const pulls = task.pulls ?? [];
   if (!lines.length && !pulls.length) return null;
@@ -50,8 +51,8 @@ function Details({ task, merge }: { task: Task; merge: MergeState | null }) {
 
 interface Props { task: Task; merge: MergeState | null; label: string; busy: boolean; isBlocked: boolean; onAccept: (reason?: string) => void; onReview: () => void; onReturn: (text: string) => void; notify: (m: string) => void; children?: ReactNode }
 
-interface ReasonWords { label: string; hint: string; button: string }
-function ReasonForm({ busy, words, onAccept }: { busy: boolean; words: ReasonWords; onAccept: (reason: string) => void }) {
+export interface ReasonWords { label: string; hint: string; button: string }
+export function ReasonForm({ busy, words, onAccept }: { busy: boolean; words: ReasonWords; onAccept: (reason: string) => void }) {
   const [reason, setReason] = useState('');
   return (
     <div className="decision-form decision-return">
@@ -85,7 +86,7 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
   const totals = useChangeTotals({ projectId: task.project_id, copy: task.id }, `${task.updated}`);
   const [returning, setReturning] = useState(false);
   const [reasoning, setReasoning] = useState(false);
-  const held = task.gate?.state === 'unsatisfied' && task.gate.blocks;
+  const held = isHeld(task.gate);
   const words = held ? { label: t.task.gateReason, hint: t.task.gateReasonHint, button: t.task.gateAnyway } : { label: t.task.decideWhyLabel, hint: t.task.decideWhyHint, button: label };
   const [text, setText] = useState('');
   const back = task.return_label || t.moves.returnLabel;

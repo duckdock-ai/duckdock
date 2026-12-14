@@ -4,7 +4,7 @@ import {
   type Ask, type AskChoice, type Asker, type PermissionRule, type RuleScope,
 } from '../db.js';
 import { announce } from '../platform/bus.js';
-import { CommandError, mayManage, personOf, type Actor } from '../platform/command.js';
+import { CommandError, isPerson, mayManage, personOf, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { announce as signal, queueChanged, when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
@@ -81,7 +81,7 @@ function rulesFrom(ask: Ask, choice: AskChoice, actor: Actor, by: string): Permi
 }
 
 function mayAnswer(ask: Ask, choice: AskChoice, actor: Actor): void {
-  if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandError('forbidden', m().ask.onlyPerson);
+  if (!isPerson(actor)) throw new CommandError('forbidden', m().ask.onlyPerson);
   if (ask.status !== 'open') throw new CommandError('conflict', m().ask.notOpen);
   if (!optionsOf(ask).includes(choice)) throw new CommandError('invalid', m().ask.badChoice(choice));
   if (mode() === 'local') return;

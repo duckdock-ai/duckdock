@@ -6,7 +6,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { api, type Project, type State } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { ConditionChecks } from './ConditionChecks';
-import { TaskFieldsProvider } from './StepValues';
+import { evidenceValues, TaskFieldsProvider } from './StepValues';
 import { addSettingsPart } from '../platform/settingsParts';
 import { checksOf } from '../../../server/src/shapes/condition.shared';
 
@@ -27,10 +27,9 @@ export function DecisionGateSettings({ project, state, notify }: { project: Proj
   const stored = storedGate(project);
   const [gate, setGate] = useState(stored);
   const dirty = JSON.stringify(gate) !== JSON.stringify(stored);
-  const evidence = (state.evidence_kinds ?? []).filter((kind) => !kind.off).map((kind) => ({ id: kind.key, label: t.task.evidenceKinds[kind.key] ?? (kind.name || kind.key) }));
   const save = () => api(`/projects/${project.id}`, 'PATCH', { gate: { criteria: checksOf(gate.criteria), combine: gate.combine, block: gate.block } }).then(() => notify(t.projectGate.saved)).catch((e: Error) => notify(e.message));
   return (
-    <TaskFieldsProvider value={{ inputs: [], props: [], evidence }}>
+    <TaskFieldsProvider value={{ inputs: [], props: [], evidence: evidenceValues(t, state) }}>
       <SettingGroup title={t.projectGate.title} hint={t.projectGate.hint}>
         <div className="set-free project-gate"><ConditionChecks label={t.projectGate.criteria} value={gate.criteria} onChange={(criteria) => setGate({ ...gate, criteria })} /></div>
         <SettingRow label={t.projectGate.combine}><Selector label={t.projectGate.combine} isLabelHidden value={gate.combine} onChange={(next) => setGate({ ...gate, combine: next === 'any' ? 'any' : 'all' })} options={COMBINES.map((one) => ({ value: one, label: t.steps.choices.criteria_combine?.[one] ?? one }))} /></SettingRow>

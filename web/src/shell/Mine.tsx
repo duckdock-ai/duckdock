@@ -1,6 +1,6 @@
 import { isMoving } from '../../../server/src/shapes/progress.shared';
 import { useNow } from '../platform/clock';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { NavIcon } from '../platform/icons';
 import { taskMark } from '../tasks/shownTasks';
 import { Badge } from '@astryxdesign/core/Badge';
@@ -12,6 +12,9 @@ import { api, reportOf, tellTask, type State, type Task, type WaitKind } from '.
 import { Lane } from '../tasks/Lane';
 import { useMergeState } from '../tasks/MergeNote';
 import { AcceptNotes, useAcceptLabel } from '../tasks/Acceptance';
+import { ReasonForm } from '../tasks/DecisionBar';
+import { GateLine } from '../tasks/GateLine';
+import { isHeld, reasonOf } from '../tasks/decision';
 import { Account } from '../tasks/TaskPanel';
 import { useT } from '../platform/i18n';
 import { hold, useSending } from '../platform/held';
@@ -49,6 +52,25 @@ interface CardProps { task: Task; isFirst: boolean; isOpen: boolean; onOpen: (id
 
 const gist = (task: Task): string => { const { held, work } = reportOf(task); return (held?.text ?? work?.summary ?? '').replace(/\s+/g, ' ').trim(); };
 
+interface Accepting { held: boolean; reasoning: boolean; label: string; busy: boolean; accept: (reason?: string) => void; anyway: () => void }
+function AcceptButton({ accepting, primary }: { accepting: Accepting; primary?: boolean }) {
+  const t = useT();
+  const { held, reasoning, label, busy, accept, anyway } = accepting;
+  if (!held) return <Button size="sm" {...(primary ? { variant: 'primary' as const } : {})} isDisabled={busy} label={label} onClick={() => accept()} />;
+  return reasoning ? null : <Button size="sm" variant="secondary" isDisabled={busy} label={`${t.task.gateAnyway}…`} onClick={anyway} />;
+}
+
+function HeldNotes({ task, accepting, onDone }: { task: Task; accepting: Accepting; onDone: () => void }) {
+  const t = useT();
+  if (!accepting.held) return null;
+  return (
+    <>
+      <GateLine gate={task.gate} />
+      {accepting.reasoning && <ReasonForm busy={accepting.busy} words={{ label: t.task.gateReason, hint: t.task.gateReasonHint, button: t.task.gateAnyway }} onAccept={(reason) => { onDone(); accepting.accept(reason); }} />}
+    </>
+  );
+}
+
 function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
   const t = useT();
   const kind = task.waiting?.kind ?? 'accept';
@@ -57,23 +79,29 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
   const merge = useMergeState(task);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reasoning, setReasoning] = useState(false);
+  const card = useRef<HTMLDetailsElement>(null);
   const act = (call: Promise<unknown>) => { setBusy(true); call.then(() => setText('')).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); };
   const conflicts = (merge?.conflicts.length ?? 0) > 0;
-  const accept = () => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST')));
   const again = () => act(api(`/tasks/${task.id}`, 'PATCH', { status: 'ready' }));
-  const sending = useSending(busy);
-  const acceptLabel = useAcceptLabel(task, sending);
+  const label = useAcceptLabel(task, useSending(busy));
+  const accepting: Accepting = {
+    held: isHeld(task.gate), reasoning, label, busy,
+    accept: (reason) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', reason ? reasonOf(task.gate, reason) : {}))),
+    anyway: () => { if (card.current) card.current.open = true; setReasoning(true); },
+  };
   const replyLabel = (actions.accept && task.return_label) || words.reply;
+  const againButton = actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : t.dispatch.runAgain} onClick={again} />;
 
   return (
-    <details className={`ask-card ${kind}${isOpen ? ' open' : ''}`} open={isFirst} {...taskMark(task.id)}>
+    <details ref={card} className={`ask-card ${kind}${isOpen ? ' open' : ''}`} open={isFirst} {...taskMark(task.id)}>
       <summary className="ask-card-head">
         <Badge variant={actions.tone} label={words.title} />
         <span className="ask-card-title"><Text weight="semibold" maxLines={1}>{task.title}</Text></span>
         {task.author_name && <Text type="supporting" color="secondary">{t.mine.postedBy(task.author_name)}</Text>}
         <span className="ask-card-quick" onClick={(e) => e.preventDefault()}>
-          {actions.accept && merge && !conflicts && <Button size="sm" isDisabled={busy} label={acceptLabel} onClick={accept} />}
-          {actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : t.dispatch.runAgain} onClick={again} />}
+          {actions.accept && merge && !conflicts && <AcceptButton accepting={accepting} />}
+          {againButton}
           <button type="button" className="icon-btn tip" aria-label={t.mine.details} onClick={() => onOpen(task.id)}><NavIcon name="openAside" /></button>
         </span>
         <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={1}>{gist(task)}</Text></span>
@@ -81,11 +109,12 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
       <div className="ask-card-body">
         <Account task={task} notify={notify} />
         {actions.accept && <AcceptNotes task={task} merge={merge} />}
+        {actions.accept && <HeldNotes task={task} accepting={accepting} onDone={() => setReasoning(false)} />}
         <TextArea label={words.reply} isLabelHidden placeholder={words.placeholder} value={text} onChange={setText} rows={2} />
         <footer className="ask-card-foot">
-          {actions.accept && <Button variant="primary" size="sm" isDisabled={busy} label={acceptLabel} onClick={accept} />}
+          {actions.accept && <AcceptButton accepting={accepting} primary />}
           <Button variant={actions.accept ? 'secondary' : 'primary'} size="sm" isDisabled={busy || !text.trim()} label={replyLabel} onClick={() => act(tellTask(task, text.trim()))} />
-          {actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : t.dispatch.runAgain} onClick={again} />}
+          {againButton}
         </footer>
       </div>
     </details>

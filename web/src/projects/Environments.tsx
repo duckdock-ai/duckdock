@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useClock } from '../platform/clock';
-import { FormCard, FormList } from '../platform/FormList';
+import { FormCard, FormList, useDraft } from '../platform/FormList';
 import { Button } from '@astryxdesign/core/Button';
 import { Popover } from '@astryxdesign/core/Popover';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -69,8 +69,7 @@ export function EnvironmentSettings({ project, state, notify }: { project: Proje
 
 function EnvironmentForm({ project, state, from, notify, onDone }: { project: Project; state: State; from: Draft; notify: (m: string) => void; onDone?: () => void }) {
   const t = useT();
-  const [d, setD] = useState<Draft>(from);
-  const set = (fields: Partial<Draft>) => setD((now) => ({ ...now, ...fields }));
+  const [d, set] = useDraft<Draft>(from);
   const others = state.projects.filter((p) => p.id !== project.id);
   const fail = (e: Error) => notify(e.message);
   const save = () => api(`/projects/${project.id}/environments`, 'POST', d).then(() => { notify(t.env.saved(d.name)); onDone?.(); }).catch(fail);

@@ -3,6 +3,7 @@ import { deleteTrigger, getPipeline, getProject, getTrigger, listTriggers, noteT
 import { SHARED_ONLY, findConnection } from '../services/connectionOwner.js';
 import { CommandError, define, forbiddenText, mayManage, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
+import { announce } from '../platform/lifecycle.js';
 import { taskCreate } from './taskCommands.js';
 import { nextAfter, parseCron } from '../flows/cron.js';
 import { withEvent } from '../flows/eventNews.js';
@@ -21,10 +22,12 @@ const dueAt = (t: Trigger): number | null => { if (isEventTrigger(t)) return pol
 const nextOf = (t: Trigger): number | null => { if (isEventTrigger(t)) return t.enabled ? Math.max(Date.now(), pollAt(t)) : null; const schedule = parseCron(t.cron); return schedule && t.enabled ? nextAfter(schedule, Math.max(Date.now(), t.last_fired ?? 0)) : null; };
 export const shownTrigger = ({ seen, inputs, ...t }: Trigger) => ({ ...t, inputs: triggerInputs({ inputs }), watching: seen !== null, enabled: t.enabled === 1, next: nextOf({ ...t, seen, inputs }) });
 
-async function fire(t: Trigger, row: Record<string, unknown> | null = null): Promise<string> {
-  const told = { project_id: t.project_id, title: withEvent(t.title, row).slice(0, MAX_TITLE_CHARS) || t.name, description: withEvent(t.description, row).slice(0, MAX_DESCRIPTION_CHARS), pipeline: t.pipeline_id, start: true };
+async function fire(t: Trigger, row: { key: string; row: Record<string, unknown> } | null = null): Promise<string> {
+  const told = { project_id: t.project_id, title: withEvent(t.title, row?.row ?? null).slice(0, MAX_TITLE_CHARS) || t.name, description: withEvent(t.description, row?.row ?? null).slice(0, MAX_DESCRIPTION_CHARS), pipeline: t.pipeline_id, start: true };
   const task = await taskCreate.run(taskCreate.input.parse(told), { kind: 'external', name: m().triggerActor(t.name) });
   noteTrigger(t.id, { last_fired: Date.now(), last_task: task.id });
+  if (row) announce('serviceEvent', { taskId: task.id, trigger: t.name, key: row.key });
+  else announce('scheduleFired', { taskId: task.id, trigger: t.name });
   return task.id;
 }
 
@@ -34,7 +37,7 @@ async function poll(t: Trigger): Promise<string[]> {
   if ('problem' in got) { noteTrigger(t.id, { problem: got.problem }, got.problem !== t.problem); return []; }
   noteTrigger(t.id, { seen: JSON.stringify(got.seen), problem: '' }, t.problem !== '' || t.seen === null);
   const started: string[] = [];
-  for (const one of got.fresh) started.push(await fire(t, one.row));
+  for (const one of got.fresh) started.push(await fire(t, one));
   return started;
 }
 

@@ -55,6 +55,7 @@ import { Blob, lookOf } from '../agents/Blob';
 import { showTask } from '../platform/route';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { Resizer } from '../platform/Resizer';
+import { reasonOf } from './decision';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
 
@@ -331,8 +332,7 @@ function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'ta
   const [values, setValues] = useState<FieldValues | null>(null);
   const answers = values ?? startingValues(fieldsOf(form, t.lang));
   const missing = form ? missingOf(fieldsOf(form, t.lang), answers) : undefined;
-  const held = task.gate?.state === 'unsatisfied' && task.gate.blocks;
-  const approve = (reason?: string) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', { ...(form ? { values: answers } : {}), ...(reason ? (held ? { override: reason } : { why: reason }) : {}) })));
+  const approve = (reason?: string) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', { ...(form ? { values: answers } : {}), ...(reason ? reasonOf(task.gate, reason) : {}) })));
   return (
     <DecisionBar task={task} merge={merge} label={label} busy={busy} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
       {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}

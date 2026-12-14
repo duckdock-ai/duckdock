@@ -113,6 +113,7 @@ export const taskCancelFollowUp = define({
 
 export const taskCreate = define({
   name: 'task.create',
+  rules: 'free',
   effect: 'write',
   description: 'Create a task in a project. It lands in the backlog; start: true queues it for the dispatcher at once. pages: ids of knowledge pages put into the prompt of the task agent in full.',
   input: z.object({
@@ -281,6 +282,7 @@ function ownRoute(id: string, actor: Actor): Task {
 
 export const taskMessage = define({
   name: 'task.message',
+  rules: 'free',
   touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
   effect: 'write',
   description: "Send a message to a task's agent: an answer, a clarification or a rework request. It continues the agent's session; a task that is not running is queued.",
@@ -315,6 +317,7 @@ export const taskSteer = define({
 const MAX_COMMENT_CHARS = 4_000;
 export const taskComment = define({
   name: 'task.comment',
+  rules: 'free',
   touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
   effect: 'write',
   description: "Leave a comment on a task for the people working with it: a note, a question to a colleague, a link. Unlike task.message it does not wake or redirect the task's agent; the agent sees the latest comments the next time it starts on the task.",
@@ -347,6 +350,7 @@ export const taskRunFrom = define({
 
 export const taskStop = define({
   name: 'task.stop',
+  rules: 'free',
   effect: 'destructive',
   description: 'Stop the agent that is working on the task. The task stays, with its worktree.',
   input: z.object({ id: z.string() }),
