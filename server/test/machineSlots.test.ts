@@ -27,17 +27,17 @@ beforeAll(async () => {
 });
 afterAll(() => { setLanguage(before); measureMemoryWith(availableMemory); for (const one of folders) rmSync(one, { recursive: true, force: true }); });
 async function machineAtRest() {
-  for (const p of listProjects()) for (const t of [...readyTasks(p.id), ...runningTasks(p.id)]) setTask(t.id, { status: 'backlog' });
-  await until(async () => (listProjects().every((p) => runningTasks(p.id).length === 0) ? true : undefined), SETTLE_MS, 'the runs to end');
+  const park = () => { for (const p of listProjects()) for (const t of [...readyTasks(p.id), ...runningTasks(p.id)]) setTask(t.id, { status: 'backlog' }); };
+  await until(async () => { park(); return listProjects().every((p) => runningTasks(p.id).length === 0) ? true : undefined; }, SETTLE_MS, 'the runs to end');
 }
-beforeEach(machineAtRest);
+beforeEach(machineAtRest, SETTLE_MS);
 afterEach(async () => {
   for (const key of ['machine_slots', 'machine_own_steps', 'memory_floor_mb']) setSetting(key, '');
   free = PLENTY;
   failing = false;
   await sampleMemory();
   await machineAtRest();
-});
+}, SETTLE_MS);
 
 const agent = createAgent({ name: 'Worker', runtime: 'claude-code' });
 function projectWith(name: string, slots: number) {
