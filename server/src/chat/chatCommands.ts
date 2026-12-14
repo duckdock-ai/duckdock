@@ -3,6 +3,7 @@ import { markRead } from '../people/attention.js';
 import { compactChat, sendChat, sendQueuedNow, stopChat, unqueueChat } from './chat.js';
 import { answerChat, chatQuestion, dismissQuestion } from './chatQuestions.js';
 import { looking } from './chatLooking.js';
+import { CUT_TURN_ACTIONS, resolveCutTurn } from './chatRecovery.js';
 import { askAside, asideIn } from './aside.js';
 import { CommandError, define, forbiddenText, isPerson, LEAD_MODES } from '../platform/command.js';
 import { clearChat, currentConversation, deleteConversation, getConversation, openConversation, updateConversation } from '../db.js';
@@ -14,19 +15,22 @@ const MAX_CONVERSATION_TITLE_CHARS = 120;
 
 function refusing<T>(code: 'invalid' | 'conflict', work: () => T): T {
   try { return work(); }
-  catch (e) { throw new CommandError(code, e instanceof Error ? e.message : String(e)); }
+  catch (e) {
+    if (e instanceof CommandError) throw e;
+    throw new CommandError(code, e instanceof Error ? e.message : String(e));
+  }
 }
 
 const MAX_TRYING = 4;
 
 export const chatSend = define({
-  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; after: true keeps it for the next turn without stepping into this one; now: true interrupts the turn so the agent reads it at once.',
-  input: z.object({ project_id: z.string(), text: z.string().trim().default(''), images: z.unknown().optional(), looking: looking.optional().catch(undefined), trying: z.array(z.string()).max(MAX_TRYING).default([]), now: z.boolean().default(false), after: z.boolean().default(false) }),
+  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; after: true keeps it for the next turn without stepping into this one; now: true interrupts the turn so the agent reads it at once. request_id is chosen by the sender once per message: sending again with the same request_id and the same message adds nothing, and with another message is refused.',
+  input: z.object({ project_id: z.string(), request_id: z.string().min(1), text: z.string().trim().default(''), images: z.unknown().optional(), looking: looking.optional().catch(undefined), trying: z.array(z.string()).max(MAX_TRYING).default([]), now: z.boolean().default(false), after: z.boolean().default(false) }),
   run: (input, actor) => {
     const sender = actor.kind === 'operator' ? actor.person : undefined;
     const aside = asideIn(input.text);
     if (aside) { askAside(input.project_id, aside, sender); return; }
-    refusing('invalid', () => sendChat(input.project_id, input.text, { images: input.images, sender, looking: input.looking, trying: input.trying, now: input.now, after: input.after }));
+    refusing('invalid', () => sendChat(input.project_id, input.text, { images: input.images, sender, looking: input.looking, trying: input.trying, now: input.now, after: input.after, requestId: input.request_id }));
   },
 });
 
@@ -46,6 +50,12 @@ export const chatSendNow = define({
   run: (input) => {
     if (!sendQueuedNow(input.project_id, input.id)) throw new CommandError('conflict', m().alreadyDelivered);
   },
+});
+
+export const chatResolveUnknown = define({
+  name: 'chat.resolve_unknown', lead: 'never', effect: 'write', description: 'Decide about a turn of the lead agent that a restart of DuckDock cut: retry sends its messages again first, telling the agent the earlier turn was cut so it checks what is already done; drop leaves them. Until it is decided, the messages that wait in the queue stay there. Decided by whoever sent the message or a person who manages DuckDock.',
+  input: z.object({ project_id: z.string(), input_id: z.string(), action: z.enum(CUT_TURN_ACTIONS) }),
+  run: (input, actor) => { resolveCutTurn(input.project_id, input.input_id, input.action, actor); },
 });
 
 export const chatCompact = define({

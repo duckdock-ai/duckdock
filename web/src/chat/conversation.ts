@@ -5,7 +5,7 @@ import type { Aside } from './Asides';
 
 export interface Queued { id: string; text: string; images: string[]; sender: string; after: boolean }
 export interface Taken { text: string; images: { type: string; data: string }[] }
-interface Fetched { messages: ChatLine[]; busy: boolean; question?: ChatQuestion | null; queued?: Queued[]; rewound?: boolean; conversation?: string; asides?: Aside[]; live?: LiveTurn }
+interface Fetched { messages: ChatLine[]; busy: boolean; question?: ChatQuestion | null; queued?: Queued[]; held?: boolean; rewound?: boolean; conversation?: string; asides?: Aside[]; live?: LiveTurn }
 
 const SETTLED_ROLES = new Set<string>(['agent', 'thinking']);
 const settledKind = (role: string) => (role === 'agent' ? 'text' : role);
@@ -19,12 +19,13 @@ export function useConversation(projectId: string, me: string | null, onReturned
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [question, setQuestion] = useState<ChatQuestion | null>(null);
   const [queued, setQueued] = useState<Queued[]>([]);
+  const [held, setHeld] = useState(false);
   const [rewound, setRewound] = useState(false);
   const [conversation, setConversation] = useState('');
   const [asides, setAsides] = useState<Aside[]>([]);
   useEffect(() => {
     const fetchChat = () => api<Fetched>(path)
-      .then((d) => { setLines(d.messages); setBusy(d.busy); setLive(d.busy ? (d.live ?? NO_LIVE) : NO_LIVE); setQuestion(d.question ?? null); setQueued(d.queued ?? []); setRewound(!!d.rewound); setConversation(d.conversation ?? ''); setAsides(d.asides ?? []); setState('ready'); })
+      .then((d) => { setLines(d.messages); setBusy(d.busy); setLive(d.busy ? (d.live ?? NO_LIVE) : NO_LIVE); setQuestion(d.question ?? null); setQueued(d.queued ?? []); setHeld(d.held === true); setRewound(!!d.rewound); setConversation(d.conversation ?? ''); setAsides(d.asides ?? []); setState('ready'); })
       .catch(() => setState('failed'));
     void fetchChat();
     const caughtUp = () => { void fetchChat(); };
@@ -41,13 +42,13 @@ export function useConversation(projectId: string, me: string | null, onReturned
         else if (s.type === 'chat_draft') setLive((now) => ({ parts: withDeltas(now.parts, s.parts), tool: s.tool, pulse: s.pulse, status: s.status }));
         else if (s.type === 'chat_question') setQuestion(s.question);
         else if (s.type === 'chat_aside') void api<Fetched>(path).then((d) => setAsides(d.asides ?? [])).catch(() => {});
-        else if (s.type === 'chat_queue') void api<Fetched>(path).then((d) => setQueued(d.queued ?? [])).catch(() => {});
+        else if (s.type === 'chat_queue') void api<Fetched>(path).then((d) => { setQueued(d.queued ?? []); setHeld(d.held === true); }).catch(() => {});
         else if (s.type === 'chat_returned') { if (s.person === me) returned(s.items); }
         else { setLines([]); setLive(NO_LIVE); void fetchChat(); }
       }
     });
     return () => { stop(); window.removeEventListener('duckdock-online', caughtUp); };
   }, [path, projectId, me]);
-  return { path, lines, busy, setBusy, live, state, question, queued, rewound, conversation, asides };
+  return { path, lines, busy, setBusy, live, state, question, queued, held, rewound, conversation, asides };
 }
 export type Conversation = ReturnType<typeof useConversation>;

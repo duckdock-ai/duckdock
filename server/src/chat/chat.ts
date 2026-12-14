@@ -25,14 +25,16 @@ import { addChat, lastTurnAt, listChat, getProject, getSetting, type Project } f
 import { connectionEnv } from '../agents/connections.js';
 import { m } from '../platform/i18n.js';
 import { measureContext } from './context.js';
-import { type PersonRef } from '../platform/command.js';
+import { CommandError, type PersonRef } from '../platform/command.js';
 import { changedContext } from './turnContext.js';
 import { leadOverBudget } from '../projects/budget.js';
 import { toolAllowed } from '../plugins/hooks.js';
+import { admitInput, changeInputs, inputByRequest, putInputsFirst, queuedInputs, startedInputs, unknownInputs } from '../db.js';
 import { currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
 import { memoryBrief } from '../knowledge/memory.js';
 import { proseRulesText } from '../platform/prose.js';
 import { Turn, saveImages } from './chatTurn.js';
+import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInputs.js';
 import { Looking, contextLines } from './chatLooking.js';
 import { asked, settleQuestion } from './chatQuestions.js';
 import { isLeadCommand, placeLead, type LeadPlace } from './leadSetup.js';
@@ -42,7 +44,7 @@ import { liveDraft, type LiveDraft } from './liveTurn.js';
 import { turnSteps } from './turnSteps.js';
 
 const busy = new Map<string, AbortController>();
-export const waiting = new Map<string, Turn[]>();
+const ENGINE_REQUEST = 'engine:';
 
 export const chatBusy = (projectId: string) => busy.has(projectId);
 
@@ -255,16 +257,24 @@ function ranSinceAnswer(projectId: string): string[] {
   });
 }
 
-export interface ChatSent { images?: unknown; sender?: PersonRef | undefined; looking?: Looking | undefined; trying?: string[]; now?: boolean; after?: boolean }
+export const CHAT_QUEUE_MAX = 32;
+function sentBefore(projectId: string, { sender, requestId, digest }: { sender: PersonRef | undefined; requestId: string; digest: string }): boolean {
+  const earlier = inputByRequest(currentConversation(projectId).id, sender?.id ?? '', requestId);
+  if (earlier && earlier.digest !== digest) throw new CommandError('conflict', m().messageAlreadySent);
+  return earlier !== undefined;
+}
+export interface ChatSent { images?: unknown; sender?: PersonRef | undefined; looking?: Looking | undefined; trying?: string[]; now?: boolean; after?: boolean; requestId?: string }
 export function sendChat(projectId: string, message: string, sent: ChatSent = {}) {
-  const { images: rawImages, sender, looking: onScreen, trying, now, after } = sent;
+  const { images: rawImages, sender, looking: onScreen, trying, now, after, requestId = randomUUID() } = sent;
   const project = getProject(projectId);
   if (!project) throw new Error(m().chatNoProject);
   const command = PERSON_COMMAND.exec(message)?.[1];
   if (command) { runForPerson(project, command.trim(), sender); return; }
+  const digest = digestOf({ text: message, images: rawImages, after, now, trying });
+  if (sentBefore(projectId, { sender, requestId, digest })) return;
   const { images, names } = saveImages(rawImages);
   if (!message && !images.length) throw new Error(m().emptyMessage);
-  enqueue(project, { id: newId(), uuid: randomUUID(), text: message, images, names, sender, looking: onScreen, asked: true, ...(trying?.length ? { trying } : {}), ...(after && !now ? { after: true } : {}), ...(isLeadCommand(projectId, message) ? { bare: true } : {}) });
+  enqueue(project, { id: newId(), uuid: randomUUID(), text: message, images, names, sender, looking: onScreen, asked: true, ...(trying?.length ? { trying } : {}), ...(after && !now ? { after: true } : {}), ...(isLeadCommand(projectId, message) ? { bare: true } : {}) }, { requestId, digest, limited: true });
   if (now && busy.has(projectId)) deliverNow(projectId);
   else if (asked.has(projectId) && !after) settleQuestion(projectId, { answers: null, why: 'replaced' });
 }
@@ -273,29 +283,40 @@ export function compactChat(projectId: string, sender?: PersonRef) {
   if (!project) throw new Error(m().chatNoProject);
   if (busy.has(projectId)) throw new Error(m().chatBusyNow);
   if (!currentConversation(projectId).session_id) throw new Error(m().nothingToCompact);
-  enqueue(project, { text: '/compact', images: [], sender, bare: true, compact: true });
+  enqueue(project, { text: '/compact', images: [], sender, bare: true, compact: true }, { requestId: randomUUID(), digest: '', limited: false });
 }
 const queueChanged = (projectId: string) => announce({ type: 'chat_queue', project_id: projectId });
-function enqueue(project: Project, turn: Turn) {
-  if (busy.has(project.id)) { waiting.set(project.id, [...(waiting.get(project.id) ?? []), turn]); queueChanged(project.id); return; }
+interface Admitting { requestId: string; digest: string; limited: boolean }
+function enqueue(project: Project, turn: Turn, { requestId, digest, limited }: Admitting) {
+  const admission = { id: turn.id ?? newId(), project_id: project.id, conversation_id: currentConversation(project.id).id, request_id: requestId, sender: turn.sender?.id ?? '', digest, payload: payloadText(turn) };
+  if (!admitInput(admission, limited ? CHAT_QUEUE_MAX : null)) throw new CommandError('conflict', m().chatQueueFull(CHAT_QUEUE_MAX));
+  resumeChat(project);
+}
+export const chatHeld = (projectId: string) => unknownInputs(currentConversation(projectId).id).length > 0;
+export function resumeChat(project: Project) {
+  if (busy.has(project.id) || chatHeld(project.id) || !queuedInputs(project.id).length) { queueChanged(project.id); return; }
   settleRewind(project.id);
-  shown(project.id, turn);
-  void drain(project, turn);
+  void drain(project);
 }
 export function shown(projectId: string, turn: Turn, leads = true) { if (turn.asked) addChat(projectId, 'user', turn.text, { images: turn.names, uuid: leads ? turn.uuid : undefined }); }
-export const chatQueue = (projectId: string) => (waiting.get(projectId) ?? []).filter((q) => q.asked && q.id).map((q) => ({ id: q.id ?? '', text: q.text, images: q.names ?? [], sender: q.sender?.name ?? '', after: q.after === true }));
+export const chatQueue = (projectId: string) => queuedInputs(projectId).flatMap((row) => {
+  const turn = payloadOf(row);
+  return turn.asked ? [{ id: row.id, text: turn.text, images: turn.names, sender: senderName(row), after: turn.after === true }] : [];
+});
+const queuedOne = (projectId: string, id: string) => queuedInputs(projectId).find((row) => row.id === id);
 export function unqueueChat(projectId: string, id: string): Pick<Turn, 'text' | 'images'> | undefined {
-  const queue = waiting.get(projectId) ?? [];
-  const found = queue.find((q) => q.id === id);
+  const found = queuedOne(projectId, id);
   if (!found) return undefined;
-  keepWaiting(projectId, queue.filter((q) => q !== found));
-  return { text: found.text, images: found.images };
+  changeInputs([found.id], { status: 'dropped' });
+  queueChanged(projectId);
+  const turn = turnOf(found);
+  return { text: turn.text, images: turn.images };
 }
 export function sendQueuedNow(projectId: string, id?: string): boolean {
-  const queue = waiting.get(projectId) ?? [];
-  const found = id === undefined ? queue[0] : queue.find((q) => q.id === id);
+  const found = id === undefined ? queuedInputs(projectId)[0] : queuedOne(projectId, id);
   if (!found) return false;
-  keepWaiting(projectId, [found, ...queue.filter((q) => q !== found)]);
+  putInputsFirst(projectId, [found.id]);
+  queueChanged(projectId);
   deliverNow(projectId);
   return true;
 }
@@ -303,22 +324,20 @@ function deliverNow(projectId: string) {
   if (asked.has(projectId)) settleQuestion(projectId, { answers: null, why: 'replaced' });
   else cutting.get(projectId)?.('steer');
 }
-function keepWaiting(projectId: string, rest: Turn[]) {
-  if (rest.length) waiting.set(projectId, rest); else waiting.delete(projectId);
-  queueChanged(projectId);
-}
 function takeLeading(projectId: string, like: Turn, steered = false): Turn[] {
-  const queue = waiting.get(projectId) ?? [];
-  const until = queue.findIndex((q) => q.sender?.id !== like.sender?.id || q.asked !== like.asked || (steered && q.after === true));
+  const queue = queuedInputs(projectId);
+  const until = queue.findIndex((row) => { const q = payloadOf(row); return row.sender !== (like.sender?.id ?? '') || q.asked !== like.asked || (steered && q.after === true); });
   const mine = until < 0 ? queue : queue.slice(0, until);
-  if (mine.length) keepWaiting(projectId, until < 0 ? [] : queue.slice(until));
-  return mine;
+  if (!mine.length) return [];
+  changeInputs(mine.map((row) => row.id), { status: 'started' });
+  queueChanged(projectId);
+  return mine.map(turnOf);
 }
 
 function turnText(project: Project, turn: Turn, before: string[]): string {
   const conversation = currentConversation(project.id);
   const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id) });
-  return [...context, ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), turn.text || m().chatSeeImage].join('\n\n');
+  return [...context, ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
 }
 type Cut = 'steer' | 'stop';
 const cutting = new Map<string, (why: Cut) => void>();
@@ -339,18 +358,19 @@ export function showWaiting(projectId: string, tasks: WaitingTask[]) {
   if (tasks.length && getProject(projectId)) addChat(projectId, 'waiting', JSON.stringify({ tasks }));
 }
 onWaiting(showWaiting);
-onNudge((projectId, text) => { const project = getProject(projectId); if (project) enqueue(project, { text, images: [] }); });
+onNudge((projectId, text) => { const project = getProject(projectId); if (project) enqueue(project, { text, images: [] }, { requestId: `${ENGINE_REQUEST}${randomUUID()}`, digest: '', limited: false }); });
 
 function nextTurn(projectId: string): Turn | undefined {
-  const [first] = waiting.get(projectId) ?? [];
-  if (!first) return undefined;
+  const [row] = chatHeld(projectId) ? [] : queuedInputs(projectId);
+  if (!row) return undefined;
+  const first = turnOf(row);
   const mine = takeLeading(projectId, first);
   mine.forEach((turn, i) => shown(projectId, turn, i === 0));
   return { ...first, text: mine.map((q) => q.text).filter(Boolean).join('\n\n'), images: mine.flatMap((q) => q.images), looking: mine.at(-1)?.looking };
 }
 
-async function drain(project: Project, first: Turn) {
-  let prompt: Turn | undefined = first;
+async function drain(project: Project) {
+  let prompt = nextTurn(project.id);
   while (prompt !== undefined) {
     const abort = new AbortController();
     busy.set(project.id, abort);
@@ -369,6 +389,7 @@ async function drain(project: Project, first: Turn) {
       else addChat(project.id, 'failure', JSON.stringify({ reason, detail }));
       if (reason === 'rate_limit' && place) void noteLimit(place.connection.id);
     }
+    changeInputs(startedInputs(project.id).map((row) => row.id), { status: 'done' });
     prompt = nextTurn(project.id);
   }
   answering.delete(project.id);
@@ -380,10 +401,11 @@ export const answering = new Map<string, string>();
 onCutOff((personId) => { for (const [projectId, who] of answering) if (who === personId) stopChat(projectId, personId); });
 
 export function stopChat(projectId: string, cutOff?: string) {
-  const queue = waiting.get(projectId) ?? [];
-  keepWaiting(projectId, []);
+  const queue = queuedInputs(projectId);
+  changeInputs(queue.map((row) => row.id), { status: 'dropped' });
+  queueChanged(projectId);
   const back = new Map<string, Turn[]>();
-  for (const turn of queue.filter((q) => q.asked && (cutOff === undefined || q.sender?.id !== cutOff))) back.set(turn.sender?.id ?? '', [...(back.get(turn.sender?.id ?? '') ?? []), turn]);
+  for (const row of queue.filter((one) => payloadOf(one).asked && (cutOff === undefined || one.sender !== cutOff))) back.set(row.sender, [...(back.get(row.sender) ?? []), turnOf(row)]);
   for (const [person, turns] of back) announce({ type: 'chat_returned', project_id: projectId, person: person || null, items: turns.map((turn) => ({ text: turn.text, images: turn.images })) });
   if (asked.has(projectId)) settleQuestion(projectId, { answers: null, why: 'stopped' });
   const cut = cutting.get(projectId);

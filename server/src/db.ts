@@ -11,6 +11,7 @@ export * from './db/settings.js';
 export * from './db/plans.js';
 export * from './db/statecharts.js';
 export * from './db/chat.js';
+export * from './db/chatInputs.js';
 export * from './db/projects.js';
 export * from './db/memory.js';
 export * from './db/chunks.js';

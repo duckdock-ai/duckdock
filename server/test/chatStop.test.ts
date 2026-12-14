@@ -34,10 +34,10 @@ function fakeQuery({ prompt }: { prompt: AsyncIterable<SDKUserMessage> }) {
 }
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: fakeQuery }));
 
-const { createProject, listChat } = await import('../src/db.js');
+const { admitInput, createProject, currentConversation, listChat } = await import('../src/db.js');
 const { claudeLeadReady } = await import('./leadRun.js');
 claudeLeadReady();
-const { chatBusy, chatQueue, sendChat, waiting } = await import('../src/chat/chat.js');
+const { chatBusy, chatQueue, sendChat } = await import('../src/chat/chat.js');
 const { chatSendNow, chatStop } = await import('../src/chat/chatCommands.js');
 const { run } = await import('../src/platform/command.js');
 const { onAnnounced } = await import('../src/platform/bus.js');
@@ -51,8 +51,8 @@ const idle = async () => { while (chatBusy(project.id)) await new Promise((resol
 test('Stop keeps what the lead wrote, gives the queued messages back and runs nothing by itself', async () => {
   sendChat(project.id, LONG);
   await streamed;
-  sendChat(project.id, 'Also mention the tests');
-  waiting.set(project.id, [...(waiting.get(project.id) ?? []).map((turn) => ({ ...turn, images: [picture] })), { text: 'a service nudge', images: [] }]);
+  sendChat(project.id, 'Also mention the tests', { images: [picture] });
+  admitInput({ id: 'service-nudge', project_id: project.id, conversation_id: currentConversation(project.id).id, request_id: 'engine:nudge', sender: '', digest: '', payload: JSON.stringify({ text: 'a service nudge', names: [] }) }, null);
   const returned: unknown[] = [];
   const stop = onAnnounced({ chat_returned: (event) => { if (event.project_id === project.id) returned.push(event); } });
   run(chatStop, { project_id: project.id }, operator);

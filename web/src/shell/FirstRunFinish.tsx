@@ -3,6 +3,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { MiniRoute } from '../flows/MiniRoute';
 import { Blob, lookOf } from '../agents/Blob';
+import { newRequestId } from '../chat/requestId';
 import { api, type Project, type State, type Task } from '../platform/api';
 import { NavIcon, type IconName } from '../platform/icons';
 import { useT } from '../platform/i18n';
@@ -57,7 +58,7 @@ export function FinishStep({ state, project, modelDone, onModel, onLeave, notify
   const finish = t.firstRun.finish[finishState(Boolean(model), Boolean(project))];
   const ask = (text: string) => {
     if (!project) return;
-    api(`/projects/${project.id}/chat`, 'POST', { text }).catch((e: Error) => notify(e.message));
+    api(`/projects/${project.id}/chat`, 'POST', { text, request_id: newRequestId() }).catch((e: Error) => notify(e.message));
     onLeave({ view: 'mine', chat: true });
   };
   const create = () => {

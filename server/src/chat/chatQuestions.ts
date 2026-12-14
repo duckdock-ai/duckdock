@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
+import { noteQuestion } from './chatInputs.js';
 
 const MAX_ANSWER_CHARS = 2000;
 const QUESTION_ID_CHARS = 8;
@@ -49,6 +50,7 @@ export function asking(projectId: string, input: Record<string, unknown>, signal
   if (!question.questions.length) return Promise.resolve({ answers: null, why: 'stopped' });
   return new Promise((resolve) => {
     asked.set(projectId, { question, settle: resolve });
+    noteQuestion(projectId);
     signal.addEventListener('abort', () => settleQuestion(projectId, { answers: null, why: 'stopped' }), { once: true });
     announce({ type: 'chat_question', project_id: projectId, question });
   });

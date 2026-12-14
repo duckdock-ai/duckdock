@@ -4,7 +4,7 @@ import { personKey } from '../people/notifySettings.js';
 import { notifySave, notifySettings, notifyTest } from '../notify/notifyCommands.js';
 import { digestSend, digestToday } from '../notify/digest.js';
 import { reportWeek } from '../notify/week.js';
-import { chatBusy, chatQueue } from '../chat/chat.js';
+import { chatBusy, chatHeld, chatQueue } from '../chat/chat.js';
 import { chatQuestion } from '../chat/chatQuestions.js';
 import { conversationRemember } from '../chat/remember.js';
 import { personNoteAdd, personNoteRemove, personNotesList } from '../chat/personNotes.js';
@@ -13,13 +13,13 @@ import { liveTurnOf } from '../chat/liveTurn.js';
 import { asidesOf, chatAside, chatAsideDismiss } from '../chat/aside.js';
 import { contextOf } from '../chat/context.js';
 import { draftDiscard, draftSave } from '../chat/drafts.js';
-import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatSend, chatSendNow, chatStop, chatUnqueue, conversationDelete, conversationOpen, conversationUpdate, noticeRead } from '../chat/chatCommands.js';
+import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatResolveUnknown, chatSend, chatSendNow, chatStop, chatUnqueue, conversationDelete, conversationOpen, conversationUpdate, noticeRead } from '../chat/chatCommands.js';
 import { CommandError, personOf, run } from '../platform/command.js';
 import { currentConversation, listChat, listConversations } from '../db.js';
 import { HTTP, body, command, type Env } from '../platform/http.js';
 
 export function chatRoutes(app: Hono<Env>): void {
-  app.get('/api/projects/:id/chat', (c) => c.json({ messages: listChat(c.req.param('id')), busy: chatBusy(c.req.param('id')), question: chatQuestion(c.req.param('id')), queued: chatQueue(c.req.param('id')), rewound: currentConversation(c.req.param('id')).rewound > 0, conversation: currentConversation(c.req.param('id')).id, asides: asidesOf(c.req.param('id')), live: liveTurnOf(c.req.param('id')) }));
+  app.get('/api/projects/:id/chat', (c) => c.json({ messages: listChat(c.req.param('id')), busy: chatBusy(c.req.param('id')), question: chatQuestion(c.req.param('id')), queued: chatQueue(c.req.param('id')), held: chatHeld(c.req.param('id')), rewound: currentConversation(c.req.param('id')).rewound > 0, conversation: currentConversation(c.req.param('id')).id, asides: asidesOf(c.req.param('id')), live: liveTurnOf(c.req.param('id')) }));
   app.post('/api/projects/:id/chat/aside', async (c) => command(c, chatAside, { ...(await body(c)), project_id: c.req.param('id') }));
   app.delete('/api/projects/:id/chat/aside/:aid', (c) => command(c, chatAsideDismiss, { project_id: c.req.param('id'), id: c.req.param('aid') }));
   app.post('/api/projects/:id/chat/compact', (c) => command(c, chatCompact, { project_id: c.req.param('id') }));
@@ -38,6 +38,7 @@ export function chatRoutes(app: Hono<Env>): void {
     try { return c.json(await run(chatDecide, { ...(await body(c)), project_id: c.req.param('id') }, c.get('actor'))); }
     catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, e instanceof CommandError && e.code === 'conflict' ? HTTP.conflict : HTTP.invalid); }
   });
+  app.post('/api/projects/:id/chat/unknown/:input', async (c) => command(c, chatResolveUnknown, { ...(await body(c)), project_id: c.req.param('id'), input_id: c.req.param('input') }));
   app.post('/api/projects/:id/chat/stop', (c) => command(c, chatStop, { project_id: c.req.param('id') }));
   app.delete('/api/projects/:id/chat', (c) => command(c, chatClear, { project_id: c.req.param('id') }));
 
