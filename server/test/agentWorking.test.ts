@@ -14,9 +14,9 @@ test('agent.working lists the tasks an agent runs on and the lead answers being 
   const work = newId();
   const review = newId();
   const lead = newId();
-  startRunRow({ id: work, kind: RUN_KIND.work, projectId: project.id, taskId: task.id, agent: 'Coder', runtime: 'claude-code', connectionId: null });
-  startRunRow({ id: review, kind: RUN_KIND.review, projectId: project.id, taskId: task.id, agent: 'Reviewer', runtime: 'claude-code', connectionId: null });
-  startRunRow({ id: lead, kind: RUN_KIND.lead, projectId: project.id, agent: 'Lead', runtime: 'claude-code', connectionId: null });
+  startRunRow({ id: work, kind: RUN_KIND.work, projectId: project.id, taskId: task.id, agent: 'Coder', runtime: 'claude-code', model: '', connectionId: null });
+  startRunRow({ id: review, kind: RUN_KIND.review, projectId: project.id, taskId: task.id, agent: 'Reviewer', runtime: 'claude-code', model: '', connectionId: null });
+  startRunRow({ id: lead, kind: RUN_KIND.lead, projectId: project.id, agent: 'Lead', runtime: 'claude-code', model: '', connectionId: null });
   const now = working();
   expect(now.tasks.filter((one) => one.id === task.id)).toEqual([{ id: task.id, title: 'Write the importer' }]);
   expect(now.tasks.some((one) => one.id === idle.id)).toBe(false);

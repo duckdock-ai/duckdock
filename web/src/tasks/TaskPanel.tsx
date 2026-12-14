@@ -17,7 +17,8 @@ import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } fro
 import { TaskMenu, type Act } from './taskActions';
 import { hold, useSending } from '../platform/held';
 import { moverName, Said } from '../platform/Said';
-import { PulseNote, tokensText, tokensDetail, spentOf, tokensCount } from '../platform/PulseNote';
+import { PulseNote, tokensText, tokensDetail, spentOf, tokensCount, tookText } from '../platform/PulseNote';
+import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
 import { neighbour } from './shownTasks';
@@ -573,16 +574,21 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
 }
 
 const NOTE = 'note';
+function ToolLine({ event }: { event: TaskEvent }) {
+  const t = useT();
+  const ms = detailOf(event)?.ms;
+  return <div className="tool-line"><code>{event.text}</code>{ms === undefined ? null : <Text type="supporting" color="secondary" hasTabularNumbers>{tookText(t, ms)}</Text>}</div>;
+}
 const noteTarget = (detail: string | null | undefined) => { try { const read: unknown = JSON.parse(detail || '{}'); return typeof read === 'object' && read !== null && 'to' in read && typeof read.to === 'string' ? read.to : ''; } catch { return ''; } };
 function Message({ e, statuses }: { e: TaskEvent; statuses: ProjectStatus[] }) {
   const t = useT();
   const time = new Date(e.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
   if (e.kind === STATUS_EVENT) return <StatusLine event={e} statuses={statuses} time={time} />;
-  if (e.kind === 'tool') return <div className="tool-line"><code>{e.text}</code></div>;
+  if (e.kind === 'tool') return <ToolLine event={e} />;
   if (e.kind === 'tool_error') return <div className="tool-line error"><code>{e.text}</code></div>;
   if (e.kind === 'guardrail') return <div className="guard-line"><Badge variant="warning" label="Guardrail" /> <Text>{e.text}</Text></div>;
   if (e.kind === NOTE) return <div className="guard-line"><Badge variant="info" label={t.task.noteTo(moverName(t, e.actor), noteTarget(e.detail))} /> <Text>{e.text}</Text></div>;
-  if (e.kind === 'system') return <ChatSystemMessage>{e.text} · {time}</ChatSystemMessage>;
+  if (e.kind === 'system' || e.kind === SUBAGENT_EVENT) return <ChatSystemMessage>{e.text} · {time}</ChatSystemMessage>;
   return <Said event={e} time={time} />;
 }
 

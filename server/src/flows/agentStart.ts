@@ -30,7 +30,7 @@ import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.j
 import { noteNeeded } from './handoff.js';
 import { runCheck } from './stepPolicy.js';
 import { folderConfinement, runLaunch } from './confinement.js';
-import { browses, effortOfRun, guardOf, hostsFor, isolationFor, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { afterOf, browses, effortOfRun, guardOf, hostsFor, isolationFor, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 
 async function performerOf(run: AgentRun) {
@@ -45,7 +45,9 @@ async function performerOf(run: AgentRun) {
   const connection = await requireConnection(agent);
   const refused = await runtime.refusal?.(connection.id, modelFor(connection, agent.model));
   if (refused) throw new Error(refused);
-  startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: agent.runtime, connectionId: connection.id });
+  const model = modelFor(connection, agent.model);
+  run.spend.ranOn(model);
+  startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: agent.runtime, model, connectionId: connection.id });
   return { agent, runtime, connection };
 }
 const pageIds = z.array(z.string());
@@ -153,6 +155,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run), port) } : {}) },
     guard: guardOf(run, limits.isolation, port),
     localPorts: runPorts(run, port),
+    after: afterOf(run),
     ...inboxOf(run, runtime),
     waitsOnPerson: personWaits(run, afterPerson),
     resumedAfterPerson: afterPerson,

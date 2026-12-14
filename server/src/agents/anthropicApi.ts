@@ -27,7 +27,9 @@ export const anthropicApi = sdkApi<Anthropic>({
     if (response.stop_reason === 'refusal') throw new Error(response.stop_details?.explanation ?? 'refusal');
     const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('').trim();
     const usage = response.usage;
-    return { text, spent: { tokens_in: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), tokens_out: usage.output_tokens } };
+    const read = usage.cache_read_input_tokens ?? 0;
+    const written = usage.cache_creation_input_tokens ?? 0;
+    return { text, spent: { tokens_in: usage.input_tokens + read + written, tokens_out: usage.output_tokens, cache_read: read, cache_write: written, cache_write_hour: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0 } };
   },
   port: (client) => {
     const own = client.withOptions({ maxRetries: 0, streamIdleTimeout: null });

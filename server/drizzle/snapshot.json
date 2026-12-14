@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "62018329-1c00-40d2-97f3-c0a63f0f94ef",
+  "id": "60a07b16-59d1-4440-89a5-1d47545ec7e0",
   "prevIds": [
-    "690f7e5f-c8eb-4b6f-8a10-218ec0d0bede"
+    "62018329-1c00-40d2-97f3-c0a63f0f94ef"
   ],
   "ddl": [
     {
@@ -2813,6 +2813,16 @@
       "entityType": "columns"
     },
     {
+      "table": "flow_steps",
+      "name": "weighted",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "flow_trials",
       "name": "id",
       "type": "text",
@@ -3633,6 +3643,16 @@
       "entityType": "columns"
     },
     {
+      "table": "projects",
+      "name": "weekly_budget_tokens",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "triggers",
       "name": "id",
       "type": "text",
@@ -4353,6 +4373,36 @@
       "entityType": "columns"
     },
     {
+      "table": "runs",
+      "name": "model",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runs",
+      "name": "weighted",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "runs",
+      "name": "details",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "task_ext",
       "name": "task_id",
       "type": "text",
@@ -4685,6 +4735,16 @@
     {
       "table": "tasks",
       "name": "cache_write_hour",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "weighted",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -5315,6 +5375,16 @@
     {
       "table": "here_sessions",
       "name": "cache_write_hour",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "here_sessions",
+      "name": "weighted",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,

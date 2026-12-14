@@ -5,6 +5,7 @@ import { type ToolContext } from '../knowledge/memory.js';
 import { type AgentEvent, type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
 import { getTask, setTask, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import type { Pulse } from '../agents/pulse.shared.js';
+import type { RunSpend } from '../agents/runSpend.js';
 
 export const agentSessions = z.record(z.string(), z.object({ id: z.string() }));
 type AgentSession = z.infer<typeof agentSessions>[string];
@@ -44,6 +45,8 @@ export interface AgentRun {
   type: StepType;
   state: Active;
   pulse: Pulse | null;
+  spend: RunSpend;
+  parked?: string;
   part?: Part;
   ok: boolean;
   error: string;

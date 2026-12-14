@@ -2,11 +2,13 @@ import { z } from 'zod';
 import { effortOf } from '../platform/effort.shared.js';
 import { INTERNET_OFF } from '../agents/internet.shared.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
+import { SUBAGENT_TOOL } from '../agents/adapters/claudeSubagents.js';
 import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { MALFORMED_CALL, NETWORK_ASK, summarize, type GuardVerdict, type RunSpec } from '../agents/adapters/types.js';
-import { addEvent, getAgent, getAsk, getTask, livePermissionRulesOf, type Agent, type Stage } from '../db.js';
+import { MALFORMED_CALL, NETWORK_ASK, summarize, type AfterVerdict, type GuardVerdict, type RunSpec, type ToolOutcome } from '../agents/adapters/types.js';
+import { addEvent, getAgent, getAsk, getProject, getTask, livePermissionRulesOf, setRunSpent, type Agent, type Stage } from '../db.js';
+import { overBudget } from '../projects/budget.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
 import { openAsk, personKey } from './asks.js';
 import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
@@ -90,7 +92,6 @@ export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {
   return allowed ? Object.fromEntries(Object.entries(all).filter(([slug]) => allowed.includes(slug))) : all;
 }
 
-const SUBAGENT_TOOL = 'Agent';
 export const subagentsOf = (run: AgentRun): number => run.at.stage.limits?.subagents ?? getAgent(run.at.stage.agent_id)?.subagents ?? 0;
 interface PersonWaitRun { at: { pipeline: Pick<AgentRun['at']['pipeline'], 'stages' | 'edges'>; stage: Stage }; outcome: Pick<AgentRun['outcome'], 'question' | 'asks'> }
 export function personWaits(run: PersonWaitRun, resumedAfterPerson: boolean): () => boolean {
@@ -156,6 +157,8 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
   return async (tool, toolInput, counted) => {
     if (tool === MALFORMED_CALL) return malformedVerdict(repeats, toolInput, told);
     if (run.outcome.pausedFor.length) return { allow: false, reason: m().denialsPaused };
+    const parked = counted ? spentOut(run) : '';
+    if (parked) return told(tool, { allow: false, reason: parked, end: parked });
     const repeat = counted ? repeats.check(tool, toolInput) : {};
     const verdict = repeat.stop ? told(tool, repeat.stop) : await judged(tool, toolInput, counted);
     if (!counted || run.outcome.asks.length) return verdict;
@@ -166,6 +169,19 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
     asked(run, 'pause', paused.join('\n'), { effect: 'ask', risk: '', patterns: null });
     return { allow: false, reason: `${verdict.reason ?? m().deniedByPolicy}\n\n${m().denialsPaused}` };
   };
+}
+
+export function spentOut(run: AgentRun): string {
+  if (run.parked) return run.parked;
+  setRunSpent(run.state.runId, run.spend.total());
+  const crossed = overBudget(getProject(run.at.project.id) ?? run.at.project, run.task);
+  if (crossed) run.parked = crossed;
+  return crossed;
+}
+
+export function afterOf(run: AgentRun): NonNullable<RunSpec['after']> {
+  const failures = failureStreak((tool, times) => addEvent(run.task.id, 'guardrail', 'dock', m().failuresNote(tool, times), { runId: run.state.runId, detail: JSON.stringify({ tool, agent: run.at.stage.name, failures: times }) }));
+  return (outcome) => failures.check(outcome);
 }
 
 export const runIsolated = (run: AgentRun): boolean => isolated(run.at.project) || isolatedByStep(run.at.stage);
@@ -194,6 +210,24 @@ function repeatGuard(note: (tool: string, times: number) => void) {
       if (times !== REPEAT_NOTE) return {};
       note(tool, times);
       return { note: m().repeatWarn(times, REPEAT_LIMIT) };
+    },
+  };
+}
+
+function failureStreak(note: (tool: string, times: number) => void) {
+  const streaks = new Map<string, number>();
+  return {
+    check({ tool, ok }: ToolOutcome): AfterVerdict {
+      if (ok) {
+        if (CHANGES_STATE.has(tool)) streaks.clear(); else streaks.delete(tool);
+        return {};
+      }
+      const times = (streaks.get(tool) ?? 0) + 1;
+      streaks.set(tool, times);
+      if (times >= REPEAT_LIMIT) return { end: m().failuresEnded(tool, times) };
+      if (times !== REPEAT_NOTE) return {};
+      note(tool, times);
+      return { note: m().failuresWarn(times, REPEAT_LIMIT) };
     },
   };
 }

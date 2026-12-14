@@ -9,6 +9,7 @@ import type { AgentRun } from '../src/flows/agentRun.js';
 import { run } from '../src/platform/command.js';
 import { agentCreate, agentUpdate } from '../src/agents/agentCommands.js';
 import { createProject, createTask, getProject, type Stage } from '../src/db.js';
+import { runSpend } from '../src/agents/runSpend.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-subagents-'));
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
@@ -18,7 +19,7 @@ const project = createProject({ name: 'Fan-out', repo_path: copy, base_branch: '
 function runOf(stage: Stage, readOnly = false): AgentRun {
   const task = createTask({ project_id: project.id, title: 'Look into it' });
   const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
-  return { task, at, type: { readOnly } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
+  return { task, at, type: { readOnly } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
 
 test('a task agent gets no sub-agents unless its agent or step allows them', () => {

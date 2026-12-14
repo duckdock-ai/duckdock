@@ -88,6 +88,9 @@ export const runs = sqliteTable('runs', {
     cache_write: integer().notNull().default(0),
     cache_write_hour: integer().notNull().default(0),
     context: text().notNull().default(''),
+    model: text().notNull().default(''),
+    weighted: integer().notNull().default(0),
+    details: text().notNull().default('{}'),
 }, (table) => [
   index('runs_project').on(table.project_id, table.started),
 ]);

@@ -33,7 +33,7 @@ export interface Improvement {
   reason: string; result: string; decided_by: string | null; decided: number | null; run_id: string | null; created: number;
 }
 export interface ImprovementReview { summary: string; proposed: string[]; skipped: { title: string; why: string }[]; tokens: number }
-export interface Project { release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; permission_template?: string; agents_start?: string; repo_settings?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; check_command: string; prepare_command: string; gate?: string; risk_paths?: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
+export interface Project { release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; permission_template?: string; agents_start?: string; repo_settings?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; check_command: string; prepare_command: string; gate?: string; risk_paths?: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }
@@ -122,7 +122,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   skips_delivery?: boolean;
   origin?: string;
   agent_id: string | null; branch: string | null; delivered?: string; conversation_id?: string | null; follow_up?: string; session_id: string | null; pending_input: string;
-  activity: string; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
+  activity: string; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
   pipeline_id: string | null; stage_id: string | null; loops: number; version_id?: string | null;
   skills: string;
   props: string;
@@ -135,7 +135,7 @@ export interface Trigger { id: string; project_id: string; name: string; cron: s
 export interface Environment { id: string; project_id: string; name: string; dir: string; refresh_command: string; status_command: string; stop_command: string; url: string; serves: string[]; state: 'unknown' | 'up' | 'down' | 'updating' | 'failed'; revisions: Record<string, string>; detail: string; checked: number | null; updated: number | null }
 export interface TaskProcess { id: string; project_id: string; task_id: string | null; name: string; command: string; port: number | null; started: number; state: 'running' | 'stopping' | 'ended'; url: string }
 export interface ServiceConnection { id: string; service: string; name: string; values: Partial<Record<string, string>>; oauth: boolean; signed_in: boolean; checked: number | null; ok: number; detail: string; reason: string; account: string; shared: boolean }
-export interface AgentSpend { project_id: string; agent_name: string; runs: number; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number }
+export interface AgentSpend { project_id: string; agent_name: string; runs: number; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; weighted: number }
 export const connectionOf = <C extends { id: string; name: string }>(list: C[] | undefined, ref: string | undefined): C | undefined => (ref ? list?.find((c) => c.id === ref) ?? list?.find((c) => c.name.toLowerCase() === ref.toLowerCase()) : undefined);
 export const serviceOfRef = (list: { id: string; name: string; service: string }[] | undefined, ref: string | undefined): string | undefined => authorService(ref) ?? connectionOf(list, ref)?.service;
 export interface Described { author: string; homepage: string; repository: string; license: string; keywords: string[]; logo: string; brandColor: string; longDescription: string; screenshots: string[] }

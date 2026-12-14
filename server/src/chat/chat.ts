@@ -23,13 +23,14 @@ import { announce as happened } from '../platform/lifecycle.js';
 import { aboutPerson } from './personNotes.js';
 import { addChat, lastTurnAt, listChat, getProject, getSetting, type Project } from '../db.js';
 import { connectionEnv, modelFor } from '../agents/connections.js';
+import { pricedOf } from '../agents/prices.js';
 import { m } from '../platform/i18n.js';
 import { measureContext } from './context.js';
 import { type PersonRef } from '../platform/command.js';
 import { changedContext } from './turnContext.js';
 import { leadOverBudget } from '../projects/budget.js';
 import { toolAllowed } from '../plugins/hooks.js';
-import { NOTHING_SPENT, currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
+import { NOTHING_SPENT, type Spent, currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
 import { memoryBrief } from '../knowledge/memory.js';
 import { roleRun } from '../settings/config.js';
 import { proseRulesText } from '../platform/prose.js';
@@ -82,8 +83,8 @@ export function leadOptions(project: Project, turn: Turn, abort: AbortController
     tools: LEAD_BUILTIN_TOOLS,
     disallowedTools: ['Bash', 'Write', 'Edit', 'NotebookEdit', 'Agent', 'WebFetch', 'WebSearch'],
   };
-  const model = roleRun('lead').model;
-  if (model) options.model = modelFor(leadConnection(), model);
+  const model = leadModel();
+  if (model) options.model = model;
   const effort = effortOf(getSetting(CHAT_EFFORT));
   if (effort) options.effort = effort;
   if (conversation.session_id) options.resume = conversation.session_id;
@@ -94,18 +95,24 @@ export function leadOptions(project: Project, turn: Turn, abort: AbortController
 const LEAD_AGENT = 'Lead';
 interface Sent { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null; cache_creation?: { ephemeral_1h_input_tokens: number } | null }
 interface Charged { kind: RunKind; agent: string; person?: string | undefined }
+const leadModel = (): string => { const model = roleRun('lead').model; return model ? modelFor(leadConnection(), model) : ''; };
 function spendOf(project: Project, { kind, agent, person }: Charged) {
   const id = newId();
-  let spent = NOTHING_SPENT;
+  let spent: Spent = NOTHING_SPENT;
+  let model = leadModel();
   const hourly = leadTtlNow(currentConversation(project.id).id) === '1h';
-  startRunRow({ id, kind, projectId: project.id, agent, runtime: 'claude-code', connectionId: leadConnection()?.id ?? null, person });
+  startRunRow({ id, kind, projectId: project.id, agent, runtime: 'claude-code', model, connectionId: leadConnection()?.id ?? null, person });
   return {
+    heard(msg: SDKMessage) {
+      if (msg.type === 'system' && msg.subtype === 'init') model = msg.model || model;
+      if (msg.type === 'assistant' && !msg.parent_tool_use_id) model = msg.message.model || model;
+    },
     result({ usage }: { usage: Sent }): number {
       const write = usage.cache_creation_input_tokens ?? 0;
-      spent = { tokens_in: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + write, tokens_out: usage.output_tokens, cache_read: usage.cache_read_input_tokens ?? 0, cache_write: write, cache_write_hour: usage.cache_creation?.ephemeral_1h_input_tokens ?? (hourly ? write : 0) };
+      spent = pricedOf(model, { tokens_in: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + write, tokens_out: usage.output_tokens, cache_read: usage.cache_read_input_tokens ?? 0, cache_write: write, cache_write_hour: usage.cache_creation?.ephemeral_1h_input_tokens ?? (hourly ? write : 0) });
       return spent.tokens_in + spent.tokens_out;
     },
-    end(ok: boolean) { endRunRow(id, ok ? 'ok' : 'error', spent); announce({ type: 'state' }); },
+    end(ok: boolean) { endRunRow(id, ok ? 'ok' : 'error', spent, model); announce({ type: 'state' }); },
   };
 }
 
@@ -117,7 +124,7 @@ export async function answer(project: Project, turn: Turn, abort: AbortControlle
   const started = Date.now();
   let ok = false;
   try {
-    const worked = await answered(project, turn, abort, spend.result);
+    const worked = await answered(project, turn, abort, spend);
     ok = true;
     showSaved(project.id, conversation.id, 'lead', started);
     if (turn.asked) addChat(project.id, 'summary', JSON.stringify(worked), { conversationId: conversation.id });
@@ -127,7 +134,7 @@ export async function answer(project: Project, turn: Turn, abort: AbortControlle
   }
 }
 
-async function answered(project: Project, turn: Turn, abort: AbortController, spent: ReturnType<typeof spendOf>['result']): Promise<Worked> {
+async function answered(project: Project, turn: Turn, abort: AbortController, spent: LeadSpend): Promise<Worked> {
   const conversation = currentConversation(project.id);
   const say = (role: 'agent' | 'thinking' | 'tool', text: string) => addChat(project.id, role, text, { conversationId: conversation.id });
   const options = leadOptions(project, turn, abort, conversation);
@@ -145,7 +152,8 @@ async function answered(project: Project, turn: Turn, abort: AbortController, sp
   try { return await listened(project, { input: input(), options, say, spent, bare: turn.bare }); } finally { steering.delete(project.id); cutting.delete(project.id); door.close(); }
 }
 
-interface Listening { bare?: boolean; input: AsyncGenerator<SDKUserMessage>; options: Options; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number }; spent: ReturnType<typeof spendOf>['result'] }
+type LeadSpend = Pick<ReturnType<typeof spendOf>, 'heard' | 'result'>;
+interface Listening { bare?: boolean; input: AsyncGenerator<SDKUserMessage>; options: Options; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number }; spent: LeadSpend }
 export interface Worked { ms: number; steps: number; tokens: number }
 type Steps = ReturnType<typeof turnSteps>;
 interface Heard { draft: LiveDraft; steps: Steps; say: Listening['say']; ranOn: (model: string) => void }
@@ -194,9 +202,10 @@ async function listened(project: Project, { input, options, say, spent, bare }: 
   cutting.set(project.id, (why) => { cut = why; lead.interrupt().catch(() => options.abortController?.abort()); });
   try {
     for await (const msg of lead) {
+      spent.heard(msg);
       if (msg.type === 'system' && msg.subtype === 'init') updateConversation(conversation.id, { session_id: msg.session_id, resume_at: null });
       if (msg.type !== 'result') { steps += heard(msg, on, project.id); continue; }
-      const tokens = spent(msg);
+      const tokens = spent.result(msg);
       if (cut) keepCut(cut, { projectId: project.id, conversationId: conversation.id }, draft.said(), say);
       else if (msg.subtype !== 'success' || msg.is_error) throw new Error(msg.subtype === 'success' ? msg.result : msg.subtype);
       await measureContext(conversation, lead, bare ? 'kept' : 'reported');
@@ -218,6 +227,7 @@ async function onFork(project: Project, conversation: Conversation, { prompt, se
   let ok = false;
   try {
     for await (const msg of query({ prompt, options: { ...options, forkSession: !!conversation.session_id, persistSession: persist, canUseTool } })) {
+      spend.heard(msg);
       if (msg.type !== 'result') continue;
       tokens = spend.result(msg);
       if (msg.subtype !== 'success' || msg.is_error) throw new Error(msg.subtype === 'success' ? msg.result : msg.subtype);

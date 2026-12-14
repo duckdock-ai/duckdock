@@ -16,6 +16,8 @@ const part = z.discriminatedUnion('type', [
 ]);
 const message: z.ZodType<Message> = z.object({ role: z.enum(['user', 'assistant']), parts: z.array(part) });
 const compaction = z.object({ messages: z.array(message), before: z.number(), after: z.number() });
+const inputSchema = z.looseObject({ type: z.literal('object'), properties: z.record(z.string(), z.unknown()), required: z.array(z.string()).optional() });
+const tools = z.object({ tools: z.array(z.object({ name: z.string(), description: z.string(), inputSchema })) });
 const shell = z.object({ pid: z.number().int(), started: z.number(), live: z.boolean() });
 
 function entryOf(row: AgentSessionEntry): Added[] {
@@ -27,12 +29,17 @@ function entryOf(row: AgentSessionEntry): Added[] {
     const read = readJson(row.body, shell);
     return read ? [{ kind: 'shell', ...read }] : [];
   }
+  if (row.kind === 'tools') {
+    const read = readJson(row.body, tools);
+    return read ? [{ kind: 'tools', ...read }] : [];
+  }
   const read = readJson(row.body, compaction);
   return read ? [{ kind: 'compaction', ...read }] : [];
 }
 
 function bodyOf(entry: Added): string {
   if (entry.kind === 'message') return JSON.stringify(entry.message);
+  if (entry.kind === 'tools') return JSON.stringify({ tools: entry.tools });
   if (entry.kind === 'shell') return JSON.stringify({ pid: entry.pid, started: entry.started, live: entry.live });
   return JSON.stringify({ messages: entry.messages, before: entry.before, after: entry.after });
 }

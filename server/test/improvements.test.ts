@@ -40,7 +40,7 @@ test('signals count returns, held and failed steps, rejections, refusals, tool u
   addEvent(first.id, 'tool_error', 'Builder', 'failed');
   addSkillChange({ skill: 'login-flow', file: 'SKILL.md', op: 'create', actor: 'Lessons', task_id: first.id, project_id: project.id, why: 'learned', before: null, after: 'x' });
   const ran = newId();
-  startRunRow({ id: ran, kind: RUN_KIND.work, projectId: project.id, taskId: first.id, agent: 'Builder', runtime: 'claude-code', connectionId: null });
+  startRunRow({ id: ran, kind: RUN_KIND.work, projectId: project.id, taskId: first.id, agent: 'Builder', runtime: 'claude-code', model: '', connectionId: null });
   endRunRow(ran, 'ok', { tokens_in: 500, tokens_out: 100 });
   run(taskUpdate, { id: second.id, agent_id: coder.id }, operator);
 

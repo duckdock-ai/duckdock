@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { anthropicRequest } from '../src/agents/anthropicTurn.js';
-import { optionsFor } from '../src/agents/adapters/claude.js';
+import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import { promptOf, systemOf } from '../src/agents/adapters/duckdock/runtime.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { builtinTools } from '../src/agents/adapters/duckdock/toolSet.js';
@@ -25,6 +25,7 @@ import { createProject, createTask, getProject, type Stage } from '../src/db.js'
 import { m } from '../src/platform/i18n.js';
 import '../src/tasks/taskTools.js';
 import { getLanguage, setLanguage } from '../src/platform/i18n.js';
+import { runSpend } from '../src/agents/runSpend.js';
 
 const language = getLanguage();
 setLanguage('en');
@@ -68,7 +69,7 @@ test('the working copy, the task and the port of a run reach DuckDock\'s own run
   expect(JSON.stringify(promptOf({ ...first, sessionId: 'resumed' }))).not.toContain(first.cwd);
 });
 
-const turns = () => ({ seen: new Set<string>(), noticed: false });
+const turns = turnsOf;
 test('two task runs of one project give Claude Code the same prefix: system prompt, tool servers and settings', () => {
   const a = optionsFor(first, turns());
   const b = optionsFor(second, turns());
@@ -128,7 +129,7 @@ function roleOf(agent: { id: string; prompt: string }, kind: 'work' | 'review'):
   const task = createTask({ project_id: shop.id, title: `A task for ${kind}` });
   const at = { project: getProject(shop.id) ?? shop, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
   const review = kind === 'review';
-  const run: AgentRun = { task, at, type: { readOnly: review } as never, state: { abort: new AbortController(), runId: `r-${agent.id}`, detached: false, timedOut: false }, pulse: null, ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: first.cwd, closeBridge: () => undefined, calls: new Map(), called: 0 };
+  const run: AgentRun = { task, at, type: { readOnly: review } as never, state: { abort: new AbortController(), runId: `r-${agent.id}`, detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: first.cwd, closeBridge: () => undefined, calls: new Map(), called: 0 };
   const ctx: ToolContext = { projectId: shop.id, taskId: task.id, author: agent.id, readOnly: review, role: review ? 'review' : 'work', outcome: run.outcome };
   return { run, ctx, prompt: agent.prompt };
 }

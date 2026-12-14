@@ -80,7 +80,7 @@ export const agentSessions = sqliteTable('agent_sessions', {
 export const agentSessionEntries = sqliteTable('agent_session_entries', {
     session_id: text().notNull().references((): AnySQLiteColumn => agentSessions.id, { onDelete: 'cascade' }),
     seq: integer().notNull(),
-    kind: text().$type<'message' | 'compaction' | 'shell'>().notNull(),
+    kind: text().$type<'message' | 'compaction' | 'shell' | 'tools'>().notNull(),
     body: text().notNull(),
     created: integer().notNull(),
 }, (table) => [primaryKey({ columns: [table.session_id, table.seq] })]);

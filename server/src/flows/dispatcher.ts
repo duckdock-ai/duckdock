@@ -15,7 +15,7 @@ import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
 import { openingLine, setTaskPulse } from '../agents/pulse.js';
-import type { Pulse } from '../agents/pulse.shared.js';
+import { runSpend } from '../agents/runSpend.js';
 import { gate, joinOf, memberFailed, memberStopped, recordOf, JOINED, REWORK, type Joined, type MemberEnd } from './group.js';
 import { markStepStart, stageAll } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
@@ -316,7 +316,6 @@ export function accept(task: Task, values?: Record<string, unknown>) {
   tick();
 }
 
-const tokensOf = (pulse: Pulse | null | undefined) => ({ tokens_in: pulse?.input ?? 0, tokens_out: pulse?.tokens ?? 0, cache_read: pulse?.cacheRead ?? 0, cache_write: pulse?.cacheWrite ?? 0, cache_write_hour: pulse?.cacheWriteHour ?? 0 });
 
 export function personStage(task: Task): Stage | null {
   const route = routeIfAny(task);
@@ -364,7 +363,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType, 
   const { timeoutMs } = policyOf(step.stage);
   const limit = timeoutMs ? setTimeout(() => { state.timedOut = true; state.abort.abort(); }, timeoutMs) : undefined;
   track(task.id, state);
-  const run: AgentRun = { task, at: { ...step, runId }, type, state, pulse: null, ...(part ? { part } : {}), ok: false, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: '', closeBridge: () => {}, calls: new Map(), called: 0 };
+  const run: AgentRun = { task, at: { ...step, runId }, type, state, pulse: null, spend: runSpend(''), ...(part ? { part } : {}), ok: false, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: '', closeBridge: () => {}, calls: new Map(), called: 0 };
   try {
     const started = await startAgent(run);
     for await (const ev of started.stream) handleAgentEvent(onAgentEvent, ev, { run, started });
@@ -375,7 +374,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType, 
     if (e instanceof ConnectionLimited) run.limited = true;
     if (e instanceof ConnectionRefused || e instanceof PlaceRefused) run.refused = e.message;
   } finally {
-    const spent = tokensOf(run.pulse);
+    const spent = run.spend.total();
     const opening = openingLine(step.stage.name, run.pulse);
     if (opening) console.log(`duckdock run ${runId}: ${opening}`);
     if (!part) setTaskPulse(task.id, null);
@@ -384,7 +383,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType, 
     run.closeBridge();
     untrack(task.id, state);
     unread(task.id, state);
-    endRunRow(runId, state.detached ? 'stopped' : run.ok ? 'ok' : 'error', spent);
+    endRunRow(runId, state.detached ? 'stopped' : run.ok ? 'ok' : 'error', spent, run.spend.model());
     addTaskSpent(task.id, spent);
     stepSpent(task.id, spent);
   }
@@ -410,6 +409,7 @@ async function afterRun(run: AgentRun) {
   const now = getTask(task.id);
   if (!now) return;
   if (state.detached) { stepEnds(task.id, { status: 'stopped' }); setTask(task.id, { activity: '' }, false); return; }
+  if (run.parked) { settle(now, at, holds(m().spendParked(at.stage.name, run.parked))); return; }
   if (run.outOfTurns) { settle(now, at, { ...holds(m().turnsUsedUp(at.stage.name, run.outOfTurns)), turns: run.outOfTurns }); return; }
   if (!run.ok && run.refused) { settle(now, at, holds(run.refused)); return; }
   if (!run.ok) {

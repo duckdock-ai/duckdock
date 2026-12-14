@@ -65,16 +65,18 @@ async function reviewed(project: Project, conversation: Conversation, lines: Cha
   const prompt = [aboutPerson(sender), memoryBrief(project.id, transcript), `<conversation>\n${transcript}\n</conversation>`].filter(Boolean).join('\n\n');
   const role = serviceRun('memory');
   const id = newId();
-  startRunRow({ id, kind: RUN_KIND.memory, projectId: project.id, agent: MEMORY_AGENT, runtime: 'claude-code', connectionId: role.connectionId, person: sender?.id });
+  startRunRow({ id, kind: RUN_KIND.memory, projectId: project.id, agent: MEMORY_AGENT, runtime: 'claude-code', model: role.model, connectionId: role.connectionId, person: sender?.id });
   let spent = NOTHING_SPENT;
+  let model = role.model;
   let ok = false;
   try {
     const answer = await askModelSpent({ system: SYSTEM, prompt, model: role.model, connectionId: role.connectionId });
-    spent = { ...NOTHING_SPENT, ...answer.spent };
+    spent = answer.spent;
+    model = answer.model;
     ok = true;
     return { said: readJson(objectIn(answer.text), facts, NO_FACTS), tokens: spent.tokens_in + spent.tokens_out };
   } finally {
-    endRunRow(id, ok ? 'ok' : 'error', spent);
+    endRunRow(id, ok ? 'ok' : 'error', spent, model);
     announce({ type: 'state' });
   }
 }

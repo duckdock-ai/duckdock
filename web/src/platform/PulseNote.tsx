@@ -11,6 +11,12 @@ function span(t: Dict, ms: number): string {
   return ms < HOUR_MS ? t.time.minutesSeconds(minutes, seconds) : t.time.hoursMinutes(Math.floor(ms / HOUR_MS), minutes);
 }
 
+const TENTHS = 1;
+export function tookText(t: Dict, ms: number): string {
+  if (ms < SECOND_MS) return t.time.millis(ms);
+  return ms < MINUTE_MS ? t.time.secondsTenths((ms / SECOND_MS).toFixed(TENTHS)) : span(t, ms);
+}
+
 export const compact = (t: Dict, n: number) => new Intl.NumberFormat(t.time.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 export const tokensCount = (t: Dict, n: number) => t.pulse.total(compact(t, n));
 export const spentOf = (spent: Billed) => weightedOf(spent);

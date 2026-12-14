@@ -10,7 +10,8 @@ import type { Options, SDKAssistantMessage, SDKMessage, SDKResultMessage, SDKUse
 import { query } from '../claudeCode.js';
 import { pulseMeter } from '../pulse.js';
 import { m } from '../../platform/i18n.js';
-import { RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AgentEvent, type AgentRuntime, type Isolation, RunSpec } from './types.js';
+import { RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AfterVerdict, type AgentEvent, type AgentRuntime, type Isolation, RunSpec } from './types.js';
+import { subagentMeter } from './claudeSubagents.js';
 
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
@@ -23,7 +24,8 @@ function resultImages(content: unknown): { type: string; data: string }[] {
   return content.flatMap((c) => (c?.type === 'image' && c.source?.type === 'base64' ? [{ type: String(c.source.media_type), data: String(c.source.data) }] : []));
 }
 
-interface Turns { seen: Set<string>; noticed: boolean }
+export interface Turns { seen: Set<string>; noticed: boolean; ended: string | null; took: Map<string, number> }
+export const turnsOf = (): Turns => ({ seen: new Set(), noticed: false, ended: null, took: new Map() });
 function noticeNow(turns: Turns, max: number): boolean {
   if (!noticeDue(turns.seen.size, max, turns.noticed)) return false;
   turns.noticed = true;
@@ -56,6 +58,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
     env: agentEnv(spec.env),
+    forwardSubagentText: true,
     canUseTool: async (name, input) => {
       const v = await spec.guard(name, input, false);
       return v.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: v.reason ?? m().deniedByPolicy };
@@ -67,13 +70,23 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
           if (input.hook_event_name !== 'PreToolUse') return {};
           const v = await spec.guard(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>, true);
           if (v.allow) return {};
-          return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: v.reason ?? m().deniedByPolicy } };
+          const denied = { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const, permissionDecisionReason: v.reason ?? m().deniedByPolicy } };
+          return v.end ? { ...denied, ...endedBy(turns, v.end) } : denied;
         }],
       }],
       PostToolUse: [{
         hooks: [async (input) => {
-          if (input.hook_event_name !== 'PostToolUse' || input.agent_id || !noticeNow(turns, spec.maxTurns)) return {};
-          return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: m().turnsNotice(turns.seen.size, spec.maxTurns) } };
+          if (input.hook_event_name !== 'PostToolUse') return {};
+          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: true, ms: input.duration_ms });
+          const notes = [after.note, !input.agent_id && noticeNow(turns, spec.maxTurns) ? m().turnsNotice(turns.seen.size, spec.maxTurns) : ''].filter(Boolean).join('\n\n');
+          return { ...(notes ? { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notes } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
+        }],
+      }],
+      PostToolUseFailure: [{
+        hooks: [async (input) => {
+          if (input.hook_event_name !== 'PostToolUseFailure' || input.is_interrupt) return {};
+          const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: false, ms: input.duration_ms });
+          return { ...(after.note ? { hookSpecificOutput: { hookEventName: 'PostToolUseFailure' as const, additionalContext: after.note } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
         }],
       }],
     },
@@ -89,6 +102,18 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
   return options;
 }
 
+interface Answered { tool: string; input: unknown; id: string; ok: boolean; ms: number | undefined }
+function answered(spec: RunSpec, turns: Turns, call: Answered): AfterVerdict {
+  const ms = call.ms ?? 0;
+  turns.took.set(call.id, ms);
+  const input = call.input && typeof call.input === 'object' ? (call.input as Record<string, unknown>) : {};
+  return spec.after?.({ tool: call.tool, input, ok: call.ok, ms }) ?? {};
+}
+function endedBy(turns: Turns, reason: string) {
+  turns.ended ??= reason;
+  return { continue: false, stopReason: reason };
+}
+
 function assistantEvents(msg: SDKAssistantMessage): AgentEvent[] {
   const events: AgentEvent[] = [];
   for (const block of msg.message.content) {
@@ -98,28 +123,31 @@ function assistantEvents(msg: SDKAssistantMessage): AgentEvent[] {
   return events;
 }
 
-function toolResultEvents(msg: Extract<SDKMessage, { type: 'user' }>): AgentEvent[] {
+function toolResultEvents(msg: Extract<SDKMessage, { type: 'user' }>, took: Map<string, number>): AgentEvent[] {
   const events: AgentEvent[] = [];
   if (!Array.isArray(msg.message.content)) return events;
   for (const block of msg.message.content) {
     if (block.type !== 'tool_result') continue;
     const text = resultText(block.content);
-    events.push({ type: 'tool_result', ok: !block.is_error, text: text.slice(0, RESULT_TEXT_CHARS), id: block.tool_use_id, output: text.slice(0, RESULT_OUTPUT_CHARS), images: resultImages(block.content) });
+    const ms = took.get(block.tool_use_id);
+    took.delete(block.tool_use_id);
+    events.push({ type: 'tool_result', ok: !block.is_error, text: text.slice(0, RESULT_TEXT_CHARS), id: block.tool_use_id, output: text.slice(0, RESULT_OUTPUT_CHARS), images: resultImages(block.content), ...(ms === undefined ? {} : { ms }) });
   }
   return events;
 }
 
-function resultEvents(msg: SDKResultMessage): AgentEvent[] {
+function resultEvents(msg: SDKResultMessage, ended: string | null): AgentEvent[] {
+  if (ended) return [{ type: 'usage', turns: msg.num_turns }, { type: 'finished', ok: false, error: ended }];
   const finished: AgentEvent = msg.subtype === 'success' && !msg.is_error ? { type: 'finished', ok: true } : { type: 'finished', ok: false, error: msg.subtype === 'success' ? msg.result : msg.subtype, outOfTurns: msg.subtype === 'error_max_turns' };
   return [{ type: 'usage', turns: msg.num_turns }, finished];
 }
 
 const MS_IN_SECOND = 1000;
-function eventsOf(msg: SDKMessage): AgentEvent[] {
-  if (msg.type === 'system' && msg.subtype === 'init') return [{ type: 'started', sessionId: msg.session_id }];
+function eventsOf(msg: SDKMessage, turns: Turns): AgentEvent[] {
+  if (msg.type === 'system' && msg.subtype === 'init') return [{ type: 'started', sessionId: msg.session_id, model: msg.model }];
   if (msg.type === 'assistant' && !msg.parent_tool_use_id) return assistantEvents(msg);
-  if (msg.type === 'user' && !msg.parent_tool_use_id) return toolResultEvents(msg);
-  if (msg.type === 'result') return resultEvents(msg);
+  if (msg.type === 'user' && !msg.parent_tool_use_id) return toolResultEvents(msg, turns.took);
+  if (msg.type === 'result') return resultEvents(msg, turns.ended);
   if (msg.type === 'rate_limit_event' && msg.rate_limit_info.status === 'rejected') return [{ type: 'limited', until: msg.rate_limit_info.resetsAt ? msg.rate_limit_info.resetsAt * MS_IN_SECOND : null }];
   return [];
 }
@@ -135,7 +163,8 @@ export const claudeCode: AgentRuntime = {
   sandboxShuts: (env) => [configDirOf(env)],
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
-    const turns: Turns = { seen: new Set(), noticed: false };
+    const turns = turnsOf();
+    const subagents = subagentMeter();
     const options = optionsFor(spec, turns);
     let finished = false;
     const pictures = spec.images ?? [];
@@ -165,11 +194,12 @@ export const claudeCode: AgentRuntime = {
         }
         if (msg.type === 'assistant' && !msg.parent_tool_use_id) turns.seen.add(msg.message.id);
         if (msg.type === 'result') finished = true;
-        yield* eventsOf(msg);
+        yield* subagents.take(msg);
+        yield* eventsOf(msg, turns);
       }
     } finally {
       opening.answered();
     }
-    if (!finished) yield { type: 'finished', ok: false, error: m().sessionNoResult };
+    if (!finished) yield { type: 'finished', ok: false, error: turns.ended ?? m().sessionNoResult };
   },
 };

@@ -37,7 +37,7 @@ Project settings are changed in the interface or with the `project.update` comma
 | `prepare_command` | Run once in the fresh working copy of every task before its first agent, for example to install dependencies. |
 | `check_command` | What the *Check* step runs. |
 | `carried` | Paths inside the repository that git ignores, such as `.env`, copied into the fresh working copy of every task before the prepare command. A path git does not ignore is not copied. |
-| `task_budget_tokens`, `daily_budget_tokens` | Limits in tokens weighted by cost (fresh input, cache writes and output in full, reads from the prompt cache at a tenth) for one task and for the project per day; `0` means none. A run does not start past a limit. |
+| `task_budget_tokens`, `daily_budget_tokens`, `weekly_budget_tokens` | Limits in tokens weighted by the price of each run's model, for one task, for the project per day and for the project over the last seven days; `0` means none. A run does not start past a limit, and a running one stops at its next tool call. |
 | `isolation` | `on` or `off`. See [Sandbox and isolation](./isolation.md). |
 | `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`, and ports of this machine, such as `localhost:5432` or `localhost:*`. |
 | `archive_days` | How long finished tasks stay on the board; `0` for always. |
@@ -52,17 +52,27 @@ the next start begins the preparation again.
 
 ### Spending limits
 
-Every model run is recorded with its kind and its project. The dispatcher checks the two limits before every
-run of a task agent: past a limit the run does not start, the task stops with an explanation and waits for a
-person. Past the daily limit the lead agent does not answer either, nor does the memory review of a
-conversation run: the chat says so in a line that costs nothing. The board and the task panels still show what
-happened.
+Every model run is recorded with its kind, its project and the model it ran on. A project has three limits:
+per task, per day and over the last seven days. Before every run of a task agent DuckDock checks them: past a
+limit the run does not start, the task stops with an explanation and waits for a person. A run that crosses a
+limit while it works stops at its next tool call, and the task waits for you with the reason; its session is
+kept, so after you raise the limit it goes on from where it stopped. The tokens of sub-agents an agent starts
+count toward the same limits. Past the daily or weekly limit the lead agent does not answer either, nor does
+the memory review of a conversation run: the chat says so in a line that costs nothing. The board and the task
+panels still show what happened. All three limits are off by default.
 
-Limits count tokens by what they cost: fresh input, writes to the prompt cache and output in full, reads from
-the prompt cache at a tenth, as providers bill them. The short count on a task and in the bottom line uses the
-same weights. Spending is counted in the tokens the model reports, never in estimated money: a price is not something the
-model returns, and with a subscription it means nothing. *Settings → Project → Spending* shows today and the
-last seven days by kind of run; the [Week view](../using/week.md) compares one week with the one before.
+Limits count tokens by what they cost, and every run by the price of its own model. The unit is a fresh input
+token of Claude Opus 5.5: on that model a write to the prompt cache counts 1.25, a read from it 0.05 and
+output 5; on a cheaper model everything counts less (on Claude Sonnet 5.5 half, on Claude Haiku 5.5 about a
+fortieth), and a free local model nothing. A model without a known price counts as Claude Opus 5.5. The short
+count on a task and in the bottom line uses the same weights. Spending is counted in the tokens the model
+reports, never in estimated money: with a subscription a price means nothing. *Settings → Project → Spending*
+shows today and the last seven days by kind of run; the [Week view](../using/week.md) compares one week with
+the one before.
+
+Each run keeps a record: which model ran, its tokens by kind, how long each tool call took, which calls failed,
+and what each sub-agent cost. Ask the lead agent for the spending of a task, or read it with `spend.task` and
+`task.report`. The task feed shows how long each tool call took.
 
 ### Slots
 
