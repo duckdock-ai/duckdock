@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, like, ne } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, like, ne } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { announce as told } from '../platform/lifecycle.js';
 import { newId } from './core.js';
@@ -98,6 +98,10 @@ export function stillHeld(id: string, hold: RunHold): boolean {
 }
 export function releaseRun(id: string, token: string): void {
   if (token !== NO_RUN) orm.update(tasks).set({ run_token: NO_RUN }).where(and(eq(tasks.id, id), eq(tasks.run_token, token))).run();
+}
+export function claimWaiting(id: string): Task | undefined {
+  const now = Date.now();
+  return orm.update(tasks).set({ wake: null, heartbeat: now, updated: now, run_token: newId() }).where(and(eq(tasks.id, id), eq(tasks.status, 'running'), eq(tasks.run_token, NO_RUN), isNotNull(tasks.wake))).returning().get();
 }
 export const releaseAllRuns = (): void => { orm.update(tasks).set({ run_token: NO_RUN }).where(ne(tasks.run_token, NO_RUN)).run(); };
 

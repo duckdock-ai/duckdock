@@ -17,7 +17,7 @@ import { agentEnv } from './hostEnv.js';
 import { noticeDue } from './turnsNotice.js';
 import { startProxy, type Proxy } from './duckdock/proxy.js';
 import { confined, sandboxReady, shellLine } from './duckdock/sandbox.js';
-import { proxyEnv } from './duckdock/shellTool.js';
+import { portOf, proxyEnv } from './duckdock/shellTool.js';
 import type { Pulse } from '../pulse.shared.js';
 import { NETWORK_ASK, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type Isolation, type RunSpec, SANDBOXED_NEEDS, type RuntimeNeed } from './types.js';
 import { programRuns } from '../../people/auth.js';
@@ -185,7 +185,7 @@ interface Launch { file: string; args: string[]; env: Record<string, string> }
 function launchOf(spec: RunSpec, args: string[], env: Record<string, string>, place: { proxy: string; scratch: string }): Launch {
   const file = Bun.which('codex', { PATH: env.PATH ?? '' }) ?? 'codex';
   if (!spec.isolation) return { file, args, env };
-  const how = confined(shellLine([file, ...args]), codexIsolation(spec.isolation, codexHome(env), place.scratch), 'local');
+  const how = confined(shellLine([file, ...args]), codexIsolation(spec.isolation, codexHome(env), place.scratch), 'local', [...portOf(place.proxy), ...(spec.localPorts?.() ?? [])]);
   return { file: how.file, args: how.args, env: { ...env, ...proxyEnv(place.proxy), TMPDIR: place.scratch } };
 }
 

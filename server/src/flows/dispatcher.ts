@@ -11,7 +11,7 @@ import { chainEdges, delivers, readingRoute, skipped, standardRoute, watchingRou
 import { agentMaxLoops, ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
-import { watchOf, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { watchOf, claimWaiting, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
@@ -82,8 +82,9 @@ function wakeHere(p: Project, taken: Record<Performer, number>, places: Record<P
   for (const t of runningTasks(p.id).filter((one) => waitsHere(one) && !sleeps(one))) {
     const work = workOf(t);
     if (taken[work] + 1 > places[work]) continue;
+    const woken = claimWaiting(t.id);
+    if (!woken) continue;
     taken[work] += 1;
-    const woken = setTask(t.id, { wake: null }, false) ?? t;
     const stage = stageAt(routeIfAny(woken) ?? { stages: [] }, woken.stage_id);
     if (stage) addEvent(t.id, 'system', 'dock', m().wokeToCheck(stage.name));
     void runTask(woken, p);

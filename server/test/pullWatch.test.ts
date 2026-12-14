@@ -291,7 +291,7 @@ test('a problem that keeps coming back goes to the person after the limit, with 
 
 test('the same kind of remark on two pull requests fires an event that the shipped rule turns into a proposed check task', async () => {
   const sets = await dock.call('rule_set.list', {}, z.array(z.object({ id: z.string(), shipped: z.string() })));
-  await dock.call('rule_set.apply', { set_id: sets.find((one) => one.shipped === 'pull_watch')?.id ?? '', project_id: projectId }, z.unknown());
+  await dock.call('rule_set.apply', { set_id: sets.find((one) => one.shipped === 'make_it_a_check')?.id ?? '', project_id: projectId }, z.unknown());
   const other = await dock.call('pull.watch', { project_id: projectId, id: await pullId(21) }, idShape);
   await taskWhen(other.id, watching, 'the second watch to wait');
   await dock.call('pull.watch_answer', { task_id: other.id, thread_id: 'T9', reply: 'Renamed.', outcome: 'answered', kind: 'naming' }, z.unknown());
