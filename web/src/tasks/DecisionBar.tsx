@@ -6,7 +6,7 @@ import type { Task } from '../platform/api';
 import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { useChangeTotals } from '../projects/Review';
-import { PullLink } from './Acceptance';
+import { PullRow } from '../platform/PullRow';
 import { decisionOutcome, mergesNext, middleCut, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
 
@@ -27,15 +27,16 @@ function Details({ task, merge }: { task: Task; merge: MergeState | null }) {
   const t = useT();
   const lines = [
     merge && mergesNext(task) ? `${t.steps.choices.merge_method?.[merge.method] ?? merge.method} · ${t.task.decisionCommits(merge.ahead)}` : '',
-    merge?.uncommitted ? t.task.decisionUncommitted : '',
+    merge?.uncommitted && mergesNext(task) ? t.task.decisionUncommitted : '',
     merge && mergesNext(task) && outlookInDetails(merge) ? outlookLine(t, merge) : '',
   ].filter(Boolean);
-  if (!lines.length && !task.pull) return null;
+  const pulls = task.pulls ?? [];
+  if (!lines.length && !pulls.length) return null;
   return (
     <details className="decision-details">
       <summary><Text type="supporting" color="secondary">{t.task.decisionDetails}</Text></summary>
       <div className="decision-details-body">
-        {task.pull && <PullLink pull={task.pull} />}
+        {pulls.map((pull) => <PullRow key={pull.id} pull={pull} />)}
         {lines.map((line) => <Text key={line} type="supporting" color="secondary">{line}</Text>)}
       </div>
     </details>
