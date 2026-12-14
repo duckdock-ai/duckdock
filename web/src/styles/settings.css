@@ -464,3 +464,9 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .rule-set-open { display: flex; flex-direction: column; gap: var(--spacing-3); }
 .rule-set-actions { gap: var(--spacing-2); flex-wrap: wrap; }
 .rules-groups { display: flex; flex-direction: column; gap: var(--spacing-5); }
+
+.perm-rule-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-2); }
+.perm-template { display: flex; align-items: center; gap: var(--spacing-2); }
+.perm-template > :first-child { flex: 1; min-width: 0; }
+.perm-add { display: flex; justify-content: flex-end; padding: var(--spacing-3) 0; }
+.perm-empty { padding: var(--spacing-3) 0; }

@@ -21,7 +21,7 @@ const shown = (person: string) => {
 export const notifySettings = define({
   name: 'notify.settings',
   effect: 'read',
-  description: 'How the person DuckDock talks to is told about events: for each kind (decision: a task waits for them to accept or decide; question: an agent asks them; stopped: a task was returned or failed; merged: a task finished or was merged; budget: a project passed most or all of its daily token limit; improvement: an improvement of the harness was proposed; digest: the daily summary) the channels inbox (the bell in DuckDock), desktop (a system notification while DuckDock is open in a browser or the app) and chat (a message to a connected chat service). Also quiet hours (desktop and chat stay silent then), the chat target and the daily digest plan.',
+  description: 'How the person DuckDock talks to is told about events: for each kind (decision: a task waits for them to accept or decide; question: an agent asks them; stopped: a task was returned or failed; merged: a task finished or was merged; budget: a project passed most or all of its daily token limit; improvement: an improvement of the harness was proposed; digest: the daily summary; permission: an agent outside a task asks to be allowed something and nobody answered at once) the channels inbox (the bell in DuckDock), desktop (a system notification while DuckDock is open in a browser or the app) and chat (a message to a connected chat service). Also quiet hours (desktop and chat stay silent then), the chat target and the daily digest plan.',
   input: z.object({}),
   run: (_input, actor) => shown(ownerOf(actor)),
 });

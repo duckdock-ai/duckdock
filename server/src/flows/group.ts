@@ -15,7 +15,7 @@ export const JOINED = { stopped: 'stopped', failed: 'failed', held: 'held', rewo
 export type Joined =
   | { kind: typeof JOINED.stopped }
   | { kind: typeof JOINED.failed; text: string }
-  | { kind: typeof JOINED.held; text: string; question: boolean; hosts: string[]; denials: string[] }
+  | { kind: typeof JOINED.held; text: string; question: boolean; asks: string[] }
   | { kind: typeof JOINED.rework; remarks: string }
   | { kind: typeof JOINED.passed };
 
@@ -28,7 +28,7 @@ export function joinOf(arrived: Arrived[]): Joined {
   const failed = endsOf(arrived, MEMBER.failed).map(({ stage, end }) => named({ stage, end }, end.text));
   if (failed.length) return { kind: JOINED.failed, text: failed.join('\n') };
   const held = endsOf(arrived, RESULT.holds);
-  if (held.length) return { kind: JOINED.held, text: held.map(({ stage, end }) => named({ stage, end }, end.text)).join('\n\n'), question: held.some(({ end }) => end.question === true), hosts: [...new Set(held.flatMap(({ end }) => end.hosts ?? []))], denials: held.flatMap(({ end }) => end.denials ?? []) };
+  if (held.length) return { kind: JOINED.held, text: held.map(({ stage, end }) => named({ stage, end }, end.text)).join('\n\n'), question: held.some(({ end }) => end.question === true), asks: [...new Set(held.flatMap(({ end }) => end.asks ?? []))] };
   const done = endsOf(arrived, RESULT.ends);
   const back = done.filter(({ stage, end }) => sendsBack(stage, end.outcome));
   if (!back.length && done.every(({ end }) => end.outcome === PASS)) return { kind: JOINED.passed };

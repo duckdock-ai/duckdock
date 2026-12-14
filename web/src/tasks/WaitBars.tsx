@@ -42,7 +42,7 @@ export function QuestionBar({ task, busy, act }: BarProps) {
 export function HeldBar({ task, state, busy, act }: BarProps & { state: State }) {
   const t = useT();
   const held = reportOf(task).held;
-  const asks = !!held?.hosts?.length || !!held?.denials?.length;
+  const asks = !!held?.asks?.length;
   const { agent } = taskRoute(task, state);
   const title = asks ? t.moves.accessTitle : held?.turns ? t.moves.turnsTitle : t.moves.heldTitle;
   return (

@@ -41,7 +41,7 @@ Each conversation has a mode, set with the menu at the input field. Only a perso
 | Mode | What the lead agent may do |
 |---|---|
 | Look only | Read and explain. A command that changes data is refused. |
-| Ask me | Before a command that changes data it asks you: once, until the conversation ends, or no. |
+| Ask me | Before a command that changes data it asks you: once, for this conversation, for the project, always for you, or no. If you are away, the question waits for you under For me. |
 | Auto | Reads and changes freely. This is the default. |
 
 Two rules hold in every mode:

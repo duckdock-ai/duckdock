@@ -1,20 +1,19 @@
-import { randomUUID } from 'node:crypto';
+import { getAsk, openAsksOfSession, type Ask } from '../db.js';
 import { announce } from '../platform/bus.js';
-import type { HereMode } from '../db.js';
-import type { Grants } from './approval.js';
-import type { HereAnswer, HereAsk, HereAskKind, HereLive } from './here.shared.js';
+import { readJson } from '../platform/stored.js';
+import { z } from 'zod';
+import { optionsOf, parkAsk, patternsOf } from '../flows/asks.js';
+import type { HereAsk, HereLive } from './here.shared.js';
 
-export interface Answered { answer: HereAnswer; note: string }
-interface Waiting { ask: HereAsk; settle: (answered: Answered) => void }
+export type Settled = 'answered' | 'parked';
 interface Running { abort: AbortController; live: HereLive; cut: 'stop' | 'now' | null }
 
 const running = new Map<string, Running>();
 const queues = new Map<string, string[]>();
-const asks = new Map<string, Waiting[]>();
-const grants = new Map<string, Grants>();
-const hostsOnce = new Map<string, Set<string>>();
+const waiting = new Map<string, { session: string; settle: (settled: Settled) => void }>();
 
 const NOTHING_LIVE: HereLive = { tool: '', pulse: null, context: null };
+const inputShape = z.record(z.string(), z.unknown());
 
 export const turnOf = (id: string): Running | undefined => running.get(id);
 export const isBusy = (id: string): boolean => running.has(id);
@@ -28,7 +27,7 @@ export function beginTurn(id: string): AbortController {
 }
 export function endTurn(id: string): void {
   running.delete(id);
-  refuseAll(id);
+  parkAll(id);
   announce({ type: 'here_busy', session_id: id, busy: false });
 }
 export function showLive(id: string, live: Partial<HereLive>): void {
@@ -41,7 +40,7 @@ export function cutTurn(id: string, why: 'stop' | 'now'): boolean {
   const turn = running.get(id);
   if (!turn) return false;
   turn.cut = why;
-  refuseAll(id);
+  parkAll(id);
   turn.abort.abort();
   return true;
 }
@@ -65,32 +64,31 @@ export function returnQueue(id: string): string[] {
   return texts;
 }
 
-export const askOf = (id: string): HereAsk | null => asks.get(id)?.[0]?.ask ?? null;
-export function waitForAnswer(id: string, kind: HereAskKind, call: { tool: string; subject: string; input: Record<string, unknown> }, signal: AbortSignal): Promise<Answered> {
-  if (signal.aborted) return Promise.resolve({ answer: 'deny', note: '' });
-  const ask: HereAsk = { id: randomUUID(), kind, ...call };
-  return new Promise<Answered>((resolve) => {
-    const line = [...(asks.get(id) ?? []), { ask, settle: resolve }];
-    asks.set(id, line);
-    if (line.length === 1) announce({ type: 'here_ask', session_id: id, ask });
-  });
+export const hereAskOf = (ask: Ask): HereAsk => ({
+  id: ask.id, kind: ask.kind, tool: ask.tool, subject: ask.subject, input: readJson(ask.input, inputShape, {}), options: optionsOf(ask), patterns: patternsOf(ask), risk: ask.risk,
+});
+export const askOf = (id: string): HereAsk | null => { const first = openAsksOfSession(id)[0]; return first ? hereAskOf(first) : null; };
+export const showAsk = (id: string): void => announce({ type: 'here_ask', session_id: id, ask: askOf(id) });
+
+export function waitForAnswer(sessionId: string, askId: string, signal: AbortSignal): Promise<Settled> {
+  if (signal.aborted) return Promise.resolve('parked');
+  showAsk(sessionId);
+  return new Promise<Settled>((resolve) => { waiting.set(askId, { session: sessionId, settle: resolve }); });
 }
-export function settleAsk(id: string, answered: Answered, askId: string): boolean {
-  const [first, ...rest] = asks.get(id) ?? [];
-  if (!first || first.ask.id !== askId) return false;
-  if (rest.length) asks.set(id, rest); else asks.delete(id);
-  announce({ type: 'here_ask', session_id: id, ask: rest[0]?.ask ?? null });
-  first.settle(answered);
+export function settleWaiting(askId: string): boolean {
+  const waiter = waiting.get(askId);
+  if (!waiter) return false;
+  waiting.delete(askId);
+  showAsk(waiter.session);
+  waiter.settle(getAsk(askId)?.status === 'answered' ? 'answered' : 'parked');
   return true;
 }
-function refuseAll(id: string): void {
-  const waiting = asks.get(id) ?? [];
-  asks.delete(id);
-  if (waiting.length) announce({ type: 'here_ask', session_id: id, ask: null });
-  for (const one of waiting) one.settle({ answer: 'deny', note: '' });
+function parkAll(id: string): void {
+  for (const [askId, waiter] of waiting) {
+    if (waiter.session !== id) continue;
+    waiting.delete(askId);
+    const ask = getAsk(askId);
+    if (ask) parkAsk(ask);
+    waiter.settle('parked');
+  }
 }
-
-export const grantsOf = (id: string, mode: HereMode): Grants => ({ programs: grants.get(id)?.programs ?? [], mode });
-export const keepGrants = (id: string, kept: Grants): void => { grants.set(id, kept); };
-export const hostAllowedOnce = (id: string, host: string): boolean => hostsOnce.get(id)?.has(host) === true;
-export const allowHostOnce = (id: string, host: string): void => { hostsOnce.set(id, (hostsOnce.get(id) ?? new Set()).add(host)); };

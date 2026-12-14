@@ -31,7 +31,7 @@ import { gateSettings, projectGateOf } from '../projects/projectGate.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
-import { readsOnly } from './agentLimits.js';
+import { heldForAsks, readsOnly } from './agentLimits.js';
 import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
 import { present } from '../platform/present.shared.js';
@@ -238,9 +238,9 @@ async function tried(taskId: string, stage: Stage, once: () => Promise<StepResul
 const say = (taskId: string, runId: string | null, text: string) => addEvent(taskId, 'system', 'dock', text, { runId });
 
 function hold(taskId: string, runId: string | null, held: Omit<Held, 'kind'>) {
-  const { text, question, hosts = [], denials = [], turns } = held;
+  const { text, question, asks = [], turns } = held;
   say(taskId, runId, text);
-  noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(hosts.length ? { hosts } : {}), ...(denials.length ? { denials } : {}), ...(turns ? { turns } : {}) } });
+  noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(asks.length ? { asks } : {}), ...(turns ? { turns } : {}) } });
   moveTask(taskId, question ? m().whyAsks : turns ? m().whyTurns : m().whyHeld, { status: 'review', activity: '' });
   announce('waitsForPerson', { taskId });
 }
@@ -443,8 +443,8 @@ async function memberEnd(task: Task, at: Omit<Place, 'runId'>, part: Part): Prom
   if (run.state.detached) return memberStopped();
   if (run.outOfTurns) return holds(m().turnsUsedUp(stage.name, run.outOfTurns));
   if (!run.ok) return memberFailed(run.error);
-  if (run.outcome.denials.length) return holds(m().agentDenialsHeld(run.outcome.denials), true, [], run.outcome.denials);
-  if (run.outcome.hosts.length) return holds(m().agentAsksHosts(run.outcome.hosts), true, run.outcome.hosts);
+  const asked = heldForAsks(run.outcome);
+  if (asked) return asked;
   if (run.outcome.question) return holds(m().agentAsks(run.outcome.question), true);
   return judged(task, run);
 }
@@ -485,7 +485,7 @@ function groupJoined(end: GroupEnd, joined: Joined) {
   switch (joined.kind) {
     case JOINED.stopped: stepEnds(end.now.id, { status: 'stopped' }); setTask(end.now.id, { activity: '' }, false); return;
     case JOINED.failed: blocked(end.now.id, joined.text); return;
-    case JOINED.held: if (running(end)) settle(end.now, end.at, holds(joined.text, joined.question, joined.hosts, joined.denials)); return;
+    case JOINED.held: if (running(end)) settle(end.now, end.at, holds(joined.text, joined.question, joined.asks)); return;
     case JOINED.passed: settleAnswered(end, ends(PASS)); return;
     case JOINED.rework: settleAnswered(end, ends(REWORK, { input: `${m().groupRemarks(end.stage.name)}\n\n${joined.remarks}` })); return;
     default: { const never: never = joined; return never; }

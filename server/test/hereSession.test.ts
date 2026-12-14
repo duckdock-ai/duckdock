@@ -3,12 +3,12 @@ import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../src/platform/command.js';
-import { getHereSession, getProject } from '../src/db.js';
-import { approvalOf, grantedAfter, nextMode, programsOf } from '../src/here/approval.js';
+import { getAsk, getHereSession, getProject, type HereMode } from '../src/db.js';
+import { askAnswer } from '../src/flows/permissionCommands.js';
 import { digestOf } from '../src/here/digest.js';
-import { hereAnswer, hereGet, hereOpen, hereSet, hereStop } from '../src/here/hereCommands.js';
+import { hereGet, hereOpen, hereSet, hereStop } from '../src/here/hereCommands.js';
 import { hereGuard } from '../src/here/hereGuard.js';
-import { askOf } from '../src/here/hereState.js';
+import { askOf, endTurn } from '../src/here/hereState.js';
 import { git, repository, until } from './instance.js';
 import { GUARD_WAIT_S, optionsFor } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
@@ -17,35 +17,49 @@ const operator = { kind: 'operator' } as const;
 const agentActor = { kind: 'agent', name: 'Coder', projectId: 'p', taskId: null } as const;
 const ASK_WITHIN_MS = 2000;
 
+async function sessionIn(mode: HereMode) {
+  const repo = realpathSync(repository({ 'a.ts': '' }));
+  const opened = await run(hereOpen, { folder: repo }, operator);
+  run(hereSet, { id: opened.session.id, mode }, operator);
+  const session = getHereSession(opened.session.id);
+  if (!session) throw new Error('no session');
+  const guard = hereGuard({ session, readOnly: false, unreadable: [], signal: new AbortController().signal, actor: operator, agent: 'Coder' });
+  return { repo, session, guard };
+}
+const shown = (sessionId: string) => until(async () => askOf(sessionId) ?? undefined, ASK_WITHIN_MS, 'a question');
+async function asks(sessionId: string, call: unknown, choice: string, note = '') {
+  const asked = await shown(sessionId);
+  run(askAnswer, { id: asked.id, choice, note }, operator);
+  await call;
+  return asked;
+}
+
 describe('approval modes of a folder session', () => {
-  const ask = { mode: 'ask' as const, programs: [] };
-  test('reads never ask; edits and commands ask in the ask mode', () => {
-    expect(approvalOf(ask, 'Read', { file_path: 'a.ts' })).toBe('allow');
-    expect(approvalOf(ask, 'mcp__duckdock__memory_search', {})).toBe('allow');
-    expect(approvalOf(ask, 'Edit', { file_path: 'a.ts' })).toBe('ask');
-    expect(approvalOf(ask, 'Bash', { command: 'ls' })).toBe('ask');
-    expect(approvalOf(ask, 'mcp__github__create_issue', {})).toBe('ask');
+  test('reads and read-only commands never ask; edits, other commands and outside tools ask in the ask mode', async () => {
+    const { repo, session, guard } = await sessionIn('ask');
+    expect(await guard('Read', { file_path: join(repo, 'a.ts') }, true)).toEqual({ allow: true });
+    expect(await guard('mcp__duckdock__memory_search', {}, true)).toEqual({ allow: true });
+    expect(await guard('Bash', { command: 'ls -la && git status' }, true)).toEqual({ allow: true });
+    expect((await asks(session.id, guard('Edit', { file_path: join(repo, 'a.ts') }, true), 'once')).kind).toBe('edit');
+    expect((await asks(session.id, guard('Bash', { command: 'touch b.ts' }, true), 'once')).kind).toBe('command');
+    expect((await asks(session.id, guard('mcp__github__create_issue', {}, true), 'once')).kind).toBe('tool');
   });
 
-  test('allow edits lets edits through and still asks for commands; allow all asks nothing', () => {
-    const edits = { mode: 'edits' as const, programs: [] };
-    expect(approvalOf(edits, 'Write', { file_path: 'a.ts' })).toBe('allow');
-    expect(approvalOf(edits, 'Bash', { command: 'rm -rf build' })).toBe('ask');
-    expect(approvalOf({ mode: 'all', programs: [] }, 'Bash', { command: 'rm -rf build' })).toBe('allow');
+  test('allow edits lets edits through and still asks for commands; allow all asks nothing in the folder', async () => {
+    const edits = await sessionIn('edits');
+    expect(await edits.guard('Write', { file_path: join(edits.repo, 'a.ts') }, true)).toEqual({ allow: true });
+    expect((await asks(edits.session.id, edits.guard('Bash', { command: 'rm -rf build' }, true), 'refuse')).subject).toBe('rm -rf build');
+    const all = await sessionIn('all');
+    expect(await all.guard('Bash', { command: 'rm -rf build' }, true)).toEqual({ allow: true });
   });
 
-  test('always for a command lets every program of it run later, and only those', () => {
-    const after = grantedAfter(ask, 'command', 'always', { command: 'cd src && bun test' });
-    expect(after.programs.sort()).toEqual(['bun', 'cd']);
-    expect(approvalOf(after, 'Bash', { command: 'bun test --watch' })).toBe('allow');
-    expect(approvalOf(after, 'Bash', { command: 'bun test; curl evil.example' })).toBe('ask');
-    expect(programsOf('FOO=1 /usr/bin/env node x.js | grep y')).toEqual(['env', 'grep']);
-  });
-
-  test('always for an edit moves the session to allow edits; once changes nothing', () => {
-    expect(grantedAfter(ask, 'edit', 'always', {}).mode).toBe('edits');
-    expect(grantedAfter(ask, 'edit', 'once', {})).toEqual(ask);
-    expect([nextMode('ask'), nextMode('edits'), nextMode('all')]).toEqual(['edits', 'all', 'ask']);
+  test('always for a command lets the same command prefix run later, not every use of its program', async () => {
+    const { session, guard } = await sessionIn('ask');
+    const asked = await asks(session.id, guard('Bash', { command: 'bun test src' }, true), 'always');
+    expect(asked.patterns).toEqual(['bun test *']);
+    expect(await guard('Bash', { command: 'bun test --watch' }, true)).toEqual({ allow: true });
+    const mixed = guard('Bash', { command: 'bun test; bun run deploy' }, true);
+    expect((await asks(session.id, mixed, 'refuse')).subject).toBe('bun test; bun run deploy');
   });
 });
 
@@ -111,12 +125,12 @@ describe('the guard of a folder session', () => {
     const pending = guard('Edit', { file_path: join(repo, 'a.ts') }, true);
     const asked = await until(async () => askOf(session.id) ?? undefined, ASK_WITHIN_MS, 'the edit question');
     expect(asked.kind).toBe('edit');
-    run(hereAnswer, { id: session.id, ask_id: asked.id, answer: 'always' }, operator);
+    run(askAnswer, { id: asked.id, choice: 'session' }, operator);
     expect(await pending).toEqual({ allow: true });
     expect(await guard('Edit', { file_path: join(repo, 'a.ts') }, true)).toEqual({ allow: true });
-    const command = guard('Bash', { command: 'ls' }, true);
+    const command = guard('Bash', { command: 'touch c.ts' }, true);
     const second = await until(async () => askOf(session.id) ?? undefined, ASK_WITHIN_MS, 'the command question');
-    run(hereAnswer, { id: session.id, ask_id: second.id, answer: 'deny', note: 'not now' }, operator);
+    run(askAnswer, { id: second.id, choice: 'refuse', note: 'not now' }, operator);
     expect(await command).toMatchObject({ allow: false, reason: expect.stringContaining('not now') });
     expect(run(hereStop, { id: session.id }, operator)).toEqual({ stopped: false, returned: [] });
   });
@@ -127,14 +141,24 @@ describe('the guard of a folder session', () => {
     const session = getHereSession(opened.session.id);
     if (!session) throw new Error('no session');
     const guard = hereGuard({ session, readOnly: false, unreadable: [], signal: new AbortController().signal, actor: operator, agent: 'Coder' });
-    const first = guard('Bash', { command: 'ls' }, true);
-    const second = guard('Bash', { command: 'pwd' }, true);
+    const first = guard('Bash', { command: 'touch one' }, true);
+    const second = guard('Bash', { command: 'touch two' }, true);
     const shownFirst = await until(async () => askOf(session.id) ?? undefined, ASK_WITHIN_MS, 'the first question');
-    expect(shownFirst.subject).toBe('ls');
-    run(hereAnswer, { id: session.id, ask_id: shownFirst.id, answer: 'deny' }, operator);
-    expect(askOf(session.id)?.subject).toBe('pwd');
-    run(hereAnswer, { id: session.id, ask_id: askOf(session.id)?.id ?? '', answer: 'once' }, operator);
+    expect(shownFirst.subject).toBe('touch one');
+    run(askAnswer, { id: shownFirst.id, choice: 'refuse' }, operator);
+    expect(askOf(session.id)?.subject).toBe('touch two');
+    run(askAnswer, { id: askOf(session.id)?.id ?? '', choice: 'once' }, operator);
     expect([await first, await second].map((v) => v.allow)).toEqual([false, true]);
+  });
+
+  test('a question left when the turn ends stays open for the person', async () => {
+    const { session, guard } = await sessionIn('ask');
+    const parked = guard('Bash', { command: 'touch later' }, true);
+    const asked = await until(async () => askOf(session.id) ?? undefined, ASK_WITHIN_MS, 'the question');
+    endTurn(session.id);
+    expect(await parked).toMatchObject({ allow: false });
+    expect(askOf(session.id)?.id).toBe(asked.id);
+    expect(getAsk(asked.id)?.status).toBe('open');
   });
 });
 

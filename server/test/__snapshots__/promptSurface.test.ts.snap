@@ -1900,6 +1900,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             "services",
             "skills",
             "plugins",
+            "permissions",
           ],
           "type": "string",
         },

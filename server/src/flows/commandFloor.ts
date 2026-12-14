@@ -1,17 +1,18 @@
 import { homedir } from 'node:os';
 import { posix } from 'node:path';
+import { DUCKDOCK_HOME } from '../platform/home.js';
 import type { Messages } from '../platform/i18n.js';
 import { commandLines, expandBraces, MAX_SHELL_NESTING, nestedScript, PROGRAM_OUTPUT, shellPieces, type ShellPiece } from './shellWords.js';
 
 export type DenyKey = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
 
 export const GLOB_MARK = /[*?[{]/;
-const WILDCARD_ONLY = /^[*?]+$/;
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const SHORT_OPTIONS = /^-[A-Za-z]+$/;
+export const WILDCARD_ONLY = /^[*?]+$/;
+export const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+export const SHORT_OPTIONS = /^-[A-Za-z]+$/;
 const VERSION_SUFFIX = /[\d.]+$/;
-const OPEN_PROGRAM = new Set(['-exec', '-execdir', '-ok', '-okdir']);
-const WRAPPERS = [
+export const OPEN_PROGRAM = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+export const WRAPPERS = [
   'env', 'command', 'exec', 'builtin', 'nohup', 'timeout', 'nice', 'ionice', 'stdbuf', 'time', 'xargs', 'setsid', 'caffeinate',
   'unbuffer', 'chronic', 'watch', 'eval', 'sudo', 'doas', 'if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{',
 ];
@@ -39,8 +40,8 @@ const DECODERS: Record<string, RegExp> = {
   gpg: /^(-d|--decrypt)$/,
   echo: /^-[A-Za-z]*e[A-Za-z]*$/,
 };
-const SHELLS = ['sh', 'bash', 'zsh', 'dash', 'ksh', 'mksh', 'ash', 'yash', 'fish', 'csh', 'tcsh'];
-const SHELL_CODE_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/;
+export const SHELLS = ['sh', 'bash', 'zsh', 'dash', 'ksh', 'mksh', 'ash', 'yash', 'fish', 'csh', 'tcsh'];
+export const SHELL_CODE_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/;
 const SHELL_STDIN_FLAG = /^-[A-Za-z]*s[A-Za-z]*$/;
 const SHELL_VALUE_OPTIONS = new Set(['-o', '+o', '-O', '+O', '--rcfile', '--init-file']);
 const INTERPRETERS = ['python', 'node', 'nodejs', 'perl', 'ruby', 'php', 'lua'];
@@ -62,28 +63,113 @@ const CONTROL_CODES = { lastLow: 0x1f, tab: 0x09, newline: 0x0a, carriageReturn:
 const KEPT_CONTROLS: number[] = [CONTROL_CODES.tab, CONTROL_CODES.newline, CONTROL_CODES.carriageReturn];
 const VARIABLE = /\$(?:\{([A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-])(?:(:?[-=?+])([^}]*))?\}|([A-Za-z_][A-Za-z0-9_]*|[0-9@*#?$!-]))/g;
 const ASSIGNED_VALUE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
-const LITERAL_VARIABLES = new Set(['HOME']);
+const LITERAL_VARIABLES = new Set(['HOME', 'DUCKDOCK_HOME']);
 const DEFAULTING = new Set([':-', '-', ':=', '=']);
 const ALTERNATE = new Set([':+', '+']);
 const PROGRAM_SUBSTITUTED = /^(\$\(|`)/;
 
+const DEVICE = /^\/dev\/(sd[a-z]|hd[a-z]|nvme\d|disk\d|rdisk\d|xvd[a-z]|vd[a-z]|mmcblk\d)/;
+const DISK_TOOLS = ['mkfs', 'mkfs.*', 'newfs', 'newfs_*', 'wipefs', 'fdisk', 'sfdisk', 'gdisk', 'parted'];
+const DISK_ERASE = /^(erase|zero|random|secureErase|partitionDisk|reformat)/;
+const OUTPUT_FILE = 'of=';
+const POWER_PROGRAMS = ['shutdown', 'reboot', 'halt', 'poweroff'];
+const POWER_SUBCOMMANDS = ['poweroff', 'reboot', 'halt', 'kexec'];
+const POWER_LEVELS = ['0', '6'];
+const KILL_ALL = '-1';
+const SIGNAL_WITH_VALUE = ['-s', '-n'];
+const OTHER_USERS = ['su', 'doas', 'pkexec', 'runas'];
+const SETUID_MODE = /^([ugoa]*[+=][rwxXt]*s|[2467][0-7]{3})$/;
+const ROOT_OWNER = /^(root|0)(:.*)?$/;
+const KEYCHAIN_READS = /^(find-(generic|internet)-password|dump-keychain|export)$/;
+const DATA_WRITERS = ['rm', 'rmdir', 'mv', 'cp', 'ln', 'touch', 'mkdir', 'tee', 'truncate', 'chmod', 'chown', 'install', 'rsync', 'dd', 'sqlite3', 'sed', 'unlink', 'shred'];
+const DATA_FOLDER_WORDS = /^\$\{?DUCKDOCK_HOME\}?/;
+const DUCKDOCK_CLI = 'duckdock';
+const EVAL = 'eval';
+const EXPRESSION_START = /^[-(!]/;
+const DELETE_ACTION = '-delete';
+const REDIRECT_TARGET = />$/;
+
+const firstOperand = (args: string[]) => args.find((word) => !word.startsWith('-')) ?? '';
+function expandedPath(word: string): string {
+  const home = HOME_WORDS.find((one) => word === one || word.startsWith(`${one}/`));
+  const folder = word.replace(DATA_FOLDER_WORDS, DUCKDOCK_HOME);
+  return posix.normalize(home ? homedir() + word.slice(home.length) : folder);
+}
+const inDataFolder = (word: string) => { const path = expandedPath(word.startsWith(OUTPUT_FILE) ? word.slice(OUTPUT_FILE.length) : word); return path === DUCKDOCK_HOME || path.startsWith(`${DUCKDOCK_HOME}/`); };
+function killsEveryone(args: string[]): boolean {
+  const first = args[0] ?? '';
+  const from = SIGNAL_WITH_VALUE.includes(first) ? 2 : first.startsWith('-') && first !== END_OF_OPTIONS ? 1 : 0;
+  return args.slice(from).filter((word) => word !== END_OF_OPTIONS).includes(KILL_ALL);
+}
+function findErasesSystem(args: string[]): boolean {
+  const end = args.findIndex((word) => EXPRESSION_START.test(word));
+  return args.includes(DELETE_ACTION) && (end < 0 ? args : args.slice(0, end)).some(systemPath);
+}
+function changesDuckDock(args: string[]): boolean {
+  const [area, action] = args.filter((word) => !word.startsWith('-'));
+  return area === 'run' || (area === 'config' && (action === 'set' || action === 'unset')) || (area === 'users' && action !== undefined && action !== 'list');
+}
+
+interface FloorRule { programs: string[]; when?: (args: string[]) => boolean; denial: DenyKey }
+const FLOOR_RULES: FloorRule[] = [
+  { programs: ['find'], when: findErasesSystem, denial: 'denyEraseSystem' },
+  { programs: DISK_TOOLS, denial: 'denyDiskErase' },
+  { programs: ['diskutil'], when: (args) => DISK_ERASE.test(firstOperand(args)), denial: 'denyDiskErase' },
+  { programs: ['dd'], when: (args) => args.some((word) => word.startsWith(OUTPUT_FILE) && DEVICE.test(word.slice(OUTPUT_FILE.length))), denial: 'denyDiskErase' },
+  { programs: POWER_PROGRAMS, denial: 'denyPower' },
+  { programs: ['systemctl', 'launchctl'], when: (args) => POWER_SUBCOMMANDS.includes(firstOperand(args)), denial: 'denyPower' },
+  { programs: ['init', 'telinit'], when: (args) => POWER_LEVELS.includes(firstOperand(args)), denial: 'denyPower' },
+  { programs: ['kill'], when: killsEveryone, denial: 'denyPower' },
+  { programs: OTHER_USERS, denial: 'denyPrivilege' },
+  { programs: ['chmod'], when: (args) => args.some((word) => SETUID_MODE.test(word)), denial: 'denyPrivilege' },
+  { programs: ['chown'], when: (args) => ROOT_OWNER.test(firstOperand(args)), denial: 'denyPrivilege' },
+  { programs: ['security'], when: (args) => KEYCHAIN_READS.test(firstOperand(args)), denial: 'denyKeychain' },
+  { programs: ['secret-tool'], when: (args) => firstOperand(args) === 'lookup', denial: 'denyKeychain' },
+  { programs: DATA_WRITERS, when: (args) => args.some(inDataFolder), denial: 'denySelf' },
+  { programs: [DUCKDOCK_CLI], when: changesDuckDock, denial: 'denySelf' },
+];
+const ruleNames = (rule: FloorRule, word: string) => rule.programs.some((name) => named(baseName(word), name) || (GLOB_MARK.test(name) && new Bun.Glob(name).match(baseName(word))));
+function floorRuleDenial(piece: ShellPiece): DenyKey | null {
+  if (REDIRECT_TARGET.test(piece.lead)) {
+    const target = piece.argv[0] ?? '';
+    if (DEVICE.test(target)) return 'denyDiskErase';
+    if (inDataFolder(target)) return 'denySelf';
+  }
+  for (const at of programsAt(piece.argv)) {
+    const word = piece.argv[at] ?? '';
+    const rule = FLOOR_RULES.find((one) => ruleNames(one, word) && (!one.when || one.when(piece.argv.slice(at + 1))));
+    if (rule) return rule.denial;
+  }
+  return null;
+}
+export function codeWords(argv: string[]): string[] {
+  return programsAt(argv).flatMap((at) => {
+    const word = argv[at] ?? '';
+    const rest = argv.slice(at + 1);
+    if (nameIn(word, [EVAL])) return [rest.join(' ')];
+    const flag = nameIn(word, SHELLS) ? rest.findIndex((one) => SHELL_CODE_FLAG.test(one)) : -1;
+    const code = flag < 0 ? undefined : rest[flag + 1];
+    return code === undefined ? [] : [code];
+  });
+}
+
 const GIT_DENY: [string, DenyKey][] = [['push', 'denyGitPush'], ['worktree', 'denyWorktree']];
 const GIT_PROGRAM = 'git';
-const GIT_DASHED = /^git-(.+)$/;
+export const GIT_DASHED = /^git-(.+)$/;
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--attr-source', '--exec-path']);
 const GIT_ALIAS = /^alias\.([^=]+)=(.*)$/s;
-const SHELL_ALIAS = '!';
+export const SHELL_ALIAS = '!';
 
-const baseName = (word: string) => word.split('/').at(-1) ?? word;
+export const baseName = (word: string) => word.split('/').at(-1) ?? word;
 const named = (word: string, name: string) => word === name || (GLOB_MARK.test(word) && new Bun.Glob(word).match(name));
-const nameIn = (word: string, names: string[]): string | undefined => {
+export const nameIn = (word: string, names: string[]): string | undefined => {
   const program = baseName(word);
   if (!GLOB_MARK.test(program)) return names.find((name) => name === program);
   return WILDCARD_ONLY.test(program) ? undefined : names.find((name) => new Bun.Glob(program).match(name));
 };
-const interpreterIn = (word: string) => nameIn(word, INTERPRETERS) ?? nameIn(baseName(word).replace(VERSION_SUFFIX, ''), INTERPRETERS);
+export const interpreterIn = (word: string) => nameIn(word, INTERPRETERS) ?? nameIn(baseName(word).replace(VERSION_SUFFIX, ''), INTERPRETERS);
 
-function programsAt(argv: string[]): number[] {
+export function programsAt(argv: string[]): number[] {
   const found: number[] = [];
   let state: 'open' | 'arguments' | 'wrapped' = 'open';
   for (const [at, word] of argv.entries()) {
@@ -99,7 +185,7 @@ function programsAt(argv: string[]): number[] {
 
 const programIn = (argv: string[], names: string[]) => programsAt(argv).find((at) => nameIn(argv[at] ?? '', names) !== undefined);
 
-function systemPath(word: string): boolean {
+export function systemPath(word: string): boolean {
   const home = homedir();
   const homeWord = HOME_WORDS.find((one) => word === one || word.startsWith(`${one}/`));
   let path = posix.normalize(homeWord ? home + word.slice(homeWord.length) : word);
@@ -162,10 +248,10 @@ function runnerOf(argv: string[]): Runner | null {
   return null;
 }
 
-interface Seen extends ShellPiece { unknown: boolean }
+export interface Seen extends ShellPiece { unknown: boolean }
 const substitutesSource = (word: string) => SUBSTITUTION.test(word) && shellPieces(word).some((piece) => FED.test(piece.lead) && isCodeSource(piece.argv));
 const endsStatement = (lead: string) => STATEMENT_ENDS.some((end) => lead.includes(end)) || lead.replace(REDIRECT_AMPERSANDS, '').includes(BACKGROUND);
-function statementsOf(pieces: Seen[]): Seen[][] {
+export function statementsOf(pieces: Seen[]): Seen[][] {
   const statements: Seen[][] = [];
   for (const piece of pieces) {
     const last = statements.at(-1);
@@ -241,7 +327,7 @@ function findingOf(command: string): DenyKey | null {
   return command.length > MAX_COMMAND_CHARS ? 'denyUnchecked' : null;
 }
 
-function gitSubcommand(argv: string[], from: number): string {
+export function gitOptionsEnd(argv: string[], from: number): { at: number; aliases: Map<string, string> } {
   const aliases = new Map<string, string>();
   let at = from;
   while ((argv[at] ?? '').startsWith('-')) {
@@ -250,6 +336,10 @@ function gitSubcommand(argv: string[], from: number): string {
     if (alias?.[1] && alias[2] !== undefined) aliases.set(alias[1], alias[2]);
     at += GIT_VALUE_OPTIONS.has(option) ? 2 : 1;
   }
+  return { at, aliases };
+}
+function gitSubcommand(argv: string[], from: number): string {
+  const { at, aliases } = gitOptionsEnd(argv, from);
   const word = argv[at] ?? '';
   return aliases.get(word) ?? word;
 }
@@ -271,17 +361,6 @@ function deniedSubcommand(subcommand: string): DenyKey | null {
   return GIT_DENY.find(([name]) => named(first, name))?.[1] ?? null;
 }
 
-const EVAL = 'eval';
-function codeWords(argv: string[]): string[] {
-  return programsAt(argv).flatMap((at) => {
-    const word = argv[at] ?? '';
-    const rest = argv.slice(at + 1);
-    if (nameIn(word, [EVAL])) return [rest.join(' ')];
-    const flag = nameIn(word, SHELLS) ? rest.findIndex((one) => SHELL_CODE_FLAG.test(one)) : -1;
-    const code = flag < 0 ? undefined : rest[flag + 1];
-    return code === undefined ? [] : [code];
-  });
-}
 interface Nested { word: string; code: boolean }
 function nestedOf(pieces: Seen[]): Nested[] {
   const code = new Set(pieces.flatMap((piece) => codeWords(piece.argv)));
@@ -289,7 +368,7 @@ function nestedOf(pieces: Seen[]): Nested[] {
   return [...[...code].map((word) => ({ word, code: true })), ...[...new Set(words)].map((word) => ({ word, code: false }))];
 }
 
-function seenPieces(command: string, code = true): Seen[] | null {
+export function seenPieces(command: string, code = true): Seen[] | null {
   const pieces = shellPieces(command);
   if (pieces.length > MAX_SIMPLE_COMMANDS) return null;
   const vars = assignmentsOf(pieces);
@@ -303,6 +382,8 @@ function shellDenial(command: string, depth: number, code = true): DenyKey | nul
   if (pieces.some((piece) => programIn(piece.argv, PRIVILEGE) !== undefined)) return 'denySudo';
   if (pieces.some((piece) => removesSystem(piece.argv))) return 'denyRmRoot';
   if (statementsOf(pieces).some(runsFetchedCode)) return 'denyPipeToShell';
+  const ruled = pieces.map(floorRuleDenial).find((denial) => denial !== null);
+  if (ruled) return ruled;
   const nested = nestedOf(pieces);
   if (depth >= MAX_SHELL_NESTING) return nested.length ? 'denyUnchecked' : null;
   for (const one of nested) {

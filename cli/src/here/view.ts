@@ -1,4 +1,4 @@
-import { ASK_ANSWERS, type HereAnswer, type HereAsk, type HereAskKind, type HereSessionShown, type HereStep } from '../../../server/src/here/here.shared.js';
+import type { HereAsk, HereSessionShown, HereStep } from '../../../server/src/here/here.shared.js';
 import { theme } from '../lib/output.js';
 import { cut } from '../chat/status.js';
 import { MARKS, stepLine, type StepMark } from '../chat/view.js';
@@ -11,8 +11,7 @@ const INDENT = '  ';
 const ASK_ROOM = 3;
 const ROW_INDENT = '    ';
 const SHOWS_OUTPUT = new Set(['Bash', 'BashSession', 'check']);
-const KEYS: Record<string, number> = { y: 0, a: 1, p: 1, n: 2 };
-const NOTE_OPTION = 4;
+const KEYS: Record<string, string> = { y: 'once', s: 'session', p: 'project', a: 'always', n: 'refuse' };
 
 export interface Drawn { lines: string[]; whole: string[] | null }
 
@@ -57,25 +56,32 @@ export function askLines(ask: HereAsk, root: string, width: number): string[] {
   const words = w().here;
   const preview = ask.kind === 'edit' ? stepLines({ name: ask.tool, input: ask.input, ok: null, output: '' }, root, width).lines.slice(1) : [];
   const subject = ask.kind === 'edit' ? relative(root, ask.subject) : ask.subject;
+  const heading = Object.entries(words.asks).find(([kind]) => kind === ask.kind)?.[1] ?? words.askOther;
   return [
     '',
-    `${theme.bill('?')} ${theme.heading(words.asks[ask.kind])} ${theme.command(cut(subject, Math.max(1, width - Bun.stringWidth(words.asks[ask.kind]) - ASK_ROOM)))}`,
+    `${theme.bill('?')} ${theme.heading(heading)} ${theme.command(cut(subject, Math.max(1, width - Bun.stringWidth(heading) - ASK_ROOM)))}`,
+    ...(ask.risk ? [`${INDENT}${theme.muted(cut(words.risk(ask.risk), width - INDENT.length))}`] : []),
     ...preview,
-    ...[...words.options[ask.kind], words.withNote].map((label, at) => `${INDENT}${theme.command(`${at + 1}.`)} ${label}`),
-    theme.muted(words.askHint),
+    ...[...ask.options.map((choice) => optionLabel(ask, choice)), words.withNote].map((label, at) => `${INDENT}${theme.command(`${at + 1}.`)} ${label}`),
+    theme.muted(words.askHint(ask.options.length + 1)),
   ];
 }
 
-export type Reply = { kind: 'answer'; answer: HereAnswer } | { kind: 'note' } | { kind: 'message' };
-export function replyOf(kind: HereAskKind, said: string): Reply {
+export type Reply = { kind: 'answer'; answer: string } | { kind: 'note' } | { kind: 'message' };
+export function replyOf(ask: HereAsk, said: string): Reply {
   const word = said.trim().toLowerCase();
-  if (word === String(NOTE_OPTION)) return { kind: 'note' };
-  const at = /^[1-9]$/.test(word) ? Number(word) - 1 : KEYS[word];
-  const answer = at === undefined ? undefined : ASK_ANSWERS[kind][at];
+  if (word === String(ask.options.length + 1)) return { kind: 'note' };
+  const answer = /^[1-9]$/.test(word) ? ask.options[Number(word) - 1] : ask.options.find((choice) => choice === KEYS[word]);
   return answer ? { kind: 'answer', answer } : { kind: 'message' };
 }
 
-export const optionLabel = (kind: HereAskKind, answer: HereAnswer): string => w().here.options[kind][ASK_ANSWERS[kind].indexOf(answer)] ?? answer;
+export function optionLabel(ask: HereAsk, answer: string): string {
+  const options = w().here.options;
+  const pattern = ask.patterns.join(', ');
+  if (answer === 'project') return options.project(pattern);
+  if (answer === 'always') return options.always(pattern);
+  return answer === 'once' || answer === 'session' || answer === 'refuse' ? options[answer] : answer;
+}
 
 export function modeLabel(session: Pick<HereSessionShown, 'mode' | 'approvals'>): string {
   const words = w().here;

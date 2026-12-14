@@ -42,6 +42,7 @@ export * from './db/here.js';
 export * from './db/evidence.js';
 export * from './db/decisions.js';
 export * from './db/rules.js';
+export * from './db/permissions.js';
 
 if (!listConnections().length) createConnection({ name: 'Claude Code', runtime: 'claude-code', provider: signInProvider('claude-code', 'local') });
 const CODER_TURNS = 80;

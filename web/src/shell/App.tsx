@@ -35,7 +35,7 @@ import { FlowList } from '../flows/FlowList';
 import { Agents } from '../agents/Agents';
 import { flowEdited } from '../flows/agentEdits';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
-import { api, emitChat, emitTaskEvent, setProducts, setServices, setStepTypes, type Notice, type Pipeline, type PluginShown, type Project, type State, type StreamedEntities, type Task, type TaskAction } from '../platform/api';
+import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, setStepTypes, type Notice, type Pipeline, type PluginShown, type Project, type State, type StreamedEntities, type Task, type TaskAction } from '../platform/api';
 import { Board } from '../tasks/Board';
 import { ChatColumn } from '../chat/ChatColumn';
 import { onChatLine } from '../platform/chatPlace';
@@ -96,6 +96,7 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     here_line: () => {}, here_step: () => {}, here_busy: () => {}, here_live: () => {}, here_ask: () => {}, here_queue: () => {}, here_returned: () => {}, here_session: () => {},
     flow_edit: (edit) => { flowEdited(edit); pointAtFlow(edit.pipeline); load(); },
     pulls: announces(PULLS_CHANGED),
+    asks: announces(ASKS_CHANGED),
   };
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;

@@ -21,6 +21,7 @@ export const projects = sqliteTable('projects', {
     prepare_command: text().notNull().default(''),
     icon: text().notNull().default(''),
     isolation: text().notNull().default('on'),
+    permission_template: text().notNull().default(''),
     hosts: text().notNull().default('[]'),
     carried: text().notNull().default('[]'),
     analysis_task: text(),

@@ -18,11 +18,12 @@ export interface Lifecycle {
   scheduleFired: { taskId: string; trigger: string };
   serviceEvent: { taskId: string; trigger: string; key: string };
   pullChanged: { taskId: string; number: number; state: string; review: string; checks: string };
+  askAnswered: { askId: string };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
 const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = {
   runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [],
-  taskCreated: [], taskMoved: [], stepFinished: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], scheduleFired: [], serviceEvent: [], pullChanged: [],
+  taskCreated: [], taskMoved: [], stepFinished: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], scheduleFired: [], serviceEvent: [], pullChanged: [], askAnswered: [],
 };
 export const queueChanged = () => announce('queueChanged', {});
 
