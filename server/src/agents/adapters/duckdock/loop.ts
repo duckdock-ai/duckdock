@@ -16,6 +16,7 @@ export const EMPTY_ANSWER_NOTE = 'Your last answer was empty. Continue the task,
 export const MAX_LENGTH_CUTS = 3;
 export const CONTINUE_AFTER_CUT = 'Your last answer was cut off by the output limit. Continue from where it stopped, and break the remaining work into smaller pieces.';
 export const STOPPED_TOOL = 'The run was stopped before this tool ran.';
+export const WITHDRAWN_TOOL = 'This tool is not available in this run. Go on without it.';
 
 export interface ToolAnswer { text: string; isError?: boolean; pictures?: Picture[] }
 export interface LoopTool {
@@ -59,6 +60,7 @@ interface Run {
   context: Message[];
   tools: Map<string, LoopTool>;
   decls: ToolDecl[];
+  withdrawn: Set<string>;
   turns: number;
   noticed: boolean;
   cuts: number;
@@ -91,6 +93,7 @@ async function malformed(run: Run, call: ToolCall, answer: string): Promise<Tool
 async function callTool(run: Run, call: ToolCall): Promise<ToolResult> {
   const { signal, guard } = run.spec;
   if (signal.aborted || run.ended) return failure(call.id, STOPPED_TOOL);
+  if (run.withdrawn.has(call.name)) return failure(call.id, WITHDRAWN_TOOL);
   const checked = checkedCall(call, run.tools);
   if (!checked.ok) return malformed(run, call, checked.answer);
   const { tool, parsed } = checked;
@@ -229,6 +232,15 @@ async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
   return looped ? failed(m().answerLoops) : yield* settle(run, answer);
 }
 
+const declOf = ({ name, description, inputSchema }: LoopTool): ToolDecl => ({ name, description, inputSchema });
+function declared(store: SessionStore, id: string, earlier: ToolDecl[], tools: LoopTool[]): ToolDecl[] {
+  const known = new Set(earlier.map((d) => d.name));
+  const added = tools.filter((t) => !known.has(t.name)).map(declOf);
+  const all = [...earlier, ...added];
+  if (added.length) store.append(id, { kind: 'tools', tools: all });
+  return all;
+}
+
 async function* limitsFor(spec: LoopSpec): AsyncGenerator<AgentEvent, ModelLimits | null> {
   try {
     const limits = await spec.port.limits(spec.model);
@@ -247,9 +259,11 @@ export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
   const opened = openSession(spec.store, { sessionId: spec.sessionId, fork: spec.fork, taskId: spec.taskId, system: spec.system });
   if (!opened) { yield failed(m().sessionLost); return; }
   yield { type: 'started', sessionId: opened.id };
+  const tools = new Map(spec.tools.map((t) => [t.name, t]));
+  const decls = declared(spec.store, opened.id, opened.tools, spec.tools);
   const run: Run = {
     spec, id: opened.id, system: opened.system, context: opened.context,
-    tools: new Map(spec.tools.map((t) => [t.name, t])), decls: spec.tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+    tools, decls, withdrawn: new Set(decls.flatMap((d) => (tools.has(d.name) ? [] : [d.name]))),
     turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, ended: null, emptied: false,
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };
