@@ -328,3 +328,12 @@ test('auto-merge merges a low-risk task with a passed check; the ladder counts w
   const state = await dock.call('trust.state', { project_id: project }, trustShape);
   expect(state.find((one) => one.step === 'auto_merge')?.stats).toMatchObject({ decided: 1, would: 1, by_rule: 1 });
 }, TEST_WITHIN_MS);
+
+test('with blocking on, a high-risk task is held even when its step criteria do not name risk', async () => {
+  const project = await trustedProject('Blocked by risk', [{ pattern: 'billing/**', level: 'high', why: '' }]);
+  for (const step of ['risk', 'block']) await dock.call('trust.set', { project_id: project, step, on: true }, z.unknown());
+  const risky = await startedIn(project, 'Risky but green', accepting('billing/c.txt'));
+  await settled(risky);
+  const gate = await until(async () => { const now = (await gateOfTask(risky))?.gate; return now?.checks[1]?.value === 'failed' ? now : undefined; }, WAIT_MS, 'the risk to be assessed');
+  expect(gate).toMatchObject({ state: 'unsatisfied', blocks: true, checks: [{ passed: true }, { left: '{{evidence.risk.status}}', value: 'failed', passed: false }] });
+}, TEST_WITHIN_MS);
