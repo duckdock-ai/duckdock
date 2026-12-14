@@ -1,3 +1,4 @@
+import type { RunFailed } from '../db.js';
 import { z } from 'zod';
 import { type StepType } from './steps.js';
 import { type RunOutcome } from './runtools.js';
@@ -76,6 +77,9 @@ export interface AgentRun {
   limited?: boolean;
   limitNoted?: Promise<unknown>;
   refused?: string;
+  failure?: string;
+  connectionId?: string | null;
+  failed?: RunFailed | null;
 }
 
 export interface Started { agent: Agent; sessionKey: string; session: AgentSession | null; stream: AsyncIterable<AgentEvent>; port: number; connectionId: string; again: Again }

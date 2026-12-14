@@ -1,9 +1,11 @@
 import type { Check, Combine } from '../shapes/condition.shared.js';
 import { m } from '../platform/i18n.js';
 import type { TaskEventName } from '../shapes/taskEvents.shared.js';
+import { ACCOUNT_FAILURES } from '../agents/connections.js';
+import { DEFAULT_FAILURE_MINUTES, sameFailuresPlace } from '../shapes/stepValues.shared.js';
 
 export interface RuleTemplate { key: string; event: TaskEventName; checks: Check[]; combine: Combine; command: string; input: Record<string, string>; decides: boolean }
-export interface SetTemplate { key: string; rules: RuleTemplate[] }
+export interface SetTemplate { key: string; rules: RuleTemplate[]; onByDefault?: true }
 
 const TASK = '{{task.id}}';
 const criteriaMet: Check = { left: '{{gate.state}}', operator: 'equals', right: 'satisfied' };
@@ -34,6 +36,11 @@ const reviewCheck = (): RuleTemplate => ({
   input: { project_id: '{{task.project}}', title: m().makeItACheckTitle, description: m().makeItACheckAbout },
 });
 
+const SAME_FAILURE_TASKS = 3;
+const sharedFailure: Check = { left: sameFailuresPlace(DEFAULT_FAILURE_MINUTES), operator: 'greater', right: String(SAME_FAILURE_TASKS - 1) };
+const accountFailure = (): Check => ({ left: '{{event.failure}}', operator: 'matches', right: `^(${[...ACCOUNT_FAILURES].join('|')})$` });
+const holdShared = (): RuleTemplate => ({ key: 'hold_shared_failure', event: 'run.failed', checks: [sharedFailure, accountFailure()], combine: 'any', command: 'problem.hold_tasks', input: { task_id: TASK, minutes: String(DEFAULT_FAILURE_MINUTES) }, decides: false });
+
 const SHIPPED_SETS: SetTemplate[] = [
   { key: 'solo', rules: [assessRisk, acceptGreen] },
   { key: 'team', rules: [assessRisk, holdUnmet, acceptSmall, mergeSmall] },
@@ -43,4 +50,5 @@ const SHIPPED_SETS: SetTemplate[] = [
 export const shippedSets = (): SetTemplate[] => [
   ...SHIPPED_SETS,
   { key: 'make_it_a_check', rules: [lessonCheck(), reviewCheck()] },
+  { key: 'system_problems', rules: [holdShared()], onByDefault: true },
 ];

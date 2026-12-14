@@ -10,6 +10,7 @@ import { EVENT_VALUE } from '../shapes/stepValues.shared.js';
 import { knownPlace } from './stepText.js';
 import { ruleInput } from './rules.js';
 import { shippedSets, type RuleTemplate } from './shippedRuleSets.js';
+import { ON_BY_DEFAULT } from '../shapes/ruleDefaults.shared.js';
 
 const REPORT_DAYS = 30;
 const REPORT_DAYS_MAX = 365;
@@ -192,6 +193,11 @@ export const ruleSetSave = define({
 const copyRules = (from: Rule[], owner: { project_id: string | null; set_id: string | null; from_set: string }, by: string, start: number): void => {
   from.forEach((rule, at) => addRule({ ...owner, shipped: '', off: 0, turned_on_by: by, ...rowOf({ ...draftOf(rule), name: shownRule(rule).name }, start + at) }));
 };
+
+export function applyDefaultRules(projectId: string): void {
+  const sets = shippedSets().filter((template) => template.onByDefault).flatMap((template) => { const set = shippedSet(template.key); return set ? [set] : []; });
+  for (const set of sets) copyRules(rulesOfSet(set.id), { project_id: projectId, set_id: null, from_set: set.id }, ON_BY_DEFAULT, rulesOf(projectId).length);
+}
 
 export const ruleSetCopy = define({
   name: 'rule_set.copy',
