@@ -26,8 +26,9 @@ and the result waits for you. You accept it or send it back with a note. Nothing
 without your decision.
 
 A lead agent in the chat turns what you ask into tasks and gives each one to the agent that fits.
-It never writes code itself. Agents work with the model you already have: Claude Code or Codex
-signed in on your machine, an API key, OpenRouter, or a local Ollama or LM Studio.
+It never writes code itself. Agents, and the lead agent too, work with the model you already have:
+Claude Code or Codex signed in on your machine, an API key, OpenRouter, an OpenAI-compatible server, or a
+local Ollama or LM Studio.
 
 > **Experimental.** Expect rough edges and changes between versions.
 
@@ -37,9 +38,10 @@ signed in on your machine, an API key, OpenRouter, or a local Ollama or LM Studi
 <tr><td><b>You decide what lands</b></td><td>Read the diff, the checks and the agent's report, then accept or send it back with a note. No agent can merge into your base branch.</td></tr>
 <tr><td><b>A lead agent that shows its work</b></td><td>Ask in plain words. The lead agent reads the project, creates tasks and reports back. When it wants to change an agent, a skill, a pipeline or a project setting, it shows a draft: a pointer opens the form and fills it in, or lists the changes, and nothing is saved until you say yes.</td></tr>
 <tr><td><b>Project knowledge</b></td><td>Decisions, rules and notes as pages that agents read before a task and search while they work. Every page shows who wrote it and where: the chat message or the task. What an agent wrote stays a note until a person confirms it.</td></tr>
-<tr><td><b>Pipelines when you want them</b></td><td>No pipeline by default. When a task needs more steps (build, your check command, a review agent, your decision, a merge or a pull request with CI), draw a pipeline on the canvas or ask the lead agent to draft one.</td></tr>
-<tr><td><b>Sandboxed by default</b></td><td>On Claude Code and DuckDock's own runtime, a task agent's shell runs in the operating system's sandbox on macOS and Linux: it writes only to its own worktree and cannot read DuckDock's data or your keys. A network address the project doesn't allow becomes a question to you: allow for this task, for the project, or refuse.</td></tr>
-<tr><td><b>Your models</b></td><td>Claude Code and Codex with their own sign-ins or API keys, OpenRouter, Ollama, LM Studio, or any OpenAI-compatible server through DuckDock's own agent runtime.</td></tr>
+<tr><td><b>Pipelines when you want them</b></td><td>No pipeline by default. When a task needs more steps (build, your check command, a review agent, your decision, a merge or a pull request that DuckDock watches until it is merged), draw a pipeline on the canvas, ask the lead agent to draft one, or start from a template. Ducks can run at the same time and meet at a join: three reviewers at once, or a council of models that answer blind and vote.</td></tr>
+<tr><td><b>Rules and limits you set</b></td><td>Permissions say what agents do without asking, what they ask you about and what they never do; your answer can become a rule for the task, the project or yourself. Rules you turn on act on task events, such as accepting a small task whose criteria are met. Token limits per task, per day and per week stop a run at its next tool call.</td></tr>
+<tr><td><b>Sandboxed by default</b></td><td>On every runtime, a task agent's shell runs in the operating system's sandbox on macOS and Linux: it writes only to its own worktree and cannot read DuckDock's data or your keys. An isolated project reaches only the hosts and local ports it lists, so a prepare step that runs <code>npm install</code> needs <code>registry.npmjs.org</code> on the list. A host an agent wants that isn't listed becomes a question to you: for this task, for the project, always for you, or refuse.</td></tr>
+<tr><td><b>Your models</b></td><td>Claude Code and Codex with their own sign-ins or API keys, OpenRouter, Ollama, LM Studio, or any OpenAI-compatible server through DuckDock's own agent runtime. Each run is weighed by the price of its own model, so a cheap model counts for less.</td></tr>
 </table>
 
 <p align="center">
@@ -60,9 +62,9 @@ signed in on your machine, an API key, OpenRouter, or a local Ollama or LM Studi
 | Linux | `DuckDock-Linux.AppImage` |
 
 Download from the [latest release](https://github.com/duckdock-ai/duckdock/releases/latest). The builds
-are not signed yet, so the system asks once: on macOS right-click DuckDock in Applications and choose
-**Open**; on Windows press **More info**, then **Run anyway**; on Linux make the AppImage executable and
-run it. Details in [the desktop app](https://docs.duckdock.ai/getting-started/desktop).
+are not signed yet, so the system asks once. On macOS press **Done** when it says it cannot check the app,
+then **Open Anyway** in *System Settings → Privacy & Security*. On Windows press **More info**, then **Run
+anyway**. On Linux make the AppImage executable and run it (Ubuntu 22.04 and later need FUSE 2: `libfuse2`, or `libfuse2t64` on 24.04). Details in [the desktop app](https://docs.duckdock.ai/getting-started/desktop).
 
 The app checks for new releases: on Windows and Linux it installs them, on macOS it shows the download.
 0.1.0 had no update address, so if you have it, download the newer version by hand once. To get daily
@@ -80,6 +82,10 @@ duckdock setup
 `setup` checks the machine, starts DuckDock, checks the model connection with one real request and
 opens the interface at `http://127.0.0.1:4401`. It offers to install DuckDock as a background service;
 without one, run `duckdock server run` in a terminal. `duckdock update` moves to a newer release.
+
+The browser needs a sign-in link: `setup` opens the interface with one, and later `duckdock dashboard`
+does the same. The link works once and the browser stays signed in. A browser opened at the plain address
+asks for the key of this machine instead.
 
 ## Quick start
 
@@ -138,6 +144,10 @@ local model.
 | **Codex** | The sign-in already on your machine, or an OpenAI API key. |
 | **DuckDock runtime** | DuckDock's own agent loop. An Anthropic or OpenAI API key, or an OpenAI-compatible address: OpenAI API · compatible, Ollama, LM Studio, vLLM, Groq, Mistral, Gemini · Google, Azure OpenAI. Its shell runs in `sandbox-exec` on macOS and bubblewrap on Linux. |
 
+The lead agent picks its runtime the same way, so the chat works with only an OpenAI key or a local
+server too. Whatever the runtime, every tool call passes DuckDock's checks, and the tokens count toward the
+project's limits.
+
 When a provider hits its limit, the connection is set aside until the reset and the next working
 connection of the same runtime takes over. More in [agents and connections](https://docs.duckdock.ai/concepts/agents-and-connections)
 and [isolation](https://docs.duckdock.ai/concepts/isolation).
@@ -148,6 +158,9 @@ The interface, the lead agent, the command line and outside agents over MCP all 
 commands.
 
 ```sh
+duckdock                         # talk to the lead agent of this project in the terminal
+duckdock here                    # work with one agent directly in this folder
+duckdock dashboard               # open the interface, signed in
 duckdock status                  # what each project is doing
 duckdock task create --project myproject --title "…" --start
 duckdock doctor --fix            # health checks, repairs what it can
@@ -164,9 +177,9 @@ Everything is at **[docs.duckdock.ai](https://docs.duckdock.ai/)**:
 | Section | What it covers |
 |---|---|
 | [Get started](https://docs.duckdock.ai/getting-started/install) | The desktop app or the command line, the introduction, the first project and task |
-| [Concepts](https://docs.duckdock.ai/concepts/tasks) | Projects, tasks, agents and connections, pipelines, review, knowledge, skills and plugins, isolation |
+| [Concepts](https://docs.duckdock.ai/concepts/tasks) | Projects, tasks, agents and routes, the lead agent, pipelines, review, knowledge, skills and plugins, isolation, permissions, rules, tokens and spending |
 | [Using DuckDock](https://docs.duckdock.ai/using/for-me-and-notifications) | For me and notifications, the Week view, code hosts and services, harness improvements |
-| [Guides](https://docs.duckdock.ai/guides/pull-request-and-ci) | Pull requests and CI, schedules, provider limits, writing a plugin |
+| [Guides](https://docs.duckdock.ai/guides/pull-request-and-ci) | Providers and local models, pull requests and CI, schedules, provider limits, measuring pipelines with evals, writing a plugin |
 | [Reference](https://docs.duckdock.ai/reference/cli) | The command line, the command API, step types, settings and environment variables |
 | [Troubleshooting](https://docs.duckdock.ai/reference/troubleshooting) and [FAQ](https://docs.duckdock.ai/reference/faq) | When DuckDock does not start, a connection fails or a task waits |
 
