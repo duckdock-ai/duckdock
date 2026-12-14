@@ -158,7 +158,7 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
 
 export const tellTask = (task: Pick<Task, 'id' | 'decides'>, text: string) => (task.decides ? api(`/tasks/${task.id}/reject`, 'POST', { comment: text }) : api(`/tasks/${task.id}/message`, 'POST', { text }));
 
-export interface ChatLine { id: number; project_id: string; ts: number; role: 'user' | 'agent' | 'tool' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up'; text: string; images: string; uuid?: string | null }
+export interface ChatLine { id: number; project_id: string; ts: number; role: 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up'; text: string; images: string; uuid?: string | null; outcome: string }
 export interface Decision { task_id: string; summary: string; options: { label: string; action: string; comment: string }[]; chosen: number | null; result: string | null; outdated?: boolean }
 export function decisionOf(line: ChatLine): Decision | null {
   try {
