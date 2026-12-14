@@ -46,16 +46,18 @@ function asked(task: Task, change: string, claim: string): string {
 async function doubted(project: Project, task: Task, claim: string): Promise<string> {
   const change = await taskDiff(project, task).catch(() => '');
   const id = newId();
-  startRunRow({ id, kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: DOUBTER, runtime: RUNTIME, connectionId: connectionFor({ runtime: RUNTIME, connection_id: roleRun('doubt').connectionId })?.id ?? null });
+  startRunRow({ id, kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: DOUBTER, runtime: RUNTIME, model: roleRun('doubt').model, connectionId: connectionFor({ runtime: RUNTIME, connection_id: roleRun('doubt').connectionId })?.id ?? null });
   let spent = NOTHING_SPENT;
+  let model = roleRun('doubt').model;
   let ok = false;
   try {
     const role = roleRun('doubt');
     const answer = await askModelSpent({ system: SYSTEM, prompt: asked(task, change, claim), model: role.model || undefined, connectionId: role.connectionId });
     spent = answer.spent;
+    model = answer.model;
     ok = true;
     return answer.text;
-  } finally { endRunRow(id, ok ? 'ok' : 'error', spent); }
+  } finally { endRunRow(id, ok ? 'ok' : 'error', spent, model); }
 }
 
 export const doubtAsk = define({

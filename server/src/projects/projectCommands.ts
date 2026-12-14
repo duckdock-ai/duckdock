@@ -90,10 +90,10 @@ export const projectBranches = define({
 });
 
 const ICON_LENGTH = 8;
-const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'gate', 'risk_paths'] as const;
+const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths'] as const;
 const unique = (list: string[]) => JSON.stringify([...new Set(list)]);
-interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
-function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens, gate, risk_paths }: Extras) {
+interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
+function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens, weekly_budget_tokens, gate, risk_paths }: Extras) {
   return {
     ...(gate ? { gate: JSON.stringify(gate) } : {}),
     ...(risk_paths ? { risk_paths: JSON.stringify(risk_paths) } : {}),
@@ -104,6 +104,7 @@ function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task
     ...(carried ? { carried: unique(carried) } : {}),
     ...(task_budget_tokens !== undefined ? { task_budget_tokens } : {}),
     ...(daily_budget_tokens !== undefined ? { daily_budget_tokens } : {}),
+    ...(weekly_budget_tokens !== undefined ? { weekly_budget_tokens } : {}),
   };
 }
 
@@ -131,7 +132,7 @@ export const projectUpdate = define({
   form: settingsForm,
   touches: (given) => PROJECT_FIELDS.filter((field) => given[field] !== undefined || (field === 'hosts' && given.remove_hosts !== undefined)).map((field) => ({ kind: 'setting' as const, id: field, act: 'changes' as const })),
   effect: 'write',
-  description: 'Change the settings of a project: name, icon (one emoji shown beside the name; empty for none), slots (agents at once), archive_days (how long finished tasks stay on the board, 0 for always), base_branch, pipeline_id (null for none), check_command, carried (paths git ignores, such as .env, copied into the fresh working copy of every task before the prepare command), task_budget_tokens and daily_budget_tokens (limits in tokens the model reported for one task and for the project per day, 0 for none; a run does not start past a limit), prepare_command (run once in the fresh working copy of every task before its first agent, for example to install dependencies; empty for none), isolation (on: the shell of an agent may write only inside the working copy of its task and reach only the hosts listed; off: no such limit), agents_start (on: subtasks a task agent proposes start at once within slots and budgets), repo_settings (on: agents also load .claude/settings.json of the repository, hooks included; off by default; only a person changes it), hosts (names to add to the hosts the shell of an isolated agent may reach, such as registry.npmjs.org or *.github.com), remove_hosts (names to take off that list), notify (for each kind of task notice: decision, question, stopped, merged, whether it wakes the lead agent, as {"decision": {"lead": true}}; how each person is told is their own notification settings), properties (of its tasks), links (to other projects), statuses (board columns). Only what is given changes.',
+  description: 'Change the settings of a project: name, icon (one emoji shown beside the name; empty for none), slots (agents at once), archive_days (how long finished tasks stay on the board, 0 for always), base_branch, pipeline_id (null for none), check_command, carried (paths git ignores, such as .env, copied into the fresh working copy of every task before the prepare command), task_budget_tokens, daily_budget_tokens and weekly_budget_tokens (weighted token limits per task, per day and per seven days, 0 for none; see spend.project), prepare_command (run once in the fresh working copy of every task before its first agent, for example to install dependencies; empty for none), isolation (on: the shell of an agent may write only inside the working copy of its task and reach only the hosts listed; off: no such limit), agents_start (on: subtasks a task agent proposes start at once within slots and budgets), repo_settings (on: agents also load .claude/settings.json of the repository, hooks included; off by default; only a person changes it), hosts (names to add to the hosts the shell of an isolated agent may reach, such as registry.npmjs.org or *.github.com), remove_hosts (names to take off that list), notify (for each kind of task notice: decision, question, stopped, merged, whether it wakes the lead agent, as {"decision": {"lead": true}}; how each person is told is their own notification settings), properties (of its tasks), links (to other projects), statuses (board columns). Only what is given changes.',
   input: z.object({
     id: z.string(),
     name: z.string().optional(),
@@ -151,6 +152,7 @@ export const projectUpdate = define({
     commands: namedCommands.optional().describe('Named commands of the project a person starts with one click, such as a dev server: each has a name and a shell line. The whole list is replaced.'),
     task_budget_tokens: z.number().int().min(0).optional(),
     daily_budget_tokens: z.number().int().min(0).optional(),
+    weekly_budget_tokens: z.number().int().min(0).optional(),
     notify: z.record(z.string(), z.unknown()).optional(),
     properties: z.array(z.unknown()).optional(),
     links: z.array(z.unknown()).optional(),

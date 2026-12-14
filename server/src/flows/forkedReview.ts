@@ -11,6 +11,7 @@ import { handleAgentEvent, noAgentEvents, type AgentEventHandlers, type RunSpec 
 import { existsSync } from 'node:fs';
 import { getConnection, getProject, markRunReviewable, reviewableRun, getTask, listAgents } from '../db.js';
 import { connectionEnv, modelFor } from '../agents/connections.js';
+import { weighedOf } from '../agents/prices.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
 import { Again, AgentRun, Started, agentSessions } from './agentRun.js';
@@ -55,19 +56,21 @@ const onReviewEvent: AgentEventHandlers<Reviewing> = {
   finished: (ev, { told }) => { told.ok = ev.ok; },
 };
 
-export interface Reviewed { saved: string[]; ok: boolean; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; cache_write_hour: number }
+export interface Reviewed { saved: string[]; ok: boolean; model: string; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; cache_write_hour: number; weighted: number }
 export async function forkedReview(taskId: string, prompt: string, allowed: (tool: string) => boolean, role: RunRole): Promise<Reviewed | null> {
   const kept = reviewOf(taskId);
   if (!kept) return null;
   const outcome = emptyOutcome();
   const own = runToolParts({ ...kept.ctx, outcome }, kept.runtime.ownTools === true);
-  const told: Reviewed = { saved: outcome.saved, ok: false, tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0 };
+  const told: Reviewed = { saved: outcome.saved, ok: false, model: kept.spec.model, tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0, weighted: 0 };
   const guard: RunSpec['guard'] = (tool) => (allowed(tool) ? { allow: true } : { allow: false, reason: m().deniedByPolicy });
   try {
     const model = serviceRun(role, { model: kept.spec.model, connectionId: kept.connectionId }).model;
+    told.model = model;
     for await (const ev of kept.runtime.start({ ...kept.spec, model, prompt, images: [], sessionId: kept.sessionId, fork: true, abort: new AbortController(), tools: { ...kept.spec.tools, ...own.tools }, native: own.native, guard })) {
       handleAgentEvent(onReviewEvent, ev, { told });
     }
   } finally { own.close(); }
+  told.weighted = weighedOf(told.model, told);
   return told;
 }

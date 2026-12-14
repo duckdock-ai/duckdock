@@ -31,7 +31,7 @@ function stepped(taskId: string, steps: { name: string; kind: string; status: 'd
 
 function spent(taskId: string, kind: (typeof RUN_KIND)[keyof typeof RUN_KIND], tokens: number) {
   const id = newId();
-  startRunRow({ id, kind, projectId: project.id, taskId, agent: 'Coder', runtime: 'claude-code', connectionId: null });
+  startRunRow({ id, kind, projectId: project.id, taskId, agent: 'Coder', runtime: 'claude-code', model: '', connectionId: null });
   endRunRow(id, 'ok', { tokens_in: tokens, tokens_out: 0 });
 }
 

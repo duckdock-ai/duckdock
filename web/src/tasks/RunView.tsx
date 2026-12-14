@@ -10,7 +10,7 @@ import { useT, type Dict } from '../platform/i18n';
 import { useNow } from '../platform/clock';
 import { showPipeline } from '../platform/route';
 
-interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; part_of?: string | null; started: number; ended: number | null; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number }
+interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; part_of?: string | null; started: number; ended: number | null; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number }
 interface Run { id: string; flow_id: string; flow_name: string; status: string; source: string; started: number; ended: number | null; steps: RunStep[] }
 
 const STATE_VARIANT = { done: 'green', held: 'purple', failed: 'red', stopped: 'neutral', running: 'blue' } as const;

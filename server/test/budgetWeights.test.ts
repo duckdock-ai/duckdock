@@ -5,14 +5,15 @@ import { overBudget } from '../src/projects/budget.js';
 import { answer } from '../src/chat/chat.js';
 import { conversationRemember } from '../src/chat/remember.js';
 import { run } from '../src/platform/command.js';
+import { pricedOf, REFERENCE_MODEL } from '../src/agents/prices.js';
 
 const CACHED_RUN = { tokens_in: 1_000_000, tokens_out: 20_000, cache_read: 900_000, cache_write: 40_000 };
 const WEIGHTED = 255_000;
 const project = createProject({ name: 'Budget', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 const task = createTask({ project_id: project.id, title: 'Read a lot' });
 const id = newId();
-startRunRow({ id, kind: RUN_KIND.work, projectId: project.id, taskId: task.id, agent: 'Researcher', runtime: 'claude-code', connectionId: null });
-endRunRow(id, 'ok', CACHED_RUN);
+startRunRow({ id, kind: RUN_KIND.work, projectId: project.id, taskId: task.id, agent: 'Researcher', runtime: 'claude-code', model: '', connectionId: null });
+endRunRow(id, 'ok', pricedOf(REFERENCE_MODEL, CACHED_RUN));
 const now = () => getProject(project.id) ?? project;
 
 test('a budget weighs tokens by price, so a cached run does not use it up at full weight', () => {
@@ -34,11 +35,11 @@ test('a cache write weighs by how long it is kept, as each run reported it, what
   const chatty = createProject({ name: 'Hour cache', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
   const since = Date.now() - 1;
   const lead = newId();
-  startRunRow({ id: lead, kind: RUN_KIND.lead, projectId: chatty.id, agent: 'Lead', runtime: 'claude-code', connectionId: null });
-  endRunRow(lead, 'ok', { tokens_in: 1_000, tokens_out: 0, cache_read: 0, cache_write: 1_000, cache_write_hour: 0 });
+  startRunRow({ id: lead, kind: RUN_KIND.lead, projectId: chatty.id, agent: 'Lead', runtime: 'claude-code', model: '', connectionId: null });
+  endRunRow(lead, 'ok', pricedOf(REFERENCE_MODEL, { tokens_in: 1_000, tokens_out: 0, cache_read: 0, cache_write: 1_000, cache_write_hour: 0 }));
   expect(projectSpentSince(chatty.id, since)).toBe(1_250);
   const work = newId();
-  startRunRow({ id: work, kind: RUN_KIND.work, projectId: chatty.id, taskId: task.id, agent: 'Coder', runtime: 'claude-code', connectionId: null });
-  endRunRow(work, 'ok', { tokens_in: 1_000, tokens_out: 0, cache_read: 0, cache_write: 1_000, cache_write_hour: 1_000 });
+  startRunRow({ id: work, kind: RUN_KIND.work, projectId: chatty.id, taskId: task.id, agent: 'Coder', runtime: 'claude-code', model: '', connectionId: null });
+  endRunRow(work, 'ok', pricedOf(REFERENCE_MODEL, { tokens_in: 1_000, tokens_out: 0, cache_read: 0, cache_write: 1_000, cache_write_hour: 1_000 }));
   expect(projectSpentSince(chatty.id, since)).toBe(3_250);
 });

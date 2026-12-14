@@ -12,4 +12,5 @@ export const spentTokens = {
   cache_read: integer().notNull().default(0),
   cache_write: integer().notNull().default(0),
   cache_write_hour: integer().notNull().default(0),
+  weighted: integer().notNull().default(0),
 };

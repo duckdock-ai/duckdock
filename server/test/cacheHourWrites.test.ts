@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { pulseMeter } from '../src/agents/pulse.js';
-import { optionsFor } from '../src/agents/adapters/claude.js';
+import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 
 type Taken = Parameters<ReturnType<typeof pulseMeter>['take']>[0];
@@ -23,7 +23,7 @@ test('without the split, a run counts its writes by the lifetime it asked for', 
 });
 
 const runSpec = (resumed?: boolean): RunSpec => ({ cwd: '/nowhere', prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }), waitsOnPerson: () => true, ...(resumed === undefined ? {} : { resumedAfterPerson: resumed }) });
-const ttlOf = (spec: RunSpec) => { const options = optionsFor(spec, { seen: new Set(), noticed: false }); return typeof options.settings === 'object' ? options.settings.promptCacheTtl : undefined; };
+const ttlOf = (spec: RunSpec) => { const options = optionsFor(spec, turnsOf()); return typeof options.settings === 'object' ? options.settings.promptCacheTtl : undefined; };
 
 test('a task run keeps its cache five minutes even before a person step, and an hour only when it resumes after a person', () => {
   expect(ttlOf(runSpec())).toBe('5m');

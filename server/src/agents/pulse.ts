@@ -1,5 +1,6 @@
 import type { SDKPartialAssistantMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { Opening, Pulse } from './pulse.shared.js';
+import type { Billed } from '../shapes/tokens.shared.js';
 
 type StreamEvent = SDKPartialAssistantMessage['event'];
 
@@ -45,6 +46,18 @@ export function pulseMeter(started = Date.now(), hourByDefault = false) {
       return false;
     },
     pulse: (): Pulse => ({ started, tokens: settled + current, ...prompt.shown(), thinking, thought }),
+  };
+}
+
+export function billedPulse(started = Date.now()) {
+  const prompt = promptTally();
+  let output = 0;
+  return {
+    add(spent: Billed): Pulse {
+      prompt.add(spent.tokens_in, spent.cache_read ?? 0, spent.cache_write ?? 0, spent.cache_write_hour ?? 0);
+      output += spent.tokens_out;
+      return { started, tokens: output, ...prompt.shown(), thinking: null, thought: 0 };
+    },
   };
 }
 

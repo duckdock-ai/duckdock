@@ -40,11 +40,11 @@ test('a step contract holds the report until every mark is answered and the doub
   expect(await tool('report_result').run(marked, ctx)).toContain('ask_doubter');
   expect(ctx.outcome.result).toBeNull();
   const failedDoubt = newId();
-  startRunRow({ id: failedDoubt, kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: 'Doubter', runtime: 'claude-code', connectionId: null });
+  startRunRow({ id: failedDoubt, kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: 'Doubter', runtime: 'claude-code', model: '', connectionId: null });
   endRunRow(failedDoubt, 'error', NOTHING_SPENT);
   expect(await tool('report_result').run(marked, ctx)).toContain('ask_doubter');
   const doubt = newId();
-  startRunRow({ id: doubt, kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: 'Doubter', runtime: 'claude-code', connectionId: null });
+  startRunRow({ id: doubt, kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: 'Doubter', runtime: 'claude-code', model: '', connectionId: null });
   endRunRow(doubt, 'ok', NOTHING_SPENT);
   expect(await tool('report_result').run(marked, ctx)).toContain('Recorded');
   expect(ctx.outcome.result?.unverified).toBe('the restart');

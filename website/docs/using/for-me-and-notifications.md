@@ -49,7 +49,7 @@ A table: one row per kind of event, one column per channel. Tick where each kind
 | An agent asks | An agent stopped to ask you. |
 | Returned or failed | A task stopped or a step did not pass. |
 | Done | A task finished or was merged into its branch. |
-| Token budget | A project spent 80% or all of its daily limit. |
+| Token budget | A project spent 80% or all of its daily or weekly limit. |
 | Improvement proposed | A change to a pipeline, an agent or a skill waits for a decision. |
 | Daily digest | The summary once a day. |
 

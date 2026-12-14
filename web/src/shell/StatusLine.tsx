@@ -97,7 +97,7 @@ const TODAY_WIDTH = 320;
 function TodaySpend({ spend }: { spend: AgentSpend[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const all = spend.reduce(addSpent, { tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0 });
+  const all = spend.reduce(addSpent, { tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0, weighted: 0 });
   const total = spentOf(all);
   const rows = [...spend].sort((a, b) => spentOf(b) - spentOf(a));
   const card = (

@@ -10,7 +10,7 @@ import { hereGet, hereOpen, hereSet, hereStop } from '../src/here/hereCommands.j
 import { hereGuard } from '../src/here/hereGuard.js';
 import { askOf, endTurn } from '../src/here/hereState.js';
 import { git, repository, until } from './instance.js';
-import { GUARD_WAIT_S, optionsFor } from '../src/agents/adapters/claude.js';
+import { GUARD_WAIT_S, optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 
 const operator = { kind: 'operator' } as const;
@@ -165,7 +165,7 @@ describe('the guard of a folder session', () => {
 describe('the guard hook of Claude Code', () => {
   test('waits for a person and blocks on failure only in a session that asks one; a task guard keeps the default', () => {
     const spec: RunSpec = { cwd: tmpdir(), prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }) };
-    const hookOf = (one: RunSpec) => optionsFor(one, { seen: new Set(), noticed: false }).hooks?.PreToolUse?.[0];
+    const hookOf = (one: RunSpec) => optionsFor(one, turnsOf()).hooks?.PreToolUse?.[0];
     expect(hookOf(spec)?.timeout).toBeUndefined();
     expect(hookOf(spec)?.onFailure).toBeUndefined();
     expect(hookOf({ ...spec, asksPerson: true })).toMatchObject({ timeout: GUARD_WAIT_S, onFailure: 'block' });

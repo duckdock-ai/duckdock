@@ -12,6 +12,7 @@ import { m } from '../src/platform/i18n.js';
 import { askAnswer } from '../src/flows/permissionCommands.js';
 import { createProject, createTask, getProject, getTask, listEvents, noteReport, openAsksOfTask, setTask, taskReport, type Stage, type Task } from '../src/db.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
+import { runSpend } from '../src/agents/runSpend.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-denial-pause-'));
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
@@ -23,7 +24,7 @@ const LOOK = { command: 'ls' };
 
 function runOf(task: Task): AgentRun {
   const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
-  return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
+  return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
 async function pausedAsk(task: Task): Promise<string> {
   const paused = runOf(task);

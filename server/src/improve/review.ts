@@ -105,18 +105,20 @@ export async function reviewProject(project: Project): Promise<Reviewed> {
   reviewing.add(project.id);
   const runId = newId();
   const role = serviceRun('improvement');
-  startRunRow({ id: runId, kind: RUN_KIND.improvement, projectId: project.id, agent: IMPROVER, runtime: RUNTIME, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null });
+  startRunRow({ id: runId, kind: RUN_KIND.improvement, projectId: project.id, agent: IMPROVER, runtime: RUNTIME, model: role.model, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null });
   let spent = NOTHING_SPENT;
+  let model = role.model;
   let ok = false;
   try {
     const said = await askModelSpent({ system: SYSTEM, prompt: asked(project, signals), model: role.model || undefined, connectionId: role.connectionId });
     spent = said.spent;
+    model = said.model;
     const answer = answerOf(said.text);
     if (!answer) throw new CommandError('invalid', `${m().improveUnreadable}: ${said.text.slice(0, UNREADABLE_SHOWN_CHARS)}`);
     ok = true;
     return { ...file(project, answer, runId), tokens: spent.tokens_in + spent.tokens_out };
   } finally {
-    endRunRow(runId, ok ? 'ok' : 'error', spent);
+    endRunRow(runId, ok ? 'ok' : 'error', spent, model);
     reviewing.delete(project.id);
   }
 }

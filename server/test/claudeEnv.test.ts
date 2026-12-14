@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { optionsFor } from '../src/agents/adapters/claude.js';
+import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { leadOptions } from '../src/chat/chat.js';
 import { createProject, currentConversation, getProject } from '../src/db.js';
@@ -21,7 +21,7 @@ const OWN = { ANTHROPIC_BASE_URL: 'http://127.0.0.1:1', ANTHROPIC_AUTH_TOKEN: 'o
 const spec: RunSpec = { cwd: repo, prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: OWN, tools: {}, guard: () => ({ allow: true }) };
 
 test('Claude Code gets the connection and DuckDock variables it is given, and none of the server\'s inherited secrets', () => {
-  const env = optionsFor(spec, { seen: new Set(), noticed: false }).env ?? {};
+  const env = optionsFor(spec, turnsOf()).env ?? {};
   for (const name of Object.keys(SERVER_SECRETS)) expect(env[name]).toBeUndefined();
   expect(env).toMatchObject(OWN);
   expect(env.PATH).toBe(process.env.PATH);

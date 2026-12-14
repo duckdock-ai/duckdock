@@ -14,6 +14,7 @@ import { decide, type Scoped } from '../src/flows/permissions.js';
 import { applyTemplate } from '../src/flows/permissionTemplates.js';
 import { leadAllowed, leadConsent } from '../src/chat/leadConsent.js';
 import { createProject, createTask, getAsk, getProject, livePermissionRules, openAsksOfConversation, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
+import { runSpend } from '../src/agents/runSpend.js';
 
 const copy = mkdtempSync(join(tmpdir(), 'duckdock-permissions-'));
 afterAll(() => rmSync(copy, { recursive: true, force: true }));
@@ -30,7 +31,7 @@ function runOf(task: Task): AgentRun {
   const project = getProject(task.project_id);
   if (!project) throw new Error('no project');
   const at = { project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
-  return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
+  return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
 const bash = (agentRun: AgentRun, command: string) => guardOf(agentRun)('Bash', { command }, true);
 const scoped = (project: string, more: Partial<Scoped> = {}): Scoped => ({ project, person: 'local', step: '', agent: '', task: '', session: '', ...more });

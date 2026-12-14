@@ -7,10 +7,12 @@ export type CatalogProvider = (typeof CATALOG_PROVIDERS)[number];
 export const MODELS_DEV_URL = 'https://models.dev/api.json';
 
 const reasoningShape = z.object({ efforts: z.array(z.string()).optional(), budget: z.boolean().optional(), toggle: z.boolean().optional() });
-const modelShape = z.object({ context: z.number().optional(), output: z.number().optional(), reasoning: reasoningShape.nullable() });
+const costShape = z.object({ input: z.number(), output: z.number(), cache_read: z.number().optional(), cache_write: z.number().optional() });
+const modelShape = z.object({ context: z.number().optional(), output: z.number().optional(), reasoning: reasoningShape.nullable(), cost: costShape.optional() });
 const catalogShape = z.record(z.string(), z.record(z.string(), modelShape));
 export type Reasoning = z.infer<typeof reasoningShape>;
 export type CatalogModel = z.infer<typeof modelShape>;
+export type CatalogCost = z.infer<typeof costShape>;
 export type Catalog = z.infer<typeof catalogShape>;
 
 const CATALOG: Catalog = catalogShape.parse(bundledCatalog);
@@ -52,6 +54,7 @@ const sourceModel = z.object({
   reasoning: z.boolean().optional(),
   reasoning_options: z.array(sourceOption).optional(),
   limit: z.object({ context: z.number().optional(), output: z.number().optional() }).optional(),
+  cost: z.object({ input: z.number(), output: z.number(), cache_read: z.number().optional(), cache_write: z.number().optional() }).optional(),
 });
 const sourceCatalog = z.record(z.string(), z.object({ models: z.record(z.string(), z.unknown()) }));
 const NOT_EFFORTS = new Set(['none', 'default']);
@@ -67,6 +70,12 @@ function reasoningOf(model: z.infer<typeof sourceModel>): Reasoning | null {
   };
 }
 
+function costOf(cost: CatalogCost): CatalogCost {
+  return { input: cost.input, output: cost.output, ...(cost.cache_read !== undefined ? { cache_read: cost.cache_read } : {}), ...(cost.cache_write !== undefined ? { cache_write: cost.cache_write } : {}) };
+}
+
+export const catalogLists = (catalog: Catalog = CATALOG): Record<string, CatalogModel>[] => Object.values(catalog);
+
 export function catalogFromModelsDev(raw: string): Catalog {
   const source = parseJson(raw, sourceCatalog);
   return Object.fromEntries(CATALOG_PROVIDERS.flatMap((provider) => {
@@ -75,7 +84,7 @@ export function catalogFromModelsDev(raw: string): Catalog {
     const entries = Object.entries(models).flatMap(([id, value]): [string, CatalogModel][] => {
       const model = readJson(value, sourceModel);
       if (!model) return [];
-      return [[id, { ...(model.limit?.context ? { context: model.limit.context } : {}), ...(model.limit?.output ? { output: model.limit.output } : {}), reasoning: reasoningOf(model) }]];
+      return [[id, { ...(model.limit?.context ? { context: model.limit.context } : {}), ...(model.limit?.output ? { output: model.limit.output } : {}), reasoning: reasoningOf(model), ...(model.cost ? { cost: costOf(model.cost) } : {}) }]];
     });
     return [[provider, Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b)))]];
   }));

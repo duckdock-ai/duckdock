@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject, currentConversation, getProject } from '../src/db.js';
 import { leadOptions } from '../src/chat/chat.js';
-import { optionsFor } from '../src/agents/adapters/claude.js';
+import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { run } from '../src/platform/command.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
@@ -24,7 +24,7 @@ const appended = (options: ReturnType<typeof optionsFor>) => (typeof options.sys
 const lead = () => leadOptions(present(getProject(project.id), 'project'), { text: '', images: [] }, new AbortController(), currentConversation(project.id));
 
 test('a task agent does not load the settings of the repository, so its hooks do not run, but it reads both instruction files', () => {
-  const options = optionsFor(spec(), { seen: new Set(), noticed: false });
+  const options = optionsFor(spec(), turnsOf());
   expect(options.settingSources).toEqual([]);
   expect(appended(options)).toContain('Run the tests before you finish.');
   expect(appended(options)).toContain('Prefer small commits.');
@@ -42,5 +42,5 @@ test('only a person turns on the settings of the repository, and then agents loa
   expect(refused).toContain(m().onlyPersonRepoSettings);
   await run(projectUpdate, { id: project.id, repo_settings: 'on' }, { kind: 'operator' });
   expect(lead().settingSources).toEqual(['project']);
-  expect(optionsFor(spec(true), { seen: new Set(), noticed: false }).settingSources).toEqual(['project']);
+  expect(optionsFor(spec(true), turnsOf()).settingSources).toEqual(['project']);
 });
