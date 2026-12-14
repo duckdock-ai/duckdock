@@ -8,6 +8,9 @@ description: The canvas, the step panel, trying a step and a whole pipeline, pub
 A pipeline is drawn on a canvas. Each step (a duck) is a card; lines lead out of it by its outcomes. What you
 draw is the pipeline's draft; tasks go by published versions only.
 
+Pipelines are optional. A new project has none, and each task goes to one agent (see
+[Agents and routes](./agents-and-routes.md)). Draw a pipeline when a task needs more steps than that.
+
 ## The canvas
 
 A pipeline reads from left to right. A step has one input on its left edge and a dot for each outcome on its
@@ -27,21 +30,23 @@ right. The main outcome sits level with the input, so a plain chain of steps is 
 - **Notes.** A step can carry a note for people, shown on its card when you ask. Sticky notes with Markdown and
   one of seven colours sit anywhere on the canvas (**Shift+S**). They are saved with the layout and change no
   version.
-- **Tidy up** lays the steps out again and resets the bends you set by hand.
+- <Label>Tidy up</Label> lays the steps out again and resets the bends you set by hand.
 - **Pass counters.** Pick a period (24 hours, 7 days or 30 days) and each step shows how many times it passed
   and failed, and each line how many tasks took it (`pipeline.counts`).
-- **Code.** The *Code* tab shows the whole pipeline as JSON; the diagram follows when you apply it.
+- **Code.** The <Label>Code</Label> tab shows the whole pipeline as JSON; the diagram follows when you apply it.
 
-When the lead agent changes a pipeline you have open, you see it happen step by step: which step it adds,
-changes or connects. Your own unsaved edits stay on the screen, and the version before the agent's change is
-kept under *Versions*.
+The lead agent does not save a pipeline by itself. When it proposes one, or a change to one, the editor opens
+it as a [draft](./drafts.md): a pointer adds, changes and connects the steps on the canvas at the pace you can
+follow, and the draft panel lists what changes. Nothing is saved until you press <Label>Save</Label>;
+<Label>Do not save</Label> drops it. Once saved, the version before the change is kept under
+<Label>Versions</Label>.
 
 ## Group frames {#group-frames}
 
 A group frame draws a box with a name and a short description (up to 145 characters) around neighbouring
 steps, such as "Checks" or "Delivery". It explains the pipeline to people. It does not change how tasks go.
 
-- Select steps and press **⌘G** (or *Group steps* in the step menu). **⇧⌘G** or *Ungroup* removes the frame.
+- Select steps and press **⌘G** (or <Label>Group steps</Label> in the step menu). **⇧⌘G** or <Label>Ungroup</Label> removes the frame.
 - Double-click the frame to rename it or change its description. Drag the frame to move its steps.
 - Collapse a frame to a single chip to hide the detail. Lines that cross the frame are drawn dashed to the
   chip. Which frames are open is remembered in your browser, for you only.
@@ -63,26 +68,28 @@ Opening a step opens its panel. The header holds the name, the type, the note an
 - **Parameters**: what the step does. For an agent step, the agent is picked like an account and shown as a
   card of what it brings: model, effort, skills, browser. The model and the effort belong to the agent and are
   changed in the agent's own dialog, never copied onto the step. Optional parameters wait behind
-  **Add option**.
+  <Label>Add option</Label>.
 - **Settings**: how the step runs: tries and the pause between them, what to do after the last failure, the
   time limit, one at a time, and the board column a task shows while it stands here. See
   [When a step fails](./pipelines.md#when-a-step-fails).
-- **What this step can reach**: only what the step narrows on top of its agent, one control per row. See
-  [What a step may reach](./pipelines.md#what-a-step-may-reach).
+- <Label>What this step can reach</Label>: only what the step narrows on top of its agent, one control per row. See
+  [What a step may reach](./pipelines.md#what-a-step-may-reach). <Label>Sub-agents</Label> follows the agent
+  unless you pick off or a number up to six for this step; sub-agents are off unless allowed, because each one
+  reads the context again.
 
 The full view of the panel adds, around the parameters, the **input** (the lines that lead in and the values
 that can be dragged into a field) and the **output** (where each outcome leads).
 
 A field that names a DuckDock object (a project, a pipeline, an agent, a task, a page, a connection) is picked
-from a list by name, or given by id or by a DuckDock link. A field that takes text has two modes, *Fixed* and
-*Expression*; see [Expressions](./expressions.md).
+from a list by name, or given by id or by a DuckDock link. A field that takes text has two modes,
+<Label>Fixed</Label> and <Label>Expression</Label>; see [Expressions](./expressions.md).
 
 Everything in the panel is the step's own data and is saved with the pipeline, so the lead agent changes the
 same fields you do.
 
 ## Trying a step {#trying-a-step}
 
-A step that talks to a service (`service`, `request`) has **Try the step** in its panel. It sends what the step
+A step that talks to a service (`service`, `request`) has <Label>Try the step</Label> in its panel. It sends what the step
 would send, right now, and shows the request and the answer. The action is real: a message is posted, a run
 is started. Pick a task to fill in the task's values from it; without a task they stay empty, and so do the
 fields of earlier steps. After a try, later steps know the fields of its answer. The lead agent does the same
@@ -90,14 +97,14 @@ with the command `pipeline.try_step`.
 
 ## Trying the whole path {#trying-the-whole-path}
 
-**Try the path** runs the draft for real on a sample task of the project, without touching the board. Pick a
-task, press **Try**, and see where it goes and what each step gave.
+<Label>Try the path</Label> runs the draft for real on a sample task of the project, without touching the board.
+Pick a task, press <Label>Try</Label>, and see where it goes and what each step gave.
 
 - Conditions, switches, commands, checks, requests and service actions are **performed for real**. Commands
   and checks run in a throwaway copy of the task's branch, removed afterwards.
 - Steps that would change the board, a branch or the code (agents, people, merges, pull requests, pushes,
   DuckDock commands, other pipelines) are **not performed**. They end with their **pinned output** instead.
-  A step that needs one and has none stops the trial and says *A step needs a pinned output*.
+  A step that needs one and has none stops the trial and says <Label>A step needs a pinned output.</Label>
 - A step that is turned off, or has nothing to do in this project, is skipped.
 - The task itself does not move, and nothing about the trial shows in the counters or the run list.
 
@@ -110,10 +117,10 @@ on the screen. The lead agent runs the same with `pipeline.trial` and reads past
 A pinned output is what a step should end with in a trial: an outcome, a note and output fields. Pins never
 act on real tasks.
 
-- **Pin this output** in the trial panel keeps what a step just gave.
-- In the step's *Pinned output* panel you can pin the output of a past real run (*From past runs*) or
-  **Write a sample** by hand: an outcome, a note and fields as JSON.
-- **Unpin** removes it. Deleting the step removes its pin too.
+- <Label>Pin this output</Label> in the trial panel keeps what a step just gave.
+- In the step's <Label>Pinned output</Label> panel you can pin the output of a past real run
+  (<Label>From past runs</Label>) or <Label>Write a sample</Label> by hand: an outcome, a note and fields as JSON.
+- <Label>Unpin</Label> removes it. Deleting the step removes its pin too.
 
 A pinned step carries a purple pin on the canvas. Save the draft before you pin a step you just added. The
 lead agent pins and unpins with `pipeline.pin` and `pipeline.unpin`.
@@ -134,18 +141,19 @@ The trial panel counts the outdated steps. Try the path again to clear them.
 
 ### Walking the path by hand
 
-**Try it** runs nothing at all. You pick the outcome each step ends with and see
+<Label>Try it</Label> runs nothing at all. You pick the outcome each step ends with and see
 where a task would go by the engine's own rules: rework rounds and their limit, steps passed by because the
 project has nothing for them (no check command, no environments), and how the walk ends: done, waiting for a
 person, or stuck. It uses the saved pipeline. The command is `pipeline.try_run`.
 
 ## Publishing
 
-**Publish** shows the running version and the draft side by side and asks for a short name of the version and
+<Label>Publish</Label> shows the running version and the draft side by side and asks for a short name of the version and
 what changed. New tasks take the new version; tasks on their way finish on the version they started with.
 
-- *Versions* lists the published versions; **Restore this version** copies one back into the draft.
-- **Move tasks onto the current version** puts tasks on their way onto the new version: a task standing on a step the new version also
+- <Label>Versions</Label> lists the published versions; <Label>Restore this version</Label> copies one back into
+  the draft.
+- <Label>Move tasks onto the current version</Label> puts tasks on their way onto the new version: a task standing on a step the new version also
   has (by name) continues there; a running task, or one on a step the new version dropped, stays on its own
   version, and you are told why (`pipeline.move_tasks`).
 - Publishing refuses a pipeline that fails [the check before publishing](./pipelines.md#the-check-before-publishing),
@@ -153,7 +161,7 @@ what changed. New tasks take the new version; tasks on their way finish on the v
 
 ## Runs
 
-*Runs* lists the recent runs of a pipeline: which task, on which version, its state, and the step it is at or
+<Label>Runs</Label> lists the recent runs of a pipeline: which task, on which version, its state, and the step it is at or
 stopped on. Opening a run draws it over the pipeline, with every step it passed: status, outcome, times, input
-and output. From a task, **Run from this step** starts it again from that step on the version it runs on
+and output. From a task, <Label>Run from this step</Label> starts it again from that step on the version it runs on
 (`task.restart_at`).

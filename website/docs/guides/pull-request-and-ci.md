@@ -9,6 +9,9 @@ description: Build a pipeline that opens a pull request, waits for the checks of
 This guide builds a pipeline where the task's branch becomes a pull request, the checks of your hosting run
 on it, and a person decides after they pass.
 
+A project has no pipeline by default: a task goes to one agent, and a Coder task ends with your decision and a
+local merge. Build this pipeline when you want the pull request and CI on the way.
+
 <Route label="A pipeline through a pull request and CI checks">
   <Step by="agent" name="Build" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
@@ -24,13 +27,13 @@ on it, and a person decides after they pass.
 - The project is a repository with a remote on GitHub.
 - The `gh` program is installed on the machine DuckDock runs on. Both hosting steps call it. If it is not
   found, the step holds the task and says so.
-- DuckDock can reach the repository. Connect GitHub under *Settings → Connections* (see
+- DuckDock can reach the repository. Connect GitHub under <Label>Settings › Connections</Label> (see
   [Code hosts and services](../using/code-hosts-and-services.md)). The push and the pull request then go
   through the task author's own connection, or a shared one, so the request is opened in the author's name.
   Without a GitHub connection, `gh` and git use the sign-in already on the machine (`gh auth login`).
 - The project has a [check command](../getting-started/first-project.md#set-the-check-and-prepare-commands).
-- You have an agent that changes files. A new project comes with a coder; `duckdock agents` or the
-  *Agents* screen shows its exact name. Put that name where the example says `<your coder>`.
+- You have an agent that changes files. DuckDock starts with one called Coder; the <Label>Agents</Label> screen
+  shows the names of all of them. The example uses `Coder`; put in another name if yours differs.
 - The same GitHub connection also serves later steps that comment, label or merge through
   [service actions](../concepts/step-types.md#service).
 
@@ -40,12 +43,15 @@ Draw it on the canvas, ask the lead agent for it, or save it with one command. `
 steps in order: `pass` goes to the next step, and a returning outcome goes back to the nearest step that
 changes code.
 
+When you ask the lead agent, it does not save the pipeline itself. It opens a [draft](../concepts/drafts.md) in the
+pipeline editor, and nothing is saved until you press <Label>Save</Label>.
+
 ```sh
 duckdock run pipeline.save --input '{
   "name": "Through a pull request",
   "purpose": "Changes that must pass the checks of the hosting before a person looks.",
   "steps": [
-    { "name": "Build", "type": "work", "agent": "<your coder>" },
+    { "name": "Build", "type": "work", "agent": "Coder" },
     { "name": "Project check", "type": "check" },
     { "name": "Pull request", "type": "pull" },
     { "name": "CI checks", "type": "checks", "policy": { "timeout_minutes": 90 } },
@@ -56,18 +62,21 @@ duckdock run pipeline.save --input '{
 }'
 ```
 
-A pipeline saved this way is published at once.
+A pipeline saved this way is published at once. To make it the route of new tasks, pick it as the project's
+<Label>Default pipeline</Label> in the project settings, or choose it for a single task when you create it.
 
 ## What each hosting step does
 
 ### Pull request
 
-1. Pushes the task branch to the remote and sets its upstream. The remote is the step setting `remote`; empty
-   means `origin`.
+1. Commits what is left in the task's copy, pushes the task branch to the remote and sets its upstream. The
+   remote is the step setting <Label>Where to push</Label>; empty means `origin`.
 2. Looks for an open pull request of that branch. If there is one, the push has already updated it, and the
    step passes.
-3. Otherwise opens one against the project's base branch, with the task's title and its description as the
-   body.
+3. Otherwise opens one with `gh pr create` against the branch in <Label>Merge into</Label>, or the project's base
+   branch when that is empty. <Label>Request title</Label> and <Label>Request description</Label> take
+   [values](../concepts/expressions.md) such as `{{report}}`; empty, they are the task's title and description.
+   With <Label>Draft</Label> on, the request opens as a draft.
 
 The address of the request goes into the task's feed and report. If the push fails or the request cannot be
 opened, the task waits for you with the reason.
@@ -106,5 +115,5 @@ Here both the *Project check* and the *CI checks* prove the work before *Accepta
 
 ## Agents cannot push
 
-A task agent's shell refuses `git push`. The push in this pipeline is performed by DuckDock itself, at steps
-you placed.
+A task agent's shell refuses `git push`, however the command is spelled. The push in this pipeline is performed
+by DuckDock itself, at steps you placed, with the task author's connection.

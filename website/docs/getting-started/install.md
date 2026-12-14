@@ -19,12 +19,15 @@ to run as a service of the system or on a machine without a screen.
 
 You need a model for the agents to think with. Any of these works, and you can add it after the install:
 
-- **Claude Code** signed in on this machine (`claude`), including a subscription;
+- **Claude Code** signed in on this machine (`claude`), including a Claude subscription;
 - **Codex** signed in on this machine (`codex`);
-- an **API key**: Anthropic, OpenAI, OpenRouter, DeepSeek, Z.ai, Moonshot;
+- an **API key** from Anthropic or OpenAI;
+- **OpenRouter**, **DeepSeek**, **Z.ai** or **Moonshot** with a key;
+- an **OpenAI-compatible server**: vLLM, Groq, Mistral, Gemini, Azure OpenAI or another one;
 - a **local model server**: Ollama or LM Studio.
 
-The full list is in [Agents and connections](../concepts/agents-and-connections.md#connections).
+[Providers and local models](../guides/providers-and-local-models.md) says what each needs, including the
+context window a local model must have.
 
 ## The desktop app
 
@@ -44,8 +47,9 @@ The full list is in [Agents and connections](../concepts/agents-and-connections.
 3. Open DuckDock. The builds are not signed with a paid certificate yet, so the system asks once the first
    time: [Opening an unsigned build](./desktop.md#opening-an-unsigned-build) says what to press.
 
-The app starts its server on a free port of this machine and opens the [introduction](./introduction.md).
-Where it keeps its data and how it updates is in [The desktop app](./desktop.md).
+The app starts its server on a port of this machine, keeps that port for the next start, and opens the
+[introduction](./introduction.md). Where it keeps its data and what it does when you close or quit it is in
+[The desktop app](./desktop.md).
 
 To build the app yourself from a clone, run `bun run desktop:build` (see `desktop/README.md` in the
 repository).
@@ -64,7 +68,8 @@ The installer:
 
 1. Checks that git and Bun are present and that Bun is 1.3 or newer.
 2. Clones DuckDock into `~/.duckdock/app`, or fetches into it when it is already there.
-3. Takes the newest release tag, or `main` when the repository has no release yet.
+3. Takes the newest stable release tag (`vX.Y.Z`, never a release candidate or a canary), or `main` when
+   there is no release yet.
 4. Runs `bun install --frozen-lockfile` and builds the interface.
 5. Links the `duckdock` command into Bun's folder of programs.
 
@@ -77,7 +82,7 @@ Pass options after `sh -s --` when you pipe the script, or run `sh install.sh` f
 
 | Option | What it does |
 |---|---|
-| `--version <tag\|branch>` | What to install. Default: the newest release, or `main` when there is none. |
+| `--version <tag\|branch>` | What to install. Default: the newest stable release, or `main` when there is none. |
 | `--dir <folder>` | Where to keep DuckDock. Default: `~/.duckdock/app`, or the `DUCKDOCK_DIR` variable. |
 | `--bin-dir <folder>` | Where to put the `duckdock` command. Default: Bun's folder of programs. |
 | `--no-link` | Do not put the `duckdock` command on PATH. |
@@ -110,14 +115,14 @@ that clone, and `duckdock link --remove` takes it away. To work on DuckDock itse
 
 ## Update
 
-- **The desktop app** checks for a new version itself: see [Updates](./desktop.md#updates).
+- **The desktop app** checks for a new version itself: see [Updates](../using/updates.md).
 - **The command line:** run the installer again, or
 
   ```sh
   duckdock update
   ```
 
-  `duckdock update` takes the newest release (or the new commits of the branch the checkout follows), installs
+  `duckdock update` takes the newest stable release (or the new commits of the branch the checkout follows), installs
   dependencies, builds the interface and restarts the background service when one is running.
   `duckdock update status` only says whether there is something to update to. See the
   [CLI reference](../reference/cli.md#update).
@@ -127,9 +132,9 @@ The database is upgraded on the first start of a new version, after a copy of it
 
 ## Uninstall
 
-- **macOS app:** quit DuckDock from the menu bar and move it from Applications to the Bin.
-- **Windows:** quit DuckDock from the tray and remove it in *Settings → Apps*.
-- **Linux AppImage:** quit DuckDock from the tray and delete the file.
+- **macOS app:** choose <Label>Quit DuckDock</Label> in the menu bar and move the app from Applications to the Bin.
+- **Windows:** choose <Label>Quit DuckDock</Label> in the tray and remove it in *Settings → Apps* of Windows.
+- **Linux AppImage:** choose <Label>Quit DuckDock</Label> in the tray and delete the file.
 - **Command line:** `duckdock server uninstall` removes the background service; then delete `~/.duckdock/app`.
 
 Your data stays in place in every case. It is in the app's data folder (see

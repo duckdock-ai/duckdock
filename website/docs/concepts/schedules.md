@@ -9,7 +9,13 @@ A project has schedules. Each is a cron line in the time of the machine, the tit
 and a pipeline or none. When a schedule is due, DuckDock creates the task and starts it.
 
 Because the task is created through the ordinary `task.create` command, everything a task has applies
-unchanged: the choice of pipeline, slots, guardrails and spending limits.
+unchanged: the choice of route, slots, guardrails and spending limits.
+
+Schedules and starts by an event live in the project settings, under <Label>Automation</Label> ›
+<Label>Starts</Label>. <Label>When</Label> offers <Label>Every hour</Label>, <Label>Every day</Label>,
+<Label>On weekdays</Label>, <Label>Once a week, on Monday</Label>, <Label>Custom (cron)</Label> and
+<Label>On a service event</Label>. <Label>Run now</Label> starts the task at once. The lead agent proposes a
+schedule as a [draft](./drafts.md) in this place; nothing is saved until you press <Label>Save</Label>.
 
 ## What a schedule holds
 
@@ -20,7 +26,7 @@ unchanged: the choice of pipeline, slots, guardrails and spending limits.
 | `cron` | yes | Five fields: minute, hour, day of month, month, weekday. |
 | `title` | yes | The title of the task it creates, up to 200 characters. |
 | `description` | no | The description of the task. |
-| `pipeline_id` | no | The pipeline to start the task on. Without it the task takes the pipeline the project would choose. |
+| `pipeline_id` | no | The pipeline to start the task on. Without it the task takes the project's default pipeline, or, in a project without one, goes to the first agent. |
 | `enabled` | no | `true` by default. |
 
 Only a person who manages DuckDock may save, remove or fire a schedule, because a schedule spends without
@@ -92,7 +98,8 @@ as the repository) instead of `cron`.
   laptop behind a router.
 - The first check only remembers what is already there: nothing old starts a task.
 - Every new thing starts one task. The title and the description take `{{event.path}}` from what happened:
-  `Look at {{event.title}}`, `{{event.html_url}}`. In the form these are picked with **Insert value**.
+  `Look at {{event.title}}`, `{{event.html_url}}`. In the form these are picked with <Label>Insert value</Label>.
+  <Label>Check now</Label> asks the service at once.
 - At most ten tasks are started by one check; the rest start at the next one, and none is lost.
 - When the service refuses or does not answer, the reason stays on the start and the next check goes on from
   where the last good one ended.
@@ -103,5 +110,6 @@ as the repository) instead of `cron`.
 | GitHub | New issue or pull request, new pull request, new commit in a branch, new release |
 | GitLab | New issue, new merge request |
 | Slack, Discord | New message in a channel |
+| OneDrive | New file in the top folder |
 
 A plugin's service brings its own events: see [Write a plugin](../guides/write-a-plugin.md).

@@ -6,8 +6,13 @@ description: Make DuckDock create and start a task every night, check when it fi
 
 # Running on a schedule
 
-A schedule creates a task at the times of a cron line and starts it. This guide sets up a nightly task and
-shows how to check and change it.
+A schedule creates a task at the times of a cron line and starts it. This guide sets up a nightly task from
+the command line and shows how to check and change it.
+
+The same can be done by hand in the project settings, under <Label>Automation</Label> › <Label>Starts</Label>
+(<Label>Add a start</Label>), or by asking the lead agent. The lead agent does not save a schedule itself: it
+opens a [draft](../concepts/drafts.md) in that place of the settings, and nothing is saved until you press
+<Label>Save</Label>.
 
 ## Before you start
 
@@ -38,11 +43,14 @@ The answer is the schedule as saved, with `next`: the time it fires next.
 - `cron` is five fields in the time of the machine: minute, hour, day of month, month, weekday. The forms it
   reads are listed in [Schedules](../concepts/schedules.md#the-cron-line).
 - A line DuckDock cannot read is refused, and nothing is saved.
-- Without `pipeline_id` the task takes the pipeline the project would choose. To pin one, pass its id.
+- Without `pipeline_id` the task takes the project's default pipeline. A project with no default pipeline
+  gives the task to its first agent, which is Coder on a new DuckDock. To pin a pipeline, pass its id.
 
-For a question that needs a report rather than a change, pin a pipeline whose agent only reads: a
-[`knowledge`](../concepts/step-types.md#knowledge) step or a read-only agent, followed by a person step. Its agent
-changes no files, and a person accepts the answer.
+A schedule names a pipeline, not an agent. For a question that needs a report rather than a change, make a
+pipeline of two steps, a work step with a read-only agent such as Researcher and then a person step, and
+pin it. A read-only agent works in the project folder without a copy of the code and changes no files; the
+person step asks you to <Label>Accept result</Label>, since nothing is merged. See
+[Agents and routes](../concepts/agents-and-routes.md).
 
 ## 3. See when it fires
 
