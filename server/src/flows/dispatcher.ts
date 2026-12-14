@@ -41,7 +41,7 @@ import { present } from '../platform/present.shared.js';
 export const stepErrorInput = (step: string, error: string) => `The previous step "${step}" failed with this error:\n${error}\n\nFind the cause and do what this step is for.`;
 
 const sleeps = (task: Task) => !!task.wake && task.wake > Date.now();
-const waitsHere = (task: Task) => task.status === 'running' && !!task.wake;
+const waitsHere = (task: Task) => task.status === 'running' && !!task.wake && task.run_token === NO_RUN;
 const waitingHere = () => listProjects().flatMap((p) => runningTasks(p.id)).filter(waitsHere);
 let wakeTimer: ReturnType<typeof setTimeout> | undefined;
 const answerBy = (stage: Stage) => (stage.policy?.answer_hours ? Date.now() + stage.policy.answer_hours * HOUR_MS : null);
