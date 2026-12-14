@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { m } from '../../platform/i18n.js';
+import { real } from './duckdock/scope.js';
 
 export const MAX_RULES_BYTES = 40_000;
 const BYTES_PER_KB = 1000;
@@ -8,9 +9,11 @@ const BROKEN_TAIL = /�+$/;
 export const CLAUDE_RULES = 'CLAUDE.md';
 export const AGENT_RULES = 'AGENTS.md';
 export const CLAUDE_FOLDER_AGENT_RULES = join('.claude', AGENT_RULES);
+const REPOSITORY_MARK = '.git';
 
 export const kbOf = (bytes: number): number => Math.round(bytes / BYTES_PER_KB);
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
+const isFolder = (path: string) => existsSync(path) && statSync(path).isDirectory();
 
 export function readable(path: string): string | null {
   if (!isFile(path)) return null;
@@ -21,7 +24,6 @@ export function readable(path: string): string | null {
 }
 
 export const agentRulesFile = (cwd: string): string => (isFile(join(cwd, AGENT_RULES)) ? AGENT_RULES : CLAUDE_FOLDER_AGENT_RULES);
-const fileOf = (cwd: string, name: string) => (name === AGENT_RULES ? agentRulesFile(cwd) : name);
 
 export interface CutRules { file: string; kb: number; read_kb: number }
 export function cutRules(cwd: string): CutRules[] {
@@ -34,28 +36,86 @@ export function cutRules(cwd: string): CutRules[] {
 
 export const REPO_SETTINGS_ON = 'on';
 export const trustsRepoSettings = (project: { repo_settings: string }): boolean => project.repo_settings === REPO_SETTINGS_ON;
-const importLine = (file: string) => new RegExp(`^[ \\t]*@${file.replace('.', '\\.')}[ \\t]*$`, 'gm');
-
-export function instructionsOf(cwd: string): string {
-  const agentsFile = agentRulesFile(cwd);
-  const agents = readable(join(cwd, agentsFile))?.trim() ?? '';
-  const claude = (readable(join(cwd, CLAUDE_RULES)) ?? '').replace(importLine(AGENT_RULES), '').trim();
-  return [agents ? m().projectRulesFrom(agentsFile, agents) : '', claude ? m().projectRulesFrom(CLAUDE_RULES, claude) : ''].filter(Boolean).join('\n\n');
-}
-export const claudeRulesOf = (cwd: string, repoSettings: boolean): string => (repoSettings ? missedRules(cwd, CLAUDE_RULES, AGENT_RULES) : instructionsOf(cwd));
 export const claudeSettingSources = (repoSettings: boolean): 'project'[] => (repoSettings ? ['project'] : []);
+const importLine = (file: string) => new RegExp(`^[ \\t]*@${file.replace('.', '\\.')}[ \\t]*$`, 'gm');
+const imports = (text: string, file: string): boolean => importLine(file).test(text);
 
-export function missedRules(cwd: string, own: string, other: string): string {
-  const otherFile = fileOf(cwd, other);
-  const theirs = readable(join(cwd, otherFile));
-  if (!theirs?.trim()) return '';
-  const mine = readable(join(cwd, fileOf(cwd, own)));
-  if (mine?.includes(`@${other}`) || mine?.includes(`@${otherFile}`)) return '';
-  return m().projectRulesFrom(otherFile, theirs.trim());
+export const READS_ITSELF = { nothing: 'nothing', claude: 'claude', agents: 'agents' } as const;
+export type ReadsItself = (typeof READS_ITSELF)[keyof typeof READS_ITSELF];
+export const claudeReads = (repoSettings: boolean): ReadsItself => (repoSettings ? READS_ITSELF.claude : READS_ITSELF.nothing);
+
+export interface RulesFile { path: string; shown: string; folder: string; text: string }
+
+const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(folder + sep);
+
+export function repositoryRoot(cwd: string): string {
+  const start = real(cwd);
+  for (let folder = start; ; folder = dirname(folder)) {
+    if (existsSync(join(folder, REPOSITORY_MARK))) return folder;
+    if (dirname(folder) === folder) return start;
+  }
 }
 
-export function unreadAgentRules(cwd: string): string {
-  const file = agentRulesFile(cwd);
-  const text = file === AGENT_RULES ? '' : readable(join(cwd, file))?.trim();
-  return text ? m().projectRulesFrom(file, text) : '';
+function foldersDown(root: string, to: string): string[] {
+  if (!inside(to, root)) return [];
+  const steps = relative(root, to).split(sep).filter(Boolean);
+  return [root, ...steps.map((_, at) => join(root, ...steps.slice(0, at + 1)))];
+}
+
+function rulesIn(root: string, folder: string, reads: ReadsItself): RulesFile[] {
+  const agentsName = folder === root ? agentRulesFile(folder) : AGENT_RULES;
+  const agents = readable(join(folder, agentsName))?.trim() ?? '';
+  const claudeText = readable(join(folder, CLAUDE_RULES)) ?? '';
+  const claude = claudeText.replace(importLine(AGENT_RULES), '').trim();
+  const at = (name: string): RulesFile => {
+    const path = join(folder, name);
+    return { path, shown: relative(root, path), folder: relative(root, folder), text: name === CLAUDE_RULES ? claude : agents };
+  };
+  const agentsRead = agentsName === AGENT_RULES && (reads === READS_ITSELF.agents || (reads === READS_ITSELF.claude && imports(claudeText, AGENT_RULES)));
+  const claudeRead = reads === READS_ITSELF.claude || imports(agents, CLAUDE_RULES);
+  return [agents && !agentsRead ? at(agentsName) : null, claude && !claudeRead ? at(CLAUDE_RULES) : null].filter((file): file is RulesFile => file !== null);
+}
+
+export const rulesText = (file: RulesFile): string => (file.folder ? m().folderRulesFrom(file.shown, file.folder, file.text) : m().projectRulesFrom(file.shown, file.text));
+
+export function rulesChain(cwd: string, reads: ReadsItself): string {
+  const root = repositoryRoot(cwd);
+  return foldersDown(root, real(cwd)).flatMap((folder) => rulesIn(root, folder, reads)).map(rulesText).join('\n\n');
+}
+
+const PATH_KEYS = ['file_path', 'path', 'notebook_path'];
+const PATCHED_FILE = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm;
+
+export function touchedPaths(input: Record<string, unknown>): string[] {
+  const named = PATH_KEYS.flatMap((key) => { const value = input[key]; return typeof value === 'string' && value ? [value] : []; });
+  const patch = typeof input.input === 'string' ? [...input.input.matchAll(PATCHED_FILE)].flatMap((found) => (found[1] ? [found[1].trim()] : [])) : [];
+  return [...named, ...patch];
+}
+
+export type NearRules = (paths: string[]) => RulesFile[];
+
+export function nearRules(cwd: string, reads: ReadsItself): NearRules {
+  const start = real(cwd);
+  const root = repositoryRoot(cwd);
+  return (paths) => {
+    const found = new Map<string, RulesFile>();
+    for (const asked of paths) {
+      const path = real(isAbsolute(asked) ? asked : resolve(start, asked));
+      const folder = isFolder(path) ? path : dirname(path);
+      for (const step of foldersDown(root, folder)) {
+        if (inside(start, step)) continue;
+        for (const file of rulesIn(root, step, reads)) found.set(file.path, file);
+      }
+    }
+    return [...found.values()];
+  };
+}
+
+export function nearRulesOnce(cwd: string, reads: ReadsItself): { touched(input: Record<string, unknown>): string; forget(): void } {
+  const near = nearRules(cwd, reads);
+  const given = new Set<string>();
+  return {
+    touched: (input) => near(touchedPaths(input)).filter((file) => !given.has(file.path)).map((file) => { given.add(file.path); return rulesText(file); }).join('\n\n'),
+    forget: () => given.clear(),
+  };
 }

@@ -17,6 +17,8 @@ import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } fro
 import { TaskMenu, type Act } from './taskActions';
 import { hold, useSending } from '../platform/held';
 import { moverName, Said } from '../platform/Said';
+import { PlanList } from '../platform/PlanList';
+import { PLAN_EVENT } from '../../../server/src/agents/plan.shared';
 import { PulseNote, tokensText, tokensDetail, spentOf, tokensCount, tookText } from '../platform/PulseNote';
 import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
 import { TaskKnowledge } from './TaskKnowledge';
@@ -584,6 +586,7 @@ function Message({ e, statuses }: { e: TaskEvent; statuses: ProjectStatus[] }) {
   const t = useT();
   const time = new Date(e.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
   if (e.kind === STATUS_EVENT) return <StatusLine event={e} statuses={statuses} time={time} />;
+  if (e.kind === PLAN_EVENT) return <PlanList text={e.detail ?? ''} />;
   if (e.kind === 'tool') return <ToolLine event={e} />;
   if (e.kind === 'tool_error') return <div className="tool-line error"><code>{e.text}</code></div>;
   if (e.kind === 'guardrail') return <div className="guard-line"><Badge variant="warning" label="Guardrail" /> <Text>{e.text}</Text></div>;

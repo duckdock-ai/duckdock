@@ -4,6 +4,7 @@ export const SERVICE_ROLES = {
   improvement: { main: 'lead', account: true, runtime: 'claude-code', does: 'the improvement review that reads how the work of a project went and proposes changes to the harness' },
   memory: { main: 'terms', account: true, runtime: 'claude-code', does: 'the background review of a conversation with the lead agent that keeps the standing facts said in it' },
   lessons: { main: 'run', account: false, runtime: 'claude-code', does: 'the lesson review that reads the conversation of a task agent and works what it taught into skills; it continues the agent\'s own session on its account, so only the model changes, and on another model the conversation is not read from the cache' },
+  commits: { main: 'terms', account: true, runtime: 'claude-code', does: 'the commit messages DuckDock writes for the work of a step, in Conventional Commits form; with no model, as with the knowledge terms turned off, a commit takes the task title' },
   compaction: { main: 'run', account: true, runtime: 'duckdock', does: 'the account of the earlier work that DuckDock\'s own runtime writes when a run nears the window of its model' },
 } as const;
 export type ServiceRole = keyof typeof SERVICE_ROLES;

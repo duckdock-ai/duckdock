@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { aiMentions, headerProblem, messageProblems } from './commit-rules.js';
+import { aiMentions, headerProblem, messageProblems } from '../server/src/platform/commitRules.js';
 
 const RECORD_SEPARATOR = '\u001e';
 

@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { real } from './duckdock/scope.js';
 import { measuredOf } from './contextUsage.js';
-import { claudeRulesOf, claudeSettingSources } from './projectRules.js';
+import { claudeReads, claudeSettingSources, nearRulesOnce, rulesChain } from './projectRules.js';
 import { agentEnv } from './hostEnv.js';
 import { noticeDue } from './turnsNotice.js';
 import { prefixKey, prefixTurn } from './prefixKey.js';
@@ -18,6 +18,8 @@ function resultText(content: unknown): string {
   if (Array.isArray(content)) return content.map((c) => (c?.type === 'text' ? c.text : '')).join('\n');
   return '';
 }
+
+export const toolInput = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input)) : {});
 
 function resultImages(content: unknown): { type: string; data: string }[] {
   if (!Array.isArray(content)) return [];
@@ -48,13 +50,16 @@ function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   };
 }
 
+export const addedContext = (added: string) => (added ? { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: added } } : {});
+
 export function optionsFor(spec: RunSpec, turns: Turns): Options {
+  const near = nearRulesOnce(spec.cwd, claudeReads(spec.repoSettings === true));
   const options: Options = {
     cwd: spec.cwd,
     abortController: spec.abort,
     permissionMode: 'acceptEdits',
     settingSources: claudeSettingSources(spec.repoSettings === true),
-    systemPrompt: { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, claudeRulesOf(spec.cwd, spec.repoSettings === true)].filter(Boolean).join('\n\n') },
+    systemPrompt: { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, rulesChain(spec.cwd, claudeReads(spec.repoSettings === true))].filter(Boolean).join('\n\n') },
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
     env: agentEnv(spec.env),
@@ -78,7 +83,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PostToolUse') return {};
           const after = answered(spec, turns, { tool: input.tool_name, input: input.tool_input, id: input.tool_use_id, ok: true, ms: input.duration_ms });
-          const notes = [after.note, !input.agent_id && noticeNow(turns, spec.maxTurns) ? m().turnsNotice(turns.seen.size, spec.maxTurns) : ''].filter(Boolean).join('\n\n');
+          const notes = [after.note, input.agent_id ? '' : near.touched(toolInput(input.tool_input)), !input.agent_id && noticeNow(turns, spec.maxTurns) ? m().turnsNotice(turns.seen.size, spec.maxTurns) : ''].filter(Boolean).join('\n\n');
           return { ...(notes ? { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: notes } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
         }],
       }],
@@ -89,6 +94,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
           return { ...(after.note ? { hookSpecificOutput: { hookEventName: 'PostToolUseFailure' as const, additionalContext: after.note } } : {}), ...(after.end ? endedBy(turns, after.end) : {}) };
         }],
       }],
+      PostCompact: [{ hooks: [async () => { near.forget(); return {}; }] }],
     },
   };
   if (Object.keys(spec.tools).length) options.mcpServers = spec.tools;
@@ -131,7 +137,7 @@ function toolResultEvents(msg: Extract<SDKMessage, { type: 'user' }>, took: Map<
     const text = resultText(block.content);
     const ms = took.get(block.tool_use_id);
     took.delete(block.tool_use_id);
-    events.push({ type: 'tool_result', ok: !block.is_error, text: text.slice(0, RESULT_TEXT_CHARS), id: block.tool_use_id, output: text.slice(0, RESULT_OUTPUT_CHARS), images: resultImages(block.content), ...(ms === undefined ? {} : { ms }) });
+    events.push({ type: 'tool_result', ok: !block.is_error, text: text.slice(0, RESULT_TEXT_CHARS), id: block.tool_use_id, output: text.slice(0, RESULT_OUTPUT_CHARS), images: resultImages(block.content), ...(ms === undefined ? {} : { ms }), result: msg.tool_use_result });
   }
   return events;
 }

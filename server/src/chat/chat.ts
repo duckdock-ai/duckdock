@@ -1,7 +1,9 @@
 import { withIdleSession } from '../agents/adapters/idleSession.js';
 import { measuredOf, type Measured } from '../agents/adapters/contextUsage.js';
 export type { Measured, MeasuredPart } from '../agents/adapters/contextUsage.js';
-import { claudeRulesOf, claudeSettingSources, trustsRepoSettings } from '../agents/adapters/projectRules.js';
+import { claudeReads, claudeSettingSources, nearRulesOnce, rulesChain, trustsRepoSettings } from '../agents/adapters/projectRules.js';
+import { addedContext, toolInput } from '../agents/adapters/claude.js';
+import { cache } from '../platform/cache.js';
 import { enabledPluginPaths, pluginConfigsFor } from '../plugins/standard/library.js';
 import { CHAT_EFFORT, effortOf } from '../platform/effort.shared.js';
 import { agentEnv } from '../agents/adapters/hostEnv.js';
@@ -40,7 +42,8 @@ import { asked, asking, settleQuestion } from './chatQuestions.js';
 import { isLeadCommand, leadConnection } from './leadSetup.js';
 import { LEAD_BUILTIN_TOOLS, dockTools } from './leadTools.js';
 import { liveDraft, type LiveDraft } from './liveTurn.js';
-import { PLAN_TOOLS, turnSteps } from './turnSteps.js';
+import { turnSteps } from './turnSteps.js';
+import { PLAN_TOOLS } from '../agents/plan.js';
 
 const busy = new Map<string, AbortController>();
 export const waiting = new Map<string, Turn[]>();
@@ -52,9 +55,15 @@ import { outsideReach } from './leadReach.js';
 import { dockSkillsDir } from '../knowledge/skills.js';
 import { leadCacheTtl } from '../shapes/tokens.shared.js';
 
-export const leadSystemPrompt = (project: Pick<Project, 'name' | 'base_branch' | 'repo_path' | 'repo_settings'>): string => [m().chatPrompt(project.name, project.base_branch), m().chatMemory, m().chatAboutPerson, proseRulesText(), m().replyIn, claudeRulesOf(project.repo_path, trustsRepoSettings(project))].filter(Boolean).join('\n\n');
+export const leadSystemPrompt = (project: Pick<Project, 'name' | 'base_branch' | 'repo_path' | 'repo_settings'>): string => [m().chatPrompt(project.name, project.base_branch), m().chatMemory, m().chatAboutPerson, proseRulesText(), m().replyIn, rulesChain(project.repo_path, claudeReads(trustsRepoSettings(project)))].filter(Boolean).join('\n\n');
 const leadTtlNow = (conversationId: string) => leadCacheTtl(lastTurnAt(conversationId), Date.now());
+const MAX_LEAD_SESSIONS = 100;
+const givenRules = cache<ReturnType<typeof nearRulesOnce>>({ name: 'chat.lead-rules', maxEntries: MAX_LEAD_SESSIONS });
+function leadNearRules(project: Project, conversation: Conversation) {
+  return givenRules.get(conversation.id) ?? givenRules.set(conversation.id, nearRulesOnce(project.repo_path, claudeReads(trustsRepoSettings(project))));
+}
 export function leadOptions(project: Project, turn: Turn, abort: AbortController, conversation: Conversation): Options {
+  const near = leadNearRules(project, conversation);
   const options: Options = {
     cwd: project.repo_path,
     abortController: abort,
@@ -79,6 +88,10 @@ export function leadOptions(project: Project, turn: Turn, abort: AbortController
       if (away) return { behavior: 'deny', message: m().leadOutsideProject(away) };
       const verdict = await toolAllowed({ tool: name.replace(DUCKDOCK_TOOL, ''), input, agent: LEAD_AGENT, who: 'lead', project_id: project.id, task_id: null });
       return verdict.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: verdict.reason };
+    },
+    hooks: {
+      PostToolUse: [{ hooks: [async (input) => (input.hook_event_name === 'PostToolUse' && !input.agent_id ? addedContext(near.touched(toolInput(input.tool_input))) : {})] }],
+      PostCompact: [{ hooks: [async () => { near.forget(); return {}; }] }],
     },
     tools: LEAD_BUILTIN_TOOLS,
     disallowedTools: ['Bash', 'Write', 'Edit', 'NotebookEdit', 'Agent', 'WebFetch', 'WebSearch'],

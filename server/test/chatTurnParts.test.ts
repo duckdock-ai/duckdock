@@ -89,7 +89,7 @@ const { notifySave, notifySettings } = await import('../src/notify/notifyCommand
 const { run } = await import('../src/platform/command.js');
 const { onAnnounced } = await import('../src/platform/bus.js');
 const { outcomeOf } = await import('../src/chat/turnParts.shared.js');
-const { planOf } = await import('../src/chat/plan.shared.js');
+const { planOf } = await import('../src/agents/plan.shared.js');
 
 const { until } = await import('./instance.js');
 const DRAFT_WITHIN_MS = 2000;

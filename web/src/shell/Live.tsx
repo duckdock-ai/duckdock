@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Blob, lookOf } from '../agents/Blob';
 import { Said } from '../platform/Said';
+import { PlanList } from '../platform/PlanList';
+import { PLAN_EVENT } from '../../../server/src/agents/plan.shared';
 import { ChatComposer } from '@astryxdesign/core/Chat';
 import { PulseNote, spentOf, tokensCount, tookText } from '../platform/PulseNote';
 import { detailOf, SUBAGENT_EVENT, type CallDetail } from '../platform/callDetail';
@@ -64,6 +66,7 @@ function LiveCall({ event: e, recent, time }: Omit<LiveEventProps, 'before'>) {
 }
 
 function LiveEvent({ event: e, before, recent, time }: LiveEventProps) {
+  if (e.kind === PLAN_EVENT) return <PlanList text={e.detail ?? ''} />;
   if (e.kind === 'tool') return <LiveCall event={e} recent={recent} time={time} />;
   if (e.kind === 'tool_error' && detailOf(before ?? e)?.ok === false) return null;
   if (e.kind === 'tool_error') return <div className="live-line error"><code>{e.text}</code></div>;

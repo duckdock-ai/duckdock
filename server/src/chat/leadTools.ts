@@ -9,7 +9,7 @@ import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
 import { leadAllowed, leadConsent, type ConsentPlace } from './leadConsent.js';
 import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.js';
-import { PLAN_TOOLS } from './turnSteps.js';
+import { PLAN_TOOLS } from '../agents/plan.js';
 import { Desk, MakeTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 
 const MAX_COMMAND_INPUT_SHOWN = 600;

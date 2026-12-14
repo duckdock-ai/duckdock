@@ -7,7 +7,10 @@ import { noteLimit } from '../agents/usage.js';
 import { setTaskPulse } from '../agents/pulse.js';
 import type { Pulse } from '../agents/pulse.shared.js';
 import { m } from '../platform/i18n.js';
-import { AgentRun, Started, agentSessions } from './agentRun.js';
+import { AgentRun, Started, agentSessions, type RunPlan } from './agentRun.js';
+import { PLAN_CHANGES, plannedBy } from '../agents/plan.js';
+import { PLAN_EVENT, planDone, planNow, planText } from '../agents/plan.shared.js';
+import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 
 const ACTIVITY_CHARS = 80;
 const INPUT_VALUE_CHARS = 4000;
@@ -41,10 +44,14 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     addEvent(run.task.id, 'agent', started.agent.name, ev.text, { runId: run.state.runId });
     setTask(run.task.id, { ...beat(), activity: doing(run, m().thinking) }, false);
   },
-  tool_call: (ev, { run, started }) => { setTask(run.task.id, { ...beat(), activity: doing(run, toolCalled(run, started.agent, ev)) }, false); },
+  tool_call: (ev, { run, started }) => {
+    if (planCalled(run, ev)) return;
+    setTask(run.task.id, { ...beat(), activity: doing(run, toolCalled(run, started.agent, ev)) }, false);
+  },
   tool_result: (ev, { run, started }) => {
-    toolAnswered(run, started.agent, ev);
-    setTask(run.task.id, beat(), false);
+    const planned = planAnswered(run, started.agent, ev);
+    if (!planned) toolAnswered(run, started.agent, ev);
+    setTask(run.task.id, { ...beat(), ...(planned ? { activity: doing(run, planned) } : {}) }, false);
   },
   usage: (ev, { run }) => {
     const now = getTask(run.task.id);
@@ -76,6 +83,32 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     if (failed) run.refused = m().connectionFailed(failed.name, failed.detail);
   },
 };
+
+const planOfRun = (run: AgentRun): RunPlan => (run.plan ??= { items: [], event: null, open: new Map() });
+
+function planCalled(run: AgentRun, ev: AgentEventOf<'tool_call'>): boolean {
+  const name = ev.name.replace(DUCKDOCK_TOOL, '');
+  if (!PLAN_CHANGES.includes(name) || !ev.id) return false;
+  planOfRun(run).open.set(ev.id, { name, input: ev.input });
+  return true;
+}
+
+function planAnswered(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_result'>): string | null {
+  const plan = run.plan;
+  const call = ev.id ? plan?.open.get(ev.id) : undefined;
+  if (!plan || !call || !ev.id) return null;
+  plan.open.delete(ev.id);
+  if (!ev.ok) return null;
+  const items = plannedBy(plan.items, { ...call, result: ev.result });
+  const now = planNow(items);
+  const line = now ? now.active || now.text : m().planLine(planDone(items), items.length);
+  if (planText(items) !== planText(plan.items)) {
+    plan.items = items;
+    if (plan.event === null) plan.event = addEvent(run.task.id, PLAN_EVENT, agent.name, line, { runId: run.state.runId, detail: planText(items) }).id;
+    else setEventDetail(plan.event, planText(items), line);
+  }
+  return line;
+}
 
 function toolCalled(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_call'>): string {
   const { task, state: { runId }, worktree } = run;

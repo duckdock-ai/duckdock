@@ -62,7 +62,7 @@ export type AgentEvent =
   | { type: 'started'; sessionId: string; model?: string }
   | { type: 'message'; text: string }
   | { type: 'tool_call'; name: string; summary: string; id?: string; input?: unknown }
-  | { type: 'tool_result'; ok: boolean; text: string; id?: string; output?: string; images?: { type: string; data: string }[]; ms?: number }
+  | { type: 'tool_result'; ok: boolean; text: string; id?: string; output?: string; images?: { type: string; data: string }[]; ms?: number; result?: unknown }
   | { type: 'subagent'; spend: SubagentSpend }
   | { type: 'usage'; turns: number }
   | { type: 'limited'; until: number | null }

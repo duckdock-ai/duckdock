@@ -9,7 +9,7 @@ import { directApiOf, DUCKDOCK_RUNTIME } from '../../directApi.js';
 import { modelFor } from '../../connections.js';
 import { serviceRun } from '../../../settings/config.js';
 import { skillsText } from '../codexTools.js';
-import { AGENT_RULES, CLAUDE_RULES, agentRulesFile, missedRules, readable } from '../projectRules.js';
+import { READS_ITSELF, nearRules, rulesChain } from '../projectRules.js';
 import { NETWORK_ASK, type AgentEvent, type AgentRuntime, type NativeTool, type RunSpec } from '../types.js';
 import { mcpTools } from './mcpTools.js';
 import { agentEnv } from '../hostEnv.js';
@@ -40,13 +40,7 @@ export function nativeTool(tool: NativeTool): LoopTool {
   };
 }
 
-function rulesOf(cwd: string): string {
-  const file = agentRulesFile(cwd);
-  const own = readable(join(cwd, file))?.trim();
-  return [own ? m().projectRulesFrom(file, own) : '', missedRules(cwd, AGENT_RULES, CLAUDE_RULES)].filter(Boolean).join('\n\n');
-}
-
-export const systemOf = (spec: RunSpec): string => [BASE_PROMPT, spec.systemPrompt, rulesOf(spec.cwd), skillsText(spec.pluginParts?.skills ?? [])].filter(Boolean).join('\n\n');
+export const systemOf = (spec: RunSpec): string => [BASE_PROMPT, spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.nothing), skillsText(spec.pluginParts?.skills ?? [])].filter(Boolean).join('\n\n');
 
 const placeOf = (spec: RunSpec): string[] => (spec.sessionId ? [] : [`Working copy: ${spec.cwd}`]);
 export const promptOf = (spec: RunSpec, notes: string[] = []): Part[] => [...(spec.images ?? []).map((picture): Part => ({ type: 'image', picture })), { type: 'text', text: [...placeOf(spec), ...notes, spec.prompt].join('\n\n') }];
@@ -118,7 +112,7 @@ export const duckdock: AgentRuntime = {
     try {
       for await (const ev of runLoop({
         port, model: spec.model, effort: spec.effort, system: systemOf(spec), tools: bench.tools, prompt: promptOf(spec, bench.notes),
-        maxTurns: spec.maxTurns, signal: spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor,
+        maxTurns: spec.maxTurns, signal: spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor, nearRules: nearRules(spec.cwd, READS_ITSELF.nothing),
       })) {
         if (ev.type === 'started') bench.shells.bind(ev.sessionId);
         yield ev;
