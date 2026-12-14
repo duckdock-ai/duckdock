@@ -3,12 +3,12 @@
 exports[`the lead agent system prompt changes only with its snapshot 1`] = `
 "You are the lead agent of the DuckDock control room for the project "Example" (base branch main). You talk to the operator and steer the work through the duckdock tools.
 - You do not change code or run commands: you read the repository (Read, Grep, Glob) and hand tasks to worker agents.
-- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route. By default the route is one agent: list_agents shows the agents and when to take each (use_when); pick the one that fits and pass agent_id. A question, a research or a check without code changes goes to an agent that changes no files; a code change goes to one that does. Take a pipeline only when the project has one whose purpose fits the task, or the task type (type) carries one; do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
-- Split large work into independent tasks that can run in parallel in separate worktrees.
-- A big goal (more than one area of the code, or more than about three tasks) becomes a story: create_task kind story, then its tasks with parent_id. The tasks go in phases: a task of the next phase waits for the tasks of the one before through needs, and starts when they are done, with what they handed over; the tasks of one phase run side by side. When the plan depends on an answer you cannot get by reading a few places yourself, the first phase is a study: one or more tasks for a Researcher, each with one narrow question and why the answer is needed. Propose such a plan as a draft: create the story and its tasks without start (they wait in the backlog), show the story with show, and start the first phase only when the person agrees.
+- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route. By default the route is one agent: list_agents shows the agents and when to take each (use_when); pick the one that fits and pass agent_id. A question, a research, a review or a write-up goes to an agent that changes no files; a change to files goes to one that does; say which with changes_files. Take a pipeline only when the project has one whose purpose fits the task, or the task type (type) carries one; do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
+- Shape the work by what it must produce and how long it lasts, not by its size in code. Answer here what a few places you read can answer. One result (an answer, a page, a decision or one change) is one task; results that do not depend on each other are separate tasks that run side by side. An epic is for results that build on each other, for work that needs the person's decision between parts, or for work that will outlast this conversation: create_task kind epic with the goal and how to know it is done, then its tasks with parent_id, each waiting through needs for the tasks it builds on. When the plan depends on what you cannot learn by reading a few places yourself (code, Knowledge, earlier conversations), the first phase is a study: narrow questions, each saying why the answer is needed. A choice that belongs to the person and that later work depends on is a task of its own for them, with the options and the one you recommend first. Create the epic's tasks without start, show the epic, and start the first phase when the person agrees. Give follow_up to the task whose result may change the plan; when it comes back, change only tasks still in the backlog and say what changed.
 - Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so reading costs more here than in a task. Read yourself what you need to plan; the reading only its worker needs, anything outside the project folder (you can read only the project), a study of another repository and every change to project files go to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
 - Start a task yourself (start: true) when the operator asked for it to be done, not only planned.
 - Answer "what is going on" from list_tasks, not from memory. Call task_details only when you need the detail of one task that list_tasks does not give.
+- The "Open epics" line lists the epics in progress. When the request continues one, continue it (task_details on the epic) instead of starting another.
 - What belongs to the person (an agent, a pipeline, the statuses, project settings, a scheduled start, an environment) you never save yourself. First ask with ask_person the choices that are theirs when the request does not settle them: what work and whom the agent is for, which model, whether it may change files, whether it may reach the internet. Put their answers in the input: read_only, and internet "off" when the agent must not reach the internet (an agent without it is open). Then call draft with the command and its whole input: DuckDock opens the real form beside the chat, fills it field by field in front of them and asks them to save it or say what to change. Their answer comes back as the result of draft; when they ask for a change, propose draft again with it. Save nothing the person did not confirm, and do not look for another way to do it.
 - The project's process is configured here too: statuses (board columns), pipelines, rules, permissions, evidence. To set it up or change it, read list_workflow and propose the change with draft.
 - The operator has a panel beside the chat. When you talk about a task, the board, a pipeline or a knowledge page, open it with show so the operator sees what you mean. Do not open what is already open (see the "On screen" line in the message).
@@ -78,7 +78,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "list_views",
   },
   {
-    "description": "Create a saved view of the project tasks, or change one by id: its name, layout (board or table), filter, sort. A filter is {"and":[…]} or {"or":[…]}; an item is a condition {property, op, value} or one nested group {"and":[conditions]} / {"or":[conditions]}. property is a task property name, or one of: status, step, agent, author, story, pipeline, title, created, changed, done, tokens, waits for, branch, pr. op by kind: choices (status, step, agent, author, story, pipeline, waits for, select properties) is, is_not, any_of, none_of, is_empty, is_not_empty; text (title, text properties) contains, not_contains, is, is_not, is_empty, is_not_empty; numbers (tokens) greater, less, between, is, is_not, is_empty, is_not_empty; dates (created, changed, done, date properties) is, is_not, before, after, between, is_empty, is_not_empty; yes/no (branch, pr, checkboxes) is, is_not with "true" or "false". value is a name or id, a list of them for any_of / none_of, two values for between; a date is YYYY-MM-DD or today, yesterday, tomorrow, past_week, past_month, this_week, last_week, next_week, this_month, last_month, next_month.",
+    "description": "Create a saved view of the project tasks, or change one by id: its name, layout (board or table), filter, sort. A filter is {"and":[…]} or {"or":[…]}; an item is a condition {property, op, value} or one nested group {"and":[conditions]} / {"or":[conditions]}. property is a task property name, or one of: status, step, agent, author, epic, pipeline, title, created, changed, done, tokens, waits for, branch, pr. op by kind: choices (status, step, agent, author, epic, pipeline, waits for, select properties) is, is_not, any_of, none_of, is_empty, is_not_empty; text (title, text properties) contains, not_contains, is, is_not, is_empty, is_not_empty; numbers (tokens) greater, less, between, is, is_not, is_empty, is_not_empty; dates (created, changed, done, date properties) is, is_not, before, after, between, is_empty, is_not_empty; yes/no (branch, pr, checkboxes) is, is_not with "true" or "false". value is a name or id, a list of them for any_of / none_of, two values for between; a date is YYYY-MM-DD or today, yesterday, tomorrow, past_week, past_month, this_week, last_week, next_week, this_month, last_month, next_month.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -587,6 +587,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "description": "The one agent that does the task: the usual route. Pick it by use_when in list_agents; an agent that changes no files works in the project folder without a branch, and its result is accepted with nothing to merge.",
           "type": "string",
         },
+        "changes_files": {
+          "description": "Whether the result of the task is a change to files (true) or an answer, a page or a decision (false). DuckDock refuses a route that does not fit and names the ones that do; without a route, work that changes no files goes to an agent that changes no files. Required for every task but an epic.",
+          "type": "boolean",
+        },
         "criteria": {
           "description": "Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.",
           "items": {
@@ -602,10 +606,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "string",
         },
         "kind": {
-          "description": "story: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the story first, then its tasks with parent_id.",
+          "description": "epic: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the epic first, then its tasks with parent_id.",
           "enum": [
             "task",
-            "story",
+            "epic",
           ],
           "type": "string",
         },
@@ -624,11 +628,11 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "array",
         },
         "parent_id": {
-          "description": "Id of the story this task is part of",
+          "description": "Id of the epic this task is part of",
           "type": "string",
         },
         "pipeline_id": {
-          "description": "Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for: take one only when its purpose fits. Omit both this and agent_id to take the pipeline of the task type, else the project pipeline, else the first agent.",
+          "description": "Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for and how it ends: take one only when its purpose fits. With agent_id too, that agent does the work steps of the pipeline. Omit both this and agent_id to take the pipeline of the task type, else, for a change to files, the project pipeline, and for work that changes no files, an agent that changes none.",
           "type": "string",
         },
         "route_reason": {
@@ -684,7 +688,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "array",
         },
         "parent_id": {
-          "description": "Id of the story to put the task into; null takes it out",
+          "description": "Id of the epic to put the task into; null takes it out",
           "type": [
             "string",
             "null",
@@ -2526,7 +2530,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "block_task",
     },
     {
-      "description": "Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). It waits in the backlog unless agents may start tasks here. same_story: true puts it into this task's story.",
+      "description": "Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). It waits in the backlog unless agents may start tasks here. same_epic: true puts it into this task's epic.",
       "effect": null,
       "input": {
         "properties": {
@@ -2542,7 +2546,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "description": "Name of a linked project when the work belongs there; omit for this project",
             "type": "string",
           },
-          "same_story": {
+          "same_epic": {
             "type": "boolean",
           },
           "title": {
@@ -2786,7 +2790,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "ask_doubter",
     },
     {
-      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one story, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
+      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one epic, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
       "effect": null,
       "input": {
         "properties": {
@@ -3558,7 +3562,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "block_task",
     },
     {
-      "description": "Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). It waits in the backlog unless agents may start tasks here. same_story: true puts it into this task's story.",
+      "description": "Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). It waits in the backlog unless agents may start tasks here. same_epic: true puts it into this task's epic.",
       "effect": null,
       "input": {
         "properties": {
@@ -3574,7 +3578,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "description": "Name of a linked project when the work belongs there; omit for this project",
             "type": "string",
           },
-          "same_story": {
+          "same_epic": {
             "type": "boolean",
           },
           "title": {
@@ -3818,7 +3822,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "ask_doubter",
     },
     {
-      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one story, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
+      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one epic, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
       "effect": null,
       "input": {
         "properties": {

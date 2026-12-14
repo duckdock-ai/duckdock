@@ -1,12 +1,12 @@
 import { join } from 'node:path';
 import type { BatteryTask } from '../battery/types.js';
 import { applyEdits, BASE_BRANCH, buildFixture, checkoutAt, PREPARE } from './fixture.js';
-import type { Grade, GradeContext } from './grade.js';
+import { nothingMade, type Grade, type GradeContext } from './grade.js';
 
 export const BARE_MAX = 0.5;
 export const FULL = 1;
 
-const empty = (checkout: string): GradeContext => ({ checkout, changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, drafts: [] });
+const empty = (checkout: string): GradeContext => ({ checkout, changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, drafts: [], made: nothingMade() });
 
 export interface GraderCheck { bare: Grade; solved: Grade; ok: boolean }
 

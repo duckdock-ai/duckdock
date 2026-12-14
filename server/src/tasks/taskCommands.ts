@@ -6,12 +6,12 @@ import { flowOf, runEnds, taskRuns } from '../flows/flow.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import { COMMENT } from '../shapes/taskComments.shared.js';
 import { forgetInputFiles, knownFiles } from '../fields/inputFiles.js';
-import { stepType } from '../flows/steps.js';
+import { changesFilesAt, stepType } from '../flows/steps.js';
 import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps } from '../fields/properties.js';
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, define, isPerson, personOf } from '../platform/command.js';
-import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
+import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
 import { steer, stopRun } from '../flows/agentRun.js';
 import { sharesCopy } from '../flows/joinStep.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
@@ -24,16 +24,17 @@ import { DAY_MS } from '../platform/units.js';
 import { present } from '../platform/present.shared.js';
 import { MOVER, leadMoves, personMoves } from '../shapes/taskMoves.shared.js';
 import { skipsDelivery } from '../flows/dispatcher.js';
+import { pipelineEnds, routeChangesFiles } from '../flows/ends.js';
 
 const MAX_CRITERIA = 30;
 const CRITERION_LENGTH = 500;
 const criterion = z.union([z.string().trim().min(1).max(CRITERION_LENGTH).transform((text): Criterion => ({ text, done: false })), z.object({ text: z.string().trim().min(1).max(CRITERION_LENGTH), done: z.boolean().default(false) })]);
 const criteriaInput = z.array(criterion).max(MAX_CRITERIA);
 
-function storyFor(projectId: string, id: string): string {
-  const story = getTask(id);
-  if (!story || story.project_id !== projectId || story.kind !== 'story') throw new CommandError('not_found', m().storyMissing(id));
-  return story.id;
+function epicFor(projectId: string, id: string): string {
+  const epic = getTask(id);
+  if (!epic || epic.project_id !== projectId || epic.kind !== 'epic') throw new CommandError('not_found', m().epicMissing(id));
+  return epic.id;
 }
 
 const MAX_NEEDS = 20;
@@ -43,15 +44,37 @@ type CreateInput = z.infer<typeof taskCreate.input>;
 
 const MAX_ROUTE_REASON = 500;
 const MAX_FOLLOW_UP = 500;
-function routeFor(project: Project, input: CreateInput, free: boolean): { pipeline: Pipeline | undefined; agent: Agent | undefined; typed: string | undefined } {
+export const CHANGES_FILES = 'Whether the result of the task is a change to files (true) or an answer, a page or a decision (false). DuckDock refuses a route that does not fit and names the ones that do; without a route, work that changes no files goes to an agent that changes no files.';
+interface Chosen { pipeline: Pipeline | undefined; agent: Agent | undefined; typed: string | undefined }
+const firstReader = (): Agent => {
+  const reader = listAgents().find((a) => a.read_only === 1);
+  if (!reader) throw new CommandError('invalid', m().noReader);
+  return reader;
+};
+function fittingRoutes(changes: boolean): string {
+  const agents = listAgents().filter((a) => (a.read_only !== 1) === changes).map((a) => m().routeAgentNamed(a.name, a.id));
+  const pipelines = listPipelines().filter((p) => changesFilesAt(pipelineEnds(p)) === changes).map((p) => m().routePipelineNamed(p.name, p.id));
+  return [...agents, ...pipelines].join('; ');
+}
+function fitting(route: Chosen, changes: boolean | undefined): Chosen {
+  const routeChanges = routeChangesFiles(route);
+  if (changes === undefined || routeChanges === undefined || routeChanges === changes) return route;
+  throw new CommandError('invalid', m().routeMisfits(changes, fittingRoutes(changes) || m().routeNoneFits));
+}
+function fallbackFor(project: Project, typed: Pipeline | undefined, changes: boolean | undefined): Pick<Chosen, 'pipeline' | 'agent'> {
+  if (typed || changes !== false) return { pipeline: typed ?? getPipeline(project.pipeline_id ?? null), agent: undefined };
+  return { pipeline: undefined, agent: firstReader() };
+}
+function routeFor(project: Project, input: CreateInput, free: boolean): Chosen {
   const pipelines = listPipelines();
   const asked = free && input.pipeline ? pipelines.find((p) => p.id === input.pipeline || p.name === input.pipeline) : undefined;
   if (free && input.pipeline && !asked) throw new CommandError('not_found', m().pipelineUnknown(input.pipeline, pipelines.map((p) => `${p.id} (${p.name})`).join(', ')));
-  const agent = input.agent_id && !asked ? listAgents().find((a) => a.id === input.agent_id) : undefined;
-  if (input.agent_id && !asked && !agent) throw new CommandError('not_found', m().agentMissing);
+  const agent = input.agent_id ? listAgents().find((a) => a.id === input.agent_id) : undefined;
+  if (input.agent_id && !agent) throw new CommandError('not_found', m().agentMissing);
   if (!free && agent && agent.read_only !== 1) throw new CommandError('forbidden', m().readerOnly(agent.name));
   const typed = input.props ? flowOfType(projectProperties(project), propsFor(project.id, {}, input.props)) : undefined;
-  return { pipeline: asked ?? (agent ? undefined : pipelines.find((p) => p.id === typed) ?? getPipeline(project.pipeline_id ?? null)), agent, typed };
+  if (asked || agent) return fitting({ pipeline: asked, agent, typed }, input.changes_files);
+  return fitting({ ...fallbackFor(project, pipelines.find((p) => p.id === typed), input.changes_files), typed }, input.changes_files);
 }
 export function authorFor(actor: Actor): string | undefined {
   if (actor.kind !== 'agent') return signedBy(personOf(actor));
@@ -65,11 +88,12 @@ function startValues(projectId: string, pipeline: Pipeline | undefined, given: R
   return values;
 }
 
-interface Route { pipeline: Pipeline | undefined; agent: Agent | undefined; typed: string | undefined; reason: string | undefined; chooser: string | undefined }
-function noteRoute(task: Task, { pipeline, agent, typed, reason, chooser }: Route) {
-  if (!chooser) return;
-  const way = agent?.name ?? pipeline?.name ?? '';
-  const detail = JSON.stringify({ route: { by: chooser, pipeline_id: agent ? null : pipeline?.id ?? null, agent_id: agent?.id ?? null } });
+interface Route { pipeline: Pipeline | undefined; agent: Agent | undefined; typed: string | undefined; reason: string | undefined; chooser: string | undefined; changes: boolean | undefined }
+function noteRoute(task: Task, { pipeline, agent, typed, reason, chooser, changes }: Route) {
+  const way = pipeline?.name ?? agent?.name ?? '';
+  const marked = changes === undefined ? {} : { changes_files: changes };
+  const detail = JSON.stringify({ route: { by: chooser ?? '', pipeline_id: pipeline?.id ?? null, agent_id: agent?.id ?? null, ...marked } });
+  if (!chooser) { if (changes !== undefined) addEvent(task.id, 'system', 'dock', m().routeMarked(way, changes), { detail }); return; }
   addEvent(task.id, 'system', 'dock', reason ? m().routeChosen(chooser, way, reason) : m().routeUnexplained(chooser, way), { detail });
   const ofType = typed && typed !== pipeline?.id && !agent ? getPipeline(typed) : undefined;
   if (ofType) addEvent(task.id, 'system', 'dock', m().routeAgainstType(ofType.name));
@@ -86,7 +110,7 @@ function noteOrigin(task: Task, actor: Actor, route: Omit<Route, 'chooser'> & { 
   if (actor.kind === 'lead') setTask(task.id, { conversation_id: actor.conversationId ?? null, follow_up: route.followUp ?? '' }, false);
   if (actor.kind === 'lead' && route.followUp) addChat(task.project_id, 'follow_up', JSON.stringify({ task_id: task.id, title: task.title, plan: route.followUp }), actor.conversationId ? { conversationId: actor.conversationId } : {});
   if (actor.kind === 'external') addEvent(task.id, 'system', 'dock', m().createdBy(actorName(actor)));
-  if (task.kind !== 'story') noteRoute(task, { ...route, chooser: actor.kind === 'operator' ? undefined : actorName(actor) });
+  if (task.kind !== 'epic') noteRoute(task, { ...route, chooser: actor.kind === 'operator' ? undefined : actorName(actor) });
   if (actor.kind === 'agent' && route.agent) answerFor(task, actor.taskId);
 }
 
@@ -131,6 +155,7 @@ export const taskCreate = define({
     kind: z.enum(TASK_KINDS).default('task'),
     parent_id: z.string().nullish(),
     criteria: criteriaInput.default([]),
+    changes_files: z.boolean().optional().describe(CHANGES_FILES),
     follow_up: z.string().trim().max(MAX_FOLLOW_UP).optional().describe('What the lead agent will do with the result to finish the person\'s request, when the task does only part of it; DuckDock brings the lead agent back once with the result when the task is accepted.'),
     route_reason: z.string().trim().max(MAX_ROUTE_REASON).optional().describe('Why this pipeline or agent: kept on the task so a person sees the choice and can change it.'),
     inputs: z.record(z.string(), z.unknown()).optional().describe('Values of the start form of the pipeline (its inputs, a JSON Schema): field id to value; a file field takes the id file.upload answered.'),
@@ -141,16 +166,16 @@ export const taskCreate = define({
     const free = actor.kind !== 'agent';
     const { pipeline, agent, typed } = routeFor(project, input, free);
     const inputs = startValues(project.id, pipeline, input.inputs);
-    const story = input.kind === 'story';
-    if (story && (input.parent_id || input.start)) throw new CommandError('invalid', m().storyHoldsOnly);
+    const epic = input.kind === 'epic';
+    if (epic && (input.parent_id || input.start)) throw new CommandError('invalid', m().epicHoldsOnly);
     const task = createTask({
       project_id: project.id, title: input.title, description: input.description, kind: input.kind, author: authorFor(actor) ?? '', origin: actor.kind,
-      parent_id: input.parent_id ? storyFor(project.id, input.parent_id) : null,
-      pipeline_id: story ? null : pipeline?.id ?? null, agent_id: story || pipeline ? null : agent?.id ?? listAgents()[0]?.id ?? null,
+      parent_id: input.parent_id ? epicFor(project.id, input.parent_id) : null,
+      pipeline_id: epic ? null : pipeline?.id ?? null, agent_id: epic ? null : agent?.id ?? (pipeline ? null : listAgents()[0]?.id ?? null),
     });
     fillNew(task, input, free);
     if (inputs) setTask(task.id, { inputs: JSON.stringify(inputs) }, false);
-    noteOrigin(task, actor, { pipeline, agent, typed, reason: input.route_reason, followUp: input.follow_up });
+    noteOrigin(task, actor, { pipeline, agent, typed, reason: input.route_reason, followUp: input.follow_up, changes: input.changes_files });
     if (input.start && mayStart(actor, project)) { movedBy(task.id, moveOf(actor, m().whyStarted), () => setTask(task.id, { status: 'ready' })); queueChanged(); }
     return present(getTask(task.id), 'task');
   },
@@ -198,8 +223,8 @@ function contentFor(task: Task, input: UpdateInput): Partial<Task> {
   if (input.needs) f.needs = JSON.stringify(needsFor(task, input.needs));
   if (input.criteria) f.criteria = JSON.stringify(input.criteria);
   if (input.parent_id !== undefined) {
-    if (task.kind === 'story') throw new CommandError('invalid', m().storyHoldsOnly);
-    f.parent_id = input.parent_id ? storyFor(task.project_id, input.parent_id) : null;
+    if (task.kind === 'epic') throw new CommandError('invalid', m().epicHoldsOnly);
+    f.parent_id = input.parent_id ? epicFor(task.project_id, input.parent_id) : null;
   }
   return f;
 }
@@ -244,7 +269,7 @@ export const taskUpdate = define({
   run: (input, actor): Task => {
     const task = reach(input.id, actor);
     const f = contentFor(task, input);
-    if (task.kind === 'story' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().storyFollows(storyTasks(task.id).length));
+    if (task.kind === 'epic' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
     Object.assign(f, rerouteFor(task, input));
     if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
     const skips = f.status === 'done' && skipsDelivery(task);
@@ -278,7 +303,7 @@ export const taskWaitFor = define({
 
 function ownRoute(id: string, actor: Actor): Task {
   const task = reach(id, actor);
-  if (task.kind === 'story') throw new CommandError('invalid', m().storyFollows(storyTasks(task.id).length));
+  if (task.kind === 'epic') throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
   return task;
 }
 

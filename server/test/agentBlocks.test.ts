@@ -39,18 +39,18 @@ test('later needs a sensible number of minutes; access is recorded for a person 
   expect(access.outcome.blocked).toEqual({ kind: BLOCK.access, text: 'No deploy key' });
 });
 
-test('a project that lets agents start subtasks queues a proposed subtask in the same story at once; otherwise it waits in the backlog', async () => {
+test('a project that lets agents start subtasks queues a proposed subtask in the same epic at once; otherwise it waits in the backlog', async () => {
   const { updateProject } = await import('../src/db.js');
   const propose = runTools().find((one) => one.name === 'propose_task');
   if (!propose) throw new Error('propose_task');
-  const story = createTask({ project_id: project.id, title: 'Checkout', kind: 'story' });
-  const part = createTask({ project_id: project.id, title: 'Cart', parent_id: story.id });
+  const epic = createTask({ project_id: project.id, title: 'Checkout', kind: 'epic' });
+  const part = createTask({ project_id: project.id, title: 'Cart', parent_id: epic.id });
   const idOf = (said: unknown) => String(said).match(/as (\w+)/)?.[1] ?? '';
-  const waiting = getTask(idOf(await propose.run({ title: 'Payment form', description: 'Add the payment form.', same_story: true }, context(part.id))));
+  const waiting = getTask(idOf(await propose.run({ title: 'Payment form', description: 'Add the payment form.', same_epic: true }, context(part.id))));
   expect(waiting?.status).toBe('backlog');
-  expect(waiting?.parent_id).toBe(story.id);
+  expect(waiting?.parent_id).toBe(epic.id);
   updateProject(project.id, { agents_start: 'on' });
-  const started = getTask(idOf(await propose.run({ title: 'Receipt email', description: 'Send the receipt.', same_story: true }, context(part.id))));
+  const started = getTask(idOf(await propose.run({ title: 'Receipt email', description: 'Send the receipt.', same_epic: true }, context(part.id))));
   expect(started?.status).not.toBe('backlog');
-  expect(started?.parent_id).toBe(story.id);
+  expect(started?.parent_id).toBe(epic.id);
 });

@@ -23,12 +23,12 @@ export const OPPOSITE: Partial<Record<FilterOp, FilterOp>> = { is: 'is_not', is_
 export const NEGATIVE: readonly FilterOp[] = ['is_not', 'none_of', 'not_contains', 'is_empty'];
 
 export const FIELD = {
-  status: '$status', step: '$step', agent: '$agent', author: '$author', story: '$story', pipeline: '$pipeline', title: '$title',
+  status: '$status', step: '$step', agent: '$agent', author: '$author', epic: '$epic', pipeline: '$pipeline', title: '$title',
   created: '$created', updated: '$updated', done: '$done', tokens: '$tokens', waits: '$waits', branch: '$branch', pull: '$pull',
 } as const;
 export type BuiltInField = (typeof FIELD)[keyof typeof FIELD];
 export const BUILT_IN_KIND: Record<BuiltInField, FieldKind> = {
-  $status: 'choice', $step: 'choice', $agent: 'choice', $author: 'choice', $story: 'choice', $pipeline: 'choice', $title: 'text',
+  $status: 'choice', $step: 'choice', $agent: 'choice', $author: 'choice', $epic: 'choice', $pipeline: 'choice', $title: 'text',
   $created: 'date', $updated: 'date', $done: 'date', $tokens: 'number', $waits: 'choice', $branch: 'flag', $pull: 'flag',
 };
 export const BUILT_IN_FIELDS = Object.values(FIELD);
@@ -91,7 +91,7 @@ function propertyFact(type: PropertyKind, value: string | number | boolean | und
 export function factsOf(task: FilterTask, source: FactSource, schema: readonly FieldSchema[]): Facts {
   const facts: Facts = {
     [FIELD.status]: choice(task.status_id ?? task.status), [FIELD.step]: choice(task.stage_id ? source.step : ''), [FIELD.agent]: choice(source.agent),
-    [FIELD.author]: choice(task.author), [FIELD.story]: choice(task.parent_id), [FIELD.pipeline]: choice(task.pipeline_id),
+    [FIELD.author]: choice(task.author), [FIELD.epic]: choice(task.parent_id), [FIELD.pipeline]: choice(task.pipeline_id),
     [FIELD.title]: { kind: 'text', value: task.title }, [FIELD.created]: { kind: 'date', value: task.created ?? null }, [FIELD.updated]: { kind: 'date', value: task.updated },
     [FIELD.done]: { kind: 'date', value: task.status === FINISHED ? task.updated : null }, [FIELD.tokens]: { kind: 'number', value: task.tokens_in + task.tokens_out },
     [FIELD.waits]: choice(...taskNeeds(task).filter(source.isOpen)), [FIELD.branch]: { kind: 'flag', value: !!task.branch }, [FIELD.pull]: { kind: 'flag', value: !!task.pulls?.length },

@@ -77,8 +77,8 @@ The `task.create` command takes:
 | `pages` | Up to ten knowledge pages put into the prompt of the task agent in full. |
 | `criteria` | Acceptance criteria: a list of statements the work must meet. |
 | `needs` | Tasks this one waits for. The dispatcher does not take it from the queue until all of them are done. |
-| `kind` | `task` or `story`. |
-| `parent_id` | The story this task belongs to. |
+| `kind` | `task` or `epic`. |
+| `parent_id` | The epic this task belongs to. |
 | `props` | Values of the project's task properties. |
 | `inputs` | Values of the pipeline's start form. |
 | `follow_up` | Set by the lead agent only when you asked it to go on by itself: what it will do once you accept the result. |
@@ -89,10 +89,10 @@ The worker and the reviewer get the criteria together with the description. The 
 criterion with evidence, and a person marks them as met. If the worker itself reports an unmet criterion,
 DuckDock returns the criteria to it once; a second such report goes on along the pipeline as it is.
 
-#### Stories
+#### Epics
 
-A story unites the tasks of one goal. It has no route, the dispatcher does not take it, and its status follows
-its tasks: done when all are done. There is one level of nesting: a story does not go into a story.
+An epic unites the tasks of one goal. It has no route, the dispatcher does not take it, and its status follows
+its tasks: done when all are done. There is one level of nesting: an epic does not go into an epic.
 
 ### The working copy
 

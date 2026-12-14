@@ -14,7 +14,7 @@ import { taskNote } from './taskNotes.js';
 
 const MOST_LATER_MINUTES = 1440;
 const MAX_PROPOSED = 5;
-const storyOf = (ctx: ToolContext) => (ctx.taskId ? getTask(ctx.taskId)?.parent_id ?? null : null);
+const epicOf = (ctx: ToolContext) => (ctx.taskId ? getTask(ctx.taskId)?.parent_id ?? null : null);
 
 const attachFile: DockTool = {
   name: 'attach_file',
@@ -78,8 +78,8 @@ const proposeTask: DockTool = {
   name: 'propose_task',
   roles: ['work', 'review'],
   description: 'Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). '
-    + 'It waits in the backlog unless agents may start tasks here. same_story: true puts it into this task\'s story.',
-  inputSchema: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string', description: 'Self-contained: what, where, how to check, and why' }, agent: { type: 'string', description: 'Read-only agent for a study' }, project: { type: 'string', description: 'Name of a linked project when the work belongs there; omit for this project' }, same_story: { type: 'boolean' } }, required: ['title', 'description'] },
+    + 'It waits in the backlog unless agents may start tasks here. same_epic: true puts it into this task\'s epic.',
+  inputSchema: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string', description: 'Self-contained: what, where, how to check, and why' }, agent: { type: 'string', description: 'Read-only agent for a study' }, project: { type: 'string', description: 'Name of a linked project when the work belongs there; omit for this project' }, same_epic: { type: 'boolean' } }, required: ['title', 'description'] },
   run: (args, ctx) => {
     if (!str(args.title) || !str(args.description)) return 'title and description are required';
     if (ctx.outcome.proposed >= MAX_PROPOSED) return `No more than ${MAX_PROPOSED} proposals per run.`;
@@ -89,10 +89,10 @@ const proposeTask: DockTool = {
     const project = target ? getProject(target.id) : home;
     if (!project || !home) return 'project not found';
     const origin = target ? `\n\n---\n${m().proposedFrom(home.name, ctx.taskId ?? '')}` : '';
-    const story = args.same_story === true && !target ? storyOf(ctx) : null;
+    const epic = args.same_epic === true && !target ? epicOf(ctx) : null;
     const reader = target ? undefined : readerNamed(str(args.agent));
     if (typeof reader === 'string') return reader;
-    const task = proposed(ctx, { project_id: project.id, title: str(args.title), description: `${str(args.description)}${origin}`, parent_id: story, start: !target, ...(reader ? { agent_id: reader.id } : {}) });
+    const task = proposed(ctx, { project_id: project.id, title: str(args.title), description: `${str(args.description)}${origin}`, parent_id: epic, start: !target, ...(reader ? { agent_id: reader.id } : {}) });
     if (typeof task === 'string') return task;
     ctx.outcome.proposed += 1;
     return proposedReply(ctx, task, { asked: !!reader, elsewhere: target ? project.name : '' });

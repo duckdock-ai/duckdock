@@ -1,5 +1,5 @@
 import { factsOf, FIELD, BUILT_IN_KIND, KIND_OF_PROPERTY, OPPOSITE, NEGATIVE, passes, RELATIVE_DAYS, TRUE, FALSE, type BuiltInField, type Condition, type FieldKind, type Filter, type FilterOp, type Facts } from '../../../server/src/shapes/viewFilter.shared';
-import { isStory, needsOf, projectFlow, statusesOf, taskRoute, type Project, type State, type Task } from '../platform/api';
+import { isEpic, needsOf, projectFlow, statusesOf, taskRoute, type Project, type State, type Task } from '../platform/api';
 import { schemaOf, valuesOf } from '../platform/props';
 import type { Dict } from '../platform/i18n';
 
@@ -7,7 +7,7 @@ export interface FilterChoice { id: string; name: string; color?: string | undef
 export interface FilterField { id: string; name: string; kind: FieldKind; options: FilterChoice[] }
 
 const FIRST: BuiltInField[] = [FIELD.status, FIELD.step, FIELD.agent];
-const LATER: BuiltInField[] = [FIELD.story, FIELD.pipeline, FIELD.author, FIELD.title, FIELD.created, FIELD.updated, FIELD.done, FIELD.tokens, FIELD.waits, FIELD.branch, FIELD.pull];
+const LATER: BuiltInField[] = [FIELD.epic, FIELD.pipeline, FIELD.author, FIELD.title, FIELD.created, FIELD.updated, FIELD.done, FIELD.tokens, FIELD.waits, FIELD.branch, FIELD.pull];
 const SHOWN_VALUES = 2;
 
 const unique = (list: FilterChoice[]): FilterChoice[] => [...new Map(list.filter((o) => o.id).map((o) => [o.id, o])).values()];
@@ -20,7 +20,7 @@ function builtInChoices(t: Dict, project: Project, state: State, tasks: Task[]):
   const needed = new Set(tasks.flatMap((task) => needsOf(task)));
   return {
     $status: statusesOf(project).map((x) => ({ id: x.id, name: x.name, color: x.color })), $step: steps, $agent: state.agents.map((a) => ({ id: a.id, name: a.name })),
-    $author: unique(tasks.map((task) => ({ id: task.author ?? '', name: task.author_name || (task.author ?? '') }))), $story: tasks.filter(isStory).map((s) => ({ id: s.id, name: s.title })),
+    $author: unique(tasks.map((task) => ({ id: task.author ?? '', name: task.author_name || (task.author ?? '') }))), $epic: tasks.filter(isEpic).map((s) => ({ id: s.id, name: s.title })),
     $pipeline: state.pipelines.map((p) => ({ id: p.id, name: p.name })), $title: [], $created: [], $updated: [], $done: [], $tokens: [],
     $waits: tasks.filter((task) => needed.has(task.id)).map((task) => ({ id: task.id, name: task.title })), $branch: yesNo, $pull: yesNo,
   };

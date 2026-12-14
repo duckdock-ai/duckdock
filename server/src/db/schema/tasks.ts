@@ -12,7 +12,7 @@ export const END_REASONS = ['exit', 'signal', 'stopped', 'task-over', 'timeout',
 export type EndReason = (typeof END_REASONS)[number];
 export const RUN_KIND = { work: 'work', review: 'review', learning: 'learning', improvement: 'improvement', lead: 'lead', memory: 'memory', doubt: 'doubt', aside: 'aside', digest: 'digest', here: 'here', commit: 'commit' } as const;
 export type RunKind = typeof RUN_KIND[keyof typeof RUN_KIND];
-export const TASK_KINDS = ['task', 'story'] as const;
+export const TASK_KINDS = ['task', 'epic'] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 
 export const tasks = sqliteTable('tasks', {

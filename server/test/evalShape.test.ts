@@ -1,0 +1,24 @@
+import { expect, test } from 'bun:test';
+import { nothingMade, type GradeContext } from '../../evals/src/lib/grade.js';
+import { suite } from '../../evals/src/shape/index.js';
+
+const FULL = 1;
+const contextOf = (given: Partial<GradeContext>): GradeContext => ({ checkout: '', changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, drafts: [], made: nothingMade(), ...given });
+
+test('the shape suite has the fourteen cases and each grader gives its reference the full score', async () => {
+  expect(suite).toHaveLength(14);
+  for (const one of suite) {
+    const graded = await one.grade(contextOf(one.reference.context));
+    expect({ id: one.id, score: graded.score, notes: graded.score === FULL ? [] : graded.notes }).toEqual({ id: one.id, score: FULL, notes: [] });
+  }
+});
+
+test('a shape grader takes points from an epic made where none is needed and from work routed through code', async () => {
+  const typo = suite.find((one) => one.id === 'shape-w1-typo');
+  const research = suite.find((one) => one.id === 'shape-r1-research');
+  if (!typo || !research) throw new Error('cases missing');
+  const epicTask = { id: 'e', title: 'e', description: '', kind: 'epic', parent: null, needs: [], writes: false, delivers: false, route: '', started: false, followUp: false, changesFiles: null, pages: 0 };
+  const coded = { ...epicTask, id: 'c', kind: 'task', parent: 'e', writes: true, delivers: true, route: 'Build and pull request' };
+  expect((await typo.grade(contextOf({ made: { ...nothingMade(), tasks: [epicTask, coded] } }))).score).toBeLessThan(FULL);
+  expect((await research.grade(contextOf({ made: { ...nothingMade(), tasks: [coded] } }))).score).toBeLessThan(FULL / 2);
+});

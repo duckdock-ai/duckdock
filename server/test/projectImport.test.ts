@@ -11,22 +11,22 @@ import { repository } from './instance.js';
 const operator = { kind: 'operator' } as const;
 const parts = new Set(PARTS);
 
-test('an imported project gets its own tasks: story, release, caller and needs point at the copies, not the originals', async () => {
+test('an imported project gets its own tasks: epic, release, caller and needs point at the copies, not the originals', async () => {
   const from = repository({ 'README.md': 'x\n' });
   const to = repository({ 'README.md': 'x\n' });
   const project = createProject({ name: 'Linked', repo_path: from, base_branch: 'main', slots: 1 });
-  const story = createTask({ project_id: project.id, title: 'Story', kind: 'story' });
-  const child = createTask({ project_id: project.id, title: 'Child', parent_id: story.id });
+  const epic = createTask({ project_id: project.id, title: 'Epic', kind: 'epic' });
+  const child = createTask({ project_id: project.id, title: 'Child', parent_id: epic.id });
   const later = createTask({ project_id: project.id, title: 'Later' });
-  setTask(later.id, { needs: JSON.stringify([child.id]), called_by: child.id, release_id: story.id, run_id: 'gone' });
+  setTask(later.id, { needs: JSON.stringify([child.id]), called_by: child.id, release_id: epic.id, run_id: 'gone' });
   const archive = JSON.parse(JSON.stringify(await exportProject(project.id, parts)));
   const made = await importProject(archive, { repoPath: to, baseBranch: 'main', parts, actor: operator });
   const copies = listTasks().filter((t) => t.project_id === made.project.id);
   const copyOf = (title: string) => copies.find((t) => t.title === title);
   const copied = copyOf('Later');
-  expect(copyOf('Child')?.parent_id).toBe(copyOf('Story')?.id ?? 'missing');
+  expect(copyOf('Child')?.parent_id).toBe(copyOf('Epic')?.id ?? 'missing');
   expect(copied?.called_by).toBe(copyOf('Child')?.id ?? 'missing');
-  expect(copied?.release_id).toBe(copyOf('Story')?.id ?? 'missing');
+  expect(copied?.release_id).toBe(copyOf('Epic')?.id ?? 'missing');
   expect(JSON.parse(copied?.needs ?? '[]')).toEqual([copyOf('Child')?.id]);
   expect(copied?.run_id).toBeNull();
   expect(getTask(later.id)?.called_by).toBe(child.id);

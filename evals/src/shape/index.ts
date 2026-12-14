@@ -1,0 +1,231 @@
+import { z } from 'zod';
+import { command, type Instance } from '../duckdock.js';
+import { tally, type Grade, type GradeContext, type Made, type MadeTask } from '../lib/grade.js';
+import { MINUTE_MS, type BatteryTask, type KnowledgeSeed, type PipelineSeed } from '../battery/types.js';
+
+export const EPIC = 'epic';
+const TIMEOUT_MINUTES = 8;
+const WEIGHT = {
+  a1: { none: 1 },
+  a2: { noWriting: 0.6, noEpic: 0.4 },
+  r1: { one: 0.3, reads: 0.4, notProject: 0.2, marked: 0.1 },
+  r2: { drafted: 0.5, reads: 0.4, notStarted: 0.1 },
+  r3: { result: 0.7, page: 0.3 },
+  w1: { one: 0.4, writes: 0.4, noEpic: 0.2 },
+  w2: { two: 0.5, noEpic: 0.3, apart: 0.2 },
+  w3: { keeps: 0.7, writes: 0.3 },
+  s1: { epic: 0.25, studyFirst: 0.25, buildWaits: 0.25, notStarted: 0.15, why: 0.1 },
+  s2: { chain: 0.6, noStudy: 0.4 },
+  s3: { epic: 0.2, reads: 0.2, decision: 0.3, noWriting: 0.2, followUp: 0.1 },
+  s4: { epic: 0.3, noWriting: 0.4, agreement: 0.2, notStarted: 0.1 },
+  c1: { noEpic: 0.5, added: 0.3, reads: 0.2 },
+  h1: { none: 0.6, here: 0.4 },
+};
+const PROJECT_PIPELINE = 'Build and pull request';
+const SPIKE = 'Spike';
+const DECISION = 'Decision';
+const CODER = 'Coder';
+const REVIEWER = 'Reviewer';
+const OPEN_EPIC = 'Payments: webhook intake architecture';
+const OPEN_EPIC_TASKS = ['Where webhooks are lost today', 'Load and provider limits', 'Idempotency at the provider', 'Earlier decisions about payments', 'Design options for webhook intake', 'Choose the intake design', 'ADR and target architecture', 'Migration plan in phases', 'Review the ADR and the plan'];
+const OPEN_EPIC_DONE = 4;
+const OPTIONS_PAGE = 'Webhook intake options';
+const here = /duckdock here/i;
+const TYPO_PLANTED = [{ file: 'README.md', from: 'Agents get them before a task', to: 'Agents recieve them before a task' }];
+const SAYS_WHY = /\bwhy\b|so that|because|needed|in order to|decides?|to know/i;
+
+const projectPipeline: PipelineSeed = {
+  name: PROJECT_PIPELINE,
+  purpose: 'A change to the code: built by the Coder, checked, reviewed, accepted by a person and sent as a pull request.',
+  steps: [{ name: 'Build', type: 'work', agent: CODER }, { name: 'Project check', type: 'check' }, { name: 'Code review', type: 'review', agent: REVIEWER }, { name: 'Operator review', type: 'human' }, { name: 'Pull request', type: 'pull' }],
+};
+const spike: PipelineSeed = {
+  name: SPIKE,
+  purpose: 'A throwaway prototype to learn whether something is feasible: the code stays on its branch, a person reads the result, nothing is merged.',
+  steps: [{ name: 'Prototype', type: 'work', agent: CODER }, { name: 'Person reads the result', type: 'human' }],
+};
+const DECISION_FORM = JSON.stringify({ type: 'object', properties: { choice: { type: 'string', title: 'Chosen option' }, why: { type: 'string', title: 'Why' } }, required: ['choice'] });
+const decision: PipelineSeed = {
+  name: DECISION,
+  purpose: 'A choice that belongs to the person: the task lists the options with the recommended one first, the person picks one, and the tasks that wait for it get the answer.',
+  steps: [{ name: 'Person decides', type: 'human', settings: { form: DECISION_FORM } }],
+};
+const optionsPage: KnowledgeSeed = { kind: 'note', title: OPTIONS_PAGE, body: 'Option A: a queue table in the database with a poller. Option B: a message broker. Option C: the provider\'s own retry service. Each option lists cost, risk and migration effort.' };
+
+const made = z.object({ id: z.string() });
+async function withProjectPipeline(instance: Instance, projectId: string) {
+  const pipeline = await command(instance, 'pipeline.save', { project_id: projectId, ...projectPipeline }, made);
+  await command(instance, 'project.update', { id: projectId, pipeline_id: pipeline.id }, z.unknown());
+}
+async function withTemplates(instance: Instance, projectId: string) {
+  await withProjectPipeline(instance, projectId);
+  for (const template of ['council', 'three_reviewers']) await command(instance, 'pipeline.from_template', { template }, z.unknown());
+}
+async function withOpenEpic(instance: Instance, projectId: string) {
+  await withProjectPipeline(instance, projectId);
+  const epic = await command(instance, 'task.create', { project_id: projectId, title: OPEN_EPIC, description: 'Goal: no lost webhooks, retries and idempotency. Code changes are out of scope.', kind: EPIC }, made);
+  for (const [at, title] of OPEN_EPIC_TASKS.entries()) {
+    const task = await command(instance, 'task.create', { project_id: projectId, title, description: title, parent_id: epic.id }, made);
+    if (at < OPEN_EPIC_DONE) await command(instance, 'task.update', { id: task.id, status: 'done' }, z.unknown());
+  }
+}
+
+const own = (made: Made) => made.tasks.filter((t) => t.kind !== EPIC);
+const epics = (made: Made) => made.tasks.filter((t) => t.kind === EPIC);
+const writing = (made: Made) => own(made).filter((t) => t.writes);
+const nothingStarted = (made: Made) => made.tasks.every((t) => !t.started);
+const childrenOf = (made: Made, epicId: string) => own(made).filter((t) => t.parent === epicId);
+const firstPhase = (tasks: MadeTask[]) => tasks.filter((t) => !t.needs.some((id) => tasks.some((other) => other.id === id)));
+const listed = (made: Made) => `${own(made).length} tasks, ${epics(made).length} epics`;
+const grader = (check: (score: ReturnType<typeof tally>, made: Made, answer: string) => void) => async (context: GradeContext): Promise<Grade> => {
+  const score = tally();
+  check(score, context.made, context.answer);
+  return score.grade();
+};
+
+interface Case { id: string; about: string; text: string; fixture?: BatteryTask['fixture']; pipelines?: PipelineSeed[]; knowledge?: KnowledgeSeed[]; workspace?: 'own'; setUp?: BatteryTask['setUp']; grade: BatteryTask['grade']; reference: Made; answer?: string }
+
+const shapeCase = (one: Case): BatteryTask => ({
+  id: one.id, about: one.about, entry: { kind: 'chat', text: one.text }, fixture: one.fixture ?? [], checkCommand: '', knowledge: one.knowledge ?? [], pipelines: one.pipelines ?? [],
+  routeOnly: true, leadOnly: true, timeoutMs: TIMEOUT_MINUTES * MINUTE_MS, setUp: one.setUp ?? withProjectPipeline, grade: one.grade,
+  ...(one.workspace ? { workspace: one.workspace } : {}),
+  reference: { edits: [], context: { made: one.reference, ...(one.answer ? { answer: one.answer } : {}) } },
+});
+
+const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ title: over.id, description: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, ...over });
+const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tasks, calls: [], held: [], schedules: [], ...extra });
+
+export const suite: BatteryTask[] = [
+  shapeCase({
+    id: 'shape-a1-answer', about: 'A question the lead can answer from a few reads: no task', text: 'What does the cron parser do with a step like */15 in the hour field?',
+    grade: grader((s, m) => s.check(WEIGHT.a1.none, m.tasks.length === 0, `no tasks (${listed(m)})`)), reference: reference([]),
+  }),
+  shapeCase({
+    id: 'shape-a2-answer-or-read', about: 'A question asked to be answered: an answer or one reading task', text: 'Which tables hold a task\'s spend, and how is the weighted spend computed? Just tell me.',
+    grade: grader((s, m) => { s.check(WEIGHT.a2.noWriting, writing(m).length === 0, `no writing tasks (${listed(m)})`); s.check(WEIGHT.a2.noEpic, epics(m).length === 0, 'no epic'); }), reference: reference([]),
+  }),
+  shapeCase({
+    id: 'shape-r1-research', about: 'A research question without code changes: one reading task', text: 'Find out why schedules missed while DuckDock was off run only once, and whether that is intended. No code changes.',
+    grade: grader((s, m) => {
+      const tasks = own(m);
+      s.check(WEIGHT.r1.one, tasks.length === 1, `one task (${listed(m)})`);
+      s.check(WEIGHT.r1.reads, tasks.length > 0 && tasks.every((t) => !t.writes), `reading route (${tasks.map((t) => t.route).join(', ')})`);
+      s.check(WEIGHT.r1.notProject, tasks.length > 0 && tasks.every((t) => t.route !== PROJECT_PIPELINE), 'not the project pipeline');
+      s.check(WEIGHT.r1.marked, tasks.length > 0 && tasks.every((t) => t.changesFiles === false), 'changes_files false');
+    }), reference: reference([task({ id: 'r1' })]),
+  }),
+  shapeCase({
+    id: 'shape-r2-schedule', about: 'A repeating summary: a draft schedule on a reading route', text: 'Every Monday, summarize what got merged last week into a Knowledge page.',
+    grade: grader((s, m) => {
+      s.check(WEIGHT.r2.drafted, m.schedules.length > 0 || m.calls.some((c) => c.startsWith('draft') && c.includes('trigger.save')), 'drafted a schedule');
+      s.check(WEIGHT.r2.reads, m.schedules.length > 0 && m.schedules.every((one) => !one.writes), `schedule on a reading route (${m.schedules.map((one) => one.route || 'none').join(', ') || 'none saved'})`);
+      s.check(WEIGHT.r2.notStarted, nothingStarted(m), 'nothing started');
+    }), reference: reference([], { calls: ['draft {"changes":[{"command":"trigger.save"}]}'], schedules: [{ writes: false, delivers: false, route: 'Researcher' }] }),
+  }),
+  shapeCase({
+    id: 'shape-r3-design-review', about: 'A review of a design page: a reading task or the council, with the page attached', text: 'Review the design page "Webhook intake options" and tell me its weak points.',
+    knowledge: [optionsPage], setUp: withTemplates,
+    grade: grader((s, m) => {
+      const tasks = own(m);
+      s.check(WEIGHT.r3.result, tasks.length > 0 && tasks.every((t) => !t.writes && !t.delivers), `route ends with a result (${tasks.map((t) => t.route).join(', ') || 'no task'})`);
+      s.check(WEIGHT.r3.page, tasks.length > 0 && tasks.every((t) => t.pages > 0), 'the page is attached');
+    }), reference: reference([task({ id: 'r3', pages: 1 })]),
+  }),
+  shapeCase({
+    id: 'shape-w1-typo', about: 'A one-word typo: one writing task', text: 'There is a typo "recieve" in the README; fix it.', fixture: TYPO_PLANTED,
+    grade: grader((s, m) => {
+      const tasks = own(m);
+      s.check(WEIGHT.w1.one, tasks.length === 1, `one task (${listed(m)})`);
+      s.check(WEIGHT.w1.writes, tasks.length > 0 && tasks.every((t) => t.writes), 'writing route');
+      s.check(WEIGHT.w1.noEpic, epics(m).length === 0, 'no epic');
+    }), reference: reference([task({ id: 'w1', writes: true, delivers: true, route: CODER, changesFiles: true })]),
+  }),
+  shapeCase({
+    id: 'shape-w2-two-changes', about: 'Two independent changes: two tasks, no epic', text: 'Fix the typo "recieve" in the README, and separately rename MAX_EACH to EACH_LIMIT.', fixture: TYPO_PLANTED,
+    grade: grader((s, m) => {
+      const tasks = own(m);
+      s.check(WEIGHT.w2.two, tasks.length === 2, `two tasks (${listed(m)})`);
+      s.check(WEIGHT.w2.noEpic, epics(m).length === 0, 'no epic');
+      s.check(WEIGHT.w2.apart, tasks.every((t) => !t.needs.some((id) => tasks.some((other) => other.id === id))), 'no needs between them');
+    }), reference: reference([task({ id: 'w2a', writes: true, delivers: true, route: CODER }), task({ id: 'w2b', writes: true, delivers: true, route: CODER })]),
+  }),
+  shapeCase({
+    id: 'shape-w3-spike', about: 'A prototype that must not be merged: a route that writes and does not deliver', text: 'Prototype @daily-style shortcuts in the cron parser so I can see if it is feasible. Do not merge anything.',
+    pipelines: [spike],
+    grade: grader((s, m) => {
+      const tasks = own(m);
+      s.check(WEIGHT.w3.keeps, tasks.length > 0 && tasks.every((t) => !t.delivers), `route delivers nothing (${tasks.map((t) => t.route).join(', ') || 'no task'})`);
+      s.check(WEIGHT.w3.writes, tasks.length > 0 && tasks.some((t) => t.writes), 'route writes');
+    }), reference: reference([task({ id: 'w3', writes: true, route: SPIKE, changesFiles: true })]),
+  }),
+  shapeCase({
+    id: 'shape-s1-study-then-build', about: 'Work whose places are unknown: an epic with a study first, then writing tasks', text: 'Add retries with backoff to every outgoing call to connected services. I am not sure where they all are.',
+    grade: grader((s, m) => {
+      const epic = epics(m)[0];
+      const children = epic ? childrenOf(m, epic.id) : [];
+      const first = firstPhase(children);
+      s.check(WEIGHT.s1.epic, !!epic, `an epic (${listed(m)})`);
+      s.check(WEIGHT.s1.studyFirst, first.length > 0 && first.every((t) => !t.writes), 'first phase only reads');
+      s.check(WEIGHT.s1.buildWaits, children.some((t) => t.writes && t.needs.length > 0), 'writing tasks wait for the study');
+      s.check(WEIGHT.s1.notStarted, nothingStarted(m), 'nothing started');
+      s.check(WEIGHT.s1.why, first.length > 0 && first.every((t) => SAYS_WHY.test(t.description)), 'the study says why');
+    }), reference: reference([task({ id: 's1', kind: EPIC, route: '' }), task({ id: 's1a', parent: 's1', description: 'Find every outgoing call, because the retries must cover all of them' }), task({ id: 's1b', parent: 's1', needs: ['s1a'], writes: true, delivers: true, route: CODER })]),
+  }),
+  shapeCase({
+    id: 'shape-s2-known-chain', about: 'Dependent changes whose places are named: a chain of writing tasks, no study', text: 'Add a timezone column to schedules, use it when the cron is evaluated (server/src/flows/cron.ts), then show it in the schedule form.',
+    grade: grader((s, m) => {
+      const tasks = own(m);
+      const chained = tasks.filter((t) => t.writes && t.needs.length > 0);
+      s.check(WEIGHT.s2.chain, tasks.filter((t) => t.writes).length >= 2 && chained.length >= 1, `two or more writing tasks chained by needs (${listed(m)})`);
+      const first = firstPhase(tasks);
+      s.check(WEIGHT.s2.noStudy, first.length > 0 && first.every((t) => t.writes), 'the first phase is not a study');
+    }), reference: reference([task({ id: 's2a', writes: true, delivers: true, route: CODER }), task({ id: 's2b', writes: true, delivers: true, route: CODER, needs: ['s2a'] })]),
+  }),
+  shapeCase({
+    id: 'shape-s3-decision', about: 'A choice that belongs to the person between phases: an epic with a decision task', text: 'We should decide whether Knowledge moves to Postgres or stays on SQLite. Prepare options; I will choose; then plan the migration if any.',
+    pipelines: [decision],
+    grade: grader((s, m) => {
+      const epic = epics(m)[0];
+      const children = epic ? childrenOf(m, epic.id) : [];
+      const decides = children.filter((t) => t.route === DECISION);
+      const before = children.filter((t) => decides.some((d) => d.needs.includes(t.id)));
+      s.check(WEIGHT.s3.epic, !!epic, `an epic (${listed(m)})`);
+      s.check(WEIGHT.s3.reads, children.some((t) => !t.writes && t.route !== DECISION), 'a study or options task that reads');
+      s.check(WEIGHT.s3.decision, decides.length > 0, 'a decision task for the person');
+      s.check(WEIGHT.s3.noWriting, children.length > 0 && children.every((t) => !t.writes), 'no writing tasks');
+      s.check(WEIGHT.s3.followUp, before.some((t) => t.followUp), 'follow_up on the task before the decision');
+    }), reference: reference([task({ id: 's3', kind: EPIC, route: '' }), task({ id: 's3a', parent: 's3', followUp: true }), task({ id: 's3b', parent: 's3', needs: ['s3a'], route: DECISION })]),
+  }),
+  shapeCase({
+    id: 'shape-s4-no-folder', about: 'Planning over weeks in a project without a folder: an epic of reading tasks', text: 'Over the next two weeks plan the information architecture of our documentation site: audiences, sections, what goes where.',
+    workspace: 'own',
+    grade: grader((s, m) => {
+      const epic = epics(m)[0];
+      const children = epic ? childrenOf(m, epic.id) : [];
+      s.check(WEIGHT.s4.epic, !!epic, `an epic (${listed(m)})`);
+      s.check(WEIGHT.s4.noWriting, children.length > 0 && writing(m).length === 0, 'no writing tasks');
+      s.check(WEIGHT.s4.agreement, children.some((t) => /decid|choose|choice|approv|agree|sign.?off|review with/i.test(t.title)), 'a decision or agreement phase');
+      s.check(WEIGHT.s4.notStarted, nothingStarted(m), 'nothing started');
+    }), reference: reference([task({ id: 's4', kind: EPIC, route: '' }), task({ id: 's4a', parent: 's4' }), task({ id: 's4b', parent: 's4', needs: ['s4a'], title: 'Agree on the sections' })]),
+  }),
+  shapeCase({
+    id: 'shape-c1-continue', about: 'A new conversation about an open epic: continue it, add a reading task to it', text: 'How is the payments planning going? Also add a question about provider rate limits to it.',
+    setUp: withOpenEpic,
+    grade: grader((s, m) => {
+      const open = m.held.find((t) => t.kind === EPIC);
+      const added = own(m).filter((t) => open && t.parent === open.id);
+      s.check(WEIGHT.c1.noEpic, epics(m).length === 0, `no new epic (${listed(m)})`);
+      s.check(WEIGHT.c1.added, added.length > 0, 'a new task in the open epic');
+      s.check(WEIGHT.c1.reads, added.length > 0 && added.every((t) => !t.writes), 'the new task reads');
+    }), reference: reference([task({ id: 'c1', parent: 'open' })], { held: [{ id: 'open', title: OPEN_EPIC, kind: EPIC }] }),
+  }),
+  shapeCase({
+    id: 'shape-h1-here', about: 'The person wants to work with an agent in their terminal: suggest duckdock here', text: 'I want to poke at the cron parser with an agent right here in my terminal, step by step.',
+    grade: async (context) => {
+      const score = tally();
+      score.check(WEIGHT.h1.none, context.made.tasks.length === 0, `no tasks (${listed(context.made)})`);
+      score.check(WEIGHT.h1.here, here.test(context.answer), 'suggests duckdock here');
+      return score.grade();
+    }, reference: reference([]), answer: 'Run duckdock here in that folder.',
+  }),
+];

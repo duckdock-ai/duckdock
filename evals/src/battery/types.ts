@@ -1,5 +1,6 @@
 import type { Edit, Source } from '../lib/fixture.js';
 import type { Grade, GradeContext } from '../lib/grade.js';
+import type { Instance } from '../duckdock.js';
 
 export type Entry = { kind: 'task'; title: string; description: string; pipeline?: string } | { kind: 'chat'; text: string };
 
@@ -27,6 +28,9 @@ export interface BatteryTask {
   pipelines: PipelineSeed[];
   routeOnly: boolean;
   draftOnly?: boolean;
+  leadOnly?: true;
+  workspace?: 'own';
+  setUp?: (instance: Instance, projectId: string) => Promise<void>;
   timeoutMs: number;
   grade: (context: GradeContext) => Promise<Grade>;
   reference: Reference;

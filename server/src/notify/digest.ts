@@ -23,7 +23,7 @@ const NUMBER = /\d[\d\s.,]*/g;
 
 const addressedTo = (task: Task, person: string) => { const w = waitingOf(task); return w && (!w.people.length || w.people.includes(person)) ? w : null; };
 function waitingFor(person: string): Waiting[] {
-  return listTasks().filter((t) => !t.archived && t.kind !== 'story').flatMap((t) => {
+  return listTasks().filter((t) => !t.archived && t.kind !== 'epic').flatMap((t) => {
     const w = addressedTo(t, person);
     if (!w) return [];
     const { held, work } = taskReport(t);

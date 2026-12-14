@@ -8,6 +8,14 @@ const PASSED = /^\(pass\) (.+?)(?: \[[\d.]+m?s\])?$/;
 const FAILED = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/;
 const HIDDEN_PREFIX = 'eval-hidden-';
 
+export interface MadeTask extends MadeRoute { id: string; title: string; description: string; kind: string; parent: string | null; needs: string[]; started: boolean; followUp: boolean; changesFiles: boolean | null; pages: number }
+
+export interface MadeRoute { writes: boolean; delivers: boolean; route: string }
+
+export interface Made { tasks: MadeTask[]; calls: string[]; held: { id: string; title: string; kind: string }[]; schedules: MadeRoute[] }
+
+export const nothingMade = (): Made => ({ tasks: [], calls: [], held: [], schedules: [] });
+
 export interface GradeContext {
   checkout: string;
   changed: string[];
@@ -18,6 +26,7 @@ export interface GradeContext {
   tasksCreated: number;
   tools: Record<string, number>;
   drafts: DraftCall[];
+  made: Made;
 }
 
 export interface Grade { score: number; notes: string[] }

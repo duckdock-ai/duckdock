@@ -14,6 +14,7 @@ import { MAX_SUBAGENTS } from '../agents/subagents.shared.js';
 import { m } from '../platform/i18n.js';
 import { projectStatuses } from '../fields/statuses.js';
 import { flowProblems, type FlowProblem } from './route.js';
+import { ENDS_SAID, pipelineEnds, stageWrites } from './ends.js';
 import { unconfirmedSteps } from './commandStep.js';
 import { shownNameKey } from '../platform/names.shared.js';
 import { SHARED_ONLY, findConnection, viewerOf } from '../services/connectionOwner.js';
@@ -85,6 +86,7 @@ const PROBLEM: { [K in FlowProblem['kind']]: (p: Extract<FlowProblem, { kind: K 
   noLine: (p) => m().flowNoLine(p.step, p.outcome),
   noProof: (p) => m().flowNoProof(p.author, p.step),
   endless: (p) => m().flowEndless(p.step),
+  noWriter: (p) => m().flowNoWriter(p.step),
   forkNoJoin: (p) => m().flowForkNoJoin(p.step, p.outcome),
   forkLoops: (p) => m().flowForkLoops(p.step, p.outcome),
   joinShared: (p) => m().flowJoinShared(p.step),
@@ -133,7 +135,7 @@ function refuseCallCircle(self: Pick<Pipeline, 'id' | 'name'>, stages: Stage[]) 
 }
 const ownRules = (name: string, stages: Stage[], edges: PipelineEdge[]) => [...unconfirmedIn(stages, edges), ...connectionProblems(stages), ...extensionFlowProblems(draftOf(name, stages, edges))];
 function refuseBroken(name: string, stages: Stage[], edges: PipelineEdge[]) {
-  const problems = flowProblems({ stages, edges });
+  const problems = flowProblems({ stages, edges }, stageWrites);
   const all = [...problems.map(said), ...ownRules(name, stages, edges)];
   if (all.length) throw new CommandError('invalid', m().flowNotReady(all));
 }
@@ -165,7 +167,7 @@ export function describePipeline(p: Pipeline): string {
     const out = p.edges.filter((e) => e.from === s.id).map((e) => `${e.on} → ${name(e.to)}`).join(', ');
     return `  ${i + 1}. ${s.name} (${s.kind}${s.agent_id ? `, agent ${agents.get(s.agent_id) ?? s.agent_id}` : ''}${s.status ? `, status ${s.status}` : ''}${s.policy ? `, policy ${JSON.stringify(s.policy)}` : ''}): ${out || 'no way out: the task waits for the operator'}`;
   });
-  return `${p.name} [${p.id}] rework rounds ≤ ${p.max_loops}${p.purpose ? `\n  for: ${p.purpose}` : ''}\n${lines.join('\n')}`;
+  return `${p.name} [${p.id}] rework rounds ≤ ${p.max_loops}${p.purpose ? `\n  for: ${p.purpose}` : ''}\n  ends: ${ENDS_SAID[pipelineEnds(p)]}\n${lines.join('\n')}`;
 }
 
 function readSettings(type: StepType, given: Record<string, string> | undefined, i: number): Record<string, string> {
@@ -294,7 +296,7 @@ function flowOfInput({ id, name, project_id, steps }: SavedFlowInput) {
   const edges = toEdges(steps, stages);
   refuseEndlessLoop(stages, edges);
   if (old) refuseCallCircle(old, stages);
-  const unconfirmed = ownRules(name, stages, edges);
+  const unconfirmed = [...flowProblems({ stages, edges }, stageWrites).filter((p) => p.kind === 'noWriter').map(said), ...ownRules(name, stages, edges)];
   if (unconfirmed.length) throw new CommandError('invalid', m().flowNotReady(unconfirmed));
   return { old, stages, edges };
 }

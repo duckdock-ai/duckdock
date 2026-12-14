@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { ContextMenu } from '@astryxdesign/core/ContextMenu';
-import { api, command, isStory, type Status, type Task, type TaskAction } from '../platform/api';
+import { api, command, isEpic, type Status, type Task, type TaskAction } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT } from '../platform/i18n';
 import { More } from '../platform/More';
@@ -33,7 +33,7 @@ export function useTaskActions({ task, act, notify, onOpen, onGone }: Doing): { 
     blocked: open && { label: t.task.quickAnswer, onClick: open },
     done: { label: t.task.archive, onClick: () => act(archived(task, true)) },
   };
-  const waiting = isStory(task) && task.status !== 'done';
+  const waiting = isEpic(task) && task.status !== 'done';
   const quick = task.archived ? { label: t.task.restore, onClick: () => act(archived(task, false)) } : waiting ? null : byStatus[task.status];
   return {
     quick,
@@ -73,7 +73,7 @@ export function BulkBar({ tasks, act, notify, onClear, more }: { tasks: Task[]; 
   const t = useT();
   const live = tasks.filter((x) => !x.archived);
   const groups = {
-    start: live.filter((x) => x.status === 'backlog' && !isStory(x)),
+    start: live.filter((x) => x.status === 'backlog' && !isEpic(x)),
     unqueue: live.filter((x) => x.status === 'ready'),
     archive: live.filter((x) => x.status === 'done'),
     restore: tasks.filter((x) => !!x.archived),
