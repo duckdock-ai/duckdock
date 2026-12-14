@@ -15,6 +15,7 @@ import { loadSuite, taskIn } from './suite.js';
 import { cellRoot } from './lib/places.js';
 import { InfraError, sh } from './lib/shell.js';
 import { applySeed, readSeed, type Seed } from './seed.js';
+import { madeIn } from './shape/made.js';
 
 const EXIT_INFRA = 3;
 const EXIT_SKIPPED = 4;
@@ -50,10 +51,11 @@ function scriptedFor(cell: Cell): ScriptedModel | null {
 }
 
 async function prepareProject(instance: Instance, repo: string, task: BatteryTask): Promise<string> {
-  const project = await command(instance, 'project.create', { repo_path: repo }, z.object({ id: z.string() }));
+  const project = await command(instance, 'project.create', task.workspace === 'own' ? { own: true } : { repo_path: repo }, z.object({ id: z.string() }));
   await command(instance, 'project.update', { id: project.id, check_command: task.checkCommand, prepare_command: prepareOf(task) }, z.unknown());
   for (const page of task.knowledge) await command(instance, 'memory.save', { project_id: project.id, ...page }, z.unknown());
   for (const pipeline of task.pipelines) await command(instance, 'pipeline.save', { project_id: project.id, ...pipeline }, z.unknown());
+  await task.setUp?.(instance, project.id);
   return project.id;
 }
 
@@ -129,7 +131,7 @@ async function runCell(cell: Cell, dir: string): Promise<CellRecord> {
     writeFileSync(`${cell.out}.transcript.json`, JSON.stringify({ ...snap, measured }));
     const tree = await gradedTree(repo, base, snap, join(dir, 'graded'), prepareOf(cell.task));
     const route = routeOf(snap);
-    const context: GradeContext = { checkout: join(dir, 'graded'), changed: tree.changed, delivered: tree.delivered, route: route.pipeline, routeEvent: route.event, answer: answerOf(snap, driven.sentAt), tasksCreated: snap.tasks.length, tools: toolCounts(snap.events), drafts: draftCalls(driven) };
+    const context: GradeContext = { checkout: join(dir, 'graded'), changed: tree.changed, delivered: tree.delivered, route: route.pipeline, routeEvent: route.event, answer: answerOf(snap, driven.sentAt), tasksCreated: snap.tasks.length, tools: toolCounts(snap.events), drafts: draftCalls(driven), made: madeIn(home, projectId, driven.sentAt, new Set(driven.started)) };
     const grade = await cell.task.grade(context).catch((crash: unknown) => ({ score: 0, notes: [`grader crashed: ${String(crash)}`] }));
     return recordOf(cell, commit, driven, snap, { ...grade, ...tree });
   } finally { await stopAll(); }
