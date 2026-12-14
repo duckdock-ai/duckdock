@@ -4,7 +4,7 @@ import { api, PASS, START, type Pipeline, type PipelineGraph, type Point, type P
 import { fromFlow, isGroup, isStage, isSticky, kindText, placedAll, stepIssue, toFlow, type FlowNode, type RouteEdge, type StageData, type StageNode } from './Flow';
 import { tidyPlaces } from './flowTidy';
 import type { LineRoute } from './flowLines';
-import { routeOrder, STEP_ID_CHARS, withLink, withoutStep, withPasted, withPatch, withStepAt, withStepOn, type Diagram } from './flowGraph';
+import { routeOrder, STEP_ID_CHARS, withAddedLine, withLineMoved, withLink, withoutStep, withPasted, withPatch, withStepAt, withStepOn, type Diagram } from './flowGraph';
 import { useT, type Dict } from '../platform/i18n';
 import type { PickedStep } from './stepPicks';
 import { STICKY, type StickyData } from './FlowSticky';
@@ -47,9 +47,8 @@ function problemOf(t: Dict, name: string, graph: PipelineGraph, state: State): s
   if (!graph.edges.some((e) => e.from === START)) return t.pipelines.needStart;
   for (const stage of graph.stages) {
     const issue = stepIssue(stage, state.agents);
-    if (issue?.lacks === 'members') return t.steps.needMembers(stage.name);
-    if (issue?.lacks === 'agent') return t.pipelines.needAgent(issue.of ?? stage.name);
-    if (issue?.lacks === 'setting') return t.steps.settingMissing(issue.of ?? stage.name, t.steps.settings[issue.setting]?.label ?? issue.setting);
+    if (issue?.lacks === 'agent') return t.pipelines.needAgent(stage.name);
+    if (issue?.lacks === 'setting') return t.steps.settingMissing(stage.name, t.steps.settings[issue.setting]?.label ?? issue.setting);
   }
   return null;
 }
@@ -181,11 +180,12 @@ export function useFlowEditor(state: State, project: Project | undefined, notify
     },
     addStage,
     link: (source: string, target: string | null, on: string) => change((d) => ({ nodes: d.nodes, edges: withLink(d.edges, source, target, on) })),
+    addLine: (source: string, target: string, on: string) => change((d) => ({ nodes: d.nodes, edges: withAddedLine(d.edges, source, target, on) })),
     disconnect: (stageId: string) => change((d) => ({ nodes: d.nodes, edges: d.edges.filter((e) => e.source !== stageId && e.target !== stageId) })),
     selectedLine: nodes.some((n) => isStage(n) && n.selected) ? undefined : edges.find((e) => e.selected),
     selectLine: (edgeId: string | null) => setEdges((es) => es.map((e) => ({ ...e, selected: e.id === edgeId }))),
-    retarget: (line: RouteEdge, target: string) => change((d) => ({ nodes: d.nodes, edges: withLink(d.edges, line.source, target, line.data?.on ?? PASS).map((e) => ({ ...e, selected: e.source === line.source && e.target === target })) })),
-    relink: (line: RouteEdge, to: { source: string; target: string; sourceHandle?: string | null }) => change((d) => ({ nodes: d.nodes, edges: withLink(d.edges.filter((e) => e.id !== line.id), to.source, to.target, to.sourceHandle ?? PASS) })),
+    retarget: (line: RouteEdge, target: string) => change((d) => ({ nodes: d.nodes, edges: withLineMoved(d.edges, line, { source: line.source, target, on: line.data?.on ?? PASS }).map((e) => ({ ...e, selected: e.source === line.source && e.target === target })) })),
+    relink: (line: RouteEdge, to: { source: string; target: string; sourceHandle?: string | null }) => change((d) => ({ nodes: d.nodes, edges: withLineMoved(d.edges, line, { source: to.source, target: to.target, on: to.sourceHandle ?? PASS }) })),
     dropEdge: (edgeId: string) => change((d) => ({ nodes: d.nodes, edges: d.edges.filter((e) => e.id !== edgeId) })),
     patch: (stageId: string, f: Partial<StageData>) => change((d) => withPatch(d, stageId, f)),
     remove: (stageId: string) => change((d) => withoutStep(d, stageId)),

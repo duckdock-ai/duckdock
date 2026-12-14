@@ -5,19 +5,11 @@ import { addEvent, setEventDetail, setRunContext, getTask, setTask, type Agent }
 import { markFailed, markLimited, runFailure } from '../agents/connections.js';
 import { noteLimit } from '../agents/usage.js';
 import { setTaskPulse } from '../agents/pulse.js';
-import type { Pulse } from '../agents/pulse.shared.js';
 import { m } from '../platform/i18n.js';
 import { AgentRun, Started, agentSessions } from './agentRun.js';
 
 const ACTIVITY_CHARS = 80;
 const INPUT_VALUE_CHARS = 4000;
-function shownPulse(run: AgentRun, pulse: Pulse): Pulse {
-  if (!run.part) return pulse;
-  run.part.pulses.set(run.state.runId, pulse);
-  const all = [...run.part.pulses.values()];
-  const sum = (of: (p: Pulse) => number) => all.reduce((n, p) => n + of(p), 0);
-  return { started: Math.min(...all.map((p) => p.started)), tokens: sum((p) => p.tokens), input: sum((p) => p.input), thinking: all.find((p) => p.thinking !== null)?.thinking ?? null, thought: Math.max(...all.map((p) => p.thought)) };
-}
 function keepSession(taskId: string, started: Started) {
   const now = getTask(taskId);
   if (!now || !started.session) return;
@@ -26,20 +18,20 @@ function keepSession(taskId: string, started: Started) {
 
 interface Live { run: AgentRun; started: Started }
 const beat = () => ({ heartbeat: Date.now() });
-const doing = (run: AgentRun, text: string) => (run.part ? `${run.at.stage.name}: ${text}` : text).slice(0, ACTIVITY_CHARS);
+const doing = (text: string) => text.slice(0, ACTIVITY_CHARS);
 
 export const onAgentEvent: AgentEventHandlers<Live> = {
   started: (ev, { run, started }) => {
     started.session = { id: ev.sessionId };
     keepSession(run.task.id, started);
-    setTask(run.task.id, { ...beat(), session_id: ev.sessionId, activity: doing(run, m().thinking) }, false);
+    setTask(run.task.id, { ...beat(), session_id: ev.sessionId, activity: doing(m().thinking) }, false);
   },
   message: (ev, { run, started }) => {
     run.lastMessage = ev.text;
     addEvent(run.task.id, 'agent', started.agent.name, ev.text, { runId: run.state.runId });
-    setTask(run.task.id, { ...beat(), activity: doing(run, m().thinking) }, false);
+    setTask(run.task.id, { ...beat(), activity: doing(m().thinking) }, false);
   },
-  tool_call: (ev, { run, started }) => { setTask(run.task.id, { ...beat(), activity: doing(run, toolCalled(run, started.agent, ev)) }, false); },
+  tool_call: (ev, { run, started }) => { setTask(run.task.id, { ...beat(), activity: doing(toolCalled(run, started.agent, ev)) }, false); },
   tool_result: (ev, { run, started }) => {
     toolAnswered(run, started.agent, ev);
     setTask(run.task.id, beat(), false);
@@ -50,7 +42,7 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
   },
   pulse: (ev, { run }) => {
     run.pulse = ev.pulse;
-    setTaskPulse(run.task.id, shownPulse(run, ev.pulse));
+    setTaskPulse(run.task.id, ev.pulse);
     setTask(run.task.id, beat(), false);
   },
   context: (ev, { run }) => { setRunContext(run.state.runId, JSON.stringify(ev.measured)); },

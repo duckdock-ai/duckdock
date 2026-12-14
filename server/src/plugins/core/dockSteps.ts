@@ -1,4 +1,5 @@
-import { branchStep } from '../../flows/branchStep.js';
+import { joinStep } from '../../flows/joinStep.js';
+import { takeStep } from '../../flows/takeStep.js';
 import { commandStep } from '../../flows/commandStep.js';
 import { requestStep, serviceStep } from '../../flows/serviceStep.js';
 import { environmentsOf, refreshEnvironment } from '../../projects/environments.js';
@@ -163,7 +164,8 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
   [STEP.own]: { run: async ({ task, stage }) => commandStep(task, stage) },
   [STEP.condition]: { trial: true, run: async ({ task, stage }) => conditionStep(task, stage) },
   [STEP.switch]: { trial: true, run: async ({ task, stage }) => switchStep(task, stage) },
-  [STEP.branches]: { run: async ({ task, stage }) => branchStep(task, stage) },
+  [STEP.join]: { run: ({ task, project, stage }) => joinStep(task, project, stage) },
+  [STEP.take]: { inWorktree: true, run: ({ task, project, stage }) => takeStep(task, project, stage) },
   [STEP.call]: { run: async ({ task, stage }) => callStep(task, stage) },
   [STEP.each]: { run: async ({ task, stage }) => eachStep(task, stage) },
   [STEP.service]: {

@@ -44,7 +44,6 @@ export interface AgentRun {
   type: StepType;
   state: Active;
   pulse: Pulse | null;
-  part?: Part;
   ok: boolean;
   error: string;
   lastMessage: string;
@@ -61,6 +60,5 @@ export interface AgentRun {
   refused?: string;
 }
 
-export interface Part { input: string; base: string; pulses: Map<string, Pulse> }
 export interface Started { agent: Agent; sessionKey: string; session: AgentSession | null; stream: AsyncIterable<AgentEvent>; port: number; connectionId: string; again: Again }
 export interface Again { runtime: AgentRuntime; spec: RunSpec; ctx: ToolContext }

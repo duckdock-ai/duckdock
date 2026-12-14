@@ -100,6 +100,20 @@ export async function stageAll(project: GitProject, worktree: string): Promise<s
 
 export class MergeConflict extends Error {}
 
+export async function branchFrom(repoPath: string, branch: string, from: string): Promise<void> {
+  await git(repoPath, 'branch', '--force', branch, from);
+}
+
+export async function mergeBranchIn(worktree: string, branch: string): Promise<string[]> {
+  return inTurn(worktree, async () => {
+    try { await gitWith(worktree, asDuckDock, ['merge', '--no-ff', '--no-edit', branch]); return []; } catch {
+      const clashing = (await git(worktree, 'diff', '--name-only', '--diff-filter=U')).split('\n').filter(Boolean);
+      await git(worktree, 'merge', '--abort').catch(() => '');
+      return clashing.length ? clashing : [branch];
+    }
+  });
+}
+
 export const COMMIT_SUBJECT_CHARS = 72;
 const subjectOf = (text: string): string => (text.split('\n').find((line) => line.trim())?.trim() ?? '').slice(0, COMMIT_SUBJECT_CHARS);
 export async function commitWork(worktree: string, message: string): Promise<boolean> {

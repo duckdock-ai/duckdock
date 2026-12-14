@@ -51,6 +51,7 @@ export const thisStep = (task: Task): Task[] => calledBy(task).filter((one) => o
 const childOf = (task: Task): Task | undefined => thisStep(task).at(-1);
 export const ended = (one: Task) => one.status === 'done' || one.status === 'blocked' || !!one.archived;
 const missed = new Set<string>();
+export const forgetMissed = (taskId: string): boolean => missed.delete(taskId);
 export const wake = { tick: (): void => undefined };
 function caughtUp(taskId: string): void {
   if (!missed.delete(taskId)) return;
@@ -85,7 +86,7 @@ function started(task: Task, stage: Stage): StepResult {
 }
 
 export function callStep(task: Task, stage: Stage): StepResult {
-  missed.delete(task.id);
+  forgetMissed(task.id);
   const child = childOf(task);
   if (!child) return started(task, stage);
   if (child.status === 'done') return ends(PASS, { note: m().callDone(stage.name, child.title), output: outputOf(child) });
@@ -133,7 +134,7 @@ function startedEach(task: Task, stage: Stage): StepResult {
 }
 
 export function eachStep(task: Task, stage: Stage): StepResult {
-  missed.delete(task.id);
+  forgetMissed(task.id);
   const children = thisStep(task);
   if (!children.length) return startedEach(task, stage);
   const done = children.filter(ended);

@@ -40,9 +40,9 @@ export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | 
   const stated = Object.entries(readableProps(projectProperties(project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
   const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage())].filter(Boolean).join('\n\n');
   const notes = takeNotes(task.id, [run.at.stage.name, getAgent(run.at.stage.agent_id)?.name ?? '']);
-  const input = [notes, run.part?.input ?? fresh.pending_input.trim()].filter(Boolean).join('\n\n');
+  const input = [notes, fresh.pending_input.trim()].filter(Boolean).join('\n\n');
   if (type.readOnly !== true) return sessionId ? input || m().workContinue : m().workFirst(fresh.title, described, input);
-  const base = run.part?.base ?? await stageAll(project, run.worktree);
+  const base = await stageAll(project, run.worktree);
   const said = listEvents(task.id).filter((e) => e.kind === 'user').map((e) => `- ${e.text}`).join('\n');
   const ask = m()[type.ask ?? 'verdictAsk'];
   const how = `${m()[type.how ?? 'reviewHow'](base)}${said ? `\n\n${m().operatorSaid}\n${said}` : ''}`;

@@ -18,7 +18,7 @@ import { FlowContext, nodeTypes, toFlow, type StepAgent } from './Flow';
 import { edgeTypes } from './FlowLine';
 import { GRID, MIN_ZOOM } from './flowLayout';
 import { List, ListItem } from '@astryxdesign/core/List';
-import { RUN_TONE, runGraph, runMarks, type RunListed, type RunShown, type RunStep } from './flowRun';
+import { RUN_TONE, runGraph, runMarks, type RunListed, type RunShown } from './flowRun';
 
 const CLOCK_TICK_MS = 5000;
 const fitFor = (beside: boolean, visited: string[]) => ({ padding: { top: '48px', bottom: '72px', right: '48px', left: beside ? '42%' : '48px' }, maxZoom: 1, nodes: visited.map((id) => ({ id })) }) as const;
@@ -64,9 +64,8 @@ function PanelHead({ title, count, onClose }: { title: string; count?: number | 
 
 function RunStepPanel({ run, nodeId, onClose }: { run: RunShown; nodeId: string; onClose: () => void }) {
   const t = useT();
-  const passes = run.steps.filter((s) => s.node_id === nodeId && !s.part_of);
+  const passes = run.steps.filter((s) => s.node_id === nodeId);
   const name = passes[0]?.name ?? run.graph.stages.find((s) => s.id === nodeId)?.name ?? '';
-  const members = (pass: RunStep) => run.steps.filter((s) => s.part_of === pass.id);
   return (
     <aside className="step-panel run-step-panel" aria-label={name}>
       <PanelHead title={name} onClose={onClose} />
@@ -80,7 +79,6 @@ function RunStepPanel({ run, nodeId, onClose }: { run: RunShown; nodeId: string;
               <Badge variant={pass.status === 'failed' ? 'red' : pass.status === 'done' ? 'green' : 'neutral'} label={pass.status === 'done' && pass.outcome ? t.steps.outcomes[pass.outcome] ?? pass.outcome : t.task.stepStates[pass.status] ?? pass.status} />
             </header>
             <Text type="supporting" color="secondary">{whenShort(t, pass.started)}{pass.ended ? ` · ${elapsed(pass.started, pass.ended, t)}` : ''}{spentOf(pass) > 0 ? ` · ${tokensCount(t, spentOf(pass))}` : ''}</Text>
-            {members(pass).map((m) => <Text key={m.id} type="supporting">{m.name} · {m.outcome ? t.steps.outcomes[m.outcome] ?? m.outcome : t.task.stepStates[m.status] ?? m.status}</Text>)}
             {pass.note && <><Text type="label" color="secondary">{t.task.stepNote}</Text><pre>{pass.note}</pre></>}
             {pass.output && <><Text type="label" color="secondary">{t.task.stepOut}</Text><pre>{pass.output}</pre></>}
           </section>

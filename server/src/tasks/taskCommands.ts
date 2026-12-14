@@ -13,6 +13,7 @@ import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, define, personOf } from '../platform/command.js';
 import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, listAgents, listPipelines, movedBy, setTask, type Agent, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
 import { steer, stopRun } from '../flows/agentRun.js';
+import { sharesCopy } from '../flows/joinStep.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
 import type { Actor } from '../platform/command.js';
@@ -410,7 +411,7 @@ export const taskDelete = define({
     const task = getTask(input.id);
     if (!task) return { snapshot: false };
     stopRun(task.id);
-    const project = getProject(task.project_id);
+    const project = sharesCopy(task) ? undefined : getProject(task.project_id);
     const snapshot = project ? await snapshotWorktree(project, task).catch((e: unknown) => { throw new CommandError('conflict', m().snapshotFailed(e instanceof Error ? e.message : String(e))); }) : false;
     if (project) await removeWorktree(project, task).catch(() => {});
     forgetInputFiles(task);

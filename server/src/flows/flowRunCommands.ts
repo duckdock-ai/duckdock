@@ -13,7 +13,7 @@ export const RUN_SHOWN = ['running', 'waiting', 'done', 'failed', 'stopped'] as 
 type RunShown = (typeof RUN_SHOWN)[number];
 
 function shownStatus(run: FlowRun, steps: FlowStep[]): RunShown {
-  const last = steps.findLast((s) => !s.part_of);
+  const last = steps.at(-1);
   if (run.status === 'running') return last && (last.status === 'held' || (last.status === 'running' && last.performer === PERFORMER.human)) ? 'waiting' : 'running';
   if (run.status === 'done') return 'done';
   return last?.status === 'failed' ? 'failed' : 'stopped';
@@ -30,7 +30,7 @@ export const pipelineRuns = define({
       const steps = flowStore.steps(run.id);
       return {
         id: run.id, task_id: run.task_id, task_title: run.task_title ?? '', version_id: run.version_id, version: run.version_id ? flowStore.version(run.version_id)?.n ?? null : null,
-        status: shownStatus(run, steps), started: run.started, ended: run.ended, step: steps.findLast((s) => !s.part_of)?.name ?? '',
+        status: shownStatus(run, steps), started: run.started, ended: run.ended, step: steps.at(-1)?.name ?? '',
       };
     });
   },
@@ -76,7 +76,7 @@ export const pipelineCounts = define({
     const lines: Record<string, number> = {};
     const take = (line: string) => { lines[line] = (lines[line] ?? 0) + 1; };
     for (const run of runs) {
-      const walked = flowStore.steps(run.id).filter((step) => !step.part_of);
+      const walked = flowStore.steps(run.id);
       if (walked.length) take(`${START}:${PASS}`);
       for (const step of walked) {
         const count = (steps[step.node_id] ??= { passed: 0, failed: 0 });

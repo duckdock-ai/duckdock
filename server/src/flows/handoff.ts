@@ -13,7 +13,7 @@ export type Ending = 'done' | 'failed' | 'stopped';
 
 export function endingOf(task: Task): Ending {
   if (task.status === 'done') return 'done';
-  const last = task.run_id ? flowStore.steps(task.run_id).findLast((step) => !step.part_of) : undefined;
+  const last = task.run_id ? flowStore.steps(task.run_id).at(-1) : undefined;
   return last?.status === 'failed' ? 'failed' : 'stopped';
 }
 
@@ -66,8 +66,8 @@ export function handoffOf(title: string, ended: { task: Task; ending: Ending }[]
 export const neededResults = (task: Task): Task[] => taskNeeds(task).flatMap((id) => { const need = getTask(id); return need?.status === 'done' ? [need] : []; });
 export const neededBrief = (task: Task): string => handoffOf(m().handoffNeededTitle, neededResults(task).map((need) => ({ task: need, ending: endingOf(need) })));
 
-export function noteNeeded(task: Task, runId: string, run: { sessionId: string | null; part: unknown }): void {
-  if (run.sessionId || run.part) return;
+export function noteNeeded(task: Task, runId: string, sessionId: string | null): void {
+  if (sessionId) return;
   for (const one of neededResults(task)) addEvent(task.id, 'system', 'dock', m().handedOver(one.title, m().handoffEnding[endingOf(one)]), { runId });
 }
 

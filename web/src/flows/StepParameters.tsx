@@ -1,24 +1,21 @@
 import { useState, type ReactNode } from 'react';
-import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { byAgent, soloAgent } from '../../../server/src/shapes/performers.shared';
-import { stepType, stepTypes, type Agent, type Project, type Stage, type State } from '../platform/api';
+import { byAgent } from '../../../server/src/shapes/performers.shared';
+import { stepType, type Agent, type Project, type State } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { PluginSlot } from '../platform/slots';
 import { ActionPick } from './ActionFields';
-import { BranchFlows } from './BranchFlows';
 import { BranchPick } from './BranchPick';
 import { CallFlowPick, ItemFieldPick } from './CallFlowPick';
 import { CommandPick } from './CommandPick';
 import { ConditionChecks } from './ConditionChecks';
 import { ConnectionPick } from './ConnectionPick';
-import { kindText, MAX_MEMBERS, stepIcon, type StageData } from './Flow';
-import { STEP_ID_CHARS } from './flowGraph';
+import { type StageData } from './Flow';
 import { ModelTool } from './ModelTool';
 import { AgentField, AgentSummary } from './StepAgent';
 import { canLimit, StepReach } from './StepLimits';
@@ -43,7 +40,6 @@ const OWN_PICKS: Partial<Record<NonNullable<Field['pick']>, (ctx: FieldCtx) => R
   service: ({ shared, data, set, state }) => <ConnectionPick shared={shared} data={data} set={set} state={state} />,
   form: ({ shared, project, change }) => <DecisionFormField label={shared.label} about={shared.description} value={shared.value} projectId={project?.id ?? ''} onChange={change} />,
   pipeline: ({ shared, data, set, state, flowId }) => <CallFlowPick shared={shared} data={data} set={set} state={state} current={flowId} />,
-  pipelines: ({ shared, data, set, state, flowId }) => <BranchFlows label={shared.label} hint={shared.description} data={data} set={set} state={state} current={flowId} />,
   field: ({ shared, data, state, change }) => <ItemFieldPick shared={shared} data={data} state={state} onChange={change} />,
   checks: ({ shared, change }) => <ConditionChecks label={shared.label} hint={shared.description} value={shared.value} onChange={change} />,
   cases: ({ shared, change }) => <SwitchCases label={shared.label} hint={shared.description} value={shared.value} onChange={change} />,
@@ -110,44 +106,6 @@ function Fields({ data, set, state, project, flowId }: Omit<FieldProps, 'field'>
   );
 }
 
-interface PerformProps { data: Performed; set: (f: Partial<Performed>) => void; state: State; project?: Project | undefined; flowId: string; onAgent: (which: string) => void }
-
-function Member({ member, change, retype, remove, state, project, flowId, onAgent }: Omit<PerformProps, 'data' | 'set'> & { member: Stage; change: (f: Partial<Stage>) => void; retype: (kind: string) => void; remove: () => void }) {
-  const t = useT();
-  const kinds = stepTypes().filter((x) => x.together);
-  return (
-    <div className="step-member">
-      <header>
-        <NavIcon name={stepIcon(member.kind)} />
-        <Text weight="medium" maxLines={1}>{member.name}</Text>
-        <span className="spacer" />
-        <button type="button" className="icon-btn" aria-label={t.steps.memberRemove(member.name)} title={t.steps.memberRemove(member.name)} onClick={remove}><NavIcon name="close" /></button>
-      </header>
-      <TextInput label={t.common.name} value={member.name} onChange={(v) => change({ name: v })} />
-      <Selector label={t.pipelines.kind} description={kindText(t, member.kind).hint} options={kinds.map((x) => ({ value: x.id, label: kindText(t, x.id).full, icon: <NavIcon name={stepIcon(x.id)} /> }))} value={member.kind} onChange={(v) => v && retype(v)} />
-      {soloAgent(stepType(member.kind)) && <AgentField agents={state.agents} value={member.agent_id} onChange={(id) => change({ agent_id: id })} onAgent={onAgent} />}
-      <Fields data={member} set={change} state={state} project={project} flowId={flowId} />
-    </div>
-  );
-}
-
-function Members({ members, set, ...rest }: Omit<PerformProps, 'data' | 'set'> & { members: Stage[]; set: (members: Stage[]) => void }) {
-  const t = useT();
-  const first = stepTypes().find((x) => x.together)?.id;
-  const free = (name: string, but?: string) => { for (let n = 1; ; n++) { const tried = n === 1 ? name : `${name} ${n}`; if (!members.some((x) => x.name === tried && x.id !== but)) return tried; } };
-  const change = (id: string, f: Partial<Stage>) => set(members.map((x) => (x.id === id ? { ...x, ...f } : x)));
-  const untouched = (member: Stage) => { const base = kindText(t, member.kind).name; return member.name === base || (member.name.startsWith(`${base} `) && /^\d+$/.test(member.name.slice(base.length + 1))); };
-  const retype = (member: Stage, kind: string) => change(member.id, { kind, agent_id: byAgent(stepType(kind)) ? member.agent_id : '', settings: {}, ...(untouched(member) ? { name: free(kindText(t, kind).name, member.id) } : {}) });
-  const add = () => first && set([...members, { id: crypto.randomUUID().slice(0, STEP_ID_CHARS), name: free(kindText(t, first).name), kind: first, agent_id: '' }]);
-  return (
-    <section className="step-members" aria-label={t.steps.members}>
-      <Text type="supporting" color="secondary">{t.steps.membersHint}</Text>
-      {members.map((member) => <Member key={member.id} {...rest} member={member} change={(f) => change(member.id, f)} retype={(kind) => retype(member, kind)} remove={() => set(members.filter((x) => x.id !== member.id))} />)}
-      {members.length < MAX_MEMBERS && <span className="ndv-add-option"><Button size="sm" variant="secondary" label={t.steps.memberAdd} onClick={add} /></span>}
-    </section>
-  );
-}
-
 interface Props { data: StageData; set: (f: Partial<StageData>) => void; state: State; project?: Project | undefined; flowId: string; onAgent: (which: string) => void }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -178,14 +136,13 @@ export function StepParameters({ data, set, state, project, flowId, onAgent }: P
   const hasFields = (type?.settings.length ?? 0) > 0;
   return (
     <>
-      {soloAgent(type) && <Section title={words.agentSection}><AgentPart data={data} set={set} state={state} onAgent={onAgent} /></Section>}
-      {type?.group && <Section title={t.steps.members}><Members members={data.members ?? []} set={(members) => set({ members })} state={state} project={project} flowId={flowId} onAgent={onAgent} /></Section>}
+      {byAgent(type) && <Section title={words.agentSection}><AgentPart data={data} set={set} state={state} onAgent={onAgent} /></Section>}
       {hasFields && (
         <Section title={words.stepSection}>
           <div className="ndv-fields"><Fields data={data} set={set} state={state} project={project} flowId={flowId} /></div>
         </Section>
       )}
-      {!hasFields && !type?.group && !soloAgent(type) && <Text type="supporting" color="secondary">{words.noParameters}</Text>}
+      {!hasFields && !byAgent(type) && <Text type="supporting" color="secondary">{words.noParameters}</Text>}
       <PluginSlot name={`step:${data.kind}`} props={{ step: data, set }} />
       {data.kind === MODEL && <ModelTool />}
       {canTry(data.kind) && <TryStep data={data} state={state} projectId={project?.id} />}

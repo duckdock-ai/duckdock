@@ -1,6 +1,8 @@
 import { canTurnOff } from '../../../server/src/shapes/performers.shared';
 import { casesOf } from '../../../server/src/shapes/condition.shared';
 import { outcomesOf } from '../../../server/src/shapes/outcomes.shared';
+import { lineId } from '../../../server/src/shapes/fork.shared';
+import { joinRules, isBlind, combinesFields, joinsFiles } from '../../../server/src/shapes/join.shared';
 import { ALONE, checksOf } from '../../../server/src/shapes/condition.shared';
 import { PERFORMER, byAgent, byHuman } from '../../../server/src/shapes/performers.shared';
 import { MAX_STEP_NAME_CHARS, type CanvasNote, type StepGroup, type StepLimits, type StepPolicy } from '../../../server/src/shapes/pipeline.shared';
@@ -15,7 +17,7 @@ import { Handle, MarkerType, Position, type Edge, type Node, type NodeProps } fr
 import { canTry } from './TryStep';
 import { ACTION_GONE, stepLacks, wordsIn } from '../../../server/src/services/services.shared';
 import { shownNameKey } from '../../../server/src/platform/names.shared';
-import { actionNamed, connectionOf, describedAction, serviceOfRef, END, START, serviceSpec, stepType, type Agent, type Stage, type Pipeline, type PipelineEdge, type PipelineGraph, type Point, type Project, type StageKind, type StepPins, type Task, PASS } from '../platform/api';
+import { actionNamed, connectionOf, describedAction, serviceOfRef, END, START, serviceSpec, stepType, type Agent, type Pipeline, type PipelineEdge, type PipelineGraph, type Point, type Project, type StageKind, type StepPins, type Task, PASS } from '../platform/api';
 import { NavIcon, type IconName } from '../platform/icons';
 import { pointMark } from '../platform/AgentPointer';
 import { Blob } from '../agents/Blob';
@@ -28,15 +30,14 @@ const HALF = 2;
 const ownWords = (kind: string) => { const own = stepType(kind)?.words; return own ? { label: own.label, full: own.label, hint: own.hint ?? '', name: own.label } : null; };
 export const kindText = (t: Dict, kind: string) => t.steps.kinds[kind] ?? ownWords(kind) ?? { label: kind, full: kind, hint: '', name: kind };
 export const outcomeText = (t: Dict, on: string) => t.steps.outcomes[on] ?? on;
-export const performerText = (t: Dict, stage: { kind: string; agent_id: string; members?: Stage[] }, agents: StepAgent[]) => {
+export const performerText = (t: Dict, stage: { kind: string; agent_id: string }, agents: StepAgent[]) => {
   const type = stepType(stage.kind);
   const performer = type?.performer ?? PERFORMER.agent;
-  if (type?.group) return t.steps.together(stage.members?.length ?? 0);
   return performer === PERFORMER.agent ? agents.find((a) => a.id === stage.agent_id)?.name ?? t.common.noAgent : t.steps.performers[performer] ?? performer;
 };
 
 export type StepAgent = Pick<Agent, 'id' | 'name' | 'prompt'> & Partial<Pick<Agent, 'look'>> & ReachAgent;
-export type StageData = { name: string; agent_id: string; kind: StageKind; note?: string; note_shown?: boolean; skills?: string[]; status?: string; settings?: Record<string, string>; policy?: StepPolicy; limits?: StepLimits; members?: Stage[] };
+export type StageData = { name: string; agent_id: string; kind: StageKind; note?: string; note_shown?: boolean; skills?: string[]; status?: string; settings?: Record<string, string>; policy?: StepPolicy; limits?: StepLimits };
 export type StageNode = Node<StageData, 'stage'>;
 export type TerminalNode = Node<Record<string, never>, 'terminal'>;
 export type FlowNode = StageNode | TerminalNode | StickyNode | GroupNode;
@@ -100,25 +101,14 @@ export interface FlowSurroundings {
 }
 export const FlowContext = createContext<FlowSurroundings>({ agents: [], currentId: null, live: {} });
 
-export const MIN_MEMBERS = 2;
-export const MAX_MEMBERS = 6;
-export type StepIssue = { lacks: 'agent'; of?: string } | { lacks: 'setting'; setting: string; of?: string } | { lacks: 'members' };
-export function stepIssue(data: Pick<StageData, 'kind' | 'agent_id' | 'settings' | 'members'>, agents: StepAgent[]): StepIssue | null {
+export type StepIssue = { lacks: 'agent' } | { lacks: 'setting'; setting: string };
+export function stepIssue(data: Pick<StageData, 'kind' | 'agent_id' | 'settings'>, agents: StepAgent[]): StepIssue | null {
   const type = stepType(data.kind);
-  if (type?.group) {
-    const members = data.members ?? [];
-    if (members.length < MIN_MEMBERS) return { lacks: 'members' };
-    for (const member of members) {
-      const issue = stepIssue(member, agents);
-      if (issue && issue.lacks !== 'members') return { ...issue, of: member.name };
-    }
-    return null;
-  }
   if (byAgent(type) && !agents.some((a) => a.id === data.agent_id)) return { lacks: 'agent' };
   const missing = type?.settings.find((f) => f.required && !data.settings?.[f.id]?.trim());
   return missing ? { lacks: 'setting', setting: missing.id } : null;
 }
-const STEP_ICONS: Record<string, IconName> = { work: 'stepWork', review: 'stepReview', check: 'stepCheck', human: 'stepHuman', command: 'stepCommand', merge: 'stepMerge', push: 'stepPush', pull: 'stepPull', checks: 'stepChecks', request: 'link', service: 'customize', own: 'tools', knowledge: 'memory', environment: 'live', wait: 'history', model: 'stepCheck', condition: 'branch', switch: 'branch', branches: 'pipelines', call: 'pipelines', each: 'list' };
+const STEP_ICONS: Record<string, IconName> = { work: 'stepWork', review: 'stepReview', check: 'stepCheck', human: 'stepHuman', command: 'stepCommand', merge: 'stepMerge', push: 'stepPush', pull: 'stepPull', checks: 'stepChecks', request: 'link', service: 'customize', own: 'tools', knowledge: 'memory', environment: 'live', wait: 'history', model: 'stepCheck', condition: 'branch', switch: 'branch', join: 'stepJoin', take: 'stepMerge', call: 'pipelines', each: 'list' };
 export const stepIcon = (kind: string): IconName => STEP_ICONS[kind] ?? 'pipelines';
 
 export function liveMap(pipeline: Pick<Pipeline, 'id' | 'edges' | 'stages'>, tasks: Task[]): LiveMap {
@@ -141,7 +131,7 @@ export function withLive(edges: RouteEdge[], live: LiveMap): RouteEdge[] {
 }
 
 export function flowEdge(from: string, to: string, on: PipelineEdge['on'], bends?: LineRoute): RouteEdge {
-  return { id: `${from}:${on}`, source: from, target: to, sourceHandle: on, type: 'route', data: { on, ...(bends ? { bends } : {}) }, markerEnd: { type: MarkerType.Arrow } };
+  return { id: lineId({ from, on, to }), source: from, target: to, sourceHandle: on, type: 'route', data: { on, ...(bends ? { bends } : {}) }, markerEnd: { type: MarkerType.Arrow } };
 }
 
 export function toFlow(g: PipelineGraph): { nodes: FlowNode[]; edges: RouteEdge[] } {
@@ -149,12 +139,12 @@ export function toFlow(g: PipelineGraph): { nodes: FlowNode[]; edges: RouteEdge[
   const at = (id: string) => g.layout.steps[id] ?? auto[id] ?? { x: 0, y: 0 };
   const nodes: FlowNode[] = [
     { id: START, type: 'terminal', deletable: false, position: at(START), data: {} },
-    ...g.stages.map((s): StageNode => ({ id: s.id, type: 'stage', position: at(s.id), data: { name: s.name, agent_id: s.agent_id, kind: s.kind, skills: s.skills ?? [], ...(s.note ? { note: s.note, ...(s.note_shown ? { note_shown: true } : {}) } : {}), ...(s.status ? { status: s.status } : {}), ...(s.policy ? { policy: s.policy } : {}), ...(s.limits ? { limits: s.limits } : {}), ...(s.settings ? { settings: s.settings } : {}), ...(s.members ? { members: s.members } : {}) } })),
+    ...g.stages.map((s): StageNode => ({ id: s.id, type: 'stage', position: at(s.id), data: { name: s.name, agent_id: s.agent_id, kind: s.kind, skills: s.skills ?? [], ...(s.note ? { note: s.note, ...(s.note_shown ? { note_shown: true } : {}) } : {}), ...(s.status ? { status: s.status } : {}), ...(s.policy ? { policy: s.policy } : {}), ...(s.limits ? { limits: s.limits } : {}), ...(s.settings ? { settings: s.settings } : {}) } })),
     { id: END, type: 'terminal', deletable: false, position: at(END), data: {} },
     ...Object.entries(g.layout.notes ?? {}).map(([id, note]) => stickyOf(id, note)),
     ...Object.entries(g.layout.groups ?? {}).map(([id, group]) => groupOf(id, group)),
   ];
-  return { nodes, edges: g.edges.map((e) => flowEdge(e.from, e.to, e.on, g.layout.bends[`${e.from}:${e.on}`])) };
+  return { nodes, edges: g.edges.map((e) => flowEdge(e.from, e.to, e.on, g.layout.bends[lineId(e)])) };
 }
 
 export const placedAll = (g: PipelineGraph) => g.stages.every((s) => !!g.layout.steps[s.id]) && !!g.layout.steps[START] && !!g.layout.steps[END];
@@ -190,6 +180,12 @@ export function StepFace({ data, agents, busy, connections }: { data: StageData;
   return <span className="flow-icon"><NavIcon name={stepIcon(data.kind)} /></span>;
 }
 
+const joinSummary = (t: Dict, settings: Record<string, string> | undefined): string => {
+  const rules = joinRules(settings);
+  const words = t.steps.joinWords;
+  return [words.wait[rules.wait], combinesFields(settings) ? words.fields : words.list, isBlind(settings) && words.blind, rules.returns && words.returns, joinsFiles(settings) && words.together].filter(Boolean).join(' · ');
+};
+
 function stepAbout(t: Dict, data: StageData, agents: StepAgent[], connections: StepConnection[] | undefined): string {
   const type = stepType(data.kind);
   const hint = kindText(t, data.kind).hint;
@@ -198,7 +194,7 @@ function stepAbout(t: Dict, data: StageData, agents: StepAgent[], connections: S
   if (lacks) return lacks === ACTION_GONE ? t.steps.actionGone : t.steps.fieldLacking(wordsIn(lacks.words, t.lang).label);
   const action = actionNamed(service, data.settings?.action, t.lang);
   if (action) return `${shownConnection(data, connections)} · ${action}`;
-  if (type?.group) return hint;
+  if (type?.joins) return joinSummary(t, data.settings);
   if (byAgent(type)) return agents.find((a) => a.id === data.agent_id)?.prompt.trim() || hint;
   const filled = type?.settings.map((f) => settingShown(t, data, f, connections)).find((text) => text);
   return filled ?? hint;
@@ -210,7 +206,7 @@ function settingShown(t: Dict, data: StageData, field: ShownField, connections: 
   switch (field.pick) {
     case 'checks': return checksText(t, stored, data.settings?.combine === 'any');
     case 'cases': return casesText(t, stored);
-    case 'pipelines': case 'pipeline': return data.settings?.[shownNameKey(field.id)] ?? '';
+    case 'pipeline': return data.settings?.[shownNameKey(field.id)] ?? '';
     case 'service': return stored ? shownConnection(data, connections) : '';
     default: return stored.trim();
   }
@@ -306,7 +302,6 @@ function StageView({ id, data, selected }: NodeProps<StageNode>) {
   const at = live[id];
   const mark = marks?.[id];
   const issue = stepIssue(data, agents);
-  const members = data.members ?? [];
   return (
     <div {...pointMark('step', id)} className={stageClass(data, { selected: !!selected, current: currentId === id, running: !!at?.running, mark })} title={data.policy?.off ? t.steps.offNote : undefined}>
       {onStep && <StepTools id={id} data={data} onStep={onStep} />}
@@ -319,8 +314,7 @@ function StageView({ id, data, selected }: NodeProps<StageNode>) {
           <span className="flow-sub">{`${kindText(t, data.kind).label} · ${performerText(t, data, agents)}`}</span>
         </span>
       </span>
-      {data.note && data.note_shown ? <span className="flow-about flow-note" title={t.canvas.noteShown}>{data.note}</span> : members.length === 0 && <span className="flow-about">{stepAbout(t, data, agents, connections)}</span>}
-      {members.map((member) => <span key={member.id} className="flow-member"><NavIcon name={stepIcon(member.kind)} /><span>{member.name}</span></span>)}
+      {data.note && data.note_shown ? <span className="flow-about flow-note" title={t.canvas.noteShown}>{data.note}</span> : <span className="flow-about">{stepAbout(t, data, agents, connections)}</span>}
       <StepLive live={at} human={byHuman(type)} />
       <StepChips resources={stepResources(t, data, agents.find((a) => a.id === data.agent_id), reach)} />
       <StepMarkView mark={mark} />

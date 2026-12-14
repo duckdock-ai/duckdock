@@ -1,5 +1,5 @@
 import { outcomesOf } from '../../../server/src/shapes/outcomes.shared';
-import { byAgent, soloAgent } from '../../../server/src/shapes/performers.shared';
+import { byAgent } from '../../../server/src/shapes/performers.shared';
 import { END, PASS, START, stepType, type Point, type StageKind } from '../platform/api';
 import { COLUMN, GRID, ROW, STEP_HEIGHT, STEP_WIDTH } from './flowLayout';
 import { shiftedRoute } from './flowLines';
@@ -33,6 +33,13 @@ export function withLink(edges: RouteEdge[], source: string, target: string | nu
   const kept = edges.filter((e) => !(e.source === source && (e.sourceHandle ?? PASS) === on));
   return target ? [...kept, flowEdge(source, target, on)] : kept;
 }
+
+export function withAddedLine(edges: RouteEdge[], source: string, target: string, on: string): RouteEdge[] {
+  const made = flowEdge(source, target, on);
+  return edges.some((e) => e.id === made.id) ? edges : [...edges, made];
+}
+
+export const withLineMoved = (edges: RouteEdge[], line: RouteEdge, to: { source: string; target: string; on: string }): RouteEdge[] => withAddedLine(edges.filter((e) => e.id !== line.id), to.source, to.target, to.on);
 
 const isAuthor = (nodes: FlowNode[], id: string) => { const type = stepType(stageIn(nodes, id)?.data.kind ?? ''); return byAgent(type) && !type?.read_only; };
 
@@ -73,7 +80,7 @@ export function withStepAt(d: Diagram, place: StepPlace): Diagram {
     const to = o.to === 'author' ? author : o.to === 'start' ? first : undefined;
     return to ? [flowEdge(id, to, o.id)] : [];
   });
-  const linked = place.from ? withLink(edges, place.from.source, id, place.from.on) : edges;
+  const linked = place.from ? withAddedLine(edges, place.from.source, id, place.from.on) : edges;
   return { nodes: [...nodes.map((n) => ({ ...n, selected: false })), step], edges: [...linked, ...(place.into ? [flowEdge(id, place.into, PASS)] : []), ...sides] };
 }
 
@@ -98,8 +105,7 @@ export function withoutStep({ nodes, edges }: Diagram, id: string): Diagram {
 
 export function withPatch({ nodes, edges }: Diagram, id: string, patch: Partial<StageData>): Diagram {
   const type = patch.kind ? stepType(patch.kind) : undefined;
-  const plain = type && (!soloAgent(type)) ? { ...patch, agent_id: '', skills: [] } : patch;
-  const data = type && !type.group ? { ...plain, members: undefined } : plain;
+  const data = type && !byAgent(type) ? { ...patch, agent_id: '', skills: [] } : patch;
   const was = nodes.find((n): n is StageNode => n.id === id && isStage(n));
   const next = { ...was?.data, ...data };
   const outcomes = outcomesOf(stepType(next.kind ?? '')?.outcomes, next);

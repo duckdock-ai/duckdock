@@ -5,18 +5,18 @@ import { useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
-import { api, elapsed, mainWay, stepType, taskRoute, type State, type Task } from '../platform/api';
+import { api, elapsed, mainWay, taskRoute, type State, type Task } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { useNow } from '../platform/clock';
 import { showPipeline } from '../platform/route';
 
-interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; part_of?: string | null; started: number; ended: number | null; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number }
+interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; started: number; ended: number | null; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number }
 interface Run { id: string; flow_id: string; flow_name: string; status: string; source: string; started: number; ended: number | null; steps: RunStep[] }
 
 const STATE_VARIANT = { done: 'green', held: 'purple', failed: 'red', stopped: 'neutral', running: 'blue' } as const;
 const variantOf = (status: string) => (status in STATE_VARIANT ? STATE_VARIANT[status as keyof typeof STATE_VARIANT] : 'neutral');
 
-const doneBy = (t: Dict, step: RunStep) => (stepType(step.kind)?.group ? t.steps.kinds[step.kind]?.label ?? step.kind : t.steps.performers[step.performer] ?? step.performer);
+const doneBy = (t: Dict, step: RunStep) => (t.steps.performers[step.performer] ?? step.performer);
 
 function shown(output: string): string {
   try { return JSON.stringify(JSON.parse(output), null, 2); } catch { return output; }
@@ -84,7 +84,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
           {run.steps.map((step) => {
             const empty = !step.input && !step.output && !step.note;
             return (
-              <details key={step.id} className={step.part_of ? 'run-step part' : 'run-step'} open={step.status === 'held' || step.status === 'failed'}>
+              <details key={step.id} className="run-step" open={step.status === 'held' || step.status === 'failed'}>
                 <summary>
                   <Text color="secondary" hasTabularNumbers>{step.seq}</Text>
                   <span className="run-step-name" title={step.name}>{step.name}</span>
@@ -96,7 +96,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
                 </summary>
                 <div className="run-step-body">
                   {empty && <Text type="supporting" color="secondary">{t.task.stepNothing}</Text>}
-                  {i === 0 && task.status !== 'running' && !byHuman(step) && !step.part_of && <div className="row"><Button variant="ghost" size="sm" label={t.task.runFrom} onClick={() => { api(`/tasks/${task.id}/run-from`, 'POST', { step: step.node_id }).catch((e: Error) => notify(e.message)); }} /></div>}
+                  {i === 0 && task.status !== 'running' && !byHuman(step) && <div className="row"><Button variant="ghost" size="sm" label={t.task.runFrom} onClick={() => { api(`/tasks/${task.id}/run-from`, 'POST', { step: step.node_id }).catch((e: Error) => notify(e.message)); }} /></div>}
                   {step.input && <><Text type="label" color="secondary">{t.task.stepIn}</Text><pre>{step.input}</pre></>}
                   {step.note && <><Text type="label" color="secondary">{t.task.stepNote}</Text><pre>{step.note}</pre></>}
                   {step.output && <><Text type="label" color="secondary">{t.task.stepOut}</Text><pre>{shown(step.output)}</pre></>}

@@ -62,6 +62,7 @@ const paths = {
   stepCheck: <><circle cx="12" cy="12" r="8" /><path d="M8.5 12.2l2.4 2.4 4.6-5" /></>,
   stepHuman: <><circle cx="12" cy="8.5" r="3.2" /><path d="M5.5 19a6.5 6.5 0 0 1 13 0" /></>,
   stepCommand: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M7.5 10l2.5 2-2.5 2M12.5 14.5h4" /></>,
+  stepJoin: <><circle cx="5" cy="5" r="1.6" /><circle cx="5" cy="12" r="1.6" /><circle cx="5" cy="19" r="1.6" /><circle cx="19" cy="12" r="2" /><path d="M6.6 5.6C11 7 12 12 17 12M6.6 12H17M6.6 18.4C11 17 12 12 17 12" /></>,
   stepMerge: <><circle cx="7" cy="6.5" r="2" /><circle cx="7" cy="17.5" r="2" /><circle cx="17" cy="12" r="2" /><path d="M7 8.5v7M7 9a3 3 0 0 0 3 3h5" /></>,
   stepPush: <path d="M12 19V6M7 10.5l5-5 5 5M5 19.5h14" />,
   stepPull: <><circle cx="7" cy="6.5" r="2" /><circle cx="7" cy="17.5" r="2" /><circle cx="17" cy="17.5" r="2" /><path d="M7 8.5v7M17 15.5V10a3 3 0 0 0-3-3h-2.500M13.500 4.500 11 7l2.500 2.500" /></>,

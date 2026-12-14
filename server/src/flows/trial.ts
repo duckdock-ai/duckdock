@@ -4,7 +4,7 @@ import { m } from '../platform/i18n.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import { RESULT, type StepResult } from '../shapes/stepResult.shared.js';
 import type { StepPin, StepPins, TrialEnd, TrialSource, TrialStep } from '../shapes/trial.shared.js';
-import { entryOf, moveBy, type Flow } from './route.js';
+import { entryOf, moveBy, nextOf, type Flow } from './route.js';
 import { stepRun } from './stepRegistry.js';
 import { CHECK_TIMEOUT_MS, policyOf } from './stepPolicy.js';
 import type { TrialTask } from './stepText.js';
@@ -71,7 +71,7 @@ export async function walkTrial(walk: Walk): Promise<Walked> {
       if (move.kind === 'done') return { steps, ended_by: 'done', why: '' };
       if (move.kind === 'stuck') return { steps, ended_by: 'stuck', why: m().trialStuck(at.name, m().trialStuckWhy[move.why]) };
       came = { from: at.id, on: done.outcome };
-      at = move.next;
+      at = nextOf(move);
       loops = move.loops;
     }
     return { steps, ended_by: 'limit', why: m().trialLimit(MAX_TRIAL_STEPS) };

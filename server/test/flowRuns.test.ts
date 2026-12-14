@@ -15,7 +15,7 @@ const STARTED = 1_000;
 const MINUTE = 60_000;
 
 function step(runId: string, seq: number, stage: Stage, status: FlowStep['status'], outcome: string | null): FlowStep {
-  return { id: newId(), run_id: runId, seq, node_id: stage.id, name: stage.name, kind: stage.kind, performer: 'agent', status, outcome, input: '', output: '', note: '', started: STARTED + seq * MINUTE, ended: status === 'running' ? null : STARTED + (seq + 1) * MINUTE, tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0, tries: 0, part_of: null };
+  return { id: newId(), run_id: runId, seq, node_id: stage.id, name: stage.name, kind: stage.kind, performer: 'agent', status, outcome, input: '', output: '', note: '', started: STARTED + seq * MINUTE, ended: status === 'running' ? null : STARTED + (seq + 1) * MINUTE, tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0, tries: 0 };
 }
 
 test('a run of a pipeline is listed with its version and state, and read back with the graph it ran on', () => {

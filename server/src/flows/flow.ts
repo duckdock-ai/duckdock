@@ -110,17 +110,6 @@ export function stepEnds(taskId: string, end: { status: Exclude<FlowStep['status
   announce('stepFinished', { taskId, step: open.name, kind: open.kind, outcome: end.outcome ?? end.status });
 }
 
-export function memberEnds(taskId: string, member: Stage, started: number, end: Pick<FlowStep, 'status' | 'outcome' | 'input' | 'note'> & { output?: unknown }): void {
-  const task = getTask(taskId);
-  const run = task && current(task);
-  const group = run && flowStore.openStep(run.id);
-  if (!run || !group) return;
-  flowStore.addStep({
-    id: newId(), run_id: run.id, seq: flowStore.steps(run.id).length + 1, node_id: member.id, name: member.name, kind: member.kind,
-    performer: stepType(member.kind)?.performer ?? '', status: end.status, outcome: end.outcome, input: end.input, output: kept(end.output), note: end.note, started, ended: Date.now(), tokens_in: 0, tokens_out: 0, tries: 0, part_of: group.id,
-  });
-}
-
 export function stepStarted(taskId: string): number {
   const task = getTask(taskId);
   const run = task && current(task);

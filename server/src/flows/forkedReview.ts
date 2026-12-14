@@ -44,7 +44,7 @@ export const reviewableOf = (taskId: string): Pick<Reviewable, 'connectionId'> &
 when('runOver', ({ taskId, how }) => { if (how === 'deleted') reviewable.delete(taskId); });
 
 export function remember(run: AgentRun, started: Started) {
-  if (run.part || readsOnly(run) || !started.again.runtime.forks || !started.session) return;
+  if (readsOnly(run) || !started.again.runtime.forks || !started.session) return;
   reviewable.set(run.task.id, { ...started.again, sessionId: started.session.id, connectionId: started.connectionId });
   markRunReviewable(run.state.runId);
 }
