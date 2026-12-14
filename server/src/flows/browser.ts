@@ -1,4 +1,4 @@
-import { browserOrigins } from './policy.js';
+import { blockedOrigins, browserOrigins } from './policy.js';
 import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { git } from '../platform/git.js';
@@ -31,10 +31,10 @@ export async function collectScreenshots(taskId: string, worktree: string) {
   }
 }
 
-export function browserServer(taskId: string, hosts: string[] | null) {
+export function browserServer(taskId: string, hosts: string[] | null, port: number) {
   return {
     command: process.execPath,
     env: RUN_AS_BUN,
-    args: [join(packageFolder('@playwright/mcp'), 'cli.js'), '--headless', '--isolated', '--viewport-size', '1440x900', '--output-dir', artifactsDir(taskId), ...(hosts ? ['--allowed-origins', browserOrigins(hosts).join(';')] : [])],
+    args: [join(packageFolder('@playwright/mcp'), 'cli.js'), '--headless', '--isolated', '--viewport-size', '1440x900', '--output-dir', artifactsDir(taskId), '--blocked-origins', blockedOrigins().join(';'), ...(hosts ? ['--allowed-origins', browserOrigins(hosts, port ? [port] : []).join(';')] : [])],
   };
 }

@@ -9,6 +9,7 @@ import { ReleaseButton, ReleaseSelected } from './Release';
 import { Blob, lookOf } from '../agents/Blob';
 import { ViewTabs, saveView } from './ViewTabs';
 import type { SavedView, ViewSettings } from '../platform/api';
+import { showsStep } from '../../../server/src/shapes/taskStates.shared';
 import { conditionsOf, EMPTY_FILTER, FIELD, nodesOf, readFilter, type Filter } from '../../../server/src/shapes/viewFilter.shared';
 import { FilterBar } from './FilterBar';
 import { filteredTasks, filterFields, listOf } from './filterFields';
@@ -35,6 +36,7 @@ import { ask } from '../platform/confirm';
 import { api, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isStory, statusesOf, storyProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
+import { WatchCardLine } from './WatchLine';
 import { PullChip } from '../platform/PullRow';
 
 interface Props {
@@ -321,6 +323,7 @@ const FIRST_VIEW: BoardView = { mode: 'table', group: '', query: '', filter: EMP
 
 function CardPulls({ task }: { task: Task }) {
   const pulls = task.pulls ?? [];
+  if (task.watch && !task.watch.ended) return <WatchCardLine watch={task.watch} />;
   return pulls.length ? <div className="card-meta card-pulls">{pulls.map((pull) => <PullChip key={pull.id} pull={pull} />)}</div> : null;
 }
 
@@ -340,7 +343,7 @@ function soloRoute(t: Dict, task: Task, state: State): string {
 function CardRoute({ task, state }: { task: Task; state: State }) {
   const t = useT();
   const { pipeline, stage, agent } = taskRoute(task, state);
-  const inPipeline = pipeline && (task.status === 'running' || task.status === 'ready' || task.status === 'review' || task.status === 'blocked');
+  const inPipeline = pipeline && showsStep(task.status);
   const route = pipeline ? '' : soloRoute(t, task, state);
   return (
     <div className="card-meta">

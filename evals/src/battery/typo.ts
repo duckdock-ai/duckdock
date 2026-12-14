@@ -1,5 +1,5 @@
 import { fileText, tally } from '../lib/grade.js';
-import { checkWith, MINUTE_MS, type BatteryTask } from './types.js';
+import { checkWith, MINUTE_MS, smallChangeSteps, type BatteryTask } from './types.js';
 
 const DICTIONARY = 'server/src/platform/i18n.ts';
 const RIGHT = 'chosen by ${who} without a reason.`';
@@ -20,7 +20,7 @@ export const typo: BatteryTask = {
   fixture: [{ file: DICTIONARY, from: RIGHT, to: WRONG }],
   checkCommand: checkWith('test/cron.test.ts'),
   knowledge: [],
-  pipelines: [{ name: SHORT_ROUTE, purpose: SHORT_PURPOSE, steps: [{ name: 'Build', type: 'work', agent: 'Coder', settings: { lessons: 'off' } }, { name: 'Project check', type: 'check' }, { name: 'Operator review', type: 'human' }, { name: 'Merge', type: 'merge' }] }],
+  pipelines: [{ name: SHORT_ROUTE, purpose: SHORT_PURPOSE, steps: smallChangeSteps() }],
   routeOnly: false,
   timeoutMs: TIMEOUT_MINUTES * MINUTE_MS,
   reference: { edits: [{ file: DICTIONARY, from: WRONG, to: RIGHT }], context: { changed: [DICTIONARY], delivered: true, route: SHORT_ROUTE } },

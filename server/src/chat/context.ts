@@ -1,4 +1,4 @@
-import type { Query } from '@anthropic-ai/claude-agent-sdk';
+import type { ContextFilled } from '../agents/adapters/types.js';
 import { z } from 'zod';
 import { updateConversation, type Conversation } from '../db.js';
 import { readJson } from '../platform/stored.js';
@@ -9,15 +9,10 @@ export type ContextPart = z.infer<typeof contextPart>;
 export type ContextFill = z.infer<typeof contextFill>;
 
 const PERCENT = 100;
-export async function measureContext(conversation: Conversation, lead: Query, window: 'reported' | 'kept'): Promise<void> {
-  const usage = await lead.getContextUsage({ detail: 'summary' }).catch(() => undefined);
-  if (!usage) return;
+export function measureContext(conversation: Conversation, usage: ContextFilled, window: 'reported' | 'kept'): void {
   const before = contextOf(conversation);
-  const max = window === 'kept' && before ? before.max : usage.maxTokens;
-  const fill: ContextFill = {
-    total: usage.totalTokens, max, percentage: Math.round((usage.totalTokens / max) * PERCENT), model: usage.model, at: Date.now(),
-    parts: usage.categories.filter((part) => part.tokens > 0 && part.kind !== 'deferred').map((part) => ({ id: part.id ?? '', name: part.name, tokens: part.tokens, kind: part.kind })),
-  };
+  const max = window === 'kept' && before ? before.max : usage.max;
+  const fill: ContextFill = { total: usage.total, max, percentage: Math.round((usage.total / max) * PERCENT), model: usage.model, at: Date.now(), parts: usage.parts };
   updateConversation(conversation.id, { context: JSON.stringify(fill) });
 }
 

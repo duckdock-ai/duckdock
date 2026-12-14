@@ -89,6 +89,35 @@ When the checks fail, the worker fixes the code, the project check runs again, t
 the branch into the same request, and the checks are read anew. Each return is a rework round and counts
 towards the pipeline's limit.
 
+## Watch the pull request until it is merged
+
+Instead of waiting for the checks once, a pipeline can keep the request healthy while people review it. The
+template *Code → PR → watch* (*Pipelines → New pipeline → From a template*, or `pipeline.from_template` with
+the key `code_pr_watch`) is made of four ordinary steps:
+
+<Route label="Code, pull request and a watch">
+  <Step by="agent" name="Code" kind="work" />
+  <Step by="DuckDock" name="Project check" kind="check" />
+  <Step by="DuckDock" name="Pull request" kind="pull" />
+  <Step by="DuckDock" name="Watch the pull request" kind="watch" />
+</Route>
+
+After the request is open the task waits at the [watch step](../concepts/step-types.md#watch). It wakes only
+when the request changes: a failed check, a new remark from someone who can write to the repository, a
+conflict with the base, a merge or a close. A real failure or a remark goes back to the worker with the log or
+the thread; the worker fixes it, answers the thread, the project check runs, and the *Pull request* step
+pushes the fix into the same request. The watch then posts the answers and resolves the fixed threads.
+
+What the watch never does: merge, approve, turn on auto-merge or force-push. The worker's shell refuses those
+commands while the task watches, and changes to protected files (workflows, `CODEOWNERS`, agent instructions,
+hooks, secret-shaped names) are not pushed until you allow that commit on the task. A problem that keeps
+coming back after three fixes, and remarks that ask for a redesign, raise a security finding or open a design
+debate, are handed to you under *For me* with what was tried.
+
+You can also start a watch from the project's *Pull requests* view: **Finish or watch → Finish and watch**
+works on the branch and then watches, **Watch only** waits and acts only when something is wrong. Stop a watch
+on the task with **Stop watching**.
+
 ## Merging stays local
 
 The merge is done by DuckDock in your repository, not by the hosting: the *Merge* step brings the base branch

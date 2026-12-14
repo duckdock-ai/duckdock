@@ -17,6 +17,8 @@ import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } fro
 import { TaskMenu, type Act } from './taskActions';
 import { hold, useSending } from '../platform/held';
 import { moverName, Said } from '../platform/Said';
+import { PlanList } from '../platform/PlanList';
+import { PLAN_EVENT } from '../../../server/src/agents/plan.shared';
 import { PulseNote, tokensText, tokensDetail, spentOf, tokensCount, tookText } from '../platform/PulseNote';
 import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
 import { TaskKnowledge } from './TaskKnowledge';
@@ -30,6 +32,7 @@ import { usePageMentions } from './pageMentions';
 import { TaskLinks } from './TaskLinks';
 import { useAcceptLabel } from './Acceptance';
 import { PullRow } from '../platform/PullRow';
+import { WatchFact } from './WatchLine';
 import { ask } from '../platform/confirm';
 import { PropField, schemaOf, valuesOf } from '../platform/props';
 import { SkillPicker, parseSkills } from '../platform/SkillPicker';
@@ -276,6 +279,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
       ))}
       {task.branch && <div className="prop"><dt>{t.task.propBranch}</dt><dd><BranchFact task={task} project={project} notify={notify} /></dd></div>}
       {(task.pulls ?? []).length > 0 && <div className="prop"><dt>{t.task.propPull}</dt><dd className="pull-rows">{(task.pulls ?? []).map((pull) => <PullRow key={pull.id} pull={pull} />)}</dd></div>}
+      {task.watch && <div className="prop"><dt>{t.task.propWatch}</dt><dd><WatchFact task={task} watch={task.watch} act={act} /></dd></div>}
       {inRelease && <div className="prop"><dt>{t.release.prop}</dt><dd><button type="button" className="link" onClick={() => showTask(inRelease.project_id, inRelease.id)}>{inRelease.title}</button></dd></div>}
       {(spentOf(task) > 0 || task.loops > 0) && (
         <div className="prop"><dt>{t.task.propCost}</dt><dd className="prop-spent"><span title={tokensDetail(t, task)}><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text></span><TaskSpend task={task} /></dd></div>
@@ -478,9 +482,9 @@ function TaskChat({ task, project, feed, act, onStop }: { task: Task; project: P
             placeholder={inReview ? (task.decides ? t.task.placeholderReview : t.task.placeholderAnswer) : running ? t.task.placeholderRunning : t.task.placeholderIdle}
             drawer={waiting ? (
               <div className="task-waiting">
-                <Text type="supporting" color="secondary">{t.task.waitingInput}</Text>
+                <Text type="supporting" color="secondary">{task.steered ? t.task.steeredInput : t.task.waitingInput}</Text>
                 <span className="task-waiting-text" title={waiting}>{waiting}</span>
-                <Button size="sm" variant="secondary" label={t.task.sendNow} onClick={() => act(api(`/tasks/${task.id}/steer`, 'POST'))} />
+                {!task.steered && <Button size="sm" variant="secondary" label={t.task.sendNow} onClick={() => act(api(`/tasks/${task.id}/steer`, 'POST'))} />}
               </div>
             ) : undefined}
           />
@@ -584,6 +588,7 @@ function Message({ e, statuses }: { e: TaskEvent; statuses: ProjectStatus[] }) {
   const t = useT();
   const time = new Date(e.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
   if (e.kind === STATUS_EVENT) return <StatusLine event={e} statuses={statuses} time={time} />;
+  if (e.kind === PLAN_EVENT) return <PlanList text={e.detail ?? ''} />;
   if (e.kind === 'tool') return <ToolLine event={e} />;
   if (e.kind === 'tool_error') return <div className="tool-line error"><code>{e.text}</code></div>;
   if (e.kind === 'guardrail') return <div className="guard-line"><Badge variant="warning" label="Guardrail" /> <Text>{e.text}</Text></div>;

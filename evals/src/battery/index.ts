@@ -7,5 +7,3 @@ import { typo } from './typo.js';
 import { webAddressTable } from './webAddressTable.js';
 
 export const BATTERY: BatteryTask[] = [cronBug, cronShortcuts, research, webAddressTable, typo, routing];
-
-export const taskById = (id: string): BatteryTask | undefined => BATTERY.find((task) => task.id === id);

@@ -125,7 +125,8 @@ DUCKDOCK_BOT_APP_ID=<app id> DUCKDOCK_BOT_KEY_FILE=~/.config/duckdock-bot/key.pe
 
 `scripts/bot-pr.ts` signs a JWT with the app's private key, asks GitHub for an installation token limited
 to this repository with Contents and Pull requests write (it lives at most an hour and is revoked at the
-end), pushes the current branch with that token as an extra header for that one `git push` (never in git
+end), adds Workflows write only when the commits being pushed (from the branch's tip on GitHub, or the
+base when the branch is new, to `HEAD`) touch `.github/workflows/`, pushes the current branch with that token as an extra header for that one `git push` (never in git
 config or the remote address), opens the pull request against `--base` (default `main`) and prints its
 address. If the branch already has an open pull request, the push updates it and its address is printed.
 The key and the token are never printed. Rulesets and required reviews stay as they are: a bot's pull

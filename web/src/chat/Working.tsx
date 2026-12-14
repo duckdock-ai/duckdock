@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { planNow, planOf } from '../../../server/src/chat/plan.shared';
+import { planNow, planOf } from '../../../server/src/agents/plan.shared';
 import type { LiveTurn, TurnStatus } from '../../../server/src/chat/turnParts.shared';
 import { LeadBlob } from '../agents/Blob';
 import type { ChatLine } from '../platform/api';

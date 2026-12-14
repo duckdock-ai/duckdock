@@ -1,7 +1,7 @@
-import type { Edit } from '../lib/fixture.js';
+import type { Edit, Source } from '../lib/fixture.js';
 import type { Grade, GradeContext } from '../lib/grade.js';
 
-export type Entry = { kind: 'task'; title: string; description: string } | { kind: 'chat'; text: string };
+export type Entry = { kind: 'task'; title: string; description: string; pipeline?: string } | { kind: 'chat'; text: string };
 
 export interface KnowledgeSeed { kind: 'decision' | 'note'; title: string; body: string }
 
@@ -11,12 +11,18 @@ export interface PipelineSeed { name: string; purpose: string; steps: PipelineSt
 
 export interface Reference { edits: Edit[]; context: Partial<GradeContext> }
 
+export interface ScriptedCall { name: string; input: Record<string, unknown> }
+export interface ScriptedTurn { text?: string; calls?: ScriptedCall[] }
+
 export interface BatteryTask {
   id: string;
   about: string;
   entry: Entry;
+  source?: Source;
   fixture: Edit[];
   checkCommand: string;
+  prepareCommand?: string;
+  script?: ScriptedTurn[];
   knowledge: KnowledgeSeed[];
   pipelines: PipelineSeed[];
   routeOnly: boolean;
@@ -28,3 +34,5 @@ export interface BatteryTask {
 export const MINUTE_MS = 60_000;
 
 export const checkWith = (testFile: string) => `cd server && bun run typecheck && bun test ${testFile}`;
+
+export const smallChangeSteps = (): PipelineStepSeed[] => [{ name: 'Build', type: 'work', agent: 'Coder', settings: { lessons: 'off' } }, { name: 'Project check', type: 'check' }, { name: 'Operator review', type: 'human' }, { name: 'Merge', type: 'merge' }];

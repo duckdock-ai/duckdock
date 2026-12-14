@@ -3,7 +3,7 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TOKEN_PERMISSIONS, appJwt, basicHeader, mintToken, openPull, pushEnv, readBotEnv, readKey, redact, revokeToken } from '../../scripts/bot-github.js';
+import { TOKEN_PERMISSIONS, appJwt, tokenPermissions, touchesWorkflows, basicHeader, mintToken, openPull, pushEnv, readBotEnv, readKey, redact, revokeToken } from '../../scripts/bot-github.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
 const NOW = 1_800_000_000;
@@ -52,13 +52,30 @@ describe('bot pull requests', () => {
 
   test('the token is minted for this repository only, with contents and pull requests write', async () => {
     seen.length = 0;
-    const minted = await mintToken({ api, jwt: 'the-jwt', repository });
+    const minted = await mintToken({ api, jwt: 'the-jwt', repository, permissions: TOKEN_PERMISSIONS });
     expect(minted.token).toBe(FAKE_TOKEN);
     expect(seen).toEqual([
       { method: 'GET', path: '/repos/duckdock-ai/duckdock/installation', authorization: 'Bearer the-jwt', body: null },
       { method: 'POST', path: `/app/installations/${INSTALLATION}/access_tokens`, authorization: 'Bearer the-jwt', body: { repositories: ['duckdock'], permissions: TOKEN_PERMISSIONS } },
     ]);
     expect(TOKEN_PERMISSIONS).toEqual({ contents: 'write', pull_requests: 'write' });
+  });
+
+  test('commits that leave the workflows alone get no workflows write', () => {
+    const files = ['evals/src/worker.ts', '.github/WORKFLOWS.md', '.github/actions/setup/action.yml'];
+    expect(touchesWorkflows(files)).toBe(false);
+    expect(tokenPermissions(files)).toEqual({ contents: 'write', pull_requests: 'write' });
+    expect(tokenPermissions([])).toEqual({ contents: 'write', pull_requests: 'write' });
+  });
+
+  test('commits that change a workflow get workflows write on top, and it reaches the token request', async () => {
+    const files = ['evals/README.md', '.github/workflows/check.yml'];
+    expect(touchesWorkflows(files)).toBe(true);
+    const permissions = tokenPermissions(files);
+    expect(permissions).toEqual({ contents: 'write', pull_requests: 'write', workflows: 'write' });
+    seen.length = 0;
+    await mintToken({ api, jwt: 'the-jwt', repository, permissions });
+    expect(seen.at(-1)?.body).toEqual({ repositories: ['duckdock'], permissions: { contents: 'write', pull_requests: 'write', workflows: 'write' } });
   });
 
   test('the pull request is opened with the installation token and names its author', async () => {

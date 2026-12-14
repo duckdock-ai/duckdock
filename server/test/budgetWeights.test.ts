@@ -3,6 +3,7 @@ import '../src/flows/dispatcher.js';
 import { addChat, createProject, createTask, currentConversation, endRunRow, getProject, listChat, newId, projectSpentSince, RUN_KIND, startRunRow, updateProject } from '../src/db.js';
 import { overBudget } from '../src/projects/budget.js';
 import { answer } from '../src/chat/chat.js';
+import { claudeLead } from './leadRun.js';
 import { conversationRemember } from '../src/chat/remember.js';
 import { run } from '../src/platform/command.js';
 import { pricedOf, REFERENCE_MODEL } from '../src/agents/prices.js';
@@ -24,7 +25,7 @@ test('a budget weighs tokens by price, so a cached run does not use it up at ful
 });
 
 test('a spent daily budget stops the lead agent and the memory review before any model call', async () => {
-  await answer(now(), { text: 'hello', images: [] }, new AbortController());
+  await answer(now(), { text: 'hello', images: [] }, new AbortController(), claudeLead());
   expect(listChat(project.id).at(-1)?.text).toContain('the lead agent does not answer');
   addChat(project.id, 'user', 'Remember that we deploy on Mondays.');
   const refused = await Promise.resolve(run(conversationRemember, { id: currentConversation(project.id).id }, { kind: 'operator' })).catch((e: unknown) => String(e));

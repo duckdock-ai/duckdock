@@ -1,57 +1,93 @@
-import { hostEnv } from './adapters/hostEnv.js';
-import type { Options } from '@anthropic-ai/claude-agent-sdk';
-import { query } from './claudeCode.js';
 import { tmpdir } from 'node:os';
-import { directApiOf, type Asked } from './directApi.js';
-import { connectionEnv, connectionFor, modelFor } from './connections.js';
+import { runtimes } from './adapters/index.js';
+import type { AgentRuntime } from './adapters/types.js';
+import { directApiOf, DUCKDOCK_RUNTIME, type Answered, type Asked } from './directApi.js';
+import { connectionEnv, limitedUntil, modelFor, runtimeRuns } from './connections.js';
 import { listModels } from './models.js';
-import type { Connection } from '../db.js';
+import { pulseSpent } from './runSpend.js';
 import { pricedOf, type Priced } from './prices.js';
-import type { Billed } from '../shapes/tokens.shared.js';
+import type { Pulse } from './pulse.shared.js';
+import { endRunRow, getConnection, listConnections, newId, NOTHING_SPENT, startRunRow, type Connection, type RunKind } from '../db.js';
+import { m } from '../platform/i18n.js';
+import { roleRun } from '../settings/config.js';
 
 export type { Answered, Asked } from './directApi.js';
 export const askModel = (asked: Asked): Promise<string> => askModelSpent(asked).then((answer) => answer.text);
 
-export interface PricedAnswer { text: string; spent: Priced; model: string }
-const pricedAnswer = (text: string, spent: Billed, model: string): PricedAnswer => ({ text, spent: pricedOf(model, spent), model });
+const CLAUDE_CODE = 'claude-code';
+export interface ServicePlace { connection: Connection; runtime: string; model: string }
+const working = (c: Connection) => c.ok === 1 && !limitedUntil(c);
+const fallbackConnection = (): Connection | undefined => {
+  const all = listConnections();
+  return getConnection(roleRun('lead').connectionId ?? '') ?? all.find(working) ?? all.find((c) => c.ok === 1) ?? all[0];
+};
 
-export async function askModelSpent(asked: Asked): Promise<PricedAnswer> {
-  const connection = connectionFor({ runtime: 'claude-code', connection_id: asked.connectionId ?? null });
+const listed = async (connection: Connection, wanted: string | undefined): Promise<boolean> =>
+  !!wanted && (await listModels(connection.runtime, connection.id)).some((model) => model.id === wanted);
+
+export async function placeService({ connectionId, model }: Pick<Asked, 'connectionId' | 'model'>): Promise<ServicePlace> {
+  const connection = getConnection(connectionId ?? '') ?? fallbackConnection();
+  if (!connection) throw new Error(m().noModelConnection);
   const api = directApiOf(connection);
-  const wanted = asked.model;
-  if (api && connection && wanted && (await listModels(connection.runtime, connection.id)).some((model) => model.id === wanted)) {
-    const answer = await api.ask(connection, asked, wanted);
-    if (!answer.text) throw new Error('empty answer');
-    return pricedAnswer(answer.text, answer.spent, wanted);
-  }
-  return askAgentSdk(asked, connection);
+  if (!api) return { connection, runtime: connection.runtime, model: model ?? '' };
+  if (await listed(connection, model)) return { connection, runtime: DUCKDOCK_RUNTIME, model: model ?? '' };
+  if (connection.runtime === CLAUDE_CODE && await runtimeRuns(CLAUDE_CODE)) return { connection, runtime: CLAUDE_CODE, model: model ?? '' };
+  return { connection, runtime: DUCKDOCK_RUNTIME, model: (await api.listed(connection))[0]?.id ?? '' };
 }
 
-async function askAgentSdk({ system, prompt, model }: Asked, connection: Connection | undefined): Promise<PricedAnswer> {
-  const options: Options = {
-    cwd: tmpdir(),
-    systemPrompt: system,
-    settingSources: [],
-    tools: [],
-    maxTurns: 1,
-    canUseTool: async () => ({ behavior: 'deny', message: 'no tools here' }),
-    env: { ...hostEnv(), ...connectionEnv(connection) },
+const ONE_TURN = 1;
+export interface PricedAnswer { text: string; spent: Priced; model: string }
+const pricedAnswer = (answer: Answered, model: string): PricedAnswer => ({ text: answer.text, spent: pricedOf(model, answer.spent), model });
+
+async function throughRuntime(runtime: AgentRuntime, connection: Connection, { system, prompt, model }: Asked): Promise<PricedAnswer> {
+  let text = '';
+  let answeredBy = model ? modelFor(connection, model) : '';
+  let pulse: Pulse | null = null;
+  const spec = {
+    cwd: tmpdir(), connectionId: connection.id, prompt, systemPrompt: system, base: 'none' as const, model: model ? modelFor(connection, model) : '',
+    maxTurns: ONE_TURN, sessionId: null, keep: false, abort: new AbortController(), env: runtime.ownTools ? {} : connectionEnv(connection),
+    tools: {}, builtins: [], readsOnly: true, guard: () => ({ allow: false, reason: m().deniedByPolicy }),
   };
-  if (model) options.model = modelFor(connection, model);
-  let result = '';
-  let spent: Billed = { tokens_in: 0, tokens_out: 0 };
-  let answeredBy = options.model ?? '';
-  for await (const msg of query({ prompt, options })) {
-    if (msg.type === 'assistant') answeredBy = msg.message.model;
-    if (msg.type === 'result') {
-      if (msg.subtype !== 'success' || msg.is_error) throw new Error(msg.subtype === 'success' ? msg.result : msg.subtype);
-      result = msg.result;
-      const read = msg.usage.cache_read_input_tokens ?? 0;
-      const written = msg.usage.cache_creation_input_tokens ?? 0;
-      spent = { tokens_in: msg.usage.input_tokens + read + written, tokens_out: msg.usage.output_tokens, cache_read: read, cache_write: written, cache_write_hour: msg.usage.cache_creation?.ephemeral_1h_input_tokens ?? 0 };
-    }
+  for await (const ev of runtime.start(spec)) {
+    if (ev.type === 'started' && ev.model) answeredBy = ev.model;
+    else if (ev.type === 'message') text = ev.text;
+    else if (ev.type === 'pulse') pulse = ev.pulse;
+    else if (ev.type === 'finished' && !ev.ok) throw new Error(ev.error ?? m().sessionNoResult);
   }
-  result = result.trim();
-  if (!result) throw new Error('empty answer');
-  return pricedAnswer(result, spent, answeredBy);
+  if (!text.trim()) throw new Error(m().answerEmpty);
+  return pricedAnswer({ text: text.trim(), spent: pulseSpent(pulse) }, answeredBy);
+}
+
+async function askPlaced({ connection, runtime, model }: ServicePlace, asked: Asked): Promise<PricedAnswer> {
+  const api = directApiOf(connection);
+  if (api && runtime === DUCKDOCK_RUNTIME) {
+    const answer = await api.ask(connection, asked, model);
+    if (!answer.text) throw new Error(m().answerEmpty);
+    return pricedAnswer(answer, model);
+  }
+  const own = runtimes[runtime];
+  if (!own) throw new Error(m().unknownRuntime(runtime));
+  return throughRuntime(own, connection, { ...asked, model });
+}
+
+export async function askModelSpent(asked: Asked): Promise<PricedAnswer & ServicePlace> {
+  const place = await placeService(asked);
+  return { ...place, ...(await askPlaced(place, asked)) };
+}
+
+export interface ServiceRun { id?: string; kind: RunKind; agent: string; projectId: string; taskId?: string; person?: string | undefined }
+export async function askService(run: ServiceRun, asked: Asked, accepted: (answer: PricedAnswer) => boolean = () => true): Promise<PricedAnswer> {
+  const place = await placeService(asked);
+  const id = run.id ?? newId();
+  startRunRow({ ...run, id, runtime: place.runtime, model: place.model, connectionId: place.connection.id });
+  let spent: Priced = pricedOf(place.model, NOTHING_SPENT);
+  let model = place.model;
+  let ok = false;
+  try {
+    const answer = await askPlaced(place, asked);
+    spent = answer.spent;
+    model = answer.model;
+    ok = accepted(answer);
+    return answer;
+  } finally { endRunRow(id, ok ? 'ok' : 'error', spent, model); }
 }

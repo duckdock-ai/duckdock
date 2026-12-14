@@ -50,7 +50,7 @@ Without a terminal there are no questions: `--service` and `--no-service` decide
 | `DUCKDOCK_WEB_PORT` | `4401` | The interface. |
 | `DUCKDOCK_HOME` | `~/.duckdock` | The database, working copies of tasks, backups. |
 
-The interface opens at `http://127.0.0.1:4401`. All of these are described in
+The interface opens at `http://127.0.0.1:4401`; `duckdock dashboard` opens it signed in. All of these are described in
 [Configuration](../reference/configuration.md).
 
 ## The background service

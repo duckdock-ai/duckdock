@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { anthropicRequest } from '../src/agents/anthropicTurn.js';
 import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
-import { promptOf, systemOf } from '../src/agents/adapters/duckdock/runtime.js';
+import { nativeTool, promptOf, systemOf } from '../src/agents/adapters/duckdock/runtime.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { builtinTools } from '../src/agents/adapters/duckdock/toolSet.js';
 import { prefixKey, prefixTurn } from '../src/agents/adapters/prefixKey.js';
@@ -15,7 +15,7 @@ import type { RunSpec } from '../src/agents/adapters/types.js';
 import { runSystemPrompt } from '../src/flows/agentStart.js';
 import { guardOf, withoutToolsOf } from '../src/flows/agentLimits.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
-import { runToolsOf } from '../src/flows/bridge.js';
+import { runToolParts, runToolsOf } from '../src/flows/bridge.js';
 import { fileWriters } from '../src/flows/policy.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
@@ -24,6 +24,7 @@ import { run as command } from '../src/platform/command.js';
 import { createProject, createTask, getProject, type Stage } from '../src/db.js';
 import { m } from '../src/platform/i18n.js';
 import '../src/tasks/taskTools.js';
+import '../src/improve/problems.js';
 import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 import { runSpend } from '../src/agents/runSpend.js';
 
@@ -45,7 +46,7 @@ function runOf(cwd: string, task: string, port: number): RunSpec {
     cwd, taskId: task, prompt: `# Task: ${task}\n\nYour port is ${port}.`, systemPrompt: runSystemPrompt('You write code for the shop.', false, { doubt: false, marks: false }, false),
     model: MODEL, maxTurns: 40, sessionId: null, abort: new AbortController(), env: { PORT: String(port) },
     tools: { duckdock: { command: 'duckdock-tools', args: ['--project', 'p1'] } }, guard: () => ({ allow: true }),
-    isolation: { write: [cwd], denyWrite: [], denyRead: [], read: [] },
+    isolation: { write: [cwd], denyWrite: [], denyRead: [], read: [], local: { any: false, ports: [], never: [] } },
   };
 }
 const first = runOf(worktree('task-a'), 'a', 50100);
@@ -127,7 +128,7 @@ interface Role { run: AgentRun; ctx: ToolContext; prompt: string }
 function roleOf(agent: { id: string; prompt: string }, kind: 'work' | 'review'): Role {
   const stage: Stage = { id: `s-${agent.id}`, name: kind, agent_id: agent.id, kind };
   const task = createTask({ project_id: shop.id, title: `A task for ${kind}` });
-  const at = { project: getProject(shop.id) ?? shop, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
+  const at = { project: getProject(shop.id) ?? shop, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null, token: '' };
   const review = kind === 'review';
   const run: AgentRun = { task, at, type: { readOnly: review } as never, state: { abort: new AbortController(), runId: `r-${agent.id}`, detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: first.cwd, closeBridge: () => undefined, calls: new Map(), called: 0 };
   const ctx: ToolContext = { projectId: shop.id, taskId: task.id, author: agent.id, readOnly: review, role: review ? 'review' : 'work', outcome: run.outcome };
@@ -181,4 +182,30 @@ test('a step tool of another role is listed for every role and refused when a ru
   expect(verdict?.loaded && report?.loaded).toBe(true);
   expect(Promise.resolve().then(() => toolOf(roles.reviewer, 'report_result')?.run({ summary: 'done' }, roles.reviewer.ctx))).rejects.toThrow(m().toolOfOtherStep('report_result', 'submit_review'));
   expect(Promise.resolve().then(() => toolOf(roles.coder, 'submit_review')?.run({ verdict: 'pass' }, roles.coder.ctx))).rejects.toThrow(m().toolOfOtherStep('submit_review', 'report_result'));
+});
+
+const ownToolPrefixOf = (role: Role, ctx: ToolContext = role.ctx) => {
+  const native = runToolParts(ctx, true).native.map(nativeTool).map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }));
+  const without = new Set(specOf(role).withoutTools ?? []);
+  return [...ownTools(first.cwd), ...native].filter((tool) => !without.has(tool.name));
+};
+
+test('the Coder, the Researcher and the Reviewer of one project send DuckDock\'s own runtime the same tool list, so a run of one role reads the tools another role wrote', () => {
+  const coder = JSON.stringify(ownToolPrefixOf(roles.coder));
+  expect(JSON.stringify(ownToolPrefixOf(roles.researcher))).toBe(coder);
+  expect(JSON.stringify(ownToolPrefixOf(roles.reviewer))).toBe(coder);
+  expect(sha(ownToolPrefixOf(roles.coder))).toMatchSnapshot();
+});
+
+test('what a step asks for does not change the tool list of a run on either runtime: doubt, an output file, skills and the tools a step names', () => {
+  const plain = roles.coder;
+  const asking: ToolContext = { ...plain.ctx, contract: { doubt: true, marks: false }, output: { path: 'out.md' } as never, skills: [{ name: 'shop', description: 'Shop rules', path: '/tmp/shop' }] as never, stepTools: ['memory_outline'] };
+  expect(JSON.stringify(ownToolPrefixOf(plain, asking))).toBe(JSON.stringify(ownToolPrefixOf(plain)));
+  const loaded = (ctx: ToolContext) => runToolsOf(ctx).filter((tool) => tool.loaded).map((tool) => tool.name);
+  expect(loaded(asking)).toEqual(loaded(plain.ctx));
+});
+
+test('a tool of another role reaches DuckDock\'s own runtime too and is refused when the wrong role calls it', async () => {
+  const nativeOf = (role: Role, name: string) => runToolParts(role.ctx, true).native.find((tool) => tool.name === name);
+  expect(Promise.resolve().then(() => nativeOf(roles.reviewer, 'plan_change')?.run({ plan: 'x' }))).rejects.toThrow(m().toolOfOtherStep('plan_change', 'submit_review'));
 });

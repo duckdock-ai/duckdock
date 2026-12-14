@@ -11,6 +11,8 @@ import { commitPending } from '../platform/git.js';
 import { NO_ACCESS, addressOf, hostOf, remoteAccess, type HostAccess } from '../services/hostAccess.js';
 import { withTask } from './stepText.js';
 
+export const checksFailedInput = (list: string) => `The checks of the pull request failed. Fix the cause and hand the work over again.\n\n${list}`;
+
 const HOSTING_TOOL = 'gh';
 const TOOL_TIMEOUT_MS = 60_000;
 const TOOL_OUTPUT_CHARS = 4000;
@@ -61,18 +63,41 @@ function notePull(task: Task, url: string, title: string): void {
 }
 
 const takenPull = (task: Task): PullRequestRow | undefined => pullsOfTask(task.id).find((row) => row.origin === 'taken');
-async function pushToTaken(task: Task, stage: Stage, pull: PullRequestRow): Promise<HostingResult> {
-  if (!task.worktree || !task.branch) return holds(m().noWorktree);
-  if (!isLive(pull)) return holds(m().pullTakenGone(stage.name, pull.url));
-  const target = `${pull.site}/${pull.head_repo}.git`;
+
+export type PushGate = (task: Task, pull: PullRequestRow) => Promise<string | null>;
+const pushGates: PushGate[] = [];
+export const addPushGate = (gate: PushGate): void => { pushGates.push(gate); };
+async function pushRefused(task: Task): Promise<string | null> {
+  const pull = pullsOfTask(task.id).find(isLive);
+  if (!pull) return null;
+  for (const gate of pushGates) {
+    const refused = await gate(task, pull);
+    if (refused) return refused;
+  }
+  return null;
+}
+
+export async function pushToPull(task: Task, pull: PullRequestRow): Promise<string | null> {
+  if (!task.worktree || !task.branch) return m().noWorktree;
+  const target = `${pull.site}/${pull.head_repo || pull.repo}.git`;
   let access = NO_ACCESS;
   try {
     access = await remoteAccess(target, task);
     await commitPending(task);
+    const refused = await pushRefused(task);
+    if (refused) return refused;
     await gitWith(task.worktree, access.env, ['push', target, `${task.branch}:refs/heads/${pull.head_ref}`]);
-  } catch (e) { return holds(m().pushFailed(pull.head_repo, access.hide(said(e)))); }
+  } catch (e) { return m().pushFailed(pull.head_repo || pull.repo, access.hide(said(e))); }
   announce('pullPushed', { site: pull.site, repo: pull.repo });
-  return ends('pass', { note: m().pullUpdated(stage.name, pull.url), output: { command: `git push ${target} ${task.branch}:${pull.head_ref}`, passed: true, output: pull.url } });
+  return null;
+}
+
+async function pushToTaken(task: Task, stage: Stage, pull: PullRequestRow): Promise<HostingResult> {
+  if (!isLive(pull)) return holds(m().pullTakenGone(stage.name, pull.url));
+  const target = `${pull.site}/${pull.head_repo || pull.repo}.git`;
+  const refused = await pushToPull(task, pull);
+  if (refused) return holds(refused);
+  return ends('pass', { note: m().pullUpdated(stage.name, pull.url), output: { command: `git push ${target} ${task.branch ?? ''}:${pull.head_ref}`, passed: true, output: pull.url } });
 }
 
 export async function pullStep(task: Task, project: Project, stage: Stage): Promise<HostingResult> {
@@ -81,8 +106,12 @@ export async function pullStep(task: Task, project: Project, stage: Stage): Prom
   const at = await placeOf(task, stage);
   if (isHeld(at)) return at;
   const { cwd, branch, remote, access } = at;
-  try { await commitPending(task); await gitWith(cwd, access.env, ['push', '--set-upstream', remote, branch]); }
-  catch (e) { return holds(m().pushFailed(remote, access.hide(said(e)))); }
+  try {
+    await commitPending(task);
+    const refused = await pushRefused(task);
+    if (refused) return holds(refused);
+    await gitWith(cwd, access.env, ['push', '--set-upstream', remote, branch]);
+  } catch (e) { return holds(m().pushFailed(remote, access.hide(said(e)))); }
   const given = stage.settings ?? {};
   const title = withTask(given.pull_title?.trim() || task.title, task);
   const already = await openPull(at, branch);
@@ -109,7 +138,7 @@ export async function checksStep(task: Task, stage: Stage, since: number, within
   const listed = rows.map((r) => `${r.bucket}  ${r.name}  ${r.link}`).join('\n');
   const output = { command: `${HOSTING_TOOL} pr checks ${branch}`, passed: !failed.length, output: listed || read.output };
   noteChecks(task, rows);
-  if (failed.length) return ends('fail', { note: m().checksFailed(stage.name, failed.map((r) => r.name).join(', ')), input: m().checksFailedInput(failed.map((r) => `${r.name} ${r.link}`.trim()).join('\n')), output });
+  if (failed.length) return ends('fail', { note: m().checksFailed(stage.name, failed.map((r) => r.name).join(', ')), input: checksFailedInput(failed.map((r) => `${r.name} ${r.link}`.trim()).join('\n')), output });
   if (rows.length && rows.every((r) => SETTLED_WELL.includes(r.bucket))) return ends('pass', { note: m().checksPassed(stage.name, rows.length), output });
   if (Date.now() - since > withinMs) return holds(m().checksTimedOut(stage.name, Math.round(withinMs / MINUTE_MS), listed || read.output));
   return waits(Date.now() + CHECKS_POLL_MS);

@@ -5,6 +5,7 @@ import { anthropicTurn } from './anthropicTurn.js';
 import type { ModelPlace } from './modelLimits.js';
 import { modelPort } from './modelPort.js';
 import { providerAt } from './modelCatalog.js';
+import { captureFor } from './requestCapture.js';
 
 const MAX_ANSWER_TOKENS = 16_000;
 
@@ -35,6 +36,7 @@ export const anthropicApi = sdkApi<Anthropic>({
     const own = client.withOptions({ maxRetries: 0, streamIdleTimeout: null });
     const asked = async (model: string) => own.models.retrieve(model).then((info) => ({ window: info.max_input_tokens ?? null, output: info.max_tokens ?? null }));
     const place: ModelPlace = providerAt(own.baseURL) === 'anthropic' ? { baseUrl: own.baseURL, own: asked } : { baseUrl: own.baseURL };
-    return modelPort(place, (request, output, quiet, shape) => anthropicTurn(own, request, output, quiet, shape));
+    const sent = (sessionId: string | null | undefined) => { const fetch = captureFor(sessionId); return fetch ? own.withOptions({ fetch }) : own; };
+    return modelPort(place, (request, output, quiet, shape) => anthropicTurn(sent(request.sessionId), request, output, quiet, shape));
   },
 });

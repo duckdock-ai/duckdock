@@ -3,9 +3,11 @@ import { fakeModel, type Reply } from './fakeModel.js';
 
 export interface FakeCall { id: string; name: string; args: string }
 export interface FakeThought { text: string; signature: string }
-export interface FakeTurn { thinking?: FakeThought; text?: string; calls?: FakeCall[]; cut?: boolean; hold?: boolean; input?: number; output?: number; cached?: number }
+export interface FakeTransformation { type: string; path: string; reason: string }
+export interface FakeFailure { status: number; type: string; message: string }
+export interface FakeTurn { fail?: FakeFailure; transformations?: FakeTransformation[]; thinking?: FakeThought; text?: string; calls?: FakeCall[]; cut?: boolean; hold?: boolean; input?: number; output?: number; cached?: number }
 export type Protocol = 'anthropic' | 'responses' | 'chat';
-export interface Received { protocol: Protocol; body: Record<string, unknown> }
+export interface Received { protocol: Protocol; body: Record<string, unknown>; beta: string | null }
 export interface ScriptedModel { url: string; requests: Received[]; arrived(count: number): Promise<void>; stop(): void }
 
 interface Frame { event?: string; data: unknown }
@@ -18,7 +20,7 @@ const usageOf = (turn: FakeTurn) => ({ input: turn.input ?? DEFAULT_INPUT, outpu
 
 function anthropicFrames(turn: FakeTurn, n: number): Frame[] {
   const u = usageOf(turn);
-  const frames: Frame[] = [{ event: 'message_start', data: { type: 'message_start', message: { id: `msg_${n}`, type: 'message', role: 'assistant', model: 'm', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: u.input, output_tokens: 0, cache_read_input_tokens: u.cached, cache_creation_input_tokens: 0 } } } }];
+  const frames: Frame[] = [{ event: 'message_start', data: { type: 'message_start', message: { id: `msg_${n}`, type: 'message', role: 'assistant', model: 'm', content: [], stop_reason: null, stop_sequence: null, ...(turn.transformations ? { input_transformations: turn.transformations } : {}), usage: { input_tokens: u.input, output_tokens: 0, cache_read_input_tokens: u.cached, cache_creation_input_tokens: 0 } } } }];
   let index = 0;
   if (turn.thinking) {
     frames.push({ event: 'content_block_start', data: { type: 'content_block_start', index, content_block: { type: 'thinking', thinking: '', signature: '' } } });
@@ -125,10 +127,11 @@ export function scriptedModel(turns: FakeTurn[]): ScriptedModel {
     if (request.method === 'GET' && request.url.endsWith('/models')) return Response.json(MODELS);
     if (request.method !== 'POST' || !protocol) return Response.json({ error: 'not here' }, { status: 404 });
     const body = z.record(z.string(), z.unknown()).parse(server.seen.findLast((one) => request.url.endsWith(one.path))?.body);
-    requests.push({ protocol, body });
+    requests.push({ protocol, body, beta: request.headers.get('anthropic-beta') });
     for (const w of waiting.filter((one) => requests.length >= one.count)) w.done();
     const n = next;
     const turn = turns[Math.min(next++, turns.length - 1)] ?? {};
+    if (turn.fail) return Response.json({ type: 'error', error: { type: turn.fail.type, message: turn.fail.message } }, { status: turn.fail.status });
     if (protocol === 'chat' && body.stream !== true) return Response.json(chatAnswer(turn, n));
     return streamed(FRAMES[protocol](turn, n), turn.hold === true, request.signal);
   };

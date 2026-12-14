@@ -5,8 +5,7 @@ import { delimiter, join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { createProject, createTask, getTask, setServiceConnection, setTask } from '../src/db.js';
 import { pullStep } from '../src/flows/hosting.js';
-import { triedStep } from '../src/flows/serviceStep.js';
-import { STEP } from '../src/shapes/steps.shared.js';
+import { triedRequest } from '../src/flows/serviceStep.js';
 import { run, type Actor, type PersonRef } from '../src/platform/command.js';
 import { hostCredential } from '../src/services/hostAccess.js';
 import { addService } from '../src/services/serviceRegistry.js';
@@ -61,11 +60,11 @@ test('a person deletes their own connection, not a shared one and not another pe
 
 test('a step with the author\'s connection signs with the author\'s own one, then the shared one; a step never names a personal one', async () => {
   const step = (connection: string) => ({ name: 'Ask the pond', settings: { connection, path: '/ping' } });
-  await triedStep(STEP.request, step('@author:pond.api'), null, 'person-owner');
+  await triedRequest({ stage: step('@author:pond.api'), task: null, author: 'person-owner' });
   expect(signed.at(-1)).toBe('Bearer Pond of the owner-secret');
-  await triedStep(STEP.request, step('@author:pond.api'), null, 'person-other');
+  await triedRequest({ stage: step('@author:pond.api'), task: null, author: 'person-other' });
   expect(signed.at(-1)).toBe('Bearer Pond of the team-secret');
-  await expect(triedStep(STEP.request, step('Pond of the owner'), null, 'person-owner')).rejects.toThrow();
+  await expect(triedRequest({ stage: step('Pond of the owner'), task: null, author: 'person-owner' })).rejects.toThrow();
 });
 
 const working = (name: string, token: string, by: string) => { const id = makeConnection('github', name, { token }, by); setServiceConnection(id, { ok: 1, checked: Date.now() }); return id; };

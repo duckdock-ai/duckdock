@@ -3,6 +3,7 @@ import { listProjects, listServiceConnections, type Project, type ServiceConnect
 import { git } from '../platform/gitRun.js';
 import { addressOf, hostOf, servesHost, type HostKind } from '../services/hostAccess.js';
 import { mode } from '../people/people.ee.js';
+import { authorOf, preferredConnection } from '../services/connectionOwner.js';
 import type { HostConnection, RepoPlace } from './github.js';
 
 const REMOTE_URL = /^remote\.(.+)\.url\s+(.+)$/;
@@ -44,5 +45,9 @@ const hostName = (site: string): string => (URL.canParse(site) ? new URL(site).h
 export function syncConnection(service: string, site: string): ServiceConnection | undefined {
   const serving = listServiceConnections().filter((c) => c.service === service && servesHost(c, hostName(site)));
   return serving.find((c) => !c.person_id && c.ok) ?? (mode() === 'local' ? serving.find((c) => c.ok) : undefined);
+}
+export function actingConnection(service: string, site: string, task: { author: string }): ServiceConnection | undefined {
+  const serving = listServiceConnections().filter((c) => c.service === service && c.ok && servesHost(c, hostName(site)));
+  return preferredConnection(serving, authorOf(task)) ?? (mode() === 'local' ? serving[0] : undefined);
 }
 export const asHostConnection = (c: ServiceConnection): HostConnection => ({ id: c.id, viewer: c.person_id ?? '' });

@@ -1,5 +1,5 @@
 import { INTERNET_OFF } from '../../../server/src/agents/internet.shared';
-import { soloAgent } from '../../../server/src/shapes/performers.shared';
+import { byAgent } from '../../../server/src/shapes/performers.shared';
 import type { StepLimits } from '../../../server/src/shapes/pipeline.shared';
 import type { Agent, Project, State } from '../platform/api';
 import { stepType } from '../platform/api';
@@ -43,7 +43,7 @@ function files(t: Dict, readOnly: boolean): Resource {
 const counted = (key: string, icon: IconName, label: string, names: string[]): Resource[] => (names.length ? [{ key, icon, short: String(names.length), label, value: names.join(', ') }] : []);
 
 export function stepResources(t: Dict, step: Step, agent: ReachAgent | undefined, reach: Reach | undefined): Resource[] {
-  if (!soloAgent(stepType(step.kind)) || !agent) return [];
+  if (!byAgent(stepType(step.kind)) || !agent) return [];
   const words = t.flow.reach;
   const readOnly = readsOnly(step, agent);
   return [

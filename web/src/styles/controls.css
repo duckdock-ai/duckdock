@@ -258,3 +258,14 @@ button.run-row:hover b { color: var(--color-accent); }
 .ask-fact { display: contents; }
 .ask-fact > :last-child { overflow-wrap: anywhere; }
 .ask-item-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
+.plan { display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-2) var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); font-size: 13px; }
+.plan-head { display: flex; align-items: baseline; gap: var(--spacing-2); }
+.plan-head > b { font-weight: 600; }
+.plan-head > span { color: var(--color-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.plan-items { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.plan-item { display: flex; align-items: flex-start; gap: var(--spacing-2); line-height: 1.45; }
+.plan-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: var(--border-width) solid var(--color-border-emphasized); color: var(--color-text-secondary); }
+.plan-item.completed .plan-mark { border-color: transparent; background: var(--color-background-muted); color: var(--color-icon-success); }
+.plan-item.completed .plan-text { color: var(--color-text-secondary); text-decoration: line-through; text-decoration-color: var(--color-border-emphasized); }
+.plan-item.in_progress .plan-mark { border-color: var(--color-accent); color: var(--color-accent); }
+.plan-item.in_progress .plan-text { font-weight: 500; }

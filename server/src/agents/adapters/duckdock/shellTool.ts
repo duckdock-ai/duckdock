@@ -20,17 +20,18 @@ const MS_IN_SECOND = 1000;
 const LOCAL_NAMES = 'localhost,127.0.0.1,::1';
 const KEY_NAMES = /^(ANTHROPIC_|OPENAI_|CLAUDE_CODE_OAUTH_TOKEN$)/;
 
-export interface ShellPlace { scope: Scope; env: Record<string, string>; isolation: Isolation | null; proxy: string | null; processes?: ProcessLog | undefined }
+export interface ShellPlace { scope: Scope; env: Record<string, string>; isolation: Isolation | null; proxy: string | null; processes?: ProcessLog | undefined; localPorts?: (() => number[]) | undefined }
 
+export const proxyEnv = (url: string): Record<string, string> => ({ HTTP_PROXY: url, HTTPS_PROXY: url, http_proxy: url, https_proxy: url, NO_PROXY: LOCAL_NAMES, no_proxy: LOCAL_NAMES });
 export function shellEnv(place: ShellPlace): Record<string, string> {
   const own = Object.fromEntries(Object.entries(place.env).filter(([name]) => !KEY_NAMES.test(name)));
-  const proxied: Record<string, string> = place.proxy ? { HTTP_PROXY: place.proxy, HTTPS_PROXY: place.proxy, http_proxy: place.proxy, https_proxy: place.proxy, NO_PROXY: LOCAL_NAMES, no_proxy: LOCAL_NAMES } : {};
-  return { ...own, TMPDIR: place.scope.scratch, ...proxied };
+  return { ...own, TMPDIR: place.scope.scratch, ...(place.proxy ? proxyEnv(place.proxy) : {}) };
 }
 
+export const portOf = (url: string | null): number[] => { const port = Number(URL.parse(url ?? '')?.port); return port > 0 ? [port] : []; };
 export function commandOf(place: ShellPlace, command: string): Confined {
   if (!place.isolation) return { file: program('bash'), args: ['-c', command] };
-  return confined(command, { ...place.isolation, write: [...place.isolation.write, place.scope.scratch] }, 'local');
+  return confined(command, { ...place.isolation, write: [...place.isolation.write, place.scope.scratch] }, 'local', [...portOf(place.proxy), ...(place.localPorts?.() ?? [])]);
 }
 
 interface Proc {

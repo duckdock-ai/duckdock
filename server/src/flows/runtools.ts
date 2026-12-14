@@ -2,7 +2,7 @@ import { doubtAsk } from './doubt.js';
 import { getTask, RUN_KIND, finishedRunsSince } from '../db.js';
 import { proseFindings } from '../platform/prose.js';
 import { z } from 'zod';
-import { processList, processLog, processPoll, processStart, processStop } from '../processes/processes.js';
+import { processList, processLog, processPoll, processStart, processStop, startTaskProcess } from '../processes/processes.js';
 import { linkedTools } from '../projects/linked.js';
 import { agentActor, run as execute, type Command } from '../platform/command.js';
 import { skillTools } from '../knowledge/skillTools.js';
@@ -168,8 +168,16 @@ export function commandTool<I>(name: string, command: Command<I, unknown>, more:
   };
 }
 export const ownTask = { task_id: (ctx: ToolContext) => ctx.taskId ?? '' };
+const startFromRun = commandTool('start_process', processStart, { fixed: ownTask, advice: 'The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up. It runs with the same checks, sandbox and environment as your shell commands.' });
+const startProcessTool: SlowTool = {
+  ...startFromRun,
+  run: (args, ctx) => told(() => {
+    if (!ctx.launch) throw new Error(m().processOnlyFromRun);
+    return startTaskProcess(processStart.input.parse({ ...args, task_id: ctx.taskId ?? '' }), agentActor(ctx), ctx.launch);
+  }),
+};
 export const processTools: SlowTool[] = [
-  commandTool('start_process', processStart, { fixed: ownTask, advice: 'The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up.' }),
+  startProcessTool,
   commandTool('list_processes', processList, { fixed: ownTask }),
   commandTool('process_poll', processPoll),
   commandTool('process_log', processLog),

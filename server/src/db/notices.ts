@@ -15,6 +15,7 @@ export function addNotice(n: Pick<Notice, 'project_id' | 'task_id' | 'subject' |
   return toNotice(orm.insert(notices).values({ ...n, title: redacted(n.title), text: redacted(n.text), created: Date.now(), people: JSON.stringify(n.people) }).returning().get());
 }
 export const closeSubject = (subject: string): Notice[] => orm.update(notices).set({ closed: Date.now() }).where(and(eq(notices.subject, subject), isNull(notices.closed))).returning().all().map(toNotice);
+export const hasOpenSubject = (subject: string): boolean => orm.select({ id: notices.id }).from(notices).where(and(eq(notices.subject, subject), isNull(notices.closed))).limit(1).get() !== undefined;
 export const raisedSince = (projectId: string, kind: string, since: number): Notice[] => orm.select().from(notices).where(and(eq(notices.project_id, projectId), eq(notices.kind, kind), gte(notices.created, since))).all().map(toNotice);
 export function closeNotices(taskId: string, keepKind: string | null): Notice[] {
   const kindLeft = keepKind === null ? undefined : or(ne(notices.kind, keepKind), isNull(notices.kind));

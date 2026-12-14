@@ -1,5 +1,5 @@
-import type { SDKAPIRetryMessage, SDKPartialAssistantMessage, SDKStatusMessage } from '@anthropic-ai/claude-agent-sdk';
-import { pulseMeter } from '../agents/pulse.js';
+import type { Drafted } from '../agents/adapters/types.js';
+import type { Pulse } from '../agents/pulse.shared.js';
 import { announce } from '../platform/bus.js';
 import { redacted } from '../platform/redact.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
@@ -11,11 +11,8 @@ const shownOf = (text: string) => redacted(text.replace(TRAILING_WORD, ''));
 const lives = new Map<string, LiveTurn>();
 export const liveTurnOf = (projectId: string): LiveTurn => lives.get(projectId) ?? NO_LIVE;
 
-type StreamEvent = SDKPartialAssistantMessage['event'];
-
 export function liveDraft(projectId: string) {
-  const meter = pulseMeter();
-  let live: LiveTurn = { ...NO_LIVE, pulse: meter.pulse() };
+  let live: LiveTurn = { ...NO_LIVE, pulse: { started: Date.now(), tokens: 0, input: 0, thinking: null, thought: 0 } };
   let message = 0;
   const written = new Map<string, { kind: DraftKind; full: string; shown: string }>();
   let changed = new Set<string>();
@@ -38,7 +35,7 @@ export function liveDraft(projectId: string) {
     sent = Date.now();
     const parts = [...changed].flatMap(deltaOf);
     changed = new Set();
-    live = { ...live, parts: withDeltas(live.parts, parts), pulse: meter.pulse() };
+    live = { ...live, parts: withDeltas(live.parts, parts) };
     lives.set(projectId, live);
     announce({ type: 'chat_draft', project_id: projectId, tool: live.tool, pulse: live.pulse, status: live.status, parts });
   };
@@ -51,28 +48,22 @@ export function liveDraft(projectId: string) {
     changed.add(key);
     soon();
   };
-  const started = (ev: Extract<StreamEvent, { type: 'content_block_start' }>) => {
-    const block = ev.content_block;
-    if (block.type === 'tool_use') { live = { ...live, tool: block.name.replace(DUCKDOCK_TOOL, '') }; flush(); }
-    else if (block.type === 'text' || block.type === 'thinking') kinds.set(ev.index, block.type);
+  const started = (ev: Extract<Drafted, { kind: 'block' }>) => {
+    if (ev.block === 'tool') { live = { ...live, tool: (ev.name ?? '').replace(DUCKDOCK_TOOL, '') }; flush(); }
+    else kinds.set(ev.index, ev.block);
   };
   flush();
   return {
-    stream(ev: StreamEvent) {
-      const beat = meter.take(ev);
+    drafted(ev: Drafted) {
+      if (ev.kind === 'retry') { live = { ...live, status: { kind: 'retry', attempt: ev.attempt, max: ev.max, delay_ms: ev.delayMs, error: ev.error, at: Date.now() } }; flush(); return; }
+      if (ev.kind === 'status') { const status: TurnStatus = ev.compacting ? { kind: 'compacting', since: Date.now() } : null; live = { ...live, status }; flush(); return; }
       if (live.status?.kind === 'retry') live = { ...live, status: null };
-      if (ev.type === 'message_start') message += 1;
-      if (ev.type === 'content_block_start') started(ev);
-      else if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { said += ev.delta.text; live = { ...live, tool: '' }; delta(ev.index, 'text', ev.delta.text); }
-      else if (ev.type === 'content_block_delta' && ev.delta.type === 'thinking_delta') delta(ev.index, kinds.get(ev.index) ?? 'thinking', ev.delta.thinking);
-      else if (beat) flush();
+      if (ev.kind === 'message') message += 1;
+      else if (ev.kind === 'block') started(ev);
+      else if (kinds.get(ev.index) === 'thinking') delta(ev.index, 'thinking', ev.text);
+      else { said += ev.text; live = { ...live, tool: '' }; delta(ev.index, 'text', ev.text); }
     },
-    retrying(msg: SDKAPIRetryMessage) { live = { ...live, status: { kind: 'retry', attempt: msg.attempt, max: msg.max_retries, delay_ms: msg.retry_delay_ms, error: msg.error, at: Date.now() } }; flush(); },
-    statused(msg: SDKStatusMessage) {
-      const status: TurnStatus = msg.status === 'compacting' ? { kind: 'compacting', since: Date.now() } : null;
-      live = { ...live, status };
-      flush();
-    },
+    pulsed(pulse: Pulse) { live = { ...live, pulse }; flush(); },
     settle(kind: DraftKind) {
       if (changed.size) flush();
       const first = live.parts.find((part) => part.kind === kind);

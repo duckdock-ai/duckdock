@@ -9,8 +9,11 @@ export type Ctx = Context<Env>;
 export const HTTP = { ok: 200, accepted: 202, notModified: 304, invalid: 400, unauthorized: 401, forbidden: 403, notFound: 404, methodNotAllowed: 405, conflict: 409, tooLarge: 413, tooMany: 429, failed: 500, upstream: 502 } as const;
 const STATUS = { invalid: HTTP.invalid, not_found: HTTP.notFound, forbidden: HTTP.forbidden, conflict: HTTP.conflict } as const;
 const DEFAULT_PORT = 4400;
+const DEFAULT_WEB_PORT = 4401;
 export const LOOPBACK = '127.0.0.1';
 export const serverPort = (): number => Number(process.env.DUCKDOCK_PORT ?? DEFAULT_PORT);
+const webPort = (): number => Number(process.env.DUCKDOCK_WEB_PORT ?? DEFAULT_WEB_PORT);
+export const ownPorts = (): number[] => [...new Set([serverPort(), webPort(), DEFAULT_PORT, DEFAULT_WEB_PORT])];
 export const localUrl = (path = ''): string => `http://${LOOPBACK}:${serverPort()}${path}`;
 export const refusal = (c: Ctx, e: CommandError) => c.json({ error: redacted(e.message) }, STATUS[e.code]);
 

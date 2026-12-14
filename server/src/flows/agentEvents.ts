@@ -1,32 +1,29 @@
 import { readJson } from '../platform/stored.js';
 import { saveFile } from '../platform/files.js';
 import { type AgentEventHandlers, type AgentEventOf } from '../agents/adapters/types.js';
-import { addEvent, setEventDetail, setRunContext, setRunModel, getTask, setTask, type Agent } from '../db.js';
+import { addEvent, countRunDetail, setEventDetail, setRunContext, setRunModel, getTask, setTask, type Agent } from '../db.js';
 import { markFailed, markLimited, runFailure } from '../agents/connections.js';
 import { noteLimit } from '../agents/usage.js';
 import { setTaskPulse } from '../agents/pulse.js';
-import type { Pulse } from '../agents/pulse.shared.js';
 import { m } from '../platform/i18n.js';
-import { AgentRun, Started, agentSessions } from './agentRun.js';
+import { AgentRun, Started, agentSessions, type RunPlan } from './agentRun.js';
+import { PLAN_CHANGES, plannedBy } from '../agents/plan.js';
+import { PLAN_EVENT, planDone, planNow, planText } from '../agents/plan.shared.js';
+import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 
 const ACTIVITY_CHARS = 80;
 const INPUT_VALUE_CHARS = 4000;
-function shownPulse(run: AgentRun, pulse: Pulse): Pulse {
-  if (!run.part) return pulse;
-  run.part.pulses.set(run.state.runId, pulse);
-  const all = [...run.part.pulses.values()];
-  const sum = (of: (p: Pulse) => number) => all.reduce((n, p) => n + of(p), 0);
-  return { started: Math.min(...all.map((p) => p.started)), tokens: sum((p) => p.tokens), input: sum((p) => p.input), thinking: all.find((p) => p.thinking !== null)?.thinking ?? null, thought: Math.max(...all.map((p) => p.thought)) };
-}
 function keepSession(taskId: string, started: Started) {
   const now = getTask(taskId);
   if (!now || !started.session) return;
   setTask(taskId, { sessions: JSON.stringify({ ...readJson(now.sessions, agentSessions, {}), [started.sessionKey]: started.session }) }, false);
 }
 
+const THINKING_LOST = 'thinking_lost';
+const THINKING_FALLBACK = 'thinking_fallback';
 interface Live { run: AgentRun; started: Started }
 const beat = () => ({ heartbeat: Date.now() });
-const doing = (run: AgentRun, text: string) => (run.part ? `${run.at.stage.name}: ${text}` : text).slice(0, ACTIVITY_CHARS);
+const doing = (text: string) => text.slice(0, ACTIVITY_CHARS);
 
 export const onAgentEvent: AgentEventHandlers<Live> = {
   started: (ev, { run, started }) => {
@@ -34,17 +31,23 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     setRunModel(run.state.runId, run.spend.model());
     started.session = { id: ev.sessionId };
     keepSession(run.task.id, started);
-    setTask(run.task.id, { ...beat(), session_id: ev.sessionId, activity: doing(run, m().thinking) }, false);
+    setTask(run.task.id, { ...beat(), session_id: ev.sessionId, activity: doing(m().thinking) }, false);
   },
+  thinking: () => {},
+  draft: () => {},
   message: (ev, { run, started }) => {
     run.lastMessage = ev.text;
     addEvent(run.task.id, 'agent', started.agent.name, ev.text, { runId: run.state.runId });
-    setTask(run.task.id, { ...beat(), activity: doing(run, m().thinking) }, false);
+    setTask(run.task.id, { ...beat(), activity: doing(m().thinking) }, false);
   },
-  tool_call: (ev, { run, started }) => { setTask(run.task.id, { ...beat(), activity: doing(run, toolCalled(run, started.agent, ev)) }, false); },
+  tool_call: (ev, { run, started }) => {
+    if (planCalled(run, ev)) return;
+    setTask(run.task.id, { ...beat(), activity: doing(toolCalled(run, started.agent, ev)) }, false);
+  },
   tool_result: (ev, { run, started }) => {
-    toolAnswered(run, started.agent, ev);
-    setTask(run.task.id, beat(), false);
+    const planned = planAnswered(run, started.agent, ev);
+    if (!planned) toolAnswered(run, started.agent, ev);
+    setTask(run.task.id, { ...beat(), ...(planned ? { activity: doing(planned) } : {}) }, false);
   },
   usage: (ev, { run }) => {
     const now = getTask(run.task.id);
@@ -53,7 +56,7 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
   pulse: (ev, { run }) => {
     run.pulse = ev.pulse;
     run.spend.pulse(ev.pulse);
-    setTaskPulse(run.task.id, shownPulse(run, ev.pulse));
+    setTaskPulse(run.task.id, ev.pulse);
     setTask(run.task.id, beat(), false);
   },
   subagent: (ev, { run, started }) => {
@@ -62,6 +65,10 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
   },
   context: (ev, { run }) => { setRunContext(run.state.runId, JSON.stringify(ev.measured)); },
   compacted: (ev, { run }) => { addEvent(run.task.id, 'system', 'dock', m().compacted(ev.before, ev.after), { runId: run.state.runId }); },
+  thinking_lost: (ev, { run }) => {
+    countRunDetail(run.state.runId, ev.fallback ? THINKING_FALLBACK : THINKING_LOST, ev.fallback ? 1 : ev.blocks);
+    addEvent(run.task.id, 'system', 'dock', m().thinkingLost(ev.blocks, ev.reason, ev.fallback), { runId: run.state.runId });
+  },
   limited: (ev, { run, started }) => {
     run.limited = true;
     if (ev.until) markLimited(started.connectionId, ev.until); else run.limitNoted = noteLimit(started.connectionId);
@@ -76,6 +83,32 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     if (failed) run.refused = m().connectionFailed(failed.name, failed.detail);
   },
 };
+
+const planOfRun = (run: AgentRun): RunPlan => (run.plan ??= { items: [], event: null, open: new Map() });
+
+function planCalled(run: AgentRun, ev: AgentEventOf<'tool_call'>): boolean {
+  const name = ev.name.replace(DUCKDOCK_TOOL, '');
+  if (!PLAN_CHANGES.includes(name) || !ev.id) return false;
+  planOfRun(run).open.set(ev.id, { name, input: ev.input });
+  return true;
+}
+
+function planAnswered(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_result'>): string | null {
+  const plan = run.plan;
+  const call = ev.id ? plan?.open.get(ev.id) : undefined;
+  if (!plan || !call || !ev.id) return null;
+  plan.open.delete(ev.id);
+  if (!ev.ok) return null;
+  const items = plannedBy(plan.items, { ...call, result: ev.data });
+  const now = planNow(items);
+  const line = now ? now.active || now.text : m().planLine(planDone(items), items.length);
+  if (planText(items) !== planText(plan.items)) {
+    plan.items = items;
+    if (plan.event === null) plan.event = addEvent(run.task.id, PLAN_EVENT, agent.name, line, { runId: run.state.runId, detail: planText(items) }).id;
+    else setEventDetail(plan.event, planText(items), line);
+  }
+  return line;
+}
 
 function toolCalled(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_call'>): string {
   const { task, state: { runId }, worktree } = run;

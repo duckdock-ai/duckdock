@@ -24,6 +24,10 @@ Open **For me** on the rail. From top to bottom:
    | Your decision is needed | Return it with directions on what to do next. |
    | The work stopped | Write to the agent; it starts from what you wrote. |
 
+   Pull requests wait here too: a review asked of you, failed checks of your request, a problem a
+   [watch](../concepts/step-types.md#watch) handed you with what it tried (**Give back to the watch** once you
+   dealt with it), and a watched request that is green and waits for your merge.
+
 3. **Harness improvements.** Proposals to change pipelines, prompts, skills or tools. See
    [Improving the harness](./improvements.md).
 4. **Going on now** and **Finished recently.**

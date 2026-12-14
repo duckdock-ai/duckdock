@@ -8,10 +8,10 @@ const WORK_KINDS: RunKind[] = [RUN_KIND.work, RUN_KIND.review];
 export const SIGNAL_EVENT_KINDS = { review: 'review', guardrail: 'guardrail', toolError: 'tool_error', tool: 'tool', system: 'system' } as const;
 const ROUTE_MARK = '%"route"%';
 
-export interface StepRow { flow_id: string; flow_name: string; task_id: string | null; name: string; kind: string; status: string; outcome: string | null; tries: number; tokens_in: number; tokens_out: number; note: string; part_of: string | null }
+export interface StepRow { flow_id: string; flow_name: string; task_id: string | null; name: string; kind: string; status: string; outcome: string | null; tries: number; tokens_in: number; tokens_out: number; note: string }
 export const stepRowsSince = (projectId: string, since: number): StepRow[] => orm.select({
   flow_id: flowRuns.flow_id, flow_name: flowRuns.flow_name, task_id: flowRuns.task_id, name: flowSteps.name, kind: flowSteps.kind, status: flowSteps.status,
-  outcome: flowSteps.outcome, tries: flowSteps.tries, tokens_in: flowSteps.tokens_in, tokens_out: flowSteps.tokens_out, note: flowSteps.note, part_of: flowSteps.part_of,
+  outcome: flowSteps.outcome, tries: flowSteps.tries, tokens_in: flowSteps.tokens_in, tokens_out: flowSteps.tokens_out, note: flowSteps.note,
 }).from(flowSteps).innerJoin(flowRuns, eq(flowRuns.id, flowSteps.run_id)).where(and(eq(flowRuns.project_id, projectId), gte(flowSteps.started, since))).orderBy(flowSteps.started).all();
 
 export interface EventRow { task_id: string; title: string; kind: string; actor: string; text: string; detail: string; ts: number }

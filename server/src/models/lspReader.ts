@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { UNIT_KIND, type CodeUnit, type CodeUse, type UnitKind } from './codeGraph.shared.js';
 import { startLsp, type Lsp } from './lsp.js';
+import type { Isolation } from '../agents/adapters/types.js';
 
 const MAX_FILES = 2000;
 const MAX_ASKED = 5000;
@@ -94,9 +95,9 @@ function holder(units: CodeUnit[], line: number): CodeUnit | undefined {
   return units.filter((unit) => unit.line <= line && unit.end >= line).sort((a, b) => (a.end - a.line) - (b.end - b.line))[0];
 }
 
-export async function readWith(server: LanguageServer, root: string, paths: string[], texts?: Map<string, string | null>): Promise<{ units: CodeUnit[]; uses: CodeUse[] }> {
+export async function readWith(server: LanguageServer, root: string, paths: string[], texts: Map<string, string | null> | undefined, isolation: Isolation | null): Promise<{ units: CodeUnit[]; uses: CodeUse[] }> {
   const real = realpathSync(root);
-  const lsp = startLsp(server.command, server.args, real);
+  const lsp = startLsp(server.command, server.args, real, isolation);
   try {
     const rootUri = pathToFileURL(real).href;
     await lsp.request('initialize', {

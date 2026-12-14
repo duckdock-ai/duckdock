@@ -16,9 +16,9 @@ With isolation on, the shell of a task agent runs in the sandbox of its runtime.
 
 | | Allowed | Closed |
 |---|---|---|
-| **Writing** | The working copy of the task, the git store of the repository, the temporary folder of the task. | `hooks` and `config` inside the git store. For a read-only step: the working copy too. |
+| **Writing** | The working copy of the task, the temporary folder of the task, and in the git store only what the task's own commits need: the objects, the task's own entry and its own branch. | The base branch and the branches of other tasks, `packed-refs`, the store's `HEAD`, `config` and `hooks`, and the `.git` file of the working copy. For a read-only step: the working copy too. |
 | **Reading** | The working copy and the git store. | DuckDock's data folder, and the places with keys in your home folder: `.ssh`, `.aws`, `.gnupg`, `.netrc`, `.npmrc`, `.config/gh`. |
-| **Network** | This machine (`localhost`, `127.0.0.1`, `::1`), and the hosts on the project's list. | Everything else. |
+| **Network** | The hosts on the project's list, the ports of this machine the list opens, and the ports of the run's own processes. | Everything else, and always the ports of DuckDock itself. |
 
 - Leaving the sandbox at the agent's request is turned off.
 - The runtime asks DuckDock about every network address that is not on the list. A refusal is recorded as a
@@ -31,7 +31,22 @@ With isolation on, the shell of a task agent runs in the sandbox of its runtime.
 ### The list of hosts
 
 A host rule is a name such as `registry.npmjs.org`, or a wildcard such as `*.github.com` that matches the
-names under it. A port in the address is ignored.
+names under it. A port in the address is ignored for these.
+
+This machine is opened port by port: `localhost:5432` opens one port, `localhost:*` opens every port. The same
+rule covers `127.0.0.1` and `::1`, and a name that leads back to this machine is checked as this machine. The
+ports of DuckDock itself stay closed whatever the list says: an agent works with DuckDock only through its own
+tools.
+
+With the Claude Code runtime, the sandbox cannot tell local ports apart, so a run gets local networking only
+when the list opens a local port, and then it reaches every local port. DuckDock's API still answers only to a
+caller with the key of the machine, which an agent cannot read.
+
+### Task branches
+
+A task works on the branch `duckdock/<task id>/<words of the title>`. Each task's branch sits in a folder of
+its own in the git store, so the sandbox opens just that folder: the agent can commit on its branch and cannot
+move the base branch or the branch of another task.
 
 ## Rules that always apply
 
@@ -58,11 +73,21 @@ off: otherwise there would be nothing to enforce them with.
 The dispatcher gives every run a sandbox `DUCKDOCK_HOME`, so an agent that starts a DuckDock of its own does not
 touch yours.
 
+## Processes and checks
+
+A process an agent asks DuckDock to start (`start_process`) is a shell command like any other: a read-only step
+cannot start one, the rules above apply to its command line, it runs in the same sandbox with the same
+environment, and what it prints is shown with secrets hidden.
+
+DuckDock's own work on the task's code runs in the sandbox too when isolation is on, since it runs what the
+agent wrote: the project check, a command step, the prepare command and the language servers that read the code.
+The check reaches only the hosts on the list, like the agent. When DuckDock commits in a task's working copy,
+the repository's hooks do not run.
+
 ## What is outside isolation
 
-Three things run outside the sandbox today:
+Two things run outside the sandbox today:
 
-- the processes an agent asks DuckDock to start;
 - the lead agent in the chat (it has no file writes and no shell);
 - tool servers (MCP).
 

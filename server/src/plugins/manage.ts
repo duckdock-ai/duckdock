@@ -87,6 +87,7 @@ export const pluginInstall = define({
   name: 'plugin.install',
   effect: 'write',
   lead: 'ask',
+  grants: true,
   description: 'Put a plugin into the plugins folder from a folder on this machine or from a git address, optionally at a branch, tag or commit. A full commit id pins it. The plugin stays off until it is turned on.',
   input: z.object({ source: z.string().min(1).max(MAX_SOURCE_CHARS).refine((s) => !s.startsWith('-')), ref: z.string().max(MAX_REF_CHARS).refine((s) => !s.startsWith('-')).default(''), link: z.boolean().default(false) }),
   run: async ({ source: from, ref, link }, actor) => {

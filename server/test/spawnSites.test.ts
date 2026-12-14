@@ -1,0 +1,50 @@
+import { expect, test } from 'bun:test';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const SRC = join(import.meta.dirname, '..', 'src');
+const SPAWNS = /node:child_process|Bun\.spawn/;
+
+const AGENT_CODE = 'runs what an agent asked for or wrote, so it goes through the guard and the sandbox of the run';
+const KNOWN: Record<string, string> = {
+  'agents/adapters/duckdock/shellTool.ts': AGENT_CODE,
+  'agents/adapters/duckdock/bwrapRun.ts': 'the bubblewrap runner of the sandbox itself',
+  'agents/adapters/duckdock/linuxSandbox.ts': 'probes whether bubblewrap runs',
+  'agents/adapters/duckdock/ripgrep.ts': 'search for the file tools: a fixed program with arguments, no shell, no config',
+  'agents/adapters/duckdock/shellReaper.ts': 'reads the start time of a process with ps',
+  'agents/adapters/codex.ts': 'starts the agent runtime itself',
+  'processes/processes.ts': AGENT_CODE,
+  'processes/processIdentity.ts': 'reads the start time of a process with ps',
+  'models/lsp.ts': AGENT_CODE,
+  'platform/shell.ts': 'runs programs for the operator and git of DuckDock itself (gitRun.ts, with repository hooks off in task copies); checks reach it only through the confinement of the project',
+  'platform/git.ts': 'git merge-tree of DuckDock itself',
+  'projects/linked.ts': 'git reads of a linked project',
+  'projects/sources.ts': 'git and gh to read where a project comes from',
+  'services/hostCommands.ts': 'gh and other host programs with fixed arguments',
+  'admin/machine.ts': 'vm_stat for the machine view',
+  'agents/connections.ts': 'version and sign-in checks of agent programs',
+  'people/auth.ts': 'sign-in programs the operator starts',
+  'knowledge/skillInstall.ts': 'git clone of a skill the operator installs',
+  'plugins/standard/upload.ts': 'converts a file the person uploaded',
+};
+
+function sourcesUnder(folder: string): string[] {
+  return readdirSync(folder).flatMap((name) => {
+    const path = join(folder, name);
+    return statSync(path).isDirectory() ? sourcesUnder(path) : name.endsWith('.ts') ? [path] : [];
+  });
+}
+
+test('every place that starts a process is known, so a new one cannot slip past the guard unseen', () => {
+  const found = sourcesUnder(SRC).filter((path) => SPAWNS.test(readFileSync(path, 'utf8'))).map((path) => relative(SRC, path)).sort();
+  expect(found).toEqual(Object.keys(KNOWN).sort());
+});
+
+test('the places that run agent code start only what the guard and the sandbox prepared', () => {
+  const text = (path: string) => readFileSync(join(SRC, path), 'utf8');
+  expect(text('processes/processes.ts')).toContain('spawn(launched.file, launched.args');
+  expect(text('processes/processes.ts')).not.toMatch(/spawn\(SHELL/);
+  expect(text('models/lsp.ts')).toContain('confinedProgram(command, args, isolation)');
+  expect(text('agents/adapters/duckdock/shellTool.ts')).toContain('const how = commandOf(place, command);');
+  expect(text('flows/stepPolicy.ts')).toContain('preparedCommand(command, { confinement');
+});

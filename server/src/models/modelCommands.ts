@@ -10,12 +10,14 @@ import { proofsOf } from './coverage.js';
 import { codeAbout, codeOverview, findingsOf, projectGraph } from './projectGraph.js';
 import { FINDING } from './codeGraph.shared.js';
 import { PLAN_ACTIONS } from '../shapes/plan.shared.js';
-import { codeGraphAt } from './codeGraph.js';
+import { codeGraphAt, serverPlaceOf } from './codeGraph.js';
 import { baseTexts, git, taskDiff } from '../platform/git.js';
 import { checkModels, type ModelRun } from './check.js';
 import { confirm, driftOf, readModel } from './manifest.js';
 import type { StoredChart } from '../shapes/statechart.shared.js';
 import { CHECKER, installChecker, MIN_JAVA, modelTool, WrongDownload, type Tool } from './tool.js';
+
+export const modelsFailedInput = (found: string) => `DuckDock checked the project's models and the check failed. Work through each one and do not weaken a rule to make it pass.\n\n${found}`;
 
 const PASSED = 'pass';
 const FAILED = 'fail';
@@ -52,7 +54,7 @@ export async function modelStep(task: Task, stage: Stage, timeoutMs: number): Pr
   const output = { runs: kept(runs) };
   const failed = runs.filter((run) => !run.passed);
   if (!failed.length) return ends(PASSED, { note: m().modelsPassed(stage.name, runs.length), output });
-  return ends(FAILED, { note: m().modelsFailed(stage.name, failed.map((run) => run.title).join(', ')), input: m().modelsFailedInput(failed.map((run) => `## ${run.title} (${run.path})\n${run.output}`).join('\n\n')), output });
+  return ends(FAILED, { note: m().modelsFailed(stage.name, failed.map((run) => run.title).join(', ')), input: modelsFailedInput(failed.map((run) => `## ${run.title} (${run.path})\n${run.output}`).join('\n\n')), output });
 }
 
 export const modelCheck = define({
@@ -113,11 +115,12 @@ export const taskChangeMap = define({
     if (!task.worktree) throw new CommandError('invalid', m().noWorktree);
     const owner = project(task.project_id);
     const diff = await taskDiff(owner, task);
-    const graph = await codeGraphAt(task.worktree, diff);
+    const isolation = serverPlaceOf(owner, task.worktree, task);
+    const graph = await codeGraphAt(task.worktree, diff, undefined, isolation);
     const asked = { plan: planOf(task.id), proofs: proofsOf(task.worktree, graph) };
     if (!graph.analysed || !removesLines(diff)) return changeMap(graph, diff, { ...asked, before: null });
     const texts = await baseTexts(owner, task, pathsOf(diff));
-    return changeMap(graph, diff, { ...asked, before: { graph: await codeGraphAt(task.worktree, diff, texts), texts } });
+    return changeMap(graph, diff, { ...asked, before: { graph: await codeGraphAt(task.worktree, diff, texts, isolation), texts } });
   },
 });
 
@@ -143,7 +146,7 @@ export const taskPlan = define({
   },
 });
 
-const projectCode = async (id: string) => { const root = project(id).repo_path; return projectGraph(await codeGraphAt(root, await git(root, 'status', '--porcelain').catch(() => ''))); };
+const projectCode = async (id: string) => { const root = project(id).repo_path; return projectGraph(await codeGraphAt(root, await git(root, 'status', '--porcelain').catch(() => ''), undefined, null)); };
 
 export const projectCodeWhole = define({
   name: 'project.code_whole',

@@ -1,4 +1,4 @@
-import { addEvent, flowStore, getTask, setTask, taskNeeds, taskReport, waitingOn, type Task } from '../db.js';
+import { addEvent, flowStore, getTask, inputAdded, setTask, taskNeeds, taskReport, waitingOn, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
 import { onHanded } from '../people/attention.js';
@@ -13,7 +13,7 @@ export type Ending = 'done' | 'failed' | 'stopped';
 
 export function endingOf(task: Task): Ending {
   if (task.status === 'done') return 'done';
-  const last = task.run_id ? flowStore.steps(task.run_id).findLast((step) => !step.part_of) : undefined;
+  const last = task.run_id ? flowStore.steps(task.run_id).at(-1) : undefined;
   return last?.status === 'failed' ? 'failed' : 'stopped';
 }
 
@@ -66,15 +66,15 @@ export function handoffOf(title: string, ended: { task: Task; ending: Ending }[]
 export const neededResults = (task: Task): Task[] => taskNeeds(task).flatMap((id) => { const need = getTask(id); return need?.status === 'done' ? [need] : []; });
 export const neededBrief = (task: Task): string => handoffOf(m().handoffNeededTitle, neededResults(task).map((need) => ({ task: need, ending: endingOf(need) })));
 
-export function noteNeeded(task: Task, runId: string, run: { sessionId: string | null; part: unknown }): void {
-  if (run.sessionId || run.part) return;
+export function noteNeeded(task: Task, runId: string, sessionId: string | null): void {
+  if (sessionId) return;
   for (const one of neededResults(task)) addEvent(task.id, 'system', 'dock', m().handedOver(one.title, m().handoffEnding[endingOf(one)]), { runId });
 }
 
 export function handTo(waiter: Task, ended: Task, ending: Ending): void {
   const before = waiter.pending_input.trim();
   const text = handoffOf(m().handoffWaitedTitle, [{ task: ended, ending }], Math.max(0, HANDOFF_TOTAL_CHARS - before.length));
-  setTask(waiter.id, { pending_input: [before, text].filter(Boolean).join('\n\n') }, false);
+  setTask(waiter.id, { pending_input: inputAdded(waiter.id, text) }, false);
   addEvent(waiter.id, 'system', 'dock', m().handedOver(ended.title, m().handoffEnding[ending]));
 }
 

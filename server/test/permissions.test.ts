@@ -30,7 +30,7 @@ function projectWith(template: 'strict' | 'normal' | 'trusted', isolation = 'on'
 function runOf(task: Task): AgentRun {
   const project = getProject(task.project_id);
   if (!project) throw new Error('no project');
-  const at = { project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
+  const at = { project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null, token: '' };
   return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
 const bash = (agentRun: AgentRun, command: string) => guardOf(agentRun)('Bash', { command }, true);

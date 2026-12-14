@@ -30,7 +30,7 @@ git(repo, 'worktree', 'add', '-q', worktree);
 mkdirSync(join(worktree, 'node_modules', 'lib'), { recursive: true });
 writeFileSync(join(worktree, 'node_modules', 'lib', 'index.js'), 'x');
 
-const isolation = isolationOf({ worktree, repo, home: duck, scratch, readOnly: false, user, runtime: [join(user, '.claude', 'projects', 'run')] });
+const isolation = isolationOf({ worktree, repo, home: duck, scratch, readOnly: false, user, runtime: [join(user, '.claude', 'projects', 'run')], branch: null, local: { any: false, ports: [], never: [] } });
 const inSandbox = (command: string) => {
   const how = confined(command, isolation, 'local');
   return spawnSync(how.file, how.args, { cwd: worktree, encoding: 'utf8' });

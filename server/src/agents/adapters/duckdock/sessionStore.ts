@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { Message, Part, ToolDecl } from './transcript.js';
+import type { LostThought, Message, Part, ToolDecl } from './transcript.js';
 
 export const INTERRUPTED_TOOL = 'This call was interrupted before its result was recorded, so its outcome is unknown: it may have run in full, in part or not at all. Check the current state before repeating it.';
 export const RESTART_NOTE = 'Your previous run was interrupted (DuckDock stopped or restarted) while tools were running. Treat the results marked interrupted as unknown, not as failures, and verify what happened before repeating an action.';
 
 export type Added =
   | { kind: 'message'; message: Message }
-  | { kind: 'compaction'; messages: Message[]; before: number; after: number }
+  | { kind: 'compaction'; messages: Message[]; before: number; after: number; stripped: number }
   | { kind: 'tools'; tools: ToolDecl[] }
+  | { kind: 'binding'; drop: boolean; turn: number; lost: LostThought[] }
   | { kind: 'shell'; pid: number; started: number; live: boolean };
 export type Entry = { kind: 'start'; system: string; taskId: string | null } | Added;
 
@@ -43,7 +44,7 @@ export function memoryStore(): SessionStore {
   };
 }
 
-export interface Opened { id: string; system: string; context: Message[]; tools: ToolDecl[] }
+export interface Opened { id: string; system: string; context: Message[]; tools: ToolDecl[]; dropping: boolean; lost: Set<string> }
 
 type ToolResult = Extract<Part, { type: 'tool_result' }>;
 const interrupted = (id: string): ToolResult => ({ type: 'tool_result', id, text: INTERRUPTED_TOOL, isError: true, pictures: [] });
@@ -85,6 +86,9 @@ function recorded(entries: Entry[]): Message[] {
 }
 
 export const contextOf = (entries: Entry[]): Message[] => settled(recorded(entries));
+const bindings = (entries: Entry[]) => entries.flatMap((e) => (e.kind === 'binding' ? [e] : []));
+export const droppingThinking = (entries: Entry[]): boolean => bindings(entries).some((b) => b.drop);
+export const lostThoughts = (entries: Entry[]): Set<string> => new Set(bindings(entries).flatMap((b) => b.lost.map((l) => l.key)));
 export const declaredTools = (entries: Entry[]): ToolDecl[] => entries.flatMap((e) => (e.kind === 'tools' ? [e.tools] : [])).at(-1) ?? [];
 
 function recovered(store: SessionStore, id: string, entries: Entry[]): Message[] {
@@ -99,11 +103,11 @@ function recovered(store: SessionStore, id: string, entries: Entry[]): Message[]
 export function openSession(store: SessionStore, wanted: { sessionId: string | null; fork: boolean; taskId: string | null; system: string }): Opened | null {
   if (!wanted.sessionId) {
     const id = store.create(wanted.taskId, wanted.system);
-    return { id, system: wanted.system, context: [], tools: [] };
+    return { id, system: wanted.system, context: [], tools: [], dropping: false, lost: new Set() };
   }
   const id = wanted.fork ? store.fork(wanted.sessionId) : wanted.sessionId;
   const entries = id ? store.read(id) : null;
   if (!id || !entries) return null;
   const start = entries.find((e) => e.kind === 'start');
-  return { id, system: start?.kind === 'start' ? start.system : wanted.system, context: recovered(store, id, entries), tools: declaredTools(entries) };
+  return { id, system: start?.kind === 'start' ? start.system : wanted.system, context: recovered(store, id, entries), tools: declaredTools(entries), dropping: droppingThinking(entries), lost: lostThoughts(entries) };
 }

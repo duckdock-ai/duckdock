@@ -1,14 +1,14 @@
-import { withIdleSession } from '../agents/adapters/idleSession.js';
-import { measuredOf, type Measured } from '../agents/adapters/contextUsage.js';
+import { type Measured } from '../agents/adapters/contextUsage.js';
 export type { Measured, MeasuredPart } from '../agents/adapters/contextUsage.js';
-import { claudeRulesOf, claudeSettingSources, trustsRepoSettings } from '../agents/adapters/projectRules.js';
+import { claudeReads, nearRulesOnce, trustsRepoSettings, type RulesGiven } from '../agents/adapters/projectRules.js';
+import { cache } from '../platform/cache.js';
 import { enabledPluginPaths, pluginConfigsFor } from '../plugins/standard/library.js';
 import { CHAT_EFFORT, effortOf } from '../platform/effort.shared.js';
-import { agentEnv } from '../agents/adapters/hostEnv.js';
-import { DUCKDOCK_SERVER, DUCKDOCK_TOOL } from '../platform/toolServer.js';
-import type { Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import { query } from '../agents/claudeCode.js';
+import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
+import { handleAgentEvent, type AgentEventHandlers, type AgentEventOf, type ContextFilled, type GuardVerdict, type RunSpec, type Steered } from '../agents/adapters/types.js';
 import { noteLimit } from '../agents/usage.js';
+import { runSpend, type SubagentSpend } from '../agents/runSpend.js';
+import type { Pulse } from '../agents/pulse.shared.js';
 import { ranByPerson } from './ran.shared.js';
 import { failureOf } from '../agents/providers.shared.js';
 import { runShell } from '../platform/shell.js';
@@ -22,109 +22,105 @@ import { announce } from '../platform/bus.js';
 import { announce as happened } from '../platform/lifecycle.js';
 import { aboutPerson } from './personNotes.js';
 import { addChat, lastTurnAt, listChat, getProject, getSetting, type Project } from '../db.js';
-import { connectionEnv, modelFor } from '../agents/connections.js';
-import { pricedOf } from '../agents/prices.js';
+import { connectionEnv } from '../agents/connections.js';
 import { m } from '../platform/i18n.js';
 import { measureContext } from './context.js';
 import { type PersonRef } from '../platform/command.js';
 import { changedContext } from './turnContext.js';
 import { leadOverBudget } from '../projects/budget.js';
 import { toolAllowed } from '../plugins/hooks.js';
-import { NOTHING_SPENT, type Spent, currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
+import { currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
 import { memoryBrief } from '../knowledge/memory.js';
-import { roleRun } from '../settings/config.js';
 import { proseRulesText } from '../platform/prose.js';
 import { Turn, saveImages } from './chatTurn.js';
 import { Looking, contextLines } from './chatLooking.js';
-import { asked, asking, settleQuestion } from './chatQuestions.js';
-import { isLeadCommand, leadConnection } from './leadSetup.js';
-import { LEAD_BUILTIN_TOOLS, dockTools } from './leadTools.js';
+import { asked, settleQuestion } from './chatQuestions.js';
+import { isLeadCommand, placeLead, type LeadPlace } from './leadSetup.js';
+import { LEAD_BUILTIN_TOOLS, LEAD_READS, dockTools } from './leadTools.js';
+import { toolParts, type RunToolParts } from '../flows/bridge.js';
 import { liveDraft, type LiveDraft } from './liveTurn.js';
-import { PLAN_TOOLS, turnSteps } from './turnSteps.js';
+import { turnSteps } from './turnSteps.js';
 
 const busy = new Map<string, AbortController>();
 export const waiting = new Map<string, Turn[]>();
 
 export const chatBusy = (projectId: string) => busy.has(projectId);
 
-const READ_ONLY = ['Read', 'Grep', 'Glob'];
 import { outsideReach } from './leadReach.js';
 import { dockSkillsDir } from '../knowledge/skills.js';
 import { leadCacheTtl } from '../shapes/tokens.shared.js';
 
-export const leadSystemPrompt = (project: Pick<Project, 'name' | 'base_branch' | 'repo_path' | 'repo_settings'>): string => [m().chatPrompt(project.name, project.base_branch), m().chatMemory, m().chatAboutPerson, proseRulesText(), m().replyIn, claudeRulesOf(project.repo_path, trustsRepoSettings(project))].filter(Boolean).join('\n\n');
-const leadTtlNow = (conversationId: string) => leadCacheTtl(lastTurnAt(conversationId), Date.now());
-export function leadOptions(project: Project, turn: Turn, abort: AbortController, conversation: Conversation): Options {
-  const options: Options = {
-    cwd: project.repo_path,
-    abortController: abort,
-    settingSources: claudeSettingSources(trustsRepoSettings(project)),
-    plugins: enabledPluginPaths(project.id, turn.trying).map((path) => ({ type: 'local' as const, path })),
-    settings: { pluginConfigs: pluginConfigsFor(project.id, turn.trying), promptCacheTtl: leadTtlNow(conversation.id) },
-    systemPrompt: { type: 'preset', preset: 'claude_code', append: leadSystemPrompt(project) },
-    mcpServers: { [DUCKDOCK_SERVER]: dockTools(project, turn, abort.signal, conversation) },
-    maxTurns: 40,
-    env: agentEnv(connectionEnv(leadConnection())),
-    canUseTool: async (name, input) => {
-      await steering.get(project.id)?.();
-      if (name === 'AskUserQuestion') {
-        const { answers, why } = await asking(project.id, input, abort.signal);
-        if (answers) addChat(project.id, 'user', Object.entries(answers).map(([q, a]) => `${q}\n→ ${a}`).join('\n\n'), { conversationId: conversation.id });
-        if (answers) return { behavior: 'allow', updatedInput: { ...input, answers } };
-        if (why === 'replaced') await steering.get(project.id)?.();
-        return { behavior: 'deny', message: m().unanswered[why ?? 'stopped'] };
-      }
-      if (!(READ_ONLY.includes(name) || PLAN_TOOLS.includes(name) || name === 'ToolSearch' || name.startsWith(DUCKDOCK_TOOL))) return { behavior: 'deny', message: m().deniedByPolicy };
-      const away = READ_ONLY.includes(name) ? outsideReach(name, input, [project.repo_path, dockSkillsDir()]) : null;
-      if (away) return { behavior: 'deny', message: m().leadOutsideProject(away) };
-      const verdict = await toolAllowed({ tool: name.replace(DUCKDOCK_TOOL, ''), input, agent: LEAD_AGENT, who: 'lead', project_id: project.id, task_id: null });
-      return verdict.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: verdict.reason };
-    },
-    tools: LEAD_BUILTIN_TOOLS,
-    disallowedTools: ['Bash', 'Write', 'Edit', 'NotebookEdit', 'Agent', 'WebFetch', 'WebSearch'],
-  };
-  const model = leadModel();
-  if (model) options.model = model;
-  const effort = effortOf(getSetting(CHAT_EFFORT));
-  if (effort) options.effort = effort;
-  if (conversation.session_id) options.resume = conversation.session_id;
-  if (conversation.session_id && conversation.resume_at) options.resumeSessionAt = conversation.resume_at;
-  return options;
-}
-
 const LEAD_AGENT = 'Lead';
-interface Sent { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null; cache_creation?: { ephemeral_1h_input_tokens: number } | null }
-interface Charged { kind: RunKind; agent: string; person?: string | undefined }
-const leadModel = (): string => { const model = roleRun('lead').model; return model ? modelFor(leadConnection(), model) : ''; };
-function spendOf(project: Project, { kind, agent, person }: Charged) {
-  const id = newId();
-  let spent: Spent = NOTHING_SPENT;
-  let model = leadModel();
-  const hourly = leadTtlNow(currentConversation(project.id).id) === '1h';
-  startRunRow({ id, kind, projectId: project.id, agent, runtime: 'claude-code', model, connectionId: leadConnection()?.id ?? null, person });
+const LEAD_MAX_TURNS = 40;
+const LEAD_WITHOUT = ['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Agent', 'WebFetch', 'WebSearch', 'AskUserQuestion'];
+export const leadSystemPrompt = (project: Pick<Project, 'name' | 'base_branch'>): string => [m().chatPrompt(project.name, project.base_branch), m().chatMemory, m().chatAboutPerson, proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
+const leadTtlNow = (conversationId: string) => leadCacheTtl(lastTurnAt(conversationId), Date.now());
+
+const denied = (reason: string): GuardVerdict => ({ allow: false, reason });
+export const leadGuard = (project: Project): RunSpec['guard'] => async (name, input, counted) => {
+  if (!(LEAD_BUILTIN_TOOLS.includes(name) || name.startsWith(DUCKDOCK_TOOL))) return denied(m().deniedByPolicy);
+  const away = LEAD_READS.includes(name) ? outsideReach(name, input, [project.repo_path, dockSkillsDir()]) : null;
+  if (away) return denied(m().leadOutsideProject(away));
+  if (!counted) return { allow: true };
+  const verdict = await toolAllowed({ tool: name.replace(DUCKDOCK_TOOL, ''), input, agent: LEAD_AGENT, who: 'lead', project_id: project.id, task_id: null });
+  return verdict.allow ? { allow: true } : denied(verdict.reason);
+};
+
+const sessionOf = (conversation: Conversation, place: LeadPlace): Pick<RunSpec, 'sessionId' | 'resumeAt'> =>
+  (conversation.session_id && conversation.session_runtime === place.runtime.id ? { sessionId: conversation.session_id, resumeAt: conversation.resume_at } : { sessionId: null });
+
+interface Leading { project: Project; turn: Turn; abort: AbortController; conversation: Conversation; place: LeadPlace; tools: RunToolParts }
+const MAX_LEAD_SESSIONS = 100;
+const givenRules = cache<RulesGiven>({ name: 'chat.lead-rules', maxEntries: MAX_LEAD_SESSIONS });
+const leadRulesGiven = (project: Project, conversation: Conversation): RulesGiven => givenRules.get(conversation.id) ?? givenRules.set(conversation.id, nearRulesOnce(project.repo_path, claudeReads(trustsRepoSettings(project))));
+
+export function leadSpec({ project, turn, abort, conversation, place, tools }: Leading): RunSpec {
+  const effort = effortOf(getSetting(CHAT_EFFORT));
+  const hourly = () => leadTtlNow(conversation.id) === '1h';
   return {
-    heard(msg: SDKMessage) {
-      if (msg.type === 'system' && msg.subtype === 'init') model = msg.model || model;
-      if (msg.type === 'assistant' && !msg.parent_tool_use_id) model = msg.message.model || model;
-    },
-    result({ usage }: { usage: Sent }): number {
-      const write = usage.cache_creation_input_tokens ?? 0;
-      spent = pricedOf(model, { tokens_in: usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + write, tokens_out: usage.output_tokens, cache_read: usage.cache_read_input_tokens ?? 0, cache_write: write, cache_write_hour: usage.cache_creation?.ephemeral_1h_input_tokens ?? (hourly ? write : 0) });
-      return spent.tokens_in + spent.tokens_out;
-    },
-    end(ok: boolean) { endRunRow(id, ok ? 'ok' : 'error', spent, model); announce({ type: 'state' }); },
+    cwd: project.repo_path, connectionId: place.connection.id, native: tools.native, tools: tools.tools,
+    prompt: turn.text, images: turn.images, ...(turn.uuid ? { promptId: turn.uuid } : {}), ...(turn.compact ? { compact: true } : {}),
+    systemPrompt: leadSystemPrompt(project), base: 'harness', model: place.model, ...(effort ? { effort } : {}),
+    maxTurns: LEAD_MAX_TURNS, ...sessionOf(conversation, place), abort,
+    env: place.runtime.ownTools ? {} : connectionEnv(place.connection),
+    guard: leadGuard(project), asksPerson: true, repoSettings: trustsRepoSettings(project), rulesGiven: leadRulesGiven(project, conversation),
+    plugins: enabledPluginPaths(project.id, turn.trying), pluginConfigs: pluginConfigsFor(project.id, turn.trying),
+    builtins: LEAD_BUILTIN_TOOLS, withoutTools: LEAD_WITHOUT, readsOnly: true, reads: [dockSkillsDir()],
+    resumedAfterPerson: hourly(), waitsOnPerson: hourly,
   };
 }
 
-export async function answer(project: Project, turn: Turn, abort: AbortController) {
+export function leadProbe(project: Project, place: LeadPlace): RunSpec {
+  const conversation = currentConversation(project.id);
+  const turn: Turn = { text: '', images: [] };
+  return leadSpec({ project, turn, abort: new AbortController(), conversation: { ...conversation, session_id: null }, place, tools: toolParts(dockTools(project, turn, new AbortController().signal, conversation), place.runtime.ownTools === true) });
+}
+
+interface Charged { kind: RunKind; agent: string; person?: string | undefined }
+function spendOf(project: Project, place: LeadPlace, { kind, agent, person }: Charged) {
+  const id = newId();
+  const spent = runSpend(place.model);
+  startRunRow({ id, kind, projectId: project.id, agent, runtime: place.runtime.id, model: place.model, connectionId: place.connection.id, person });
+  return {
+    ranOn(model: string) { spent.ranOn(model); },
+    pulsed(next: Pulse) { spent.pulse(next); },
+    subagent(one: SubagentSpend) { spent.subagent(one); },
+    tokens: () => { const total = spent.total(); return total.tokens_in + total.tokens_out; },
+    end(ok: boolean) { endRunRow(id, ok ? 'ok' : 'error', spent.total(), spent.model()); announce({ type: 'state' }); },
+  };
+}
+type Spend = ReturnType<typeof spendOf>;
+
+export async function answer(project: Project, turn: Turn, abort: AbortController, place: LeadPlace) {
   const over = leadOverBudget(project);
   if (over) { addChat(project.id, 'system', over); return; }
-  const spend = spendOf(project, { kind: RUN_KIND.lead, agent: LEAD_AGENT, person: signedBy(turn.sender) });
+  if (turn.compact && !place.runtime.compacts) { addChat(project.id, 'system', m().compactNotHere(place.runtime.label)); return; }
+  const spend = spendOf(project, place, { kind: RUN_KIND.lead, agent: LEAD_AGENT, person: signedBy(turn.sender) });
   const conversation = currentConversation(project.id);
   const started = Date.now();
   let ok = false;
   try {
-    const worked = await answered(project, turn, abort, spend);
+    const worked = await answered({ project, turn, abort, conversation, place }, spend);
     ok = true;
     showSaved(project.id, conversation.id, 'lead', started);
     if (turn.asked) addChat(project.id, 'summary', JSON.stringify(worked), { conversationId: conversation.id });
@@ -134,112 +130,105 @@ export async function answer(project: Project, turn: Turn, abort: AbortControlle
   }
 }
 
-async function answered(project: Project, turn: Turn, abort: AbortController, spent: LeadSpend): Promise<Worked> {
-  const conversation = currentConversation(project.id);
-  const say = (role: 'agent' | 'thinking' | 'tool', text: string) => addChat(project.id, role, text, { conversationId: conversation.id });
-  const options = leadOptions(project, turn, abort, conversation);
-  const ran = turn.bare ? [] : ranSinceAnswer(project.id);
-
-  const door = steerDoor();
-  async function* input(): AsyncGenerator<SDKUserMessage> {
-    yield userMessage(project, turn, ran);
-    for (let next = await door.next(); next; next = await door.next()) {
-      yield next.message;
-      next.delivered();
-    }
-  }
-  if (turn.asked) steering.set(project.id, async () => { for (const next of takeLeading(project.id, turn, true)) { shown(project.id, next); await door.send({ ...userMessage(project, next), priority: 'next' }); } });
-  try { return await listened(project, { input: input(), options, say, spent, bare: turn.bare }); } finally { steering.delete(project.id); cutting.delete(project.id); door.close(); }
+const steeredOf = (project: Project, next: Turn): Steered => ({ text: next.bare ? next.text : turnText(project, next, []), images: next.images, ...(next.uuid ? { id: next.uuid } : {}) });
+function inboxOf(project: Project, turn: Turn): Pick<RunSpec, 'inbox'> {
+  if (!turn.asked) return {};
+  return { inbox: { take: () => takeLeading(project.id, turn, true).map((next) => { shown(project.id, next); return steeredOf(project, next); }) } };
 }
 
-type LeadSpend = Pick<ReturnType<typeof spendOf>, 'heard' | 'result'>;
-interface Listening { bare?: boolean; input: AsyncGenerator<SDKUserMessage>; options: Options; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number }; spent: LeadSpend }
+type Answering = Omit<Leading, 'tools'>;
+async function answered(at: Answering, spend: Spend): Promise<Worked> {
+  const { project, turn, abort, conversation, place } = at;
+  const say = (role: 'agent' | 'thinking' | 'tool', text: string) => addChat(project.id, role, text, { conversationId: conversation.id });
+  const ran = turn.bare ? [] : ranSinceAnswer(project.id);
+  const tools = toolParts(dockTools(project, turn, abort.signal, conversation), place.runtime.ownTools === true);
+  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, turn, ran) };
+  const halt = new AbortController();
+  const spec: RunSpec = { ...leadSpec({ ...at, turn: prompt, tools }), ...inboxOf(project, turn), streams: true, halt: halt.signal };
+  try { return await listened(at, { spec, say, spend, halt, bare: turn.bare }); } finally { tools.close(); cutting.delete(project.id); }
+}
+
+interface Listening { bare?: boolean | undefined; spec: RunSpec; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number }; spend: Spend; halt: AbortController }
 export interface Worked { ms: number; steps: number; tokens: number }
 type Steps = ReturnType<typeof turnSteps>;
-interface Heard { draft: LiveDraft; steps: Steps; say: Listening['say']; ranOn: (model: string) => void }
-function saidBy(content: readonly { type: string; id?: string; text?: string; thinking?: string; name?: string; input?: unknown }[], { draft, steps, say }: Heard): number {
-  let count = 0;
-  for (const block of content) {
-    if (block.type === 'text' && block.text?.trim()) { draft.settle('text'); say('agent', block.text); }
-    else if (block.type === 'thinking' && block.thinking?.trim()) { draft.settle('thinking'); say('thinking', block.thinking); }
-    else if (steps.started(block)) count += 1;
-  }
-  return count;
-}
-function heard(msg: SDKMessage, heard: Heard, projectId: string): number {
-  if (msg.type === 'system' && msg.subtype === 'init') heard.ranOn(msg.model);
-  else if (msg.type === 'stream_event' && !msg.parent_tool_use_id) heard.draft.stream(msg.event);
-  else if (msg.type === 'assistant' && !msg.parent_tool_use_id && !msg.error) { heard.ranOn(msg.message.model); return saidBy(msg.message.content, heard); }
-  else if (msg.type === 'user' && !msg.parent_tool_use_id) { heard.steps.ended(msg); heard.draft.toolEnded(); }
-  else if (msg.type === 'system' && msg.subtype === 'api_retry') heard.draft.retrying(msg);
-  else if (msg.type === 'system' && msg.subtype === 'status') heard.draft.statused(msg);
-  else if (msg.type === 'system' && msg.subtype === 'compact_boundary') addChat(projectId, 'system', m().compacted(msg.compact_metadata.pre_tokens, msg.compact_metadata.post_tokens ?? null), { conversationId: currentConversation(projectId).id });
-  return 0;
-}
+interface Heard { draft: LiveDraft; steps: Steps; say: Listening['say']; ranOn: (model: string) => void; spend: Spend; conversation: Conversation; place: LeadPlace; count: number; fill: ContextFilled | null; finished: AgentEventOf<'finished'> | null }
+const onLeadEvent: AgentEventHandlers<Heard> = {
+  started: (ev, heard) => { updateConversation(heard.conversation.id, { session_id: ev.sessionId, session_runtime: heard.place.runtime.id, resume_at: null }); heard.spend.ranOn(ev.model ?? ''); if (ev.model) heard.ranOn(ev.model); },
+  message: (ev, { draft, say }) => { draft.settle('text'); say('agent', ev.text); },
+  thinking: (ev, { draft, say }) => { draft.settle('thinking'); say('thinking', ev.text); },
+  draft: (ev, { draft }) => { draft.drafted(ev.draft); },
+  tool_call: (ev, heard) => { if (ev.id && heard.steps.started({ id: ev.id, name: ev.name, input: ev.input })) heard.count += 1; },
+  tool_result: (ev, { steps, draft }) => { if (ev.id) steps.ended({ id: ev.id, ok: ev.ok, output: ev.output ?? ev.text, data: ev.data }); draft.toolEnded(); },
+  usage: () => {},
+  limited: (_ev, { place }) => { void noteLimit(place.connection.id); },
+  pulse: (ev, { draft, spend }) => { spend.pulsed(ev.pulse); draft.pulsed(ev.pulse); },
+  subagent: (ev, { spend }) => { spend.subagent(ev.spend); },
+  thinking_lost: () => {},
+  compacted: (ev, { conversation }) => { addChat(conversation.project_id, 'system', m().compacted(ev.before, ev.after || null), { conversationId: conversation.id }); },
+  context: (ev, heard) => { heard.fill = ev.fill ?? heard.fill; },
+  finished: (ev, heard) => { heard.finished = ev; },
+};
 const RAN_ON_JOIN = ' · ';
 function switchedOf(was: string, now: string): [string, string] {
   const [wasModel = was, wasOn = ''] = was.split(RAN_ON_JOIN);
   const [nowModel = now, nowOn = ''] = now.split(RAN_ON_JOIN);
   return wasOn === nowOn ? [wasModel, nowModel] : [was, now];
 }
-function ranOnFor(conversation: Conversation) {
+function ranOnFor(conversation: Conversation, place: LeadPlace) {
   let was = conversation.ran_on;
   return (model: string) => {
-    const now = [model, leadConnection()?.name].filter(Boolean).join(RAN_ON_JOIN);
+    const now = [model, place.connection.name].filter(Boolean).join(RAN_ON_JOIN);
     if (!model || now === was) return;
     if (was) addChat(conversation.project_id, 'system', m().leadSwitched(...switchedOf(was, now)), { conversationId: conversation.id });
     updateConversation(conversation.id, { ran_on: now });
     was = now;
   };
 }
-async function listened(project: Project, { input, options, say, spent, bare }: Listening): Promise<Worked> {
-  const conversation = currentConversation(project.id);
+async function listened({ project, conversation, place }: Answering, { spec, say, spend, halt, bare }: Listening): Promise<Worked> {
+  const started = Date.now();
   const draft = liveDraft(project.id);
-  const on: Heard = { draft, steps: turnSteps(project.id, conversation.id, say), say, ranOn: ranOnFor(conversation) };
-  const lead = query({ prompt: input, options: { ...options, includePartialMessages: true } });
-  let steps = 0;
+  const heard: Heard = { draft, steps: turnSteps(project.id, conversation.id, say), say, ranOn: ranOnFor(conversation, place), spend, conversation, place, count: 0, fill: null, finished: null };
   let cut: Cut | null = null;
-  cutting.set(project.id, (why) => { cut = why; lead.interrupt().catch(() => options.abortController?.abort()); });
+  cutting.set(project.id, (why) => { cut = why; halt.abort(); });
   try {
-    for await (const msg of lead) {
-      spent.heard(msg);
-      if (msg.type === 'system' && msg.subtype === 'init') updateConversation(conversation.id, { session_id: msg.session_id, resume_at: null });
-      if (msg.type !== 'result') { steps += heard(msg, on, project.id); continue; }
-      const tokens = spent.result(msg);
-      if (cut) keepCut(cut, { projectId: project.id, conversationId: conversation.id }, draft.said(), say);
-      else if (msg.subtype !== 'success' || msg.is_error) throw new Error(msg.subtype === 'success' ? msg.result : msg.subtype);
-      await measureContext(conversation, lead, bare ? 'kept' : 'reported');
-      return { ms: msg.duration_ms, steps, tokens };
-    }
+    for await (const ev of place.runtime.start(spec)) handleAgentEvent(onLeadEvent, ev, heard);
   } finally { draft.end(); }
-  throw new Error(m().chatEndedEarly);
+  const finished = heard.finished;
+  if (cut) keepCut(cut, { projectId: project.id, conversationId: conversation.id }, draft.said(), say);
+  else if (!finished) throw new Error(m().chatEndedEarly);
+  else if (!finished.ok) throw new Error(finished.error ?? m().chatEndedEarly);
+  if (heard.fill) measureContext(conversation, heard.fill, bare ? 'kept' : 'reported');
+  return { ms: Date.now() - started, steps: heard.count, tokens: spend.tokens() };
 }
 
-interface Forked { prompt: string; sender?: PersonRef; charge: Charged; persist?: boolean; mayUse: (tool: string, input: Record<string, unknown>) => boolean }
-async function onFork(project: Project, conversation: Conversation, { prompt, sender, charge, persist = true, mayUse }: Forked): Promise<{ text: string; tokens: number }> {
-  const options = leadOptions(project, { text: prompt, images: [], sender }, new AbortController(), conversation);
+interface Forked { prompt: string; sender?: PersonRef; charge: Charged; mayUse: (tool: string, input: Record<string, unknown>) => boolean }
+async function onFork(project: Project, conversation: Conversation, { prompt, sender, charge, mayUse }: Forked): Promise<{ text: string; tokens: number }> {
   const over = leadOverBudget(project);
   if (over) throw new Error(over);
-  const canUseTool: Options['canUseTool'] = async (name, input) => (mayUse(name, input) ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: m().deniedByPolicy });
-  const spend = spendOf(project, { ...charge, person: signedBy(sender) });
-  let tokens = 0;
+  const place = await placeLead();
+  const abort = new AbortController();
+  const turn: Turn = { text: prompt, images: [], sender };
+  const tools = toolParts(dockTools(project, turn, abort.signal, conversation), place.runtime.ownTools === true);
+  const base = leadSpec({ project, turn, abort, conversation, place, tools });
+  const spec: RunSpec = { ...base, fork: place.runtime.forks === true && !!base.sessionId, ...(place.runtime.forks ? {} : { sessionId: null }), keep: false, guard: async (name, input) => (mayUse(name, input) ? { allow: true } : denied(m().deniedByPolicy)) };
+  const spend = spendOf(project, place, { ...charge, person: signedBy(sender) });
   let text = '';
   let ok = false;
   try {
-    for await (const msg of query({ prompt, options: { ...options, forkSession: !!conversation.session_id, persistSession: persist, canUseTool } })) {
-      spend.heard(msg);
-      if (msg.type !== 'result') continue;
-      tokens = spend.result(msg);
-      if (msg.subtype !== 'success' || msg.is_error) throw new Error(msg.subtype === 'success' ? msg.result : msg.subtype);
-      text = msg.result;
+    for await (const ev of place.runtime.start(spec)) {
+      if (ev.type === 'started') spend.ranOn(ev.model ?? '');
+      else if (ev.type === 'pulse') spend.pulsed(ev.pulse);
+      else if (ev.type === 'subagent') spend.subagent(ev.spend);
+      else if (ev.type === 'message') text = ev.text;
+      else if (ev.type === 'finished' && !ev.ok) throw new Error(ev.error ?? m().chatEndedEarly);
     }
     ok = true;
-  } finally { spend.end(ok); }
-  return { text, tokens };
+  } finally { tools.close(); spend.end(ok); }
+  return { text, tokens: spend.tokens() };
 }
 const ASIDE_AGENT = 'Aside';
 export async function sideAnswer(project: Project, question: string, sender?: PersonRef): Promise<string> {
-  const { text } = await onFork(project, currentConversation(project.id), { prompt: m().asidePrompt(question), sender, persist: false, charge: { kind: RUN_KIND.aside, agent: ASIDE_AGENT }, mayUse: () => false });
+  const { text } = await onFork(project, currentConversation(project.id), { prompt: m().asidePrompt(question), sender, charge: { kind: RUN_KIND.aside, agent: ASIDE_AGENT }, mayUse: () => false });
   return text;
 }
 
@@ -284,7 +273,7 @@ export function compactChat(projectId: string, sender?: PersonRef) {
   if (!project) throw new Error(m().chatNoProject);
   if (busy.has(projectId)) throw new Error(m().chatBusyNow);
   if (!currentConversation(projectId).session_id) throw new Error(m().nothingToCompact);
-  enqueue(project, { text: '/compact', images: [], sender, bare: true });
+  enqueue(project, { text: '/compact', images: [], sender, bare: true, compact: true });
 }
 const queueChanged = (projectId: string) => announce({ type: 'chat_queue', project_id: projectId });
 function enqueue(project: Project, turn: Turn) {
@@ -331,15 +320,6 @@ function turnText(project: Project, turn: Turn, before: string[]): string {
   const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id) });
   return [...context, ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), turn.text || m().chatSeeImage].join('\n\n');
 }
-function userMessage(project: Project, turn: Turn, before: string[] = []): SDKUserMessage {
-  const content = [
-    ...turn.images.map((image) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: image.type, data: image.data } })),
-    { type: 'text' as const, text: turn.bare ? turn.text : turnText(project, turn, before) },
-  ];
-  return { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, ...(turn.uuid ? { uuid: turn.uuid } : {}) } as SDKUserMessage;
-}
-
-const steering = new Map<string, () => Promise<void>>();
 type Cut = 'steer' | 'stop';
 const cutting = new Map<string, (why: Cut) => void>();
 const stoppedAnswers = new Map<string, { cut: Cut; partial: string }>();
@@ -354,20 +334,6 @@ function stoppedBefore(conversationId: string): string[] {
   if (stopped === undefined) return [];
   stoppedAnswers.delete(conversationId);
   return [stopped.cut === 'stop' ? m().leadStoppedAt(stopped.partial) : m().leadCutAt(stopped.partial)];
-}
-interface Steered { message: SDKUserMessage; delivered: () => void }
-function steerDoor() {
-  const sent: Steered[] = [];
-  let wake: (() => void) | undefined;
-  let closed = false;
-  return {
-    send: (message: SDKUserMessage) => new Promise<void>((delivered) => { sent.push({ message, delivered }); wake?.(); }),
-    async next(): Promise<Steered | undefined> {
-      while (!sent.length && !closed) await new Promise<void>((resolve) => { wake = resolve; });
-      return sent.shift();
-    },
-    close() { closed = true; wake?.(); for (const left of sent) left.delivered(); },
-  };
 }
 export function showWaiting(projectId: string, tasks: WaitingTask[]) {
   if (tasks.length && getProject(projectId)) addChat(projectId, 'waiting', JSON.stringify({ tasks }));
@@ -390,16 +356,18 @@ async function drain(project: Project, first: Turn) {
     busy.set(project.id, abort);
     if (prompt.sender) answering.set(project.id, prompt.sender.id); else answering.delete(project.id);
     announce({ type: 'chat_busy', project_id: project.id, busy: true });
+    let place: LeadPlace | null = null;
     try {
-      await answer(project, prompt, abort);
+      place = await placeLead();
+      abort.signal.throwIfAborted();
+      await answer(project, prompt, abort, place);
       if (prompt.asked) happened('leadAnswered', { conversationId: currentConversation(project.id).id, sender: prompt.sender });
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
       const reason = failureOf(detail);
       if (abort.signal.aborted) addChat(project.id, 'system', m().chatStopped);
       else addChat(project.id, 'failure', JSON.stringify({ reason, detail }));
-      const used = leadConnection();
-      if (reason === 'rate_limit' && used) void noteLimit(used.id);
+      if (reason === 'rate_limit' && place) void noteLimit(place.connection.id);
     }
     prompt = nextTurn(project.id);
   }
@@ -422,11 +390,8 @@ export function stopChat(projectId: string, cutOff?: string) {
   if (cut) cut('stop'); else busy.get(projectId)?.abort();
 }
 
-const MEASURE_WITHIN_MS = 60_000;
+const NOTHING_MEASURED: Measured = { total: 0, parts: [], systemTools: [], mcpTools: [], promptSections: [] };
 export async function leadContextParts(project: Project): Promise<Measured> {
-  const conversation = currentConversation(project.id);
-  const options = leadOptions(project, { text: '', images: [] }, new AbortController(), conversation);
-  const { resume: _resume, abortController: _abort, ...fresh } = options;
-  const usage = await withIdleSession(fresh, MEASURE_WITHIN_MS, async (session) => { await session.mcpServerStatus(); return session.getContextUsage({ detail: 'full' }); });
-  return measuredOf(usage);
+  const place = await placeLead();
+  return (await place.runtime.measure?.(leadProbe(project, place))) ?? NOTHING_MEASURED;
 }

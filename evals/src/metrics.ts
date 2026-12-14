@@ -8,7 +8,7 @@ const ROUTE_EVENT = /chosen by|выбрал/;
 const RETURNING = ['changes', 'conflict', 'fail', 'failed'];
 const REVIEWING = ['review', 'group'];
 
-const runRow = z.object({ id: z.string(), task_id: z.string(), agent_name: z.string(), kind: z.string(), status: z.string(), started: z.number(), ended: z.number().nullable(), tokens_in: z.number(), tokens_out: z.number(), cache_read: z.number(), cache_write: z.number() });
+const runRow = z.object({ id: z.string(), task_id: z.string(), agent_name: z.string(), runtime: z.string(), kind: z.string(), status: z.string(), started: z.number(), ended: z.number().nullable(), tokens_in: z.number(), tokens_out: z.number(), cache_read: z.number(), cache_write: z.number(), cache_write_hour: z.number(), weighted: z.number() });
 const taskRow = z.object({ id: z.string(), title: z.string(), status: z.string(), pipeline_id: z.string().nullable(), turns: z.number(), branch: z.string().nullable(), worktree: z.string().nullable(), report: z.string(), delivered: z.string() });
 const eventRow = z.object({ task_id: z.string(), run_id: z.string().nullable(), ts: z.number(), kind: z.string(), actor: z.string(), text: z.string(), detail: z.string() });
 const stepRow = z.object({ task_id: z.string().nullable(), seq: z.number(), name: z.string(), kind: z.string(), status: z.string(), outcome: z.string().nullable(), output: z.string(), started: z.number(), ended: z.number().nullable() });
@@ -39,7 +39,7 @@ export function snapshot(home: string, projectId: string): Snapshot {
     const all = <T>(shape: z.ZodType<T>, sql: string, ...params: string[]) => z.array(shape).parse(db.query(sql).all(...params));
     const tasks = all(taskRow, 'SELECT id, title, status, pipeline_id, turns, branch, worktree, report, delivered FROM tasks WHERE project_id = ? ORDER BY created', projectId);
     return {
-      runs: all(runRow, 'SELECT id, task_id, agent_name, kind, status, started, ended, tokens_in, tokens_out, cache_read, cache_write FROM runs WHERE project_id = ? ORDER BY started', projectId),
+      runs: all(runRow, 'SELECT id, task_id, agent_name, runtime, kind, status, started, ended, tokens_in, tokens_out, cache_read, cache_write, cache_write_hour, weighted FROM runs WHERE project_id = ? ORDER BY started', projectId),
       tasks,
       events: all(eventRow, 'SELECT e.task_id, e.run_id, e.ts, e.kind, e.actor, e.text, e.detail FROM events e JOIN tasks t ON t.id = e.task_id WHERE t.project_id = ? ORDER BY e.id', projectId),
       steps: all(stepRow, 'SELECT r.task_id, s.seq, s.name, s.kind, s.status, s.outcome, s.output, s.started, s.ended FROM flow_steps s JOIN flow_runs r ON r.id = s.run_id WHERE r.project_id = ? ORDER BY r.started, s.seq', projectId),
@@ -58,6 +58,8 @@ const spendOf = (run: RunRow): Spend => ({
   fresh_in: Math.max(0, run.tokens_in - run.cache_read - run.cache_write),
   cache_read: run.cache_read,
   cache_write: run.cache_write,
+  cache_write_hour: run.cache_write_hour,
+  weighted: run.weighted,
   out: run.tokens_out,
   run_s: run.ended ? (run.ended - run.started) / MS_PER_S : 0,
 });
@@ -78,6 +80,8 @@ const count = (names: string[]) => names.reduce<Record<string, number>>((acc, na
 function toolName(event: EventRow): string {
   try { return toolDetail.parse(JSON.parse(event.detail)).tool; } catch { return event.text.split(' ')[0] ?? 'unknown'; }
 }
+
+export const runtimeCounts = (runs: RunRow[]) => count(runs.map((run) => run.runtime));
 
 export const toolCounts = (events: EventRow[]) => count(events.filter((e) => e.kind === 'tool').map(toolName));
 

@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { askModelSpent } from '../agents/ask.js';
-import { connectionFor } from '../agents/connections.js';
-import { endRunRow, everyMemory, listTasks, newId, notifyStore, NOTHING_SPENT, openImprovements, RUN_KIND, startRunRow, taskReport, getProject, type Task } from '../db.js';
+import { askService } from '../agents/ask.js';
+import { everyMemory, listTasks, notifyStore, openImprovements, RUN_KIND, taskReport, getProject, type Task } from '../db.js';
 import { CommandError, define, personOf, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '../platform/units.js';
@@ -19,7 +18,6 @@ const LISTED = 8;
 const WHY_CHARS = 200;
 const MAX_SLEEP_MS = HOUR_MS;
 const DIGEST_AUTHOR = 'Daily digest';
-const RUNTIME = 'claude-code';
 const NUMBER = /\d[\d\s.,]*/g;
 
 
@@ -79,22 +77,14 @@ export function grounded(lead: string, facts: unknown): boolean {
 async function leadOf(d: Digest): Promise<string> {
   const facts = factsForModel(d);
   const role = serviceRun('digest');
-  const runId = newId();
-  startRunRow({ id: runId, kind: RUN_KIND.digest, projectId: '', agent: DIGEST_AUTHOR, runtime: RUNTIME, model: role.model, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null, person: d.person });
-  let spent = NOTHING_SPENT;
-  let model = role.model;
-  let ok = false;
   try {
-    const said = await askModelSpent({ system: m().digestLeadSystem, prompt: JSON.stringify(facts), model: role.model || undefined, connectionId: role.connectionId });
-    spent = said.spent;
-    model = said.model;
+    const said = await askService({ kind: RUN_KIND.digest, projectId: '', agent: DIGEST_AUTHOR, person: d.person }, { system: m().digestLeadSystem, prompt: JSON.stringify(facts), model: role.model || undefined, connectionId: role.connectionId }, (answer) => grounded(answer.text.trim(), facts));
     const lead = said.text.trim();
-    ok = grounded(lead, facts);
-    return ok ? lead : '';
+    return grounded(lead, facts) ? lead : '';
   } catch (e) {
     console.error('duckdock digest lead failed:', e instanceof Error ? e.message : String(e));
     return '';
-  } finally { endRunRow(runId, ok ? 'ok' : 'error', spent, model); }
+  }
 }
 
 const line = (ref: TaskRef, tail: string) => `• ${ref.title}${ref.project ? ` (${ref.project})` : ''}${tail ? ` — ${tail}` : ''}`;

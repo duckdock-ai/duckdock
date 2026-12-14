@@ -9,6 +9,7 @@ import { serverPort } from './serverPort.js';
 import { ServerStartFailed, startServer, type RunningServer } from './serverProcess.js';
 import { loginShellPath } from './shellPath.js';
 import { stoppedPage } from './stoppedPage.js';
+import { signInWindows } from './signIn.js';
 import { createTray } from './tray.js';
 import { applyUpdate, checkUpdates, configureUpdates, setUpUpdates, updateState, watchUpdates } from './updates.js';
 import { openWindow, paintTitleBar, showWindow, titleBarNow, type WindowHost } from './window.js';
@@ -64,7 +65,11 @@ function showStopped(tail: string) {
 
 function launch(): Promise<RunningServer> {
   const home = dataFolder();
-  const started = (async () => startServer({ launch: serverLaunch(), home, path: await loginShellPath(), port: await serverPort(home), log, exited: serverExited }))();
+  const started = (async () => {
+    const running = await startServer({ launch: serverLaunch(), home, path: await loginShellPath(), port: await serverPort(home), log, exited: serverExited });
+    await signInWindows(running.url, home);
+    return running;
+  })();
   starting = started;
   void started.then(() => undefined, () => undefined).finally(() => { if (starting === started) starting = null; });
   return started;

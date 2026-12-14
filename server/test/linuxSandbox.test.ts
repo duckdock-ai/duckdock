@@ -2,8 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { platform, tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { bwrapArgs, bwrapReady } from '../src/agents/adapters/duckdock/linuxSandbox.js';
+import { dirname, join, resolve } from 'node:path';
+import { BWRAP_RUNNER, bwrapArgs, bwrapReady } from '../src/agents/adapters/duckdock/linuxSandbox.js';
+import { isolationOf } from '../src/flows/policy.js';
 import { startProxy } from '../src/agents/adapters/duckdock/proxy.js';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
@@ -20,7 +21,7 @@ const outside = join(root, 'outside.txt');
 for (const folder of [work, scratch, secrets, hooks]) mkdirSync(folder, { recursive: true });
 writeFileSync(join(secrets, 'key'), 'secret');
 writeFileSync(join(root, 'token'), 'token');
-const isolation: Isolation = { write: [work, scratch], read: [work], denyRead: [secrets, join(root, 'token')], denyWrite: [hooks] };
+const isolation: Isolation = { write: [work, scratch], read: [work], denyRead: [secrets, join(root, 'token')], denyWrite: [hooks], local: { any: false, ports: [], never: [] } };
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const placeOf = (proxy: string | null): ShellPlace => ({ scope: scopeOf(work, [], scratch), env: { PATH: process.env.PATH ?? '' }, isolation, proxy });
@@ -38,6 +39,22 @@ test('bubblewrap gets the whole disk read-only, hidden places masked, the workin
   expect(args.indexOf(`${hooks}`)).toBeGreaterThan(args.indexOf(work));
   expect(args).toContain('--unshare-net');
   expect(bwrapArgs(isolation, 'open')).not.toContain('--unshare-net');
+});
+
+function importedBy(file: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(file)) return seen;
+  seen.add(file);
+  for (const [, target] of readFileSync(file, 'utf8').matchAll(/from '(\.{1,2}\/[^']+)\.js'/g)) importedBy(resolve(dirname(file), `${target}.ts`), seen);
+  return seen;
+}
+
+test('the runner of the sandbox and every module it imports stay readable when the server lives in the home folder', () => {
+  const home = dirname(dirname(dirname(BWRAP_RUNNER)));
+  const placed = isolationOf({ worktree: work, repo: work, home: root, scratch, readOnly: false, user: home, runtime: [], branch: null, local: { any: false, ports: [], never: [] } });
+  const modules = [...importedBy(BWRAP_RUNNER)];
+  expect(modules.length).toBeGreaterThan(1);
+  for (const module of modules) expect(placed.denyRead.filter((hidden) => module === hidden || module.startsWith(`${hidden}/`))).toEqual([]);
+  expect(placed.denyRead.length).toBeGreaterThan(0);
 });
 
 test('the DuckDock runtime has a sandbox on macOS, and on Linux only when bubblewrap runs', () => {
@@ -71,7 +88,7 @@ describe.skipIf(!onLinux || !bwrapReady())('the shell in a bubblewrap sandbox', 
       const proxyPort = new URL(proxy.url).port;
       const viaProxy = await bash(place, `exec 3<>/dev/tcp/127.0.0.1/${proxyPort} && printf 'GET http://127.0.0.1:${port}/ HTTP/1.1\\r\\nHost: 127.0.0.1:${port}\\r\\nConnection: close\\r\\n\\r\\n' >&3 && cat <&3`);
       expect(viaProxy.text).toContain('hello from the host');
-      expect(asked.map((host) => host.replace(/:\d+$/, ''))).toEqual(['127.0.0.1']);
+      expect(asked).toEqual([`127.0.0.1:${port}`, `localhost:${port}`]);
     } finally {
       proxy.close();
       site.close();

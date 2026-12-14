@@ -44,13 +44,16 @@ Each conversation has a mode, set with the menu at the input field. Only a perso
 | Ask me | Before a command that changes data it asks you: once, for this conversation, for the project, always for you, or no. If you are away, the question waits for you under For me. |
 | Auto | Reads and changes freely. This is the default. |
 
-Two rules hold in every mode:
+Three rules hold in every mode:
 
 - before an action that cannot be undone, such as deleting a project, the agent asks you;
+- before anything that widens what agents may do or sends your data somewhere else, the agent asks you every time:
+  the settings of DuckDock itself, where your notifications go, importing a project with its settings, and
+  installing or turning on [plugins](../guides/write-a-plugin.md), marketplaces and MCP servers;
 - a few commands the agent can never run, such as sending a message to itself in your name.
 
-Turning a [plugin](../guides/write-a-plugin.md) on is asked about as well, because a plugin is code that runs
-inside DuckDock.
+These rules also hold when one command runs another: the question names the command the agent asked for, with
+everything it would change, and one answer covers it.
 
 ## When to do it by hand
 

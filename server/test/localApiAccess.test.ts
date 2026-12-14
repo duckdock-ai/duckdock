@@ -1,0 +1,96 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { repository, startInstance, type Instance } from './instance.js';
+
+const TEST_WITHIN_MS = 30_000;
+let instance: Instance;
+let projectId = '';
+let key = '';
+
+interface Sent { method: string; path: string; headers?: Record<string, string>; body?: string }
+interface Answer { status: number; headers: Record<string, string | string[] | undefined>; text: string }
+
+function send(sent: Sent): Promise<Answer> {
+  const url = new URL(instance.url);
+  return new Promise((resolve, reject) => {
+    const req = request({ host: url.hostname, port: url.port, method: sent.method, path: sent.path, headers: sent.headers ?? {} }, (res) => {
+      let text = '';
+      res.on('data', (chunk: Buffer) => { text += chunk.toString(); });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, text }));
+    });
+    req.on('error', reject);
+    req.end(sent.body);
+  });
+}
+
+const json = { 'content-type': 'application/json' };
+const cookieOf = (answer: Answer) => [answer.headers['set-cookie'] ?? []].flat().map((line) => line.split(';')[0]).join('; ');
+
+beforeAll(async () => {
+  instance = await startInstance();
+  key = readFileSync(join(instance.home, 'local.key'), 'utf8').trim();
+  projectId = (await instance.call('project.create', { repo_path: repository({ 'a.txt': 'a' }) }, z.object({ id: z.string() }))).id;
+}, TEST_WITHIN_MS);
+afterAll(async () => { await instance.stop(); });
+
+test('a caller without the key of this machine changes nothing in local mode', async () => {
+  const changed = await send({ method: 'PATCH', path: `/api/projects/${projectId}`, headers: json, body: JSON.stringify({ isolation: 'off' }) });
+  expect(changed.status).toBe(401);
+  const read = await send({ method: 'GET', path: '/api/state' });
+  expect(read.status).toBe(401);
+  const project = await instance.get('/api/state', z.object({ projects: z.array(z.object({ id: z.string(), isolation: z.string() })) }));
+  expect(project.projects.find((p) => p.id === projectId)?.isolation).not.toBe('off');
+}, TEST_WITHIN_MS);
+
+test('the stream and the run connection need the key too', async () => {
+  expect((await send({ method: 'GET', path: '/api/stream' })).status).toBe(401);
+  expect((await send({ method: 'POST', path: '/mcp', headers: { ...json, host: 'rebind.evil.example' }, body: '{}' })).status).toBe(403);
+}, TEST_WITHIN_MS);
+
+test('a request from another site is refused even with the key', async () => {
+  const before = await instance.get('/api/state', z.object({ tasks: z.array(z.object({ id: z.string() })) }));
+  const forged = await send({ method: 'POST', path: '/api/tasks', headers: { origin: 'https://evil.example', host: `evil.example:${new URL(instance.url).port}`, 'content-type': 'text/plain', 'x-duckdock-local': key }, body: JSON.stringify({ project_id: projectId, title: 'from another site' }) });
+  expect(forged.status).toBe(403);
+  const otherPort = await send({ method: 'POST', path: '/api/tasks', headers: { ...json, origin: 'http://127.0.0.1:1', 'x-duckdock-local': key }, body: JSON.stringify({ project_id: projectId, title: 'from another local page' }) });
+  expect(otherPort.status).toBe(403);
+  const plain = await send({ method: 'POST', path: '/api/tasks', headers: { 'content-type': 'text/plain', cookie: `duckdock_local=${key}` }, body: JSON.stringify({ project_id: projectId, title: 'a simple request' }) });
+  expect(plain.status).toBe(403);
+  const after = await instance.get('/api/state', z.object({ tasks: z.array(z.object({ id: z.string() })) }));
+  expect(after.tasks.length).toBe(before.tasks.length);
+}, TEST_WITHIN_MS);
+
+test('a name that is not this machine cannot read DuckDock', async () => {
+  const rebound = await send({ method: 'GET', path: '/api/state', headers: { host: 'rebind.evil.example', 'x-duckdock-local': key } });
+  expect(rebound.status).toBe(403);
+  const own = await send({ method: 'GET', path: '/api/state', headers: { host: `localhost:${new URL(instance.url).port}`, 'x-duckdock-local': key } });
+  expect(own.status).toBe(200);
+}, TEST_WITHIN_MS);
+
+test('the sign-in link gives the browser a cookie once', async () => {
+  const link = await send({ method: 'POST', path: '/api/people/owner-link', headers: { ...json, 'x-duckdock-local': key }, body: '{}' });
+  const path = z.object({ path: z.string() }).parse(JSON.parse(link.text)).path;
+  const code = path.split('/').pop() ?? '';
+  expect(path.startsWith('/open/')).toBe(true);
+  const port = new URL(instance.url).port;
+  const page = { origin: `http://127.0.0.1:${port}`, 'x-duckdock-request': '1', ...json };
+  const opened = await send({ method: 'POST', path: '/api/session/local', headers: page, body: JSON.stringify({ code }) });
+  expect(opened.status).toBe(200);
+  const cookie = cookieOf(opened);
+  expect(cookie).toContain('duckdock_local=');
+  expect([opened.headers['set-cookie'] ?? []].flat().join(';').toLowerCase()).toContain('httponly');
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie } })).status).toBe(200);
+  expect((await send({ method: 'POST', path: '/api/session/local', headers: page, body: JSON.stringify({ code }) })).status).toBe(401);
+  expect((await send({ method: 'POST', path: '/api/session/local', headers: page, body: JSON.stringify({ key: 'wrong' }) })).status).toBe(401);
+  const pasted = await send({ method: 'POST', path: '/api/session/local', headers: page, body: JSON.stringify({ key }) });
+  expect(cookieOf(pasted)).toContain('duckdock_local=');
+}, TEST_WITHIN_MS);
+
+test('the page served to anyone carries no key', async () => {
+  const session = await send({ method: 'GET', path: '/api/session' });
+  expect(session.status).toBe(200);
+  expect(session.text).not.toContain(key);
+  expect(JSON.parse(session.text)).toMatchObject({ mode: 'local', signed_in: false });
+}, TEST_WITHIN_MS);

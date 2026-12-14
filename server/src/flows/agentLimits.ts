@@ -6,8 +6,8 @@ import { SUBAGENT_TOOL } from '../agents/adapters/claudeSubagents.js';
 import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
-import { MALFORMED_CALL, NETWORK_ASK, summarize, type AfterVerdict, type GuardVerdict, type RunSpec, type ToolOutcome } from '../agents/adapters/types.js';
-import { addEvent, getAgent, getAsk, getProject, livePermissionRulesOf, setRunSpent, type Agent, type Stage } from '../db.js';
+import { MALFORMED_CALL, NETWORK_ASK, summarize, type AfterVerdict, type GuardVerdict, type RunSpec, type RuntimeNeed, type ToolOutcome } from '../agents/adapters/types.js';
+import { addEvent, getAgent, getAsk, getProject, getTask, livePermissionRulesOf, setRunSpent, type Agent, type Stage } from '../db.js';
 import { overBudget } from '../projects/budget.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
 import { openAsk, personKey } from './asks.js';
@@ -18,7 +18,8 @@ import { DUCKDOCK_HOME } from '../platform/home.js';
 import { freePort } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
 import { allowedHosts } from '../projects/hosts.js';
-import { fileWriters, guard, isolated, isolationOf } from './policy.js';
+import { fileWriters, guard, isolated, isolationOf, localReachOf } from './policy.js';
+import { runningPorts } from './confinement.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
 import { personAfter } from './route.js';
@@ -30,14 +31,14 @@ export async function sandboxEnv(taskId: string, port: number): Promise<Record<s
 const onlyReads = (stage: Stage) => stage.limits?.files === 'read' || getAgent(stage.agent_id)?.read_only === 1;
 export const readsOnly = (run: AgentRun) => run.type.readOnly === true || onlyReads(run.at.stage);
 const offline = (stage: Stage) => stage.limits?.network === 'local' || getAgent(stage.agent_id)?.internet === INTERNET_OFF;
-const isolatedByStep = (stage: Stage) => offline(stage) || onlyReads(stage);
 const localOnly = (run: AgentRun) => offline(run.at.stage);
+export const runIsolated = (run: AgentRun): boolean => isolated(run.at.project) || offline(run.at.stage) || readsOnly(run);
 const asksForHosts = (run: AgentRun) => !localOnly(run) && isolated(run.at.project);
 const ANY = '*';
 const scopedOf = (run: AgentRun): Scoped => ({
   project: run.at.project.id, person: personKey(run.task.author), step: `${run.at.pipeline.id}/${run.at.stage.id}`, agent: run.at.stage.agent_id ?? '', task: run.task.id, session: '',
 });
-const whereOf = (run: AgentRun) => ({ folder: run.worktree, boxed: isolated(run.at.project) || isolatedByStep(run.at.stage) });
+const whereOf = (run: AgentRun) => ({ folder: run.worktree, boxed: runIsolated(run) });
 const allowedByRules = (run: AgentRun): string[] =>
   livePermissionRulesOf('host', scopesOf(scopedOf(run))).filter((rule) => rule.effect === 'allow' && rule.pattern !== ANY && !rule.once).map((rule) => rule.pattern);
 export function hostsFor(run: AgentRun): string[] | null {
@@ -137,9 +138,9 @@ function malformedVerdict(repeats: RepeatGuard, input: Record<string, unknown>, 
   return repeat.note ? { allow: true, note: repeat.note } : { allow: true };
 }
 
-export function guardOf(run: AgentRun, isolation?: RunSpec['isolation']): RunSpec['guard'] {
+export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 0): RunSpec['guard'] {
   const { task, state: { runId }, worktree } = run;
-  const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run), unreadable: isolation?.denyRead ?? [] };
+  const at = { cwd: worktree, readOnly: readsOnly(run), hosts: hostsFor(run), unreadable: isolation?.denyRead ?? [], localPorts: runPorts(run, port) };
   const agent = run.at.stage.name;
   const repeats = repeatGuard((tool, times) => addEvent(task.id, 'guardrail', 'dock', m().repeatNote(tool, times), { runId, detail: JSON.stringify({ tool, agent, repeat: times }) }));
   const subagents = subagentGuard(run);
@@ -183,11 +184,21 @@ export function afterOf(run: AgentRun): NonNullable<RunSpec['after']> {
   return (outcome) => failures.check(outcome);
 }
 
-export const runIsolated = (run: AgentRun): boolean => isolated(run.at.project) || isolatedByStep(run.at.stage);
+export const runPorts = (run: AgentRun, port: number) => (): number[] => [...(port ? [port] : []), ...runningPorts(run.task.id)()];
+
+const ALWAYS_NEEDED: RuntimeNeed[] = ['guard', 'turnLimit', 'subagentLimit'];
+const budgeted = (run: AgentRun) => run.at.project.task_budget_tokens > 0 || run.at.project.daily_budget_tokens > 0 || run.at.project.weekly_budget_tokens > 0;
+export function needsOf(run: AgentRun): RuntimeNeed[] {
+  const when: [RuntimeNeed, boolean][] = [['readOnly', readsOnly(run)], ['isolation', runIsolated(run)], ['hosts', hostsFor(run) !== null], ['askPerson', asksForHosts(run)], ['tokens', budgeted(run)]];
+  return [...ALWAYS_NEEDED, ...when.filter(([, needed]) => needed).map(([need]) => need)];
+}
+
 export function isolationFor(run: AgentRun, scratch: string, runtime: string[]): Pick<RunSpec, 'isolation'> {
   const { project } = run.at;
   if (!runIsolated(run)) return {};
-  return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime }) };
+  const branch = run.inPlace ? null : getTask(run.task.id)?.branch ?? null;
+  const local = localReachOf(hostsFor(run));
+  return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime, branch, local }) };
 }
 export const REPEAT_NOTE = 3;
 export const REPEAT_LIMIT = 20;

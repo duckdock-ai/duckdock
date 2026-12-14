@@ -1,14 +1,33 @@
+import { join, resolve, sep } from 'node:path';
+import { DUCKDOCK_HOME } from './home.js';
 import { gitEnv } from './shadow.js';
+import { m } from './i18n.js';
+import { ENDED, runBounded } from './shell.js';
+import { MINUTE_MS } from './units.js';
+
+export const GIT_TIMEOUT_MS = 300_000;
+export const GIT_NETWORK_TIMEOUT_MS = 900_000;
+const NETWORK_COMMANDS = new Set(['push', 'fetch', 'pull', 'clone', 'ls-remote']);
+const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0' };
+
+export const WORKTREES_HOME = join(DUCKDOCK_HOME, 'worktrees');
+export const TRIALS_HOME = join(DUCKDOCK_HOME, 'trials');
+const TASK_COPIES = [WORKTREES_HOME, TRIALS_HOME];
+const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
+const inTaskCopy = (cwd: string) => TASK_COPIES.some((folder) => resolve(cwd).startsWith(folder + sep));
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const timeoutOf = (args: string[]) => (args.some((arg) => NETWORK_COMMANDS.has(arg)) ? GIT_NETWORK_TIMEOUT_MS : GIT_TIMEOUT_MS);
 
 export async function gitWith(cwd: string, env: Record<string, string>, args: string[]): Promise<string> {
-  let child;
-  try { child = Bun.spawn(['git', ...args], { cwd, env: { ...gitEnv(cwd), ...env }, stdout: 'pipe', stderr: 'pipe' }); }
+  const timeoutMs = timeoutOf(args);
+  let ran;
+  try { ran = await runBounded('git', [...(inTaskCopy(cwd) ? NO_HOOKS : []), ...args], { cwd, env: { ...gitEnv(cwd), ...NO_PROMPT, ...env }, timeoutMs }); }
   catch (e) { throw new Error(said(e)); }
-  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  if (code !== 0) throw new Error((stderr || `Command failed: git ${args.join(' ')}`).trim());
-  return stdout;
+  if (ran.ended === ENDED.timedOut) throw new Error(m().gitTimedOut(args.join(' '), timeoutMs / MINUTE_MS));
+  if (ran.ended === ENDED.stopped) throw new Error(m().gitStopped(args.join(' ')));
+  if (ran.code !== 0) throw new Error((ran.stderr || `Command failed: git ${args.join(' ')}`).trim());
+  return ran.stdout;
 }
 
 export const git = (cwd: string, ...args: string[]): Promise<string> => gitWith(cwd, {}, args);

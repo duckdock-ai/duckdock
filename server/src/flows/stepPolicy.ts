@@ -1,8 +1,10 @@
-import { join } from 'node:path';
-import { runShell, type ShellResult } from '../platform/shell.js';
-import { tmpdir } from 'node:os';
+import { runProgram, runShell, type ShellResult } from '../platform/shell.js';
+import { CHECK_SCRATCH, preparedCommand, type Confinement } from './confinement.js';
+import { SandboxMissing } from '../agents/adapters/duckdock/sandbox.js';
 import { type Stage } from '../db.js';
 import { MINUTE_MS, SECOND_MS } from '../platform/units.js';
+
+export const checkFailedInput = (command: string, output: string) => `DuckDock ran the project check \`${command}\` and it failed. Fix the cause and do not disable the check itself.\n\nOutput:\n${output}`;
 
 export const policyOf = (stage: Stage) => ({
   tries: stage.policy?.tries ?? 1,
@@ -10,8 +12,12 @@ export const policyOf = (stage: Stage) => ({
   timeoutMs: (stage.policy?.timeout_minutes ?? 0) * MINUTE_MS,
 });
 export const CHECK_TIMEOUT_MS = 600_000;
-export const CHECK_RETRIES = 2;
 const OUTPUT_TAIL = 4000;
-export function runCheck(command: string, cwd: string, timeoutMs = CHECK_TIMEOUT_MS): Promise<ShellResult> {
-  return runShell(command, { cwd, timeoutMs, tail: OUTPUT_TAIL, env: { CI: '1', DUCKDOCK_HOME: join(tmpdir(), 'duckdock-sandbox-check') } });
+export async function runCheck(command: string, cwd: string, confinement: Confinement | null, timeoutMs = CHECK_TIMEOUT_MS): Promise<ShellResult> {
+  const env = { CI: '1', DUCKDOCK_HOME: CHECK_SCRATCH };
+  if (!confinement) return runShell(command, { cwd, timeoutMs, tail: OUTPUT_TAIL, env });
+  try {
+    const how = await preparedCommand(command, { confinement, scratch: CHECK_SCRATCH, env, filtered: true });
+    try { return await runProgram(how.file, how.args, { cwd, timeoutMs, tail: OUTPUT_TAIL, onlyEnv: how.env }); } finally { how.close(); }
+  } catch (e) { if (e instanceof SandboxMissing) return { ok: false, output: e.message }; throw e; }
 }

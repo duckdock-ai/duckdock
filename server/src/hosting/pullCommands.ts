@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getProject, getPull, getTask, markSeen, pullsIn, seenOf, shownPull, syncOf, type PullRequestRow } from '../db.js';
+import { getProject, getPull, getTask, liveWatchOf, markSeen, watchProblems, pullsIn, seenOf, shownPull, syncOf, type PullRequestRow } from '../db.js';
 import { CommandError, define, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { mode } from '../people/people.ee.js';
@@ -63,10 +63,19 @@ export const pullReviewWithAgent = define({
 export const pullFinish = define({
   name: 'pull.finish',
   effect: 'write',
-  description: 'Make and start a task in which a coding agent finishes a pull request that has no task yet: it works on the branch of the pull request, and after a person accepts the work DuckDock pushes the commits to that branch; nothing is merged here. A pull request from a fork can be finished only when its author allowed edits from maintainers.',
-  input: takeInput,
+  description: 'Make and start a task in which a coding agent finishes a pull request that has no task yet: it works on the branch of the pull request, and after a person accepts the work DuckDock pushes the commits to that branch; nothing is merged here. A pull request from a fork can be finished only when its author allowed edits from maintainers. watch: true pushes without waiting for the person and then watches the pull request (see pull.watch).',
+  input: takeInput.extend({ watch: z.boolean().default(false) }),
   run: (input, actor) => takePull(input, 'finish', actor),
 });
+
+function watchWait(pull: PullShown, seenHead: boolean): PullWaiting | null {
+  const watch = pull.task_id ? liveWatchOf(pull.task_id) : undefined;
+  if (!watch) return null;
+  const handed = watchProblems(watch).filter((one) => one.handed);
+  if (handed.length) return { kind: 'watch_handed', pull, text: handed.map((one) => m().watchHandedLine(one.title, one.handed, one.tried.join('; '))).join('\n') };
+  const green = pull.checks === 'passing' && !pull.threads_open && pull.mergeable !== 'conflicting';
+  return green && !seenHead ? { kind: 'ready_to_merge', pull } : null;
+}
 
 function waitOf(pull: PullShown, logins: string[], viewer: string, checked: Map<string, string>): PullWaiting | null {
   if (!isLive(pull)) return null;
@@ -74,13 +83,15 @@ function waitOf(pull: PullShown, logins: string[], viewer: string, checked: Map<
   const task = pull.task_id ? getTask(pull.task_id) : undefined;
   const own = logins.includes(pull.author) || (!!task && (mode() === 'local' || task.author === viewer));
   const head = getPull(pull.id)?.head_sha ?? '';
-  return own && pull.checks === 'failing' && checked.get(pull.id) !== head ? { kind: 'checks_failed', pull } : null;
+  if (!own) return null;
+  if (pull.task_id && liveWatchOf(pull.task_id)) return watchWait(pull, checked.get(pull.id) === head);
+  return pull.checks === 'failing' && checked.get(pull.id) !== head ? { kind: 'checks_failed', pull } : null;
 }
 
 export const pullWaiting = define({
   name: 'pull.waiting',
   effect: 'read',
-  description: 'The pull requests of a project that wait for you: your review was asked for, or the checks of your pull request failed and you have not looked since.',
+  description: 'The pull requests of a project that wait for you: your review was asked for, the checks of your pull request failed and you have not looked since, a watch handed you a problem (with what it tried), or a watched pull request is green and waits for your merge decision.',
   input: z.object({ project_id: z.string() }),
   run: async ({ project_id }, actor): Promise<PullWaiting[]> => {
     const viewer = viewerOf(actor);

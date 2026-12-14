@@ -1,6 +1,6 @@
-const TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'build', 'ci', 'chore', 'revert'] as const;
+export const COMMIT_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'build', 'ci', 'chore', 'revert'] as const;
 const MAX_HEADER = 72;
-const HEADER = new RegExp(`^(${TYPES.join('|')})(\\([a-z0-9][a-z0-9-]*\\))?!?: \\S.*[^.]$`);
+const HEADER = new RegExp(`^(${COMMIT_TYPES.join('|')})(\\([a-z0-9][a-z0-9-]*\\))?!?: \\S.*[^.]$`);
 
 const AI_IDENTITY = /anthropic|openai|claude|copilot|cursor|codex|devin|gemini|chatgpt|\bgpt\b|windsurf|aider/i;
 const AI_TRAILER = /^co-authored-by:.*$/gim;
@@ -29,7 +29,7 @@ export const isBot = (author: string): boolean => BOT.test(author);
 
 export const headerProblem = (header: string, author = ''): string | null => {
   if (header.length > MAX_HEADER && !isBot(author)) return `the first line is longer than ${MAX_HEADER} characters`;
-  if (!HEADER.test(header)) return `the first line is not "type(scope): summary" with a type from ${TYPES.join(', ')}, without a final dot`;
+  if (!HEADER.test(header)) return `the first line is not "type(scope): summary" with a type from ${COMMIT_TYPES.join(', ')}, without a final dot`;
   return null;
 };
 

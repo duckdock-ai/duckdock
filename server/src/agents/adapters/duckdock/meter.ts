@@ -20,6 +20,7 @@ export function turnMeter(started = Date.now()) {
       switch (ev.kind) {
         case 'output': current = ev.tokens; return true;
         case 'thinking': return think(ev.on);
+        case 'text': case 'retry': return false;
         case 'answer': {
           const { usage } = ev.answer;
           settled += usage.output;
