@@ -1,7 +1,7 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { CommandError, define, isPerson, type Actor } from '../platform/command.js';
-import { addEvent, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, inputAdded, movedBy, noteReport, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { addEvent, confirmMemory, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, inputAdded, movedBy, noteReport, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
 import { DAY_MS } from '../platform/units.js';
 import { echoDecision } from '../people/attention.js';
 import { flowOf, stepEnds } from '../flows/flow.js';
@@ -46,6 +46,11 @@ function acceptedLine(task: Task, project: Project, steps: Stage[]): { line: str
   return { line: m().decidedDone(task.title, taskPages(task.id).map((p) => p.title)), echo: true };
 }
 
+function confirmPagesOf(task: Task, actor: Actor) {
+  if (!isPerson(actor) || task.branch) return;
+  for (const page of taskPages(task.id)) if (page.confirmed !== 1) confirmMemory(page.id);
+}
+
 function reworker(task: Task): string {
   const flow = task.pipeline_id ? flowOf(task) : undefined;
   const author = flow?.stages.find(isAuthor);
@@ -84,6 +89,7 @@ export const taskApprove = define({
     const overridden = missed && !!override;
     logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
     releaseHolds(task.id);
+    confirmPagesOf(task, actor);
     movedBy(task.id, moveOf(actor, m().whyAccepted), () => accept(task, values));
     if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
     return { ok: true };

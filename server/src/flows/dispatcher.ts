@@ -7,7 +7,7 @@ import { readJson } from '../platform/stored.js';
 import { priorityRank, projectProperties, taskProps } from '../fields/properties.js';
 import { stepRun } from './stepRegistry.js';
 import { ends, holds, waits, RESULT, type Ended, type Held, type StepResult } from '../shapes/stepResult.shared.js';
-import { chainEdges, delivers, readingRoute, skipped, standardRoute, watchingRoute, stepType, PASS, authorType, standardType, type Performer, type StepType } from './steps.js';
+import { chainEdges, delivers, readingRoute, skipped, standardRoute, watchingRoute, stepType, PASS, authorType, standardType, workBy, type Performer, type StepType } from './steps.js';
 import { agentMaxLoops, ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
@@ -120,7 +120,7 @@ function routeOf(task: Task): Pipeline {
   if (task.pipeline_id) {
     const pipeline = flowOf(task);
     if (!pipeline?.stages.length) throw new Error(m().pipelineMissing);
-    return pipeline;
+    return workBy(pipeline, task.agent_id);
   }
   const agent = getAgent(task.agent_id) ?? listAgents()[0];
   if (!agent) throw new Error(m().noAgents);
@@ -148,7 +148,7 @@ export function skipsDelivery(task: Task): boolean {
 }
 
 export function routeIfAny(task: Task): Pipeline | undefined {
-  if (task.pipeline_id) return flowOf(task);
+  if (task.pipeline_id) { const flow = flowOf(task); return flow && workBy(flow, task.agent_id); }
   return task.stage_id && (getAgent(task.agent_id) ?? listAgents()[0]) ? routeOf(task) : undefined;
 }
 

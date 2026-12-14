@@ -3,6 +3,7 @@ import { recordsEvidence, stepType, PASS } from './steps.js';
 import { BLOCK, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
 import { addEvent, evidenceOfTask, getTask, inputAdded, noteReport, setTask, type Project, type Task } from '../db.js';
 import { endingOf, handTo } from './handoff.js';
+import { changeLookedAtAfter } from './route.js';
 import { waitEnds } from '../shapes/pipeline.shared.js';
 import { MINUTE_MS } from '../platform/units.js';
 import { dropTaskCopy, hasChanges } from '../platform/git.js';
@@ -76,6 +77,11 @@ async function unchanged(task: Task, project: Project): Promise<StepResult> {
   return holds(m().noChanges);
 }
 
+async function changedNothing(task: Task, run: AgentRun, writable: boolean): Promise<StepResult | null> {
+  if (writable && !(await hasChanges(run.at.project, run.worktree))) return unchanged(task, run.at.project);
+  return run.inPlace && changeLookedAtAfter(run.at.pipeline, run.at.stage) ? holds(m().noChanges) : null;
+}
+
 function reportedInText(task: Task, run: AgentRun) {
   const said = run.lastMessage.trim();
   if (run.outcome.result || !said || stepType(run.at.stage.kind)?.readOnly) return;
@@ -87,7 +93,7 @@ const saidMore = (taskId: string): boolean => !!getTask(taskId)?.pending_input.t
 
 export async function conclude(task: Task, run: AgentRun): Promise<StepResult | null> {
   reportedInText(task, run);
-  const { at: { project, stage }, state: { runId }, outcome, worktree } = run;
+  const { at: { stage }, state: { runId }, outcome, worktree } = run;
   if (outcome.result) {
     noteReport(task.id, { work: { by: stage.name, ts: Date.now(), ...outcome.result } });
     addEvent(task.id, 'agent', stage.name, formatResult(outcome.result), { runId });
@@ -102,7 +108,8 @@ export async function conclude(task: Task, run: AgentRun): Promise<StepResult | 
   if (outcome.blocked) return blockedResult(task, run, outcome.blocked);
   if (!stepType(stage.kind)?.readOnly) {
     const writable = !readsOnly(run) && !!worktree;
-    if (writable && !(await hasChanges(project, worktree))) return unchanged(task, project);
+    const nothing = await changedNothing(task, run, writable);
+    if (nothing) return nothing;
     const sentBack = writable ? await withoutComments(task, run) : undefined;
     if (sentBack !== undefined) return sentBack;
     if (asksAgain(task, run)) return null;

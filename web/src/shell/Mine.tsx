@@ -85,7 +85,7 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
   const act = (call: Promise<unknown>) => { setBusy(true); call.then(() => setText('')).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); };
   const conflicts = (merge?.conflicts.length ?? 0) > 0;
   const again = () => act(api(`/tasks/${task.id}`, 'PATCH', { status: 'ready' }));
-  const label = useAcceptLabel(task, useSending(busy));
+  const label = useAcceptLabel(task, useSending(busy), merge);
   const accepting: Accepting = {
     held: isHeld(task.gate), reasoning, label, busy,
     accept: (reason) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', reason ? reasonOf(task.gate, reason) : {}))),

@@ -33,7 +33,7 @@ import { HowStatuses, agentSteps, routeText } from '../platform/StatusRules';
 import { shownStatusOf } from './StatusLine';
 import { Popover } from '@astryxdesign/core/Popover';
 import { ask } from '../platform/confirm';
-import { api, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isStory, statusesOf, storyProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
+import { api, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isStory, statusesOf, storyProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { WatchCardLine } from './WatchLine';
@@ -436,13 +436,23 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: 
   );
 }
 
-function startOf(project: Project, state: State, shows: SavedView | null, fallback: string) {
+const CHANGES = 'changes';
+function routeChanges(state: State, route: string | undefined): boolean {
+  if (!route) return true;
+  const { pipeline_id, agent_id } = routeBody(route);
+  const flow = state.pipelines.find((p) => p.id === pipeline_id);
+  if (flow) return pipelineChangesFiles(flow);
+  return state.agents.find((a) => a.id === agent_id)?.read_only !== 1;
+}
+const NO_CHANGES = 'result';
+
+function startOf(project: Project, state: State, shows: SavedView | null, fallback: string, changes: boolean) {
   const types = schemaOf(project).find((p) => p.id === TYPE)?.options ?? [];
   const shown = shows ? listOf(conditionsOf(shows.settings.filter).find((r) => r.property === TYPE && r.op === 'is') ?? { property: TYPE, op: 'is' })[0] : undefined;
   const routeOf = (type: string) => {
-    const flow = types.find((o) => o.id === type)?.flow;
-    if (flow && state.pipelines.some((p) => p.id === flow)) return `p:${flow}`;
-    return project.pipeline_id ? `p:${project.pipeline_id}` : fallback;
+    const flow = state.pipelines.find((p) => p.id === types.find((o) => o.id === type)?.flow);
+    if (flow && pipelineChangesFiles(flow) === changes) return `p:${flow.id}`;
+    return changes && project.pipeline_id ? `p:${project.pipeline_id}` : fallback;
   };
   return { types, first: types.find((o) => o.id === shown)?.id ?? types[0]?.id ?? '', routeOf };
 }
@@ -481,17 +491,18 @@ function RouteChoice({ project, state, options, route, onPick }: RouteChoiceProp
 interface NewTaskProps { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; route?: string; onDone: () => void; notify: (m: string) => void }
 function NewTask({ project, state, stories, story: first, shows, route: given, onDone, notify }: NewTaskProps) {
   const t = useT();
-  const options = routeOptions(state, t);
+  const [changes, setChanges] = useState(() => routeChanges(state, given));
+  const options = routeOptions(state, t, changes);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [pages, setPages] = useState<string[]>([]);
   const [story, setStory] = useState(first || NO_STORY);
-  const start = startOf(project, state, shows, options[0]?.value ?? '');
+  const start = startOf(project, state, shows, options.find((o) => o.value.startsWith('a:'))?.value ?? options[0]?.value ?? '', changes);
   const { types } = start;
   const [type, setType] = useState(start.first);
   const [picked, setPicked] = useState<string | null>(given ?? null);
-  const route = picked ?? start.routeOf(type);
+  const route = picked && options.some((o) => o.value === picked) ? picked : start.routeOf(type);
   const form = startFormOf(state, route);
   const lacks = state.pipelines.find((p) => p.id === routeBody(route).pipeline_id)?.lacks ?? [];
   const [inputs, setInputs] = useState<FieldValues | null>(null);
@@ -499,7 +510,7 @@ function NewTask({ project, state, stories, story: first, shows, route: given, o
   const missing = form ? missingOf(fieldsOf(form, t.lang), values) : undefined;
   const blocked = !title.trim() || !!missing;
   const save = (status?: Status) =>
-    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(story === NO_STORY ? {} : { parent_id: story }), ...routeBody(route), ...(form ? { inputs: values } : {}) })
+    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(story === NO_STORY ? {} : { parent_id: story }), ...routeBody(route), changes_files: changes, ...(form ? { inputs: values } : {}) })
       .then((t) => (status ? api(`/tasks/${t.id}`, 'PATCH', { status }) : null))
       .then(onDone)
       .catch((e) => notify(e.message));
@@ -524,6 +535,7 @@ function NewTask({ project, state, stories, story: first, shows, route: given, o
         )}
         <SkillPicker label={t.skills.title} hint={t.skills.taskHint} value={skills} onChange={setSkills} />
         <PagePicker projectId={project.id} value={pages} onChange={setPages} />
+        <Selector label={t.board.result} options={[{ value: CHANGES, label: t.board.resultChanges }, { value: NO_CHANGES, label: t.board.resultNoChanges }]} value={changes ? CHANGES : NO_CHANGES} onChange={(v) => v && setChanges(v === CHANGES)} />
         <RouteChoice project={project} state={state} options={options} route={route} onPick={setPicked} />
         <div className="row end">
           <Button variant="ghost" label={t.common.cancel} onClick={onDone} />

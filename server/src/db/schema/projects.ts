@@ -75,6 +75,7 @@ export const triggers = sqliteTable('triggers', {
     title: text().notNull(),
     description: text().notNull().default(''),
     pipeline_id: text(),
+    agent_id: text(),
     enabled: integer().notNull().default(1),
     since: integer().notNull(),
     last_fired: integer(),

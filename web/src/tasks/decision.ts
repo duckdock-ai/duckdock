@@ -11,6 +11,7 @@ export interface DecisionWords {
 }
 
 export const mergesNext = (task: Pick<Decided, 'ahead'>): boolean => (task.ahead ?? []).some((s) => s.kind === MERGE);
+export const appliesChanges = (task: Decided, merge: Pick<Outlook, 'files'> & { uncommitted?: boolean | undefined } | null): boolean => mergesNext(task) && !!task.branch && (merge === null || merge.files > 0 || merge.uncommitted === true);
 
 export const middleCut = (text: string, room = BRANCH_SHOWN, head = BRANCH_HEAD): string => (text.length <= room ? text : `${text.slice(0, head)}…${text.slice(text.length - (room - head - 1))}`);
 

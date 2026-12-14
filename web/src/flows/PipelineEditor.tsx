@@ -317,6 +317,7 @@ function FlowSettings({ editor, project, flows, onClose }: { editor: FlowEditor;
         <SettingGroup title={t.pipelines.aboutGroup}>
           <SettingRow label={t.common.name}><TextInput label={t.common.name} isLabelHidden value={editor.name} onChange={editor.setName} /></SettingRow>
           {editor.id && <SettingRow wide label={t.pipelines.purpose} hint={t.pipelines.purposeHint}><PurposeField key={editor.id} id={editor.id} kept={editor.saved?.purpose ?? ''} fail={editor.fail} /></SettingRow>}
+          {editor.saved?.ends && <SettingRow label={t.pipelines.endsRow}><Text type="supporting" color="secondary">{t.pipelines.ends[editor.saved.ends]}</Text></SettingRow>}
         </SettingGroup>
         <SettingGroup title={t.pipelines.runsGroup}>
           <SettingRow label={t.pipelines.maxLoops} hint={t.pipelines.maxLoopsDescription}><NumberInput label={t.pipelines.maxLoops} isLabelHidden value={editor.maxLoops} onChange={editor.setMaxLoops} min={0} max={10} isIntegerOnly hasNumberSteppers /></SettingRow>

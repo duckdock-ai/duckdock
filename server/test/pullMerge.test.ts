@@ -64,3 +64,14 @@ test('a pull request opens with its own title, base and draft mark', async () =>
   expect(calls).toContain('--draft');
   expect(git(remote, 'branch', '--list', 'duckdock/*')).toContain('duckdock/');
 }, TEST_WITHIN_MS);
+
+test('a pull request step on a branch with no changes passes without opening a request', async () => {
+  rmSync(join(fake, 'open'), { force: true });
+  const pipeline = await dock.call('pipeline.save', {
+    project_id: projectId, name: 'Nothing to send', purpose: 'Look and send what changed.',
+    steps: [{ name: 'Look', type: 'command', settings: { command: 'true' } }, { name: 'Request', type: 'pull', settings: { pull_title: 'Empty {{task.title}}' } }],
+  }, idShape);
+  const task = await dock.call('task.create', { project_id: projectId, title: 'Send nothing', pipeline: pipeline.id, start: true }, idShape);
+  await until(async () => ((await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === task.id)?.status === 'done' ? true : undefined), STEP_WITHIN_MS, 'the empty request to pass');
+  expect(readFileSync(join(fake, 'calls.log'), 'utf8')).not.toContain('Empty Send nothing');
+}, TEST_WITHIN_MS);

@@ -332,7 +332,7 @@ function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'ta
   const t = useT();
   const merge = useMergeState(task);
   const sending = useSending(busy);
-  const label = useAcceptLabel(task, sending);
+  const label = useAcceptLabel(task, sending, merge);
   const form = decisionFormOf(task, state);
   const [values, setValues] = useState<FieldValues | null>(null);
   const answers = values ?? startingValues(fieldsOf(form, t.lang));

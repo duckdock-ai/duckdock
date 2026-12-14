@@ -2,7 +2,8 @@ import { outcomesOf } from '../shapes/outcomes.shared.js';
 import { byDock, byHuman } from '../shapes/performers.shared.js';
 import type { Pipeline, PipelineEdge, Stage } from '../db.js';
 import { PASS, START } from '../shapes/pipeline.shared.js';
-import { END, isAuthor, needsProofAt, provesAt, stepType } from './steps.js';
+import { delivers, END, isAuthor, needsProofAt, provesAt, stageHas, stepType, writesWork } from './steps.js';
+import { STEP } from '../shapes/steps.shared.js';
 import { forkProblems, joinFor, linesFrom, type ForkProblem } from '../shapes/fork.shared.js';
 
 export type Flow = Pick<Pipeline, 'stages' | 'edges' | 'max_loops'>;
@@ -37,6 +38,18 @@ export function pastIdle(flow: Flow, line: string, idle: (stage: Stage) => boole
     next = stageAt(flow, to);
   }
   return { to, next };
+}
+
+const looksAtChange = (s: Stage): boolean => provesAt(s) || delivers(s) || stepType(s.kind)?.merges === true || stageHas(s, STEP.review);
+export function changeLookedAtAfter(flow: Pick<Flow, 'stages' | 'edges'>, from: Stage): boolean {
+  const seen = new Set<string>([from.id]);
+  const walk = (id: string): boolean => flow.edges.some((e) => {
+    if (e.from !== id || e.on !== PASS || seen.has(e.to)) return false;
+    seen.add(e.to);
+    const next = stageAt(flow, e.to);
+    return !!next && (looksAtChange(next) || walk(next.id));
+  });
+  return walk(from.id);
 }
 
 export function personAfter(flow: Pick<Flow, 'stages' | 'edges'>, from: Stage): boolean {
@@ -74,6 +87,7 @@ export type FlowProblem =
   | { kind: 'noLine'; step: string; outcome: string }
   | { kind: 'noProof'; author: string; step: string }
   | { kind: 'endless'; step: string }
+  | { kind: 'noWriter'; step: string }
   | ForkProblem;
 
 function unprovenAfter(author: Stage, flow: Pick<Flow, 'stages' | 'edges'>): FlowProblem[] {
@@ -106,7 +120,18 @@ function endlessFrom(start: Stage, flow: Pick<Flow, 'stages' | 'edges'>): boolea
   return !isPerson(start) && walk(start.id);
 }
 
-export function flowProblems(flow: Pick<Flow, 'stages' | 'edges'>): FlowProblem[] {
+function writerBefore(target: Stage, flow: Pick<Flow, 'stages' | 'edges'>, writes: (s: Stage) => boolean): boolean {
+  const seen = new Set<string>([target.id]);
+  const walk = (to: string): boolean => flow.edges.some((e) => {
+    if (e.to !== to || seen.has(e.from)) return false;
+    seen.add(e.from);
+    const from = stageAt(flow, e.from);
+    return !!from && (writes(from) || walk(from.id));
+  });
+  return walk(target.id);
+}
+
+export function flowProblems(flow: Pick<Flow, 'stages' | 'edges'>, writes: (s: Stage) => boolean = writesWork): FlowProblem[] {
   const first = lineFrom(flow.edges, START, PASS);
   if (!first) return [{ kind: 'noStart' }];
   const reached = new Set<string>();
@@ -118,6 +143,7 @@ export function flowProblems(flow: Pick<Flow, 'stages' | 'edges'>): FlowProblem[
     for (const o of outcomesOf(stepType(s.kind)?.outcomes, s)) if (!flow.edges.some((e) => e.from === s.id && e.on === o.id)) problems.push({ kind: 'noLine', step: s.name, outcome: o.id });
     if (isAuthor(s)) problems.push(...unprovenAfter(s, flow));
     if (endlessFrom(s, flow)) problems.push({ kind: 'endless', step: s.name });
+    if (delivers(s) && !writerBefore(s, flow, writes)) problems.push({ kind: 'noWriter', step: s.name });
   }
   return [...problems, ...forkProblems(flow, isJoin)];
 }

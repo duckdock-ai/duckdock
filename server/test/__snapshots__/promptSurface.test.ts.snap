@@ -587,6 +587,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "description": "The one agent that does the task: the usual route. Pick it by use_when in list_agents; an agent that changes no files works in the project folder without a branch, and its result is accepted with nothing to merge.",
           "type": "string",
         },
+        "changes_files": {
+          "description": "Whether the result of the task is a change to files (true) or an answer, a page or a decision (false). DuckDock refuses a route that does not fit and names the ones that do; without a route, work that changes no files goes to an agent that changes no files. Required for every task but a story.",
+          "type": "boolean",
+        },
         "criteria": {
           "description": "Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.",
           "items": {
@@ -628,7 +632,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "string",
         },
         "pipeline_id": {
-          "description": "Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for: take one only when its purpose fits. Omit both this and agent_id to take the pipeline of the task type, else the project pipeline, else the first agent.",
+          "description": "Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for and how it ends: take one only when its purpose fits. With agent_id too, that agent does the work steps of the pipeline. Omit both this and agent_id to take the pipeline of the task type, else, for a change to files, the project pipeline, and for work that changes no files, an agent that changes none.",
           "type": "string",
         },
         "route_reason": {

@@ -71,7 +71,8 @@ export function actionNamed(serviceId: string | undefined, value: string | undef
 export interface PipelineEdge { from: string; to: string; on: string }
 export interface Point { x: number; y: number }
 export interface PipelineGraph { stages: Stage[]; edges: PipelineEdge[]; layout: PipelineLayout }
-export interface Pipeline extends PipelineGraph { id: string; name: string; purpose?: string; max_loops: number; failure_flow_id?: string | null; published_id?: string | null; changed?: boolean; inputs?: Record<string, unknown> | null; start_form?: Record<string, unknown> | null; lacks?: string[]; pins?: StepPins }
+export interface Pipeline extends PipelineGraph { id: string; name: string; purpose?: string; max_loops: number; failure_flow_id?: string | null; published_id?: string | null; changed?: boolean; inputs?: Record<string, unknown> | null; start_form?: Record<string, unknown> | null; lacks?: string[]; pins?: StepPins; ends?: PipelineEnds }
+export type PipelineEnds = 'delivers' | 'keeps' | 'result';
 export interface FlowVersionGraph { n: number; stages: Stage[]; edges: PipelineEdge[]; max_loops: number; layout: PipelineLayout }
 export interface FlowVersionInfo { id: string; n: number; name: string; about: string; author: string; created: number; published: boolean }
 export interface Agent { id: string; name: string; about: string; read_only: number; role: string; runtime: string; model: string; prompt: string; max_turns: number; connection_id: string | null; browser: number; internet: string; effort: string; skills: string; look: string; subagents: number; seed?: string; seed_hash?: string; newer_prompt?: string | null; route?: { id: string; name: string; kind: string }[] }
@@ -136,7 +137,7 @@ export interface TaskEvent { id: number; task_id: string; ts: number; kind: stri
 export interface Machine { load: number; cpus: number; mem_total: number; mem_free: number }
 export interface Runtime { id: string; label: string; available: boolean }
 export interface KnowledgeProposal { id: string; task_id: string; memory_id: string | null; title: string; body: string; reason: string; author: string; status: 'open' | 'accepted' | 'rejected'; current: string; stale: boolean }
-export interface Trigger { id: string; project_id: string; name: string; cron: string; title: string; description: string; pipeline_id: string | null; enabled: boolean; next: number | null; last_fired: number | null; last_task: string | null; connection: string; event: string; inputs: Record<string, string>; problem: string; watching: boolean }
+export interface Trigger { id: string; project_id: string; name: string; cron: string; title: string; description: string; pipeline_id: string | null; agent_id: string | null; enabled: boolean; next: number | null; last_fired: number | null; last_task: string | null; connection: string; event: string; inputs: Record<string, string>; problem: string; watching: boolean }
 export interface Environment { id: string; project_id: string; name: string; dir: string; refresh_command: string; status_command: string; stop_command: string; url: string; serves: string[]; state: 'unknown' | 'up' | 'down' | 'updating' | 'failed'; revisions: Record<string, string>; detail: string; checked: number | null; updated: number | null }
 export interface TaskProcess { id: string; project_id: string; task_id: string | null; name: string; command: string; port: number | null; started: number; state: 'running' | 'stopping' | 'ended'; url: string }
 export interface ServiceConnection { id: string; service: string; name: string; values: Partial<Record<string, string>>; oauth: boolean; signed_in: boolean; checked: number | null; ok: number; detail: string; reason: string; account: string; shared: boolean }
@@ -243,10 +244,11 @@ export function taskRoute(task: Task, state: Pick<State, 'agents' | 'pipelines' 
 }
 export const routeValue = (t: Pick<Task, 'pipeline_id' | 'agent_id'>) => (t.pipeline_id ? `p:${t.pipeline_id}` : `a:${t.agent_id ?? ''}`);
 export const routeBody = (v: string) => (v.startsWith('p:') ? { pipeline_id: v.slice(2) } : { agent_id: v.slice(2) });
-export function routeOptions(state: Pick<State, 'agents' | 'pipelines'>, t: Dict) {
+export const pipelineChangesFiles = (p: Pick<Pipeline, 'ends'>): boolean => p.ends !== 'result';
+export function routeOptions(state: Pick<State, 'agents' | 'pipelines'>, t: Dict, changes?: boolean) {
   return [
-    ...state.pipelines.map((p) => ({ value: `p:${p.id}`, label: t.route.pipeline(p.name) })),
-    ...state.agents.map((a) => ({ value: `a:${a.id}`, label: t.route.agent(a.name, a.runtime) })),
+    ...state.pipelines.filter((p) => changes === undefined || pipelineChangesFiles(p) === changes).map((p) => ({ value: `p:${p.id}`, label: t.route.pipeline(p.name) })),
+    ...state.agents.filter((a) => changes === undefined || (a.read_only !== 1) === changes).map((a) => ({ value: `a:${a.id}`, label: t.route.agent(a.name, a.runtime) })),
   ];
 }
 

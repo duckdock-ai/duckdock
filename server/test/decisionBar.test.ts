@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { decisionOutcome, middleCut, outlookInDetails, reasonOf, type DecisionWords } from '../../web/src/tasks/decision.js';
+import { appliesChanges, decisionOutcome, middleCut, outlookInDetails, reasonOf, type DecisionWords } from '../../web/src/tasks/decision.js';
 
 const words: DecisionWords = {
   applyChanges: 'Apply changes', applyShort: 'Apply', decisionNothing: 'nothing to merge', decisionKept: 'the changes stay on the task branch',
@@ -35,4 +35,12 @@ test('a reason overrides a held decision, held by unmet criteria or by a hold al
   expect(reasonOf({ held: true }, 'agreed')).toEqual({ override: 'agreed' });
   expect(reasonOf({ held: false }, 'agreed')).toEqual({ why: 'agreed' });
   expect(reasonOf(undefined, 'agreed')).toEqual({ why: 'agreed' });
+});
+
+test('Apply changes is offered only when a merge follows and the branch holds a change', () => {
+  const ahead = [{ name: 'Merge', kind: 'merge' }];
+  expect(appliesChanges({ branch, ahead }, merge)).toBe(true);
+  expect(appliesChanges({ branch, ahead }, { files: 0 })).toBe(false);
+  expect(appliesChanges({ branch, ahead }, { files: 0, uncommitted: true })).toBe(true);
+  expect(appliesChanges({ branch: null, ahead }, null)).toBe(false);
 });
