@@ -61,7 +61,7 @@ test('a finding in a PDF names the file and the page, and memory_read opens that
   const project = await documentsProject('Spec');
   const answer = await search(project.id, 'chargeback answered within seven days');
   expect(answer).toContain('[docs/settlement.pdf] document: docs/settlement.pdf (note');
-  expect(answer).toContain('page 3');
+  expect(answer).toContain('section p3: page 3');
   const page = await tool('memory_read').run({ id: 'docs/settlement.pdf', section: 'p3' }, contextOf(project.id));
   expect(page).toContain('delivery proof');
 });
