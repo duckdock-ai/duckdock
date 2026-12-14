@@ -1,76 +1,78 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  LANE_NAMES, canariesToPrune, canaryCore, canaryStamp, canaryTag, gateFailures, jobsToRun, laneFlags, lanesOfFlags,
-  nextAttempt, parseClaim, payloadOf, platformsOf, selectLanes,
+  PARTS, canariesToPrune, canaryCore, canaryStamp, canaryTag, chooseParts, jobsToRun, nextAttempt, platformsOf, readParts,
+  readRecord, releaseOfTag, unmetJobs, type Part,
 } from '../../scripts/release-rules.js';
 
 const COMMIT = 'a'.repeat(40);
-const stableClaim = (lanes: string[] = LANE_NAMES) => JSON.stringify({ schema: 1, kind: 'stable', version: '0.2.0', attempt: 1, commit: COMMIT, lanes });
-const canaryClaim = JSON.stringify({ schema: 1, kind: 'canary', version: '0.1.1', commit: COMMIT, lanes: LANE_NAMES, requireGreen: false });
+const ALL: Part[] = [...PARTS];
+const stableRecord = (parts: string[] = ALL) => JSON.stringify({ format: 1, kind: 'stable', version: '0.2.0', attempt: 1, commit: COMMIT, parts });
+const canaryRecord = JSON.stringify({ format: 1, kind: 'canary', version: '0.1.1', commit: COMMIT, parts: ALL, publishAfter: 'build' });
 
-describe('the lanes a claim runs', () => {
-  test('a stable claim and a canary start from every lane', () => {
-    expect(selectLanes({ policy: 'stable' })).toEqual(LANE_NAMES);
-    expect(selectLanes({ policy: 'canary' })).toEqual(LANE_NAMES);
+describe('the parts a claim builds', () => {
+  test('a claim starts from every part', () => {
+    expect(chooseParts({})).toEqual(ALL);
   });
 
-  test('a claim narrows or widens its lanes and refuses an unknown or contradictory one', () => {
-    expect(selectLanes({ policy: 'stable', without: ['install'] })).not.toContain('install');
-    expect(selectLanes({ policy: 'stable', only: ['checks'], with: ['linux'] })).toEqual(['checks', 'linux']);
-    expect(() => selectLanes({ policy: 'stable', with: ['docker'] })).toThrow(/unknown lane docker/);
-    expect(() => selectLanes({ policy: 'stable', with: ['linux'], without: ['linux'] })).toThrow(/both name linux/);
+  test('a claim narrows or widens its parts and refuses an unknown or contradictory one', () => {
+    expect(chooseParts({ drop: ['install'] })).not.toContain('install');
+    expect(chooseParts({ only: ['checks'], add: ['linux'] })).toEqual(['checks', 'linux']);
+    expect(() => chooseParts({ add: ['docker'] })).toThrow(/no release part is called docker/);
+    expect(() => chooseParts({ add: ['linux'], drop: ['linux'] })).toThrow(/added and dropped/);
   });
 
   test('a release is published only when every desktop package of the channel was built', () => {
-    expect(jobsToRun(LANE_NAMES, 'stable')).toMatchObject({ candidates: true, 'publish-bundles': true, 'publish-canary': false });
-    expect(jobsToRun(LANE_NAMES, 'canary')).toMatchObject({ 'publish-bundles': false, 'publish-canary': true });
-    const noLinux = selectLanes({ policy: 'canary', without: ['linux'] });
-    expect(jobsToRun(noLinux, 'canary')).toMatchObject({ candidates: true, 'publish-canary': false });
+    expect(jobsToRun(ALL, 'stable')).toMatchObject({ 'desktop-builds': true, 'draft-stable': true, 'ship-canary': false });
+    expect(jobsToRun(ALL, 'canary')).toMatchObject({ 'draft-stable': false, 'ship-canary': true });
+    const noLinux = chooseParts({ drop: ['linux'] });
+    expect(jobsToRun(noLinux, 'canary')).toMatchObject({ 'desktop-builds': true, 'ship-canary': false });
     expect(platformsOf(noLinux)).toEqual(['macos', 'windows']);
   });
 
-  test('the flags handed to the workflow read back as the same lanes', () => {
-    const lanes = selectLanes({ policy: 'stable', without: ['sbom'] });
-    expect(lanesOfFlags(laneFlags(lanes))).toEqual(lanes);
-    expect(() => lanesOfFlags({ checks: true })).toThrow(/boolean for every lane/);
+  test('the parts handed to the workflow read back the same and nothing else does', () => {
+    const parts = chooseParts({ drop: ['sbom'] });
+    expect(readParts(JSON.parse(JSON.stringify(parts)))).toEqual(parts);
+    expect(() => readParts({ checks: true })).toThrow(/not a list of release parts/);
+    expect(() => readParts(['linux', 'checks'])).toThrow(/out of order/);
   });
 });
 
-describe('the gates', () => {
-  const all = (result: string) => Object.fromEntries(['checks', 'install-e2e', 'candidates', 'sbom', 'candidate-manifest', 'publish-bundles', 'publish-canary'].map((job) => [job, { result }]));
+describe('expecting job results', () => {
+  const every = (result: string) => Object.fromEntries(['verify', 'install-test', 'desktop-builds', 'bill-of-materials', 'assemble', 'draft-stable', 'ship-canary'].map((job) => [job, { result }]));
 
-  test('a job a lane turned off must really be skipped, every other job must succeed', () => {
-    const lanes = selectLanes({ policy: 'stable', without: ['install'] });
-    const needs = { ...all('success'), 'install-e2e': { result: 'skipped' }, 'publish-canary': { result: 'skipped' } };
-    expect(gateFailures(needs, ['checks', 'install-e2e', 'publish-bundles', 'publish-canary'], lanes, 'stable')).toEqual([]);
-    expect(gateFailures({ ...needs, 'install-e2e': { result: 'success' } }, ['install-e2e'], lanes, 'stable')).toEqual(['install-e2e=success (expected skipped)']);
+  test('a job the claim left out must be skipped, every other job must succeed', () => {
+    const parts = chooseParts({ drop: ['install'] });
+    const results = { ...every('success'), 'install-test': { result: 'skipped' }, 'ship-canary': { result: 'skipped' } };
+    expect(unmetJobs(results, ['verify', 'install-test', 'draft-stable', 'ship-canary'], parts, 'stable')).toEqual([]);
+    expect(unmetJobs({ ...results, 'install-test': { result: 'success' } }, ['install-test'], parts, 'stable')).toEqual(['install-test ended success, wanted skipped']);
   });
 
-  test('a failed or missing job blocks the release', () => {
-    expect(gateFailures({ checks: { result: 'failure' } }, ['checks', 'sbom'], LANE_NAMES, 'canary')).toEqual(['checks=failure (expected success)', 'sbom=missing (expected success)']);
-    expect(() => gateFailures({}, [], LANE_NAMES, 'stable')).toThrow();
+  test('a failed or absent job stops the release', () => {
+    expect(unmetJobs({ verify: { result: 'failure' } }, ['verify', 'bill-of-materials'], ALL, 'canary')).toEqual(['verify ended failure, wanted success', 'bill-of-materials ended without running, wanted success']);
+    expect(() => unmetJobs({}, [], ALL, 'stable')).toThrow();
   });
 });
 
-describe('claims', () => {
-  test('a stable claim is vX.Y.Z-rc.N and publishes vX.Y.Z', () => {
-    expect(parseClaim(stableClaim(), 'v0.2.0-rc.1', COMMIT)).toMatchObject({ kind: 'stable', version: '0.2.0', attempt: 1, lanes: LANE_NAMES });
-    expect(payloadOf('v0.2.0-rc.1')).toEqual({ tag: 'v0.2.0', version: '0.2.0', policy: 'stable' });
+describe('release records', () => {
+  test('a stable candidate is vX.Y.Z-rc.N and releases vX.Y.Z', () => {
+    expect(readRecord(stableRecord(), 'v0.2.0-rc.1', COMMIT)).toMatchObject({ kind: 'stable', version: '0.2.0', attempt: 1, parts: ALL });
+    expect(releaseOfTag('v0.2.0-rc.1')).toEqual({ tag: 'v0.2.0', version: '0.2.0', kind: 'stable' });
   });
 
-  test('a canary claim is its own payload and says whether a red suite holds it', () => {
-    expect(parseClaim(canaryClaim, 'v0.1.1-canary.202612140641', COMMIT)).toMatchObject({ kind: 'canary', requireGreen: false });
-    expect(payloadOf('v0.1.1-canary.202612140641')).toEqual({ tag: 'v0.1.1-canary.202612140641', version: '0.1.1-canary.202612140641', policy: 'canary' });
+  test('a canary releases its own tag and says when it goes out', () => {
+    expect(readRecord(canaryRecord, 'v0.1.1-canary.202612140641', COMMIT)).toMatchObject({ kind: 'canary', publishAfter: 'build' });
+    expect(releaseOfTag('v0.1.1-canary.202612140641')).toEqual({ tag: 'v0.1.1-canary.202612140641', version: '0.1.1-canary.202612140641', kind: 'canary' });
   });
 
-  test('a claim for another commit, version, attempt or shape is refused', () => {
-    expect(() => parseClaim(stableClaim(), 'v0.2.0-rc.1', 'b'.repeat(40))).toThrow(/another kind, version or commit/);
-    expect(() => parseClaim(stableClaim(), 'v0.2.1-rc.1', COMMIT)).toThrow(/another kind, version or commit/);
-    expect(() => parseClaim(stableClaim(), 'v0.2.0-rc.2', COMMIT)).toThrow(/attempt/);
-    expect(() => parseClaim(stableClaim(['linux', 'checks']), 'v0.2.0-rc.1', COMMIT)).toThrow(/order/);
-    expect(() => parseClaim('not json', 'v0.2.0-rc.1', COMMIT)).toThrow(/not a claim/);
-    expect(() => parseClaim(stableClaim(), 'v0.2.0', COMMIT)).toThrow(/neither a stable claim/);
-    expect(() => parseClaim(canaryClaim, 'canary-202612140641', COMMIT)).toThrow(/neither a stable claim/);
+  test('a record for another commit, version, attempt or shape is refused', () => {
+    expect(() => readRecord(stableRecord(), 'v0.2.0-rc.1', 'b'.repeat(40))).toThrow(/different version or commit/);
+    expect(() => readRecord(stableRecord(), 'v0.2.1-rc.1', COMMIT)).toThrow(/different version or commit/);
+    expect(() => readRecord(stableRecord(), 'v0.2.0-rc.2', COMMIT)).toThrow(/attempt 1/);
+    expect(() => readRecord(stableRecord(['linux', 'checks']), 'v0.2.0-rc.1', COMMIT)).toThrow(/out of order/);
+    expect(() => readRecord(JSON.stringify({ ...JSON.parse(stableRecord()), extra: 1 }), 'v0.2.0-rc.1', COMMIT)).toThrow(/malformed/);
+    expect(() => readRecord('not json', 'v0.2.0-rc.1', COMMIT)).toThrow(/does not carry a release record/);
+    expect(() => readRecord(stableRecord(), 'v0.2.0', COMMIT)).toThrow(/not a release tag/);
+    expect(() => readRecord(canaryRecord, 'canary-202612140641', COMMIT)).toThrow(/not a release tag/);
   });
 
   test('each new attempt at a version gets the next number', () => {

@@ -1,176 +1,146 @@
-export const STABLE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
-export const CLAIM_TAG = /^v(\d+\.\d+\.\d+)-rc\.([1-9]\d*)$/;
+import { z } from 'zod';
+
+export const VERSION_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
+export const CANDIDATE_TAG = /^v(\d+\.\d+\.\d+)-rc\.([1-9]\d*)$/;
 export const CANARY_TAG = /^v(\d+\.\d+\.\d+)-canary\.(\d{12})$/;
-export const CANARY_KEEP = 5;
-export const CLAIM_SCHEMA = 1;
-export const CONTROLLER_WORKFLOW = 'release.yml';
-export const CONTROLLER_REF = 'refs/heads/main';
-export const RELEASE_LINES = ['main', 'release/*'];
+export const CANARIES_KEPT = 5;
+export const RECORD_FORMAT = 1;
+export const RELEASE_WORKFLOW = 'release.yml';
+export const MAIN_REF = 'refs/heads/main';
+export const RELEASE_BRANCHES = ['main', 'release/*'];
 const STAMP_LENGTH = 'YYYYMMDDHHmm'.length;
 
-export const LANES = {
-  checks: 'the gate of check.yml: types, lint, migrations, proofs, server tests, interface build, workflows',
-  install: 'install.sh on Linux and macOS: a fresh install of the commit, and the newest stable version updated to it',
-  macos: 'the macOS package: DMG and ZIP',
-  windows: 'the Windows installer',
-  linux: 'the Linux AppImage',
-  smoke: 'every built package installed silently and its server started on a throwaway data folder',
-  sbom: 'the SPDX bill of materials of the locked dependencies',
-} as const;
+export const PARTS = ['checks', 'install', 'macos', 'windows', 'linux', 'smoke', 'sbom'] as const;
+export type Part = (typeof PARTS)[number];
+export const PLATFORMS: Part[] = ['macos', 'windows', 'linux'];
 
-export type Lane = keyof typeof LANES;
-export const LANE_NAMES: Lane[] = ['checks', 'install', 'macos', 'windows', 'linux', 'smoke', 'sbom'];
-const DESKTOP: Lane[] = ['macos', 'windows', 'linux'];
-const DERIVED = ['bundles', 'desktop-channel'] as const;
-type Derived = (typeof DERIVED)[number];
-type Switch = Lane | Derived;
+export type Kind = 'stable' | 'canary';
+export const UPDATE_CHANNEL: Record<Kind, string> = { stable: 'latest', canary: 'canary' };
 
-export const POLICIES = ['stable', 'canary'] as const;
-export type Policy = (typeof POLICIES)[number];
-export const CHANNEL_OF: Record<Policy, string> = { stable: 'latest', canary: 'canary' };
+export const PUBLISH_AFTER = ['all', 'build'] as const;
+export type PublishAfter = (typeof PUBLISH_AFTER)[number];
 
-export const JOB_LANES: Record<string, Switch[]> = {
-  checks: ['checks'],
-  'install-e2e': ['install'],
-  candidates: ['bundles'],
-  sbom: ['sbom'],
-  'candidate-manifest': ['bundles'],
-  'publish-bundles': ['desktop-channel'],
-  'publish-canary': ['desktop-channel'],
+type JobRule = (parts: ReadonlySet<Part>, kind: Kind) => boolean;
+const somePlatform: JobRule = (parts) => PLATFORMS.some((platform) => parts.has(platform));
+const everyPlatform = (parts: ReadonlySet<Part>) => PLATFORMS.every((platform) => parts.has(platform));
+
+export const JOB_RULES: Record<string, JobRule> = {
+  verify: (parts) => parts.has('checks'),
+  'install-test': (parts) => parts.has('install'),
+  'desktop-builds': somePlatform,
+  'bill-of-materials': (parts) => parts.has('sbom'),
+  assemble: somePlatform,
+  'draft-stable': (parts, kind) => kind === 'stable' && everyPlatform(parts),
+  'ship-canary': (parts, kind) => kind === 'canary' && everyPlatform(parts),
 };
 
-export const POLICY_JOBS: Record<string, Policy[]> = {
-  'publish-bundles': ['stable'],
-  'publish-canary': ['canary'],
-};
+const isPart = (name: string): name is Part => (PARTS as readonly string[]).includes(name);
 
-export const POLICY_BASE: Record<Policy, Lane[]> = { stable: LANE_NAMES, canary: LANE_NAMES };
-
-const isLane = (name: string): name is Lane => (LANE_NAMES as string[]).includes(name);
-
-function known(names: string[]): Lane[] {
-  const unknown = names.filter((name) => !isLane(name));
-  if (unknown.length) throw new Error(`unknown lane ${unknown.join(', ')}; lanes are ${LANE_NAMES.join(', ')}`);
-  return names.filter(isLane);
+function onlyParts(names: string[]): Part[] {
+  const strangers = names.filter((name) => !isPart(name));
+  if (strangers.length) throw new Error(`no release part is called ${strangers.join(', ')} (there are ${PARTS.join(', ')})`);
+  return names.filter(isPart);
 }
 
-export const parseList = (value: string | undefined): string[] | undefined => (value === undefined ? undefined : value.split(',').map((name) => name.trim()).filter(Boolean));
+export const splitNames = (value: string | undefined): string[] | undefined => value?.split(',').map((name) => name.trim()).filter(Boolean);
 
-export function selectLanes(choice: { only?: string[]; with?: string[]; without?: string[]; policy: Policy }): Lane[] {
-  const base = known(choice.only ?? POLICY_BASE[choice.policy]);
-  const added = known(choice.with ?? []);
-  const removed = known(choice.without ?? []);
-  const both = added.filter((name) => removed.includes(name));
-  if (both.length) throw new Error(`--with and --without both name ${both.join(', ')}`);
-  const lanes = new Set<Lane>([...base, ...added]);
-  for (const name of removed) lanes.delete(name);
-  return LANE_NAMES.filter((name) => lanes.has(name));
+export function chooseParts(choice: { only?: string[]; add?: string[]; drop?: string[] }): Part[] {
+  const add = onlyParts(choice.add ?? []);
+  const drop = onlyParts(choice.drop ?? []);
+  const clash = add.filter((name) => drop.includes(name));
+  if (clash.length) throw new Error(`${clash.join(', ')} cannot be added and dropped at once`);
+  const chosen = new Set<Part>([...onlyParts(choice.only ?? [...PARTS]), ...add].filter((name) => !drop.includes(name)));
+  return PARTS.filter((name) => chosen.has(name));
 }
 
-function effective(lanes: Lane[]): Set<Switch> {
-  const on = new Set<Switch>(lanes);
-  if (DESKTOP.some((name) => on.has(name))) on.add('bundles');
-  if (DESKTOP.every((name) => on.has(name))) on.add('desktop-channel');
-  return on;
+export function jobsToRun(parts: Part[], kind: Kind): Record<string, boolean> {
+  const chosen = new Set(parts);
+  return Object.fromEntries(Object.entries(JOB_RULES).map(([job, rule]) => [job, rule(chosen, kind)]));
 }
 
-export function laneFlags(lanes: Lane[]): Record<string, boolean> {
-  const on = effective(lanes);
-  return Object.fromEntries([...LANE_NAMES, ...DERIVED].map((name) => [name, on.has(name)]));
-}
+export const platformsOf = (parts: Part[]): Part[] => PLATFORMS.filter((platform) => parts.includes(platform));
 
-export function lanesOfFlags(raw: unknown): Lane[] {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error('lanes must be a boolean for every lane');
-  const flags = new Map(Object.entries(raw));
-  const names = [...LANE_NAMES, ...DERIVED];
-  if (flags.size !== names.length || names.some((name) => typeof flags.get(name) !== 'boolean')) throw new Error('lanes must be a boolean for every lane');
-  return LANE_NAMES.filter((name) => flags.get(name) === true);
-}
-
-export function jobsToRun(lanes: Lane[], policy: Policy): Record<string, boolean> {
-  const on = effective(lanes);
-  return Object.fromEntries(Object.entries(JOB_LANES).map(([job, needs]) => [job, needs.every((name) => on.has(name)) && (POLICY_JOBS[job] ?? [policy]).includes(policy)]));
-}
-
-export const platformsOf = (lanes: Lane[]): Lane[] => DESKTOP.filter((name) => lanes.includes(name));
-
-export function gateExpectations(required: string[], lanes: Lane[], policy: Policy): Record<string, 'success' | 'skipped'> {
-  const runs = jobsToRun(lanes, policy);
-  return Object.fromEntries(required.map((job) => [job, runs[job] === false ? 'skipped' : 'success']));
-}
-
-export type Needs = Record<string, { result?: string }>;
-
-export function gateFailures(needs: Needs, required: string[], lanes: Lane[], policy: Policy): string[] {
-  if (!required.length || new Set(required).size !== required.length) throw new Error('the list of required jobs is empty or repeats a job');
-  return Object.entries(gateExpectations(required, lanes, policy))
-    .filter(([job, want]) => needs[job]?.result !== want)
-    .map(([job, want]) => `${job}=${needs[job]?.result ?? 'missing'} (expected ${want})`);
-}
-
-export interface StableClaim { schema: number; kind: 'stable'; version: string; attempt: number; commit: string; lanes: Lane[] }
-export interface CanaryClaim { schema: number; kind: 'canary'; version: string; commit: string; lanes: Lane[]; requireGreen: boolean }
-export type Claim = StableClaim | CanaryClaim;
-
-export function policyOfTag(tag: string): Policy {
-  if (CLAIM_TAG.test(tag)) return 'stable';
-  if (CANARY_TAG.test(tag)) return 'canary';
-  throw new Error(`"${tag}" is neither a stable claim vX.Y.Z-rc.N nor a canary vX.Y.Z-canary.<YYYYMMDDHHmm>`);
-}
-
-const STABLE_KEYS = ['schema', 'kind', 'version', 'attempt', 'commit', 'lanes'];
-const CANARY_KEYS = ['schema', 'kind', 'version', 'commit', 'lanes', 'requireGreen'];
-const sameKeys = (record: Record<string, unknown>, keys: string[]) => Object.keys(record).length === keys.length && keys.every((key) => key in record);
-
-function claimLanes(raw: unknown): Lane[] {
-  if (!Array.isArray(raw) || raw.some((name) => typeof name !== 'string')) throw new Error('the claim lists no lanes');
-  const names = raw.filter((name): name is string => typeof name === 'string');
-  const lanes = known(names);
-  if (lanes.join(',') !== LANE_NAMES.filter((name) => lanes.includes(name)).join(',')) throw new Error('the claim lanes are not in the order of the lane table or repeat one');
-  return lanes;
-}
-
-export function parseClaim(message: string, tag: string, commit: string): Claim {
-  const policy = policyOfTag(tag);
-  let record: unknown;
-  try { record = JSON.parse(message.trim()); } catch { throw new Error(`the message of ${tag} is not a claim`); }
-  if (typeof record !== 'object' || record === null || Array.isArray(record)) throw new Error(`the message of ${tag} is not a claim`);
-  const fields = Object.fromEntries(Object.entries(record));
-  const claimed = policy === 'stable' ? CLAIM_TAG.exec(tag) : CANARY_TAG.exec(tag);
-  const version = claimed?.[1];
-  if (!version) throw new Error(`"${tag}" names no version`);
-  if (fields.schema !== CLAIM_SCHEMA || fields.kind !== policy || fields.version !== version || fields.commit !== commit) throw new Error(`the claim of ${tag} names another kind, version or commit`);
-  const lanes = claimLanes(fields.lanes);
-  if (policy === 'stable') {
-    if (!sameKeys(fields, STABLE_KEYS) || fields.attempt !== Number(claimed?.[2])) throw new Error(`the claim of ${tag} has another shape or attempt`);
-    return { schema: CLAIM_SCHEMA, kind: 'stable', version, attempt: Number(claimed?.[2]), commit, lanes };
+const partList = z.array(z.string()).transform((names, context) => {
+  try {
+    const parts = onlyParts(names);
+    if (parts.join() !== PARTS.filter((name) => parts.includes(name)).join()) throw new Error('parts are listed out of order or twice');
+    return parts;
+  } catch (error) {
+    context.addIssue({ code: 'custom', message: error instanceof Error ? error.message : String(error) });
+    return z.NEVER;
   }
-  if (!sameKeys(fields, CANARY_KEYS) || typeof fields.requireGreen !== 'boolean') throw new Error(`the claim of ${tag} has another shape`);
-  return { schema: CLAIM_SCHEMA, kind: 'canary', version, commit, lanes, requireGreen: fields.requireGreen };
+});
+
+export function readParts(raw: unknown): Part[] {
+  const read = partList.safeParse(raw);
+  if (!read.success) throw new Error(`not a list of release parts: ${read.error.issues.map((issue) => issue.message).join('; ')}`);
+  return read.data;
 }
 
-export function payloadOf(tag: string): { tag: string; version: string; policy: Policy } {
-  const policy = policyOfTag(tag);
-  if (policy === 'canary') return { tag, version: tag.slice(1), policy };
-  const core = CLAIM_TAG.exec(tag)?.[1] ?? '';
-  return { tag: `v${core}`, version: core, policy };
+export type JobResults = Record<string, { result?: string }>;
+
+export function unmetJobs(results: JobResults, jobs: string[], parts: Part[], kind: Kind): string[] {
+  if (!jobs.length || new Set(jobs).size !== jobs.length) throw new Error('name each job to check once, and at least one');
+  const runs = jobsToRun(parts, kind);
+  return jobs.flatMap((job) => {
+    const wanted = runs[job] === false ? 'skipped' : 'success';
+    const ended = results[job]?.result;
+    return ended === wanted ? [] : [`${job} ended ${ended ?? 'without running'}, wanted ${wanted}`];
+  });
 }
 
-const numbers = (tag: string): number[] => (STABLE_TAG.exec(tag)?.slice(1) ?? []).map(Number);
+const stableRecord = z.strictObject({
+  format: z.literal(RECORD_FORMAT), kind: z.literal('stable'), version: z.string(), attempt: z.number().int(), commit: z.string(), parts: partList,
+});
+const canaryRecord = z.strictObject({
+  format: z.literal(RECORD_FORMAT), kind: z.literal('canary'), version: z.string(), commit: z.string(), parts: partList, publishAfter: z.enum(PUBLISH_AFTER),
+});
+export type StableRecord = z.infer<typeof stableRecord>;
+export type CanaryRecord = z.infer<typeof canaryRecord>;
+export type ClaimRecord = StableRecord | CanaryRecord;
 
-function newer(a: number[], b: number[]): boolean {
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
-  return false;
+export function kindOfTag(tag: string): Kind {
+  if (CANDIDATE_TAG.test(tag)) return 'stable';
+  if (CANARY_TAG.test(tag)) return 'canary';
+  throw new Error(`${tag} is not a release tag: a stable candidate is vX.Y.Z-rc.N, a canary vX.Y.Z-canary.<YYYYMMDDHHmm>`);
+}
+
+function jsonOf(message: string, tag: string): unknown {
+  try { return JSON.parse(message.trim()); } catch { throw new Error(`${tag} does not carry a release record`); }
+}
+
+export function readRecord(message: string, tag: string, commit: string): ClaimRecord {
+  const kind = kindOfTag(tag);
+  const read = (kind === 'stable' ? stableRecord : canaryRecord).safeParse(jsonOf(message, tag));
+  if (!read.success) throw new Error(`the record of ${tag} is malformed: ${read.error.issues.map((issue) => `${issue.path.join('.') || 'record'} ${issue.message}`).join('; ')}`);
+  const record = read.data;
+  const named = (kind === 'stable' ? CANDIDATE_TAG : CANARY_TAG).exec(tag);
+  if (record.version !== named?.[1] || record.commit !== commit) throw new Error(`the record of ${tag} is for a different version or commit`);
+  if (record.kind === 'stable' && record.attempt !== Number(named[2])) throw new Error(`the record of ${tag} is for attempt ${record.attempt}`);
+  return record;
+}
+
+export function releaseOfTag(tag: string): { tag: string; version: string; kind: Kind } {
+  const kind = kindOfTag(tag);
+  const version = kind === 'canary' ? tag.slice(1) : CANDIDATE_TAG.exec(tag)?.[1] ?? '';
+  return { tag: kind === 'canary' ? tag : `v${version}`, version, kind };
+}
+
+const versionNumbers = (tag: string): number[] => (VERSION_TAG.exec(tag)?.slice(1) ?? []).map(Number);
+
+function laterThan(a: number[], b: number[]): boolean {
+  const index = a.findIndex((value, at) => value !== b[at]);
+  return index >= 0 && (a[index] ?? 0) > (b[index] ?? 0);
 }
 
 export function newestStable(tags: string[]): string | null {
-  return tags.filter((tag) => STABLE_TAG.test(tag)).reduce<string | null>((best, tag) => (best === null || newer(numbers(tag), numbers(best)) ? tag : best), null);
+  return tags.filter((tag) => VERSION_TAG.test(tag)).reduce<string | null>((best, tag) => (best === null || laterThan(versionNumbers(tag), versionNumbers(best)) ? tag : best), null);
 }
 
 export function canaryCore(tags: string[]): string {
   const stable = newestStable(tags);
-  if (!stable) throw new Error('there is no stable version vX.Y.Z yet: a canary is the next patch after one');
-  const [major = 0, minor = 0, patch = 0] = numbers(stable);
+  if (!stable) throw new Error('a canary is the patch after a stable version, and there is no stable version vX.Y.Z yet');
+  const [major = 0, minor = 0, patch = 0] = versionNumbers(stable);
   return `${major}.${minor}.${patch + 1}`;
 }
 
@@ -182,9 +152,12 @@ const stampOf = (tag: string): string => CANARY_TAG.exec(tag)?.[2] ?? '';
 
 export const canariesNewestFirst = (tags: string[]): string[] => tags.filter((tag) => CANARY_TAG.test(tag)).sort((a, b) => stampOf(b).localeCompare(stampOf(a)));
 
-export const canariesToPrune = (tags: string[], keep: number = CANARY_KEEP): string[] => canariesNewestFirst(tags).slice(keep);
+export const canariesToPrune = (tags: string[], keep: number = CANARIES_KEPT): string[] => canariesNewestFirst(tags).slice(keep);
 
 export function nextAttempt(tags: string[], version: string): number {
-  const attempts = tags.map((tag) => CLAIM_TAG.exec(tag)).filter((match) => match?.[1] === version).map((match) => Number(match?.[2]));
+  const attempts = tags.flatMap((tag) => {
+    const match = CANDIDATE_TAG.exec(tag);
+    return match?.[1] === version ? [Number(match[2])] : [];
+  });
   return Math.max(0, ...attempts) + 1;
 }
