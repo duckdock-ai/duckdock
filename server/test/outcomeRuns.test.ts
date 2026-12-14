@@ -79,16 +79,17 @@ test.if(sandboxReady())('a work step that only read makes no copy for the check 
   expect(git(repo, 'branch', '--list', 'duckdock/*')).toBe('');
 }, TEST_WITHIN_MS);
 
-test.if(sandboxReady())('accepting the result of a task that changed no files confirms the pages it wrote', async () => {
+test.if(sandboxReady())('accepting the result of a task that changed no files confirms the pages it wrote and the ones it proposed', async () => {
   const task = await dock.call('task.create', { project_id: projectId, title: 'Write down the finding', agent_id: await agentOf('Fake researcher'), start: true }, idShape);
   await waiting(task.id);
   const db = new Database(join(dock.home, 'duckdock.db'));
   db.run("INSERT INTO memory (id, project_id, kind, title, body, author, task_id, created, updated, origin, confirmed) VALUES ('finding', ?, 'note', 'Finding', 'What was found.', 'Fake researcher', ?, ?, ?, 'agent', 0)", [projectId, task.id, Date.now(), Date.now()]);
+  db.run("INSERT INTO memory_proposals (id, project_id, task_id, kind, title, body, author, created) VALUES ('proposed', ?, ?, 'note', 'Proposed', 'What should be known.', 'Fake researcher', ?)", [projectId, task.id, Date.now()]);
   db.close();
   await dock.call('task.approve', { id: task.id }, z.unknown());
   await finished(task.id);
   const check = new Database(join(dock.home, 'duckdock.db'), { readonly: true });
-  try { expect(z.object({ confirmed: z.number() }).parse(check.query("SELECT confirmed FROM memory WHERE id = 'finding'").get()).confirmed).toBe(1); } finally { check.close(); }
+  try { expect(z.array(z.object({ id: z.string(), confirmed: z.number() })).parse(check.query("SELECT id, confirmed FROM memory WHERE id IN ('finding', 'proposed') ORDER BY id").all())).toEqual([{ id: 'finding', confirmed: 1 }, { id: 'proposed', confirmed: 1 }]); } finally { check.close(); }
 }, TEST_WITHIN_MS);
 
 test.if(sandboxReady())('accepting a spike merges nothing, removes its branch and keeps a snapshot of the work', async () => {

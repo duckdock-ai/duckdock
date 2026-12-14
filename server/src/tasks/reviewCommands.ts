@@ -1,7 +1,8 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
-import { CommandError, define, isPerson, type Actor } from '../platform/command.js';
-import { addEvent, confirmMemory, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, inputAdded, movedBy, noteReport, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { CommandError, define, isPerson, run, type Actor } from '../platform/command.js';
+import { proposalAccept } from '../knowledge/proposals.js';
+import { addEvent, confirmMemory, taskProposals, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, inputAdded, movedBy, noteReport, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
 import { DAY_MS } from '../platform/units.js';
 import { echoDecision } from '../people/attention.js';
 import { flowOf, stepEnds } from '../flows/flow.js';
@@ -20,6 +21,7 @@ import { logDecision } from './decisionLog.js';
 
 const CHANGES = 'changes';
 const SNAPSHOT = KEPT_BRANCH[1];
+const OPEN = 'open';
 const LOG_DAYS = 30;
 const LOG_DAYS_MAX = 365;
 const OVERRIDE_CHARS = 1000;
@@ -62,8 +64,13 @@ function acceptedLine(task: Task, project: Project, steps: Stage[], snapshot: bo
   return { line: m().decidedDone(task.title, taskPages(task.id).map((p) => p.title)), echo: true };
 }
 
+function landAsPerson(id: string, actor: Actor) {
+  try { run(proposalAccept, { id }, actor); } catch (e) { if (!(e instanceof CommandError)) throw e; }
+}
+
 function confirmPagesOf(task: Task, actor: Actor) {
   if (!isPerson(actor) || task.branch) return;
+  for (const proposal of taskProposals(task.id).filter((p) => p.status === OPEN)) landAsPerson(proposal.id, actor);
   for (const page of taskPages(task.id)) if (page.confirmed !== 1) confirmMemory(page.id);
 }
 
