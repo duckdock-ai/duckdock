@@ -17,6 +17,7 @@ import { withTask } from './stepText.js';
 import { stopRun } from './agentRun.js';
 import { workplace } from './agentStart.js';
 import { announce } from '../platform/lifecycle.js';
+import { performedFor } from './stepPerformer.js';
 
 const BRANCH_TEXT_CHARS = 8000;
 const BRANCH_TITLE_SEPARATOR = ' · ';
@@ -179,7 +180,7 @@ interface Start { start: Stage; line: number }
 const writesIn = (flow: Pipeline, start: Stage, join: Stage): boolean => [...regionFrom(flow.edges, start.id, join.id)].some((id) => { const one = stageAt(flow, id); return !!one && writesFiles(one) && !(isAuthor(one) && getAgent(one.agent_id)?.read_only === 1); });
 
 async function laid({ task, project, flow, stage }: Fork, child: Task, { start, line }: Start): Promise<Spawned> {
-  const writes = writesIn(flow, start, stage);
+  const writes = writesIn(performedFor(flow, task), start, stage);
   const runId = newId();
   flowStore.addRun({ id: runId, project_id: task.project_id, task_id: child.id, flow_id: flow.id, flow_name: flow.name, version_id: flow.version_id ?? '', status: 'running', source: 'branch', input: '{}', started: Date.now(), ended: null });
   const lane: Lane = { join: stage.id, line, name: start.name, ...(writes ? {} : { shares: true }) };

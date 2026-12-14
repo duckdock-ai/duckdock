@@ -4,6 +4,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
+import { TASK_AGENT } from '../src/shapes/steps.shared.js';
 import { git, repository, startInstance, until, type Instance } from './instance.js';
 
 const TEST_WITHIN_MS = 120_000;
@@ -60,18 +61,37 @@ const ranBy = (taskId: string) => {
   try { return z.array(z.object({ agent_name: z.string() })).parse(db.query('SELECT agent_name FROM runs WHERE task_id = ?').all(taskId)).map((r) => r.agent_name); } finally { db.close(); }
 };
 
-test.if(sandboxReady())('the agent a task names does the work steps of its pipeline', async () => {
-  const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Look then decide', steps: [{ name: 'Look', type: 'work', agent: 'Fake coder' }, { name: 'Person', type: 'human' }] }, idShape);
+test.if(sandboxReady())('a work step set to the task\'s agent is worked by the agent the task names', async () => {
+  const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Look then decide', steps: [{ name: 'Look', type: 'work', agent: TASK_AGENT }, { name: 'Person', type: 'human' }] }, idShape);
   const task = await dock.call('task.create', { project_id: projectId, title: 'Look with the researcher', pipeline: pipeline.id, agent_id: await agentOf('Fake researcher'), start: true }, idShape);
   await waiting(task.id);
   expect(ranBy(task.id)).toEqual(['Fake researcher']);
 }, TEST_WITHIN_MS);
 
-test.if(sandboxReady())('the agent a task names also does the work steps of the branches its pipeline forks into', async () => {
+test.if(sandboxReady())('a work step set to the task\'s agent on a task with no agent is worked by the agent of the project\'s default for changes', async () => {
+  const usual = await dock.call('pipeline.save', { project_id: projectId, name: 'Usual changes', steps: [{ name: 'Change', type: 'work', agent: 'Fake coder' }, { name: 'Person', type: 'human' }] }, idShape);
+  await dock.call('project.pipeline', { project_id: projectId, pipeline: usual.id }, z.unknown());
+  try {
+    const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Anyone looks', steps: [{ name: 'Look', type: 'work', agent: TASK_AGENT, limits: { files: 'read' } }, { name: 'Person', type: 'human' }] }, idShape);
+    const task = await dock.call('task.create', { project_id: projectId, title: 'Look with whoever writes', pipeline: pipeline.id, start: true }, idShape);
+    await waiting(task.id);
+    expect(ranBy(task.id)).toEqual(['Fake coder']);
+  } finally { await dock.call('project.pipeline', { project_id: projectId, pipeline: null }, z.unknown()); }
+}, TEST_WITHIN_MS);
+
+test('a pipeline whose work steps name their agent refuses a task that picks another, and takes the same one', async () => {
+  const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Coder looks', steps: [{ name: 'Look', type: 'work', agent: 'Fake coder' }, { name: 'Person', type: 'human' }] }, idShape);
+  const refused = await dock.call('task.create', { project_id: projectId, title: 'Look with the researcher anyway', pipeline: pipeline.id, agent_id: await agentOf('Fake researcher') }, idShape).then(() => '', (e: unknown) => String(e));
+  expect(refused).toContain('this pipeline sets who works its steps');
+  const same = await dock.call('task.create', { project_id: projectId, title: 'Look with the coder', pipeline: pipeline.id, agent_id: await agentOf('Fake coder') }, idShape);
+  expect(same.id).not.toBe('');
+}, TEST_WITHIN_MS);
+
+test.if(sandboxReady())('the agent a task names also does the work steps set to the task\'s agent in the branches its pipeline forks into', async () => {
   const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Two looks', steps: [
     { name: 'Split', type: 'condition', settings: { checks: JSON.stringify([{ left: 'a', operator: 'equals', right: 'a' }]) }, next: { pass: ['Look one', 'Look two'], no: 'done' } },
-    { name: 'Look one', type: 'work', agent: 'Fake coder', limits: { files: 'read' }, next: { pass: 'Meet' } },
-    { name: 'Look two', type: 'work', agent: 'Fake coder', limits: { files: 'read' }, next: { pass: 'Meet' } },
+    { name: 'Look one', type: 'work', agent: TASK_AGENT, limits: { files: 'read' }, next: { pass: 'Meet' } },
+    { name: 'Look two', type: 'work', agent: TASK_AGENT, limits: { files: 'read' }, next: { pass: 'Meet' } },
     { name: 'Meet', type: 'join' },
     { name: 'Person', type: 'human' },
   ] }, idShape);

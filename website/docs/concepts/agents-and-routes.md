@@ -65,6 +65,10 @@ A task's **route** is either a pipeline or one agent. When a task is created, Du
 4. otherwise the project's default pipeline, if it has one;
 5. otherwise the first agent in the list.
 
+A task that names both a pipeline and an agent has that agent work the pipeline's steps set to
+<Label>The task's agent</Label>. A pipeline whose work steps all name their own agents refuses a different one:
+"this pipeline sets who works its steps". See [Who works a step](./pipelines.md#who-works-a-step).
+
 A task agent cannot pick the route of a task it creates: its subtasks follow the type and the project
 default.
 

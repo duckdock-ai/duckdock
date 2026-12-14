@@ -3,7 +3,7 @@ import { STEP } from '../shapes/steps.shared.js';
 import { WATCH_DEFAULTS, WATCH_SETTINGS } from '../shapes/pullWatch.shared.js';
 import { KEPT_BRANCH_SETTING } from '../shapes/keptBranch.shared.js';
 
-export interface TemplateStep { id: string; kind: string; reads?: boolean; settings?: Record<string, string>; limits?: StepLimits }
+export interface TemplateStep { id: string; kind: string; reads?: boolean; byTask?: boolean; settings?: Record<string, string>; limits?: StepLimits }
 export interface TemplateLine { from: string; to: string; on: string }
 export interface PipelineTemplate { key: string; steps: TemplateStep[]; lines: TemplateLine[] }
 
@@ -31,7 +31,7 @@ const REVIEWERS = ['review_1', 'review_2', 'review_3'];
 const reviewers: PipelineTemplate = {
   key: 'three_reviewers',
   steps: [
-    { id: 'author', kind: STEP.work },
+    { id: 'author', kind: STEP.work, byTask: true },
     { id: 'check', kind: STEP.check },
     ...REVIEWERS.map((id) => ({ id, kind: STEP.review, reads: true })),
     { id: 'remarks', kind: STEP.join, settings: { returns: 'on' } },
@@ -54,7 +54,7 @@ const watchSettings: Record<string, string> = {
 const codePrWatch: PipelineTemplate = {
   key: 'code_pr_watch',
   steps: [
-    { id: 'code', kind: STEP.work },
+    { id: 'code', kind: STEP.work, byTask: true },
     { id: 'check', kind: STEP.check },
     { id: 'pull', kind: STEP.pull },
     { id: 'watch', kind: STEP.watch, settings: watchSettings },
@@ -70,7 +70,7 @@ const CHOICE_FORM = JSON.stringify({
 const decision: PipelineTemplate = {
   key: 'decision',
   steps: [
-    { id: 'options', kind: STEP.work, reads: true, limits: READ },
+    { id: 'options', kind: STEP.work, reads: true, byTask: true, limits: READ },
     { id: 'decide', kind: STEP.human, settings: { form: CHOICE_FORM } },
   ],
   lines: [line(START, 'options'), line('options', 'decide'), line('decide', END), line('decide', 'options', 'changes')],
@@ -79,7 +79,7 @@ const decision: PipelineTemplate = {
 const spike: PipelineTemplate = {
   key: 'spike',
   steps: [
-    { id: 'prototype', kind: STEP.work },
+    { id: 'prototype', kind: STEP.work, byTask: true },
     { id: 'check', kind: STEP.check },
     { id: 'person', kind: STEP.human, settings: { [KEPT_BRANCH_SETTING]: 'snapshot' } },
   ],

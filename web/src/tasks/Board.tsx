@@ -27,6 +27,7 @@ import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { NavIcon, type IconName } from '../platform/icons';
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
+import { STEP, takesTaskAgent } from '../../../server/src/shapes/steps.shared';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { HowStatuses, agentSteps, routeText } from '../platform/StatusRules';
@@ -461,11 +462,33 @@ function startOf(project: Project, state: State, shows: SavedView | null, fallba
   return { types, first: types.find((o) => o.id === shown)?.id ?? types[0]?.id ?? '', routeOf };
 }
 
-function routeLine(t: Dict, project: Project, state: State, route: string): string {
+function routeLine(t: Dict, project: Project, state: State, route: string, worker: string): string {
   const { pipeline_id, agent_id } = routeBody(route);
   if (agent_id) { const agent = state.agents.find((a) => a.id === agent_id); return agent ? routeText(t, agentSteps(agent, project).map((step) => ({ ...step, agent_id: agent.id })), state.agents) : ''; }
   const flow = projectFlow({ pipeline_id: pipeline_id ?? null }, state);
-  return flow ? routeText(t, mainWay(flow).filter((step) => !project.idle_steps?.includes(step.kind)), state.agents) : '';
+  const steps = flow ? mainWay(flow).filter((step) => !project.idle_steps?.includes(step.kind)).map((step) => (worker && takesTaskAgent(step) ? { ...step, agent_id: worker } : step)) : [];
+  return routeText(t, steps, state.agents);
+}
+
+const leavesWorker = (state: State, route: string): boolean => !!projectFlow({ pipeline_id: routeBody(route).pipeline_id ?? null }, state)?.stages.some(takesTaskAgent);
+const workerBody = (worker: string) => (worker ? { agent_id: worker } : {});
+function useWorker(state: State, route: string): [string, (agent: string) => void] {
+  const [chosen, setChosen] = useState('');
+  return [leavesWorker(state, route) ? chosen : '', setChosen];
+}
+
+interface WorkerProps { state: State; route: string; worker: string; onPick: (agent: string) => void }
+function WorkerChoice({ state, route, worker, onPick }: WorkerProps) {
+  const t = useT();
+  const { pipeline_id } = routeBody(route);
+  const work = projectFlow({ pipeline_id: pipeline_id ?? null }, state)?.stages.filter((s) => s.kind === STEP.work) ?? [];
+  if (!pipeline_id || !work.length) return null;
+  if (!work.some(takesTaskAgent)) {
+    const named = [...new Set(work.map((s) => state.agents.find((a) => a.id === s.agent_id)?.name ?? s.agent_id))].join(', ');
+    return <Selector label={t.board.worker} description={t.board.setsWorkers(named)} isDisabled options={[{ value: '', label: named }]} value="" onChange={() => undefined} />;
+  }
+  const options = [{ value: '', label: t.board.workerAuto }, ...state.agents.map((a) => ({ value: a.id, label: t.route.agent(a.name, a.runtime) }))];
+  return <Selector label={t.board.worker} description={t.board.workerHint} options={options} value={worker} onChange={(v) => onPick(v ?? '')} />;
 }
 
 function startFormOf(state: State, route: string): Record<string, unknown> | null {
@@ -479,14 +502,14 @@ function TaskBadges({ task }: { task: Task }) {
   return <div className="card-badges">{task.badges.map((badge) => <Badge key={`${badge.plugin}.${badge.id}`} variant={TONES[badge.tone]} label={badge.text} />)}</div>;
 }
 
-interface RouteChoiceProps { project: Project; state: State; options: { value: string; label: string }[]; route: string; onPick: (route: string) => void }
-function RouteChoice({ project, state, options, route, onPick }: RouteChoiceProps) {
+interface RouteChoiceProps { project: Project; state: State; options: { value: string; label: string }[]; route: string; worker: string; onPick: (route: string) => void }
+function RouteChoice({ project, state, options, route, worker, onPick }: RouteChoiceProps) {
   const t = useT();
   const [choosing, setChoosing] = useState(false);
   if (choosing) return <Selector label={t.board.route} options={options} value={route} onChange={(v) => v && onPick(v)} />;
   return (
     <div className="row">
-      <Text type="supporting" color="secondary">{t.board.goesThrough(routeLine(t, project, state, route) || (options.find((o) => o.value === route)?.label ?? '—'))}</Text>
+      <Text type="supporting" color="secondary">{t.board.goesThrough(routeLine(t, project, state, route, worker) || (options.find((o) => o.value === route)?.label ?? '—'))}</Text>
       {options.length > 1 && <Button variant="ghost" size="sm" label={t.board.changeRoute} onClick={() => setChoosing(true)} />}
     </div>
   );
@@ -507,6 +530,7 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, onDo
   const [type, setType] = useState(start.first);
   const [picked, setPicked] = useState<string | null>(given ?? null);
   const route = picked && options.some((o) => o.value === picked) ? picked : start.routeOf(type);
+  const [worker, setWorker] = useWorker(state, route);
   const form = startFormOf(state, route);
   const lacks = state.pipelines.find((p) => p.id === routeBody(route).pipeline_id)?.lacks ?? [];
   const [inputs, setInputs] = useState<FieldValues | null>(null);
@@ -514,7 +538,7 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, onDo
   const missing = form ? missingOf(fieldsOf(form, t.lang), values) : undefined;
   const blocked = !title.trim() || !!missing;
   const save = (status?: Status) =>
-    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(epic === NO_EPIC ? {} : { parent_id: epic }), ...routeBody(route), changes_files: changes, ...(form ? { inputs: values } : {}) })
+    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(epic === NO_EPIC ? {} : { parent_id: epic }), ...routeBody(route), ...workerBody(worker), changes_files: changes, ...(form ? { inputs: values } : {}) })
       .then((t) => (status ? api(`/tasks/${t.id}`, 'PATCH', { status }) : null))
       .then(onDone)
       .catch((e) => notify(e.message));
@@ -540,7 +564,8 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, onDo
         <SkillPicker label={t.skills.title} hint={t.skills.taskHint} value={skills} onChange={setSkills} />
         <PagePicker projectId={project.id} value={pages} onChange={setPages} />
         <Selector label={t.board.result} options={[{ value: CHANGES, label: t.board.resultChanges }, { value: NO_CHANGES, label: t.board.resultNoChanges }]} value={changes ? CHANGES : NO_CHANGES} onChange={(v) => v && setChanges(v === CHANGES)} />
-        <RouteChoice project={project} state={state} options={options} route={route} onPick={setPicked} />
+        <RouteChoice project={project} state={state} options={options} route={route} worker={worker} onPick={setPicked} />
+        <WorkerChoice state={state} route={route} worker={worker} onPick={setWorker} />
         <div className="row end">
           <Button variant="ghost" label={t.common.cancel} onClick={onDone} />
           {lacks.length > 0 && <Text type="supporting" color="secondary">{t.pipelines.cannotRun(lacks.join(' '))}</Text>}

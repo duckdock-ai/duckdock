@@ -40,6 +40,11 @@ votes by field, and the last duck writes the answer. **Three reviewers** forks a
 three reviewers whose verdicts meet at a join that sends the work back. Pick either under *New pipeline →
 From a template*. The copy is an ordinary pipeline that you can change.
 
+Templates that need distinct roles name their agents: the proposers and judges of the council, the three
+reviewers. The step that does the work of a generic template is left to *The task's agent*: the
+author of *Three reviewers*, the code step of *Code → PR → watch*, the options of *Decision* and the prototype
+of *Spike*. Give an agent for any step when you make the copy to name it instead.
+
 Two more templates are for work that is not merged. **Decision** is a choice that belongs to you: an agent
 that changes no files prepares the options with the recommended one first, you pick one in a form, and your
 choice and reason go to the tasks that wait for the decision. **Spike** is a throwaway prototype: an agent

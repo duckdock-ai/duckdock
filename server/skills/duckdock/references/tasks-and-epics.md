@@ -70,7 +70,7 @@ The `task.create` command takes:
 | `title` | Required. |
 | `description` | The task statement. |
 | `pipeline` | A pipeline to follow, when you want to name it. |
-| `agent_id` | A worker to give it to, with no pipeline. |
+| `agent_id` | A worker to give it to, with no pipeline; with a pipeline, the agent of its steps set to the task's agent (see Who works a step). |
 | `route_reason` | Why this pipeline or agent. Kept in the task feed so a person sees the choice. See Agents and routes. |
 | `start` | `true` queues it at once. Otherwise it lands in the backlog. |
 | `skills` | Skills attached to the task. |

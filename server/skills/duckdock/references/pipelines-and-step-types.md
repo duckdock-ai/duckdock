@@ -132,6 +132,22 @@ How a route is chosen.
 A pipeline has a *when to use* field (`purpose`). The lead agent takes a pipeline only when its purpose fits
 the task, or the task's type carries one.
 
+### Who works a step
+
+A `work` step names its performer under *Who performs the step*: a specific agent, or
+*The task's agent* (`$task` in `pipeline.save` and `pipeline.graph`).
+
+- A step that names an agent is always worked by that agent. A pipeline whose work steps all name their agents
+  sets who works it: the new task form shows those agents and offers no other, and `task.create` refuses a
+  different agent for the task with "this pipeline sets who works its steps".
+- A step set to *The task's agent* is worked by the agent chosen for the task (<Label>The task's
+  agent</Label> in the new task form, `agent_id` in `task.create`). A task with no agent gets the agent of the
+  project's default pipeline for changes (its first work step that names an agent that changes files), or else
+  the first agent that changes files.
+- The branches of a fork follow the same rule: a branch carries the agent of its task.
+
+Review, knowledge and other agent steps always name their agent.
+
 ### Outcomes and lines
 
 A step ends with one of the outcomes its type declares, for example `pass`, `changes` or `fail`. The task
@@ -247,6 +263,11 @@ the same time and gathers their answers blind. Three judges vote on the labels, 
 votes by field, and the last duck writes the answer. **Three reviewers** forks after the project check to
 three reviewers whose verdicts meet at a join that sends the work back. Pick either under *New pipeline →
 From a template*. The copy is an ordinary pipeline that you can change.
+
+Templates that need distinct roles name their agents: the proposers and judges of the council, the three
+reviewers. The step that does the work of a generic template is left to *The task's agent*: the
+author of *Three reviewers*, the code step of *Code → PR → watch*, the options of *Decision* and the prototype
+of *Spike*. Give an agent for any step when you make the copy to name it instead.
 
 Two more templates are for work that is not merged. **Decision** is a choice that belongs to you: an agent
 that changes no files prepares the options with the recommended one first, you pick one in a form, and your
@@ -376,6 +397,9 @@ line anywhere.
 
 The agent changes code in the task's working copy. It is the only built-in type where an agent writes files,
 which makes its agent the *author* that rework returns to.
+
+*Who performs the step* is a named agent or *The task's agent* (`$task`). See
+Who works a step.
 
 | Setting | Default | What it is |
 |---|---|---|

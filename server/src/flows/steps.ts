@@ -3,7 +3,7 @@ import { stepRun, stepType, stepTypes, type StepOutcome, type StepType, type Ste
 import type { PipelineEdge, Project, Stage } from '../db.js';
 
 import { END, PASS, START } from '../shapes/pipeline.shared.js';
-import { STEP } from '../shapes/steps.shared.js';
+import { STEP, takesTaskAgent } from '../shapes/steps.shared.js';
 
 export { START, PASS, END } from '../shapes/pipeline.shared.js';
 
@@ -74,7 +74,7 @@ export const ENDS = ['delivers', 'keeps', 'result'] as const;
 export type Ends = (typeof ENDS)[number];
 export const endsOf = (stages: Stage[], writes: (s: Stage) => boolean = writesWork): Ends => (stages.some(delivers) ? 'delivers' : stages.some(writes) ? 'keeps' : 'result');
 export const changesFilesAt = (ends: Ends): boolean => ends !== 'result';
-export const workBy = <T extends { stages: Stage[] }>(flow: T, agentId: string | null | undefined): T => (agentId ? { ...flow, stages: flow.stages.map((s) => (s.kind === STEP.work ? { ...s, agent_id: agentId } : s)) } : flow);
+export const workBy = <T extends { stages: Stage[] }>(flow: T, agentId: string | null | undefined): T => (agentId ? { ...flow, stages: flow.stages.map((s) => (takesTaskAgent(s) ? { ...s, agent_id: agentId } : s)) } : flow);
 
 const said = (words: Record<string, StepWords> | undefined, language: string): StepWords | null => words?.[language] ?? words?.en ?? null;
 export const stepTypeList = (language: string) => stepTypes().map((t) => ({ id: t.id, performer: t.performer, section: t.section, read_only: t.readOnly === true, timed: t.timed === true, joins: t.joins === true, tries: stepRun(t.id)?.tryOut !== undefined, settings: (t.settings ?? []).map(({ words, ...s }) => ({ ...s, words: said(words, language) })), words: said(t.words, language), outcomes: t.outcomes.map((o) => ({ id: o.id, to: o.to, rework: o.rework === true, failure: o.failure === true, ...(o.when ? { when: o.when } : {}) })) }));
