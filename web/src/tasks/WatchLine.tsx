@@ -14,7 +14,7 @@ export function useWatchText(): (watch: WatchShown) => string {
 
 export function WatchCardLine({ watch }: { watch: WatchShown }) {
   const text = useWatchText()(watch);
-  return <div className="card-meta card-watch"><Text type="supporting" color={watch.ended ? 'secondary' : watch.handed.length ? 'accent' : 'primary'} hasTabularNumbers maxLines={1}>{text}</Text></div>;
+  return <div className="card-meta card-watch"><Text type="supporting" color={watch.ended ? 'secondary' : watch.handed.length ? 'accent' : 'primary'} hasTabularNumbers maxLines={2}>{text}</Text></div>;
 }
 
 export function WatchFact({ task, watch, act }: { task: Task; watch: WatchShown; act: Act }) {
