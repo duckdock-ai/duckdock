@@ -29,7 +29,7 @@ const efficient = (records: CellRecord[]) => scored(records).filter((r) => r.err
 function spendMean(records: CellRecord[], pick: (r: CellRecord) => Spend | undefined): Spend {
   const total = records.reduce((acc, r) => addSpend(acc, pick(r) ?? zeroSpend()), zeroSpend());
   const n = records.length || 1;
-  return { runs: total.runs / n, fresh_in: total.fresh_in / n, cache_read: total.cache_read / n, cache_write: total.cache_write / n, cache_write_hour: total.cache_write_hour / n, out: total.out / n, run_s: total.run_s / n };
+  return { runs: total.runs / n, fresh_in: total.fresh_in / n, cache_read: total.cache_read / n, cache_write: total.cache_write / n, cache_write_hour: total.cache_write_hour / n, out: total.out / n, weighted: total.weighted / n, run_s: total.run_s / n };
 }
 
 interface Group { task: string; arm: string; all: CellRecord[]; ok: CellRecord[] }
@@ -147,7 +147,7 @@ function main() {
   const errors = records.filter((r) => r.error !== null).map((r) => `- ${lane(r)}/${r.task}/rep${r.rep}: ${r.error?.split('\n')[0] ?? ''}`);
   const text = [
     `# Battery report: ${dir}`, '',
-    `A case passes when its score is at least ${judging.pass}. pass@1 is the share of passing trials; pass^${judging.k} is the chance that ${judging.k} trials of a case all pass (estimated from the trials run). Weighted tokens count fresh input once and cache writes, cache reads and output by their price against fresh input on the cell's model.`, '',
+    `A case passes when its score is at least ${judging.pass}. pass@1 is the share of passing trials; pass^${judging.k} is the chance that ${judging.k} trials of a case all pass (estimated from the trials run). Weighted tokens are DuckDock's own weighing of each run by the price of its model, in units of one fresh input token of the reference model.`, '',
     '## Per runtime', ...laneTable(records, tasks, arms, judging), '',
     '## Skipped runtimes', ...skippedRuntimes(dir), '',
     '## Per case', ...caseTable(records, tasks, arms, judging), '',

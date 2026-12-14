@@ -8,7 +8,7 @@ import { flag, option } from './lib/args.js';
 import { BASE_BRANCH, buildFixture, changedFiles, checkoutAt, git, PREPARE, refExists } from './lib/fixture.js';
 import type { GradeContext } from './lib/grade.js';
 import { answerOf, leadToolCounts, lessonsOf, routeOf, runsOpen, runtimeCounts, snapshot, spendByKind, startingContexts, stepsOf, toolCounts, type Snapshot } from './metrics.js';
-import { recordShape, weightedOf, type CellRecord } from './record.js';
+import { recordShape, type CellRecord } from './record.js';
 import { MODEL_KEY, runtimeShape, setUpRuntime, Skipped, type Runtime } from './runtimes.js';
 import { scriptedModel, type ScriptedModel } from './lib/scriptedModel.js';
 import { loadSuite, taskIn } from './suite.js';
@@ -87,7 +87,7 @@ function recordOf(cell: Cell, commit: string, driven: Driven, snap: Snapshot, gr
     arm: cell.arm, runtime: cell.runtime, model: cell.model, checkout: cell.checkout, commit, task: cell.task.id, rep: cell.rep,
     score: graded.score, notes: graded.notes, error: null, outcome: driven.outcome,
     wall_s: (Date.now() - driven.sentAt) / MS_PER_S,
-    weighted: weightedOf(spend.total, cell.model),
+    weighted: spend.total.weighted,
     run_runtimes: runtimeCounts(snap.runs),
     turns: snap.tasks.reduce((sum, t) => sum + t.turns, 0),
     tool_calls_total: Object.values(tools).reduce((sum, n) => sum + n, 0),

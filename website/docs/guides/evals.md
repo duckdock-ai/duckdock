@@ -27,7 +27,7 @@ The readout gives, per runtime and per case:
 | --- | --- |
 | pass@1 | The share of trials that pass. A trial passes when its score reaches the pass mark, 1 by default. |
 | pass^k | The chance that *k* trials of a case all pass. It shows whether the work is reliable, not only possible. |
-| weighted tokens per case | Fresh input counts once. Cache writes, cache reads and output count by their price against fresh input on the model used. |
+| weighted tokens per case | DuckDock's own weighing of every run by the price of its model, in units of one fresh input token of the reference model. |
 | wall s per case | Seconds from the request to the end of the work. |
 
 ## Runtimes
@@ -42,7 +42,7 @@ The readout gives, per runtime and per case:
   skipped, and the readout says so.
 
 The lead agent runs on Claude Code in every case. `--model` sets the model of the task agents and of the
-lead agent; Codex keeps its own default.
+lead agent; on `codex` the task agents keep the default model of that runtime.
 
 ## Run the DuckDock battery
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MODEL_ALIASES } from '../../server/src/shapes/tokens.shared.js';
+import { MODEL_ALIASES } from '../../server/src/agents/prices.js';
 import { command, read, state, type Instance } from './duckdock.js';
 import { InfraError } from './lib/shell.js';
 import { SCRIPTED_MODEL } from './lib/scriptedModel.js';

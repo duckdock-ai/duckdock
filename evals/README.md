@@ -67,8 +67,9 @@ published repository leaves `evals/results/` out.
 - `src/lib/` — the shell, the fixture, the grading helpers and the cell folder, shared by the battery and the runners.
 - `src/report.ts` — per arm and runtime: pass@1, pass^k (k = the repetitions, or `--k=`; a trial passes
   at score ≥ 1, or `--pass=`), weighted tokens and wall time per case, and which runtime the runs
-  actually used; per case the same. Weighted tokens price cache writes, cache reads and output against
-  fresh input on the cell's model (`server/src/shapes/tokens.shared.ts`). Then per task and arm: score mean [min–max] and standard deviation, wall time, turns,
+  actually used; per case the same. Weighted tokens are the sum of the runs' own `weighted`
+  column: each run weighed by the price of its model, in units of one fresh input token of the
+  reference model (`server/src/agents/prices.ts`). Then per task and arm: score mean [min–max] and standard deviation, wall time, turns,
   tool calls, tokens split into fresh input / cache read / cache write / output, routes, review
   verdicts, returns, outcomes; tokens by run kind (work, review, lead, lessons, …); tool calls by name
   for task agents and for the lead agent; what each kind of run carried when it started (from

@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { priceOf, weightsOf } from '../../server/src/shapes/tokens.shared.js';
 
-export const spendShape = z.object({ runs: z.number(), fresh_in: z.number(), cache_read: z.number(), cache_write: z.number(), cache_write_hour: z.number(), out: z.number(), run_s: z.number() });
+export const spendShape = z.object({ runs: z.number(), fresh_in: z.number(), cache_read: z.number(), cache_write: z.number(), cache_write_hour: z.number(), out: z.number(), weighted: z.number(), run_s: z.number() });
 export type Spend = z.infer<typeof spendShape>;
 
 export const stepShape = z.object({ name: z.string(), kind: z.string(), status: z.string(), outcome: z.string().nullable(), seconds: z.number() });
@@ -58,12 +57,7 @@ export const readRecord = (path: string): CellRecord | null => {
   try { return recordShape.parse(JSON.parse(readFileSync(path, 'utf8'))); } catch { return null; }
 };
 
-export const zeroSpend = (): Spend => ({ runs: 0, fresh_in: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0, out: 0, run_s: 0 });
-export const addSpend = (a: Spend, b: Spend): Spend => ({ runs: a.runs + b.runs, fresh_in: a.fresh_in + b.fresh_in, cache_read: a.cache_read + b.cache_read, cache_write: a.cache_write + b.cache_write, cache_write_hour: a.cache_write_hour + b.cache_write_hour, out: a.out + b.out, run_s: a.run_s + b.run_s });
+export const zeroSpend = (): Spend => ({ runs: 0, fresh_in: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0, out: 0, weighted: 0, run_s: 0 });
+export const addSpend = (a: Spend, b: Spend): Spend => ({ runs: a.runs + b.runs, fresh_in: a.fresh_in + b.fresh_in, cache_read: a.cache_read + b.cache_read, cache_write: a.cache_write + b.cache_write, cache_write_hour: a.cache_write_hour + b.cache_write_hour, out: a.out + b.out, weighted: a.weighted + b.weighted, run_s: a.run_s + b.run_s });
 export const spendTotal = (s: Spend) => s.fresh_in + s.cache_read + s.cache_write + s.out;
 
-export function weightedOf(s: Spend, model: string): number {
-  const w = weightsOf(priceOf(model));
-  const hour = Math.min(s.cache_write_hour, s.cache_write);
-  return Math.round(s.fresh_in * w.fresh + (s.cache_write - hour) * w.write + hour * w.writeHour + s.cache_read * w.read + s.out * w.out);
-}
