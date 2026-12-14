@@ -26,6 +26,7 @@ export * from './db/skillUsage.js';
 export * from './db/notices.js';
 export * from './db/people.js';
 export * from './db/notify.js';
+export * from './db/deliveries.js';
 export * from './db/taskExt.js';
 export * from './db/pluginState.js';
 export * from './db/agentSessions.js';

@@ -20,7 +20,7 @@ type Given = Record<string, string>;
 export interface ActionExample { values: Given; sends: { path: string; body?: unknown }; answer?: unknown }
 export interface ListExample { values?: Given; asks: string; answer: unknown; options: { value: string; label: string }[] }
 export interface EventExample { values?: Given; asks: string; answer: unknown; keys: string[] }
-export interface ServiceAction { id: string; name: Worded<string>; group?: Worded<string>; outputs?: ActionOutput[]; method: ActionMethod; effect?: ActionEffect; path: string; body?: string; fields: ActionField[]; mustBeTrue?: string; watch?: RunWatch; example?: ActionExample }
+export interface ServiceAction { id: string; name: Worded<string>; group?: Worded<string>; outputs?: ActionOutput[]; method: ActionMethod; effect?: ActionEffect; path: string; body?: string; fields: ActionField[]; mustBeTrue?: string; sent?: { message: string; thread?: string }; watch?: RunWatch; example?: ActionExample }
 export interface ServiceEvent { id: string; name: Worded<string>; path: string; items: string; key: string; whole?: string[]; mustBeTrue?: string; fields: ActionField[]; outputs?: ActionOutput[]; example?: EventExample }
 export const SERVICE_CATEGORIES = ['code', 'tasks', 'chat', 'docs', 'deploy', 'payments', 'other'] as const;
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];

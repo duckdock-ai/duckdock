@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "f011c812-b294-47c2-aa2e-d2a46818c42a",
+  "id": "96e44a21-6012-4cb2-b3d4-0af4498a267b",
   "prevIds": [
-    "0b0d2dda-24d8-4104-8931-e2daf8fa0cda"
+    "f011c812-b294-47c2-aa2e-d2a46818c42a"
   ],
   "ddl": [
     {
@@ -40,6 +40,10 @@
     },
     {
       "name": "conversations",
+      "entityType": "tables"
+    },
+    {
+      "name": "deliveries",
       "entityType": "tables"
     },
     {
@@ -1277,6 +1281,176 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "notice_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "person",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "connection",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "channel",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "text",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "attempts",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "next_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "external_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "thread_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "seen",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "last_error",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "maybe_repeat",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "created",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "deliveries",
+      "name": "updated",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -2647,16 +2821,6 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "notify_settings",
-      "name": "chat_problem",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -7863,6 +8027,64 @@
       "entityType": "indexes"
     },
     {
+      "table": "deliveries",
+      "name": "deliveries_due",
+      "columns": [
+        {
+          "value": "status",
+          "isExpression": false
+        },
+        {
+          "value": "next_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "deliveries",
+      "name": "deliveries_notice",
+      "columns": [
+        {
+          "value": "notice_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "deliveries",
+      "name": "deliveries_once",
+      "columns": [
+        {
+          "value": "notice_id",
+          "isExpression": false
+        },
+        {
+          "value": "person",
+          "isExpression": false
+        },
+        {
+          "value": "connection",
+          "isExpression": false
+        },
+        {
+          "value": "channel",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "embedding_cache",
       "name": "embedding_cache_used",
       "columns": [
@@ -8595,6 +8817,21 @@
       "entityType": "fks"
     },
     {
+      "table": "deliveries",
+      "name": "fk_deliveries_notice_id_notices_id_fk",
+      "columns": [
+        "notice_id"
+      ],
+      "tableTo": "notices",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "knowledge_chunks",
       "name": "fk_knowledge_chunks_project_id_projects_id_fk",
       "columns": [
@@ -9289,6 +9526,15 @@
     {
       "table": "conversations",
       "name": "conversations_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "deliveries",
+      "name": "deliveries_pk",
       "columns": [
         "id"
       ],

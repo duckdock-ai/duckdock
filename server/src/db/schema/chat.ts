@@ -75,6 +75,32 @@ export const notices = sqliteTable('notices', {
     closed: integer(),
     people: text().notNull().default('[]'),
 });
+export const DELIVERY_STATES = ['pending', 'sending', 'sent', 'failed'] as const;
+export type DeliveryState = (typeof DELIVERY_STATES)[number];
+export const deliveries = sqliteTable('deliveries', {
+    id: integer().primaryKey({ autoIncrement: true }),
+    notice_id: integer().references((): AnySQLiteColumn => notices.id, { onDelete: 'set null' }),
+    person: text().notNull(),
+    kind: text().notNull(),
+    connection: text().notNull(),
+    channel: text().notNull(),
+    text: text().notNull(),
+    status: text().$type<DeliveryState>().notNull(),
+    attempts: integer().notNull().default(0),
+    next_at: integer(),
+    external_id: text(),
+    thread_id: text(),
+    seen: text(),
+    last_error: text(),
+    maybe_repeat: integer().notNull().default(0),
+    created: integer().notNull(),
+    updated: integer().notNull(),
+}, (table) => [
+  index('deliveries_due').on(table.status, table.next_at),
+  index('deliveries_notice').on(table.notice_id),
+  uniqueIndex('deliveries_once').on(table.notice_id, table.person, table.connection, table.channel),
+]);
+export type Delivery = typeof deliveries.$inferSelect;
 export type NoticeRow = typeof notices.$inferSelect;
 export type PersonNote = typeof personNotes.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;

@@ -1,21 +1,21 @@
 import { z } from 'zod';
-import { notifyStore } from '../db.js';
+import { lastSettledDelivery, notifyStore } from '../db.js';
 import { announce } from '../platform/bus.js';
-import { CommandError, define, personOf, type Actor } from '../platform/command.js';
+import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { chatShape, digestShape, notifySettingsOf, personKey, quietShape } from '../people/notifySettings.js';
+import { chatShape, digestShape, notifySettingsOf, quietShape } from '../people/notifySettings.js';
 import { NOTIFY_CHANNELS, NOTIFY_KINDS, offers } from '../people/notify.shared.js';
-import { viewerFor, chatConnections, chatTo } from './chatDelivery.js';
+import { viewerFor, chatConnections } from './chatDelivery.js';
+import { ownerOf, sendNow } from './deliveries.js';
 import { rescheduleDigests } from './digest.js';
 
-const ownerOf = (actor: Actor): string => {
-  if (actor.kind === 'agent') throw new CommandError('forbidden', m().notifyOwn);
-  return personKey(personOf(actor));
-};
+const TEST_KIND = 'test';
+const chatProblemOf = (person: string): string => { const last = lastSettledDelivery(person); return last?.status === 'failed' ? last.last_error ?? '' : ''; };
+
 
 const shown = (person: string) => {
   const row = notifyStore.of(person);
-  return { ...notifySettingsOf(person), chat_problem: row?.chat_problem ?? '', digest_sent: row?.digest_sent ?? null, chat_connections: chatConnections(viewerFor(person)), kinds_known: NOTIFY_KINDS, channels_known: NOTIFY_CHANNELS };
+  return { ...notifySettingsOf(person), chat_problem: chatProblemOf(person), digest_sent: row?.digest_sent ?? null, chat_connections: chatConnections(viewerFor(person)), kinds_known: NOTIFY_KINDS, channels_known: NOTIFY_CHANNELS };
 };
 
 export const notifySettings = define({
@@ -47,7 +47,7 @@ export const notifySave = define({
     notifyStore.save(person, {
       kinds: JSON.stringify(kinds),
       ...(input.quiet ? { quiet: JSON.stringify(input.quiet) } : {}),
-      ...(input.chat ? { chat: JSON.stringify(input.chat), chat_problem: '' } : {}),
+      ...(input.chat ? { chat: JSON.stringify(input.chat) } : {}),
       ...(input.digest ? { digest: JSON.stringify(input.digest) } : {}),
     });
     if (input.digest) rescheduleDigests();
@@ -62,8 +62,8 @@ export const notifyTest = define({
   description: 'Send a short test message to the chat target of the person, to see that it arrives. Answers ok, or the problem the chat service gave.',
   input: z.object({}),
   run: async (_input, actor) => {
-    const problem = await chatTo(ownerOf(actor), m().notifyChatTest);
-    if (problem) throw new CommandError('invalid', problem);
+    const sent = await sendNow({ noticeId: null, person: ownerOf(actor), kind: TEST_KIND, text: m().notifyChatTest });
+    if (sent?.status !== 'sent') throw new CommandError('invalid', sent?.last_error ?? m().notifyChatMissing);
     return { ok: true };
   },
 });

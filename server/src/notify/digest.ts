@@ -9,7 +9,7 @@ import { everyone, notifySettingsOf, personKey } from '../people/notifySettings.
 import { minuteOfDay, sounds, wants, type NotifySettings } from '../people/notify.shared.js';
 import { waitingOf } from '../people/waiting.js';
 import { serviceRun } from '../settings/config.js';
-import { chatTo } from './chatDelivery.js';
+import { enqueueDelivery } from './deliveries.js';
 import { finishedWithin, stuckWithin, tokensAgainst } from './facts.js';
 import { waitsConfirmation } from '../knowledge/pageSource.shared.js';
 import { waitingCount, type Digest, type Stuck, type TaskRef, type Waiting, type WaitingPage } from './report.shared.js';
@@ -117,7 +117,7 @@ export async function deliverDigest(person: string, now = Date.now()): Promise<D
   const subject = `digest:${person}`;
   settle(subject);
   if (wants(settings, 'digest', 'inbox') || wants(settings, 'digest', 'desktop')) raise({ project_id: '', subject, kind: 'digest', title: m().digestFor(now), text: digest.lead || digestBrief(digest), people: [person] });
-  if (sounds(settings, 'digest', 'chat', new Date(now))) await chatTo(person, `${m().digestTitle}\n\n${digestText(digest)}`);
+  if (sounds(settings, 'digest', 'chat', new Date(now))) enqueueDelivery({ noticeId: null, person, kind: 'digest', text: `${m().digestTitle}\n\n${digestText(digest)}` });
   return digest;
 }
 

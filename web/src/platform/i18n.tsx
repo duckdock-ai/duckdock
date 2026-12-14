@@ -182,6 +182,10 @@ const ru = {
     rulesTitle: 'О чём говорить главному агенту', rulesHint: 'О каких событиях задач проекта главный агент узнаёт: в чате появляется короткая строка со ссылками, а сам агент получает её вместе с вашим следующим сообщением. Сам по себе он не просыпается и денег на это не тратит. Как сообщать лично вам — в разделе «Уведомления».',
   },
   notify: {
+    deliveries: {
+      title: 'Доставка в чат', empty: 'Пока ничего не отправлялось', sent: 'Доставлено', sending: 'Отправляется',
+      retrying: (time: string) => `Повтор в ${time}`, failed: (reason: string) => `Не доставлено: ${reason}`, again: 'Отправить снова', all: 'Показать все',
+    },
     title: 'Уведомления',
     matrixTitle: 'О чём и где сообщать',
     matrixHint: 'В DuckDock — колокол на боковой панели. Уведомление — системное, пока DuckDock открыт. Чат — сообщение в подключённый Slack, Telegram или Discord.',
@@ -2527,6 +2531,10 @@ const en: Dict = {
     rulesTitle: 'What the lead agent hears about', rulesHint: 'Which events of the project tasks the lead agent hears about: the chat gets a short line with links, and the agent gets it with your next message. It never starts on its own for them and spends nothing on it. How you yourself are told is in Notifications.',
   },
   notify: {
+    deliveries: {
+      title: 'Chat delivery', empty: 'Nothing sent yet', sent: 'Delivered', sending: 'Sending',
+      retrying: (time: string) => `Retrying at ${time}`, failed: (reason: string) => `Not delivered: ${reason}`, again: 'Send again', all: 'Show all',
+    },
     title: 'Notifications',
     matrixTitle: 'What to tell you and where',
     matrixHint: 'In DuckDock is the bell on the side bar. Notification is a system one while DuckDock is open. Chat is a message to a connected Slack, Telegram or Discord.',

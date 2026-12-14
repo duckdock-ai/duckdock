@@ -14,7 +14,7 @@ export const slack: ServiceSpec = {
   lists: [{ id: 'channels', path: '/api/conversations.list?limit=200&exclude_archived=true&types=public_channel,private_channel', items: 'channels', value: 'id', label: 'name', mustBeTrue: 'ok' }],
   events: [{ id: 'message', name: NEW_MESSAGE, path: '/api/conversations.history?channel={channel}&limit=30', items: 'messages', key: 'ts', mustBeTrue: 'ok', fields: [listedChannel], outputs: [out('text', 'Text', 'Текст'), out('user', 'Author id', 'Id автора'), out('ts', 'Message id', 'Id сообщения')] }],
   actions: [
-    { id: 'message', outputs: [out('ts', 'Message id', 'Id сообщения'), out('channel', 'Channel', 'Канал')], name: messageName, method: 'POST', path: '/api/chat.postMessage', body: '{"channel":"{channel}","text":"{text}"}', fields: [listedChannel, text], mustBeTrue: 'ok' },
+    { id: 'message', outputs: [out('ts', 'Message id', 'Id сообщения'), out('channel', 'Channel', 'Канал')], name: messageName, method: 'POST', path: '/api/chat.postMessage', body: '{"channel":"{channel}","text":"{text}"}', fields: [listedChannel, text], mustBeTrue: 'ok', sent: { message: 'ts', thread: 'ts' } },
     { id: 'reply', name: worded('Reply in a thread', 'Ответ в треде'), method: 'POST', path: '/api/chat.postMessage', body: '{"channel":"{channel}","thread_ts":"{message}","text":"{text}"}', fields: [listedChannel, message, text], mustBeTrue: 'ok' },
     { id: 'reaction', name: reactionName, method: 'POST', path: '/api/reactions.add', body: '{"channel":"{channel}","timestamp":"{message}","name":"{emoji}"}', fields: [listedChannel, message, emoji], mustBeTrue: 'ok' },
     { id: 'topic', name: worded('Set the channel topic', 'Задать тему канала'), method: 'POST', path: '/api/conversations.setTopic', body: '{"channel":"{channel}","topic":"{text}"}', fields: [listedChannel, text], mustBeTrue: 'ok' },
@@ -25,7 +25,7 @@ export const telegram: ServiceSpec = {
   id: 'telegram', category: 'chat', about: { en: 'A bot that sends messages and hears replies', ru: 'Бот, который пишет сообщения и слышит ответы' }, name: 'Telegram', icon: 'telegram', popular: true, site: 'https://t.me/BotFather', fields: [{ key: 'bot_token', secret: true }], auth: { kind: 'address' },
   base: 'https://api.telegram.org/bot{bot_token}', test: { method: 'GET', url: 'https://api.telegram.org/bot{bot_token}/getMe', mustBeTrue: 'ok', account: 'result.username' },
   actions: [
-    { id: 'message', outputs: [SENT], name: worded('Message to a chat', 'Сообщение в чат'), method: 'POST', path: '/sendMessage', body: '{"chat_id":"{channel}","text":"{text}"}', fields: [channel, text], mustBeTrue: 'ok' },
+    { id: 'message', outputs: [SENT], name: worded('Message to a chat', 'Сообщение в чат'), method: 'POST', path: '/sendMessage', body: '{"chat_id":"{channel}","text":"{text}"}', fields: [channel, text], mustBeTrue: 'ok', sent: { message: 'result.message_id' } },
     { id: 'reply', outputs: [SENT], name: worded('Reply to a message', 'Ответ на сообщение'), method: 'POST', path: '/sendMessage', body: '{"chat_id":"{channel}","reply_to_message_id":"{message}","text":"{text}"}', fields: [channel, { ...message, numeric: true }, text], mustBeTrue: 'ok' },
   ],
 };
@@ -39,7 +39,7 @@ export const discord: ServiceSpec = {
   ],
   events: [{ id: 'message', name: NEW_MESSAGE, path: '/api/v10/channels/{channel}/messages?limit=30', items: '', key: 'id', fields: [guild, listedChannel], outputs: [out('content', 'Text', 'Текст'), out('author.username', 'Author', 'Автор'), out('id', 'Message id', 'Id сообщения')] }],
   actions: [
-    { id: 'message', outputs: [out('id', 'Message id', 'Id сообщения')], name: messageName, method: 'POST', path: '/api/v10/channels/{channel}/messages', body: '{"content":"{text}"}', fields: [guild, listedChannel, text] },
+    { id: 'message', outputs: [out('id', 'Message id', 'Id сообщения')], name: messageName, method: 'POST', path: '/api/v10/channels/{channel}/messages', body: '{"content":"{text}"}', fields: [guild, listedChannel, text], sent: { message: 'id' } },
     { id: 'thread', outputs: [out('id', 'Thread id', 'Id треда')], name: worded('Start a thread from a message', 'Начать тред от сообщения'), method: 'POST', path: '/api/v10/channels/{channel}/messages/{message}/threads', body: '{"name":"{title}"}', fields: [guild, listedChannel, message, title] },
     { id: 'reaction', name: reactionName, method: 'PUT', path: '/api/v10/channels/{channel}/messages/{message}/reactions/{emoji}/@me', fields: [guild, listedChannel, message, { ...emoji, whole: true }] },
   ],

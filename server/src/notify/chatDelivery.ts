@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { getProject, notifyStore, type Notice } from '../db.js';
-import { onAnnounced } from '../platform/bus.js';
+import { getProject, type Notice } from '../db.js';
+import { HTTP } from '../platform/http.js';
+import { heldAt, valueAt } from '../platform/heldValue.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
-import { MACHINE_PERSON, notifySettingsOf, recipientsOf } from '../people/notifySettings.js';
+import { MACHINE_PERSON } from '../people/notifySettings.js';
 import { signedBy } from '../people/people.ee.js';
-import { sounds, type ChatTarget } from '../people/notify.shared.js';
+import type { ChatTarget } from '../people/notify.shared.js';
 import { actionRequest } from '../services/actionRequest.js';
 import { METHODS, signedRequest } from '../services/serviceCommands.js';
 import { findConnection, visibleConnections } from '../services/connectionOwner.js';
@@ -24,26 +25,27 @@ export const viewerFor = (person: string): string => (person === MACHINE_PERSON 
 
 export const chatConnections = (viewer: string) => visibleConnections(viewer).filter((c) => messageOf(c.service)).map((c) => ({ id: c.id, name: c.name, service: c.service }));
 
-export async function sendToChat(target: ChatTarget, text: string, viewer: string): Promise<string> {
+export interface ChatSent { problem: string; again: boolean; externalId: string | null; threadId: string | null }
+const failed = (problem: string, again: boolean): ChatSent => ({ problem, again, externalId: null, threadId: null });
+const passing = (status: number) => status === 0 || status === HTTP.tooMany || status >= HTTP.failed;
+
+export async function sendToChat(target: ChatTarget, text: string, viewer: string): Promise<ChatSent> {
   const connection = target.connection ? findConnection(target.connection, viewer) : undefined;
   const action = connection && messageOf(connection.service);
-  if (!connection || !action) return m().notifyChatMissing;
-  if (!target.channel) return m().notifyChatNoChannel;
+  if (!connection || !action) return failed(m().notifyChatMissing, false);
+  if (!target.channel) return failed(m().notifyChatNoChannel, false);
   const { path, body } = actionRequest(action, { channel: target.channel, text });
   const method = METHODS.find((one) => one === action.method) ?? 'POST';
   try {
     const reply = await signedRequest({ connection: connection.id, viewer, method, path, ...(body === undefined ? {} : { body }) });
-    const agreed = reply.ok && (!action.mustBeTrue || !!readJson(reply.body, z.record(z.string(), z.unknown()), {})[action.mustBeTrue]);
-    return agreed ? '' : m().notifyChatRefused(connection.name, reply.status, reply.body.slice(0, PROBLEM_CHARS));
+    const answer = readJson(reply.body, z.unknown(), null);
+    const agreed = reply.ok && (!action.mustBeTrue || !!heldAt(answer, action.mustBeTrue));
+    if (!agreed) return failed(m().notifyChatRefused(connection.name, reply.status, reply.body.slice(0, PROBLEM_CHARS)), passing(reply.status));
+    const idAt = (path?: string) => (path ? valueAt(answer, path) || null : null);
+    return { problem: '', again: false, externalId: idAt(action.sent?.message), threadId: idAt(action.sent?.thread) };
   } catch (e) {
-    return m().notifyChatRefused(connection.name, 0, (e instanceof Error ? e.message : String(e)).slice(0, PROBLEM_CHARS));
+    return failed(m().notifyChatRefused(connection.name, 0, (e instanceof Error ? e.message : String(e)).slice(0, PROBLEM_CHARS)), true);
   }
-}
-
-export async function chatTo(person: string, text: string): Promise<string> {
-  const problem = await sendToChat(notifySettingsOf(person).chat, text, viewerFor(person));
-  if (problem !== (notifyStore.of(person)?.chat_problem ?? '')) notifyStore.save(person, { chat_problem: problem });
-  return problem;
 }
 
 export function noticeText(notice: Pick<Notice, 'project_id' | 'kind' | 'title' | 'text'>): string {
@@ -51,14 +53,3 @@ export function noticeText(notice: Pick<Notice, 'project_id' | 'kind' | 'title' 
   const head = `${m().noticeKinds[notice.kind] ?? notice.kind}: ${notice.title}`;
   return [project ? `${head} · ${project}` : head, notice.text].filter(Boolean).join('\n');
 }
-
-function deliver(notice: Notice) {
-  if (notice.closed || notice.kind === 'digest') return;
-  const now = new Date(notice.created);
-  for (const person of recipientsOf(notice.people)) {
-    if (!sounds(notifySettingsOf(person), notice.kind, 'chat', now)) continue;
-    void chatTo(person, noticeText(notice));
-  }
-}
-
-export const watchChatDelivery = () => onAnnounced({ notice: ({ notice }) => deliver(notice) });

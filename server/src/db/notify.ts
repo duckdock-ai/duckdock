@@ -4,7 +4,7 @@ import { orm } from './connection.js';
 import { notifySettings, type NotifySettingsRow } from './schema/index.js';
 
 export type { NotifySettingsRow } from './schema/index.js';
-type Saved = Partial<Pick<NotifySettingsRow, 'kinds' | 'quiet' | 'chat' | 'digest' | 'digest_sent' | 'chat_problem'>>;
+type Saved = Partial<Pick<NotifySettingsRow, 'kinds' | 'quiet' | 'chat' | 'digest' | 'digest_sent'>>;
 
 export const notifyStore = {
   of: (person: string): NotifySettingsRow | undefined => orm.select().from(notifySettings).where(eq(notifySettings.person, person)).get(),
