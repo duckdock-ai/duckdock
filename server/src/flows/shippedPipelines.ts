@@ -1,6 +1,7 @@
 import { END, PASS, START, type StepLimits } from '../shapes/pipeline.shared.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { WATCH_DEFAULTS, WATCH_SETTINGS } from '../shapes/pullWatch.shared.js';
+import { KEPT_BRANCH_SETTING } from '../shapes/keptBranch.shared.js';
 
 export interface TemplateStep { id: string; kind: string; reads?: boolean; settings?: Record<string, string>; limits?: StepLimits }
 export interface TemplateLine { from: string; to: string; on: string }
@@ -61,4 +62,28 @@ const codePrWatch: PipelineTemplate = {
   lines: [line(START, 'code'), line('code', 'check'), line('check', 'pull'), line('check', 'code', 'fail'), line('pull', 'watch'), line('watch', END), line('watch', 'code', 'fix')],
 };
 
-export const SHIPPED_PIPELINES: PipelineTemplate[] = [council, reviewers, codePrWatch];
+const CHOICE_FORM = JSON.stringify({
+  type: 'object',
+  properties: { choice: { type: 'string', title: 'Chosen option', 'x-duckdock-words': { ru: { title: 'Выбранный вариант' } } }, why: { type: 'string', title: 'Why', 'x-duckdock-widget': 'long', 'x-duckdock-words': { ru: { title: 'Почему' } } } },
+  required: ['choice'],
+});
+const decision: PipelineTemplate = {
+  key: 'decision',
+  steps: [
+    { id: 'options', kind: STEP.work, reads: true, limits: READ },
+    { id: 'decide', kind: STEP.human, settings: { form: CHOICE_FORM } },
+  ],
+  lines: [line(START, 'options'), line('options', 'decide'), line('decide', END), line('decide', 'options', 'changes')],
+};
+
+const spike: PipelineTemplate = {
+  key: 'spike',
+  steps: [
+    { id: 'prototype', kind: STEP.work },
+    { id: 'check', kind: STEP.check },
+    { id: 'person', kind: STEP.human, settings: { [KEPT_BRANCH_SETTING]: 'snapshot' } },
+  ],
+  lines: [line(START, 'prototype'), line('prototype', 'check'), line('check', 'person'), line('check', 'prototype', 'fail'), line('person', END), line('person', 'prototype', 'changes')],
+};
+
+export const SHIPPED_PIPELINES: PipelineTemplate[] = [council, reviewers, codePrWatch, decision, spike];

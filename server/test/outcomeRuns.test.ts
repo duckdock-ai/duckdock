@@ -20,13 +20,16 @@ const closing = (reason: string) => [sse('message_delta', { type: 'message_delta
 const streamOf = (body: string) => new Response(body, { headers: { 'content-type': 'text/event-stream' } });
 const said = (text: string) => streamOf([opening(), sse('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }), sse('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }), sse('content_block_stop', { type: 'content_block_stop', index: 0 }), closing('end_turn')].join(''));
 const calls = (name: string, input: object) => streamOf([opening(), sse('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: `call-${name}`, name, input: {} } }), sse('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }), sse('content_block_stop', { type: 'content_block_stop', index: 0 }), closing('tool_use')].join(''));
+const PROTOTYPE = 'Prototype the shortcut';
 const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
 const model = Bun.serve({
   hostname: '127.0.0.1', port: 0,
   fetch: async (req) => {
     if (new URL(req.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     const { messages } = askedShape.parse(await req.json());
-    return answered(messages) === 0 ? calls('report_result', { summary: 'Read it; nothing to change.' }) : said('Done.');
+    const step = answered(messages);
+    if (JSON.stringify(messages[0]?.content ?? '').includes(PROTOTYPE)) return step === 0 ? calls('Write', { file_path: 'shortcut.txt', content: '@daily\n' }) : step === 1 ? calls('report_result', { summary: 'It is feasible.' }) : said('Done.');
+    return step === 0 ? calls('report_result', { summary: 'Read it; nothing to change.' }) : said('Done.');
   },
 });
 
@@ -86,4 +89,18 @@ test.if(sandboxReady())('accepting the result of a task that changed no files co
   await finished(task.id);
   const check = new Database(join(dock.home, 'duckdock.db'), { readonly: true });
   try { expect(z.object({ confirmed: z.number() }).parse(check.query("SELECT confirmed FROM memory WHERE id = 'finding'").get()).confirmed).toBe(1); } finally { check.close(); }
+}, TEST_WITHIN_MS);
+
+test.if(sandboxReady())('accepting a spike merges nothing, removes its branch and keeps a snapshot of the work', async () => {
+  const spike = await dock.call('pipeline.from_template', { template: 'spike', agents: { prototype: 'Fake coder' } }, idShape);
+  const task = await dock.call('task.create', { project_id: projectId, title: PROTOTYPE, pipeline: spike.id, changes_files: true, start: true }, idShape);
+  const waits = await waiting(task.id);
+  expect(waits.branch).toStartWith('duckdock/');
+  await dock.call('task.approve', { id: task.id }, z.unknown());
+  const done = await finished(task.id);
+  expect(done.branch).toBeNull();
+  expect(git(repo, 'branch', '--list', 'duckdock/*')).toBe('');
+  expect(git(repo, 'for-each-ref', '--format=%(refname)', 'refs/duckdock/snapshots')).toContain(task.id);
+  expect(git(repo, 'show', 'main:README.md')).toBe('x');
+  expect(z.object({ decided: z.object({ text: z.string() }) }).parse(JSON.parse(done.report)).decided.text).toContain('snapshot');
 }, TEST_WITHIN_MS);

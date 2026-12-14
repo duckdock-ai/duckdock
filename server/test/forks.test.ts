@@ -65,8 +65,15 @@ test('a join waits only while a branch is alive, so a skipped branch never makes
 test('the shipped templates are made only of general ducks and pass the publish check', async () => {
   const { SHIPPED_PIPELINES } = await import('../src/flows/shippedPipelines.js');
   for (const template of SHIPPED_PIPELINES) {
-    const stages = template.steps.map((one) => ({ id: one.id, name: one.id, kind: one.kind, agent_id: '', ...(one.settings ? { settings: one.settings } : {}) }));
+    const stages = template.steps.map((one) => ({ id: one.id, name: one.id, kind: one.kind, agent_id: '', ...(one.settings ? { settings: one.settings } : {}), ...(one.limits ? { limits: one.limits } : {}) }));
     expect(stages.every((one) => stepType(one.kind) !== undefined)).toBe(true);
     expect(flowProblems({ stages, edges: template.lines })).toEqual([]);
   }
+});
+
+test('a step that only reads needs no proof before a person, and a person alone still needs a line for the return', () => {
+  const options = { id: 'options', name: 'Options', kind: 'work', agent_id: '', limits: { files: 'read' as const } };
+  const decide = { id: 'decide', name: 'Decide', kind: 'human', agent_id: '' };
+  expect(flowProblems({ stages: [options, decide], edges: [{ from: START, to: 'options', on: PASS }, { from: 'options', to: 'decide', on: PASS }, { from: 'decide', to: END, on: PASS }, { from: 'decide', to: 'options', on: 'changes' }] })).toEqual([]);
+  expect(flowProblems({ stages: [decide], edges: [{ from: START, to: 'decide', on: PASS }, { from: 'decide', to: END, on: PASS }] })).toEqual([{ kind: 'noLine', step: 'Decide', outcome: 'changes' }]);
 });

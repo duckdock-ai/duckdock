@@ -10,7 +10,8 @@ import { accept, awaitsDecision, decisionForm, personStage, stepsAhead } from '.
 import { checkedValues } from '../platform/fieldCheck.js';
 import { m } from '../platform/i18n.js';
 import { announce } from '../platform/bus.js';
-import { mergedState, undoMerge, type Merged } from '../platform/git.js';
+import { dropTaskCopy, mergedState, snapshotWorktree, SNAPSHOT_DAYS, undoMerge, type Merged } from '../platform/git.js';
+import { KEPT_BRANCH, KEPT_BRANCH_SETTING } from '../shapes/keptBranch.shared.js';
 import { moveOf, signed } from './taskCommands.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import { evidenceMoved } from '../flows/evidence.js';
@@ -18,6 +19,7 @@ import { gateOf, unmetOf, type Gate } from '../flows/gate.js';
 import { logDecision } from './decisionLog.js';
 
 const CHANGES = 'changes';
+const SNAPSHOT = KEPT_BRANCH[1];
 const LOG_DAYS = 30;
 const LOG_DAYS_MAX = 365;
 const OVERRIDE_CHARS = 1000;
@@ -38,7 +40,21 @@ function waiting(id: string, actor: Actor) {
   return { task, project };
 }
 
-function acceptedLine(task: Task, project: Project, steps: Stage[]): { line: string; echo: boolean } {
+function approvedText(task: Task, ahead: string[], snapshot: boolean): string {
+  if (ahead.length) return m().approvedThen(ahead.join(' → '));
+  return task.branch && !snapshot ? m().approvedKept(task.branch) : m().approved;
+}
+
+async function keptAsSnapshot(task: Task, project: Project, steps: Stage[]): Promise<boolean> {
+  if (steps.length || !task.branch || personStage(task)?.settings?.[KEPT_BRANCH_SETTING] !== SNAPSHOT) return false;
+  await snapshotWorktree(project, task);
+  await dropTaskCopy(project, task);
+  setTask(task.id, { worktree: null, branch: null }, false);
+  return true;
+}
+
+function acceptedLine(task: Task, project: Project, steps: Stage[], snapshot: boolean): { line: string; echo: boolean } {
+  if (snapshot) return { line: m().decidedSnapshot(task.title, SNAPSHOT_DAYS), echo: true };
   const merge = steps.find((s) => stepType(s.kind)?.merges === true);
   if (merge) return { line: m().decidedApplying(task.title, merge.settings?.into?.trim() || project.base_branch), echo: false };
   if (steps.length) return { line: m().decidedThen(task.title, steps.map((s) => s.name).join(' → ')), echo: true };
@@ -83,8 +99,9 @@ export const taskApprove = define({
     const values = form ? checkedValues(form, input.values ?? {}) : undefined;
     const steps = stepsAhead(task, project);
     const ahead = steps.map((s) => s.name);
-    addEvent(task.id, 'review', signed(actor), ahead.length ? m().approvedThen(ahead.join(' → ')) : task.branch ? m().approvedKept(task.branch) : m().approved, { detail: JSON.stringify({ verdict: PASS }) });
-    const decision = acceptedLine(task, project, steps);
+    const snapshot = await keptAsSnapshot(task, project, steps);
+    addEvent(task.id, 'review', signed(actor), approvedText(task, ahead, snapshot), { detail: JSON.stringify({ verdict: PASS }) });
+    const decision = acceptedLine(task, project, steps, snapshot);
     noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(missed && override ? { override } : {}) } });
     const overridden = missed && !!override;
     logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });

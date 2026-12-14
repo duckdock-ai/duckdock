@@ -141,7 +141,7 @@ export function flowProblems(flow: Pick<Flow, 'stages' | 'edges'>, writes: (s: S
   for (const s of flow.stages) {
     if (!reached.has(s.id)) { problems.push({ kind: 'unreached', step: s.name }); continue; }
     for (const o of outcomesOf(stepType(s.kind)?.outcomes, s)) if (!flow.edges.some((e) => e.from === s.id && e.on === o.id)) problems.push({ kind: 'noLine', step: s.name, outcome: o.id });
-    if (isAuthor(s)) problems.push(...unprovenAfter(s, flow));
+    if (isAuthor(s) && writes(s)) problems.push(...unprovenAfter(s, flow));
     if (endlessFrom(s, flow)) problems.push({ kind: 'endless', step: s.name });
     if (delivers(s) && !writerBefore(s, flow, writes)) problems.push({ kind: 'noWriter', step: s.name });
   }
