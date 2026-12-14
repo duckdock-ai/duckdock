@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { GITHUB_API, GITHUB_SITE, appJwt, mintToken, openPull, pushEnv, readBotEnv, readKey, redact, revokeToken, type Repository } from './bot-github.js';
+import { GITHUB_API, GITHUB_SITE, TOKEN_PERMISSIONS, appJwt, mintToken, openPull, pushEnv, readBotEnv, readKey, redact, revokeToken, tokenPermissions, touchesWorkflows, type Repository } from './bot-github.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MANIFEST_REPOSITORY = /^github:([\w.-]+)\/([\w.-]+)$/;
@@ -29,8 +29,23 @@ function currentBranch(): string {
   return branch;
 }
 
+const remoteAddress = (repository: Repository) => `${GITHUB_SITE}/${repository.owner}/${repository.name}.git`;
+
+function remoteTip(repository: Repository, branch: string, token: string): string | null {
+  const fetched = git(['fetch', '--quiet', '--no-tags', remoteAddress(repository), `refs/heads/${branch}`], pushEnv(token));
+  return fetched.code === 0 ? git(['rev-parse', 'FETCH_HEAD']).out : null;
+}
+
+function pushedFiles(repository: Repository, branch: string, base: string, token: string): string[] {
+  const since = remoteTip(repository, branch, token) ?? remoteTip(repository, base, token);
+  if (!since) throw new Error(`Neither ${branch} nor ${base} could be fetched from ${repository.owner}/${repository.name}`);
+  const listed = git(['log', '--name-only', '--format=', `${since}..HEAD`]);
+  if (listed.code !== 0) throw new Error(`git log ${since}..HEAD failed: ${listed.out}`);
+  return listed.out.split('\n').filter(Boolean);
+}
+
 function push(repository: Repository, branch: string, token: string) {
-  const ran = git(['push', `${GITHUB_SITE}/${repository.owner}/${repository.name}.git`, `HEAD:refs/heads/${branch}`], pushEnv(token));
+  const ran = git(['push', remoteAddress(repository), `HEAD:refs/heads/${branch}`], pushEnv(token));
   if (ran.out) process.stderr.write(`${redact(ran.out, token)}\n`);
   if (ran.code !== 0) throw new Error(`git push failed with code ${ran.code}`);
 }
@@ -43,8 +58,15 @@ async function main() {
   const repository = manifestRepository();
   const branch = currentBranch();
   const jwt = appJwt(settings.appId, readKey(settings.keyFile), Math.floor(Date.now() / MILLISECONDS));
-  const { token } = await mintToken({ api: GITHUB_API, jwt, repository });
+  const narrow = await mintToken({ api: GITHUB_API, jwt, repository, permissions: TOKEN_PERMISSIONS });
+  let token = narrow.token;
   try {
+    const files = pushedFiles(repository, branch, args.base, token);
+    if (touchesWorkflows(files)) {
+      await revokeToken(GITHUB_API, token);
+      token = (await mintToken({ api: GITHUB_API, jwt, repository, permissions: tokenPermissions(files) })).token;
+      process.stderr.write('the pushed commits change workflows: the token carries Workflows write\n');
+    }
     push(repository, branch, token);
     const pull = await openPull({ api: GITHUB_API, token, repository, head: branch, base: args.base, title: args.title, body });
     process.stderr.write(`author: ${pull.author}\n`);
