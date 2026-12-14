@@ -62,3 +62,10 @@ test('a path that runs through a file is touched without an error', () => {
   const repo = repoWith({ [AGENT_RULES]: 'Root rules.', scratch: 'a file, not a folder' });
   expect(nearRules(repo, READS_ITSELF.nothing)(['scratch/sum.ts'])).toEqual([]);
 });
+
+test('a shell command touches the paths among its words', () => {
+  expect(touchedPaths({ command: 'tail -n 30 web/src/styles/chat.css && grep -n hint docs/engineering.md | head -5' })).toEqual(['web/src/styles/chat.css', 'docs/engineering.md']);
+  expect(touchedPaths({ command: "printf '%s' '.x {}' >> web/src/a.css" })).toContain('web/src/a.css');
+  const repo = repoWith({ [join('web', AGENT_RULES)]: 'Web rules.', [join('web', 'a.css')]: '' });
+  expect(nearRules(repo, READS_ITSELF.nothing)(touchedPaths({ command: 'cat web/a.css' })).map((file) => file.text)).toEqual(['Web rules.']);
+});

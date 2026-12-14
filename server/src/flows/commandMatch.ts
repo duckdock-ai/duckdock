@@ -3,7 +3,7 @@ import { posix } from 'node:path';
 import { baseName, GLOB_MARK, programsAt, SHORT_OPTIONS, systemPath, WILDCARD_ONLY } from './commandFloor.js';
 import { opaqueCommand } from './commandKinds.js';
 import { callAt, hasSubstitution, homeExpanded, scriptsOf, siteOf, strippedCall, walk, type Site } from './shellCalls.js';
-import { MAX_SHELL_NESTING } from './shellWords.js';
+import { MAX_SHELL_NESTING } from '../platform/shellWords.js';
 
 export const TARGET_CLASSES = ['system', 'home', 'outside', 'secret', 'remote', 'socket'] as const;
 export type TargetClass = (typeof TARGET_CLASSES)[number];

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { m } from '../../platform/i18n.js';
 import { real } from './duckdock/scope.js';
+import { shellPieces } from '../../platform/shellWords.js';
 
 export const MAX_RULES_BYTES = 40_000;
 const BYTES_PER_KB = 1000;
@@ -85,11 +86,17 @@ export function rulesChain(cwd: string, reads: ReadsItself): string {
 
 const PATH_KEYS = ['file_path', 'path', 'notebook_path'];
 const PATCHED_FILE = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm;
+const MAX_COMMAND_WORDS = 64;
+const PATH_WORD = /^[^-$][^\s:]*\/|^[^-$][^\s:/]*\.[A-Za-z0-9]+$/;
+
+const REDIRECT = /[<>]/;
+const commandPaths = (command: string): string[] => shellPieces(command).flatMap((piece) => (REDIRECT.test(piece.lead) ? piece.argv : piece.argv.slice(1))).filter((word) => PATH_WORD.test(word)).slice(0, MAX_COMMAND_WORDS);
 
 export function touchedPaths(input: Record<string, unknown>): string[] {
   const named = PATH_KEYS.flatMap((key) => { const value = input[key]; return typeof value === 'string' && value ? [value] : []; });
   const patch = typeof input.input === 'string' ? [...input.input.matchAll(PATCHED_FILE)].flatMap((found) => (found[1] ? [found[1].trim()] : [])) : [];
-  return [...named, ...patch];
+  const command = typeof input.command === 'string' ? commandPaths(input.command) : [];
+  return [...named, ...patch, ...command];
 }
 
 export type NearRules = (paths: string[]) => RulesFile[];
