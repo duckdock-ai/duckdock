@@ -5,9 +5,11 @@ and a person's decision, each in its own git worktree. Thank you for helping.
 
 ## Before you start
 
-- **A bug**: open an issue with the steps, what you expected and what happened. A fix may come with it.
-- **A feature or a change of behaviour**: open an issue first and wait for a maintainer's answer. A large
-  pull request nobody agreed to is likely to be declined, however good the code.
+- **A bug**: open an issue with the form *Something does not work*: the steps, what you expected and
+  what happened. A fix may come with it.
+- **A feature or a change of behaviour**: open an issue with the form *Something DuckDock should do* and
+  wait for a maintainer's answer. A large pull request nobody agreed to is likely to be declined,
+  however good the code.
 - **A vulnerability**: do not open an issue. See `SECURITY.md`.
 
 ## Set up
@@ -58,10 +60,11 @@ A fix for an already released version, when it cannot wait for the next one, goe
 the release branch of its minor version, under the same rules as `main`, and is then cherry-picked into `main`
 by a second pull request; `RELEASING.md` has the steps.
 
-CI runs the same gate in parallel jobs. A pull request merges with three checks green, **All checks
-pass**, **Commit messages** and **CLA Check**, and a maintainer's approval. Changes to the desktop app
-also build it on macOS, Windows and Linux. `.github/WORKFLOWS.md` describes every workflow; how versions
-and releases are made is in `RELEASING.md`.
+CI runs the same gate in parallel jobs. A pull request merges with two checks green, **All checks
+pass** and **Commit messages**, no new CodeQL alert of high security severity or of error level, and a
+maintainer's approval given after its last push. Changes to the desktop app also build it on macOS,
+Windows and Linux. `.github/WORKFLOWS.md` describes every workflow; how versions and releases are made
+is in `RELEASING.md`.
 
 ## Work written with an AI agent
 
@@ -85,10 +88,10 @@ request with exactly this sentence:
 
 > I have read the contributor licence agreement and I agree to it.
 
-You sign once; later pull requests find the signature. Everyone whose commits are in the pull request
-signs, so the author email of each commit must belong to a GitHub account. The check **CLA Check** says
-who is missing; comment `/cla-check` to run it again. The name, the logo and the mascots are not
-part of the code's licence; `TRADEMARK.md` says what may be done with them.
+You sign once. Everyone whose commits are in the pull request signs, so the author email of each commit
+must belong to a GitHub account. The workflow that checks and records signatures (`cla.yml`, status
+**CLA Check**) is turned off in the repository for now and is not a required check. The name, the logo
+and the mascots are not part of the code's licence; `TRADEMARK.md` says what may be done with them.
 
 ## Review
 
@@ -98,6 +101,14 @@ conversation is the author's job once it is answered.
 When a maintainer asks for changes, the pull request gets the label `waiting-for-author`. If nothing
 happens on it for 30 days it is marked `stale`, and 14 days later it is closed. Any push or reply resets
 the clock, and a closed pull request can be reopened.
+
+## Labels
+
+`scripts/repo-settings.ts` keeps the list of labels and deletes one that is not in it, unless an open
+issue or pull request carries it. Issues: `bug` and `needs-repro` come with a bug report until a
+maintainer has seen it happen; `waiting-for-reporter` means the reporter was asked for more;
+`good first issue` and `help wanted` mark work open to anyone. Pull requests: `feature`, `fix`, `docs` and
+`breaking` (a `!` after the type in the title) are set from the title and sort the release notes.
 
 ## For maintainers
 
