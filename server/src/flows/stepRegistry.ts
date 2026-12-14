@@ -1,6 +1,7 @@
-import type { StepResult } from '../shapes/stepResult.shared.js';
 import type { Project, Stage, Task } from '../db/types.js';
 import type { Performer } from '../shapes/performers.shared.js';
+import type { Held, StepResult } from '../shapes/stepResult.shared.js';
+import type { Tried } from '../shapes/stepValues.shared.js';
 import { STEP_SECTIONS, type StepSection } from '../shapes/steps.shared.js';
 
 export interface StepOutcome {
@@ -17,8 +18,9 @@ export interface StepType {
   section: StepSection;
   outcomes: StepOutcome[];
   readOnly?: boolean;
-  standard?: 'after-work' | 'last' | 'delivery';
+  standard?: 'after-work' | 'last' | 'delivery' | 'pull-delivery';
   merges?: boolean;
+  records?: string[];
   delivers?: boolean;
   how?: 'knowledgeHow';
   ask?: 'knowledgeAsk';
@@ -34,10 +36,12 @@ export interface StepType {
   words?: Record<string, StepWords>;
 }
 
+export interface TryOut { stage: Pick<Stage, 'name' | 'settings'>; task: Task | null; author: string }
 export interface StepRun {
   idle?: (project: Project) => boolean;
   inWorktree?: true;
   trial?: true;
+  tryOut?: (asked: TryOut) => Promise<Tried | Held>;
   run: (ctx: { task: Task; project: Project; stage: Stage; timeoutMs: number }) => Promise<StepResult>;
 }
 

@@ -1,5 +1,5 @@
 import { type StepResult, type Waiting, ends, holds, waits } from '../shapes/stepResult.shared.js';
-import { stepType, PASS } from './steps.js';
+import { recordsEvidence, stepType, PASS } from './steps.js';
 import { BLOCK, formatResult, formatReview, REPORT_SUMMARY_CHARS, VERDICTS, type Blocked, type Verdict } from './runtools.js';
 import { addEvent, evidenceOfTask, getTask, noteReport, setTask, type Project, type Task } from '../db.js';
 import { endingOf, handTo } from './handoff.js';
@@ -10,7 +10,6 @@ import { heldForAsks, readsOnly } from './agentLimits.js';
 import { m } from '../platform/i18n.js';
 import { addedComments } from './noComments.js';
 import { AgentRun } from './agentRun.js';
-import { STEP } from '../shapes/steps.shared.js';
 import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
@@ -127,7 +126,7 @@ const lastFindings = (taskId: string, step: string): SettledFinding[] => {
 
 export async function judged(task: Task, run: AgentRun): Promise<Exclude<StepResult, Waiting>> {
   const review = reviewOf(run);
-  if (review && run.at.stage.kind === STEP.review) {
+  if (review && recordsEvidence(run.at.stage.kind, EVIDENCE_KIND.review)) {
     const settled = review.verdict === PASS ? lastFindings(task.id, run.at.stage.name) : [];
     if (settled.length) proposeGotcha(getTask(task.id) ?? task, run.at.stage.name, settled);
     const findings = review.findings.map((one) => ({ ...one, state: 'open' }));

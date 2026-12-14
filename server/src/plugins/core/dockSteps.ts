@@ -1,11 +1,11 @@
 import { branchStep } from '../../flows/branchStep.js';
 import { commandStep } from '../../flows/commandStep.js';
-import { requestStep, serviceStep } from '../../flows/serviceStep.js';
+import { requestStep, serviceStep, triedAction, triedRequest } from '../../flows/serviceStep.js';
 import { environmentsOf, refreshEnvironment } from '../../projects/environments.js';
 import { definePlugin } from '../plugin.js';
 import { stepRuns, type StepRun } from '../../flows/stepRegistry.js';
 import { type StepResult, type Waiting, ends, holds, waits } from '../../shapes/stepResult.shared.js';
-import { PASS } from '../../flows/steps.js';
+import { PASS, stepType } from '../../flows/steps.js';
 import { STEP } from '../../shapes/steps.shared.js';
 import { getTask, noteReport, setTask, type Project, type Stage, type Task } from '../../db.js';
 import { echoDecision } from '../../people/attention.js';
@@ -18,7 +18,8 @@ import { m } from '../../platform/i18n.js';
 import { conditionStep, switchStep } from '../../flows/conditionStep.js';
 import { callStep, eachStep } from '../../flows/callStep.js';
 import { MINUTE_MS } from '../../platform/units.js';
-import { flowOf, stepStarted } from '../../flows/flow.js';
+import { stepStarted } from '../../flows/flow.js';
+import { routeIfAny, stepsAhead } from '../../flows/dispatcher.js';
 import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, checksStep, pullStep } from '../../flows/hosting.js';
 import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
@@ -69,8 +70,9 @@ async function deliver(project: Project, task: Task, stage: Stage): Promise<Excl
   return ends(PASS, { note, output: { ...delivered, commit: delivered.after } });
 }
 
+const mergesAt = (stage: Stage) => stepType(stage.kind)?.merges === true;
 export async function mergeOutlook(project: Project, task: Task) {
-  const stage = flowOf(task)?.stages.find((one) => one.kind === STEP.merge);
+  const stage = stepsAhead(task, project).find(mergesAt) ?? routeIfAny(task)?.stages.find(mergesAt);
   const plan = stage ? mergePlanOf(project, task, stage) : { into: project.base_branch, method: mergeMethodOf(undefined), sync: true };
   return { ...(await mergeState(project, task, plan.into)), into: plan.into, method: plan.method, sync: plan.sync, branch: task.branch ?? '' };
 }
@@ -159,7 +161,7 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       return waits(Date.now() + minutes * MINUTE_MS);
     },
   },
-  [STEP.request]: { trial: true, run: async ({ task, stage }) => requestStep(task, stage) },
+  [STEP.request]: { trial: true, tryOut: triedRequest, run: async ({ task, stage }) => requestStep(task, stage) },
   [STEP.own]: { run: async ({ task, stage }) => commandStep(task, stage) },
   [STEP.condition]: { trial: true, run: async ({ task, stage }) => conditionStep(task, stage) },
   [STEP.switch]: { trial: true, run: async ({ task, stage }) => switchStep(task, stage) },
@@ -168,6 +170,7 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
   [STEP.each]: { run: async ({ task, stage }) => eachStep(task, stage) },
   [STEP.service]: {
     trial: true,
+    tryOut: triedAction,
     run: async ({ task, stage }) => {
       if (task.wake) setTask(task.id, { wake: null }, false);
       return serviceStep(task, stage, { since: stepStarted(task.id), woken: !!task.wake, withinMs: policyOf(stage).timeoutMs || CHECKS_WITHIN_MS });

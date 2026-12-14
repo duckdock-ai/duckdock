@@ -10,9 +10,9 @@ import { actionRequest } from '../services/actionRequest.js';
 import { ACTION_INPUT, filledPath, refOf, runSince, type RunWatch, type ServiceAction } from '../services/services.shared.js';
 import { type StepResult, type Held, ends, holds, waits, isHeld } from '../shapes/stepResult.shared.js';
 import { PASS } from './steps.js';
-import { STEP } from '../shapes/steps.shared.js';
 import { answerFields } from './stepField.js';
-import type { AnswerField } from '../shapes/stepValues.shared.js';
+import type { Tried } from '../shapes/stepValues.shared.js';
+import type { TryOut } from './stepRegistry.js';
 import { withTask } from './stepText.js';
 
 const REFUSAL_CHARS = 600;
@@ -104,12 +104,16 @@ export async function serviceStep(task: Task, stage: Stage, waiting: Waiting): P
   return settled(stage, acting.sending.via, await send(task, stage, acting.sending));
 }
 
-export interface Tried { passed: boolean; status: number; sent: string; answer: string; fields: AnswerField[] }
-export async function triedStep(kind: string, stage: Settings, task: Task | null, author: string): Promise<Tried | Held> {
-  const asked = kind === STEP.request ? requestOf(stage, task, author) : actionOf(stage, task, author);
-  if (isHeld(asked)) return asked;
-  const sending = 'sending' in asked ? asked.sending : asked;
+async function tried(sending: Sending): Promise<Tried> {
   const { method, path, body } = sending;
   const { reply, agreed } = await answered(sending);
   return { passed: agreed, status: reply.status, sent: `${method} ${path}${body ? `\n${body}` : ''}`, answer: reply.body, fields: answerFields(reply.body) };
+}
+export async function triedRequest({ stage, task, author }: TryOut): Promise<Tried | Held> {
+  const asked = requestOf(stage, task, author);
+  return isHeld(asked) ? asked : tried(asked);
+}
+export async function triedAction({ stage, task, author }: TryOut): Promise<Tried | Held> {
+  const asked = actionOf(stage, task, author);
+  return isHeld(asked) ? asked : tried(asked.sending);
 }

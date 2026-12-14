@@ -1,7 +1,7 @@
 import { getProject, type Stage, type Task } from '../db.js';
 import { routeIfAny, skipped, stepsAhead } from './dispatcher.js';
 import { stageAt } from './route.js';
-import { stepType } from './steps.js';
+import { stageHas, stepType } from './steps.js';
 import { lendHas, lendValue } from './stepText.js';
 
 const YES = 'yes';
@@ -17,7 +17,7 @@ export function delivers(task: Task): boolean {
 function hasStep(task: Task, kind: string): boolean {
   const project = getProject(task.project_id);
   const route = routeIfAny(task);
-  return !!project && !!route && everyStage(route.stages).some((stage) => stage.kind === kind && !skipped(stage, project));
+  return !!project && !!route && everyStage(route.stages).some((stage) => stageHas(stage, kind) && !skipped(stage, project));
 }
 
 lendValue('task.delivers', (task) => said(delivers(task)));
