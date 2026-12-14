@@ -18,6 +18,7 @@ import { IsolationSettings } from '../projects/Isolation';
 import { schemaOf, valuesOf, type Property } from '../platform/props';
 import { PropertyEditor } from '../platform/PropertyEditor';
 import { StatusesEditor } from './StatusesEditor';
+import { StatusRules } from '../platform/StatusRules';
 import { ask } from '../platform/confirm';
 import { PARTS, type Part } from '../projects/parts';
 import { Button } from '@astryxdesign/core/Button';
@@ -257,7 +258,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
     notices: () => <SettingGroup mark="notify" title={t.notices.rulesTitle} hint={t.notices.rulesHint}><div className="set-free">{rulesTable}</div></SettingGroup>,
     fields: () => (
         <>
-          <div {...pointMark('setting', 'statuses')}><StatusesEditor statuses={statuses} onChange={setStatuses} /></div>
+          <div {...pointMark('setting', 'statuses')}><StatusesEditor statuses={statuses} onChange={setStatuses} rules={<StatusRules project={project} state={state} />} /></div>
           <SettingGroup mark="properties" title={t.settings.propsTitle} hint={t.settings.propsHint} more={t.settings.propsMore}><PropertyEditor props={props} onChange={setProps} flows={state.pipelines} usedBy={usedBy} locked={pluginProps} /></SettingGroup>
           <SettingGroup mark="links" title={t.settings.linksTitle} hint={t.settings.linksHint}><div className="set-free"><ProjectLinks project={project} state={state} links={links} onChange={setLinks} /></div></SettingGroup>
         </>

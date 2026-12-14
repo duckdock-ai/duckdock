@@ -17,7 +17,7 @@ import { readJson } from '../platform/stored.js';
 
 const MINUTE_MS = 60_000;
 const CALL_CHECK_MINUTES = 10;
-const WHOLE = new RegExp(`^\\{\\{(${INPUT_VALUE.replace('.', '\\.')}|${PROP_VALUE.replace('.', '\\.')})\\.([\\w-]+)\\}\\}$`);
+const WHOLE = new RegExp(`^\\{\\{(${INPUT_VALUE.replace('.', '\\.')}|${PROP_VALUE.replace('.', '\\.')})\\.([\\w-]+(?:\\.[\\w-]+)?)\\}\\}$`);
 const NUMERIC = new Set<Field['kind']>(['number', 'integer']);
 const MAX_EACH = 50;
 

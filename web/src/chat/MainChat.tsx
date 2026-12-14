@@ -211,7 +211,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, notify, queue, t
       )}
       {state === 'failed' && <ChatSystemMessage>{t.chat.failed}</ChatSystemMessage>}
       {feed.top}
-      {feed.shown.map((item) => (item.kind === 'steps' ? <Steps key={item.id} lines={item.lines} /> : (item.line.role === 'follow_up' ? <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} /> : <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} />)))}
+      {feed.shown.map((item) => (item.kind === 'steps' ? <Steps key={item.id} lines={item.lines} /> : (item.line.role === 'follow_up' ? <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} /> : item.line.role === 'waiting' ? <WaitingLine key={item.line.id} line={item.line} tasks={tasks} /> : <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} />)))}
       {busy && live.text && (
         <ChatMessage sender="assistant" name={t.chat.agent}>
           <ChatMessageBubble variant="ghost"><AgentText text={live.text} /></ChatMessageBubble>
@@ -383,9 +383,9 @@ function waitingOf(text: string): WaitingTask[] {
     return tasks.flatMap((x) => (x && typeof x === 'object' && 'id' in x && 'title' in x && typeof x.id === 'string' && typeof x.title === 'string' ? [{ id: x.id, title: x.title, kind: 'kind' in x && typeof x.kind === 'string' ? x.kind : '' }] : []));
   } catch { return []; }
 }
-function WaitingLine({ line }: { line: ChatLine }) {
+function WaitingLine({ line, tasks: now }: { line: ChatLine; tasks: Task[] }) {
   const t = useT();
-  const tasks = waitingOf(line.text);
+  const tasks = waitingOf(line.text).filter((task) => !!now.find((x) => x.id === task.id)?.waiting);
   if (!tasks.length) return null;
   return (
     <ChatSystemMessage>
@@ -403,7 +403,6 @@ function Line({ line, doing, pages, shown, past = false }: LineProps) {
   if (line.role === 'tool') return <Steps lines={[line]} />;
   if (line.role === 'system') return <ChatSystemMessage>{line.text}</ChatSystemMessage>;
   if (line.role === 'decision') return <DecisionCard line={line} />;
-  if (line.role === 'waiting') return <WaitingLine line={line} />;
   if (line.role === 'knowledge') return <SavedLine line={line} pages={pages} />;
   if (line.role === 'shell') return <RanLine line={line} />;
   if (line.role === 'failure') return <FailureLine line={line} />;

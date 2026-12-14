@@ -40,7 +40,7 @@ export function registerCommands(program: Command) {
       hint('Next', say('run <command> --shape'));
     });
 
-  program.command('run').description('Run one command of the running DuckDock by name, as the operator of this machine')
+  program.command('run').description('Run one command of the running DuckDock by name, as the owner of this machine')
     .argument('<command>', `A name from \`${say('commands')}\``).argument('[fields...]', 'The input, as name=value; a value is read as JSON when it is JSON')
     .option('--input <json>', 'The whole input as one JSON object').option('--shape', 'Show the input the command takes and do not run it').option('--json', 'Print JSON')
     .action(async (name: string, fields: string[], opts: { input?: string; shape?: boolean; json?: boolean }) => {
