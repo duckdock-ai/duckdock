@@ -48,7 +48,7 @@ published repository leaves `evals/results/` out.
 - `src/runtimes.ts` — the runtime under test. The worker points every worker agent of the fresh DuckDock
   at it: `duckdock` and `claude-code` on an Anthropic connection (the scripted model, the key in
   `EVAL_ANTHROPIC_API_KEY`, or else the machine's Claude Code login), `codex` on a Codex connection. The
-  lead agent runs on Claude Code in every case. `--model` sets the model of the worker agents, the lead
+  lead agent runs on the runtime under test too (`chat_runtime`, on the same connection). `--model` sets the model of the worker agents, the lead
   agent and the doubter. A runtime DuckDock reports as not available, or `duckdock` without a key, is
   skipped: the worker exits 4, and the orchestrator stops that runtime's cells and lists it under
   *Skipped runtimes*.

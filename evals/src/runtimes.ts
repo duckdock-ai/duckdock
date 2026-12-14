@@ -11,6 +11,7 @@ export const MODEL_KEY = 'EVAL_ANTHROPIC_API_KEY';
 const ANTHROPIC_RUNTIME = 'claude-code';
 const LEAD_CONNECTION = 'chat_connection';
 const LEAD_MODEL = 'chat_model';
+const LEAD_RUNTIME = 'chat_runtime';
 const DOUBT_MODEL = 'doubt_model';
 
 export class Skipped extends Error {}
@@ -62,6 +63,6 @@ export async function setUpRuntime(instance: Instance, plan: RuntimePlan): Promi
   const connection = await workerConnection(instance, plan, anthropic.id);
   const model = workerModel(plan);
   for (const agent of seen.agents) await command(instance, 'agent.update', { id: agent.id, runtime: plan.runtime, connection_id: connection, ...(model ? { model } : {}) }, z.unknown());
-  const lead = plan.scriptedUrl ? SCRIPTED_MODEL : plan.model;
-  await command(instance, 'settings.set', { ...(anthropic.own ? { [LEAD_CONNECTION]: anthropic.id } : {}), ...(lead ? { [LEAD_MODEL]: lead, [DOUBT_MODEL]: lead } : {}) }, z.unknown());
+  const leadConnection = connection !== anthropic.id || anthropic.own ? connection : null;
+  await command(instance, 'settings.set', { [LEAD_RUNTIME]: plan.runtime, ...(leadConnection ? { [LEAD_CONNECTION]: leadConnection } : {}), ...(model ? { [LEAD_MODEL]: model, [DOUBT_MODEL]: model } : {}) }, z.unknown());
 }
