@@ -14,7 +14,7 @@ const recordShape = z.object({ kind: z.string(), source: z.string(), status: z.s
 const evidenceShape = z.object({ kinds: z.array(shownShape), records: z.array(recordShape) });
 const taskShape = z.object({ id: z.string(), status: z.string(), branch: z.string().nullable(), worktree: z.string().nullable(), evidence: z.array(shownShape).optional() });
 const stateShape = z.object({ tasks: z.array(taskShape) });
-const askedShape = z.object({ system: z.unknown().optional(), tools: z.array(z.object({ name: z.string() })).optional(), messages: z.array(z.object({ role: z.string(), content: z.unknown() })) });
+const askedShape = z.object({ system: z.unknown().optional(), messages: z.array(z.object({ role: z.string(), content: z.unknown() })) });
 
 const sse = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 const opening = () => sse('message_start', { type: 'message_start', message: { id: 'msg', type: 'message', role: 'assistant', model: 'fake', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 } } });
@@ -57,7 +57,7 @@ const model = Bun.serve({
     if (JSON.stringify(asked.system ?? '').includes('You are the doubter')) return plainAnswer('NOTHING');
     const first = JSON.stringify(asked.messages[0]?.content ?? '');
     if (first.includes(SERVED) && !firstAsked.has(SERVED)) firstAsked.set(SERVED, first);
-    if (first.includes(REVIEW_TWICE)) return asked.tools?.some((one) => one.name === 'submit_review') ? reviewTwice(asked.messages) : writeAgain(asked.messages);
+    if (first.includes(REVIEW_TWICE)) return first.includes('submit_review') ? reviewTwice(asked.messages) : writeAgain(asked.messages);
     const title = Object.keys(SCRIPTS).find((one) => first.includes(one));
     const script = title ? SCRIPTS[title] : undefined;
     return script ? script(answered(asked.messages)) : said('Done.');
