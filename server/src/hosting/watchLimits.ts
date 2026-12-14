@@ -1,6 +1,5 @@
-import { commandLines } from '../flows/shellWords.js';
 import { redacted } from '../platform/redact.js';
-import { WATCH_DEFAULTS, WATCH_SETTINGS } from '../shapes/pullWatch.shared.js';
+import { WATCH_DEFAULTS, WATCH_NEVER, WATCH_SETTINGS, type WatchRefusal } from '../shapes/pullWatch.shared.js';
 
 export { WATCH_DEFAULTS } from '../shapes/pullWatch.shared.js';
 
@@ -12,7 +11,7 @@ const SEPARATOR = '|';
 const WHERE = ['comment', 'check'] as const;
 export type ReasonPlace = (typeof WHERE)[number];
 interface Reason { reason: string; where: ReasonPlace; pattern: RegExp }
-export interface WatchLimits { days: number; pushes: number; repeats: number; protectedFiles: string[]; toPerson: Reason[]; flaky: RegExp[]; never: string[][] }
+export interface WatchLimits { days: number; pushes: number; repeats: number; protectedFiles: string[]; toPerson: Reason[]; flaky: RegExp[]; never: WatchRefusal[] }
 
 const linesOf = (text: string): string[] => text.split('\n').map((line) => line.trim()).filter(Boolean);
 const patternOf = (text: string): RegExp | null => { try { return new RegExp(text, 'i'); } catch { return null; } };
@@ -34,7 +33,7 @@ export function limitsOf(settings: Record<string, string> = {}): WatchLimits {
     protectedFiles: linesOf(given(settings, WATCH_SETTINGS.protectedFiles, WATCH_DEFAULTS.protectedFiles)),
     toPerson: linesOf(given(settings, WATCH_SETTINGS.toPerson, WATCH_DEFAULTS.toPerson)).flatMap((line) => reasonOf(line) ?? []),
     flaky: linesOf(given(settings, WATCH_SETTINGS.flaky, WATCH_DEFAULTS.flaky)).flatMap((line) => patternOf(line) ?? []),
-    never: [...new Set([...linesOf(WATCH_DEFAULTS.never), ...linesOf(settings[WATCH_SETTINGS.never] ?? '')])].map((line) => line.split(/\s+/)),
+    never: [...WATCH_NEVER, ...linesOf(settings[WATCH_SETTINGS.never] ?? '').flatMap((line) => refusalOf(line) ?? [])],
   };
 }
 export const watchSpan = (limits: WatchLimits): number => limits.days * DAY_MS;
@@ -44,17 +43,15 @@ export const reasonFor = (text: string, where: ReasonPlace, limits: WatchLimits)
 export const reasonNames = (limits: WatchLimits): string[] => [...new Set(limits.toPerson.map((one) => one.reason))];
 export const flakyCause = (log: string, limits: WatchLimits): string => limits.flaky.map((pattern) => pattern.exec(log)?.[0] ?? '').find(Boolean) ?? '';
 
-const baseName = (word: string): string => word.split('/').at(-1) ?? word;
-const SPECIAL = /[.+^${}()|[\]\\]/g;
-const wildcard = (glob: string): RegExp => new RegExp(`^${glob.replace(SPECIAL, '\\$&').replaceAll('*', '.*').replaceAll('?', '.')}$`, 's');
-const wordMatches = (glob: string, word: string): boolean => glob === word || wildcard(glob).test(word);
-function lineHits(argv: string[], rule: string[]): boolean {
-  const [program = '', ...words] = rule;
-  return argv.some((word, at) => baseName(word) === program && words.every((glob) => argv.slice(at + 1).some((one) => wordMatches(glob, one))));
-}
-export function neverHit(command: string, limits: WatchLimits): string {
-  const lines = commandLines(command);
-  return limits.never.find((rule) => lines.some((argv) => lineHits(argv, rule)))?.join(' ') ?? '';
+const QUOTED = /^"(.*)"$/;
+const FLAG = '-';
+export function refusalOf(line: string): WatchRefusal | null {
+  const [program, ...rest] = line.split(/\s+/).filter(Boolean);
+  if (!program) return null;
+  const text = rest.flatMap((word) => QUOTED.exec(word)?.[1] ?? []);
+  const flags = rest.filter((word) => word.startsWith(FLAG));
+  const words = rest.filter((word) => !word.startsWith(FLAG) && !QUOTED.test(word)).map((word) => [word]);
+  return { programs: [program], ...(words.length ? { words } : {}), ...(flags.length ? { flags } : {}), ...(text.length ? { text } : {}) };
 }
 
 const LOG_LINES = 120;

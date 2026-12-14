@@ -12,11 +12,9 @@ import { STEP } from '../shapes/steps.shared.js';
 import { GITHUB, readPull, type HostConnection, type PullRead } from './github.js';
 import { replyToThread, rerunJob, resolveThread } from './githubWatch.js';
 import { actingConnection, asHostConnection } from './repos.js';
-import { limitsOf, neverHit, protectedOf, watchSpan, type WatchLimits } from './watchLimits.js';
-import { addToolGuard, type ToolCall, type ToolVerdict } from '../flows/extensionPoints.js';
-import { fileWriters } from '../flows/policy.js';
-import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js';
-import { relative, resolve } from 'node:path';
+import { limitsOf, protectedOf, watchSpan, type WatchLimits } from './watchLimits.js';
+import { matchWords, replaceTemplateRules, type TemplateRule } from '../flows/permissionTemplates.js';
+import { DUCKDOCK_IDENTITY } from '../platform/gitRun.js';
 import { changedFilesSince, conflicting, failedChecks, fetchBase, mergeBase, openThreads, sameAsBase, type Found, type Seen } from './watchRead.js';
 
 export const FIX_OUTCOME = 'fix';
@@ -35,13 +33,13 @@ export const watchLimitsOf = (task: Task): WatchLimits => limitsOf(watchStage(ta
 function currentWatch(task: Task, pull: PullRequestRow, limits: WatchLimits): PullWatchRow {
   const had = watchOf(task.id);
   if (had && had.ended === null && had.pull_id === pull.id) return had;
-  const fresh = startWatch(task.id, pull.id, Date.now() + watchSpan(limits));
+  const fresh = beginWatch(task, pull, limits);
   say(task, m().watchStarted(pull.number, limits.days));
   return fresh;
 }
 
 function ended(task: Task, stage: Stage, why: WatchEnd): StepResult {
-  changeWatch(task.id, { ended: Date.now(), ended_why: why });
+  endWatch(task.id, why);
   return ends(PASS, { note: m().watchEnded(stage.name, m().watchEnds[why]) });
 }
 
@@ -159,25 +157,26 @@ function wake(taskId: string): void {
 }
 export const wakeWatch = wake;
 
-const SHELL_TOOL = 'Bash';
-function writtenPaths(call: ToolCall, worktree: string): string[] {
-  if (!fileWriters().includes(call.tool)) return [];
-  const raw = call.tool === PATCH_TOOL ? patchPaths(String(call.input.input ?? '')) : [String(call.input.file_path ?? call.input.notebook_path ?? '')];
-  return raw.filter(Boolean).map((one) => relative(worktree, resolve(worktree, one)));
+export const WATCH_TEMPLATE = 'pull_watch';
+const WATCH_CATEGORY = 'pull-watch';
+const owner = (taskId: string) => ({ scope: 'task' as const, id: taskId });
+const refusalRules = (limits: WatchLimits): TemplateRule[] => [
+  ...limits.never.map((match): TemplateRule => ({ kind: 'command', pattern: matchWords(match), match, effect: 'deny', place: 'any', category: WATCH_CATEGORY, risk: 'riskWatchNever', remember: false })),
+  ...limits.protectedFiles.map((glob): TemplateRule => ({ kind: 'edit', pattern: glob, effect: 'deny', place: 'any', category: WATCH_CATEGORY, risk: 'riskWatchProtected', remember: false })),
+];
+
+export function beginWatch(task: Pick<Task, 'id'>, pull: Pick<PullRequestRow, 'id'>, limits: WatchLimits): PullWatchRow {
+  const row = startWatch(task.id, pull.id, Date.now() + watchSpan(limits));
+  replaceTemplateRules(owner(task.id), WATCH_TEMPLATE, refusalRules(limits), DUCKDOCK_IDENTITY.name);
+  return row;
 }
-async function watchedCall(call: ToolCall): Promise<ToolVerdict> {
-  const task = call.task_id ? getTask(call.task_id) : undefined;
-  if (!task || !liveWatchOf(task.id)) return { allow: true };
-  const limits = watchLimitsOf(task);
-  const never = call.tool === SHELL_TOOL ? neverHit(String(call.input.command ?? ''), limits) : '';
-  if (never) return { allow: false, reason: m().watchNeverDenied(never) };
-  const held = task.worktree ? protectedOf(writtenPaths(call, task.worktree), limits) : [];
-  return held.length ? { allow: false, reason: m().watchFileDenied(held.join(', ')) } : { allow: true };
+function endWatch(taskId: string, why: WatchEnd): void {
+  changeWatch(taskId, { ended: Date.now(), ended_why: why });
+  replaceTemplateRules(owner(taskId), WATCH_TEMPLATE, [], DUCKDOCK_IDENTITY.name);
 }
 
 export function startWatching(): void {
   addPushGate(protectedPush);
-  addToolGuard(watchedCall);
   when('pullChanged', ({ taskId }) => wake(taskId));
-  when('runOver', ({ taskId, how }) => { if (how !== 'done' && liveWatchOf(taskId)) changeWatch(taskId, { ended: Date.now(), ended_why: 'stopped' }); });
+  when('runOver', ({ taskId, how }) => { if (how !== 'done' && liveWatchOf(taskId)) endWatch(taskId, 'stopped'); });
 }

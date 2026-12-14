@@ -250,8 +250,8 @@ test('a remark that needs files only a person changes stops the agent and waits 
   expect(held.watch?.handed.map((one) => one.title)).toEqual(['.github/ci.yml']);
   expect(headOf('swim')).toBe(head);
   const history = await historyOf(watchTask);
-  expect(history).toContain('only a person does this: gh pr merge');
-  expect(history).toContain('these files change only with the person\'s word: .github/ci.yml');
+  expect(history).toContain('Bash: while DuckDock watches the pull request, only a person merges');
+  expect(history).toContain('Write: while DuckDock watches the pull request, this file changes only with the person\'s word');
   await dock.call('pull.watch_allow', { task_id: watchTask }, z.unknown());
   await until(async () => (hub.resolved.includes('T3') ? true : undefined), WAIT_MS, 'the workflow remark to be resolved');
   expect(git(origin, 'show', 'swim:.github/ci.yml')).toBe('on: push');

@@ -228,10 +228,11 @@ until something changes on the request.
 | `watch_protected` | `.github/**`, `CODEOWNERS`, `AGENTS.md`, `CLAUDE.md`, `.claude/**`, hooks, secret-shaped names | Path patterns, one per line, that change only with your word. |
 | `watch_to_person` | redesign, security, design debate | Lines of `reason \| comment or check \| pattern`. A match goes to you, not to the worker. |
 | `watch_flaky` | timeouts, connection resets, runner shutdowns and the like | Patterns that make a failed check worth a re-run. |
-| `watch_never` | | Commands the worker must not run while watching, added to the ones always refused: merge, approve, auto-merge and force-push. |
+| `watch_never` | | Commands the worker must not run while watching, one per line: a program, its words, `-flags` and `"text"` inside an argument. They are added to the ones always refused: merge, approve, auto-merge and force-push. |
 | `watch_repeats` | `2` | In how many pull requests a remark of one kind must come before the event `review.repeated`. |
 
 - **Outcomes:** `pass` when the watch ends; `fix` returns the task to the worker with what to fix.
+- While the watch runs, the refused commands and the protected files are deny rules of the task under *Settings → Permissions*; they are revoked when the watch ends.
 - Every reaction is a line in the task history. The task card shows *Watching #N · checks · threads open*.
 - *For me* lists the request when the watch hands you a problem and when it is green and waits for your merge.
 

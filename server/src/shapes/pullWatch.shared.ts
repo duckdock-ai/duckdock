@@ -50,5 +50,15 @@ export const WATCH_DEFAULTS = {
     'TLS handshake timeout',
     'No space left on device',
   ].join('\n'),
-  never: ['gh pr merge', 'gh pr review --approve', 'gh pr review -a', 'gh api *merge*', 'gh api *APPROVE*', 'gh api *AutoMerge*', 'curl *merge*', 'curl *APPROVE*', 'curl *AutoMerge*', 'git push --force*', 'git push -f', 'git push +*', 'git push --mirror'].join('\n'),
 } as const;
+
+export interface WatchRefusal { programs: string[]; words?: string[][]; flags?: string[]; text?: string[] }
+const MERGE_TEXT = ['/merge', 'mergePullRequest', 'enablePullRequestAutoMerge', 'auto_merge', 'APPROVE', 'addPullRequestReview'];
+export const WATCH_NEVER: WatchRefusal[] = [
+  { programs: ['gh'], words: [['pr'], ['merge']] },
+  { programs: ['gh'], words: [['pr'], ['review']], flags: ['--approve', '-a'] },
+  { programs: ['gh'], words: [['api']], text: MERGE_TEXT },
+  { programs: ['curl', 'wget', 'http', 'https', 'xh'], text: MERGE_TEXT },
+  { programs: ['git'], words: [['push']], flags: ['--force', '-f', '--force-with-lease', '--force-if-includes', '--mirror'] },
+  { programs: ['git'], words: [['push']], text: ['+'] },
+];

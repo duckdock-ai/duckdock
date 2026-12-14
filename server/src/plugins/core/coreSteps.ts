@@ -33,7 +33,7 @@ const DECISION_NAMES: StepSetting[] = [
 const WATCH_STEP_SETTINGS: StepSetting[] = [
   { id: WATCH_SETTINGS.days, fallback: WATCH_DEFAULTS.days }, { id: WATCH_SETTINGS.pushes, fallback: WATCH_DEFAULTS.pushes },
   { id: WATCH_SETTINGS.protectedFiles, long: true, fallback: WATCH_DEFAULTS.protectedFiles }, { id: WATCH_SETTINGS.toPerson, long: true, fallback: WATCH_DEFAULTS.toPerson },
-  { id: WATCH_SETTINGS.flaky, long: true, fallback: WATCH_DEFAULTS.flaky }, { id: WATCH_SETTINGS.never, long: true, fallback: WATCH_DEFAULTS.never }, { id: WATCH_SETTINGS.repeats, fallback: WATCH_DEFAULTS.repeats },
+  { id: WATCH_SETTINGS.flaky, long: true, fallback: WATCH_DEFAULTS.flaky }, { id: WATCH_SETTINGS.never, long: true }, { id: WATCH_SETTINGS.repeats, fallback: WATCH_DEFAULTS.repeats },
 ];
 
 const CORE_STEP_TYPES: StepType[] = [

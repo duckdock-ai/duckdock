@@ -1,4 +1,4 @@
-import { changePull, deleteTask, startWatch, getProject, getPull, listAgents, setTask, shownPull, type Agent, type PullRequestRow, type Task } from '../db.js';
+import { changePull, deleteTask, getProject, getPull, listAgents, setTask, shownPull, type Agent, type PullRequestRow, type Task } from '../db.js';
 import { CommandError, type Actor } from '../platform/command.js';
 import { ensureWorktree, TASK_BRANCHES } from '../platform/git.js';
 import { gitWith } from '../platform/gitRun.js';
@@ -8,7 +8,8 @@ import { isLive } from '../shapes/pulls.shared.js';
 import { taskCreate, taskUpdate } from '../tasks/taskCommands.js';
 import { GITHUB, readPull, type PullRead } from './github.js';
 import { asHostConnection, reposOf, samePlace, syncConnection } from './repos.js';
-import { limitsOf, watchSpan } from './watchLimits.js';
+import { limitsOf } from './watchLimits.js';
+import { beginWatch } from './watch.js';
 import { WATCHING_IDS } from '../flows/steps.js';
 
 export const TAKE_KINDS = ['review', 'finish', 'watch'] as const;
@@ -86,7 +87,7 @@ export async function takePull(input: { project_id: string; id: string; watch?: 
     setTask(task.id, { branch, worktree: place.worktree }, false);
   } catch (e) { deleteTask(task.id); throw e; }
   changePull(row.id, { task_id: task.id, origin: 'taken' });
-  if (kind === 'watch' || input.watch) startWatch(task.id, row.id, Date.now() + watchSpan(limitsOf()));
+  if (kind === 'watch' || input.watch) beginWatch(task, row, limitsOf());
   if (kind === 'watch') setTask(task.id, { stage_id: WATCHING_IDS.watch }, false);
   return taskUpdate.run(taskUpdate.input.parse({ id: task.id, status: 'ready' }), actor);
 }
