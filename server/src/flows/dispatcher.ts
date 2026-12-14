@@ -60,7 +60,7 @@ function noAnswers() {
 }
 function wakeAtNext() {
   clearTimeout(wakeTimer);
-  const next = [...listProjects().flatMap((p) => readyTasks(p.id)).filter(sleeps), ...awaitingAnswer(), ...waitingHere()].map((t) => t.wake ?? 0).sort((a, b) => a - b)[0];
+  const next = [...listProjects().flatMap((p) => readyTasks(p.id)).filter(sleeps), ...awaitingAnswer(), ...waitingHere().filter(sleeps)].map((t) => t.wake ?? 0).sort((a, b) => a - b)[0];
   if (next) wakeTimer = setTimeout(tick, Math.min(next - Date.now(), DAY_MS));
 }
 
