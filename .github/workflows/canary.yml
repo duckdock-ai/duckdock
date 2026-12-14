@@ -2,24 +2,25 @@ name: canary
 
 on:
   schedule:
-    - cron: '41 6 * * *'
+    - cron: '23 5 * * *'
   workflow_dispatch:
     inputs:
-      require_green:
-        description: Hold publication until every suite passes (the daily run publishes once the packages are built and smoked)
-        type: boolean
-        default: true
+      publish_after:
+        description: When the canary goes out. all waits for every part of the release to pass; build goes out as soon as the packages are built and smoked, which is what the daily run does.
+        type: choice
+        options: [all, build]
+        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: canary-release
+  group: duckdock-canary-cut
   cancel-in-progress: false
 
 jobs:
-  tag:
-    name: Tag, draft and start the canary build
+  cut:
+    name: Cut today's canary or retry an unpublished one
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -38,19 +39,16 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: true
-      - name: Cut a canary, resume the unpublished last one, or do nothing when main has nothing new
+      - name: Tag main, draft the pre-release and start release.yml, unless main has not moved
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUIRE_GREEN: ${{ github.event_name == 'workflow_dispatch' && inputs.require_green && 'true' || 'false' }}
-        run: |
-          green=--require-green
-          [ "$REQUIRE_GREEN" = true ] || green=--no-require-green
-          bun scripts/release.ts canary --apply "$green"
+          PUBLISH_AFTER: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_after || 'build' }}
+        run: bun scripts/release.ts canary --apply "--publish-after=$PUBLISH_AFTER"
 
-  prune:
-    name: Keep the newest five canary releases
-    needs: tag
-    if: ${{ always() && needs.tag.result != 'cancelled' && needs.tag.result != 'skipped' }}
+  tidy:
+    name: Delete canary releases beyond the newest five
+    needs: cut
+    if: ${{ always() && contains(fromJSON('["success", "failure"]'), needs.cut.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -65,7 +63,7 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: true
-      - name: Delete the canary releases older than the newest five; their tags stay
+      - name: Delete the older canary releases and keep their tags
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun scripts/release.ts prune --apply
