@@ -168,16 +168,14 @@ function ExportParts({ project }: { project: Project }) {
   const t = useT();
   const [parts, setParts] = useState<Part[]>([...PARTS]);
   return (
-    <div className="transfer">
-      <Text type="label">{t.settings.exportTitle}</Text>
-      <Text type="supporting" color="secondary">{t.settings.exportHint}</Text>
-      <div className="row wrap">
+    <SettingGroup title={t.settings.exportTitle} hint={t.settings.exportHint}>
+      <div className="set-free row wrap">
         {PARTS.map((p) => (
           <label key={p} className="graph-check"><input type="checkbox" checked={parts.includes(p)} onChange={(e) => setParts(e.target.checked ? [...parts, p] : parts.filter((x) => x !== p))} /> <span>{t.settings.parts[p]}</span></label>
         ))}
         <a className="export-link" href={`/api/projects/${project.id}/export?parts=${parts.join(',')}`} download>{t.settings.exportButton}</a>
       </div>
-    </div>
+    </SettingGroup>
   );
 }
 
@@ -318,18 +316,12 @@ function Snapshots({ project, notify }: { project: Project; notify: (m: string) 
   if (!list.length) return null;
   const restore = (id: string) => api<{ branch: string }>(`/projects/${project.id}/snapshots/${id}/restore`, 'POST').then((r) => notify(t.settings.snapshotRestored(r.branch))).catch((e: Error) => notify(e.message));
   return (
-    <div className="transfer">
-      <Text type="label">{t.settings.snapshotsTitle}</Text>
-      <Text type="supporting" color="secondary">{t.settings.snapshotsHint}</Text>
-      <ul className="snapshots">
-        {list.map((s) => (
-          <li key={s.id}>
-            <span title={s.title}>{s.title}</span>
-            <Text type="supporting" color="secondary" hasTabularNumbers>{new Date(s.taken).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
-            <Button variant="ghost" size="sm" label={t.settings.snapshotRestore} onClick={() => { void restore(s.id); }} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <SettingGroup title={t.settings.snapshotsTitle} hint={t.settings.snapshotsHint}>
+      {list.map((s) => (
+        <SettingRow key={s.id} label={s.title} hint={new Date(s.taken).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}>
+          <Button variant="ghost" size="sm" label={t.settings.snapshotRestore} onClick={() => { void restore(s.id); }} />
+        </SettingRow>
+      ))}
+    </SettingGroup>
   );
 }
