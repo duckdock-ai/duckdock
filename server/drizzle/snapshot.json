@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "62018329-1c00-40d2-97f3-c0a63f0f94ef",
+  "id": "7c5f7f3a-307d-4f1d-8523-8dfcfbb39adc",
   "prevIds": [
-    "690f7e5f-c8eb-4b6f-8a10-218ec0d0bede"
+    "62018329-1c00-40d2-97f3-c0a63f0f94ef"
   ],
   "ddl": [
     {
@@ -2754,6 +2754,16 @@
     },
     {
       "table": "flow_steps",
+      "name": "interrupted",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "flow_steps",
       "name": "part_of",
       "type": "text",
       "notNull": false,
@@ -4579,6 +4589,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "run_token",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },

@@ -20,7 +20,7 @@ const project = createProject({ name: 'Research', repo_path: copy, base_branch: 
 const stage: Stage = { id: 's1', name: 'Research', agent_id: '', kind: 'work' };
 
 function runOf(task: Task): AgentRun {
-  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null };
+  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId: null, token: '' };
   return { task, at, type: { readOnly: true } as never, state: { abort: new AbortController(), runId: 'r1', detached: false, timedOut: false }, pulse: null, ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
 

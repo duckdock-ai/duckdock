@@ -8,7 +8,7 @@ import { byHuman } from '../shapes/performers.shared.js';
 import { stepType } from '../flows/steps.js';
 import { stopRun } from '../flows/agentRun.js';
 import { reach } from './reach.js';
-import { moverOf } from './taskCommands.js';
+import { moveOf } from './taskCommands.js';
 
 export const taskRestartAt = define({
   name: 'task.restart_at',
@@ -22,7 +22,7 @@ export const taskRestartAt = define({
     if (!stage) throw new CommandError('invalid', m().restartNoStep(step, stages.map((one) => one.name).join(', ')));
     if (task.status === 'running') stopRun(task.id);
     const person = byHuman(stepType(stage.kind));
-    movedBy(task.id, { by: moverOf(actor), why: '' }, () => setTask(task.id, { stage_id: stage.id, status: person ? 'review' : 'ready', activity: '', wake: null, pending_input: '', ...(rounds === 'reset' ? { loops: 0 } : {}) }));
+    movedBy(task.id, moveOf(actor, ''), () => setTask(task.id, { stage_id: stage.id, status: person ? 'review' : 'ready', activity: '', wake: null, pending_input: '', ...(rounds === 'reset' ? { loops: 0 } : {}) }));
     addEvent(task.id, 'system', 'dock', m().restartedAt(actorName(actor), stage.name));
     queueChanged();
     return getTask(task.id);

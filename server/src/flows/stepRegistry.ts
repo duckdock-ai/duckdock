@@ -19,6 +19,7 @@ export interface StepType {
   readOnly?: boolean;
   standard?: 'after-work' | 'last' | 'delivery';
   merges?: boolean;
+  reviews?: boolean;
   delivers?: boolean;
   how?: 'knowledgeHow';
   ask?: 'knowledgeAsk';
@@ -38,7 +39,7 @@ export interface StepRun {
   idle?: (project: Project) => boolean;
   inWorktree?: true;
   trial?: true;
-  run: (ctx: { task: Task; project: Project; stage: Stage; timeoutMs: number }) => Promise<StepResult>;
+  run: (ctx: { task: Task; project: Project; stage: Stage; timeoutMs: number; signal?: AbortSignal }) => Promise<StepResult>;
 }
 
 const types = new Map<string, StepType>();

@@ -1,7 +1,7 @@
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { CommandError, define, isPerson, type Actor } from '../platform/command.js';
-import { addEvent, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, movedBy, noteReport, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { addEvent, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, inputAdded, movedBy, noteReport, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
 import { DAY_MS } from '../platform/units.js';
 import { echoDecision } from '../people/attention.js';
 import { flowOf, stepEnds } from '../flows/flow.js';
@@ -11,8 +11,7 @@ import { checkedValues } from '../platform/fieldCheck.js';
 import { m } from '../platform/i18n.js';
 import { announce } from '../platform/bus.js';
 import { mergedState, undoMerge, type Merged } from '../platform/git.js';
-import { markOwn } from '../people/ownAction.js';
-import { moverOf, signed } from './taskCommands.js';
+import { moveOf, signed } from './taskCommands.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import { evidenceMoved } from '../flows/evidence.js';
 import { gateOf, unmetOf, type Gate } from '../flows/gate.js';
@@ -36,7 +35,6 @@ function waiting(id: string, actor: Actor) {
   const { task, project } = decided(id, actor);
   if (task.status === 'running') throw new CommandError('conflict', m().agentStillRunning);
   if (!awaitsDecision(task)) throw new CommandError('conflict', m().notAtPersonStep);
-  markOwn(task.id, actor);
   return { task, project };
 }
 
@@ -86,7 +84,7 @@ export const taskApprove = define({
     const overridden = missed && !!override;
     logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
     releaseHolds(task.id);
-    movedBy(task.id, { by: moverOf(actor), why: m().whyAccepted }, () => accept(task, values));
+    movedBy(task.id, moveOf(actor, m().whyAccepted), () => accept(task, values));
     if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
     return { ok: true };
   },
@@ -135,7 +133,7 @@ export const taskReject = define({
     stepEnds(task.id, { status: 'done', outcome: 'changes', note: input.comment });
     const line = m().decidedReturned(input.comment, reworker(task));
     noteReport(task.id, { decided: { ts: Date.now(), kind: 'returned', text: line } });
-    movedBy(task.id, { by: moverOf(actor), why: m().whyReturned }, () => setTask(task.id, { status: 'ready', pending_input: m().operatorRework(input.comment) }));
+    movedBy(task.id, moveOf(actor, m().whyReturned), () => setTask(task.id, { status: 'ready', pending_input: inputAdded(task.id, m().operatorRework(input.comment)) }));
     echoDecision(getTask(task.id) ?? task, line, false);
     queueChanged();
     return { ok: true };

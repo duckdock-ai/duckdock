@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { taskValues } from '../fields/taskExtensions.js';
-import { addEvent, createTask, flowStore, getPipeline, getTask, listTasks, setTask, type Stage, type Task } from '../db.js';
+import { addEvent, flowStore, getPipeline, getTask, listTasks, setTask, type Stage, type Task } from '../db.js';
 import { CommandError } from '../platform/command.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import { fieldsOf, type Field, type FieldValues } from '../platform/fields.shared.js';
@@ -14,6 +14,8 @@ import { type StepResult, ends, holds, waits } from '../shapes/stepResult.shared
 import { INPUT_VALUE, PROP_VALUE } from '../shapes/stepValues.shared.js';
 import { withTask } from './stepText.js';
 import { readJson } from '../platform/stored.js';
+import { present } from '../platform/present.shared.js';
+import { ChildrenRefused, createChildren, type ChildSpec } from './childTasks.js';
 
 const MINUTE_MS = 60_000;
 const CALL_CHECK_MINUTES = 10;
@@ -65,10 +67,14 @@ export function outputOf(child: Task): Record<string, unknown> {
   return { task: child.id, title: child.title, inputs: taskInputs(child), steps: Object.fromEntries(steps.filter((s) => s.status === 'done').map((s) => [s.name, s.output ? read(s.output) : s.note])) };
 }
 
-export function childFor(task: Task, stage: Stage, pipelineId: string, title: string, values: FieldValues): Task {
-  const child = createTask({ project_id: task.project_id, title, pipeline_id: pipelineId, author: stage.name });
-  setTask(child.id, { called_by: task.id, inputs: JSON.stringify(values) });
-  return child;
+export const childSpec = (stage: Stage, pipelineId: string, title: string, values: FieldValues): ChildSpec => ({ title, pipeline_id: pipelineId, author: stage.name, inputs: JSON.stringify(values) });
+export function refusedOrMade(task: Task, stage: Stage, specs: () => ChildSpec[]): Task[] | StepResult {
+  try { return createChildren(task, stage.name, specs()); }
+  catch (e) {
+    if (e instanceof CommandError) return holds(m().callInputs(stage.name, e.message));
+    if (e instanceof ChildrenRefused) return holds(e.message);
+    throw e;
+  }
 }
 export const startAll = (task: Task, children: Task[]): StepResult => later(task.id, () => { setTask(task.id, { activity: m().eachWaits(0, children.length) }, false); for (const child of children) setTask(child.id, { status: 'ready' }); wake.tick(); });
 
@@ -76,10 +82,9 @@ function started(task: Task, stage: Stage): StepResult {
   const flowId = stage.settings?.flow ?? '';
   const pipeline = getPipeline(flowId);
   if (!pipeline) return holds(m().callNotSet(stage.name));
-  let values: FieldValues;
-  try { values = valuesFor(flowOf({ pipeline_id: pipeline.id, run_id: null })?.inputs ?? null, stage, task); }
-  catch (e) { if (e instanceof CommandError) return holds(m().callInputs(stage.name, e.message)); throw e; }
-  const child = childFor(task, stage, pipeline.id, m().callTitle(task.title, pipeline.name), values);
+  const made = refusedOrMade(task, stage, () => [childSpec(stage, pipeline.id, m().callTitle(task.title, pipeline.name), valuesFor(flowOf({ pipeline_id: pipeline.id, run_id: null })?.inputs ?? null, stage, task))]);
+  if (!Array.isArray(made)) return made;
+  const child = present(made[0], 'called task');
   addEvent(task.id, 'system', 'dock', m().callStarted(stage.name, child.title));
   return later(task.id, () => { setTask(task.id, { activity: m().callWaits(child.title) }, false); setTask(child.id, { status: 'ready' }); wake.tick(); });
 }
@@ -124,10 +129,8 @@ function startedEach(task: Task, stage: Stage): StepResult {
   if (!items.length) return ends(PASS, { note: m().eachEmpty(stage.name), output: { items: [] } });
   if (items.length > MAX_EACH) return holds(m().eachTooMany(stage.name, items.length, MAX_EACH));
   const form = flowOf({ pipeline_id: pipeline.id, run_id: null })?.inputs ?? null;
-  let all: FieldValues[];
-  try { all = items.map((value) => valuesFor(form, stage, task, { field: stage.settings?.item ?? '', value })); }
-  catch (e) { if (e instanceof CommandError) return holds(m().callInputs(stage.name, e.message)); throw e; }
-  const children = all.map((values, at) => childFor(task, stage, pipeline.id, m().eachTitle(task.title, pipeline.name, at + 1, all.length), values));
+  const children = refusedOrMade(task, stage, () => items.map((value, at) => childSpec(stage, pipeline.id, m().eachTitle(task.title, pipeline.name, at + 1, items.length), valuesFor(form, stage, task, { field: stage.settings?.item ?? '', value }))));
+  if (!Array.isArray(children)) return children;
   addEvent(task.id, 'system', 'dock', m().eachStarted(stage.name, children.length, pipeline.name));
   return startAll(task, children);
 }

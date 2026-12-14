@@ -1,7 +1,6 @@
 import { addEvent, getPipeline, setTask, type Stage, type Task } from '../db.js';
-import { CommandError } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { childFor, ended, later, outputOf, startAll, thisStep, valuesFor } from './callStep.js';
+import { childSpec, ended, refusedOrMade, later, outputOf, startAll, thisStep, valuesFor } from './callStep.js';
 import { flowOf } from './flow.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import { type StepResult, ends, holds } from '../shapes/stepResult.shared.js';
@@ -14,10 +13,8 @@ function startBranches(task: Task, stage: Stage): StepResult {
   const pipelines = flowIds(stage).flatMap((id) => getPipeline(id) ?? []);
   if (!pipelines.length) return holds(m().branchesNotSet(stage.name));
   if (pipelines.length > MAX_BRANCHES) return holds(m().branchesTooMany(stage.name, MAX_BRANCHES));
-  let children: Task[];
-  try {
-    children = pipelines.map((pipeline) => childFor(task, stage, pipeline.id, m().callTitle(task.title, pipeline.name), valuesFor(flowOf({ pipeline_id: pipeline.id, run_id: null })?.inputs ?? null, stage, task)));
-  } catch (e) { if (e instanceof CommandError) return holds(m().callInputs(stage.name, e.message)); throw e; }
+  const children = refusedOrMade(task, stage, () => pipelines.map((pipeline) => childSpec(stage, pipeline.id, m().callTitle(task.title, pipeline.name), valuesFor(flowOf({ pipeline_id: pipeline.id, run_id: null })?.inputs ?? null, stage, task))));
+  if (!Array.isArray(children)) return children;
   addEvent(task.id, 'system', 'dock', m().branchesStarted(stage.name, children.length));
   return startAll(task, children);
 }

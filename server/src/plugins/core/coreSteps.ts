@@ -31,7 +31,7 @@ const DECISION_NAMES: StepSetting[] = [
 
 const CORE_STEP_TYPES: StepType[] = [
   { id: STEP.work, performer: PERFORMER.agent, section: 'agents', timed: true, settings: [{ id: 'output', pick: 'form' }, { id: 'doubt', choices: SWITCH, fallback: 'off' }, { id: 'marks', choices: SWITCH, fallback: 'off' }, { id: 'lessons', choices: SWITCH, fallback: 'on' }], outcomes: [NEXT] },
-  { id: STEP.review, performer: PERFORMER.agent, section: 'agents', readOnly: true, timed: true, needsProof: true, together: true, outcomes: [NEXT, { id: 'changes', to: 'author', rework: true }] },
+  { id: STEP.review, performer: PERFORMER.agent, section: 'agents', readOnly: true, reviews: true, timed: true, needsProof: true, together: true, outcomes: [NEXT, { id: 'changes', to: 'author', rework: true }] },
   { id: STEP.knowledge, performer: PERFORMER.agent, section: 'agents', readOnly: true, timed: true, together: true, how: 'knowledgeHow', ask: 'knowledgeAsk', tools: KNOWLEDGE_TOOLS, outcomes: [NEXT] },
   { id: STEP.check, idles: true, performer: PERFORMER.dock, section: 'checks', standard: 'after-work', timed: true, proves: true, together: true, outcomes: [NEXT, FAILED] },
   { id: STEP.human, performer: PERFORMER.human, section: 'people', standard: 'last', needsProof: true, settings: DECISION_NAMES, outcomes: [NEXT, { id: 'changes', to: 'start' }] },

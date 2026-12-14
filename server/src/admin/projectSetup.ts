@@ -67,7 +67,7 @@ export const projectImport = define({
     manage(actor);
     return orRefuse(async () => {
       const { repo_path, base_branch, plain } = await repoOf(input, actor);
-      const report = await importProject(input.archive, repo_path, base_branch, input.name, parseParts(input.parts));
+      const report = await importProject(input.archive, { repoPath: repo_path, baseBranch: base_branch, name: input.name, parts: parseParts(input.parts), actor });
       applyTemplate(report.project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
       return report;
     });

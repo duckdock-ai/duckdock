@@ -477,9 +477,9 @@ function TaskChat({ task, project, feed, act, onStop }: { task: Task; project: P
             placeholder={inReview ? (task.decides ? t.task.placeholderReview : t.task.placeholderAnswer) : running ? t.task.placeholderRunning : t.task.placeholderIdle}
             drawer={waiting ? (
               <div className="task-waiting">
-                <Text type="supporting" color="secondary">{t.task.waitingInput}</Text>
+                <Text type="supporting" color="secondary">{task.steered ? t.task.steeredInput : t.task.waitingInput}</Text>
                 <span className="task-waiting-text" title={waiting}>{waiting}</span>
-                <Button size="sm" variant="secondary" label={t.task.sendNow} onClick={() => act(api(`/tasks/${task.id}/steer`, 'POST'))} />
+                {!task.steered && <Button size="sm" variant="secondary" label={t.task.sendNow} onClick={() => act(api(`/tasks/${task.id}/steer`, 'POST'))} />}
               </div>
             ) : undefined}
           />

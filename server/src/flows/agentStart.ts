@@ -17,7 +17,7 @@ import { attachedPages, memoryBrief, rulePages, standardsBrief, type StepContrac
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
-import { addEvent, getAgent, getTask, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
+import { addEvent, getAgent, getTask, inputLeft, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
 import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
 import { connectionEnv, modelFor, requireConnection } from '../agents/connections.js';
@@ -25,7 +25,7 @@ import { refuseShutPlace } from './policy.js';
 import { dropWorktree, ensureWorktree, markStepStart } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { extensionRunParts } from './extensionPoints.js';
-import { AgentRun, Started, agentSessions } from './agentRun.js';
+import { AgentRun, Started, agentSessions, takeSteered } from './agentRun.js';
 import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.js';
 import { noteNeeded } from './handoff.js';
 import { runCheck } from './stepPolicy.js';
@@ -95,8 +95,8 @@ const limitsOf = (run: AgentRun, runtime: AgentRuntime, env: Record<string, stri
 
 function inboxOf(run: AgentRun, runtime: AgentRuntime): Pick<RunSpec, 'inbox'> {
   if (!runtime.steers || run.part) return {};
-  run.state.inbox = [];
-  return { inbox: { take: () => (run.state.inbox?.splice(0) ?? []).map((text) => m().steered(text)) } };
+  run.state.listens = true;
+  return { inbox: { take: () => takeSteered(run.task.id, run.state).map((text) => m().steered(text)) } };
 }
 
 export async function startAgent(run: AgentRun): Promise<Started> {
@@ -112,7 +112,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const session = readJson(fresh.sessions, agentSessions, {})[sessionKey] ?? null;
   const sessionId = session?.id ?? null;
   let prompt = await promptFor(run, fresh, sessionId);
-  if (!run.part) setTask(task.id, { ...copyFields(worktree, branch), pending_input: '', wake: null, activity: m().startingAgent, ...(inPipeline ? {} : { agent_id: agent.id }) }, false);
+  if (!run.part) setTask(task.id, { ...copyFields(worktree, branch), pending_input: inputLeft(task.id, fresh.pending_input), wake: null, activity: m().startingAgent, ...(inPipeline ? {} : { agent_id: agent.id }) }, false);
   addEvent(task.id, 'system', 'dock', startedLine(run, agent.name, runtime.label, branch), { runId });
   noteNeeded(fresh, runId, { sessionId, part: run.part });
 

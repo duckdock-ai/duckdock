@@ -1,13 +1,11 @@
 import { redacted } from '../platform/redact.js';
 import { and, count, desc, eq, gt, gte, ne, sql } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
-import { m } from '../platform/i18n.js';
 import './core.js';
 import { orm } from './connection.js';
-import { addEvent, getTask, movedBy, setTask } from './tasks.js';
+import { getTask, setTask } from './tasks.js';
 import { addSpent, TOKEN_WEIGHTS } from '../shapes/tokens.shared.js';
-import { MOVER } from '../shapes/taskMoves.shared.js';
-import { RUN_KIND, events, runs, tasks, type Task, type TaskEvent } from './schema/index.js';
+import { RUN_KIND, events, runs, tasks, type TaskEvent } from './schema/index.js';
 
 const SUM_IN = sql<number>`COALESCE(SUM(${runs.tokens_in}), 0)`.mapWith(Number);
 const SUM_OUT = sql<number>`COALESCE(SUM(${runs.tokens_out}), 0)`.mapWith(Number);
@@ -69,20 +67,8 @@ export const spendByPerson = (since: number): PersonSpend[] => orm.select({ pers
 export const SUM_WEIGHTED = sql<number>`COALESCE(SUM((${runs.tokens_in} - ${runs.cache_read} - ${runs.cache_write}) * ${TOKEN_WEIGHTS.fresh} + (${runs.cache_write} - ${runs.cache_write_hour}) * ${TOKEN_WEIGHTS.write} + ${runs.cache_write_hour} * ${TOKEN_WEIGHTS.writeHour} + ${runs.cache_read} * ${TOKEN_WEIGHTS.read} + ${runs.tokens_out} * ${TOKEN_WEIGHTS.out}), 0)`.mapWith((value) => Math.round(Number(value)));
 export const taskSpentWeighted = (taskId: string): number => orm.select({ tokens: SUM_WEIGHTED }).from(runs).where(eq(runs.task_id, taskId)).get()?.tokens ?? 0;
 export const projectSpentSince = (projectId: string, since: number): number => orm.select({ tokens: SUM_WEIGHTED }).from(runs).where(and(eq(runs.project_id, projectId), gte(runs.started, since))).get()?.tokens ?? 0;
-const MAX_RESUMES = 3;
-export function recoverInterrupted() {
-  const stuck: Task[] = orm.select().from(tasks).where(eq(tasks.status, 'running')).all();
+export function markRunsInterrupted(): void {
   orm.update(runs).set({ status: 'interrupted', ended: Date.now() }).where(eq(runs.status, 'running')).run();
-  for (const t of stuck) {
-    const cuts = orm.select({ n: COUNT }).from(runs).where(and(eq(runs.task_id, t.id), eq(runs.status, 'interrupted'))).get()?.n ?? 0;
-    if (cuts >= MAX_RESUMES) {
-      addEvent(t.id, 'system', 'dock', m().serverRestarted);
-      movedBy(t.id, { by: MOVER.dock, why: m().whyServerRestarted }, () => setTask(t.id, { status: 'blocked', activity: '' }));
-    } else {
-      addEvent(t.id, 'system', 'dock', m().resumedAfterRestart);
-      movedBy(t.id, { by: MOVER.dock, why: m().whyServerRestarted }, () => setTask(t.id, { status: 'ready', activity: '', pending_input: [t.pending_input, m().resumeAfterRestart].filter(Boolean).join('\n\n') }, false));
-    }
-  }
 }
 
 export interface CacheUse { kind: string; runs: number; tokens_in: number; cache_read: number; cache_write: number }

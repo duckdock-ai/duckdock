@@ -28,6 +28,7 @@ export const tasks = sqliteTable('tasks', {
     turns: integer().notNull().default(0),
     run_started: integer(),
     heartbeat: integer(),
+    run_token: text().notNull().default(''),
     created: integer().notNull(),
     updated: integer().notNull(),
     pipeline_id: text(),

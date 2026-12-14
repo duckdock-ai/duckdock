@@ -20,6 +20,7 @@ export const flowStore = {
   addStep(st: NewFlowStep) { orm.insert(flowSteps).values(st).run(); },
   endStep(id: string, f: Pick<FlowStep, 'status' | 'outcome' | 'output' | 'note' | 'ended'>) { orm.update(flowSteps).set(f).where(eq(flowSteps.id, id)).run(); },
   moveRun: (id: string, versionId: string) => { orm.update(flowRuns).set({ version_id: versionId }).where(and(eq(flowRuns.id, id), isNull(flowRuns.ended))).run(); },
+  addInterruption: (id: string): number => orm.update(flowSteps).set({ interrupted: sql`${flowSteps.interrupted} + 1` }).where(eq(flowSteps.id, id)).returning({ interrupted: flowSteps.interrupted }).get()?.interrupted ?? 0,
   addTry: (id: string) => { orm.update(flowSteps).set({ tries: sql`${flowSteps.tries} + 1` }).where(eq(flowSteps.id, id)).run(); },
   addTokens: (id: string, spent: Billed) => { orm.update(flowSteps).set({ tokens_in: sql`${flowSteps.tokens_in} + ${spent.tokens_in}`, tokens_out: sql`${flowSteps.tokens_out} + ${spent.tokens_out}`, cache_read: sql`${flowSteps.cache_read} + ${spent.cache_read ?? 0}`, cache_write: sql`${flowSteps.cache_write} + ${spent.cache_write ?? 0}`, cache_write_hour: sql`${flowSteps.cache_write_hour} + ${spent.cache_write_hour ?? 0}` }).where(eq(flowSteps.id, id)).run(); },
   version: (id: string): FlowVersion | undefined => orm.select().from(flowVersions).where(eq(flowVersions.id, id)).get(),

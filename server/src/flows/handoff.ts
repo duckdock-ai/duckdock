@@ -1,4 +1,4 @@
-import { addEvent, flowStore, getTask, setTask, taskNeeds, taskReport, waitingOn, type Task } from '../db.js';
+import { addEvent, flowStore, getTask, inputAdded, setTask, taskNeeds, taskReport, waitingOn, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { when } from '../platform/lifecycle.js';
 import { onHanded } from '../people/attention.js';
@@ -74,7 +74,7 @@ export function noteNeeded(task: Task, runId: string, run: { sessionId: string |
 export function handTo(waiter: Task, ended: Task, ending: Ending): void {
   const before = waiter.pending_input.trim();
   const text = handoffOf(m().handoffWaitedTitle, [{ task: ended, ending }], Math.max(0, HANDOFF_TOTAL_CHARS - before.length));
-  setTask(waiter.id, { pending_input: [before, text].filter(Boolean).join('\n\n') }, false);
+  setTask(waiter.id, { pending_input: inputAdded(waiter.id, text) }, false);
   addEvent(waiter.id, 'system', 'dock', m().handedOver(ended.title, m().handoffEnding[ending]));
 }
 

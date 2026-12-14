@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  addEvent, createAsk, createPermissionRule, getAsk, getTask, movedBy, noteReport, openAsks, openAsksOfConversation, openAsksOfSession, openAsksOfTask, setAsk, setTask,
+  addEvent, createAsk, createPermissionRule, getAsk, getTask, inputAdded, movedBy, noteReport, openAsks, openAsksOfConversation, openAsksOfSession, openAsksOfTask, setAsk, setTask,
   type Ask, type AskChoice, type Asker, type PermissionRule, type RuleScope,
 } from '../db.js';
 import { announce } from '../platform/bus.js';
@@ -100,7 +100,7 @@ function resumeTask(ask: Ask, choice: AskChoice, told: string, by: string): void
   const task = ask.task_id ? getTask(ask.task_id) : undefined;
   if (!task) return;
   addEvent(task.id, 'user', by, told);
-  const pending = [task.pending_input, told].filter(Boolean).join('\n\n');
+  const pending = inputAdded(task.id, told);
   if (choice === 'stop') {
     for (const left of openAsksOfTask(task.id)) setAsk(left.id, { status: 'withdrawn', answered_at: Date.now() });
     noteReport(task.id, { held: null });

@@ -6,7 +6,7 @@ import { fieldsOf } from '../platform/fields.shared.js';
 import { announce } from '../platform/bus.js';
 import { actorName, CommandError, define } from '../platform/command.js';
 import { NEW_ITEM } from '../platform/draft.shared.js';
-import { publishFlow, restoreFlow } from './flow.js';
+import { flowOf, publishFlow, restoreFlow } from './flow.js';
 import { withTask } from './stepText.js';
 import { createPipeline, flowStore, deletePipeline, getPipeline, getProject, getTask, listAgents, listPipelines, listTasks, updatePipeline, updateProject, noLayout, storedLayout, END, START, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage } from '../db.js';
 import { skillNames } from '../db/skillNames.js';
@@ -22,17 +22,17 @@ import { authorService } from '../services/services.shared.js';
 import { extensionFlowProblems, type FlowDraft } from './extensionPoints.js';
 import { chainTarget, MAX_MEMBERS, MIN_MEMBERS, PASS, stepType, stepTypes, type StepType, chainEdges } from './steps.js';
 import { STEP } from '../shapes/steps.shared.js';
+import type { StepSetting } from './stepRegistry.js';
 import { triedStep } from './serviceStep.js';
 import { groupsChecked } from './groupCommands.js';
 import type { StepPins } from '../shapes/trial.shared.js';
 import { storedFields } from './stepField.js';
 import type { StepAnswer } from '../shapes/stepValues.shared.js';
 import { MAX_VERSION_ABOUT_CHARS, MAX_VERSION_NAME_CHARS } from '../shapes/versionNote.shared.js';
-import { MAX_STEP_MINUTES, MAX_STEP_NAME_CHARS, MAX_STEP_NOTE_CHARS, MAX_TRIES, MAX_WAIT_SECONDS, type StepLimits, type StepPolicy } from '../shapes/pipeline.shared.js';
+import { MAX_LOOPS, MAX_STEP_MINUTES, MAX_STEP_NAME_CHARS, MAX_STEP_NOTE_CHARS, MAX_TRIES, MAX_WAIT_SECONDS, type StepLimits, type StepPolicy } from '../shapes/pipeline.shared.js';
 
 const DONE = 'done';
 export const MAX_STEPS = 24;
-const MAX_LOOPS = 10;
 const MAX_SETTING = 500;
 const MAX_INPUTS = 20;
 const MAX_PIPELINE_NAME_CHARS = 80;
@@ -93,22 +93,46 @@ function draftOf(name: string, stages: Stage[], edges: PipelineEdge[]): FlowDraf
   const nameOf = (id: string) => stages.find((s) => s.id === id)?.name ?? id;
   return { name, steps: stages.map((s) => ({ name: s.name, kind: s.kind, settings: { ...s.settings } })), edges: edges.map((e) => ({ from: nameOf(e.from), to: nameOf(e.to), on: e.on })) };
 }
-const CONNECTED_KINDS: string[] = [STEP.service, STEP.request];
+const connectionSetting = (stage: Stage) => stepType(stage.kind)?.settings?.find((one) => one.pick === 'service');
 const connectionProblems = (stages: Stage[]) => stages.flatMap((stage) => {
-  if (!CONNECTED_KINDS.includes(stage.kind)) return [];
-  const ref = stage.settings?.connection?.trim() ?? '';
+  const setting = connectionSetting(stage);
+  if (!setting) return [];
+  const ref = stage.settings?.[setting.id]?.trim() ?? '';
   if (!ref) return [m().flowNoConnection(stage.name)];
   const asAuthor = authorService(ref);
   const known = asAuthor === undefined ? !!findConnection(ref, SHARED_ONLY) : !!serviceSpec(asAuthor);
-  return known ? [] : [m().flowConnectionGone(stage.name, stage.settings?.[shownNameKey('connection')] || ref)];
+  return known ? [] : [m().flowConnectionGone(stage.name, stage.settings?.[shownNameKey(setting.id)] || ref)];
 });
-const CALLING_KINDS: string[] = [STEP.call, STEP.each];
+const CALLED_PICKS = new Set<StepSetting['pick']>(['pipeline', 'pipelines']);
 const flatStages = (stages: Stage[]): Stage[] => stages.flatMap((stage) => [stage, ...(stage.members ?? [])]);
+const pipelinesCalledBy = (stage: Stage): string[] => (stepType(stage.kind)?.settings ?? []).filter((one) => CALLED_PICKS.has(one.pick)).flatMap((one) => (stage.settings?.[one.id] ?? '').split(',').map((id) => id.trim()).filter(Boolean));
+const callsOf = (stages: Stage[]): string[] => flatStages(stages).flatMap(pipelinesCalledBy);
+const callsSomething = (stage: Stage) => (stepType(stage.kind)?.settings ?? []).some((one) => CALLED_PICKS.has(one.pick));
 export function pipelineLacks(pipeline: Pick<Pipeline, 'stages'>): string[] {
   const stages = flatStages(pipeline.stages);
   const kinds = stages.flatMap((stage) => (stepType(stage.kind) ? [] : [m().lackStepType(stage.name, stage.kind)]));
-  const calls = stages.flatMap((stage) => (CALLING_KINDS.includes(stage.kind) && !getPipeline(stage.settings?.flow ?? '') ? [m().lackCalledFlow(stage.name)] : []));
+  const calls = stages.flatMap((stage) => (callsSomething(stage) && (!pipelinesCalledBy(stage).length || pipelinesCalledBy(stage).some((id) => !getPipeline(id))) ? [m().lackCalledFlow(stage.name)] : []));
   return [...kinds, ...connectionProblems(stages), ...calls];
+}
+
+export function callCircle(self: Pick<Pipeline, 'id' | 'name'>, stages: Stage[]): string[] | null {
+  const seen = new Set<string>();
+  const walk = (ids: string[], path: string[]): string[] | null => {
+    for (const id of ids) {
+      if (id === self.id) return [...path, self.name];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const called = flowOf({ pipeline_id: id, run_id: null });
+      const found = called ? walk(callsOf(called.stages), [...path, called.name]) : null;
+      if (found) return found;
+    }
+    return null;
+  };
+  return walk(callsOf(stages), [self.name]);
+}
+function refuseCallCircle(self: Pick<Pipeline, 'id' | 'name'>, stages: Stage[]) {
+  const circle = callCircle(self, stages);
+  if (circle) throw new CommandError('invalid', m().flowNotReady([m().flowCallsItself(circle.join(' → '))]));
 }
 const ownRules = (name: string, stages: Stage[], edges: PipelineEdge[]) => [...unconfirmedIn(stages, edges), ...connectionProblems(stages), ...extensionFlowProblems(draftOf(name, stages, edges))];
 function refuseBroken(name: string, stages: Stage[], edges: PipelineEdge[]) {
@@ -279,6 +303,7 @@ function flowOfInput({ id, name, project_id, steps }: SavedFlowInput) {
   const stages = steps.map((s, i) => toStage(s, i, project_id, old?.stages.find((x) => x.name === s.name)));
   const edges = toEdges(steps, stages);
   refuseEndlessLoop(stages, edges);
+  if (old) refuseCallCircle(old, stages);
   const unconfirmed = ownRules(name, stages, edges);
   if (unconfirmed.length) throw new CommandError('invalid', m().flowNotReady(unconfirmed));
   return { old, stages, edges };
@@ -418,6 +443,7 @@ export const pipelinePublish = define({
     if (!p) throw new CommandError('not_found', m().noSuchPipeline);
     if (!p.stages.length) throw new CommandError('invalid', m().pipelineEmpty);
     refuseBroken(p.name, p.stages, p.edges);
+    refuseCallCircle(p, p.stages);
     const v = publishFlow(id, actorName(actor), { name: name ?? '', note: note ?? '' });
     return { id, version: v?.n ?? 0 };
   },
