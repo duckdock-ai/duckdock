@@ -1,4 +1,5 @@
 import type { Check, Combine } from '../shapes/condition.shared.js';
+import { m } from '../platform/i18n.js';
 import type { TaskEventName } from '../shapes/taskEvents.shared.js';
 
 export interface RuleTemplate { key: string; event: TaskEventName; checks: Check[]; combine: Combine; command: string; input: Record<string, string>; decides: boolean }
@@ -23,7 +24,18 @@ const acceptSmall: RuleTemplate = { key: 'accept_small', event: 'task.waits', co
 const mergeSmall: RuleTemplate = { ...acceptSmall, key: 'merge_small', checks: [criteriaMet, touchesNothing, fewFiles, fewLines, checkPassed, delivers] };
 const acceptGreen: RuleTemplate = { ...acceptSmall, key: 'accept_green', checks: [criteriaMet, touchesNothing] };
 
-export const SHIPPED_SETS: SetTemplate[] = [
+const comesBack: Check = { left: '{{event.seen}}', operator: 'greater', right: '1' };
+const makeCheck = (): RuleTemplate => ({
+  key: 'make_check', event: 'lesson.kept', checks: [comesBack], combine: 'all', command: 'task.create', decides: false,
+  input: { project_id: '{{task.project}}', title: m().makeCheckTitle('{{event.title}}'), description: m().makeCheckBrief('{{event.source}}', '{{event.place}}', '{{event.seen}}', '{{event.text}}', TASK) },
+});
+
+export const shippedSets = (): SetTemplate[] => [
+  ...SHIPPED_SETS,
+  { key: 'make_it_a_check', rules: [makeCheck()] },
+];
+
+const SHIPPED_SETS: SetTemplate[] = [
   { key: 'solo', rules: [assessRisk, acceptGreen] },
   { key: 'team', rules: [assessRisk, holdUnmet, acceptSmall, mergeSmall] },
   { key: 'many_projects', rules: [assessRisk, reassessRisk, holdUnmet, acceptSmall] },

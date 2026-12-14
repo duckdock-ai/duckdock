@@ -9,7 +9,7 @@ import { eventFields, isTaskEvent, TASK_EVENT_NAMES, TASK_EVENTS } from '../shap
 import { EVENT_VALUE } from '../shapes/stepValues.shared.js';
 import { knownPlace } from './stepText.js';
 import { ruleInput } from './rules.js';
-import { SHIPPED_SETS, type RuleTemplate } from './shippedRuleSets.js';
+import { shippedSets, type RuleTemplate } from './shippedRuleSets.js';
 
 const REPORT_DAYS = 30;
 const REPORT_DAYS_MAX = 365;
@@ -55,7 +55,7 @@ const draftOf = (rule: Rule): RuleDraft => ({ name: rule.name, event: rule.event
 const templateDraft = (template: RuleTemplate): RuleDraft => ({ ...template, name: '' });
 
 export function seedRuleSets(): void {
-  for (const template of SHIPPED_SETS) {
+  for (const template of shippedSets()) {
     const set = shippedSet(template.key) ?? addRuleSet({ shipped: template.key, name: '', about: '' });
     clearSetRules(set.id);
     template.rules.forEach((rule, position) => addRule({ project_id: null, set_id: set.id, from_set: '', shipped: rule.key, off: 0, turned_on_by: '', ...rowOf(templateDraft(rule), position) }));
