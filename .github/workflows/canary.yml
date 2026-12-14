@@ -1,0 +1,69 @@
+name: canary
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+    inputs:
+      publish_after:
+        description: When the canary goes out. all waits for every part of the release to pass; build goes out as soon as the packages are built and smoked, which is what the daily run does.
+        type: choice
+        options: [all, build]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: duckdock-canary-cut
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    name: Cut today's canary or retry an unpublished one
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Check out main with history and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Tag main, draft the pre-release and start release.yml, unless main has not moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_AFTER: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_after || 'build' }}
+        run: bun scripts/release.ts canary --apply "--publish-after=$PUBLISH_AFTER"
+
+  tidy:
+    name: Delete canary releases beyond the newest five
+    needs: cut
+    if: ${{ always() && contains(fromJSON('["success", "failure"]'), needs.cut.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Bun from package.json
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Delete the older canary releases and keep their tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/release.ts prune --apply

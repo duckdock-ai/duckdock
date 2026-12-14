@@ -1,13 +1,15 @@
-import { branchStep } from '../../flows/branchStep.js';
+import { joinStep } from '../../flows/joinStep.js';
+import { takeStep } from '../../flows/takeStep.js';
 import { commandStep } from '../../flows/commandStep.js';
-import { requestStep, serviceStep } from '../../flows/serviceStep.js';
+import { requestStep, serviceStep, triedAction, triedRequest } from '../../flows/serviceStep.js';
 import { environmentsOf, refreshEnvironment } from '../../projects/environments.js';
 import { definePlugin } from '../plugin.js';
 import { stepRuns, type StepRun } from '../../flows/stepRegistry.js';
 import { type StepResult, type Waiting, ends, holds, waits } from '../../shapes/stepResult.shared.js';
-import { PASS } from '../../flows/steps.js';
+import { PASS, stepType } from '../../flows/steps.js';
 import { STEP } from '../../shapes/steps.shared.js';
-import { getTask, setTask, type Project, type Stage, type Task } from '../../db.js';
+import { getTask, noteReport, setTask, type Project, type Stage, type Task } from '../../db.js';
+import { echoDecision } from '../../people/attention.js';
 import { modelStep } from '../../models/modelCommands.js';
 import { MergeConflict, mergeState, syncWithBase } from '../../platform/git.js';
 import { mergeInto, type MergePlan } from '../../platform/merge.js';
@@ -17,13 +19,26 @@ import { m } from '../../platform/i18n.js';
 import { conditionStep, switchStep } from '../../flows/conditionStep.js';
 import { callStep, eachStep } from '../../flows/callStep.js';
 import { MINUTE_MS } from '../../platform/units.js';
-import { flowOf, stepStarted } from '../../flows/flow.js';
+import { stepStarted } from '../../flows/flow.js';
+import { routeIfAny, stepsAhead } from '../../flows/dispatcher.js';
 import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, checksStep, pullStep } from '../../flows/hosting.js';
 import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
-import { CHECK_RETRIES, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import { checkFailedInput, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import { folderConfinement } from '../../flows/confinement.js';
+import { watchStep } from '../../hosting/watch.js';
+import { EVIDENCE_KIND, EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
+
+export const mergeConflictInput = (base: string) => `While you worked, branch ${base} moved ahead and your changes conflict with it. Run \`git merge ${base}\` in the worktree, resolve the conflicts so that both the changes from ${base} and your task survive, finish the merge with a commit and check that the project builds.`;
 
 const MAX_WAIT_MINUTES = 10_080;
+const CHECK_TAIL_CHARS = 2000;
+async function checked(project: Project, task: Task, worktree: string, step: string, timeoutMs?: number) {
+  const check = await runCheck(project.check_command, worktree, folderConfinement(project, worktree, task), timeoutMs);
+  const data = { command: project.check_command, output: check.output.slice(-CHECK_TAIL_CHARS) };
+  await recordEvidence({ task, project, kind: EVIDENCE_KIND.check, step, source: EVIDENCE_SOURCE.check, status: check.ok ? 'passed' : 'failed', data });
+  return check;
+}
 const turns = new Map<string, Promise<unknown>>();
 function inTurn<T>(projectId: string, work: () => Promise<T>, onWait: () => void): Promise<T> {
   const before = turns.get(projectId);
@@ -48,17 +63,21 @@ async function deliver(project: Project, task: Task, stage: Stage): Promise<Excl
   const plan = mergePlanOf(project, task, stage);
   const moved = plan.sync ? await syncWithBase(project, task, plan.into) : false;
   if (moved && project.check_command && task.worktree) {
-    const check = await runCheck(project.check_command, task.worktree);
-    if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: m().checkFailedInput(project.check_command, check.output) });
+    const check = await checked(project, getTask(task.id) ?? task, task.worktree, stage.name);
+    if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: checkFailedInput(project.check_command, check.output) });
   }
   const delivered = await mergeInto(project, getTask(task.id) ?? task, plan);
   setTask(task.id, { delivered: JSON.stringify(delivered), ...(delivered.cleanup === 'removed' ? { worktree: null } : {}) }, false);
   const note = delivered.after === delivered.before ? m().nothingToMerge(plan.into) : m().mergedSummary(plan.into, plan.method, delivered.after.slice(0, SHORT_SHA), delivered.files.length);
+  const line = delivered.after === delivered.before ? m().decidedNothingApplied(task.title, plan.into) : m().decidedApplied(task.title, plan.into, delivered.files.length);
+  noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: line } });
+  echoDecision(getTask(task.id) ?? task, line, true);
   return ends(PASS, { note, output: { ...delivered, commit: delivered.after } });
 }
 
+const mergesAt = (stage: Stage) => stepType(stage.kind)?.merges === true;
 export async function mergeOutlook(project: Project, task: Task) {
-  const stage = flowOf(task)?.stages.find((one) => one.kind === STEP.merge);
+  const stage = stepsAhead(task, project).find(mergesAt) ?? routeIfAny(task)?.stages.find(mergesAt);
   const plan = stage ? mergePlanOf(project, task, stage) : { into: project.base_branch, method: mergeMethodOf(undefined), sync: true };
   return { ...(await mergeState(project, task, plan.into)), into: plan.into, method: plan.method, sync: plan.sync, branch: task.branch ?? '' };
 }
@@ -70,7 +89,7 @@ export function mergeIntoTarget(project: Project, task: Task, stage: Stage): Pro
     try {
       return await deliver(project, now, stage);
     } catch (e) {
-      if (e instanceof MergeConflict) return ends('conflict', { note: e.message, input: m().mergeConflictInput(stage.settings?.into?.trim() || project.base_branch) });
+      if (e instanceof MergeConflict) return ends('conflict', { note: e.message, input: mergeConflictInput(stage.settings?.into?.trim() || project.base_branch) });
       return holds(e instanceof Error ? e.message : String(e));
     } finally { setTask(task.id, { activity: '' }, false); }
   }, () => setTask(task.id, { activity: m().mergeQueued }, false));
@@ -85,6 +104,10 @@ function waitUntil(task: Task, stage: Stage): StepResult {
   return waits(at);
 }
 const MINUTES_IN_DAY = 1440;
+function awake(task: Task, activity: string): void {
+  if (task.wake) setTask(task.id, { wake: null }, false);
+  setTask(task.id, { activity, heartbeat: Date.now() }, false);
+}
 
 const DUCKDOCK_STEPS: Record<string, StepRun> = {
   [STEP.check]: {
@@ -95,26 +118,23 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       if (!project.check_command.trim()) return ends(PASS, { note: m().checkNotSet(stage.name, project.name) });
       if (!task.worktree) return holds(m().noWorktree);
       setTask(task.id, { activity: m().checkRunning(project.check_command), heartbeat: Date.now() }, false);
-      const check = await runCheck(project.check_command, task.worktree, timeoutMs);
+      const check = await checked(project, task, task.worktree, stage.name, timeoutMs);
       const output = { command: project.check_command, passed: check.ok, output: check.output };
-      if (check.ok) { checkFails.delete(task.id); return ends(PASS, { note: m().checkPassed(project.check_command), output }); }
-      const fails = (checkFails.get(task.id) ?? 0) + 1;
-      checkFails.set(task.id, fails);
-      if (fails > CHECK_RETRIES) return holds(m().checkStillFails(project.check_command, check.output));
-      return ends('fail', { note: m().checkFailed(project.check_command, fails, CHECK_RETRIES), input: m().checkFailedInput(project.check_command, check.output), output });
+      if (check.ok) return ends(PASS, { note: m().checkPassed(project.check_command), output });
+      return ends('fail', { note: m().checkFailed(project.check_command), input: checkFailedInput(project.check_command, check.output), output });
     },
   },
   [STEP.command]: {
     inWorktree: true,
     trial: true,
-    run: async ({ task, stage, timeoutMs }) => {
+    run: async ({ project, task, stage, timeoutMs }) => {
       const command = stage.settings?.command?.trim();
       if (!command) return holds(m().stepNotSet(stage.name));
       if (!task.worktree) return holds(m().noWorktree);
       setTask(task.id, { activity: m().checkRunning(command), heartbeat: Date.now() }, false);
-      const result = await runCheck(command, task.worktree, timeoutMs);
+      const result = await runCheck(command, task.worktree, folderConfinement(project, task.worktree, task), timeoutMs);
       const output = { command, passed: result.ok, output: result.output };
-      return result.ok ? ends(PASS, { note: m().commandPassed(stage.name, command), output }) : ends('fail', { note: m().commandFailed(stage.name, command), input: m().checkFailedInput(command, result.output), output });
+      return result.ok ? ends(PASS, { note: m().commandPassed(stage.name, command), output }) : ends('fail', { note: m().commandFailed(stage.name, command), input: checkFailedInput(command, result.output), output });
     },
   },
   [STEP.model]: {
@@ -133,7 +153,7 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
         setTask(task.id, { activity: m().environmentRefreshing(e.name), heartbeat: Date.now() }, false);
         const result = await refreshEnvironment(e.id);
         runs.push({ command: e.refresh_command, passed: result.ok, output: result.output });
-        if (!result.ok) return ends('fail', { note: m().environmentFailed(stage.name, e.name), input: m().checkFailedInput(e.refresh_command, result.output), output: { environments: runs } });
+        if (!result.ok) return ends('fail', { note: m().environmentFailed(stage.name, e.name), input: checkFailedInput(e.refresh_command, result.output), output: { environments: runs } });
       }
       return ends(PASS, { note: m().environmentRefreshed(stage.name, environmentsOf(project.id).map((e) => e.name).join(', ')), output: { environments: runs } });
     },
@@ -147,15 +167,17 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       return waits(Date.now() + minutes * MINUTE_MS);
     },
   },
-  [STEP.request]: { trial: true, run: async ({ task, stage }) => requestStep(task, stage) },
+  [STEP.request]: { trial: true, tryOut: triedRequest, run: async ({ task, stage }) => requestStep(task, stage) },
   [STEP.own]: { run: async ({ task, stage }) => commandStep(task, stage) },
   [STEP.condition]: { trial: true, run: async ({ task, stage }) => conditionStep(task, stage) },
   [STEP.switch]: { trial: true, run: async ({ task, stage }) => switchStep(task, stage) },
-  [STEP.branches]: { run: async ({ task, stage }) => branchStep(task, stage) },
+  [STEP.join]: { run: ({ task, project, stage }) => joinStep(task, project, stage) },
+  [STEP.take]: { inWorktree: true, run: ({ task, project, stage }) => takeStep(task, project, stage) },
   [STEP.call]: { run: async ({ task, stage }) => callStep(task, stage) },
   [STEP.each]: { run: async ({ task, stage }) => eachStep(task, stage) },
   [STEP.service]: {
     trial: true,
+    tryOut: triedAction,
     run: async ({ task, stage }) => {
       if (task.wake) setTask(task.id, { wake: null }, false);
       return serviceStep(task, stage, { since: stepStarted(task.id), woken: !!task.wake, withinMs: policyOf(stage).timeoutMs || CHECKS_WITHIN_MS });
@@ -171,9 +193,15 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
   [STEP.checks]: {
     inWorktree: true,
     run: ({ task, stage }) => {
-      if (task.wake) setTask(task.id, { wake: null }, false);
-      setTask(task.id, { activity: m().checksReading(stage.name), heartbeat: Date.now() }, false);
+      awake(task, m().checksReading(stage.name));
       return checksStep(task, stage, stepStarted(task.id), policyOf(stage).timeoutMs || CHECKS_WITHIN_MS);
+    },
+  },
+  [STEP.watch]: {
+    inWorktree: true,
+    run: ({ task, stage }) => {
+      awake(task, m().watchReading(stage.name));
+      return watchStep(getTask(task.id) ?? task, stage);
     },
   },
   [STEP.push]: {
@@ -195,4 +223,3 @@ export const dockSteps = definePlugin({
   register(api) { for (const [kind, run] of Object.entries(DUCKDOCK_STEPS)) api.perform(kind, run); },
 });
 export const idleSteps = (project: Project) => stepRuns().filter(([, step]) => step.idle?.(project)).map(([kind]) => kind);
-const checkFails = new Map<string, number>();

@@ -30,7 +30,7 @@ async function named(c: Ctx, then: (command: Listed) => unknown) {
 }
 
 export function systemRoutes(app: Hono<Env>): void {
-  app.get('/api/commands', (c) => c.json(commands().map(({ name, effect, description, lead }) => ({ name, effect, description, lead }))));
+  app.get('/api/commands', (c) => c.json(commands().map(({ name, effect, description, lead, rules }) => ({ name, effect, description, lead, rules }))));
   app.get('/api/commands/:name', (c) => named(c, (command) => command.shape()));
   app.post('/api/commands/:name', async (c) => { const input = await body(c); return named(c, (command) => command.run(input, c.get('actor'))); });
 

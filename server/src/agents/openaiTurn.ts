@@ -2,10 +2,10 @@ import type { ResponseCreateAndStreamParams } from 'openai/lib/responses/Respons
 import type { Response, ResponseInputContent, ResponseInputItem, ResponseOutputItem, ResponseStreamEvent } from 'openai/resources/responses/responses';
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
-import type { Effort } from '../platform/effort.shared.js';
 import type { Answer, Message, Part, Stop, TurnEvent, TurnRequest, Usage } from './adapters/duckdock/transcript.js';
+import { unguarded, type Quiet } from './modelRetry.js';
+import { openaiEffort, UNKNOWN_SHAPE, type ModelShape } from './modelEffort.js';
 
-const OPENAI_EFFORT: Record<Effort, 'low' | 'medium' | 'high' | 'xhigh'> = { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'xhigh' };
 const toolInput = z.record(z.string(), z.unknown());
 const dataUrl = (type: string, data: string) => `data:${type};base64,${data}`;
 
@@ -62,7 +62,8 @@ export function openaiAnswer(response: Finished): Answer {
   return { message: { role: 'assistant', parts }, stop: stopOf(response, parts, refusal), refusal, usage: openaiUsage(response) };
 }
 
-export function openaiRequest(request: TurnRequest, output: number): ResponseCreateAndStreamParams {
+export function openaiRequest(request: TurnRequest, output: number, shape: ModelShape = UNKNOWN_SHAPE): ResponseCreateAndStreamParams {
+  const effort = openaiEffort(request.model, request.effort, shape);
   return {
     model: request.model,
     instructions: request.system,
@@ -70,8 +71,9 @@ export function openaiRequest(request: TurnRequest, output: number): ResponseCre
     max_output_tokens: output,
     store: false,
     include: ['reasoning.encrypted_content'],
+    ...(request.sessionId ? { prompt_cache_key: request.sessionId } : {}),
     ...(request.tools.length ? { tools: request.tools.map((t) => ({ type: 'function' as const, name: t.name, description: t.description, parameters: { ...t.inputSchema }, strict: false })) } : {}),
-    ...(request.effort ? { reasoning: { effort: OPENAI_EFFORT[request.effort] } } : {}),
+    ...(effort ? { reasoning: { effort } } : {}),
   };
 }
 
@@ -79,11 +81,13 @@ export interface OpenaiStreams {
   responses: { stream(body: ResponseCreateAndStreamParams, options: { signal: AbortSignal }): AsyncIterable<ResponseStreamEvent> & { finalResponse(): Promise<Finished> } };
 }
 
-export async function* openaiTurn(client: OpenaiStreams, request: TurnRequest, output: number): AsyncGenerator<TurnEvent> {
-  const stream = client.responses.stream(openaiRequest(request, output), { signal: request.signal });
-  for await (const ev of stream) {
+export async function* openaiTurn(client: OpenaiStreams, request: TurnRequest, output: number, quiet: Quiet = unguarded, shape: ModelShape = UNKNOWN_SHAPE): AsyncGenerator<TurnEvent> {
+  const stream = client.responses.stream(openaiRequest(request, output, shape), { signal: request.signal });
+  for await (const ev of quiet(stream)) {
     if (ev.type === 'response.output_item.added' && ev.item.type === 'reasoning') yield { kind: 'thinking', on: true };
     else if (ev.type === 'response.output_item.done' && ev.item.type === 'reasoning') yield { kind: 'thinking', on: false };
+    else if (ev.type === 'response.output_text.delta') yield { kind: 'text', text: ev.delta, thinking: false };
+    else if (ev.type === 'response.reasoning_summary_text.delta') yield { kind: 'text', text: ev.delta, thinking: true };
   }
   const answer = openaiAnswer(await stream.finalResponse());
   yield { kind: 'output', tokens: answer.usage.output };

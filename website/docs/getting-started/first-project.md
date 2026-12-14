@@ -35,7 +35,7 @@ route:
 <Route label="A task for Coder">
   <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="you" name="Your decision" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 

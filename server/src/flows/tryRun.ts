@@ -4,7 +4,7 @@ import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { outcomesOf } from '../shapes/outcomes.shared.js';
 import { byHuman } from '../shapes/performers.shared.js';
-import { entryOf, moveBy, type Flow } from './route.js';
+import { entryOf, moveBy, nextOf, type Flow } from './route.js';
 import { stepRun } from './stepRegistry.js';
 import { stepType } from './steps.js';
 
@@ -25,8 +25,9 @@ export function walkPipeline(flow: Flow, outcomes: string[], idle: (stage: Stage
     const move = moveBy(flow, at, outcome, loops, idle);
     if (move.kind === 'done') { path.push({ step: at.name, outcome, next: DONE }); return { path, at: null, ended: DONE }; }
     if (move.kind === 'stuck') { path.push({ step: at.name, outcome, stuck: move.why }); return { path, at: null, ended: move.why }; }
-    path.push({ step: at.name, outcome, next: move.next.name, rework: move.rework });
-    at = move.next;
+    const next = nextOf(move);
+    path.push({ step: at.name, outcome, next: next.name, rework: move.rework });
+    at = next;
     loops = move.loops;
   }
   return { path, at: standing(at, loops), ended: null };

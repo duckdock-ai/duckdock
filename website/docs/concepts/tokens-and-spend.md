@@ -26,8 +26,9 @@ DuckDock to see all four kinds.
 ## The weights
 
 A number of tokens is useful only when one token means about the same everywhere. A cache read costs a small
-part of fresh input, and output costs several times more. So the totals DuckDock shows and the limits it
-checks are weighted by a price list, relative to fresh input:
+part of fresh input, output costs several times more, and a small model costs less than a large one. So the
+totals DuckDock shows and the limits it checks weigh every run by the price of the model it ran on. The unit is
+one fresh input token of Claude Opus 5.5, the reference model. On that model:
 
 | Kind | Weight |
 |---|---|
@@ -37,10 +38,14 @@ checks are weighted by a price list, relative to fresh input:
 | Cache read | 0.05, about a twentieth |
 | Output | 5 |
 
-The weights come from the price list of Claude Opus 5.5, the default priced model. A cache write that lasts an
-hour costs more than one that lasts five minutes, so the turns of the [lead agent](./lead-agent.md) and its
-side questions, which keep their cache for an hour, count their cache writes at 2. Task agents keep the usual
-five minutes.
+A cheaper model counts less: about half of these on Claude Sonnet 5.5, about a fortieth on Claude Haiku 5.5,
+and nothing on a free local model. A model without a known price counts as Claude Opus 5.5. The prices come
+from the model catalog that ships with DuckDock.
+
+A cache write that lasts an hour costs more than one that lasts five minutes, and it is counted at the hour
+weight. DuckDock asks for the hour on Anthropic models only where a pause is likely: a turn of the
+[lead agent](./lead-agent.md) after more than five minutes of quiet, and a task agent that goes on after it
+waited for a person. Other turns keep the usual five minutes.
 
 ## Where you see it
 
@@ -50,6 +55,9 @@ five minutes.
   as in <Label>Today 1.2M tokens · 3.4M cached</Label>. Click it for <Label>Tokens today</Label>: the total by
   agent and the four kinds.
 - **A task** shows what it spent under <Label>Spent</Label>, split by kind of run when there is more than one.
+  Every run of it keeps a record: the model it ran on, its tokens by kind, how long each tool call took,
+  which calls failed, and what each sub-agent cost. The task feed shows how long each tool call took. Ask the
+  lead agent for the spending of a task, or read it with `spend.task` and `task.report`.
 - **<Label>Settings › Project settings › Spending</Label>** shows today and the last seven days by kind of run:
   <Label>Work</Label>, <Label>Review</Label>, <Label>Doubt</Label>, <Label>Lessons</Label>,
   <Label>Lead agent</Label>, <Label>Memory of the conversation</Label>.
@@ -62,16 +70,20 @@ what the work each person started cost, for those who manage DuckDock.
 
 ## Limits {#limits}
 
-A project has two limits, in <Label>Settings › Project settings › Spending</Label>:
+A project has three limits, in <Label>Settings › Project settings › Spending</Label>, all off by default:
 
 | Limit | What happens past it |
 |---|---|
-| <Label>Token limit for a task</Label> (`task_budget_tokens`) | The task does not start its next run and waits for you. |
-| <Label>Token limit for a day</Label> (`daily_budget_tokens`) | The next run of any task in the project does not start, and the lead agent does not answer until tomorrow or until the limit is raised. |
+| <Label>Token limit for a task</Label> (`task_budget_tokens`) | The task's run stops and the task waits for you. |
+| <Label>Token limit for a day</Label> (`daily_budget_tokens`) | Every task's run in the project stops, and the lead agent does not answer until tomorrow or until the limit is raised. |
+| <Label>Token limit for a week</Label> (`weekly_budget_tokens`) | The same, over the last seven days. |
 
-`0` means no limit. Both limits count weighted tokens, with cache reads included at their small weight. A run
-already going is not cut off: the limit is checked before a run starts and before a turn of the lead agent.
+`0` means no limit. The limits count weighted tokens, with cache reads included at their small weight, and the
+tokens of sub-agents an agent starts count toward them too. DuckDock checks them before a run starts and
+before a turn of the lead agent. A run that crosses a limit while it works stops at its next tool call; the
+task waits for you with the reason and keeps its session, so after you raise the limit it goes on from where
+it stopped.
 
-When a project passes 80% of its daily limit, and again when it uses all of it, you get a
+When a project passes 80% of its daily or weekly limit, and again when it uses all of it, you get a
 <Label>Token budget</Label> notice, once per level a day. Where it reaches you is in your
 [notification settings](../using/for-me-and-notifications.md).

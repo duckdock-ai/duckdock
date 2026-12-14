@@ -17,7 +17,7 @@ value on the right; a row opens its section.
 |---|---|
 | <Label>You and this DuckDock</Label> | <Label>General</Label> (the row shows the language) and <Label>Notifications</Label>. |
 | <Label>Projects</Label> | One row per project, with its folder and base branch. It opens the project's settings. |
-| <Label>People and access</Label> | <Label>People</Label> and <Label>Accounts</Label>. |
+| <Label>People and access</Label> | <Label>People</Label>, <Label>Accounts</Label> and <Label>Permissions</Label> (see [Permissions and questions](../concepts/permissions.md)). |
 | <Label>Models and extensions</Label> | <Label>Models</Label> (a red mark when a connection fails), <Label>Connections</Label>, <Label>Skills</Label> and <Label>Plugins</Label>. |
 
 At the bottom the home shows the version of the desktop app and, when a newer one is found, a button that
@@ -46,8 +46,11 @@ opens [Updates](./updates.md).
 described in [For me and notifications](./for-me-and-notifications.md),
 [Code hosts and services](./code-hosts-and-services.md) and
 [Agents and connections](../concepts/agents-and-connections.md). <Label>Models by role</Label> on the
-<Label>Models</Label> page picks the account and model of DuckDock's own roles: the lead agent, the doubter
-and the writer of knowledge search terms.
+<Label>Models</Label> page picks the account and model of DuckDock's own roles: the lead agent (and its
+runtime), the doubter and the writer of knowledge search terms. <Label>Service models</Label> below it picks a
+model for background work that does not need the main one: the writing help, the digest, the improvement
+review, the review of a conversation, the lesson review, commit messages and compaction. Until you pick one,
+each runs on the model of its main role; see [Configuration](../reference/configuration.md#settings).
 
 ## Project settings
 
@@ -58,11 +61,11 @@ switches between them.
 |---|---|---|
 | <Label>Project</Label> | <Label>Basics</Label> | <Label>Name</Label> and icon, <Label>Slots</Label> (agents at once), <Label>Base branch</Label>, <Label>Default pipeline</Label> and <Label>Archive finished tasks after, days</Label>. |
 | | <Label>Data</Label> | <Label>Work of deleted tasks</Label> (kept for 30 days, brought back as a branch), <Label>Hand the project over</Label> (a project file) and <Label>Remove project from DuckDock</Label>. |
-| <Label>How work runs</Label> | <Label>Code and checks</Label> | <Label>Preparing the working copy</Label>, <Label>Project check</Label>, <Label>Project commands</Label> and <Label>Files outside git</Label>. |
-| | <Label>Automation</Label> | <Label>Agents start their subtasks</Label>, <Label>Release</Label> and <Label>Starts</Label> (scheduled tasks). |
+| <Label>How work runs</Label> | <Label>Code and checks</Label> | <Label>Preparing the working copy</Label>, <Label>Project check</Label>, <Label>Project commands</Label>, <Label>Files outside git</Label> and <Label>Decision criteria</Label> (what must be true to accept a task without a pipeline). |
+| | <Label>Automation</Label> | <Label>Agents start their subtasks</Label>, <Label>Release</Label>, <Label>Starts</Label> (scheduled tasks), <Label>Rules</Label>, <Label>Sets of rules</Label> and <Label>Sensitive places</Label>. See [Rules and evidence](../concepts/rules.md). |
 | | <Label>Fields and statuses</Label> | <Label>Task statuses</Label>, <Label>Task properties</Label> and <Label>Linked projects</Label>. |
 | <Label>Access</Label> | <Label>Access and environments</Label> | <Label>Agent isolation</Label>, <Label>Claude Code settings from the repository</Label> and <Label>Environments</Label>. |
-| <Label>Money and attention</Label> | <Label>Spending</Label> | Token limits per task and per day. See [Tokens and spend](../concepts/tokens-and-spend.md). |
+| <Label>Money and attention</Label> | <Label>Spending</Label> | Token limits per task, per day and per week. See [Tokens and spend](../concepts/tokens-and-spend.md). |
 | | <Label>Notifications</Label> | <Label>What the lead agent hears about</Label>: which events of this project's tasks reach the lead agent. |
 
 <Label>Default pipeline</Label> can be <Label>No pipeline: a single agent</Label>, which is how a new project
@@ -76,8 +79,8 @@ Changes on a project page are kept until you save them: a bar at the bottom says
 ### Task statuses {#statuses}
 
 <Label>Task statuses</Label> are the columns of the board, in order. Each row has a colour, a name and the
-<Label>Engine state</Label> it stands for: <Label>Backlog</Label>, <Label>Ready</Label>,
-<Label>In progress</Label>, <Label>Needs you</Label>, <Label>Done</Label> or <Label>Blocked</Label>.
+state it stands for, under <Label>Means</Label>: <Label>Backlog</Label>, <Label>Queued</Label>,
+<Label>In progress</Label>, <Label>Needs you</Label>, <Label>Stopped</Label> or <Label>Done</Label>.
 
 - The state decides what DuckDock does with a task; the name and colour are only what you see.
 - The first status of a state takes the tasks in that state. Other statuses of the same state are given to

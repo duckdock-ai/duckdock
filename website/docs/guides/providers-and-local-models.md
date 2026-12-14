@@ -41,6 +41,15 @@ runtime when the official SDK can reach it:
 An agent with no connection of its own takes the first working connection that serves its runtime
 (<Label>First for the runtime</Label>).
 
+The [lead agent](../concepts/lead-agent.md#where-it-runs) follows the same rules. When its connection cannot
+serve the runtime it is set to, it moves to the DuckDock runtime, so the chat works with only an OpenAI key or
+an OpenAI-compatible server too.
+
+Whatever the runtime, every tool call passes DuckDock's guard, the turn limit and the repeat limits, and the
+tokens count toward the project's limits. In an isolated or read-only run, Codex works inside DuckDock's
+sandbox with the project's hosts. A step whose runtime cannot hold a limit the step needs is refused with the
+reason before the work starts.
+
 ## Connect a provider
 
 Open <Label>Settings › Models</Label> and pick a provider. A connection counts as working only after the
@@ -107,8 +116,7 @@ conversation and how large a tool result may be. It finds the window in this ord
    - **Ollama:** the context the loaded model runs with, then `num_ctx` from its Modelfile, then the length
      the model was trained for.
    - **LM Studio:** the context of the loaded model, then the model's maximum.
-3. A catalog of models that comes with DuckDock (a trimmed copy of models.dev). It is read from disk; nothing
-   is fetched while agents run.
+3. A catalog of models that comes with DuckDock. It is read from disk; nothing is fetched while agents run.
 4. Otherwise, 128,000 tokens.
 
 Ollama gives a model the context it was started with and cuts a longer prompt without saying so. That is why
@@ -133,7 +141,8 @@ history would be compacted at every step. The task's feed says how to raise the 
 
 When the input of a turn reaches the smaller of the window minus 16,384 tokens and 85% of the window, the
 DuckDock runtime compacts the conversation. First it clears old tool results, with no model call. If that is
-not enough, the same model writes a summary of the middle of the conversation. The task and the recent turns
+not enough, a model writes a summary of the middle of the conversation: the run's own model, or the one
+chosen for compaction (`service_compaction_model`). The task and the recent turns
 stay word for word. A provider's "prompt too long" compacts at once. Each compaction is a line in the task's
 feed.
 

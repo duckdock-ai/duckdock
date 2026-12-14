@@ -11,14 +11,34 @@ on:
       - .github/actions/setup/**
       - .github/workflows/desktop.yml
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   workflow_dispatch:
   workflow_call:
     inputs:
       tag:
-        description: The release tag being built (vX.Y.Z or vX.Y.Z-rc.N). Its version is stamped into the build and the update descriptions are written.
+        description: The admitted claim tag the packages are built for (vX.Y.Z-rc.N or vX.Y.Z-canary.<stamp>).
         type: string
         required: true
+      commit:
+        description: The claimed commit to build.
+        type: string
+        required: true
+      version:
+        description: The version stamped into the build (X.Y.Z or X.Y.Z-canary.<stamp>).
+        type: string
+        required: true
+      channel:
+        description: The update channel whose descriptions are written, latest or canary.
+        type: string
+        required: true
+      platforms:
+        description: The packages to build, a JSON list of macos, windows and linux.
+        type: string
+        required: true
+      smoke:
+        description: Install every package silently and start its server.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -33,14 +53,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: macos
-            runner: macos-latest
-          - platform: windows
-            runner: windows-latest
-          - platform: linux
-            runner: ubuntu-latest
-    runs-on: ${{ matrix.runner }}
+        platform: ${{ fromJSON(inputs.platforms || '["macos","windows","linux"]') }}
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-latest' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
     timeout-minutes: 40
     defaults:
       run:
@@ -49,25 +63,29 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Stamp the release version into the build tree
-        if: inputs.tag != ''
+        if: inputs.version != ''
         env:
-          TAG: ${{ inputs.tag }}
-        run: bun scripts/version.ts stamp "$TAG" --apply
-      - name: Build and package the app, unsigned
+          VERSION: ${{ inputs.version }}
+        run: bun scripts/version.ts stamp "$VERSION" --apply
+      - name: Build and package the app, unsigned, with the update descriptions of its channel
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: bun desktop/src/tools/build.ts ${RELEASE_TAG:+--feed-files}
+          CHANNEL: ${{ inputs.channel }}
+        run: bun desktop/src/tools/build.ts ${CHANNEL:+--feed=$CHANNEL}
       - name: The packages exist, install silently, and the installed server starts on a throwaway data folder
+        if: inputs.smoke != false
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: bun desktop/src/tools/smoke.ts --installed ${RELEASE_TAG:+--feed-files}
+          CHANNEL: ${{ inputs.channel }}
+        run: bun desktop/src/tools/smoke.ts --installed ${CHANNEL:+--feed=$CHANNEL}
       - name: Keep the packages and update descriptions
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: desktop-${{ matrix.platform }}
           if-no-files-found: error
@@ -79,3 +97,4 @@ jobs:
             desktop/release/*.AppImage
             desktop/release/*.blockmap
             desktop/release/latest*.yml
+            desktop/release/canary*.yml

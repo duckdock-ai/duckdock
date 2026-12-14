@@ -24,6 +24,7 @@ state you see.
 
 | What you see | What to do |
 |---|---|
+| The browser asks for the <Label>Key of this machine</Label> | The interface lets a browser in only with a sign-in link or that key. Run `duckdock dashboard`: it opens the interface with a link that signs you in once. Or paste the contents of `local.key` from the data folder. See [Opening the interface in a browser](../getting-started/install.md#opening-the-interface-in-a-browser). |
 | The port is in use | Another program, or another DuckDock, holds `4400` or `4401`. Stop it, or give this one other ports: `duckdock server install --port 4410 --web-port 4411`, or `DUCKDOCK_PORT` and `DUCKDOCK_WEB_PORT`. |
 | The data folder cannot be written | `duckdock doctor` names the folder. Fix its owner or rights, or set `DUCKDOCK_HOME` to a folder you own. |
 | "This database was written by a newer DuckDock" | The data folder was used by a newer version. Update DuckDock, or restore a copy made before the update from `backups/`. See [Upgrades of the database](./configuration.md#upgrades-of-the-database). |
@@ -71,10 +72,11 @@ API keys and your own addresses also work with DuckDock's own runtime. See
 | "This step needs a sandbox" | With isolation on, the shell of a task agent runs in a sandbox, and the run never goes without it. On Linux, install bubblewrap (`bwrap`) with user namespaces allowed. Or, knowingly, turn isolation off for the project, or give the agent the Claude Code runtime. See [Sandbox and isolation](../concepts/isolation.md#the-sandbox-on-each-system). |
 | "The DuckDock runtime works with an API key or an own model address" | The agent is on DuckDock's own runtime, and its connection is a subscription sign-in. Give the agent the Claude Code or Codex runtime, or a connection with a key or an address. |
 | "DuckDock did not start the work: the model runs with a context of … tokens" | A local model's window is under 32,768 tokens. Raise it (Ollama: `num_ctx` or `OLLAMA_CONTEXT_LENGTH`; LM Studio: *Context Length*) and reload the model, or choose a larger one. See [The minimum window](../guides/providers-and-local-models.md#the-minimum-window). |
-| <Label>The agent wants to reach registry.npmjs.org</Label>, or another host | The host isn't on the project's list. Answer in the task: <Label>Allow for this task</Label>, <Label>Allow for the project</Label> or <Label>Refuse</Label>. See [When an agent needs a host that isn't listed](../concepts/isolation.md#when-an-agent-needs-a-host-that-isnt-listed). |
+| The task waits with <Label>Reach an address</Label> | The agent wants a host that isn't on the project's list. Answer in the task: <Label>For this task</Label>, <Label>For the project</Label>, <Label>Always for me</Label> or <Label>Refuse</Label>. See [When an agent needs a host that isn't listed](../concepts/isolation.md#when-an-agent-needs-a-host-that-isnt-listed). |
+| The prepare command fails to download packages | In an isolated project the prepare command reaches only the hosts on the project's list, and nobody is asked. Add the registry it needs to <Label>Allowed hosts</Label>, such as `registry.npmjs.org` for `npm install`. See [Allowed hosts](../concepts/isolation.md#allowed-hosts). |
 | The task stopped after refused actions | The agent's actions were refused 3 times in a row or 20 in all. Read the refused actions in the task, then choose <Label>Continue</Label>, <Label>Return with a note</Label> or <Label>Stop</Label>. |
 | The step stopped at the turn limit | That is the step's budget, not a failure. Start the task again: it continues in the same session. Raise the agent's <Label>Turn limit</Label> if it happens often. |
-| The run does not start because of a token limit | The task or the project reached its limit. Raise it in the project settings, or wait for the next day. Past the project's daily limit the lead agent doesn't answer either. |
+| The run does not start, or stopped in the middle, because of a token limit | The task or the project reached its limit for the task, the day or the week. Raise it in the project settings and start the task again: it goes on in the same session. Or wait until the day or the week spent less. Past the project's daily or weekly limit the lead agent doesn't answer either. |
 | The model call failed after retries | The task's feed names the kind of failure and quotes the provider. See [When a model call fails](../guides/providers-and-local-models.md#when-a-model-call-fails). |
 
 ## A task waits or stops
@@ -102,10 +104,10 @@ API keys and your own addresses also work with DuckDock's own runtime. See
 ## The interface on another machine
 
 The server listens on this machine only. To open the interface from another machine, start DuckDock with
-`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name in
-`DUCKDOCK_ALLOWED_HOSTS` (names separated by commas). Open DuckDock to people by invite first: otherwise
-everyone who reaches it is its operator. `duckdock server run` refuses to listen beyond this machine until
-then, and `duckdock doctor` warns about it.
+`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name with
+`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`, names separated by commas). Open DuckDock to people by invite
+first: otherwise everyone who reaches it controls it. `duckdock server run` refuses to listen beyond this
+machine until then, and `duckdock doctor` warns about it.
 
 ## Questions
 

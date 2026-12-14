@@ -99,3 +99,22 @@ test('before the person agrees, the task shows where, how and how much it will m
   const outlook = await dock.get(`/api/tasks/${task.id}/mergeable`, z.object({ into: z.string(), method: z.string(), files: z.number(), behind: z.number(), conflicts: z.array(z.string()) }));
   expect(outlook).toMatchObject({ into: 'main', method: 'squash', files: 1, behind: 0, conflicts: [] });
 }, TEST_WITHIN_MS);
+
+test('a task that merges twice shows the merge ahead of the decision it waits for, not the first merge of its pipeline', async () => {
+  git(repo, 'checkout', '-q', 'main');
+  git(repo, 'branch', '-f', 'develop', 'main');
+  const pipeline = await dock.call('pipeline.save', {
+    project_id: projectId, name: 'Two merges', purpose: 'Write, merge into develop, then into main.',
+    steps: [{ name: 'Write', type: 'command', settings: { command: 'echo twice > twice.txt' } }, { name: 'Agree', type: 'human' }, { name: 'Merge develop', type: 'merge', settings: { into: 'develop' } }, { name: 'Agree again', type: 'human' }, { name: 'Merge main', type: 'merge', settings: { into: 'main', merge_method: 'squash' } }],
+  }, idShape);
+  const task = await dock.call('task.create', { project_id: projectId, title: 'Merge twice', pipeline: pipeline.id, start: true }, idShape);
+  const reviewed = () => until(async () => ((await dock.get('/api/state', stateShape)).tasks.find((t) => t.id === task.id)?.status === 'review' ? true : undefined), STEP_WITHIN_MS, 'the person step');
+  const outlookShape = z.object({ into: z.string(), method: z.string() });
+  await reviewed();
+  expect(await dock.get(`/api/tasks/${task.id}/mergeable`, outlookShape)).toMatchObject({ into: 'develop', method: 'merge' });
+  await dock.call('task.approve', { id: task.id }, z.unknown());
+  const mergedIntoDevelop = () => { try { return git(repo, 'show', 'develop:twice.txt').trim() === 'twice' ? true : undefined; } catch { return undefined; } };
+  await until(async () => mergedIntoDevelop(), STEP_WITHIN_MS, 'the first merge');
+  await reviewed();
+  expect(await dock.get(`/api/tasks/${task.id}/mergeable`, outlookShape)).toMatchObject({ into: 'main', method: 'squash' });
+}, TEST_WITHIN_MS);

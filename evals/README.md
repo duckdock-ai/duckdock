@@ -1,10 +1,14 @@
 # evals — the live battery for DuckDock's harness
 
 Runs real tasks end to end through DuckDock with a real model and grades the outcome programmatically:
-does the harness get the work done, by which route, and what it costs. The same battery runs against
-two checkouts of DuckDock (A/B), so a change to the harness is judged by numbers before and after,
-not by impression. The model is not deterministic: every number is the mean of repeated runs, with the
-spread next to it.
+does the harness get the work done, by which route, and what it costs. The same battery runs on each
+agent runtime (DuckDock's own, Claude Code, Codex) and against two checkouts of DuckDock (A/B), so a
+change to the harness is judged by numbers before and after, not by impression. The model is not
+deterministic: every number is the mean of repeated runs, with the spread next to it, and every case
+reports pass@1 and pass^k over its k trials.
+
+The latest published numbers are in [RESULTS.md](RESULTS.md). How to evaluate your own pipelines with
+the same machinery: `website/docs/guides/evals.md`.
 
 A battery writes its records, transcripts and readout to `results/<date>-<name>/`. Results hold the
 absolute paths and transcripts of the machine that ran them, so they stay with that machine: the
@@ -29,14 +33,29 @@ published repository leaves `evals/results/` out.
   - `lead-routing` — a request in chat with three extra pipelines seeded next to the starter ones; the
     grader checks the route and the recorded reason (`Route "…" chosen by lead agent: …`). The task is
     stopped once routed, so this cell costs only the lead agent's turn.
+- `src/mechanics/` — a keyless example suite: a small repository written out in full, played by a
+  scripted model (`src/lib/scriptedModel.ts`, the Anthropic messages API on a local port) that reads,
+  edits and runs the tests through DuckDock's own runtime. It says nothing about quality; it shows the
+  suite format and lets the machinery be tried without spend. Its grader is checked in
+  `server/test/evalGrader.test.ts`; `src/lib/graderCheck.ts` is the check both use.
 - `src/lib/fixture.ts` — the fixture repository: a `git archive` of DuckDock itself at a pinned commit
-  (`FIXTURE_COMMIT`), the task's edits applied, a fresh `git init` and one commit. Copied fresh per cell.
-  Tasks install dependencies with the project's prepare command (`bun install --frozen-lockfile`, from
-  the local cache).
-- `src/worker.ts` — one (arm, task, repetition) cell in an isolated DuckDock: its own `DUCKDOCK_HOME`,
+  (`FIXTURE_COMMIT`, on the published `main`), or the task's own `source` (another repository at a
+  commit, or files written out in full); the task's edits applied, a fresh `git init` and one commit.
+  Copied fresh per cell. Tasks install dependencies with the task's prepare command (by default
+  `bun install --frozen-lockfile`, from the local cache).
+- `src/suite.ts` — `--suite=<module>` loads another list of tasks (a module that exports `suite`) instead
+  of the battery; the worker, the orchestrator and `eval:graders` all take it.
+- `src/runtimes.ts` — the runtime under test. The worker points every worker agent of the fresh DuckDock
+  at it: `duckdock` and `claude-code` on an Anthropic connection (the scripted model, the key in
+  `EVAL_ANTHROPIC_API_KEY`, or else the machine's Claude Code login), `codex` on a Codex connection. The
+  lead agent runs on Claude Code in every case. `--model` sets the model of the worker agents, the lead
+  agent and the doubter. A runtime DuckDock reports as not available, or `duckdock` without a key, is
+  skipped: the worker exits 4, and the orchestrator stops that runtime's cells and lists it under
+  *Skipped runtimes*.
+- `src/worker.ts` — one (arm, runtime, task, repetition) cell in an isolated DuckDock: its own `DUCKDOCK_HOME`,
   its own ports (ephemeral, never the operator's), its own copy of the fixture, the server started from
   the checkout under test with a clean environment (no `CLAUDE*`, `DUCKDOCK_*`, provider keys). It
-  verifies the `claude-code` connection (`connection.check` must say ok), creates the project, seeds,
+  sets up the runtime under test (every connection it uses must pass `connection.check`), creates the project, seeds,
   starts the task or sends the chat message, then plays the operator: accepts tasks that wait at a
   person step (`task.approve`), answers an agent's question with "decide yourself", puts aside the lead
   agent's questions, nudges a lead that ended without a task at most twice, and starts a task the lead
@@ -47,7 +66,11 @@ published repository leaves `evals/results/` out.
 - `src/orchestrator.ts` — the battery: resume-safe (a cell with a record is skipped), a timeout per
   task, limited parallelism, every failed cell retried once, three infrastructure aborts stop the run.
 - `src/lib/` — the shell, the fixture, the grading helpers and the cell folder, shared by the battery and the runners.
-- `src/report.ts` — per task and arm: score mean [min–max] and standard deviation, wall time, turns,
+- `src/report.ts` — per arm and runtime: pass@1, pass^k (k = the repetitions, or `--k=`; a trial passes
+  at score ≥ 1, or `--pass=`), weighted tokens and wall time per case, and which runtime the runs
+  actually used; per case the same. Weighted tokens are the sum of the runs' own `weighted`
+  column: each run weighed by the price of its model, in units of one fresh input token of the
+  reference model (`server/src/agents/prices.ts`). Then per task and arm: score mean [min–max] and standard deviation, wall time, turns,
   tool calls, tokens split into fresh input / cache read / cache write / output, routes, review
   verdicts, returns, outcomes; tokens by run kind (work, review, lead, lessons, …); tool calls by name
   for task agents and for the lead agent; what each kind of run carried when it started (from
@@ -68,11 +91,12 @@ git worktree add /tmp/duckdock-eval-a <base-sha> && (cd /tmp/duckdock-eval-a && 
 git worktree add /tmp/duckdock-eval-b <change-sha> && (cd /tmp/duckdock-eval-b && bun install)
 
 # 1. One smoke cell first
-bun evals/src/worker.ts a /tmp/duckdock-eval-a trivial-typo 1 /tmp/duckdock-evals-smoke/a.json
+bun evals/src/worker.ts --arm=a --checkout=/tmp/duckdock-eval-a --runtime=claude-code --model=haiku \
+  --task=trivial-typo --rep=1 --out=/tmp/duckdock-evals-smoke/a.json
 
-# 2. The battery
-bun run eval:battery --arms=a=/tmp/duckdock-eval-a,b=/tmp/duckdock-eval-b --reps=2 --parallel=2 \
-  --out=evals/results/$(date +%F)-<name>
+# 2. The battery, on every runtime this machine has
+bun run eval:battery --arms=a=/tmp/duckdock-eval-a,b=/tmp/duckdock-eval-b --runtimes=duckdock,claude-code,codex \
+  --model=haiku --reps=3 --parallel=2 --out=evals/results/$(date +%F)-<name>
 
 # 3. Readout (also written to report.md in the same folder)
 bun run eval:report evals/results/<date>-<name>
@@ -83,7 +107,7 @@ bun run eval:report evals/results/<date>-<name>
 A proposal from the improvements inbox that changes prompts, skills or tools waits for this battery
 (`improvement.accept` refuses it until a verdict is recorded, unless the person accepts without one).
 `improvement.eval_seed` gives its commands with agent, pipeline and project ids replaced by names
-(`{"$agent": "Coder"}`, `{"$pipeline": "Regular task"}`, `{"$project": true}`). Save that answer as a file
+(`{"$agent": "Coder"}`, `{"$pipeline": "Release"}`, `{"$project": true}`). Save that answer as a file
 and run both arms from the same checkout, one of them seeded: after the project is created and the task
 seeded, the worker resolves the names in the fresh DuckDock and runs the commands.
 
@@ -94,7 +118,8 @@ bun run eval:battery --arms=a=/tmp/duckdock-eval-a,b=/tmp/duckdock-eval-a --seed
 
 Record the outcome on the proposal with `improvement.judge` (better, same or worse, and the numbers).
 
-`--tasks=id,id` runs a subset. `EVAL_CELLS` moves the cell folders (default `/tmp/duckdock-evals-cells`);
+`--tasks=id,id` runs a subset. `--scripted` runs a suite whose tasks carry a `script` against the
+scripted model instead of a real one (only on the `duckdock` runtime). `EVAL_CELLS` moves the cell folders (default `/tmp/duckdock-evals-cells`);
 `EVAL_KEEP=1` keeps a cell's folder for inspection; `EVAL_FIXTURE_SOURCE` names another clone that
 holds the fixture commit.
 
@@ -116,5 +141,14 @@ commands fail. Never under `~/.duckdock`: that is the operator's live DuckDock.
 - Audit anomalous cells from `*.transcript.json` (runs, events, steps, chat of the cell) before
   publishing a verdict.
 - The fixture's own tests start servers and can flake under machine load; keep `--parallel` low.
-- Spend: each cell runs real agents on the signed-in connection. Know the size of a battery before
-  starting it (tasks × arms × repetitions).
+- Spend: each cell runs real agents on the signed-in connection or the API key. Know the size of a
+  battery before starting it (tasks × runtimes × arms × repetitions).
+
+## In GitHub Actions
+
+Evals never run by themselves: no pull request, push or schedule starts one.
+
+- `evals.yml`: the battery on real models, only by hand from the Actions tab (runtimes, model,
+  trials and tasks are inputs; Haiku and three trials by default). It needs the repository secret
+  `EVAL_ANTHROPIC_API_KEY`, an Anthropic API key. Without it the job ends at once with a notice. The
+  readout goes into the run summary, and the records into the `eval-results` artifact.

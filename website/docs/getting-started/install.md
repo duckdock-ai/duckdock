@@ -76,6 +76,15 @@ The installer:
 It ends by naming the next step: [`duckdock setup`](./setup.md), which checks the machine, starts DuckDock
 and opens the interface.
 
+### Opening the interface in a browser
+
+The interface does not let a browser in just because it runs on the same machine: task agents run there too.
+`duckdock setup` opens it with a sign-in link, and later `duckdock dashboard` does the same. The link signs you
+in once, and the browser stays signed in after that. A browser opened at the plain address, such as
+`http://127.0.0.1:4401`, asks for the <Label>Key of this machine</Label> instead: the contents of the file
+`local.key` in the data folder (`~/.duckdock`). `duckdock dashboard --no-open` only prints
+the link, for a browser you open yourself. The desktop app signs its window in by itself.
+
 ### Installer options
 
 Pass options after `sh -s --` when you pipe the script, or run `sh install.sh` from a download.

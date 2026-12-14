@@ -36,17 +36,23 @@ DuckDock puts together for it:
 <Route label="A task for an agent that changes files">
   <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="you" name="Your decision" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
 <Route label="A task for a read-only agent">
   <Step by="agent" name="Researcher" kind="work" />
-  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="you" name="Your decision" kind="human" />
 </Route>
 
 The project check runs the project's check command; with no command set, it passes with a note that no check
-is set. Add a
+is set. A failed check, or a return by a person, sends the work back to the agent. After two such rounds
+(<Setting>agent_max_loops</Setting>) the task waits for you to decide. What must be true to accept such a task
+is set under <Label>Decision criteria</Label> in the project's <Label>Code and checks</Label>: without evidence
+a criterion counts as unmet, and the criteria can keep the task from being accepted until they are met, unless
+a person gives a reason. See [Rules and evidence](./rules.md).
+
+Add a
 [pipeline](./pipelines.md) when a task needs more: a second agent's review, CI, a pull request, a release.
 
 ## How a route is chosen
@@ -119,14 +125,14 @@ with the reason.
 ## When an agent is refused again and again
 
 Every tool call of a task agent passes DuckDock's guard: the sandbox, the read-only rule, the hosts of the
-project, plugin rules. When an agent's calls are refused three times in a row, or twenty times in one run,
+project, the [permission rules](./permissions.md), plugin rules. When an agent's calls are refused three times in a row, or twenty times in one run,
 DuckDock stops the run and the task waits for you with the last refused calls. You choose:
 
 - <Label>Continue</Label>: the agent goes on in its session, and the count starts again;
 - <Label>Return with a note</Label>: the agent gets your note and goes on;
 - <Label>Stop</Label>: the task stops, with its working copy kept.
 
-The command behind the choice is `task.denied`. The lead agent runs it only after you say yes in the chat.
+The command behind the choice is `ask.answer`. Only a person answers it; the lead agent cannot.
 
 A request to reach an internet host the project does not list is different: it is not counted as a refusal
 but asked as a question. See [Sandbox and isolation](./isolation.md).

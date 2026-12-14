@@ -18,7 +18,7 @@ interface Progress { approvals: number; roundtrips: number; manualStarts: number
 
 export async function start(instance: Instance, projectId: string, task: BatteryTask): Promise<number> {
   const sentAt = Date.now();
-  if (task.entry.kind === 'task') await command(instance, 'task.create', { project_id: projectId, title: task.entry.title, description: task.entry.description, start: true }, z.unknown());
+  if (task.entry.kind === 'task') await command(instance, 'task.create', { project_id: projectId, title: task.entry.title, description: task.entry.description, start: true, ...(task.entry.pipeline ? { pipeline: task.entry.pipeline } : {}) }, z.unknown());
   else await command(instance, 'chat.send', { project_id: projectId, text: task.entry.text }, z.unknown());
   return sentAt;
 }

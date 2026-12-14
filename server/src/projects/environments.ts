@@ -6,6 +6,7 @@ import { CommandError, define, forbiddenText, mayManage, type Actor } from '../p
 import { deleteEnvironment, getEnvironment, getProject, listEnvironments, noteEnvironment, putEnvironment, type Environment } from '../db.js';
 import { git } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
+import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
 
 const REFRESH_TIMEOUT_MS = 1_800_000;
 const STATUS_TIMEOUT_MS = 30_000;
@@ -82,6 +83,8 @@ const mayRun = (actor: Actor) => { if (actor.kind === 'agent') throw new Command
 
 export const environmentSave = define({
   name: 'environment.save',
+  lead: 'draft',
+  form: () => projectSettingsForm(['environments']),
   effect: 'write',
   description: 'Describe an environment of a project, or change one by id: the commands DuckDock runs to refresh it, to ask whether it is alive and to stop it, and its address. Only a person who manages DuckDock may: the commands run on this machine.',
   input: z.object({

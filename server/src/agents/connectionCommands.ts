@@ -136,10 +136,10 @@ export const connectionCheck = define({
   run: async ({ id }, actor) => {
     manage(actor);
     if (!getConnection(id)) throw new CommandError('not_found', m().connectionNotFound);
-    const { ok, detail, reason } = await checkConnection(id);
-    if (reason === LIMIT_REASON) await noteLimit(id);
+    const checked = await checkConnection(id);
+    if (checked.reason === LIMIT_REASON) await noteLimit(id);
     queueChanged();
-    return { ok: !!ok, detail, reason };
+    return { ok: !!checked.ok, detail: checked.detail, reason: checked.reason };
   },
 });
 

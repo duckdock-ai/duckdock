@@ -103,26 +103,54 @@ narrow them, with its **limits**:
 | `tools` | Only the named tool servers. |
 
 One setting of a step is about cost, not rights: `subagents`, how many sub-agents one run of the step may
-start, 0 to 6. Left out, the step takes the agent's own setting, which is 0 (off) unless changed. A sub-agent
+start, 0 to 6. Left out, the step takes the agent's own setting, which is off unless changed. A sub-agent
 works under the same rules, isolation and tools as the step, so a step may set it either way.
 
 A step cannot widen the rights: otherwise a pipeline put together by an agent would become a way to give
 itself access. The limits *no network* and *read only* run the step isolated even where the project's
 isolation is off.
 
-## Steps together
+## Branches that run at the same time {#branches}
 
-A step of the kind `group` holds two to six steps that do not change files: reviews, knowledge updates,
-checks, commands, model checks. They run at the same time in the one working copy of the task, and the group
-waits for all of them and gives one outcome:
+An outcome can lead to several ducks at once. Draw a second line from the same outcome, and the task
+**forks**: each line becomes a branch that runs at the same time as the others. The branches meet again at a
+[`join`](./step-types.md#join) duck. DuckDock finds the join by itself: it is the nearest join that every
+branch reaches.
 
-- all passed: `pass`;
-- at least one returned the work: `changes`, and the author gets all the remarks in one numbered message;
-- a failure of any puts the task as after a failure; a question of any makes the group wait for a person.
+Every branch is a child task on the same version of the pipeline. It has its own history, evidence and spend
+on the board. It runs the ducks of its branch and stops when its next duck would be the join. The join
+waits for the branches and passes their results on as one output:
 
-Writing steps are not put into a group: a task has one working copy.
+- **Wait for** all branches, or for the first to arrive (the others are then stopped).
+- A branch that ends without reaching the join reaches it as *skipped*: a condition led it elsewhere, or it
+  went to the end. A join waits only for branches that are still going, so it never waits forever.
+- **How to combine:** as a list in the order of the branches, or by fields, where every field of the
+  branches' outputs becomes the list of their values.
+- **Blind:** the branches are shuffled and get the neutral labels A, B, C, without step or agent names. Who
+  is behind each label is written in the task history for people. Agents never see it.
+- **Send work back:** when a branch arrives by a returning outcome (a reviewer sent the work back), the join
+  returns the work to the author with all the remarks in one numbered message.
+- **Ask next:** a text for the next ducks, placed before the joined results. It can hold values of earlier
+  steps.
 
-Do not confuse this step with a *group frame* on the canvas. A frame only draws a box with a name around
+A branch that only reads works in the task's own working copy. A branch with a duck that changes files gets
+its own working copy, started from the task's current work. Its changes come back in one of three ways:
+
+- the join merges them all into the task (**File changes: merge into the task**), with the outcome
+  `conflict` when they clash;
+- they stay as candidate branches, listed in the join's output;
+- a later [`take`](./step-types.md#take) duck merges the one that was chosen, for example by the judges.
+
+The publish check refuses a fork whose lines never meet at a join, a branch that can go back to its own fork
+without passing the join, and one join that collects two forks.
+
+Two templates are built this way. **Council of models** forks the start to three agents that answer at
+the same time and gathers their answers blind. Three judges vote on the labels, a second join gathers the
+votes by field, and the last duck writes the answer. **Three reviewers** forks after the project check to
+three reviewers whose verdicts meet at a join that sends the work back. Pick either under *New pipeline →
+From a template*. The copy is an ordinary pipeline that you can change.
+
+Do not confuse a fork with a *group frame* on the canvas. A frame only draws a box with a name around
 neighbouring steps, to explain the pipeline; it does not change how tasks go. See
 [Group frames](./pipeline-editor.md#group-frames).
 
@@ -133,7 +161,8 @@ A pipeline does not have to be a straight line. Some steps change nothing and on
 - a **Condition** compares values of the task, its start form and earlier steps, and goes on by `pass` (yes)
   or `no`;
 - a **Switch** checks its branches in order and takes the first that fits, or *otherwise*;
-- **Another pipeline**, **For each** and **Branches** start other pipelines as child tasks and wait for them.
+- **Another pipeline** and **For each** start other pipelines as child tasks and wait for them; several
+  **Another pipeline** ducks on the lines of one outcome run at the same time and meet at a join.
 
 They are described in [Step types](./step-types.md#steps-that-route-by-data). The values they compare are
 [expressions](./expressions.md).
@@ -147,11 +176,13 @@ on the board. Steps read both: `{{task.inputs.version}}`, `{{task.props.priority
 
 ## Without a pipeline {#the-default-pipeline}
 
-DuckDock ships no pipeline and no library of templates. A task without one goes to a single agent and walks a
-short route: the agent, the project check, your acceptance and a merge for an agent that changes files; the
-agent and your acceptance for a read-only one. See [Agents and routes](./agents-and-routes.md).
+A new project has no pipeline. A task without one goes to a single agent and walks a short route: the agent,
+the project check, your acceptance and a merge for an agent that changes files; the agent and your acceptance
+for a read-only one. See [Agents and routes](./agents-and-routes.md).
 
-Build a pipeline when one agent is not enough: a second agent's review, CI, a pull request, a release.
+Build a pipeline when one agent is not enough: a second agent's review, CI, a pull request, a release. Draw
+it, ask the lead agent to build it with you, or start from one of the two templates under *New pipeline →
+From a template* (see [Branches that run at the same time](#branches)).
 
 A pipeline saved as a list of agent steps is completed the same way: DuckDock adds a *Project check* after every
 step where an agent changes files, a person step at the end, and a merge after it when nothing delivers the

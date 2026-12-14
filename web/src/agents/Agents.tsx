@@ -1,13 +1,20 @@
 import { Text } from '@astryxdesign/core/Text';
 import { Blob, lookOf } from './Blob';
 import { pointMark } from '../platform/AgentPointer';
-import { AgentForm } from './AgentForm';
+import { AgentForm, type AgentPlace } from './AgentForm';
+import { Badge } from '@astryxdesign/core/Badge';
+import { askNewTask } from '../platform/newTask';
+import { showView } from '../platform/route';
+import type { LinkRow } from '../platform/SettingRows';
 import { usePages } from '../platform/ChatContext';
 import type { Mentions } from '../knowledge/KnowledgeEditor';
 import { pageLink } from '../../../server/src/knowledge/links.shared';
-import { taskRoute, type Agent, type State, type Task } from '../platform/api';
+import { routeValue, taskRoute, type Agent, type State, type Task } from '../platform/api';
 import { Button } from '@astryxdesign/core/Button';
 import { useT } from '../platform/i18n';
+import { useEffect } from 'react';
+import { draftAt, useDraft, useDraftEnd } from '../platform/drafts';
+import { NEW_ITEM } from '../../../server/src/platform/draft.shared';
 
 interface Props {
   projectId?: string;
@@ -18,7 +25,7 @@ interface Props {
   onAsk?: (text: string) => void;
 }
 
-const NEW = 'new';
+const NEW = NEW_ITEM;
 
 const placesOf = (agent: Agent, state: State) => state.pipelines.flatMap((p) => { const steps = p.stages.filter((s) => s.agent_id === agent.id).map((s) => s.name); return steps.length ? [{ id: p.id, name: p.name, steps }] : []; });
 const workOf = (agent: Agent, tasks: Task[], state: State) => tasks.filter((x) => x.status === 'running' && taskRoute(x, state).agent?.id === agent.id);
@@ -26,25 +33,18 @@ const workOf = (agent: Agent, tasks: Task[], state: State) => tasks.filter((x) =
 type Standing = 'busy' | 'free' | 'unplaced';
 const standingOf = (work: Task[], places: unknown[]): Standing => (work.length ? 'busy' : places.length ? 'free' : 'unplaced');
 
-function AgentFacts({ agent, state, tasks, onOpenTask, onOpenFlow }: Pick<Props, 'state' | 'tasks' | 'onOpenTask' | 'onOpenFlow'> & { agent: Agent }) {
+function useAgentPlace(agent: Agent | null, { state, tasks, onOpenTask, onOpenFlow }: Pick<Props, 'state' | 'tasks' | 'onOpenTask' | 'onOpenFlow'>): AgentPlace | undefined {
   const t = useT();
+  if (!agent) return undefined;
   const work = workOf(agent, tasks, state);
   const places = placesOf(agent, state);
-  return (
-    <>
-      <Text type="supporting" color="secondary" maxLines={1}>{`${agent.runtime} · ${agent.model || t.agents.modelDefault}`}</Text>
-      <div className="agent-facts">
-        {work.length === 0 && <span className="agent-fact">{t.agents.free}</span>}
-        {work.map((x) => (
-          <button key={x.id} type="button" className="agent-fact busy" title={taskRoute(x, state).stage?.name} onClick={() => onOpenTask(x.id)}><span className="agent-state busy" /><span>{x.title}</span></button>
-        ))}
-        {places.map((p) => (
-          <button key={p.id} type="button" className="agent-fact" title={t.agents.placeHint(p.name, p.steps.join(', '))} onClick={() => onOpenFlow(p.id, agent.name)}><span className="agent-fact-flow">{p.name}</span><span>{p.steps.join(' · ')}</span></button>
-        ))}
-        {places.length === 0 && <button type="button" className="agent-fact unplaced" title={t.agents.placesNone} onClick={() => onOpenFlow(null, agent.name)}>{t.agents.unplaced}</button>}
-      </div>
-    </>
-  );
+  const standing = standingOf(work, places);
+  const badge = <Badge variant={standing === 'busy' ? 'info' : standing === 'free' ? 'neutral' : 'warning'} label={standing === 'busy' ? t.agents.busy(work.length) : standing === 'free' ? t.agents.free : t.agents.unplaced} />;
+  const rows: LinkRow[] = [
+    ...work.map((x) => ({ label: x.title, hint: taskRoute(x, state).stage?.name ?? '', value: t.agents.working, onOpen: () => onOpenTask(x.id) })),
+    ...places.map((p) => ({ label: p.name, hint: t.agents.placeSteps, value: p.steps.join(' · '), onOpen: () => onOpenFlow(p.id, agent.name) })),
+  ];
+  return { badge, work: rows.length ? rows : [{ label: t.agents.unplaced, hint: t.agents.placesNone, onOpen: () => onOpenFlow(null, agent.name) }] };
 }
 
 const PAGES_SHOWN = 8;
@@ -57,6 +57,10 @@ export function Agents({ state, tasks, projectId, picked, onPick, onOpenTask, on
   const id = picked === NEW ? null : (state.agents.find((a) => a.id === picked) ?? state.agents[0])?.id ?? null;
   const setId = (next: string | null) => onPick(next ?? NEW);
   const agent = state.agents.find((a) => a.id === id) ?? null;
+  const draft = draftAt(useDraft(), 'agents', picked);
+  const ended = useDraftEnd();
+  const place = useAgentPlace(agent, { state, tasks, onOpenTask, onOpenFlow });
+  useEffect(() => { if (ended?.saved && ended.place?.view === 'agents' && ended.place.item === NEW && picked === NEW) onPick(ended.saved); }, [ended, picked, onPick]);
   return (
     <div className="agents">
       <nav className="side-list agents-list" aria-label={t.agents.listAria}>
@@ -74,7 +78,7 @@ export function Agents({ state, tasks, projectId, picked, onPick, onOpenTask, on
         })}
       </nav>
       <div className="agents-card">
-        <AgentForm key={id ?? 'new'} agent={agent} onAsk={onAsk} mentions={projectId ? mentions : undefined} page={agent ? <AgentFacts agent={agent} state={state} tasks={tasks} onOpenTask={onOpenTask} onOpenFlow={onOpenFlow} /> : null} runtimes={state.runtimes} connections={state.connections} notify={notify} onSaved={(a) => setId(a.id)} onDeleted={() => setId(state.agents.find((a) => a.id !== id)?.id ?? null)} />
+        <AgentForm key={`${id ?? NEW}:${draft?.draft.id ?? ''}`} agent={agent} draft={draft} onAsk={onAsk} mentions={projectId ? mentions : undefined} place={place} state={state} notify={notify} onSaved={(a) => setId(a.id)} onDeleted={() => setId(state.agents.find((a) => a.id !== id)?.id ?? null)} onGiveTask={projectId && agent ? () => { showView('board'); askNewTask(routeValue({ pipeline_id: null, agent_id: agent.id })); } : undefined} />
       </div>
     </div>
   );

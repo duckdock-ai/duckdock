@@ -9,10 +9,11 @@ export const noAnswerOutcome = { id: NO_ANSWER, to: 'next', rework: false, failu
 export interface OutcomePolicy { on_fail?: OnFail; answer_hours?: number }
 export interface OutcomeStep { policy?: OutcomePolicy | undefined; settings?: Record<string, string> | undefined }
 type CaseOutcome = { id: string; to: 'next'; rework: false; failure: false };
-export function outcomesOf<O extends { id: string }>(outcomes: readonly O[] | undefined, step: OutcomeStep | null | undefined): (O | CaseOutcome | typeof errorOutcome | typeof noAnswerOutcome)[] {
+const holdsFor = (when: { setting: string; is: string } | undefined, step: OutcomeStep | null | undefined): boolean => !when || step?.settings?.[when.setting] === when.is;
+export function outcomesOf<O extends { id: string; when?: { setting: string; is: string } | undefined }>(outcomes: readonly O[] | undefined, step: OutcomeStep | null | undefined): (O | CaseOutcome | typeof errorOutcome | typeof noAnswerOutcome)[] {
   const policy = step?.policy;
   const cases: CaseOutcome[] = casesOf(step?.settings?.cases).map((one) => ({ id: one.name, to: 'next', rework: false, failure: false }));
-  const own: (O | CaseOutcome | typeof errorOutcome | typeof noAnswerOutcome)[] = [...cases, ...(outcomes ?? [])];
+  const own: (O | CaseOutcome | typeof errorOutcome | typeof noAnswerOutcome)[] = [...cases, ...(outcomes ?? []).filter((o) => holdsFor(o.when, step))];
   const has = (id: string) => own.some((o) => o.id === id);
   if (policy?.on_fail === ERROR_OUTCOME && !has(ERROR_OUTCOME)) own.push(errorOutcome);
   if ((policy?.answer_hours ?? 0) > 0 && !has(NO_ANSWER)) own.push(noAnswerOutcome);

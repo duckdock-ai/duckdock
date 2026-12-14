@@ -28,7 +28,7 @@ export function getPipeline(id: string | null) {
   const r = id ? orm.select().from(pipelines).where(eq(pipelines.id, id)).get() : undefined;
   return r && toPipeline(r);
 }
-const DEFAULT_LOOPS = 2;
+export const DEFAULT_LOOPS = 2;
 export type PipelineInput = { name: string; purpose?: string; stages: Stage[]; edges: PipelineEdge[]; layout?: PipelineLayout; max_loops?: number; failure_flow_id?: string | null; inputs?: StartForm | null; pins?: StepPins };
 export function createPipeline(p: PipelineInput) {
   const row = orm.insert(pipelines).values({ id: newId(), name: p.name, purpose: p.purpose ?? '', stages: JSON.stringify(p.stages), edges: JSON.stringify(p.edges), layout: JSON.stringify(p.layout ?? noLayout()), max_loops: p.max_loops ?? DEFAULT_LOOPS, created: Date.now(), inputs: p.inputs ? JSON.stringify(p.inputs) : '' }).returning().get();

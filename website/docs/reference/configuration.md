@@ -21,15 +21,15 @@ DuckDock is configured in three places:
 | `DUCKDOCK_WEB_PORT` | `4401` | Port of the interface. |
 | `DUCKDOCK_HOST` | `127.0.0.1` | Address the interface listens on. |
 | `DUCKDOCK_HOME` | `~/.duckdock` | The data folder: the database, working copies of tasks, backups. |
-| `DUCKDOCK_ALLOWED_HOSTS` | empty | Host names the interface accepts requests for, separated by commas, when it is served by `bun run start` or `bun run dev`. Needed when it is reached under a name of its own. |
+| `DUCKDOCK_ALLOWED_HOSTS` | empty | Host names the interface accepts requests for, separated by commas. Needed when it is reached under a name of its own. The same as `--allowed-hosts` of `duckdock server`. |
 
-`duckdock server install` writes the ports, the address and the data folder into the service definition, and
-remembers the ports and the address in `service.json` in the data folder. A variable set in the shell wins
+`duckdock server install` writes the ports, the address, the allowed host names and the data folder into the
+service definition, and remembers them in `service.json` in the data folder. A variable set in the shell wins
 over that file.
 
 :::warning `DUCKDOCK_HOST` opens the interface to a network
 Whether people must sign in is a separate decision from the address. With the interface on a network and
-DuckDock not open to people by invite, everyone who reaches it is its operator. The command line warns about
+DuckDock not open to people by invite, everyone who reaches it controls it. The command line warns about
 it, and `duckdock doctor` reports it.
 :::
 
@@ -73,6 +73,7 @@ These are set by the desktop app and its build; you need them only to run a pack
 | `DUCKDOCK_LICENSE_CERT` | A licence certificate given at start. When set, the certificate cannot be changed from the interface. See [Licence](../project/licence.md#the-certificate). |
 | `JAVA_HOME` | Where DuckDock looks for Java first, for the [model check](../concepts/step-types.md#model). It needs Java 11 or newer. |
 | `DUCKDOCK_GITHUB_CLIENT_ID`, `DUCKDOCK_GITHUB_APP_SLUG`, `DUCKDOCK_GITLAB_CLIENT_ID` | For development of DuckDock only: a GitHub App or GitLab application of your own instead of DuckDock's. See [Code hosts and services](../using/code-hosts-and-services.md). |
+| `DUCKDOCK_GITHUB_API` | For development of DuckDock only: the address of the GitHub API, so tests can answer in its place. Unset, it is `https://api.github.com`. |
 
 ## Settings {#settings}
 
@@ -95,6 +96,7 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | <Setting>language</Setting> | `ru` | Language of the interface and of what DuckDock writes: `ru` or `en`. On the first start DuckDock takes it from the language of the system. |
 | <Setting>host</Setting> | `localhost` | The name or address of the machine as people reach it. The addresses of the processes DuckDock starts for tasks are built from it. |
 | <Setting>own_step_slots</Setting> | `4` | How many of DuckDock's own steps (checks, commands, merges) run at once in one project, 1 to 32. Agents have their own limit: the project's slots. |
+| <Setting>agent_max_loops</Setting> | `2` | How many times a task with a single agent and no pipeline goes back to its agent for rework (a failed check, a return by a person) before it waits for a person to decide, 0 to 10. |
 | <Setting>learning</Setting> | `off` | Whether DuckDock learns from the work of its agents: after an agent run, a background review reads the conversation and works what it taught into the skill library. `on` or `off`. Off by default: it is background model work you turn on. |
 | <Setting>learning_interval</Setting> | `10` | How many tool calls of the agents of one task pass between two background reviews of its work. `0` leaves only the review a person starts by hand. |
 | <Setting>improvement_days</Setting> | `7` | How many days pass between two [improvement reviews](../using/improvements.md) of a project. A review runs only when tasks were worked on since the last one. `0` leaves only the review a person starts. |
@@ -111,6 +113,9 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | <Setting>knowledge_terms_connection</Setting> | empty | The connection that writes the knowledge search terms. Empty picks the first working one. |
 | <Setting>chat_model</Setting> | empty | Model the lead agent runs on. Empty means the default of its runtime. |
 | <Setting>chat_effort</Setting> | empty | How hard the lead agent thinks: `low`, `medium`, `high`, `xhigh` or `max`. Empty leaves it to the model. |
+| <Setting>chat_runtime</Setting> | `claude-code` | The runtime the lead agent runs on: `claude-code`, `codex` or `duckdock` (DuckDock's own). When its connection cannot serve that runtime, or the program is missing, the lead agent moves to DuckDock's own runtime, then to the runtime of the connection. See [The lead agent](../concepts/lead-agent.md#where-it-runs). |
+| `service_<role>_model`, `service_<role>_connection` | empty | The model and the account of a piece of background work. The roles: `writing` (the writing help), `digest` (the opening of the daily digest), `improvement` (the improvement review), `memory` (the review of a conversation), `lessons` (the lesson review; model only, it goes on in the agent's own session), `commits` (the messages of DuckDock's commits after a step) and `compaction` (the summary DuckDock's own runtime writes near the end of the model's window). Empty runs the work on the model and account of the lead agent (writing, digest, improvement), of the knowledge search terms (memory, commits) or of the run itself (lessons, compaction). Commit messages are written only once a model or an account is chosen for `commits`; until then, and when an answer breaks the commit rules, a commit takes the task's title. Changed with `serviceModel.set`. |
+| <Setting>model_request_capture</Setting> | `off` | For debugging DuckDock's own runtime: `on` writes the body of every request it sends to a model over the Anthropic protocol to `captures/<session>.jsonl` in the data folder, with anything shaped like a key hidden. The files hold the conversations as sent: keep them on this machine and delete them when done. |
 
 `duckdock config file` prints where the settings are kept.
 
@@ -122,7 +127,7 @@ Everything DuckDock keeps is under `DUCKDOCK_HOME`. The parts you are most likel
 |---|---|
 | `duckdock.db` | The database. |
 | `service.json` | Ports and address of the installed service. |
-| `local.key` | The key of this machine. Whoever reads it is DuckDock's operator. |
+| `local.key` | The key of this machine. Whoever reads it controls DuckDock. |
 | `secret.key` | The key the stored secrets of connections are encrypted with. A copy of the database without it cannot read the keys; `duckdock backup create` puts it into the archive. |
 | `worktrees/` | The working copies of tasks, one folder per project. |
 | `repos/` | Repositories DuckDock cloned for projects added by address. |

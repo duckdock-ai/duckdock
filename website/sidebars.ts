@@ -34,6 +34,8 @@ const sidebars: SidebarsConfig = {
         'concepts/knowledge',
         'concepts/skills-and-plugins',
         'concepts/isolation',
+        'concepts/permissions',
+        'concepts/rules',
         'concepts/tokens-and-spend',
       ],
     },
@@ -57,7 +59,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Guides',
       collapsible: false,
-      items: ['guides/providers-and-local-models', 'guides/pull-request-and-ci', 'guides/release-many-tasks', 'guides/run-on-a-schedule', 'guides/provider-limits', 'guides/write-a-plugin'],
+      items: ['guides/providers-and-local-models', 'guides/pull-request-and-ci', 'guides/release-many-tasks', 'guides/run-on-a-schedule', 'guides/provider-limits', 'guides/evals', 'guides/write-a-plugin'],
     },
     {
       type: 'category',

@@ -1,27 +1,35 @@
 import { outcomesOf } from '../shapes/outcomes.shared.js';
-import { byHuman } from '../shapes/performers.shared.js';
+import { byDock, byHuman } from '../shapes/performers.shared.js';
 import type { Pipeline, PipelineEdge, Stage } from '../db.js';
 import { PASS, START } from '../shapes/pipeline.shared.js';
 import { END, isAuthor, needsProofAt, provesAt, stepType } from './steps.js';
+import { forkProblems, joinFor, linesFrom, type ForkProblem } from '../shapes/fork.shared.js';
 
 export type Flow = Pick<Pipeline, 'stages' | 'edges' | 'max_loops'>;
 export type Move =
   | { kind: 'done' }
   | { kind: 'stuck'; why: 'noReworkLine' | 'noWayOut' | 'loopsExhausted' }
-  | { kind: 'step'; next: Stage; loops: number; rework: boolean };
+  | { kind: 'step'; next: Stage; loops: number; rework: boolean }
+  | { kind: 'fork'; lines: string[]; join: Stage; loops: number; rework: boolean };
 
 export const lineFrom = (edges: PipelineEdge[], from: string, on: string) => edges.find((e) => e.from === from && e.on === on)?.to;
 export const stageAt = (flow: Pick<Flow, 'stages'>, id: string | null | undefined) => flow.stages.find((s) => s.id === id);
 export const outcomeKind = (stage: Stage, outcome: string) => outcomesOf(stepType(stage.kind)?.outcomes, stage).find((o) => o.id === outcome);
 const isPerson = (stage: Stage) => byHuman(stepType(stage.kind));
+export const isJoin = (stage: Stage): boolean => stepType(stage.kind)?.joins === true;
+
+export const firstLine = (flow: Pick<Flow, 'stages' | 'edges'>): string | undefined => {
+  const lines = linesFrom(flow.edges, START, PASS);
+  return lines.length > 1 ? joinFor(flow, START, PASS, isJoin) : lines[0];
+};
 
 export function entryOf(flow: Flow, stageId: string | null): Stage | undefined {
   const at = stageAt(flow, stageId);
   const returned = at && isPerson(at) ? stageAt(flow, lineFrom(flow.edges, at.id, 'changes')) : at;
-  return returned ?? stageAt(flow, lineFrom(flow.edges, START, PASS));
+  return returned ?? stageAt(flow, firstLine(flow));
 }
 
-function pastIdle(flow: Flow, line: string, idle: (stage: Stage) => boolean) {
+export function pastIdle(flow: Flow, line: string, idle: (stage: Stage) => boolean) {
   let to: string | undefined = line;
   let next = stageAt(flow, to);
   for (let hops = 0; next && idle(next) && hops < flow.stages.length; hops++) {
@@ -31,23 +39,42 @@ function pastIdle(flow: Flow, line: string, idle: (stage: Stage) => boolean) {
   return { to, next };
 }
 
+export function personAfter(flow: Pick<Flow, 'stages' | 'edges'>, from: Stage): boolean {
+  const seen = new Set<string>([from.id]);
+  for (let next = stageAt(flow, lineFrom(flow.edges, from.id, PASS)); next && !seen.has(next.id); next = stageAt(flow, lineFrom(flow.edges, next.id, PASS))) {
+    const type = stepType(next.kind);
+    if (byHuman(type)) return true;
+    if (!byDock(type)) return false;
+    seen.add(next.id);
+  }
+  return false;
+}
+
 export function moveBy(flow: Flow, from: Stage, outcome: string, loops: number, idle: (stage: Stage) => boolean): Move {
   const rework = outcomeKind(from, outcome)?.rework === true;
-  const line = lineFrom(flow.edges, from.id, outcome);
+  const lines = linesFrom(flow.edges, from.id, outcome);
+  const line = lines[0];
   if (!line) return { kind: 'stuck', why: rework ? 'noReworkLine' : 'noWayOut' };
   if (rework && loops >= flow.max_loops) return { kind: 'stuck', why: 'loopsExhausted' };
+  if (lines.length > 1) {
+    const join = stageAt(flow, joinFor(flow, from.id, outcome, isJoin));
+    return join ? { kind: 'fork', lines, join, loops: loops + (rework ? 1 : 0), rework } : { kind: 'stuck', why: 'noWayOut' };
+  }
   const { to, next } = pastIdle(flow, line, idle);
   if (to === END) return { kind: 'done' };
   if (!next) return { kind: 'stuck', why: 'noWayOut' };
   return { kind: 'step', next, loops: loops + (rework ? 1 : 0), rework };
 }
 
+export const nextOf = (move: Extract<Move, { kind: 'step' | 'fork' }>): Stage => (move.kind === 'fork' ? move.join : move.next);
+
 export type FlowProblem =
   | { kind: 'noStart' }
   | { kind: 'unreached'; step: string }
   | { kind: 'noLine'; step: string; outcome: string }
   | { kind: 'noProof'; author: string; step: string }
-  | { kind: 'endless'; step: string };
+  | { kind: 'endless'; step: string }
+  | ForkProblem;
 
 function unprovenAfter(author: Stage, flow: Pick<Flow, 'stages' | 'edges'>): FlowProblem[] {
   const seen = new Set<string>();
@@ -70,7 +97,7 @@ function endlessFrom(start: Stage, flow: Pick<Flow, 'stages' | 'edges'>): boolea
   const walk = (from: string): boolean => {
     for (const e of flow.edges) {
       const next = stageAt(flow, e.to);
-      if (e.from !== from || !next || isPerson(next) || outcomeKind(stageAt(flow, from) ?? start, e.on)?.rework) continue;
+      if (e.from !== from || !next || isPerson(next) || (outcomeKind(stageAt(flow, from) ?? start, e.on)?.rework && !isJoin(next))) continue;
       if (next.id === start.id) return true;
       if (!seen.has(next.id)) { seen.add(next.id); if (walk(next.id)) return true; }
     }
@@ -84,7 +111,7 @@ export function flowProblems(flow: Pick<Flow, 'stages' | 'edges'>): FlowProblem[
   if (!first) return [{ kind: 'noStart' }];
   const reached = new Set<string>();
   const walk = (id: string) => { if (id === END || reached.has(id)) return; reached.add(id); for (const e of flow.edges) if (e.from === id) walk(e.to); };
-  walk(first);
+  for (const line of linesFrom(flow.edges, START, PASS)) walk(line);
   const problems: FlowProblem[] = [];
   for (const s of flow.stages) {
     if (!reached.has(s.id)) { problems.push({ kind: 'unreached', step: s.name }); continue; }
@@ -92,5 +119,5 @@ export function flowProblems(flow: Pick<Flow, 'stages' | 'edges'>): FlowProblem[
     if (isAuthor(s)) problems.push(...unprovenAfter(s, flow));
     if (endlessFrom(s, flow)) problems.push({ kind: 'endless', step: s.name });
   }
-  return problems;
+  return [...problems, ...forkProblems(flow, isJoin)];
 }

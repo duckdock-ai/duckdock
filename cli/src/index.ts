@@ -1,8 +1,4 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Command, CommanderError } from 'commander';
-import { z } from 'zod';
 import { banner, bannerFits } from './lib/banner.js';
 import { registerBackup } from './commands/backup.js';
 import { registerCommands } from './commands/commands.js';
@@ -18,11 +14,16 @@ import { registerSetup } from './commands/setup.js';
 import { registerStatus } from './commands/status.js';
 import { registerUpdate } from './commands/update.js';
 import { registerUsers } from './commands/users.js';
-import { COMMAND, root, say, useProfile } from './lib/env.js';
+import { COMMAND, say, useProfile } from './lib/env.js';
+import { version } from './lib/version.js';
+import { registerChat, chatHere } from './commands/chat.js';
+import { registerHere } from './commands/here.js';
 import { EXIT, fail, theme } from './lib/output.js';
 import { registerRemote, remoteNote } from './lib/remote.js';
 
 const EXAMPLES: [string, string][] = [
+  ['', 'Talk to the lead agent of this project, here in the terminal'],
+  ['here', 'Work with one agent directly in this folder'],
   ['setup', 'First time here: check the machine, start DuckDock, verify the agent connection'],
   ['server install', 'Run DuckDock in the background, from login on'],
   ['status', 'What every project is doing'],
@@ -33,15 +34,13 @@ const EXAMPLES: [string, string][] = [
   ['users invite --role member', 'Let a colleague in'],
   ['backup create --verify', 'An archive of the database and files'],
 ];
-const LOCAL = [registerSetup, registerServer, registerStatus, registerLogs, registerDoctor, registerConfig, registerBackup, registerUsers, registerPlugins, registerCommands, registerDashboard, registerUpdate, registerLink, registerCompletion];
+const LOCAL = [registerChat, registerHere, registerSetup, registerServer, registerStatus, registerLogs, registerDoctor, registerConfig, registerBackup, registerUsers, registerPlugins, registerCommands, registerDashboard, registerUpdate, registerLink, registerCompletion];
 
-const manifest = z.object({ version: z.string() });
-const commit = () => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
-const version = () => { const at = commit(); return `${manifest.parse(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))).version}${at ? ` (${at})` : ''}`; };
 
 const BANNER_ON = ['', 'setup', 'help'];
 
 let live = false;
+const bare = (argv: string[]) => argv.every((word, at) => word === '--no-color' || word === '--profile' || argv[at - 1] === '--profile');
 
 async function main(argv: string[]) {
   const at = argv.indexOf('--profile');
@@ -53,6 +52,7 @@ async function main(argv: string[]) {
     .configureOutput({ writeErr: (text) => process.stderr.write(text.replace(/^error: /, '')) });
   for (const register of LOCAL) register(program);
   live = await registerRemote(program);
+  if (live && bare(argv) && chatHere()) { await program.parseAsync(['chat'], { from: 'user' }); return; }
   program.addHelpText('after', `\n${theme.heading('Examples:')}\n${EXAMPLES.map(([cmd, what]) => `  ${theme.command(say(cmd))}\n    ${theme.muted(what)}`).join('\n')}${live ? '' : `\n\n${remoteNote()}`}`);
   if (BANNER_ON.includes(argv.find((word) => !word.startsWith('-')) ?? '') && bannerFits(argv)) console.log(`${banner(version())}\n`);
   await program.parseAsync(argv, { from: 'user' });

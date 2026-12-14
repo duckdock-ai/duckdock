@@ -5,6 +5,7 @@ import { useT } from './i18n';
 import { onPoint, type Ref, type RefKind } from './point';
 import { ROUTE_CHANGED, lookingAt } from './route';
 import { panelHidden } from './layout';
+import { useMemoryList, type ListedPage } from './memoryList';
 
 export type { Ref, RefKind };
 
@@ -27,22 +28,16 @@ function useLooking() {
   return where;
 }
 
-export function usePages(projectId: string) {
-  const [pages, setPages] = useState<Ref[]>([]);
-  useEffect(() => {
-    const load = () => api<{ id: string; title: string; status: string }[]>(`/projects/${projectId}/memory`)
-      .then((list) => setPages(list.filter((e) => e.status === 'active').map((e) => ({ kind: 'page', id: e.id, title: e.title })))).catch(() => setPages([]));
-    if (!projectId) return undefined;
-    void load();
-    window.addEventListener('duckdock-memory', load);
-    return () => window.removeEventListener('duckdock-memory', load);
-  }, [projectId]);
-  return pages;
+const refsOf = (listed: ListedPage[] | null): Ref[] => (listed ?? []).filter((e) => e.status === 'active').map((e) => ({ kind: 'page', id: e.id, title: e.title }));
+export function usePages(projectId: string): Ref[] {
+  const listed = useMemoryList(projectId);
+  return useMemo(() => refsOf(listed), [listed]);
 }
 
 export function useChatContext(project: Project, state: State, tasks: Task[]) {
   const where = useLooking();
-  const pages = usePages(project.id);
+  const listed = useMemoryList(project.id);
+  const pages = useMemo(() => refsOf(listed), [listed]);
   const [about, setAbout] = useState<Ref[]>([]);
   const [tells, setTells] = useState(localStorage.getItem(SCREEN_KEY) !== 'off');
   const [skipped, setSkipped] = useState<Ref | null>(null);
@@ -60,7 +55,7 @@ export function useChatContext(project: Project, state: State, tasks: Task[]) {
   const screen = told && free && !(skipped && same(skipped, free)) ? free : null;
   const silent = !tells && !panelHidden() ? free ?? null : null;
   return {
-    projectId: project.id, all, about, screen, silent, tells,
+    projectId: project.id, all, about, screen, silent, tells, listed,
     skip: setSkipped,
     setTells: (on: boolean) => { localStorage.setItem(SCREEN_KEY, on ? 'on' : 'off'); setTells(on); },
     attach,

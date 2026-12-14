@@ -73,7 +73,7 @@ function WeekBody({ week, onOpenTask }: { week: Week; onOpenTask: (id: string) =
         <Panel title={words.byDay} hint={words.byDayHint}>
           <DayChart whole title={words.byDay} labels={labels} format={(n) => String(Math.round(n))} series={[{ key: 'done', label: words.done, tone: 'done', values: week.days.map((d) => d.done) }, { key: 'stuck', label: words.stuck, tone: 'stuck', values: week.days.map((d) => d.stuck) }]} />
         </Panel>
-        <Panel title={words.tokensByDay} hint={words.tokensTotal(compact(t, week.tokens), compact(t, week.tokens_before))}>
+        <Panel title={words.tokensByDay} hint={words.tokensTotal(compact(t, week.tokens), compact(t, week.tokens_before), compact(t, week.cached))}>
           <DayChart title={words.tokensByDay} labels={labels} format={(n) => compact(t, n)} series={[{ key: 'tokens', label: words.tokens, tone: 'tokens', values: week.days.map((d) => d.tokens) }]} />
         </Panel>
         <Panel title={words.byRole} hint={words.barsHint}>

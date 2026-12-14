@@ -9,6 +9,8 @@ export const CHANNELS = {
   titleBarColors: 'duckdock:title-bar-colors',
   titleBarState: 'duckdock:title-bar-state',
   titleBarChanged: 'duckdock:title-bar-changed',
+  serverRestart: 'duckdock:server-restart',
+  serverOpenLog: 'duckdock:server-open-log',
 } as const;
 
 export const BRIDGE_NAME = 'duckdockDesktop';
@@ -23,7 +25,7 @@ export type UpdateState =
   | { kind: 'ready'; version: string }
   | { kind: 'failed'; message: string };
 
-export interface UpdatePreferences { automatic: boolean; prerelease: boolean }
+export interface UpdatePreferences { automatic: boolean; preview: boolean }
 
 export type DesktopPlatform = 'mac' | 'win' | 'linux';
 export interface TitleBar { side: 'left' | 'right'; inset: number; strip: number; fullScreen: boolean }
@@ -58,4 +60,5 @@ export interface DesktopBridge {
     watch: (listener: (state: UpdateState) => void) => () => void;
   };
   chooseFolder: () => Promise<string | null>;
+  server: { restart: () => Promise<void>; openLog: () => Promise<void> };
 }

@@ -1,15 +1,17 @@
-import { DUCKDOCK_SERVER } from '../platform/toolServer.js';
-import { createSdkMcpServer, tool as sdkTool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { getTask, listAgents, type Project } from '../db.js';
+import { addChat, getTask, lineSaid, listAgents, type Project } from '../db.js';
+import type { SharedTool } from '../flows/bridge.js';
 import { m } from '../platform/i18n.js';
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { commandNamed, commands, ConsentNeeded, LEAD_MODES, type LeadMode, type Listed } from '../platform/command.js';
+import { commandNamed, commands, consentedTo, ConsentNeeded, LEAD_MODES, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
 import { pluginToolsFor, withinTime } from '../plugins/tools.js';
 import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
-import { ask } from './chatQuestions.js';
-import { Desk, MakeTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
+import { leadAllowed, leadConsent, type ConsentPlace } from './leadConsent.js';
+import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.js';
+import { ASK_TOOL } from './turnSteps.js';
+import { PLAN_TOOLS } from '../agents/plan.js';
+import { asking } from './chatQuestions.js';
+import { Desk, MakeTool, inputProblem, type LeadTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 
 const MAX_COMMAND_INPUT_SHOWN = 600;
 const MAX_FIELD_SHOWN = 120;
@@ -27,37 +29,74 @@ function shownInput(input: unknown): string {
   };
   return fields.map(([key, value]) => `${key}: ${shown(value)}`).join('; ').slice(0, MAX_COMMAND_INPUT_SHOWN);
 }
-async function agreed({ project, turn, signal }: Desk, command: Listed, input: unknown): Promise<boolean> {
-  if (!turn.asked) return false;
-  const question = m().leadAsks(command.name, shownInput(input));
-  const answers = await ask(project.id, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options: [{ label: m().leadAllow, description: command.description }, { label: m().leadRefuse, description: '' }] }] }, signal);
-  return answers?.[question] === m().leadAllow;
+const placeOf = ({ project, turn, signal }: Pick<Desk, 'project' | 'turn' | 'signal'>, conversationId: string): ConsentPlace => ({ project, asked: turn.asked === true, sender: turn.sender, signal, conversationId });
+
+const COMMANDS_PAGE = 40;
+const FIRST_LINE_CHARS = 140;
+const SENTENCE_END = /^(.+?[.!?])(\s|$)/;
+const COMMANDS_DESCRIPTION = 'Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives a page of names with their effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and the first line of what each does; command_shape gives the whole description and the input. Narrow the list with words, or read the next page. Prefer a dedicated tool when one fits; use these for the rest.';
+function firstLine(description: string): string {
+  const line = SENTENCE_END.exec(description)?.[1] ?? description;
+  return line.length > FIRST_LINE_CHARS ? `${line.slice(0, FIRST_LINE_CHARS)}…` : line;
+}
+const useOf = (c: Listed) => ({ asks_person: c.lead === 'ask', draft: c.lead === 'draft' || undefined });
+const leadCommands = () => commands().filter((c) => c.lead !== 'never');
+export function commandsPage({ about, page }: { about?: string | undefined; page?: number | undefined }) {
+  const words = (about ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  const found = leadCommands().filter((c) => words.every((word) => c.name.toLowerCase().includes(word) || c.description.toLowerCase().includes(word)));
+  const pages = Math.max(1, Math.ceil(found.length / COMMANDS_PAGE));
+  const at = Math.min(page ?? 1, pages);
+  return { total: found.length, page: at, pages, commands: found.slice((at - 1) * COMMANDS_PAGE, at * COMMANDS_PAGE).map((c) => ({ name: c.name, effect: c.effect, ...useOf(c), does: firstLine(c.description) })) };
+}
+export function commandShape(name: string) {
+  const command = leadCommands().find((c) => c.name === name);
+  return command ? { name: command.name, effect: command.effect, ...useOf(command), does: command.description, input: command.shape() } : m().noSuchCommand(name);
 }
 
 function commandTools(desk: Desk) {
   const { tool } = desk;
-  const open = () => commands().filter((c) => c.lead !== 'never');
   return [
-    tool('commands', 'Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives name, effect (read, write, destructive), whether the person is asked first, and what it does. Narrow the list with a word. Prefer a dedicated tool when one fits; use these for the rest.', { about: z.string().optional().describe('A word to look for in names and descriptions') }, async ({ about }) => {
-      const word = about?.toLowerCase();
-      return text(open().filter((c) => !word || c.name.toLowerCase().includes(word) || c.description.toLowerCase().includes(word)).map((c) => ({ name: c.name, effect: c.effect, asks_person: c.lead === 'ask', does: c.description })));
-    }),
-    tool('command_shape', 'The input one command takes, as a JSON schema. Read it before running a command for the first time.', { name: z.string() }, async ({ name }) => {
-      const command = open().find((c) => c.name === name);
-      return text(command ? command.shape() : m().noSuchCommand(name));
-    }),
-    tool('command', 'Run one command of DuckDock by name with its input. A command that removes something or belongs to the person is put before them first; if they refuse, do not try another way.', { name: z.string(), input: z.record(z.string(), z.unknown()).optional() }, async ({ name, input }) => {
+    tool('commands', COMMANDS_DESCRIPTION, { about: z.string().optional().describe('Words to look for in names and descriptions; a command matches when it has every word'), page: z.number().int().min(1).optional().describe('Which page of the list, from 1') }, async (asked) => text(commandsPage(asked))),
+    tool('command_shape', 'One command in full: what it does, its effect, whether the person is asked first or it goes through draft, and its input as a JSON schema. Read it before running a command for the first time.', { name: z.string() }, async ({ name }) => text(commandShape(name))),
+    tool('command', 'Run one command of DuckDock by name with its input. A command that removes something is put before the person first; if they refuse, do not try another way. A command marked draft is not run here: propose it with draft.', { name: z.string(), input: z.record(z.string(), z.unknown()).optional() }, async ({ name, input }) => {
       const command = commandNamed(name);
       if (!command || command.lead === 'never') return text(m().noSuchCommand(name));
+      if (command.lead === 'draft') return text(m().draftOnly(name));
       return runAsLead(desk, command, input ?? {}, attempt);
     }),
+    draftTool(desk),
   ];
+}
+
+const shapeWithProject = z.object({ properties: z.object({ project_id: z.unknown() }) });
+const takesProject = (command: Listed) => shapeWithProject.safeParse(command.shape()).success;
+const DRAFT_DESCRIPTION = 'Propose changes of what belongs to the person instead of saving them: the commands marked draft (agents with their prompt and skills, skills and their text, pipelines, statuses, project settings such as allowed hosts, starts, environments). DuckDock opens the real form or the skill text beside the chat, fills it field by field in front of the person (an edit of a text shows what changes), and asks them to save it or say what to change; several changes go in one call and are shown as one list the person takes or leaves item by item. Give for each change the command, its whole input (read command_shape first when unsure; for an edit give the id or name and every field you change) and a short title, and one summary: two or three sentences in the person\'s language that say what you propose and why. The result is their answer: what was saved, nothing saved, or what to change; on a change propose again with it.';
+const draftChange = z.object({ command: z.string(), input: z.record(z.string(), z.unknown()), title: z.string().describe('A few words naming this change, as a list row') });
+function draftTool(desk: Desk) {
+  return desk.tool('draft', DRAFT_DESCRIPTION, {
+    summary: z.string(), changes: z.array(draftChange).min(1).max(MAX_DRAFT_ITEMS),
+  }, async ({ summary, changes }) => {
+    if (desk.lead.mode === 'read') return text(m().leadReadOnly('draft'));
+    if (!desk.turn.asked) return text(m().draftNobody);
+    const checked = changes.map(({ command: name, input, title }): Change | { refused: unknown } => {
+      const command = commandNamed(name);
+      if (!command || command.lead === 'never') return { refused: m().noSuchCommand(name) };
+      if (command.effect === 'read') return { refused: m().draftNotNeeded(name) };
+      const given: Record<string, unknown> = { ...input, ...(takesProject(command) ? { project_id: desk.project.id } : {}) };
+      const problem = command.problem(given);
+      return problem ? { refused: { problem, shape: command.shape() } } : { command, input: given, title };
+    });
+    const refused = checked.flatMap((one) => ('refused' in one ? [one.refused] : []));
+    if (refused.length) return text(refused);
+    return attempt(() => propose(desk, summary, checked.flatMap((one) => ('refused' in one ? [] : [one]))));
+  });
 }
 
 async function runAsLead(desk: Desk, command: Listed, input: Record<string, unknown>, guard: (work: () => unknown) => Promise<ReturnType<typeof text>>) {
   if (command.lead !== 'ask') return guard(() => command.run(input, desk.lead));
   if (desk.lead.mode === 'read') return text(m().leadReadOnly(command.name));
-  if (!await agreed(desk, command, input)) return text(m().leadRefused);
+  const refusal = await leadConsent(placeOf(desk, desk.lead.conversationId ?? ''), { command: command.name, shown: shownInput(input), about: riskText(command.grants ? 'grants' : command.effect), lasting: false });
+  if (refusal) return text(refusal);
   return guard(() => command.run(input, { kind: 'operator', person: desk.turn.sender }));
 }
 
@@ -71,39 +110,69 @@ const pluginAttempt = (name: string) => async (work: () => unknown) => {
 function pluginTools(desk: Desk) {
   return pluginToolsFor('lead').flatMap((entry) => {
     const command = commandNamed(entry.command);
-    return command ? [desk.tool(entry.mcpName, command.description, entry.input.shape, async (args) => runAsLead(desk, command, args, pluginAttempt(entry.mcpName)))] : [];
+    return command ? [desk.tool(entry.mcpName, command.description.slice(0, PLUGIN_DESCRIPTION_CHARS), entry.input.shape, async (args) => runAsLead(desk, command, args, pluginAttempt(entry.mcpName)))] : [];
   });
 }
 
-const agreedAlways = new Map<string, Set<string>>();
-const agreedOnce = new AsyncLocalStorage<true>();
 const modeOf = (conversation: Conversation): LeadMode => LEAD_MODES.find((mode) => mode === conversation.mode) ?? 'auto';
 
 interface Asked { project: Project; turn: Turn; signal: AbortSignal; conversation: Conversation }
-async function consent({ project, turn, signal, conversation }: Asked, asked: ConsentNeeded): Promise<string | null> {
-  if (!turn.asked) return m().leadNobody;
-  const question = m().leadAsks(asked.command, shownInput(asked.input));
-  const options = [{ label: m().leadAllowOnce, description: commandNamed(asked.command)?.description ?? '' }, { label: m().leadAllowAlways, description: m().leadAllowAlwaysHint(asked.command) }, { label: m().leadRefuse, description: '' }];
-  const answer = (await ask(project.id, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options }] }, signal))?.[question];
-  if (answer === m().leadAllowAlways) agreedAlways.set(conversation.id, new Set([...(agreedAlways.get(conversation.id) ?? []), asked.command]));
-  if (answer === m().leadAllowAlways || answer === m().leadAllowOnce) return null;
-  return !answer || answer === m().leadRefuse ? m().leadRefused : m().leadRefusedWhy(answer);
+const riskText = (risk: ConsentRisk): string => (risk === 'grants' ? m().ask.riskGrants : risk === 'destructive' ? m().ask.riskDestructive : m().ask.riskWrite);
+const consent = (at: Asked, asked: ConsentNeeded): Promise<string | null> =>
+  leadConsent(placeOf(at, at.conversation.id), { command: asked.command, shown: shownInput(asked.input), about: riskText(asked.risk), lasting: asked.lasting });
+
+const MAX_QUESTIONS = 4;
+const MAX_OPTIONS = 6;
+const askShape = {
+  questions: z.array(z.object({
+    question: z.string().describe('The whole question, ending with a question mark'),
+    header: z.string().describe('A label of one or two words shown above it'),
+    multiSelect: z.boolean().default(false).describe('Whether the person may pick several options'),
+    options: z.array(z.object({ label: z.string(), description: z.string().default('') })).min(1).max(MAX_OPTIONS),
+  })).min(1).max(MAX_QUESTIONS),
+};
+const ASK_DESCRIPTION = 'Ask the person you are answering when you need their choice to go on: one to four questions, each with options to pick from (they can always write their own answer instead). The result is their answers. Ask only what you cannot find out with your tools.';
+function askTool({ project, turn, signal, tool, lead }: Desk) {
+  return tool(ASK_TOOL, ASK_DESCRIPTION, askShape, async (input) => {
+    if (!turn.asked) return text(m().showNobody);
+    const { answers, why } = await asking(project.id, input, signal);
+    if (!answers) return text(m().unanswered[why ?? 'stopped']);
+    const said = Object.entries(answers).map(([question, answer]) => `${question}\n→ ${answer}`).join('\n\n');
+    addChat(project.id, 'user', said, lead.conversationId ? { conversationId: lead.conversationId } : {});
+    return text(said);
+  });
 }
 
-const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command_shape', 'command', 'list_projects', 'list_agents', 'list_workflow']);
-export const LEAD_BUILTIN_TOOLS = ['Read', 'Grep', 'Glob', 'Skill', 'ToolSearch', 'TodoWrite'];
-const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) => sdkTool(name, description, shape, async (args, extra) => {
-  try { return await handler(args, extra); } catch (e) {
-    if (!(e instanceof ConsentNeeded)) throw e;
-    const refusal = await consent(at, e);
-    return refusal ? text(refusal) : agreedOnce.run(true, () => handler(args, extra));
-  }
-}, { alwaysLoad: LEAD_ALWAYS_LOADED.has(name) });
+const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft', ASK_TOOL]);
+const PLUGIN_DESCRIPTION_CHARS = 1024;
+export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(name);
+export const LEAD_READS = ['Read', 'Grep', 'Glob'];
+export const LEAD_BUILTIN_TOOLS = [...LEAD_READS, 'ToolSearch', ...PLAN_TOOLS];
+const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) => ({
+  name, description, shape,
+  handler: async (args) => {
+    const parsed = z.object(shape).safeParse(args);
+    if (!parsed.success) return inputProblem(parsed.error);
+    try { return await handler(parsed.data); } catch (e) {
+      if (!(e instanceof ConsentNeeded)) throw e;
+      const refusal = await consent(at, e);
+      return refusal ? text(refusal) : consentedTo(e.command, () => handler(parsed.data));
+    }
+  },
+});
 
-export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(desk), ...agentTools(desk), ...memoryTools(desk), ...workflowTools(desk), ...operatorTools(desk), ...commandTools(desk), ...pluginTools(desk)];
-export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation) {
+const jsonObject = z.object({ type: z.literal('object'), properties: z.record(z.string(), z.unknown()), required: z.array(z.string()).optional() }).loose();
+const saidText = (said: { content: { text: string }[] }) => said.content.map((part) => part.text).join('\n');
+export const sharedLeadTool = (tool: LeadTool): SharedTool => ({
+  name: tool.name, description: tool.description, loaded: alwaysLoaded(tool.name),
+  inputSchema: jsonObject.parse(z.toJSONSchema(z.object(tool.shape), { io: 'input' })),
+  run: async (args) => saidText(await tool.handler(args)),
+});
+
+export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(desk), ...agentTools(desk), ...memoryTools(desk), ...workflowTools(desk), ...operatorTools(desk), ...commandTools(desk), ...pluginTools(desk), askTool(desk)];
+export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation): SharedTool[] {
   const { sender } = turn;
-  const agreed = (command: string) => agreedOnce.getStore() === true || (agreedAlways.get(conversation.id)?.has(command) ?? false);
-  const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, behalf: sender, mode: modeOf(conversation), reviewing: !!turn.kept, agreed }, setsUp: () => !sender || sender.manage, tool: askingTool({ project, turn, signal, conversation }) };
-  return createSdkMcpServer({ name: DUCKDOCK_SERVER, tools: leadToolList(desk) });
+  const agreed = (command: string) => leadAllowed(placeOf({ project, turn, signal }, conversation.id), command);
+  const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: sender, mode: modeOf(conversation), agreed, confirmed: draftConfirmed, message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
+  return leadToolList(desk).map(sharedLeadTool);
 }

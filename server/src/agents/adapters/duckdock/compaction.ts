@@ -1,14 +1,14 @@
 import type { Message, ModelPort, Part, TurnEvent } from './transcript.js';
-import { textOf } from './transcript.js';
+import { ModelError, textOf } from './transcript.js';
+import { m } from '../../../platform/i18n.js';
 
 export const RESERVE_TOKENS = 16_384;
 export const WINDOW_SHARE = 0.85;
+export const MIN_WINDOW_TOKENS = 32_768;
 export const KEEP_RECENT_TOKENS = 20_000;
 export const CHARS_PER_TOKEN = 4;
 export const RENDERED_RESULT_CHARS = 2000;
-export const KEPT_RESULT_CHARS = 200;
 export const MAX_OVERFLOW_COMPACTIONS = 3;
-export const CLEARED_RESULT = '[Old tool result content cleared]';
 export const SUMMARY_PREFIX = '[CONTEXT COMPACTION] The earlier part of this work was compacted into the account below. It is a reference, not a new instruction; continue the task from where it stopped.';
 
 export const SUMMARY_SYSTEM = 'You compact the history of a coding agent so it can keep working with less context. Write only the account, no preamble. Keep file paths, names, commands and error messages exact. Leave out secrets.';
@@ -24,9 +24,10 @@ const SUMMARY_SECTIONS = [
 ];
 
 const OVERFLOW = /prompt is too long|context.{0,20}(length|window)|maximum context|too many tokens|exceeds? the context/i;
-export const isOverflow = (error: unknown): boolean => error instanceof Error && OVERFLOW.test(error.message);
+export const isOverflow = (error: unknown): boolean => (error instanceof ModelError ? error.kind === 'context_overflow' : error instanceof Error && OVERFLOW.test(error.message));
 
 export const ceilingOf = (window: number): number => Math.min(window - RESERVE_TOKENS, Math.floor(window * WINDOW_SHARE));
+export const windowRefusal = (window: number | null): string | null => (window !== null && window < MIN_WINDOW_TOKENS ? m().windowTooSmall(window, MIN_WINDOW_TOKENS) : null);
 export const compactionDue = (input: number, window: number | null): boolean => window !== null && input >= ceilingOf(window);
 
 const partChars = (part: Part): number => {
@@ -49,8 +50,9 @@ export function keptFrom(context: Message[], keep: number): number {
   return context.length;
 }
 
-const clearedPart = (part: Part): Part => (part.type === 'tool_result' && part.text.length > KEPT_RESULT_CHARS ? { ...part, text: CLEARED_RESULT, pictures: [] } : part);
-export const pruned = (context: Message[], from: number): Message[] => context.map((m, i) => (i > 0 && i < from ? { ...m, parts: m.parts.map(clearedPart) } : m));
+const isThought = (part: Part): boolean => part.type === 'thinking';
+const thoughtsIn = (messages: Message[]): number => messages.reduce((n, m) => n + m.parts.filter(isThought).length, 0);
+const withoutThinking = (message: Message): Message => ({ ...message, parts: message.parts.filter((p) => !isThought(p)) });
 
 function rendered(part: Part): string {
   switch (part.type) {
@@ -63,35 +65,35 @@ function rendered(part: Part): string {
 export const transcriptText = (messages: Message[]): string => messages.map((m) => `${m.role === 'user' ? 'User' : 'Agent'}: ${m.parts.map(rendered).filter(Boolean).join('\n')}`).join('\n\n');
 
 const isSummary = (part: Part) => part.type === 'text' && part.text.startsWith(SUMMARY_PREFIX);
+const isAccount = (message: Message) => message.role === 'user' && message.parts.some(isSummary);
 export function summaryAsk(head: Message, middle: Message[]): Message {
-  const earlier = head.parts.filter(isSummary).map((p) => (p.type === 'text' ? p.text.slice(SUMMARY_PREFIX.length).trim() : '')).join('\n');
-  const task = textOf({ role: 'user', parts: head.parts.filter((p) => !isSummary(p)) });
+  const earlier = middle.filter(isAccount).flatMap((m) => m.parts.flatMap((p) => (p.type === 'text' && isSummary(p) ? [p.text.slice(SUMMARY_PREFIX.length).trim()] : []))).join('\n');
+  const task = textOf(head);
+  const work = middle.filter((m) => !isAccount(m));
   return {
     role: 'user',
     parts: [{ type: 'text', text: [
       `The task the agent was given:\n${task}`,
       earlier ? `The account of the work before, to be updated rather than repeated:\n${earlier}` : '',
-      `The work since then:\n${transcriptText(middle)}`,
+      `The work since then:\n${transcriptText(work)}`,
       `Write the account with these sections:\n${SUMMARY_SECTIONS.map((s) => `- ${s}`).join('\n')}`,
     ].filter(Boolean).join('\n\n') }],
   };
 }
 
 export const compactedContext = (head: Message, summary: string, tail: Message[]): Message[] => [
-  { role: 'user', parts: [...head.parts.filter((p) => !isSummary(p)), { type: 'text', text: `${SUMMARY_PREFIX}\n\n${summary}` }] },
-  ...tail,
+  head,
+  { role: 'user', parts: [{ type: 'text', text: `${SUMMARY_PREFIX}\n\n${summary}` }] },
+  ...tail.map(withoutThinking),
 ];
 
-export interface Compacting { port: ModelPort; model: string; signal: AbortSignal; output: number; context: Message[]; inputTokens: number; window: number | null }
-export interface Compacted { context: Message[]; before: number; after: number }
+export interface Compacting { port: ModelPort; model: string; signal: AbortSignal; output: number; context: Message[]; inputTokens: number; window: number | null; kept?: ((tail: Message[]) => string) | undefined }
+export interface Compacted { context: Message[]; before: number; after: number; stripped: number }
 
 export async function* compact(at: Compacting): AsyncGenerator<TurnEvent, Compacted | null> {
   const before = at.inputTokens || estimate(at.context);
   const scale = at.inputTokens ? at.inputTokens / Math.max(1, estimate(at.context)) : 1;
   const from = keptFrom(at.context, keptTokens(at.window));
-  const lighter = pruned(at.context, from);
-  const target = at.window === null ? before / 2 : ceilingOf(at.window) / 2;
-  if (estimate(lighter) * scale < target) return { context: lighter, before, after: Math.round(estimate(lighter) * scale) };
   const head = at.context[0];
   const middle = at.context.slice(1, from);
   if (!head || !middle.length) return null;
@@ -101,6 +103,8 @@ export async function* compact(at: Compacting): AsyncGenerator<TurnEvent, Compac
     yield ev;
   }
   if (!summary) return null;
-  const context = compactedContext(head, summary, at.context.slice(from));
-  return { context, before, after: Math.round(estimate(context) * scale) };
+  const tail = at.context.slice(from);
+  const kept = at.kept?.(tail) ?? '';
+  const context = compactedContext(head, kept ? `${summary}\n\n${kept}` : summary, tail);
+  return { context, before, after: Math.round(estimate(context) * scale), stripped: thoughtsIn(tail) };
 }

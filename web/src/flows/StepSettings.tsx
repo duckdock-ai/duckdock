@@ -71,7 +71,7 @@ export function StepSettings({ data, project, set }: Props) {
     <div className="ndv-fields">
       <Text type="supporting" color="secondary">{t.flow.ndv.settingsAbout}</Text>
       {human && <NumberInput label={t.steps.answerHours} description={t.steps.answerHint} value={policy.answer_hours ?? 0} min={0} max={MAX_ANSWER_HOURS} isIntegerOnly onChange={(v) => setPolicy({ answer_hours: v || undefined })} />}
-      {!human && !type?.group && <Failure data={data} set={setPolicy} />}
+      {!human && <Failure data={data} set={setPolicy} />}
       {project && <Status data={data} project={project} set={set} />}
     </div>
   );

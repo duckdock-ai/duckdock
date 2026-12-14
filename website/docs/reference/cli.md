@@ -77,15 +77,16 @@ Run DuckDock, and manage it as a service of this system: launchd on macOS, syste
 | `--port <port>` | Port of the server. |
 | `--web-port <port>` | Port of the interface. |
 | `--host <address>` | Address the interface listens on. Default `127.0.0.1`. |
+| `--allowed-hosts <names>` | Host names the interface answers to besides its address, separated by commas: for when it is reached under a name of its own. |
 | `--force` | On `run`: listen beyond this machine even when DuckDock is not open to people by invite. On `install`: also replace an installed service. |
 | `--json` | On `install`: print JSON. |
 
-`server install` remembers the ports and the address in `service.json` in the data folder, so later commands
-find the same DuckDock.
+`server install` remembers the ports, the address and the allowed host names in `service.json` in the data
+folder, so later commands find the same DuckDock and the service keeps answering to the same names.
 
 :::warning Listening beyond this machine
 With a `--host` other than this machine, and DuckDock not open to people by invite, everyone who reaches the
-address would be its operator. `server run` and `server install` refuse this unless `--force` is given, and
+address would control it. `server run` and `server install` refuse this unless `--force` is given, and
 `duckdock doctor` reports it.
 :::
 
@@ -199,7 +200,7 @@ before the restore is moved into a `before-restore-<time>` folder in the data fo
 ## users
 
 People of this DuckDock. These commands matter when DuckDock is open to people by invite; otherwise there is
-one operator on this machine and nobody signs in.
+one person on this machine and nobody signs in.
 
 | Command | What it does |
 |---|---|
@@ -236,8 +237,9 @@ Each takes `--json`.
 duckdock dashboard [--no-open] [--json]
 ```
 
-Open the interface in a browser, signed in as the operator of this machine. `--no-open` only prints the
-address. When DuckDock is open to people, the link signs you in once and is valid for seven days.
+Open the interface in a browser, signed in as the owner of this machine. `--no-open` only prints the
+address. The link signs you in once: on this machine only it is valid for fifteen minutes, and when DuckDock is
+open to people for seven days. A browser opened at the address without the link asks for the key of this machine.
 
 ## commands and run
 
@@ -249,7 +251,7 @@ duckdock run <command> [fields...] [options]
 `commands` lists everything the running DuckDock can do, as named commands: the same ones the interface and
 the lead agent use. A word narrows the list.
 
-`run` runs one of them by name, as the operator of this machine.
+`run` runs one of them by name, as the owner of this machine.
 
 | Option | What it does |
 |---|---|

@@ -5,7 +5,6 @@ import { feedOf, type UpdateFeed } from './feed.js';
 
 export const PROTOCOL = 'duckdock';
 export const DATA_FOLDER = 'data';
-export const LOOPBACK = '127.0.0.1';
 
 const Overrides = z.object({
   DUCKDOCK_HOME: z.string().min(1).optional(),

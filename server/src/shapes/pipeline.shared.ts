@@ -19,6 +19,7 @@ export interface StepLimits {
    network?: 'local';
    browser?: 'off';
    tools?: string[];
+   subagents?: number;
 }
 export interface StepPolicy {
    tries?: number;
@@ -34,9 +35,10 @@ export const END = '$end';
 export const PASS = 'pass';
 
 export interface TaskReport {
-  work?: { by: string; ts: number; summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string };
+  work?: { by: string; ts: number; summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; unverified?: string; alsoChanged?: string; data?: Record<string, unknown> };
   review?: { by: string; ts: number; verdict: string; summary: string; findings: number };
-  held?: { ts: number; text: string; question?: boolean } | null;
+  held?: { ts: number; text: string; question?: boolean; asks?: string[]; turns?: number } | null;
+  decided?: { ts: number; kind: 'accepted' | 'returned' | 'closed'; text: string; override?: string } | null;
 }
 const stored = (text: string | undefined, empty: string): unknown => { try { return JSON.parse(text || empty); } catch { return undefined; } };
 export function taskReport(task: { report?: string }): TaskReport {
@@ -52,4 +54,7 @@ export function taskNeeds(task: { needs?: string }): string[] {
   const v = stored(task.needs, '[]');
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 }
-export const JOINS = ['all', 'any'] as const;
+export const STOPPED_STATUS = 'blocked';
+export const waitEnds = (waiter: { stage_id?: string | null }, need: { status: string }): boolean => need.status === 'done' || (!!waiter.stage_id && need.status === STOPPED_STATUS);
+
+export const MAX_LOOPS = 10;

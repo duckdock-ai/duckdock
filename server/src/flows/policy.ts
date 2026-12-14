@@ -1,107 +1,197 @@
 import { gitDirOf } from '../platform/shadow.js';
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { gitPlacesOf } from './gitPlaces.js';
+import { BWRAP_RUNNER_PLACE } from '../agents/adapters/duckdock/linuxSandbox.js';
+import { readdirSync } from 'node:fs';
+import { real } from '../agents/adapters/duckdock/scope.js';
+import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js';
 import { homedir } from 'node:os';
-import { z } from 'zod';
-import { listOf, readJson } from '../platform/stored.js';
-import { basename, dirname, join, resolve, sep } from 'node:path';
-import { NETWORK_ASK, type GuardVerdict, type Isolation } from '../agents/adapters/types.js';
-import { m, type Messages } from '../platform/i18n.js';
+import { join, resolve, sep } from 'node:path';
+import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach } from '../agents/adapters/types.js';
+import { ownPorts } from '../platform/http.js';
+import { m } from '../platform/i18n.js';
+import { commandDenial, GLOB_MARK } from './commandFloor.js';
+import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 
 const PROTECTED = [/(^|\/)\.env(\.|$)/, /(^|\/)\.git\//, /(^|\/)id_(rsa|ed25519)/, /\.pem$/];
-type DenyKey = { [K in keyof Messages]: Messages[K] extends string ? K : never }[keyof Messages];
-const BASH_DENY: [RegExp, DenyKey][] = [
-  [/\bgit\s+push\b/, 'denyGitPush'],
-  [/\bsudo\b/, 'denySudo'],
-  [/\brm\s+-[a-z]*r[a-z]*\s+(-[a-z]+\s+)*(\/|~|\$HOME)(\s|$)/i, 'denyRmRoot'],
-  [/\b(curl|wget)\b[^|;&]*\|\s*(ba|z)?sh\b/, 'denyPipeToShell'],
-  [/\bgit\s+worktree\b/, 'denyWorktree'],
-];
-const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', PATCH_TOOL]);
 export const fileWriters = (): string[] => [...WRITE_TOOLS];
+const HOST_COMMAND_TOOLS = new Set([`${DUCKDOCK_TOOL}start_process`]);
+const SHELL_TOOL = 'Bash';
 
 export const isolated = (project: { isolation: string }) => project.isolation !== 'off';
-export const allowedHosts = (project: { hosts: string }): string[] => readJson(project.hosts, listOf(z.string()), []);
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
 const PRIVATE_PLACES = ['.ssh', '.aws', '.gnupg', '.netrc', '.npmrc', join('.config', 'gh')];
-const GIT_HOOKS = 'hooks';
-const GIT_CONFIG = 'config';
+const TOOL_PLACES = [
+  '.gitconfig', join('.config', 'git'), '.bun', '.bunfig.toml', '.npm', '.node-gyp', '.cache', '.yarn', '.yarnrc', '.pnpm-store',
+  '.nvm', '.volta', '.fnm', '.asdf', join('.local', 'bin'), '.cargo', '.rustup', 'go', '.deno', '.pyenv', '.gradle', '.m2',
+  join('Library', 'Caches'), join('Library', 'pnpm'),
+];
+const READ_TOOLS: Record<string, string> = { Read: 'file_path', NotebookRead: 'notebook_path', Grep: 'path', Glob: 'path', LS: 'path' };
 
 const URL_TOOLS = new Set(['WebFetch', 'mcp__playwright__browser_navigate']);
 const SEARCH_TOOL = 'WebSearch';
-const hostOfUrl = (url: unknown): string => { try { return new URL(String(url)).host; } catch { return String(url); } };
+const HTTP_DEFAULT_PORT = 80;
+const HTTPS_DEFAULT_PORT = 443;
+export const LOCAL_RULE = 'localhost';
+const ANY_PORT = '*';
+export const ANY_LOCAL_PORT = `${LOCAL_RULE}:${ANY_PORT}`;
 
-function webVerdict(tool: string, input: Record<string, unknown>, hosts: string[] | null): GuardVerdict | null {
-  if (!hosts) return null;
-  if (tool === SEARCH_TOOL) return { allow: false, reason: m().denyWebSearch };
-  if (tool === NETWORK_ASK) return hostVerdict(String(input.host ?? ''), hosts);
-  return URL_TOOLS.has(tool) ? hostVerdict(hostOfUrl(input.url), hosts) : null;
+interface HostParts { name: string; port: number | null; anyPort: boolean }
+export function hostParts(host: string): HostParts {
+  const lower = host.trim().toLowerCase();
+  const bracketed = /^\[([^\]]+)\](?::(\d+|\*))?$/.exec(lower);
+  const [name, port] = bracketed ? [bracketed[1] ?? '', bracketed[2] ?? ''] : lower.split(':').length === 2 ? lower.split(':') : [lower, ''];
+  return { name: name ?? '', port: port && /^\d+$/.test(port) ? Number(port) : null, anyPort: port === ANY_PORT };
 }
-const hostVerdict = (host: string, hosts: string[]): GuardVerdict => (hostAllowed(host, hosts) ? { allow: true } : { allow: false, reason: m().denyHost(host) });
+export const isLocalName = (name: string): boolean => LOCAL_HOSTS.includes(name);
+const hostOfUrl = (url: unknown): string => {
+  try {
+    const parsed = new URL(String(url));
+    return `${parsed.hostname}:${parsed.port || (parsed.protocol === 'https:' ? HTTPS_DEFAULT_PORT : HTTP_DEFAULT_PORT)}`;
+  } catch { return String(url); }
+};
+const hostAsked = (input: Record<string, unknown>): string => (input.port ? `${String(input.host ?? '')}:${String(input.port)}` : String(input.host ?? ''));
 
-export function browserOrigins(hosts: string[]): string[] {
-  const named = hosts.map((rule) => rule.replace(/^\*\./, ''));
-  return [...LOCAL_HOSTS.filter((h) => !h.includes(':')), ...named].flatMap((h) => [`http://${h}:*`, `https://${h}:*`]);
+export function localReachOf(rules: string[] | null, own: number[] = []): LocalReach {
+  const never = ownPorts();
+  if (!rules) return { any: true, ports: own.filter((port) => !never.includes(port)), never };
+  const local = rules.map(hostParts).filter((rule) => isLocalName(rule.name));
+  const ports = [...local.flatMap((rule) => (rule.port === null ? [] : [rule.port])), ...own];
+  return { any: local.some((rule) => rule.anyPort), ports: [...new Set(ports)].filter((port) => !never.includes(port)), never };
+}
+export const localAllowed = (port: number | null, reach: LocalReach): boolean => port !== null && !reach.never.includes(port) && (reach.any || reach.ports.includes(port));
+
+function localVerdict(host: string, port: number | null, at: Guarded): GuardVerdict {
+  if (port === null || ownPorts().includes(port)) return { allow: false, reason: m().denyOwnPort(host) };
+  if (localAllowed(port, localReachOf(at.hosts, at.localPorts?.() ?? []))) return { allow: true };
+  const subject = `${LOCAL_RULE}:${port}`;
+  return { allow: false, reason: m().denyHost(subject), host: subject };
+}
+function hostVerdict(host: string, at: Guarded): GuardVerdict {
+  const { name, port } = hostParts(host);
+  if (isLocalName(name)) return localVerdict(host, port, at);
+  if (!at.hosts || hostAllowed(host, at.hosts)) return { allow: true };
+  return { allow: false, reason: m().denyHost(host), host: name };
+}
+function webVerdict(tool: string, input: Record<string, unknown>, at: Guarded): GuardVerdict | null {
+  if (tool === SEARCH_TOOL) return at.hosts ? { allow: false, reason: m().denyWebSearch } : null;
+  if (tool === NETWORK_ASK) return hostVerdict(hostAsked(input), at);
+  return URL_TOOLS.has(tool) ? hostVerdict(hostOfUrl(input.url), at) : null;
 }
 
+const originsOf = (hosts: string[]) => hosts.flatMap((h) => [`http://${h}`, `https://${h}`]);
+const LOCAL_ORIGIN_NAMES = LOCAL_HOSTS.filter((h) => !h.includes(':'));
+export function browserOrigins(hosts: string[], own: number[] = []): string[] {
+  const named = hosts.map(hostParts).filter((rule) => !isLocalName(rule.name)).map((rule) => rule.name.replace(/^\*\./, ''));
+  const reach = localReachOf(hosts, own);
+  const local = LOCAL_ORIGIN_NAMES.flatMap((name) => (reach.any ? [`${name}:*`] : reach.ports.map((port) => `${name}:${port}`)));
+  return [...originsOf(local), ...originsOf(named.map((name) => `${name}:*`))];
+}
+export const blockedOrigins = (): string[] => originsOf(LOCAL_ORIGIN_NAMES.flatMap((name) => ownPorts().map((port) => `${name}:${port}`)));
+
+export function hostRuleMatches(host: string, rule: string): boolean {
+  const { name, port } = hostParts(host);
+  const wanted = hostParts(rule);
+  if (isLocalName(wanted.name)) return isLocalName(name) && port !== null && !ownPorts().includes(port) && (wanted.anyPort || wanted.port === port);
+  return rule.startsWith('*.') ? name.endsWith(rule.slice(1)) : name === rule;
+}
 export function hostAllowed(host: string, allowed: string[]): boolean {
-  const name = host.toLowerCase().replace(/:\d+$/, '');
-  if (LOCAL_HOSTS.includes(name)) return true;
-  return allowed.some((rule) => (rule.startsWith('*.') ? name.endsWith(rule.slice(1)) : name === rule));
+  const { name, port } = hostParts(host);
+  if (isLocalName(name)) return localAllowed(port, localReachOf(allowed));
+  return allowed.some((rule) => hostRuleMatches(host, rule));
 }
 
-export function realOf(path: string): string {
-  const missing: string[] = [];
-  let at = resolve(path);
-  while (!existsSync(at) && dirname(at) !== at) { missing.unshift(basename(at)); at = dirname(at); }
-  return join(realpathSync(at), ...missing);
-}
+export const realOf = real;
 const KEPT_SECRET = ['duckdock.db', 'duckdock.db-wal', 'duckdock.db-shm', 'local.key', 'backups'];
 const inside = (path: string, folder: string) => path === folder || path.startsWith(folder + sep);
 function childrenOf(folder: string): string[] {
   try { return readdirSync(folder).map((name) => join(folder, name)); } catch { return []; }
 }
-export function hiddenAround(home: string, kept: string[]): string[] {
-  const paths = kept.map((one) => resolve(one)).filter((one) => inside(one, resolve(home)));
-  const hidden = new Set(KEPT_SECRET.map((name) => join(resolve(home), name)));
-  const walk = (folder: string) => {
-    for (const child of childrenOf(folder)) {
-      if (paths.some((one) => one === child)) continue;
-      if (paths.some((one) => inside(one, child))) walk(child); else hidden.add(child);
-    }
+function hiddenOf(places: string[], kept: string[]): string[] {
+  const paths = kept.map((one) => resolve(one));
+  const hidden = new Set<string>();
+  const hide = (place: string) => {
+    if (paths.some((one) => one === place)) return;
+    if (paths.some((one) => inside(one, place))) childrenOf(place).forEach(hide); else hidden.add(place);
   };
-  walk(resolve(home));
-  for (const one of paths) hidden.delete(one);
+  places.map((one) => resolve(one)).forEach(hide);
   return [...hidden];
 }
+const hiddenUnder = (home: string, kept: string[], secret: string[]): string[] => hiddenOf([...secret.map((name) => join(home, name)), ...childrenOf(resolve(home))], kept);
+export const hiddenAround = (home: string, kept: string[]): string[] => hiddenUnder(home, kept, KEPT_SECRET);
 
-export function isolationOf(place: { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean }): Isolation {
+export class PlaceRefused extends Error {}
+export function sandboxRefusal(runtime: Pick<AgentRuntime, 'label' | 'sandboxShuts'>, folder: string, env: Record<string, string>): string | null {
+  const at = realOf(folder);
+  const shut = (runtime.sandboxShuts?.(env) ?? []).find((one) => inside(at, realOf(one)));
+  return shut ? m().sandboxShuts(runtime.label, folder, shut) : null;
+}
+export function refuseShutPlace(runtime: Pick<AgentRuntime, 'label' | 'sandboxShuts'>, folder: string, env: Record<string, string>, sandboxed: boolean): void {
+  const refusal = sandboxed ? sandboxRefusal(runtime, folder, env) : null;
+  if (refusal) throw new PlaceRefused(refusal);
+}
+
+export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach }
+export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
+  const kept = [place.worktree, store, place.scratch, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
+  const hidden = new Set([...hiddenAround(place.home, kept), ...hiddenUnder(place.user, kept, PRIVATE_PLACES)]);
+  const git = gitPlacesOf(place.worktree, store, place.branch);
   return {
-    write: place.readOnly ? [place.scratch] : [place.worktree, store, place.scratch],
-    denyWrite: [join(store, GIT_HOOKS), join(store, GIT_CONFIG), ...(place.readOnly ? [place.worktree] : [])],
-    denyRead: [...hiddenAround(place.home, [place.worktree, place.scratch]), ...PRIVATE_PLACES.map((name) => join(homedir(), name))],
+    write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, ...git.write],
+    denyWrite: [...git.denyWrite, ...(place.readOnly ? [place.worktree] : [])],
+    denyRead: [...hidden],
     read: [place.worktree, store],
+    local: place.local,
   };
 }
 
-export interface Guarded { cwd: string; readOnly: boolean; hosts: string[] | null }
+const fromHome = (path: string) => (path === '~' || path.startsWith(`~${sep}`) ? join(homedir(), path.slice(1)) : path);
+const fixedPart = (pattern: string) => pattern.split(sep).filter((_, i, parts) => !parts.slice(0, i + 1).some((part) => GLOB_MARK.test(part))).join(sep);
+function readPaths(tool: string, input: Record<string, unknown>): string[] {
+  const field = READ_TOOLS[tool];
+  if (!field) return [];
+  const asked = [String(input[field] ?? '')];
+  const pattern = fromHome(String(input.pattern ?? ''));
+  if (tool === 'Glob' && pattern.startsWith(sep)) asked.push(fixedPart(pattern) || sep);
+  return asked.filter(Boolean).map(fromHome);
+}
+function readVerdict(at: Guarded, tool: string, input: Record<string, unknown>): GuardVerdict | null {
+  if (!at.unreadable?.length) return null;
+  const hidden = at.unreadable.map(realOf);
+  for (const raw of readPaths(tool, input)) {
+    const abs = realOf(resolve(at.cwd, raw));
+    if (hidden.some((one) => inside(abs, one))) return { allow: false, reason: m().denyHiddenRead(raw) };
+  }
+  return null;
+}
+
+function writeVerdict(cwd: string, raw: string): GuardVerdict | null {
+  const root = realOf(cwd);
+  const abs = realOf(resolve(cwd, raw));
+  if (!inside(abs, root)) return { allow: false, reason: m().denyOutsideWorktree(raw) };
+  const rel = abs.slice(root.length + 1);
+  return PROTECTED.some((re) => re.test(rel)) ? { allow: false, reason: m().denyProtectedPath(rel) } : null;
+}
+
+export interface Guarded { cwd: string; readOnly: boolean; hosts: string[] | null; unreadable?: string[]; localPorts?: () => number[] }
 export function guard(at: Guarded, tool: string, input: Record<string, unknown>): GuardVerdict {
   const { cwd, readOnly } = at;
-  const web = webVerdict(tool, input, at.hosts);
+  const web = webVerdict(tool, input, at);
   if (web) return web;
   if (tool === NETWORK_ASK) return { allow: true };
+  const read = readVerdict(at, tool, input);
+  if (read) return read;
   if (WRITE_TOOLS.has(tool)) {
     if (readOnly) return { allow: false, reason: m().denyReadOnlyWrite };
-    const raw = String(input.file_path ?? input.notebook_path ?? '');
-    const root = realOf(cwd);
-    const abs = realOf(resolve(cwd, raw));
-    if (!inside(abs, root)) return { allow: false, reason: m().denyOutsideWorktree(raw) };
-    const rel = abs.slice(root.length + 1);
-    if (PROTECTED.some((re) => re.test(rel))) return { allow: false, reason: m().denyProtectedPath(rel) };
+    const paths = tool === PATCH_TOOL ? patchPaths(String(input.input ?? '')) : [String(input.file_path ?? input.notebook_path ?? '')];
+    const refused = paths.map((raw) => writeVerdict(cwd, raw)).find((verdict) => verdict !== null);
+    if (refused) return refused;
   }
-  if (tool === 'Bash') {
-    const cmd = String(input.command ?? '');
-    for (const [re, key] of BASH_DENY) if (re.test(cmd)) return { allow: false, reason: m()[key] };
+  if (HOST_COMMAND_TOOLS.has(tool) && readOnly) return { allow: false, reason: m().denyReadOnlyProcess };
+  if (tool === SHELL_TOOL || HOST_COMMAND_TOOLS.has(tool)) {
+    const denial = commandDenial(String(input.command ?? ''));
+    if (denial) return { allow: false, reason: m()[denial] };
   }
   return { allow: true };
 }

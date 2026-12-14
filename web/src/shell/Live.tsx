@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Blob, lookOf } from '../agents/Blob';
 import { Said } from '../platform/Said';
+import { PlanList } from '../platform/PlanList';
+import { PLAN_EVENT } from '../../../server/src/agents/plan.shared';
 import { ChatComposer } from '@astryxdesign/core/Chat';
-import { PulseNote, spentOf, tokensCount } from '../platform/PulseNote';
+import { PulseNote, spentOf, tokensCount, tookText } from '../platform/PulseNote';
+import { detailOf, SUBAGENT_EVENT, type CallDetail } from '../platform/callDetail';
 import { Button } from '@astryxdesign/core/Button';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
@@ -11,8 +14,6 @@ import { useT } from '../platform/i18n';
 import { useNow } from '../platform/clock';
 import { StatusMark } from '../platform/StatusMark';
 
-interface CallDetail { tool?: string; input?: Record<string, unknown> | null; ok?: boolean; output?: string; images?: string[] }
-const detailOf = (e: TaskEvent): CallDetail | null => { try { return e.detail ? JSON.parse(e.detail) : null; } catch { return null; } };
 const text = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v, null, 2));
 const TICK_MS = 1000;
 const STICK_PX = 40;
@@ -52,7 +53,7 @@ function LiveCall({ event: e, recent, time }: Omit<LiveEventProps, 'before'>) {
   const pending = d !== null && d.ok === undefined && recent;
   return (
     <details className={`live-call${d?.ok === false ? ' failed' : ''}`}>
-      <summary><span className="live-mark" aria-hidden="true">{d?.ok === false ? '✕' : pending ? '…' : '✓'}</span><code>{e.text.replace(/^mcp__[a-z0-9-]+__/i, '')}</code><span className="live-time">{time(e.ts)}</span></summary>
+      <summary><span className="live-mark" aria-hidden="true">{d?.ok === false ? '✕' : pending ? '…' : '✓'}</span><code>{e.text.replace(/^mcp__[a-z0-9-]+__/i, '')}</code><span className="live-time">{d?.ms === undefined ? '' : `${tookText(t, d.ms)} · `}{time(e.ts)}</span></summary>
       {d ? (
         <div className="live-call-body">
           <CallInput detail={d} />
@@ -65,10 +66,11 @@ function LiveCall({ event: e, recent, time }: Omit<LiveEventProps, 'before'>) {
 }
 
 function LiveEvent({ event: e, before, recent, time }: LiveEventProps) {
+  if (e.kind === PLAN_EVENT) return <PlanList text={e.detail ?? ''} />;
   if (e.kind === 'tool') return <LiveCall event={e} recent={recent} time={time} />;
   if (e.kind === 'tool_error' && detailOf(before ?? e)?.ok === false) return null;
   if (e.kind === 'tool_error') return <div className="live-line error"><code>{e.text}</code></div>;
-  if (e.kind === 'system' || e.kind === 'guardrail') return <div className={`live-line ${e.kind}`}>{e.kind === 'guardrail' ? '⛔ ' : ''}{e.text} · {time(e.ts)}</div>;
+  if (e.kind === 'system' || e.kind === 'guardrail' || e.kind === SUBAGENT_EVENT) return <div className={`live-line ${e.kind}`}>{e.kind === 'guardrail' ? '⛔ ' : ''}{e.text} · {time(e.ts)}</div>;
   return <Said event={e} time={time(e.ts)} />;
 }
 

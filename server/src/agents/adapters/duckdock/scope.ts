@@ -1,4 +1,4 @@
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readlinkSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export interface Scope {
@@ -11,11 +11,21 @@ export interface Scope {
 
 export class OutOfScope extends Error {}
 
-export function real(path: string): string {
-  if (existsSync(path)) return realpathSync(path);
+const MOST_LINKS = 40;
+function linked(path: string, hops: number): string {
   const parent = dirname(path);
-  return parent === path ? path : join(real(parent), basename(path));
+  if (parent === path) return path;
+  const at = join(linked(parent, hops), basename(path));
+  if (!lstatOf(at)?.isSymbolicLink()) return at;
+  if (hops >= MOST_LINKS) throw new OutOfScope(`${path}: too many symbolic links`);
+  return linked(resolve(dirname(at), readlinkSync(at)), hops + 1);
 }
+const NOT_A_FOLDER = 'ENOTDIR';
+function lstatOf(path: string) {
+  try { return lstatSync(path, { throwIfNoEntry: false }); }
+  catch (e) { if (e instanceof Error && 'code' in e && e.code === NOT_A_FOLDER) return undefined; throw e; }
+}
+export const real = (path: string): string => linked(resolve(path), 0);
 
 const inside = (path: string, root: string) => path === root || path.startsWith(root + sep);
 

@@ -42,6 +42,14 @@ DuckDock starts with three agents. You can change or delete them.
 To make another, press <Label>+ New agent</Label> and start from a preset, or <Label>Build with the lead agent</Label>.
 When the lead agent makes or changes an agent, it shows you a [draft](./drafts.md) first.
 
+An agent's page groups all of this into rows: **Who it is** (name and look, when to call, working rules),
+**How it works** (model, effort, runtime, how many at once, spend), **What it can do** (may change files,
+internet, browser, skills, connected services, MCP servers) and **Where it works** (its running tasks and the
+pipeline steps that name it). Each row shows its current value, and a row with an arrow opens its own page.
+**Give a task** starts a task that this agent performs alone. When the lead agent proposes an agent, its pointer
+opens each row it fills in, types the values on that row's page and comes back, and nothing is saved until you
+press **Create agent** or **Save**.
+
 ### Sub-agents are off
 
 A sub-agent (the `Agent` tool of Claude Code) reads the whole context again, so it multiplies the cost of a
@@ -56,21 +64,38 @@ The turn limit is the budget of a step, not a failure. When it is used up, the s
 text, the tries of the step policy are not spent, the session is kept, and a repeated start continues from the
 same place. Near the end of the budget the agent gets one note: record what is done and continue.
 
+An agent also sees its real limits from the start. Its first message ends with one line: when the step
+started, its turns, the step timeout when the step has one, and how much of the task's token budget is left
+when the project sets one. About every ten minutes a note after a tool result says how much time has passed.
+DuckDock enforces the limits itself; the line only shows them.
+
 ### The tools a step gives its agent
 
-Every tool an agent has costs room in each of its turns. So DuckDock loads a small working set at once, chosen
-by the role of the step, and offers the rest by name only. The agent loads one of those with a tool search
-when the work calls for it.
+Every tool an agent has costs room in each of its turns, and the start of every request is kept in the prompt
+cache only while it stays the same. So every step of a project, work or review, gets the same tool list:
+DuckDock loads one working set at once and offers the rest by name only. The agent loads one of those with a
+single tool search when the work calls for it.
 
-| Role | Loaded at once |
-|---|---|
-| Work step | `report_result`, `ask_operator`, `block_task`, `leave_note`, `propose_task`, `memory_search`, `memory_read` |
-| Review step | `submit_review`, `ask_operator`, `memory_search`, `memory_read` |
+Loaded at once for every step: `report_result`, `submit_review`, `ask_operator`, `report_problem`, `block_task`, `leave_note`,
+`propose_task`, `memory_search`, `memory_read`.
 
-- A review step gets no tool that writes: no report, no knowledge or diagram writers, no skill writers.
-- A step loads what it needs on top: the knowledge step its knowledge writers, a step with the doubter turned
-  on `ask_doubter`, a step that must return data `attach_file`, attached skills `skill_read`.
-- The DuckDock runtime has no tool search, so its agents get every tool of their role at once.
+- A tool of the other role is listed but refused when it is called: a review step that calls a writer, or
+  `report_result`, is told it may not, and a work step that calls `submit_review` the same. A step may call
+  the tools its type names, so the knowledge step writes knowledge although it only reads code.
+- What a step asks for does not change the list. The knowledge step's knowledge writers, `ask_doubter` for a
+  step with the doubter turned on, `attach_file` for a step that must return data and `skill_read` for attached
+  skills are named in the brief, and the agent loads them with one tool search.
+- The DuckDock runtime has no tool search, so its agents get every tool at once, the same list for every
+  role of the project.
+
+### Reporting a broken task or environment
+
+An agent that runs without a person can say that something around it is broken without stopping the work.
+`report_problem` takes what is broken, how the agent saw it, and whether it is about the task or the
+environment (keys, services, tools, the machine). It always answers the same way and never stops the run. The
+reports reach **For me** as *Problems agents reported*: one group per task and one for the environment of the
+project, with the same report counted in one line. The first report of a group also raises a notice.
+**Dealt with** closes the group.
 
 ### Agents do not talk to each other
 

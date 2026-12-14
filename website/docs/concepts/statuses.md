@@ -19,10 +19,10 @@ A new project has one status per engine state:
 | Queued | `ready` | Waits for a free slot. The dispatcher picks it up. |
 | In progress | `running` | An agent or DuckDock works on it. A pipeline step shows on the card as a label. |
 | Needs you | `review` | Waits for your decision or your answer. |
-| Done | `done` | Accepted. |
 | Stopped | `blocked` | Stopped by a person, an error or a limit. It needs a person. |
+| Done | `done` | Accepted. |
 
-The Stopped column shows only while some task is stopped.
+The Stopped column stays in its place even when it is empty.
 
 Each status has a colour from a fixed set (gray, blue, orange, purple, green, red, yellow). Every engine state
 needs at least one status. If you remove the last status of a state, DuckDock adds the default one back.
@@ -35,7 +35,7 @@ given to pipeline steps: a step can name a status, and a task shows that status 
 A task that is only queued for the first step of its pipeline still shows the first status of `ready`.
 
 Edit them in <Label>Settings › Project › Fields and statuses</Label>, under <Label>Task statuses</Label>:
-name, <Label>Engine state</Label> and colour per row, and drag a row by its handle to reorder it. The same
+name, <Label>Means</Label> (the engine state) and colour per row, and drag a row by its handle to reorder it. The same
 change is the command `project.statuses`, which the lead agent can propose as a [draft](./drafts.md).
 
 The board can also lay its columns out by the steps of the project's pipeline instead of by status:

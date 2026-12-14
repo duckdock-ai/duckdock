@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { askModelSpent } from '../agents/ask.js';
-import { connectionFor } from '../agents/connections.js';
-import { endRunRow, listTasks, newId, notifyStore, NOTHING_SPENT, openImprovements, RUN_KIND, startRunRow, taskReport, getProject, type Task } from '../db.js';
+import { askService } from '../agents/ask.js';
+import { everyMemory, listTasks, notifyStore, openImprovements, RUN_KIND, taskReport, getProject, type Task } from '../db.js';
 import { CommandError, define, personOf, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '../platform/units.js';
@@ -9,16 +8,16 @@ import { raise, settle } from '../people/attention.js';
 import { everyone, notifySettingsOf, personKey } from '../people/notifySettings.js';
 import { minuteOfDay, sounds, wants, type NotifySettings } from '../people/notify.shared.js';
 import { waitingOf } from '../people/waiting.js';
-import { roleRun } from '../settings/config.js';
+import { serviceRun } from '../settings/config.js';
 import { chatTo } from './chatDelivery.js';
 import { finishedWithin, stuckWithin, tokensAgainst } from './facts.js';
-import type { Digest, Stuck, TaskRef, Waiting } from './report.shared.js';
+import { waitsConfirmation } from '../knowledge/pageSource.shared.js';
+import { waitingCount, type Digest, type Stuck, type TaskRef, type Waiting, type WaitingPage } from './report.shared.js';
 
 const LISTED = 8;
 const WHY_CHARS = 200;
 const MAX_SLEEP_MS = HOUR_MS;
 const DIGEST_AUTHOR = 'Daily digest';
-const RUNTIME = 'claude-code';
 const NUMBER = /\d[\d\s.,]*/g;
 
 
@@ -32,6 +31,8 @@ function waitingFor(person: string): Waiting[] {
     return [{ id: t.id, project_id: t.project_id, project: getProject(t.project_id)?.name ?? '', title: t.title, kind: w.kind, why, since: t.updated }];
   }).sort((a, b) => a.since - b.since);
 }
+
+const knowledgeWaiting = (): WaitingPage[] => everyMemory().filter(waitsConfirmation).map((page) => ({ id: page.id, project_id: page.project_id, project: getProject(page.project_id)?.name ?? '', title: page.title, since: page.updated })).sort((a, b) => a.since - b.since);
 
 function lastOfEach(stuck: Stuck[]): Stuck[] {
   const by = new Map<string, Stuck>();
@@ -49,6 +50,7 @@ export function digestOf(person: string, until = Date.now()): Digest {
     finished: finishedWithin(w),
     waiting: waiting.filter((x) => x.kind !== 'question'),
     questions: waiting.filter((x) => x.kind === 'question'),
+    knowledge: knowledgeWaiting(),
     stuck: lastOfEach(stuckWithin(w)),
     spend, tokens: spend.reduce((sum, p) => sum + p.tokens, 0), tokens_before: spend.reduce((sum, p) => sum + p.before, 0),
     improvements_open: openImprovements(),
@@ -60,6 +62,7 @@ const factsForModel = (d: Digest) => ({
   finished: d.finished.map((f) => ({ title: f.title, project: f.project, merged: f.merged })),
   waiting: d.waiting.map((x) => ({ title: x.title, waits: x.kind })),
   questions: d.questions.map((x) => ({ title: x.title, asked: x.why })),
+  knowledge_to_confirm: d.knowledge.map((x) => ({ title: x.title, project: x.project })),
   stuck: d.stuck.map((s) => ({ title: s.title, how: s.how, why: s.why })),
   tokens: d.tokens, tokens_day_before: d.tokens_before,
   by_project: d.spend.map((p) => ({ project: p.project, tokens: p.tokens, day_before: p.before })),
@@ -73,21 +76,15 @@ export function grounded(lead: string, facts: unknown): boolean {
 
 async function leadOf(d: Digest): Promise<string> {
   const facts = factsForModel(d);
-  const role = roleRun('lead');
-  const runId = newId();
-  startRunRow({ id: runId, kind: RUN_KIND.digest, projectId: '', agent: DIGEST_AUTHOR, runtime: RUNTIME, connectionId: connectionFor({ runtime: RUNTIME, connection_id: role.connectionId })?.id ?? null, person: d.person });
-  let spent = NOTHING_SPENT;
-  let ok = false;
+  const role = serviceRun('digest');
   try {
-    const said = await askModelSpent({ system: m().digestLeadSystem, prompt: JSON.stringify(facts), model: role.model || undefined, connectionId: role.connectionId });
-    spent = said.spent;
+    const said = await askService({ kind: RUN_KIND.digest, projectId: '', agent: DIGEST_AUTHOR, person: d.person }, { system: m().digestLeadSystem, prompt: JSON.stringify(facts), model: role.model || undefined, connectionId: role.connectionId }, (answer) => grounded(answer.text.trim(), facts));
     const lead = said.text.trim();
-    ok = grounded(lead, facts);
-    return ok ? lead : '';
+    return grounded(lead, facts) ? lead : '';
   } catch (e) {
     console.error('duckdock digest lead failed:', e instanceof Error ? e.message : String(e));
     return '';
-  } finally { endRunRow(runId, ok ? 'ok' : 'error', spent); }
+  }
 }
 
 const line = (ref: TaskRef, tail: string) => `• ${ref.title}${ref.project ? ` (${ref.project})` : ''}${tail ? ` — ${tail}` : ''}`;
@@ -102,6 +99,7 @@ export function digestText(d: Digest): string {
     ...section(words.digestFinished(d.finished.length), d.finished.map((f) => line(f, f.merged ? words.digestMerged : ''))),
     ...section(words.digestWaiting(d.waiting.length), d.waiting.map((x) => line(x, words.waitKinds[x.kind]))),
     ...section(words.digestQuestions(d.questions.length), d.questions.map((x) => line(x, x.why))),
+    ...section(words.digestKnowledge(d.knowledge.length), d.knowledge.map((x) => line(x, ''))),
     ...section(words.digestStuck(d.stuck.length), d.stuck.map((s) => line(s, `${words.stuckHow[s.how]}${s.why ? `: ${s.why}` : ''}`))),
     words.digestTokens(d.tokens, d.tokens_before),
     ...d.spend.slice(0, LISTED).map((p) => `• ${p.project}: ${words.digestTokensLine(p.tokens, p.before)}`),
@@ -109,7 +107,7 @@ export function digestText(d: Digest): string {
   ].join('\n').trim();
 }
 
-export const digestBrief = (d: Digest): string => m().digestBrief(d.finished.length, d.waiting.length + d.questions.length, d.stuck.length);
+export const digestBrief = (d: Digest): string => m().digestBrief(d.finished.length, waitingCount(d), d.stuck.length);
 
 export async function deliverDigest(person: string, now = Date.now()): Promise<Digest> {
   const settings = notifySettingsOf(person);

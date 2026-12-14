@@ -34,6 +34,7 @@ export interface Command<I, O> {
   run: (input: I, actor: Actor) => O;
   touches?(input: I, output: O): Touch[];   // what it changed, for the trail
   lead?: 'ask' | 'never';                   // whether the lead agent asks the person first, or may not run it
+  rules?: 'free' | 'decides';              // whether a project's rules may run it; decides: only a rule allowed to decide
 }
 ```
 
@@ -49,7 +50,9 @@ if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandErr
 Every change in DuckDock is a command. Commands live next to their area in `<area>Commands.ts`
 files (25 of them, from `server/src/tasks/taskCommands.ts` to `server/src/services/serviceCommands.ts`)
 and are kept in one registry (`commands()` in `server/src/platform/command.ts`), which the lead agent
-reaches through its `commands`, `command_shape` and `command` tools. The writes that still bypass a
+reaches through its `commands` (a page of names, searched by words), `command_shape` and `command` tools.
+A command that widens what agents may reach or where data goes declares `grants: true`; the lead agent is then
+asked every time, also when another command runs it. The writes that still bypass a
 command are listed in §11; a task that touches one moves it into a command first and does not add
 another direct write.
 
@@ -131,6 +134,7 @@ another direct write.
 | `tasks` | Task commands, task tools, views and reviews |
 | `flows` | The engine: the dispatcher, steps, runs, the task agent tools |
 | `services` | Outside services: their catalog with examples, sign-in (OAuth), actions and events |
+| `hosting` | Pull requests of the code hosts: reading them every minute, linking them to tasks, the project list and the tasks made from one |
 | `knowledge` | Project memory, skills, diagrams and search |
 | `chat` | The lead agent and the outside connection |
 | `projects` | Projects, linked projects, named commands |
@@ -138,6 +142,7 @@ another direct write.
 | `models` | Model checking and the code graph |
 | `agents` | Agents, connections, runtimes and their adapters |
 | `improve` | Proposals to improve the harness itself from run signals, with their review |
+| `here` | A session where one agent works in a person's folder in place, from the terminal: approvals, the turn, handing work to a task |
 | `notify` | Personal notification settings, the daily digest and the weekly review |
 | `routes` | HTTP routes, known only to the entry |
 
@@ -175,8 +180,8 @@ Used:
 | Named cache | `cache({ name, ttlMs, maxEntries, dropOn })` in `server/src/platform/cache.ts`; `agents.models` in `server/src/agents/models.ts` | A value kept only to avoid asking again is a named cache with a size limit, a time to live or none, and the bus events that make it wrong; never a module `Map` with a timestamp. A `Map` that holds state stays a `Map` |
 
 When code branches on a union's tag, handle every variant and make a new variant a compile error: a
-`switch` whose `default` assigns the value to `never`, as `server/src/flows/dispatcher.ts`,
-`server/src/flows/group.ts` and `server/src/shapes/viewFilter.shared.ts` do:
+`switch` whose `default` assigns the value to `never`, as `server/src/flows/dispatcher.ts` and
+`server/src/shapes/viewFilter.shared.ts` do:
 
 ```ts
 default: { const never: never = result; return never; }
@@ -216,8 +221,13 @@ Rules:
   `DUCKDOCK_HOME`. The engine gives every run a sandbox `DUCKDOCK_HOME` (`sandboxEnv` in
   `server/src/flows/agentLimits.ts`). Never start anything on 4400/4401 or write to `~/.duckdock`.
 - Text for a person goes through the dictionary even when it is an error. Text addressed to an agent
-  (tool descriptions and tool answers such as `'summary is required'`) is English and stays next to
-  the tool.
+  (tool descriptions and tool answers such as `'summary is required'`, what a step hands to the next
+  agent such as `checkFailedInput` in `server/src/flows/stepPolicy.ts`, the note after a restart) is
+  English, whatever language people use, and stays next to the code that writes it; a snapshot pins it
+  (`server/test/agentInputs.test.ts`, `server/test/promptSurface.test.ts`). So a change of language does
+  not change what an agent reads or break its cached prompt.
+- The one exception is a seeded agent prompt (`seedCoder` and the other seeds): a person reads and edits
+  it as their own text, so it comes from the dictionary in the workspace language.
 
 **Today:** the port variables are read with `Number(...)` rather than a schema, and a few person-facing
 literals are not in the dictionary yet (§11).
@@ -341,7 +351,7 @@ Tool answers are short plain text that tells the agent what to do next (`'Record
    | Layers | `bun run layers` (`server/src/proofs/layers.ts`) | Two or more areas that use each other |
    | Versions | `bun run versions` (`scripts/version.ts`) | Manifests that do not carry one version |
    | Secrets | `bun run secrets` (`scripts/staged-guard.mjs --tracked`) | A tracked file of secrets, a key in a file, a file over 1 MB, conflict markers |
-   | Docs | `bun run docs` (`scripts/docs-drift.ts`) | A path in this file that does not exist, an area table that differs from the folders, a server folder missing from the layer restrictions; on the docs site (`website/docs`) a quoted label not in the English dictionary, a setting, command, environment variable or command line the code does not have, a setting missing from the settings table |
+   | Docs | `bun run docs` (`scripts/docs-drift.ts`) | A path in this file that does not exist, an area table that differs from the folders, a server folder missing from the layer restrictions, a tracked file outside `THIRD_PARTY.md` that names a product DuckDock was studied against or cites an integration as its model (`scripts/reference-names.ts`); on the docs site (`website/docs`) a quoted label not in the English dictionary, a setting, command, environment variable or command line the code does not have, a setting missing from the settings table |
    | Migrations | `bun run migrations --check` (`scripts/migrations.ts`) | A schema change without its generated migration |
    | Schema | `bun run schema` (`server/src/db/proveSchema.ts`) | A new database that differs from one migrated step by step |
    | Proofs | `bun run prove:quick` (`scripts/prove.mjs`) | A pipeline, among every one of up to two steps, whose walk breaks a proven property |
@@ -409,6 +419,7 @@ Known gaps, kept here so nobody mistakes them for the pattern. Each is a follow-
 | `JSON.parse(...) as T` without a schema | the interface, which has no schema library (31 files; `grep -rn "JSON.parse" web/src`); the `*.shared.ts` readers the interface imports parse to `unknown` and narrow by hand | §6 |
 | Port variables read with `Number(...)` instead of a schema | `server/src/platform/http.ts`, `cli/src/lib/env.ts`, `web/vite.config.ts` | §5 |
 | Person-facing literals outside the dictionaries | refusals thrown in `server/src/platform/files.ts` | §5 |
+| Agent-facing texts still in the dictionaries: the lead agent's system prompt and side-question prompt, and the briefs a task agent gets before its first turn (`memoryBrief`, `environmentBrief`, `internetBrief` and others) | `server/src/platform/i18n.ts` | §5 |
 | Bare `catch {}` and `.catch(() => {})` with no named reason (19 places) | `server/src/platform/git.ts`, `server/src/platform/merge.ts`, `server/src/flows/dispatcher.ts`, `server/src/tasks/taskCommands.ts`, `server/src/agents/connections.ts` and others | §13 |
 | Entity types and constants declared twice | `server/src/db.ts` and `web/src/platform/api.ts`; `PARTS` in `server/src/admin/transfer.ts` and `web/src/projects/parts.ts`; option colours in `server/src/fields/properties.ts` and `web/src/platform/props.tsx` | §8 |
 | Tools written by hand per entry instead of generated from commands | `server/src/chat/leadDesk.ts`, `server/src/flows/runtools.ts`, `server/src/chat/operator.ts` | §7 |

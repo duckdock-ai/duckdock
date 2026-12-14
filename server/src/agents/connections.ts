@@ -1,4 +1,4 @@
-import { hostEnv } from './adapters/hostEnv.js';
+import { agentEnv } from './adapters/hostEnv.js';
 import { execFile } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -6,11 +6,13 @@ import { join } from 'node:path';
 import { query } from './claudeCode.js';
 import { getConnection, listConnections, setConnection, spentToday, type Agent, type Connection } from '../db.js';
 import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
-import { accounts, claudeSignedIn, programOf, settingsAt } from '../people/auth.js';
+import { accounts, claudeSignedIn, installHint, programOf, programRuns, settingsAt, type Provider } from '../people/auth.js';
 import { z } from 'zod';
 import { m } from '../platform/i18n.js';
-import { failureOf, modelIds, MODEL_PROVIDERS } from './providers.shared.js';
-import { directApiOf, DUCKDOCK_RUNTIME } from './directApi.js';
+import { failureOf, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
+import { ModelError, type ModelErrorKind } from './adapters/duckdock/transcript.js';
+import type { AgentEventOf } from './adapters/types.js';
+import { directApiOf, DUCKDOCK_RUNTIME, type DirectApi } from './directApi.js';
 import { present } from '../platform/present.shared.js';
 
 const KEY_BYTES = 32;
@@ -43,14 +45,14 @@ const SECRET_ENV: Record<string, Partial<Record<Connection['auth'], string>>> = 
   'claude-code': { token: 'CLAUDE_CODE_OAUTH_TOKEN', api_key: 'ANTHROPIC_API_KEY' },
   codex: { api_key: 'OPENAI_API_KEY' },
 };
-const OWN_ENDPOINT: Record<string, Connection['auth'][]> = { 'claude-code': ['endpoint'] };
+const OWN_ENDPOINT: Record<string, Connection['auth'][]> = { 'claude-code': ['endpoint'], [DUCKDOCK_RUNTIME]: ['endpoint'] };
 export const authModes = (runtime: string): Connection['auth'][] => ['local', ...(Object.keys(SECRET_ENV[runtime] ?? {}) as Connection['auth'][]), ...(OWN_ENDPOINT[runtime] ?? [])];
 
 export const envKeyName = (runtime: string): string => SECRET_ENV[runtime]?.api_key ?? '';
 export const envKey = (runtime: string): string => process.env[envKeyName(runtime)] ?? '';
 
 export function connectionEnv(c: Connection | undefined): Record<string, string> {
-  if (!c) return {};
+  if (!c || c.runtime === DUCKDOCK_RUNTIME) return {};
   if (c.auth === 'local') return { ...(envKeyName(c.runtime) ? { [envKeyName(c.runtime)]: '' } : {}), ...settingsAt(c.config_dir) };
   if (c.auth === 'endpoint') {
     const first = modelIds(c.models)[0] ?? '';
@@ -61,7 +63,7 @@ export function connectionEnv(c: Connection | undefined): Record<string, string>
   return name ? { [name]: open(c.secret) } : {};
 }
 
-export const runtimesOf = (c: Connection): string[] => [c.runtime, ...(directApiOf(c) ? [DUCKDOCK_RUNTIME] : [])];
+export const runtimesOf = (c: Connection): string[] => [...new Set([c.runtime, ...(directApiOf(c) ? [DUCKDOCK_RUNTIME] : [])])];
 const serves = (c: Connection, runtime: string) => runtimesOf(c).includes(runtime);
 
 export function connectionFor(agent: Pick<Agent, 'runtime' | 'connection_id'>): Connection | undefined {
@@ -78,8 +80,14 @@ export function modelFor(c: Connection | undefined, wanted: string): string {
 const exec = (program: () => string, args: string[]) => new Promise<string>((resolve, reject) =>
   execFile(program(), args, { timeout: 15000 }, (err, stdout) => (err ? reject(err) : resolve(stdout.trim()))));
 
+const PROGRAMS: Record<string, { program: Provider; name: string }> = { 'claude-code': { program: 'claude', name: 'Claude Code' }, codex: { program: 'codex', name: 'Codex' } };
+export const runtimeRuns = (runtime: string): Promise<boolean> => { const own = PROGRAMS[runtime]; return own ? programRuns(own.program) : Promise.resolve(true); };
+const programMissing = (runtime: string): string => { const own = PROGRAMS[runtime]; return own ? m().programMissing(own.name, installHint(own.program)) : m().unknownRuntime(runtime); };
+
 async function cliInfo(c: Connection): Promise<{ version: string; account: string }> {
-  const version = await exec(programOf(c.runtime === 'codex' ? 'codex' : 'claude'), ['--version']).catch(() => '');
+  const own = PROGRAMS[c.runtime];
+  if (!own) return { version: '', account: '' };
+  const version = await exec(programOf(own.program), ['--version']).catch(() => '');
   let account = '';
   if (c.runtime === 'claude-code' && c.auth === 'local' && version) {
     account = await claudeSignedIn(c.config_dir).then((signedIn) => signedIn.account, () => '');
@@ -91,10 +99,11 @@ const LOCAL_PROBE_MS = 1500;
 const REACH_MS = 5000;
 const answers = (url: string, within: number) => fetch(url, { signal: AbortSignal.timeout(within) }).then(() => true, () => false);
 class Unreachable extends Error {}
+class Missing extends Error {}
 
 const listed = z.object({ data: z.array(z.object({ id: z.string() })) }).transform((l) => l.data.map((x) => x.id));
 const tagged = z.object({ models: z.array(z.object({ name: z.string() })) }).transform((l) => l.models.map((x) => x.name));
-const MODEL_LISTS = [{ path: '/v1/models', shape: listed }, { path: '/api/tags', shape: tagged }];
+const MODEL_LISTS = [{ path: '/models', shape: listed }, { path: '/v1/models', shape: listed }, { path: '/api/tags', shape: tagged }];
 export async function servedModels(baseUrl: string, secret: string): Promise<string[]> {
   const headers = secret ? { authorization: `Bearer ${secret}`, 'x-api-key': secret } : undefined;
   let reached = false;
@@ -107,19 +116,35 @@ export async function servedModels(baseUrl: string, secret: string): Promise<str
   throw new Error(reached ? m().noModelList : m().nothingListens(baseUrl));
 }
 
-async function probe(c: Connection): Promise<void> {
+const PROBE_PROMPT = 'Reply with the single word OK.';
+const servedModel = async (c: Connection, api: DirectApi): Promise<string> => modelIds(c.models)[0] ?? (await api.listed(c))[0]?.id ?? '';
+
+async function probeDirect(c: Connection, api: DirectApi): Promise<void> {
+  const model = await servedModel(c, api);
+  if (!model) throw new Error(m().endpointModelRequired);
+  await api.ask(c, { system: 'Answer briefly.', prompt: PROBE_PROMPT }, model);
+}
+
+export const codexProbeEnv = (c: Connection): Record<string, string> => agentEnv(connectionEnv(c));
+
+async function probe(c: Connection, runs: boolean): Promise<void> {
   if (c.auth === 'endpoint' && !(await answers(c.base_url, REACH_MS))) throw new Unreachable(m().nothingListens(c.base_url));
+  const api = directApiOf(c);
+  if (api) await probeDirect(c, api);
+  else if (c.runtime === DUCKDOCK_RUNTIME) throw new Error(m().needsDirectApi);
+  if (c.runtime === DUCKDOCK_RUNTIME || (api && !runs)) return;
+  if (!runs) throw new Missing(programMissing(c.runtime));
   if (c.runtime === 'codex') {
-    await new Promise<void>((resolve, reject) => execFile('codex', ['exec', '--json', 'Reply with the single word OK.'],
-      { timeout: PROBE_TIMEOUT_MS, env: { ...process.env, ...connectionEnv(c) } }, (err, _out, stderr) => (err ? reject(new Error(stderr.trim().slice(-PROBE_ERROR_CHARS) || err.message)) : resolve())));
+    await new Promise<void>((resolve, reject) => execFile('codex', ['exec', '--json', PROBE_PROMPT],
+      { timeout: PROBE_TIMEOUT_MS, env: codexProbeEnv(c) }, (err, _out, stderr) => (err ? reject(new Error(stderr.trim().slice(-PROBE_ERROR_CHARS) || err.message)) : resolve())));
     return;
   }
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), PROBE_TIMEOUT_MS);
   try {
     for await (const msg of query({
-      prompt: 'Reply with the single word OK.',
-      options: { abortController: abort, maxTurns: 1, settingSources: [], allowedTools: [], env: { ...hostEnv(), ...connectionEnv(c) } as Record<string, string> },
+      prompt: PROBE_PROMPT,
+      options: { abortController: abort, maxTurns: 1, settingSources: [], allowedTools: [], env: agentEnv(connectionEnv(c)) },
     })) {
       if (msg.type === 'result') {
         if (msg.subtype !== 'success' || msg.is_error) throw new Error(msg.subtype === 'success' ? msg.result : msg.subtype);
@@ -129,6 +154,13 @@ async function probe(c: Connection): Promise<void> {
     throw new Error(m().sessionNoResult);
   } finally { clearTimeout(timer); }
 }
+
+const KIND_FAILURE: Record<ModelErrorKind, Failure> = {
+  auth: 'rejected', billing: 'billing', rate_limit: 'rate_limit', model_not_found: 'model', network: 'unreachable', timeout: 'timeout',
+  overloaded: 'unknown', server: 'unknown', context_overflow: 'unknown', too_large: 'unknown', thinking_binding: 'unknown', invalid: 'unknown', unknown: 'unknown',
+};
+export const errorFailure = (error: unknown): Failure => (error instanceof ModelError ? KIND_FAILURE[error.kind] : failureOf(error instanceof Error ? error.message : String(error)));
+export const runFailure = (ev: AgentEventOf<'finished'>): Failure => (ev.kind ? KIND_FAILURE[ev.kind] : failureOf(ev.error ?? ''));
 
 const checking = new Map<string, Promise<Connection>>();
 export const LIMIT_REASON = 'rate_limit';
@@ -143,10 +175,10 @@ export function checkConnection(id: string): Promise<Connection> {
     let ok = true;
     let detail = account;
     let reason = '';
-    try { await probe(c); } catch (e) {
+    try { await probe(c, !PROGRAMS[c.runtime] || !!version); } catch (e) {
       ok = false;
       detail = (e instanceof Error ? e.message : String(e)).slice(0, DETAIL_CHARS);
-      reason = e instanceof Unreachable ? 'unreachable' : failureOf(detail);
+      reason = e instanceof Unreachable ? 'unreachable' : e instanceof Missing ? 'missing' : errorFailure(e);
     }
     const limited = reason === LIMIT_REASON;
     return present(setConnection(id, { checked: Date.now(), ok: ok || limited ? 1 : 0, detail, version, reason, account, ...(ok ? { limited_until: null } : {}) }), 'connection');
@@ -162,14 +194,14 @@ function refusalOf(c: Connection): string {
   if (!c.ok) return m().connectionFailed(c.name, c.detail);
   const until = limitedUntil(c);
   if (until) return m().connectionLimited(c.name, until);
-  return c.daily_budget_tokens > 0 && spentToday(c.id) >= c.daily_budget_tokens ? m().budgetSpent(c.name, c.daily_budget_tokens) : '';
+  return connectionBudgetSpent(c);
 }
+export const connectionBudgetSpent = (c: Connection): string => (c.daily_budget_tokens > 0 && spentToday(c.id) >= c.daily_budget_tokens ? m().budgetSpent(c.name, c.daily_budget_tokens) : '');
 
 export class ConnectionLimited extends Error {}
 export class ConnectionRefused extends Error {}
 const ACCOUNT_FAILURES = new Set(['sign_in', 'rejected', 'billing']);
-export function markFailed(id: string, said: string): Connection | null {
-  const reason = failureOf(said);
+export function markFailed(id: string, said: string, reason: Failure): Connection | null {
   if (!ACCOUNT_FAILURES.has(reason)) return null;
   return setConnection(id, { ok: 0, checked: Date.now(), reason, detail: said.slice(0, DETAIL_CHARS) }) ?? null;
 }
@@ -181,13 +213,14 @@ async function signedInElsewhere(c: Connection): Promise<boolean> {
   return now !== c.account;
 }
 
-function poolOf(agent: Agent): Connection[] {
+type Placed = Pick<Agent, 'runtime' | 'connection_id' | 'model'>;
+function poolOf(agent: Placed): Connection[] {
   const own = getConnection(agent.connection_id);
   const others = listConnections().filter((c) => serves(c, agent.runtime) && c.id !== own?.id);
   return !own ? others : limitedUntil(own) ? [own, ...others.filter((c) => c.provider === own.provider)] : [own];
 }
 
-export async function requireConnection(agent: Agent): Promise<Connection> {
+export async function requireConnection(agent: Placed): Promise<Connection> {
   const pool = poolOf(agent);
   let refusal = m().noConnection(agent.runtime);
   for (const [at, candidate] of pool.entries()) {
@@ -199,7 +232,29 @@ export async function requireConnection(agent: Agent): Promise<Connection> {
   throw pool.some((c) => limitedUntil(c)) ? new ConnectionLimited(refusal) : new ConnectionRefused(refusal);
 }
 
-export function limitLiftsAt(agent: Agent): number | null {
+export interface Place { connection: Connection; runtime: string; model: string }
+export const TASK_RUNTIME_ORDER = (c: Connection): string[] => [c.runtime, DUCKDOCK_RUNTIME];
+async function runtimeFor(c: Connection, wanted: string, order: (c: Connection) => string[]): Promise<string | null> {
+  for (const runtime of new Set([wanted, ...order(c)])) if (serves(c, runtime) && await runtimeRuns(runtime)) return runtime;
+  return null;
+}
+const workingElsewhere = (agent: Placed) => listConnections().find((c) => c.ok && !limitedUntil(c) && !serves(c, agent.runtime));
+
+export async function placeAgent(agent: Placed, order = TASK_RUNTIME_ORDER): Promise<Place> {
+  const connection = await requireConnection(agent).catch((e: unknown) => {
+    const other = e instanceof ConnectionRefused && !getConnection(agent.connection_id) ? workingElsewhere(agent) : undefined;
+    if (!other) throw e;
+    return other;
+  });
+  const runtime = await runtimeFor(connection, agent.runtime, order);
+  if (!runtime) throw new ConnectionRefused(programMissing(connection.runtime));
+  if (runtime === agent.runtime) return { connection, runtime, model: modelFor(connection, agent.model) };
+  const api = directApiOf(connection);
+  return { connection, runtime, model: api && runtime === DUCKDOCK_RUNTIME ? await servedModel(connection, api) : modelIds(connection.models)[0] ?? '' };
+}
+
+
+export function limitLiftsAt(agent: Placed): number | null {
   const pool = poolOf(agent);
   const lifts = pool.flatMap((c) => limitedUntil(c) ?? []);
   if (!lifts.length) return null;

@@ -31,8 +31,8 @@ duckdock status                           # what each project is doing
 duckdock tasks myproject --status review  # the tasks that wait for you
 ```
 
-The board has five columns: <Label>Backlog</Label>, <Label>Queued</Label>, <Label>In progress</Label>,
-<Label>Needs you</Label> and <Label>Done</Label>. DuckDock moves the task between them as it works; you move it
+The board has six columns: <Label>Backlog</Label>, <Label>Queued</Label>, <Label>In progress</Label>,
+<Label>Needs you</Label>, <Label>Stopped</Label> and <Label>Done</Label>. DuckDock moves the task between them as it works; you move it
 out of <Label>Needs you</Label> with your decision. See [Statuses](../concepts/statuses.md).
 
 On a new project a task goes to one agent. A task for Coder walks this route:
@@ -40,7 +40,7 @@ On a new project a task goes to one agent. A task for Coder walks this route:
 <Route label="A task for Coder">
   <Step by="agent" name="Coder" kind="work" />
   <Step by="DuckDock" name="Project check" kind="check" />
-  <Step by="you" name="Acceptance" kind="human" />
+  <Step by="you" name="Your decision" kind="human" />
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
@@ -48,6 +48,9 @@ On a new project a task goes to one agent. A task for Coder walks this route:
 2. Coder works. When it finishes, DuckDock runs the project's check command. A failed check goes back to Coder
    with the output.
 3. The task waits for you.
+
+The new-task form and the card show this route in one line, "Coder → Project check → you → Merge"; a step
+that has nothing to do (the check, when the project has no check command) is left out of it.
 
 If Coder finishes without changing any file, DuckDock removes the copy and the branch, and the task waits for you
 with "No changes to the code. Read the result and accept it."

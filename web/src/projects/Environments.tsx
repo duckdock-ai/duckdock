@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { FormCard, FormList } from '../platform/FormList';
+import { useClock } from '../platform/clock';
+import { FormCard, FormList, useDraft } from '../platform/FormList';
 import { Button } from '@astryxdesign/core/Button';
 import { Popover } from '@astryxdesign/core/Popover';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -11,14 +12,15 @@ import { useT } from '../platform/i18n';
 
 const mine = (state: State, projectId: string) => (state.environments ?? []).filter((e) => e.project_id === projectId || e.serves.includes(projectId));
 
-interface MarksProps { state: State; project: Project; now: number; notify: (m: string) => void; placement?: 'above' | 'below' }
-export function EnvironmentMarks({ state, project, now, notify, placement = 'below' }: MarksProps) {
-  return <>{mine(state, project.id).map((e) => <EnvironmentMark key={e.id} env={e} state={state} project={project} now={now} notify={notify} placement={placement} />)}</>;
+interface MarksProps { state: State; project: Project; notify: (m: string) => void; placement?: 'above' | 'below' }
+export function EnvironmentMarks({ state, project, notify, placement = 'below' }: MarksProps) {
+  return <>{mine(state, project.id).map((e) => <EnvironmentMark key={e.id} env={e} state={state} project={project} notify={notify} placement={placement} />)}</>;
 }
 
-function EnvironmentMark({ env, state, project, now, notify, placement }: Omit<MarksProps, 'placement'> & { env: Environment; placement: 'above' | 'below' }) {
+function EnvironmentMark({ env, state, project, notify, placement }: Omit<MarksProps, 'placement'> & { env: Environment; placement: 'above' | 'below' }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const now = useClock(open);
   const fail = (e: Error) => notify(e.message);
   const commit = env.revisions[project.id];
   const busy = env.state === 'updating';
@@ -67,8 +69,7 @@ export function EnvironmentSettings({ project, state, notify }: { project: Proje
 
 function EnvironmentForm({ project, state, from, notify, onDone }: { project: Project; state: State; from: Draft; notify: (m: string) => void; onDone?: () => void }) {
   const t = useT();
-  const [d, setD] = useState<Draft>(from);
-  const set = (fields: Partial<Draft>) => setD((now) => ({ ...now, ...fields }));
+  const [d, set] = useDraft<Draft>(from);
   const others = state.projects.filter((p) => p.id !== project.id);
   const fail = (e: Error) => notify(e.message);
   const save = () => api(`/projects/${project.id}/environments`, 'POST', d).then(() => { notify(t.env.saved(d.name)); onDone?.(); }).catch(fail);

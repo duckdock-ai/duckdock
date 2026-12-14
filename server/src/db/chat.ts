@@ -1,3 +1,4 @@
+import { redacted } from '../platform/redact.js';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lt, max, sql, type SQL } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
@@ -54,13 +55,14 @@ export function openConversation(projectId: string, id?: string): Conversation {
   announce({ type: 'chat_cleared', project_id: projectId });
   return next;
 }
-export function updateConversation(id: string, f: Partial<Pick<Conversation, 'title' | 'archived' | 'session_id' | 'mode' | 'remembered' | 'rewound' | 'resume_at' | 'context'>>) {
+export function updateConversation(id: string, f: Partial<Pick<Conversation, 'title' | 'archived' | 'session_id' | 'session_runtime' | 'mode' | 'remembered' | 'rewound' | 'resume_at' | 'context' | 'ran_on'>>) {
   const c = getConversation(id);
   if (!c) return;
   setConversation(id, f);
   if (f.title !== undefined || f.archived !== undefined || f.mode !== undefined || f.context !== undefined) announce({ type: 'conversations', project_id: c.project_id });
 }
 export const saidSince = (c: Conversation): { messages: number; last: number } => orm.select({ messages: count(), last: sql<number>`COALESCE(${max(chat.id)}, 0)`.mapWith(Number) }).from(chat).where(and(eq(chat.conversation_id, c.id), eq(chat.role, 'user'), gt(chat.id, c.remembered))).get() ?? { messages: 0, last: 0 };
+export const spokenSince = (c: Conversation): ChatMessage[] => orm.select().from(chat).where(and(eq(chat.conversation_id, c.id), inArray(chat.role, ['user', 'agent']), gt(chat.id, c.remembered))).orderBy(asc(chat.id)).all();
 export function deleteConversation(id: string) {
   const c = getConversation(id);
   if (!c) return;
@@ -87,14 +89,16 @@ export function listChat(projectId: string): ChatMessage[] {
 export function addChat(projectId: string, role: ChatMessage['role'], text: string, { images: imageNames = [], conversationId, uuid = undefined }: ChatExtra = {}): ChatMessage {
   const ts = Date.now();
   const conversation = (conversationId && getConversation(conversationId)) || currentConversation(projectId);
-  const message = orm.insert(chat).values({ project_id: projectId, ts, role, text, images: JSON.stringify(imageNames), conversation_id: conversation.id, uuid: uuid ?? null }).returning().get();
+  const message = orm.insert(chat).values({ project_id: projectId, ts, role, text: redacted(text), images: JSON.stringify(imageNames), conversation_id: conversation.id, uuid: uuid ?? null }).returning().get();
   const named = !conversation.title && role === 'user' && text.trim();
   setConversation(conversation.id, { updated: ts, title: named ? titleOf(text) : conversation.title });
   if (named) announce({ type: 'conversations', project_id: projectId });
   if (conversation.id === currentConversation(projectId).id) announce({ type: 'chat', message });
   return message;
 }
+export const lastTurnAt = (conversationId: string): number | null => orm.select({ ts: chat.ts }).from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.role, 'summary'))).orderBy(desc(chat.id)).limit(1).get()?.ts ?? null;
 export const chatLineIn = (conversationId: string, id: number): ChatMessage | undefined => orm.select().from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.id, id))).get();
+export const lineSaid = (conversationId: string, uuid: string): number | undefined => orm.select({ id: chat.id }).from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.uuid, uuid))).get()?.id;
 export const promptAfter = (conversationId: string, id: number): ChatMessage | undefined => orm.select().from(chat).where(and(eq(chat.conversation_id, conversationId), gt(chat.id, id), eq(chat.role, 'user'), sql`${chat.uuid} IS NOT NULL`)).orderBy(asc(chat.id)).limit(1).get();
 export function settleRewind(projectId: string) {
   const open = currentConversation(projectId);
@@ -102,20 +106,26 @@ export function settleRewind(projectId: string) {
   orm.delete(chat).where(and(eq(chat.conversation_id, open.id), gte(chat.id, open.rewound))).run();
   setConversation(open.id, open.resume_at ? { rewound: 0 } : { rewound: 0, session_id: null, context: '' });
 }
-export interface Branch { title: string; session_id: string | null; before: number | null; uuids: Map<string, string> }
-export function branchConversation(from: Conversation, { title, session_id, before, uuids }: Branch): Conversation {
+export interface Branch { title: string; session_id: string | null; session_runtime: string; before: number | null; uuids: Map<string, string> }
+export function branchConversation(from: Conversation, { title, session_id, session_runtime, before, uuids }: Branch): Conversation {
   const branch = createConversation(from.project_id);
   const lines = orm.select().from(chat).where(and(eq(chat.conversation_id, from.id), before === null ? undefined : lt(chat.id, before))).orderBy(asc(chat.id)).all();
   orm.transaction((tx) => {
-    tx.update(conversations).set({ title, session_id, mode: from.mode }).where(eq(conversations.id, branch.id)).run();
-    for (const line of lines) tx.insert(chat).values({ project_id: line.project_id, ts: line.ts, role: line.role, text: line.text, images: line.images, conversation_id: branch.id, uuid: (line.uuid && uuids.get(line.uuid)) ?? null }).run();
+    tx.update(conversations).set({ title, session_id, session_runtime, mode: from.mode }).where(eq(conversations.id, branch.id)).run();
+    for (const line of lines) tx.insert(chat).values({ project_id: line.project_id, ts: line.ts, role: line.role, text: line.text, images: line.images, outcome: line.outcome, conversation_id: branch.id, uuid: (line.uuid && uuids.get(line.uuid)) ?? null }).run();
   });
   announce({ type: 'conversations', project_id: from.project_id });
   return getConversation(branch.id) ?? branch;
 }
 export const getChatMessage = (id: number): ChatMessage | undefined => orm.select().from(chat).where(eq(chat.id, id)).get();
+export function setChatOutcome(id: number, outcome: string): ChatMessage | undefined {
+  const message = orm.update(chat).set({ outcome }).where(eq(chat.id, id)).returning().get();
+  if (message) announce({ type: 'chat_update', message });
+  return message;
+}
+export const lastChatOf = (conversationId: string, role: ChatMessage['role']): ChatMessage | undefined => orm.select().from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.role, role))).orderBy(desc(chat.id)).limit(1).get();
 export function setChatText(id: number, text: string): ChatMessage | undefined {
-  const message = orm.update(chat).set({ text }).where(eq(chat.id, id)).returning().get();
+  const message = orm.update(chat).set({ text: redacted(text) }).where(eq(chat.id, id)).returning().get();
   if (message) announce({ type: 'chat_update', message });
   return message;
 }

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { api, type Project } from '../platform/api';
+import { api, REQUEST_HEADER, type Project } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { linkTarget, pageLink, sectionLink } from '../../../server/src/knowledge/links.shared';
-import { routeChanged } from '../platform/route';
+import { ROUTE_CHANGED, routeChanged } from '../platform/route';
+import type { ShownSource } from '../../../server/src/knowledge/pageSource.shared';
 
-export type Kind = 'plan' | 'decision' | 'note' | 'area' | 'diagram';
-export interface Entry { id: string; kind: Kind; title: string; body: string; author: string; task_id: string | null; updated: number; version: number; status: 'active' | 'obsolete'; parent_id: string | null; position: number; pinned: number; icon: string; layout: string; properties: string; props: string; origin: 'person' | 'lead' | 'agent' | 'review' | 'dock'; confirmed: number }
+export type Kind = 'plan' | 'decision' | 'note' | 'area' | 'diagram' | 'gotcha' | 'standard';
+export interface Entry { id: string; kind: Kind; title: string; body: string; author: string; task_id: string | null; updated: number; version: number; status: 'active' | 'obsolete'; parent_id: string | null; position: number; pinned: number; icon: string; layout: string; properties: string; props: string; origin: 'person' | 'lead' | 'agent' | 'review' | 'dock'; confirmed: number; source?: ShownSource | null }
 export interface Draft { id?: string; kind: Kind; title: string; body: string; base?: number }
 const FLASH_MS = 6000;
 const CONFLICT = 409;
@@ -50,6 +51,14 @@ export function useKnowledge(project: Project, notify: (m: string) => void, onOp
     return () => { window.removeEventListener('duckdock-memory', onChange); clearTimeout(timer); };
   }, [load]);
 
+  const listed = useRef<Entry[] | null>(null);
+  useLayoutEffect(() => { listed.current = entries; }, [entries]);
+  useEffect(() => {
+    const follow = () => { const asked = listed.current ? askedPage(listed.current) : undefined; if (asked && asked.id !== draftRef.current?.id) open(asked); };
+    window.addEventListener(ROUTE_CHANGED, follow);
+    return () => window.removeEventListener(ROUTE_CHANGED, follow);
+  }, [open]);
+
   const current = entries?.find((e) => e.id === draft?.id);
   const [seenVersion, setSeenVersion] = useState(current?.version);
   if (current?.version !== seenVersion) {
@@ -58,7 +67,7 @@ export function useKnowledge(project: Project, notify: (m: string) => void, onOp
   }
 
   const post = async (body: Record<string, unknown>): Promise<Entry | null> => {
-    const res = await fetch(`/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch(`/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json', [REQUEST_HEADER]: '1' }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (res.status === CONFLICT && data.current) { setConflict(data.current as Entry); return null; }
     if (!res.ok) throw new Error(data.error ?? String(res.status));

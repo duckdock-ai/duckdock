@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { PulseNote } from '../platform/PulseNote';
+import { useClock } from '../platform/clock';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
@@ -8,8 +9,10 @@ import { api, elapsed, isStalled, taskRoute, type State, type Task } from '../pl
 import { mainRoute, performerText } from '../flows/Flow';
 import { PERCENT } from '../platform/units';
 import { useT, type Dict } from '../platform/i18n';
+import { useWatchText } from './WatchLine';
 
 interface Station { id: string; name: string; sub: string }
+const WATCH_STATION = '$watch';
 
 function stationsOf(task: Task, state: State, t: Dict): { stations: Station[]; current: number } {
   const { pipeline, agent } = taskRoute(task, state);
@@ -19,20 +22,24 @@ function stationsOf(task: Task, state: State, t: Dict): { stations: Station[]; c
     const steps = mainRoute(pipeline, project).map((s) => ({ id: s.id, name: s.name, sub: performerText(t, s, state.agents) }));
     return { stations: [...steps, done], current: Math.max(0, steps.findIndex((s) => s.id === task.stage_id)) };
   }
-  return { stations: [{ id: 'agent', name: agent?.name ?? t.dispatch.stationAgent, sub: agent?.runtime ?? t.dispatch.stationNotSelected }, { id: 'operator', name: t.common.you, sub: t.dispatch.stationReview }, done], current: 0 };
+  const worker = { id: 'agent', name: agent?.name ?? t.dispatch.stationAgent, sub: agent?.runtime ?? t.dispatch.stationNotSelected };
+  if (task.watch) return { stations: [worker, { id: WATCH_STATION, name: t.pulls.watching(task.watch.number), sub: t.pulls.watchUntilMerged }, { ...done, sub: t.pulls.states.merged }], current: task.stage_id === WATCH_STATION ? 1 : 0 };
+  return { stations: [worker, { id: 'operator', name: t.common.you, sub: t.dispatch.stationReview }, done], current: 0 };
 }
 
-interface Props { task: Task; state: State; now: number; isOpen: boolean; onOpen: (id: string) => void; notify: (m: string) => void }
+interface Props { task: Task; state: State; isOpen: boolean; onOpen: (id: string) => void; notify: (m: string) => void }
 
-export function Lane({ task, state, now, isOpen, onOpen, notify }: Props) {
+export function Lane({ task, state, isOpen, onOpen, notify }: Props) {
   const t = useT();
   const { stations, current } = stationsOf(task, state, t);
+  const watchText = useWatchText();
   const working = task.status === 'running';
+  const now = useClock(working);
   const stalled = isStalled(task, now);
   const filled = Math.max(0, Math.min(current, stations.length - 1)) / (stations.length - 1);
   const status: ReactNode = working
     ? <span className="lane-live"><StatusDot variant={stalled ? 'error' : 'warning'} isPulsing={!stalled} label={stalled ? t.common.noActivity : t.common.working} /><code>{stalled ? t.common.noActivityFor(elapsed(task.heartbeat, now, t)) : task.activity || t.common.workingNow}</code>{!stalled && <PulseNote pulse={task.pulse} />}</span>
-    : <Text type="supporting" color="secondary">{t.dispatch.statusReady(!!task.session_id)}</Text>;
+    : <Text type="supporting" color="secondary">{task.watch && !task.watch.ended && task.stage_id === WATCH_STATION ? watchText(task.watch) : t.dispatch.statusReady(!!task.session_id)}</Text>;
 
   return (
     <article className={`lane ${task.status}${isOpen ? ' open' : ''}`}>

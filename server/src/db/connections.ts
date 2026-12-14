@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte } from 'drizzle-orm';
 import type { Way } from '../shapes/ways.shared.js';
 import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
@@ -6,6 +6,7 @@ import { orm } from './connection.js';
 import { connections, runs, toolServers, type Connection, type ToolServer } from './schema/index.js';
 
 export type { Connection, ToolServer } from './schema/index.js';
+import { SUM_WEIGHTED } from './runs.js';
 export type AuthMode = Way;
 const SLUG_SUFFIX_CHARS = 4;
 const changed = () => announce({ type: 'state', area: 'connections' });
@@ -28,7 +29,7 @@ export function deleteConnection(id: string) {
 }
 export function spentToday(connectionId: string): number {
   const midnight = new Date().setHours(0, 0, 0, 0);
-  return orm.select({ tokens: sql<number>`COALESCE(SUM(${runs.tokens_in} + ${runs.tokens_out}), 0)`.mapWith(Number) }).from(runs).where(and(eq(runs.connection_id, connectionId), gte(runs.started, midnight))).get()?.tokens ?? 0;
+  return orm.select({ tokens: SUM_WEIGHTED }).from(runs).where(and(eq(runs.connection_id, connectionId), gte(runs.started, midnight))).get()?.tokens ?? 0;
 }
 
 export const listToolServers = (): ToolServer[] => orm.select().from(toolServers).orderBy(asc(toolServers.created)).all();

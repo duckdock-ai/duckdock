@@ -1,0 +1,47 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { repository, startInstance, until, type Instance } from './instance.js';
+
+const HELD_WITHIN_MS = 30_000;
+const TEST_WITHIN_MS = 60_000;
+const shut = realpathSync(tmpdir());
+const NEVER_REACHED = 'http://127.0.0.1:9';
+
+const idShape = z.object({ id: z.string() });
+const reportShape = z.object({ held: z.object({ text: z.string() }).nullish() });
+const taskShape = z.object({ id: z.string(), status: z.string(), report: z.string().optional() });
+const stateShape = z.object({ tasks: z.array(taskShape) });
+
+let dock: Instance;
+let repo: string;
+
+beforeAll(async () => {
+  dock = await startInstance({ CLAUDE_CONFIG_DIR: shut });
+  repo = repository({ 'README.md': 'A repository for tests\n' });
+}, TEST_WITHIN_MS);
+
+afterAll(async () => {
+  await dock.stop();
+  rmSync(repo, { recursive: true, force: true });
+});
+
+test('a task whose copy lies where its runtime may not write waits for a person with the reason, before any model is asked', async () => {
+  const project = await dock.call('project.create', { repo_path: repo, name: 'Shut' }, idShape);
+  const connection = await dock.call('connection.create', { name: 'Unused model', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: NEVER_REACHED, models: 'fake' }, idShape);
+  const db = new Database(join(dock.home, 'duckdock.db'));
+  db.run('UPDATE connections SET ok = 1, checked = ? WHERE id = ?', [Date.now(), connection.id]);
+  db.close();
+  const agent = await dock.call('agent.create', { name: 'Coder in a shut place', runtime: 'claude-code', connection_id: connection.id, model: 'fake', prompt: 'Write the file.' }, idShape);
+  const task = await dock.call('task.create', { project_id: project.id, title: 'Write a file', agent_id: agent.id, start: true }, idShape);
+  const held = await until(async () => {
+    const one = (await dock.get('/api/state', stateShape)).tasks.find((each) => each.id === task.id);
+    return one?.status === 'review' ? one : undefined;
+  }, HELD_WITHIN_MS, 'the task to wait for a person');
+  const text = reportShape.parse(JSON.parse(held.report ?? '{}')).held?.text ?? '';
+  expect(text).toContain('Claude Code does not let its agent write inside');
+  expect(text).toContain(`Choose a folder outside ${shut}`);
+}, TEST_WITHIN_MS);

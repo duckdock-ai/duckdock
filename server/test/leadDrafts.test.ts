@@ -1,0 +1,146 @@
+import { expect, test } from 'bun:test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createProject, getProject, listAgents } from '../src/db.js';
+import { agentCreate, agentUpdate } from '../src/agents/agentCommands.js';
+import { m } from '../src/platform/i18n.js';
+import '../src/knowledge/skillCommands.js';
+import { draftConfirmed, draftDiscard, draftSave, openDraft, propose } from '../src/chat/drafts.js';
+import { plainTool, type Desk } from '../src/chat/leadDesk.js';
+import { commandNamed, CommandError, run } from '../src/platform/command.js';
+import { onAnnounced } from '../src/platform/bus.js';
+import { shownDraftKeys, type Draft } from '../src/platform/draft.shared.js';
+import { projectPartOf } from '../src/platform/settingPlaces.shared.js';
+import { projectUpdate } from '../src/projects/projectCommands.js';
+
+const project = createProject({ name: 'Drafts', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-drafts-')), base_branch: 'main', slots: 1 });
+const lead = { kind: 'lead' as const, projectId: project.id, mode: 'auto' as const, confirmed: draftConfirmed };
+const desk: Desk = {
+  project, turn: { text: '', images: [], asked: true }, signal: new AbortController().signal, lead,
+  tool: plainTool,
+};
+const operator = { kind: 'operator' as const };
+
+function proposed(name: string, more: Record<string, unknown> = {}) {
+  const command = commandNamed('agent.create');
+  if (!command) throw new Error('agent.create is not registered');
+  const input = { name, about: 'Reviews changes', read_only: true, ...more };
+  const shown: Draft[] = [];
+  const stop = onAnnounced({ draft: (event) => { if (event.draft) shown.push(event.draft); } });
+  const answer = propose(desk, `The ${name} agent`, [{ command, input, title: name }]);
+  stop();
+  const draft = shown[0];
+  if (!draft) throw new Error('no draft was shown');
+  return { answer, draft };
+}
+
+test('the lead cannot save what belongs to the person without a draft', () => {
+  expect(() => run(agentCreate, { name: 'Sneaky' }, lead)).toThrow(CommandError);
+  expect(listAgents().some((a) => a.name === 'Sneaky')).toBe(false);
+});
+
+test('a draft opens the agent form and saves nothing until the person saves it', async () => {
+  const { answer, draft } = proposed('Reviewer one');
+  expect(draft.items[0]?.place).toEqual({ view: 'agents', item: 'new' });
+  expect(openDraft(project.id)?.id).toBe(draft.id);
+  expect(listAgents().some((a) => a.name === 'Reviewer one')).toBe(false);
+  run(draftSave, { project_id: project.id, id: draft.id, items: [{ take: true, input: { ...draft.items[0]?.input, name: 'Reviewer two' } }] }, operator);
+  await answer;
+  expect(listAgents().find((a) => a.name === 'Reviewer two')?.read_only).toBe(1);
+  expect(openDraft(project.id)).toBeNull();
+});
+
+test('a discarded draft leaves nothing behind', async () => {
+  const { answer, draft } = proposed('Reviewer three');
+  run(draftDiscard, { project_id: project.id, id: draft.id }, operator);
+  expect(await answer).toContain('did not save');
+  expect(listAgents().some((a) => a.name === 'Reviewer three')).toBe(false);
+});
+
+test('a batch of skills is one draft that the person takes item by item, with the text it will write', async () => {
+  const command = commandNamed('skill.create');
+  if (!command) throw new Error('skill.create is not registered');
+  const shown: Draft[] = [];
+  const stop = onAnnounced({ draft: (event) => { if (event.draft) shown.push(event.draft); } });
+  const skill = (name: string) => ({ command, input: { name, description: `Use for ${name}`, instructions: `Do ${name} well.` }, title: name });
+  const answer = propose(desk, 'Two skills', [skill('draft-one'), skill('draft-two')]);
+  stop();
+  const draft = shown[0];
+  if (!draft) throw new Error('no draft was shown');
+  expect(draft.items.map((item) => [item.card, item.change?.before, item.change?.after.includes('Do draft-one well.')])).toEqual([[true, '', true], [true, '', false]]);
+  run(draftSave, { project_id: project.id, id: draft.id, items: [{ take: false }, { take: true }] }, operator);
+  const saved = await answer;
+  expect(JSON.stringify(saved)).toContain('"saved":true');
+  expect(commandNamed('skill.list')?.run({}, operator)).toBeDefined();
+  expect(JSON.stringify(commandNamed('skill.list')?.run({}, operator))).toContain('draft-two');
+  expect(JSON.stringify(commandNamed('skill.list')?.run({}, operator))).not.toContain('draft-one');
+});
+
+test('a draft of project settings opens the section of the first setting it changes', () => {
+  const update = commandNamed('project.update');
+  if (!update) throw new Error('project.update is not registered');
+  const placed = (input: Record<string, unknown>) => {
+    const shown: Draft[] = [];
+    const stop = onAnnounced({ draft: (event) => { if (event.draft) shown.push(event.draft); } });
+    void propose(desk, 'Settings', [{ command: update, input: { id: project.id, ...input }, title: 'Settings' }]);
+    stop();
+    const draft = shown[0];
+    if (!draft) throw new Error('no draft was shown');
+    run(draftDiscard, { project_id: project.id, id: draft.id }, operator);
+    return draft.items[0];
+  };
+  expect(placed({ hosts: ['registry.npmjs.org'] })).toMatchObject({ place: { view: 'settings', section: 'project', item: 'access' }, card: true });
+  expect(placed({ slots: 3 })?.place).toEqual({ view: 'settings', section: 'project', item: 'basics' });
+  expect(placed({ task_budget_tokens: 1_000 })?.place?.item).toBe('spending');
+  expect(projectPartOf('isolation')).toBe('access');
+  expect(projectPartOf('statuses')).toBe('fields');
+});
+
+function settingsDraft(input: Record<string, unknown>) {
+  const update = commandNamed('project.update');
+  if (!update) throw new Error('project.update is not registered');
+  const shown: Draft[] = [];
+  const stop = onAnnounced({ draft: (event) => { if (event.draft) shown.push(event.draft); } });
+  const answer = propose(desk, 'Settings', [{ command: update, input: { id: project.id, ...input }, title: 'Settings' }]);
+  stop();
+  const draft = shown[0];
+  if (!draft) throw new Error('no draft was shown');
+  return { answer, draft };
+}
+
+test('a draft of hosts adds them to the hosts the project has and shows the whole list', async () => {
+  run(projectUpdate, { id: project.id, remove_hosts: ['registry.npmjs.org'] }, operator);
+  run(projectUpdate, { id: project.id, hosts: ['*.github.com'] }, operator);
+  const { answer, draft } = settingsDraft({ hosts: ['registry.npmjs.org'] });
+  expect(draft.items[0]?.change).toEqual({ field: 'hosts', before: '*.github.com', after: '*.github.com\nregistry.npmjs.org' });
+  run(draftSave, { project_id: project.id, id: draft.id, items: [{ take: true, input: draft.items[0]?.input }] }, operator);
+  await answer;
+  expect(JSON.parse(getProject(project.id)?.hosts ?? '[]')).toEqual(['*.github.com', 'registry.npmjs.org']);
+});
+
+test('a host leaves the list only when it is named to remove, and the draft shows it go', () => {
+  const { draft } = settingsDraft({ remove_hosts: ['*.github.com'] });
+  run(draftDiscard, { project_id: project.id, id: draft.id }, operator);
+  expect(draft.items[0]?.change).toEqual({ field: 'hosts', before: '*.github.com\nregistry.npmjs.org', after: 'registry.npmjs.org' });
+});
+
+test('a draft of project settings shows the settings, not the id of the project', () => {
+  const { draft } = settingsDraft({ slots: 2 });
+  run(draftDiscard, { project_id: project.id, id: draft.id }, operator);
+  expect(shownDraftKeys(draft.items[0]?.input ?? {})).toEqual(['slots']);
+});
+
+test('a drafted agent says whether it may reach the internet, and the person can keep it off', async () => {
+  for (const command of [agentCreate, agentUpdate]) expect(command.description).toContain('internet (off');
+  expect(m().chatPrompt('Drafts', 'main')).toContain('internet "off"');
+  const { answer, draft } = proposed('Offline reviewer', { internet: 'off' });
+  run(draftSave, { project_id: project.id, id: draft.id, items: [{ take: true, input: draft.items[0]?.input }] }, operator);
+  await answer;
+  expect(listAgents().find((a) => a.name === 'Offline reviewer')?.internet).toBe('off');
+});
+
+test('the lead reads that hosts are added and removed by name', () => {
+  expect(projectUpdate.description).toContain('hosts (names to add');
+  expect(projectUpdate.description).toContain('remove_hosts');
+});

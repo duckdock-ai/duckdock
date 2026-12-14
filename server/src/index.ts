@@ -13,7 +13,18 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { taskReport } from './tasks/taskReport.js';
 import { processList, processLog, processPoll, processRemove, processRun, processStart, processStop, resumeProcesses, shownProcess } from './processes/processes.js';
 import { shownTrigger, watchTriggers } from './tasks/triggers.js';
+import './hosting/pullCommands.js';
+import './hosting/watchCommands.js';
+import { startWatching } from './hosting/watch.js';
+import { startPullSync } from './hosting/sync.js';
 import { watchReleases } from './tasks/releases.js';
+import { newerPrompt, refreshSeededPrompts } from './agents/seededPrompts.js';
+import { seedEvidenceKinds } from './flows/evidence.js';
+import './flows/evidenceCommands.js';
+import './flows/risk.js';
+import './flows/rules.js';
+import { seedRuleSets } from './flows/ruleCommands.js';
+import './flows/taskValues.js';
 import './projects/files.js';
 import './projects/changes.js';
 import './plugins/core/index.js';
@@ -22,15 +33,18 @@ import './plugins/capabilities.js';
 import './tasks/taskTools.js';
 import './plugins/standard/library.js';
 import './agents/registryCommands.js';
+import './here/hereCommands.js';
 import './plugins/standard/upload.js';
 import './admin/measureCommands.js';
 import './improve/improvements.js';
+import './improve/problems.js';
 import { IMPROVE_SWEEP_MS, sweepImprovements } from './improve/review.js';
 import { DEFAULT_THEME, THEME_SETTING } from './platform/theme.shared.js';
 import { desktopUpdates, setupLater } from './settings/config.js';
 import { WATCH_MS, environmentRefresh, environmentRemove, environmentSave, environmentStop, shownEnvironment, watchEnvironments } from './projects/environments.js';
 import { proposalAccept, proposalList, proposalReject } from './knowledge/proposals.js';
 import { gate, peopleRoutes } from './people/access.js';
+import { ownRequest } from './people/ownRequest.js';
 import { projectRoutes } from './routes/projects.js';
 import { setupRoutes } from './routes/setup.js';
 import { knowledgeRoutes } from './routes/knowledge.js';
@@ -63,8 +77,9 @@ import { runtimeInfo } from './agents/adapters/index.js';
 import { handleBridge } from './flows/bridge.js';
 import { handleOperator } from './chat/operator.js';
 import { onEvery } from './platform/bus.js';
-import { spendToday, listViews, openProposals, listEnvironments, listTriggers, liveProcesses, backupDatabase, getSetting, getProject, getTask, listAgents, listEvents, listPipelines, listProjects, listTasks, recoverInterrupted } from './db.js';
-import { tick } from './flows/dispatcher.js';
+import { evidenceKindList, spendToday, listViews, openProposals, listEnvironments, listTriggers, liveProcesses, backupDatabase, getSetting, getProject, getTask, listAgents, listEvents, listPipelines, listProjects, listTasks } from './db.js';
+import { recoverInterrupted } from './flows/recovery.js';
+import { agentRoute, tick } from './flows/dispatcher.js';
 import { idleSteps, mergeOutlook } from './plugins/core/dockSteps.js';
 import './tasks/failureFlow.js';
 import './flows/tryRun.js';
@@ -72,12 +87,15 @@ import './tasks/taskNotes.js';
 import './tasks/taskRestart.js';
 import './flows/moveTasks.js';
 import './flows/flowRunCommands.js';
+import './flows/permissionCommands.js';
+import { seedTemplates } from './flows/permissionTemplates.js';
 import './flows/groupCommands.js';
+import './flows/templateCommands.js';
 import './flows/trialCommands.js';
 import { taskLearn } from './flows/learning.js';
 import { upgradeTaskTypes } from './tasks/taskTypes.js';
 import { CommandError, run } from './platform/command.js';
-import { archiveOld, expireOldSnapshots, taskArchive, taskCreate, taskDelete, taskMessage, taskRunFrom, tasksArchiveDone, taskStop, taskUpdate } from './tasks/taskCommands.js';
+import { archiveOld, expireOldSnapshots, taskArchive, taskCreate, taskDelete, taskMessage, taskRunFrom, taskSteer, tasksArchiveDone, taskStop, taskUpdate } from './tasks/taskCommands.js';
 import { flowChanged, flowOf, flowsInUse, taskRuns, upgradeFlowVersions } from './flows/flow.js';
 import { taskDiff } from './platform/git.js';
 import { publicConnections } from './agents/connections.js';
@@ -92,6 +110,9 @@ keepLog();
 const app = new Hono<Env>();
 app.get('/healthz', (c) => c.json({ ok: true }));
 app.get('/readyz', (c) => c.json({ ok: true, projects: listProjects().length }));
+app.use('/api/*', ownRequest);
+app.use('/mcp', ownRequest);
+app.use('/mcp/*', ownRequest);
 app.use('/api/*', gate);
 peopleRoutes(app);
 projectRoutes(app);
@@ -109,9 +130,9 @@ const taskWithProject = (id: string) => { const task = getTask(id); const projec
 app.get('/api/state', async (c) => {
   const flows = flowsInUse();
   return c.json({
-    projects: listProjects().map((p) => ({ ...p, properties: JSON.stringify(projectProperties(p)), statuses: JSON.stringify(projectStatuses(p)), notify: JSON.stringify(rulesOf(p)), idle_steps: idleSteps(p) })), agents: listAgents(), tasks: listTasks().map((task) => ({ ...shown(task), version_id: flows.tasks[task.id] ?? null })), pipelines: listPipelines().map((p) => ({ ...p, changed: flowChanged(p), start_form: flowOf({ pipeline_id: p.id, run_id: null })?.inputs ?? null, lacks: pipelineLacks(flowOf({ pipeline_id: p.id, run_id: null }) ?? p) })), flows: flows.versions, task_actions: taskActions(), runtimes: await runtimeInfo(),
+    projects: listProjects().map((p) => ({ ...p, properties: JSON.stringify(projectProperties(p)), statuses: JSON.stringify(projectStatuses(p)), notify: JSON.stringify(rulesOf(p)), idle_steps: idleSteps(p) })), agents: listAgents().map((agent) => ({ ...agent, newer_prompt: newerPrompt(agent), route: agentRoute(agent).map(({ id, name, kind }) => ({ id, name, kind })) })), tasks: listTasks().map((task) => ({ ...shown(task), version_id: flows.tasks[task.id] ?? null })), pipelines: listPipelines().map((p) => ({ ...p, changed: flowChanged(p), start_form: flowOf({ pipeline_id: p.id, run_id: null })?.inputs ?? null, lacks: pipelineLacks(flowOf({ pipeline_id: p.id, run_id: null }) ?? p) })), flows: flows.versions, task_actions: taskActions(), runtimes: await runtimeInfo(),
     service_connections: shownServiceConnections(viewerOf(c.get('actor'))), spend_today: spendToday(),
-    step_types: stepTypeList(getLanguage()), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, language: getLanguage(), theme: getSetting(THEME_SETTING) ?? DEFAULT_THEME, chat_model: getSetting('chat_model') ?? '', chat_effort: getSetting(CHAT_EFFORT) ?? '', setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView),
+    step_types: stepTypeList(getLanguage()), evidence_kinds: evidenceKindList(), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, language: getLanguage(), theme: getSetting(THEME_SETTING) ?? DEFAULT_THEME, chat_model: getSetting('chat_model') ?? '', chat_effort: getSetting(CHAT_EFFORT) ?? '', setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView),
   });
 });
 
@@ -167,6 +188,7 @@ app.delete('/api/tasks/:id', (c) => command(c, taskDelete, { id: c.req.param('id
 app.get('/api/tasks/:id/runs', (c) => (getTask(c.req.param('id')) ? c.json(taskRuns(c.req.param('id'))) : c.json({ error: m().taskNotFound }, HTTP.notFound)));
 app.get('/api/tasks/:id/events', (c) => c.json(listEvents(c.req.param('id'))));
 
+app.post('/api/tasks/:id/steer', (c) => command(c, taskSteer, { id: c.req.param('id') }));
 app.post('/api/tasks/:id/message', async (c) => command(c, taskMessage, { id: c.req.param('id'), text: String((await body(c)).text ?? '') }));
 app.post('/api/tasks/:id/run-from', async (c) => command(c, taskRunFrom, { ...(await body(c)), id: c.req.param('id') }));
 app.post('/api/tasks/:id/stop', (c) => command(c, taskStop, { id: c.req.param('id') }));
@@ -186,7 +208,7 @@ app.get('/api/tasks/:id/mergeable', async (c) => {
   return found ? answered(c, HTTP.failed, () => mergeOutlook(found.project, found.task)) : c.json({ error: m().taskNotFound }, HTTP.notFound);
 });
 
-app.post('/api/tasks/:id/approve', async (c) => { const sent = await body(c); return command(c, taskApprove, { id: c.req.param('id'), merge: sent.merge === true, ...(sent.values && typeof sent.values === 'object' ? { values: sent.values } : {}) }); });
+app.post('/api/tasks/:id/approve', async (c) => { const sent = await body(c); return command(c, taskApprove, { id: c.req.param('id'), merge: sent.merge === true, ...(sent.values && typeof sent.values === 'object' ? { values: sent.values } : {}), ...(typeof sent.override === 'string' ? { override: sent.override } : {}), ...(typeof sent.why === 'string' ? { why: sent.why } : {}) }); });
 app.get('/api/tasks/:id/merged', (c) => command(c, taskMerged, { id: c.req.param('id') }));
 app.post('/api/tasks/:id/undo', (c) => command(c, taskUndo, { id: c.req.param('id') }));
 app.post('/api/tasks/:id/reject', async (c) => command(c, taskReject, { id: c.req.param('id'), comment: String((await body(c)).comment ?? '') }));
@@ -226,11 +248,17 @@ const backup = () => { try { backupDatabase(); } catch (e) { console.error('duck
 backup();
 setInterval(backup, BACKUP_EVERY_MS).unref();
 archiveOld();
+seedTemplates(m().operator);
 setInterval(archiveOld, ARCHIVE_SWEEP_MS).unref();
 setInterval(tendSkills, ARCHIVE_SWEEP_MS).unref();
 setInterval(sweepImprovements, IMPROVE_SWEEP_MS).unref();
 setInterval(() => void watchEnvironments(), WATCH_MS).unref();
+refreshSeededPrompts();
+seedEvidenceKinds();
+seedRuleSets();
 void watchTriggers();
+startPullSync();
+startWatching();
 watchReleases();
 resumeProcesses();
 expireOldSnapshots();

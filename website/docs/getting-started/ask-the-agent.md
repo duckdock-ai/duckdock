@@ -58,17 +58,20 @@ Each conversation has a mode, set with the menu at the input field. Only a perso
 | Mode | What the lead agent may do |
 |---|---|
 | <Label>Look only</Label> | The agent reads and answers and changes nothing. It proposes no drafts either. |
-| <Label>Ask me</Label> | The agent asks you before every change. |
+| <Label>Ask me</Label> | The agent asks you before every change. You answer <Label>Once</Label>, <Label>For this conversation</Label>, <Label>For the project</Label>, <Label>Always for me</Label> or <Label>Refuse</Label>. If you are away, the question waits for you under <Label>For me</Label>. |
 | <Label>Auto</Label> | The agent works on its own and asks only before removing something and before your decisions. This is the default. |
 
 Rules that hold in every mode:
 
 - what belongs to you comes as a draft, as above;
 - before an action that cannot be undone, such as deleting a project, the agent asks you;
+- before anything that widens what agents may do or sends your data somewhere else, the agent asks you every time:
+  the settings of DuckDock itself, where your notifications go, importing a project with its settings, and
+  installing or turning on [plugins](../guides/write-a-plugin.md), marketplaces and MCP servers;
 - a few commands the agent can never run, such as answering its own draft or sending a message in your name.
 
-Turning a [plugin](../guides/write-a-plugin.md) on is asked about as well, because a plugin is code that runs
-inside DuckDock.
+These rules also hold when one command runs another: the question names the command the agent asked for, with
+everything it would change, and one answer covers it.
 
 ## When to do it by hand
 

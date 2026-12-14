@@ -8,6 +8,11 @@ description: How to report a vulnerability in DuckDock, what DuckDock trusts, an
 This page follows [`SECURITY.md`](https://github.com/duckdock-ai/duckdock/blob/main/SECURITY.md) in the
 repository, which is the source of truth.
 
+## Supported versions
+
+Only the newest stable version gets security fixes. A fix ships as a new patch version of it; canary
+builds and older versions are not patched. Update before you report, and say which version you ran.
+
 ## Report a vulnerability
 
 Report privately, through **Report a vulnerability** on the Security tab of the repository. Do not open a
@@ -15,11 +20,25 @@ public issue.
 
 Say:
 
-- what an attacker can do;
-- from which position: a stranger on the network, a signed-in member, an agent working on a task;
-- the steps to show it.
+- what an attacker can do, and from which position: a stranger on the network, a signed-in member, an
+  agent working on a task, text an agent reads;
+- the version and how DuckDock runs (desktop app, command line, from source), and the project settings
+  that matter, such as isolation;
+- the steps to show it, the smallest that work;
+- what you think the fix is, if you have an idea.
 
 You will get an answer within seven days.
+
+## Disclosure
+
+We agree on the fix and its date with you. A vulnerability is made public with its advisory when the
+fixed version is out, and at the latest 90 days after the report, fixed or not, unless we both agree on
+a later date. Please keep it private until then.
+
+## Credit
+
+The advisory and the release notes of the fixed version name the reporter, unless you ask not to be
+named. There is no bug bounty: DuckDock pays nothing for reports.
 
 ## What DuckDock trusts
 
@@ -42,7 +61,8 @@ in [Sandbox and isolation](../concepts/isolation.md).
 - One project's agent, member or flow reaching another project's code, secrets or tasks.
 - A secret shown in an event, a log, a notice or an export.
 - A way around the protected paths or the rule that only a person merges.
-- A request from another site that changes data in a signed-in person's DuckDock.
+- A request from another site that changes data in a signed-in person's DuckDock, or reads it.
+- A task agent acting as the operator: reaching DuckDock's own API, or reading the key of the machine.
 
 ## What does not
 
@@ -58,6 +78,11 @@ in [Sandbox and isolation](../concepts/isolation.md).
   stored. A person who signed in by an invite waits until somebody who manages DuckDock lets them in.
 - The key of this machine is the file `local.key` in the data folder. `duckdock doctor` warns when other users
   of the machine can read it, and `duckdock doctor --fix` closes it.
+- Every request to the server carries the key of this machine, a browser cookie made from it, or a session;
+  coming from this machine is not enough, since task agents run on it too. `duckdock dashboard` opens the
+  interface with a one-time link, and the desktop app signs its window in itself.
+- The server answers only requests sent to its own addresses, refuses a change a browser sends from another
+  page, and accepts a change only as JSON or with its own header.
 - A plugin's code runs inside the server with everything the server can reach. Turn on only plugins whose
   author you trust.
 - A repository's own `.claude/settings.json` (hooks, permissions, environment variables) is not loaded

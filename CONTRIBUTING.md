@@ -5,9 +5,11 @@ and a person's decision, each in its own git worktree. Thank you for helping.
 
 ## Before you start
 
-- **A bug**: open an issue with the steps, what you expected and what happened. A fix may come with it.
-- **A feature or a change of behaviour**: open an issue first and wait for a maintainer's answer. A large
-  pull request nobody agreed to is likely to be declined, however good the code.
+- **A bug**: open an issue with the form *Something does not work*: the steps, what you expected and
+  what happened. A fix may come with it.
+- **A feature or a change of behaviour**: open an issue with the form *Something DuckDock should do* and
+  wait for a maintainer's answer. A large pull request nobody agreed to is likely to be declined,
+  however good the code.
 - **A vulnerability**: do not open an issue. See `SECURITY.md`.
 
 ## Set up
@@ -56,7 +58,7 @@ The pages in `website/docs` describe what the code does, in the interface's own 
   (`web/src/platform/i18n.tsx`, or `desktop/src/app/texts.ts` for the desktop app); a path through
   screens is `<Label>Settings › General</Label>`;
 - a setting is written `<Setting>learning</Setting>`, with its key from `server/src/settings/config.ts`;
-  every setting is listed in the table of `reference/configuration.md`;
+  every setting is listed in the table of `website/docs/reference/configuration.md`;
 - a command (`task.create`), an environment variable (`DUCKDOCK_HOME`) and a command line
   (`duckdock setup`) go in backticks.
 
@@ -72,10 +74,15 @@ Work on a short branch from `main` (`fix/…`, `feature/…`, `docs/…`) and op
 commit follow Conventional Commits (`type(scope): summary`), as `AGENTS.md` sets out; the summary says
 what changed for the person or the operator, in English. The commit hook and CI check this. A change a person notices adds a line under `## Unreleased` in `CHANGELOG.md`.
 
-CI runs the same gate in parallel jobs. A pull request merges with three checks green, **All checks
-pass**, **Commit messages** and **CLA Check**, and a maintainer's approval. Changes to the desktop app
-also build it on macOS, Windows and Linux. `.github/WORKFLOWS.md` describes every workflow; how versions
-and releases are made is in `RELEASING.md`.
+A fix for an already released version, when it cannot wait for the next one, goes by pull request to
+the release branch of its minor version, under the same rules as `main`, and is then cherry-picked into `main`
+by a second pull request; `RELEASING.md` has the steps.
+
+CI runs the same gate in parallel jobs. A pull request merges with two checks green, **All checks
+pass** and **Commit messages**, no new CodeQL alert of high security severity or of error level, and a
+maintainer's approval given after its last push. Changes to the desktop app also build it on macOS,
+Windows and Linux. `.github/WORKFLOWS.md` describes every workflow; how versions and releases are made
+is in `RELEASING.md`.
 
 ## Work written with an AI agent
 
@@ -99,10 +106,10 @@ request with exactly this sentence:
 
 > I have read the contributor licence agreement and I agree to it.
 
-You sign once; later pull requests find the signature. Everyone whose commits are in the pull request
-signs, so the author email of each commit must belong to a GitHub account. The check **CLA Check** says
-who is missing; comment `/cla-check` to run it again. The name, the logo and the mascots are not
-part of the code's licence; `TRADEMARK.md` says what may be done with them.
+You sign once. Everyone whose commits are in the pull request signs, so the author email of each commit
+must belong to a GitHub account. The workflow that checks and records signatures (`cla.yml`, status
+**CLA Check**) is turned off in the repository for now and is not a required check. The name, the logo
+and the mascots are not part of the code's licence; `TRADEMARK.md` says what may be done with them.
 
 ## Review
 
@@ -112,3 +119,41 @@ conversation is the author's job once it is answered.
 When a maintainer asks for changes, the pull request gets the label `waiting-for-author`. If nothing
 happens on it for 30 days it is marked `stale`, and 14 days later it is closed. Any push or reply resets
 the clock, and a closed pull request can be reopened.
+
+## Labels
+
+`scripts/repo-settings.ts` keeps the list of labels and deletes one that is not in it, unless an open
+issue or pull request carries it. Issues: `bug` and `needs-repro` come with a bug report until a
+maintainer has seen it happen; `waiting-for-reporter` means the reporter was asked for more;
+`good first issue` and `help wanted` mark work open to anyone. Pull requests: `feature`, `fix`, `docs` and
+`breaking` (a `!` after the type in the title) are set from the title and sort the release notes.
+
+## For maintainers
+
+### How agents open pull requests
+
+An agent working on this repository opens its pull request as a GitHub App bot, not as a maintainer, so
+that a maintainer can approve it: GitHub does not let the author approve their own pull request, and
+`main` needs a code owner's approval. Commits keep the identity `DuckDock <duckdock-ai@users.noreply.github.com>`.
+
+```sh
+DUCKDOCK_BOT_APP_ID=<app id> DUCKDOCK_BOT_KEY_FILE=~/.config/duckdock-bot/key.pem \
+  bun scripts/bot-pr.ts --title "fix(board): keep the filter when a task moves" --body-file body.md
+```
+
+`scripts/bot-pr.ts` signs a JWT with the app's private key, asks GitHub for an installation token limited
+to this repository with Contents and Pull requests write (it lives at most an hour and is revoked at the
+end), adds Workflows write only when the commits being pushed (from the branch's tip on GitHub, or the
+base when the branch is new, to `HEAD`) touch `.github/workflows/`, pushes the current branch with that token as an extra header for that one `git push` (never in git
+config or the remote address), opens the pull request against `--base` (default `main`) and prints its
+address. If the branch already has an open pull request, the push updates it and its address is printed.
+The key and the token are never printed. Rulesets and required reviews stay as they are: a bot's pull
+request merges the same way as anyone's.
+
+### One-time setup
+
+The app must be installed on this repository with the repository permissions Contents: read and
+write and Pull requests: read and write. Its owner generates a private key on the app's settings page
+(Private keys → Generate a private key), saves the downloaded file as `~/.config/duckdock-bot/key.pem`
+with `chmod 600` (the script refuses a key others can read), and sets `DUCKDOCK_BOT_APP_ID` to the App ID
+shown at the top of that page. The key never goes into the repository or into DuckDock's data.

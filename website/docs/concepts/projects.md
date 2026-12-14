@@ -41,14 +41,14 @@ itself: it proposes the change as a [draft](./drafts.md) and saves it only when 
 | `prepare_command` | Run once in the fresh working copy of every task before its first agent, for example to install dependencies. |
 | `check_command` | What the *Check* step runs. |
 | `carried` | Paths inside the repository that git ignores, such as `.env`, copied into the fresh working copy of every task before the prepare command. A path git does not ignore is not copied. |
-| `task_budget_tokens`, `daily_budget_tokens` | Limits in tokens weighted by what they cost, for one task and for the project per day; `0` means none. A run does not start past a limit. See [Tokens and spending](./tokens-and-spend.md). |
+| `task_budget_tokens`, `daily_budget_tokens`, `weekly_budget_tokens` | Limits in tokens weighted by the price of each run's model, for one task, for the project per day and for the project over the last seven days; `0` means none. A run does not start past a limit, and a running one stops at its next tool call. See [Tokens and spending](./tokens-and-spend.md). |
 | `isolation` | `on` or `off`. See [Sandbox and isolation](./isolation.md). |
-| `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`. When an agent needs another host, it asks you. |
+| `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`, and ports of this machine, such as `localhost:5432` or `localhost:*`. When an agent needs another host, it asks you. |
 | `repo_settings` | `off` (default) or `on`. On: agents load the repository's `.claude/settings.json`, with its hooks, permissions, environment variables, skills, commands and subagents. Hooks run outside the sandbox of the task. Off: agents read only the repository's `AGENTS.md` and `CLAUDE.md`. Only a person can change it; the lead agent and task agents are refused, even from a confirmed draft. |
 | `archive_days` | How long finished tasks stay on the board; `0` for always. |
 | `notify` | Which task events the lead agent hears about with the person's next message: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own [notification settings](../using/for-me-and-notifications.md). |
 | `agents_start` | `on`: subtasks a task agent proposes start at once, within slots and spending limits. Otherwise they wait in the backlog. |
-| `statuses` | The columns of the board: Backlog, Queued, In progress, Needs you, Done, and Stopped while a task is stopped. See [Statuses and the board](./statuses.md). |
+| `statuses` | The columns of the board: Backlog, Queued, In progress, Needs you, Stopped and Done. *Display → Group by steps* lays the board out by the steps of the project's pipeline instead. See [Statuses and the board](./statuses.md). |
 | `properties` | Fields of the project's tasks, such as priority and type. See [Task properties](./statuses.md#task-properties). |
 
 ### Prepare command
@@ -58,17 +58,19 @@ the next start begins the preparation again.
 
 ### Spending limits
 
-Every model run is recorded with its kind and its project. The dispatcher checks the two limits before every
-run of a task agent: past a limit the run does not start, the task stops with an explanation and waits for a
-person. Past the daily limit the lead agent does not answer either, nor does the memory review of a
-conversation run: the chat says so in a line that costs nothing. The board and the task panels still show what
-happened.
+Every model run is recorded with its kind, its project and the model it ran on. A project has three limits:
+per task, per day and over the last seven days, all off by default. Before every run of a task agent DuckDock
+checks them: past a limit the run does not start, the task stops with an explanation and waits for a person. A
+run that crosses a limit while it works stops at its next tool call, and the task waits for you with the
+reason; its session is kept, so after you raise the limit it goes on from where it stopped. The tokens of
+sub-agents an agent starts count toward the same limits. Past the daily or weekly limit the lead agent does
+not answer either, nor does the memory review of a conversation run: the chat says so in a line that costs
+nothing. The board and the task panels still show what happened.
 
-Limits count tokens by what they cost, by the price list of one reference model: fresh input once, output
-five times, a write to the prompt cache a little more than input, a read from the prompt cache about a
-twentieth. Spending is counted in the tokens the model reports, never in estimated money. How the weights are
-set and where spending is shown is in [Tokens and spending](./tokens-and-spend.md); the
-[Week view](../using/week.md) compares one week with the one before.
+Limits count tokens by what they cost, and every run by the price of its own model. Spending is counted in the
+tokens the model reports, never in estimated money. How the weights are set and where spending is shown is in
+[Tokens and spending](./tokens-and-spend.md); the [Week view](../using/week.md) compares one week with the one
+before.
 
 ### Slots
 
@@ -82,15 +84,23 @@ What can be read from the repository is not asked of you. The command `project.r
 and changes nothing: it reads the remote address, the default branch, how far the base branch is ahead of and
 behind the remote as of the last fetch, and the prepare and check commands the files suggest.
 
-Agents read the repository's `AGENTS.md` (or `.claude/AGENTS.md`) and `CLAUDE.md`. A file larger than 40 KB is
-cut there, and the task feed says which file was cut and how much the agents read; `project.repository` lists
-such files too.
+### Rules files
+
+Agents read the repository's `AGENTS.md` (or `.claude/AGENTS.md`) and `CLAUDE.md`, and the same files in
+deeper folders. The files form one chain from the root of the repository down to the folder the agent works
+in, root first: a deeper file applies to its own folder and wins where it says something else. A deeper folder
+is read the first time the agent touches a file in it (reads it, changes it, or names it in a shell command),
+and its rules come to the agent as a note beside the tool result, so the start of every request stays the
+same. A runtime that reads some of these files by itself is not given them twice.
+
+A file larger than 40 KB is cut there, and the task feed says which file was cut and how much the agents read;
+`project.repository` lists such files at the root too.
 
 ## Statuses and the board
 
 The engine has six task states. The statuses you see on the board are project data: a name, a colour and the
-engine state the status stands for. A pipeline step can name a status, so a task shows that status while it
-stands on the step. See [Statuses and the board](./statuses.md).
+engine state the status stands for (*Means* in the settings). A pipeline step can name a status, so a task
+shows that status while it stands on the step. See [Statuses and the board](./statuses.md).
 
 ## Project commands
 

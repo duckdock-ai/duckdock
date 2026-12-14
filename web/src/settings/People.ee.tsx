@@ -1,3 +1,4 @@
+import { SettingGroup, SettingRow } from '../platform/SettingRows';
 import { tokensCount } from '../platform/PulseNote';
 import { useCallback, useEffect, useState, type CSSProperties, createContext, useContext } from 'react';
 import { Avatar } from '@astryxdesign/core/Avatar';
@@ -10,6 +11,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { api } from '../platform/api';
+import { OPEN_LINK_PATH } from '../../../server/src/platform/request.shared';
 import { ask } from '../platform/confirm';
 import { LicenseCard, teamsOn, useLicense } from './License';
 import { dictionaries, useT, type Dict, type Language } from '../platform/i18n';
@@ -25,6 +27,7 @@ interface People { mode: Session['mode']; roles: Role[]; people: Person[]; invit
 const EFFECTS = ['read', 'write', 'destructive'];
 const PEOPLE_EVENT = 'duckdock-people';
 const JOIN_PATH = '/join/';
+const linkCode = () => (window.location.pathname.startsWith(OPEN_LINK_PATH) ? decodeURIComponent(window.location.pathname.slice(OPEN_LINK_PATH.length)) : '');
 const WAIT_POLL_MS = 4000;
 const IDLE_AFTER_MS = 300_000;
 const IDLE_CHECK_MS = 30_000;
@@ -67,7 +70,13 @@ export const roleName = (t: Dict, role: Role | undefined, id: string) => role?.n
 export function useSession(): [Session | null, () => void] {
   const [session, setSession] = useState<Session | null>(null);
   const load = useCallback(() => { api<Session>('/session').then(setSession).catch(() => undefined); }, []);
-  useEffect(() => { load(); window.addEventListener('duckdock-signin', load); return () => window.removeEventListener('duckdock-signin', load); }, [load]);
+  useEffect(() => {
+    const code = linkCode();
+    if (code) { void api('/session/local', 'POST', { code }).catch(() => undefined).finally(() => window.location.replace('/')); return undefined; }
+    load();
+    window.addEventListener('duckdock-signin', load);
+    return () => window.removeEventListener('duckdock-signin', load);
+  }, [load]);
   return [session, load];
 }
 
@@ -91,6 +100,7 @@ export function Entrance({ session, onIn }: { session: Session; onIn: () => void
   const join = () => api('/join', 'POST', { token, name }).then(() => { window.history.replaceState(null, '', '/'); onIn(); }).catch((e: Error) => setError(e.message));
   useEffect(() => { if (!session.waiting) return undefined; const timer = setInterval(onIn, WAIT_POLL_MS); return () => clearInterval(timer); }, [session.waiting, onIn]);
   if (session.waiting) return <div className="center"><div className="entrance"><Text weight="bold" size="lg">DuckDock</Text><Text color="secondary">{t.waitingForOwner}</Text></div></div>;
+  if (session.mode === 'local') return <LocalEntrance t={t} onIn={onIn} />;
   return (
     <div className="center">
       <form className="entrance" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void join(); }}>
@@ -103,6 +113,23 @@ export function Entrance({ session, onIn }: { session: Session; onIn: () => void
             <Button type="submit" variant="primary" label={t.join} isDisabled={!name.trim()} />
           </>
         ) : <Text color="secondary">{t.needInvite}</Text>}
+      </form>
+    </div>
+  );
+}
+
+function LocalEntrance({ t, onIn }: { t: Dict['people']; onIn: () => void }) {
+  const [key, setKey] = useState('');
+  const [error, setError] = useState('');
+  const open = () => api('/session/local', 'POST', { key: key.trim() }).then(onIn).catch((e: Error) => setError(e.message));
+  return (
+    <div className="center">
+      <form className="entrance" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void open(); }}>
+        <Text weight="bold" size="lg">DuckDock</Text>
+        <Text color="secondary">{t.machineHint}</Text>
+        <TextInput label={t.machineKey} type="password" value={key} onChange={setKey} />
+        {error && <span className="decision-error" role="alert">{error}</span>}
+        <Button type="submit" variant="primary" label={t.machineOpen} isDisabled={!key.trim()} />
       </form>
     </div>
   );
@@ -141,22 +168,22 @@ function InviteMaker({ roles, notify, onMade }: { roles: Role[]; notify: (m: str
   const make = () => api<{ token: string }>('/people/invites', 'POST', { role, note })
     .then((made) => { setLink(`${window.location.origin}${JOIN_PATH}${made.token}`); setNote(''); onMade(); }).catch((e: Error) => notify(e.message));
   return (
-    <div className="transfer">
-      <Text type="label">{t.people.inviteTitle}</Text>
-      <Text type="supporting" color="secondary">{t.people.inviteHint}</Text>
-      <div className="invite-make">
-        <Selector label={t.people.role} isLabelHidden value={role} onChange={(v) => setRole(v ?? '')} options={roles.map((r) => ({ value: r.id, label: roleName(t, r, r.id) }))} />
-        <TextInput label={t.people.inviteNote} isLabelHidden placeholder={t.people.inviteNote} value={note} onChange={setNote} />
-        <Button label={t.people.inviteMake} onClick={() => void make()} />
-      </div>
-      {link && (
-        <div className="invite-link">
-          <code className="path">{link}</code>
-          <Button size="sm" label={t.common.copy} onClick={() => void navigator.clipboard.writeText(link).then(() => notify(t.people.linkCopied))} />
-          <Text type="supporting" color="secondary">{t.people.linkOnce}</Text>
+    <SettingGroup title={t.people.inviteTitle} hint={t.people.inviteHint}>
+      <div className="set-free set-stack">
+        <div className="invite-make">
+          <Selector label={t.people.role} isLabelHidden value={role} onChange={(v) => setRole(v ?? '')} options={roles.map((r) => ({ value: r.id, label: roleName(t, r, r.id) }))} />
+          <TextInput label={t.people.inviteNote} isLabelHidden placeholder={t.people.inviteNote} value={note} onChange={setNote} />
+          <Button label={t.people.inviteMake} onClick={() => void make()} />
         </div>
-      )}
-    </div>
+        {link && (
+          <div className="invite-link">
+            <code className="path">{link}</code>
+            <Button size="sm" label={t.common.copy} onClick={() => void navigator.clipboard.writeText(link).then(() => notify(t.people.linkCopied))} />
+            <Text type="supporting" color="secondary">{t.people.linkOnce}</Text>
+          </div>
+        )}
+      </div>
+    </SettingGroup>
   );
 }
 
@@ -173,35 +200,35 @@ function RolesEditor({ roles, people, notify, onSaved }: { roles: Role[]; people
   const dirty = JSON.stringify(draft) !== JSON.stringify(roles);
   const save = () => api('/people/roles', 'PUT', { roles: draft.map((r) => ({ ...r, id: r.id || r.name })), move }).then(onSaved).catch((e: Error) => notify(e.message));
   return (
-    <div className="transfer">
-      <Text type="label">{t.people.rolesTitle}</Text>
-      <Text type="supporting" color="secondary">{t.people.rolesHint}</Text>
-      <div className="rules" style={{ '--rule-channels': EFFECTS.length + 2 } as CSSProperties}>
-        <span />
-        {EFFECTS.map((e) => <small key={e}>{t.people.effects[e] ?? e}</small>)}
-        <small>{t.people.manage}</small>
-        <span />
-        {draft.map((r, i) => [
-          <span key={`n${i}`} className="role-name"><input value={roleName(t, r, r.id)} maxLength={40} aria-label={t.people.role} onChange={(e) => patch(i, { name: e.target.value })} /><small>{t.people.holders(holders(r.id))}</small></span>,
-          ...EFFECTS.map((e) => (
-            <CheckboxInput key={`${i}${e}`} label={`${roleName(t, r, r.id)}: ${t.people.effects[e] ?? e}`} isLabelHidden isDisabled={i === 0} value={r.effects.includes(e)} onChange={(on) => patch(i, { effects: on ? [...r.effects, e] : r.effects.filter((x) => x !== e) })} />
-          )),
-          <CheckboxInput key={`${i}m`} label={`${roleName(t, r, r.id)}: ${t.people.manage}`} isLabelHidden isDisabled={i === 0} value={r.manage} onChange={(on) => patch(i, { manage: on })} />,
-          <button key={`${i}x`} type="button" className="row-x" disabled={i === 0} aria-label={t.common.delete} title={t.common.delete} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>×</button>,
-        ])}
-      </div>
-      {deleted.map((r) => (
-        <div key={r.id} className="role-move">
-          <Text type="supporting">{t.people.moveFrom(roleName(t, r, r.id), holders(r.id))}</Text>
-          <Selector label={t.people.moveTo} isLabelHidden placeholder={t.people.moveTo} value={move[r.id] ?? ''} onChange={(v) => v && setMove({ ...move, [r.id]: v })} options={kept.map((k) => ({ value: k.id, label: roleName(t, k, k.id) }))} />
+    <SettingGroup title={t.people.rolesTitle} hint={t.people.rolesHint}>
+      <div className="set-free set-stack">
+        <div className="rules" style={{ '--rule-channels': EFFECTS.length + 2 } as CSSProperties}>
+          <span />
+          {EFFECTS.map((e) => <small key={e}>{t.people.effects[e] ?? e}</small>)}
+          <small>{t.people.manage}</small>
+          <span />
+          {draft.map((r, i) => [
+            <span key={`n${i}`} className="role-name"><input value={roleName(t, r, r.id)} maxLength={40} aria-label={t.people.role} onChange={(e) => patch(i, { name: e.target.value })} /><small>{t.people.holders(holders(r.id))}</small></span>,
+            ...EFFECTS.map((e) => (
+              <CheckboxInput key={`${i}${e}`} label={`${roleName(t, r, r.id)}: ${t.people.effects[e] ?? e}`} isLabelHidden isDisabled={i === 0} value={r.effects.includes(e)} onChange={(on) => patch(i, { effects: on ? [...r.effects, e] : r.effects.filter((x) => x !== e) })} />
+            )),
+            <CheckboxInput key={`${i}m`} label={`${roleName(t, r, r.id)}: ${t.people.manage}`} isLabelHidden isDisabled={i === 0} value={r.manage} onChange={(on) => patch(i, { manage: on })} />,
+            <button key={`${i}x`} type="button" className="row-x" disabled={i === 0} aria-label={t.common.delete} title={t.common.delete} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>×</button>,
+          ])}
         </div>
-      ))}
-      <div className="row">
-        <button type="button" className="skill-add" onClick={() => setDraft([...draft, { id: '', name: '', effects: ['read'], manage: false }])}>+ {t.people.roleAdd}</button>
-        <span className="spacer" />
-        {dirty && <Button size="sm" variant="primary" label={t.common.save} isDisabled={draft.some((r) => !roleName(t, r, r.id).trim()) || deleted.some((r) => !move[r.id])} onClick={() => void save()} />}
+        {deleted.map((r) => (
+          <div key={r.id} className="role-move">
+            <Text type="supporting">{t.people.moveFrom(roleName(t, r, r.id), holders(r.id))}</Text>
+            <Selector label={t.people.moveTo} isLabelHidden placeholder={t.people.moveTo} value={move[r.id] ?? ''} onChange={(v) => v && setMove({ ...move, [r.id]: v })} options={kept.map((k) => ({ value: k.id, label: roleName(t, k, k.id) }))} />
+          </div>
+        ))}
+        <div className="row">
+          <button type="button" className="skill-add" onClick={() => setDraft([...draft, { id: '', name: '', effects: ['read'], manage: false }])}>+ {t.people.roleAdd}</button>
+          <span className="spacer" />
+          {dirty && <Button size="sm" variant="primary" label={t.common.save} isDisabled={draft.some((r) => !roleName(t, r, r.id).trim()) || deleted.some((r) => !move[r.id])} onClick={() => void save()} />}
+        </div>
       </div>
-    </div>
+    </SettingGroup>
   );
 }
 
@@ -215,14 +242,14 @@ function SpendByPerson({ people }: { people: Person[] }) {
   const money = (rows: PersonSpend[], id: string) => tokensCount(t, rows.find((row) => row.person_id === id)?.tokens ?? 0);
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? (id ? t.people.spendGone : t.people.spendUnsigned);
   return (
-    <div className="transfer spend">
-      <Text type="label">{t.people.spendTitle}</Text>
-      <Text type="supporting" color="secondary">{t.people.spendHint}</Text>
-      <table>
-        <thead><tr><th /><th>{t.spend.today}</th><th>{t.spend.week}</th></tr></thead>
-        <tbody>{spend.week.map((row) => <tr key={row.person_id}><td>{nameOf(row.person_id)}</td><td>{money(spend.today, row.person_id)}</td><td>{money(spend.week, row.person_id)}</td></tr>)}</tbody>
-      </table>
-    </div>
+    <SettingGroup title={t.people.spendTitle} hint={t.people.spendHint}>
+      <div className="set-free set-stack spend">
+        <table>
+          <thead><tr><th /><th>{t.spend.today}</th><th>{t.spend.week}</th></tr></thead>
+          <tbody>{spend.week.map((row) => <tr key={row.person_id}><td>{nameOf(row.person_id)}</td><td>{money(spend.today, row.person_id)}</td><td>{money(spend.week, row.person_id)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </SettingGroup>
   );
 }
 
@@ -240,28 +267,29 @@ function Profile({ me, notify, onSession, onSaved }: { me: { id: string; name: s
   const copy = () => void navigator.clipboard?.writeText(own?.command ?? '').then(() => notify(t.people.ownKeyCopied)).catch(() => undefined);
   const everywhere = async () => { if (await ask(t.people.signOutAllConfirm, t.people.signOutAll)) api('/me/sign-out-everywhere', 'POST').then(() => { onSession(); notify(t.people.signedOutAll); }).catch(fail); };
   return (
-    <div className="transfer">
-      <Text type="label">{t.people.profileTitle}</Text>
-      <form className="profile-name" onSubmit={(e) => { e.preventDefault(); if (name.trim() && name.trim() !== me.name) void rename(); }}>
-        <TextInput label={t.people.yourName} isLabelHidden value={name} onChange={setName} />
-        <Button type="submit" label={t.common.save} isDisabled={!name.trim() || name.trim() === me.name} />
-      </form>
-      <div className="row">
-        <Button size="sm" variant="ghost" label={t.people.signOut} onClick={() => api('/logout', 'POST').then(onSession).catch(fail)} />
-        <Button size="sm" variant="ghost" label={t.people.signOutAll} onClick={() => void everywhere()} />
-      </div>
-      {own && (
-        <div className="own-key">
-          <Text weight="medium">{t.people.ownKeyTitle}</Text>
-          <Text type="supporting" color="secondary">{own.key ? t.people.ownKeyOnce : own.issued ? t.people.ownKeyIssued : t.people.ownKeyNone}</Text>
-          {own.key && <pre className="account-command">{own.command}</pre>}
-          <div className="row wrap">
-            {own.key && <Button size="sm" variant="primary" label={t.people.ownKeyCopy} onClick={copy} />}
-            <Button size="sm" variant={own.key ? 'ghost' : 'secondary'} label={own.issued ? t.people.ownKeyAgain : t.people.ownKeyIssue} onClick={() => void issue()} />
-          </div>
+    <SettingGroup title={t.people.profileTitle}>
+      <div className="set-free set-stack">
+        <form className="profile-name" onSubmit={(e) => { e.preventDefault(); if (name.trim() && name.trim() !== me.name) void rename(); }}>
+          <TextInput label={t.people.yourName} isLabelHidden value={name} onChange={setName} />
+          <Button type="submit" label={t.common.save} isDisabled={!name.trim() || name.trim() === me.name} />
+        </form>
+        <div className="row">
+          <Button size="sm" variant="ghost" label={t.people.signOut} onClick={() => api('/logout', 'POST').then(onSession).catch(fail)} />
+          <Button size="sm" variant="ghost" label={t.people.signOutAll} onClick={() => void everywhere()} />
         </div>
-      )}
-    </div>
+        {own && (
+          <div className="own-key">
+            <Text weight="medium">{t.people.ownKeyTitle}</Text>
+            <Text type="supporting" color="secondary">{own.key ? t.people.ownKeyOnce : own.issued ? t.people.ownKeyIssued : t.people.ownKeyNone}</Text>
+            {own.key && <pre className="account-command">{own.command}</pre>}
+            <div className="row wrap">
+              {own.key && <Button size="sm" variant="primary" label={t.people.ownKeyCopy} onClick={copy} />}
+              <Button size="sm" variant={own.key ? 'ghost' : 'secondary'} label={own.issued ? t.people.ownKeyAgain : t.people.ownKeyIssue} onClick={() => void issue()} />
+            </div>
+          </div>
+        )}
+      </div>
+    </SettingGroup>
   );
 }
 
@@ -273,20 +301,21 @@ function Members({ people, session, notify, reload }: { people: People; session:
   const roleOf = (id: string) => people.roles.find((r) => r.id === id);
   const members = people.people.filter((p) => !p.pending);
   return (
-    <div className="transfer">
-      <Text type="label">{t.people.listTitle(members.length)}</Text>
-      {members.map((p) => (
-        <div key={p.id} className={`person${p.disabled ? ' off' : ''}`}>
-          <Avatar name={p.name} size="sm" />
-          <span className="person-name"><b>{p.name}{p.id === session.person?.id ? ` · ${t.people.you}` : ''}</b><small>{p.presence !== 'offline' ? <><StatusDot variant={p.presence === 'active' ? 'success' : 'warning'} label={t.people.presence[p.presence] ?? p.presence} /> {t.people.presence[p.presence]}</> : t.people.seen(ago(t, p.last_seen))}</small></span>
-          {session.manage
-            ? <Selector label={t.people.role} isLabelHidden value={p.role} onChange={(v) => { if (v) void update(p.id, { role: v }); }} options={people.roles.map((r) => ({ value: r.id, label: roleName(t, r, r.id) }))} />
-            : <Badge variant="gray" label={roleName(t, roleOf(p.role), p.role)} />}
-          {session.manage && <Button size="sm" variant="ghost" label={p.disabled ? t.people.letIn : t.people.shutOut} onClick={() => void update(p.id, { disabled: !p.disabled })} />}
-          {session.manage && <button type="button" className="row-x" aria-label={t.common.delete} title={t.common.delete} onClick={() => void remove(p)}>×</button>}
-        </div>
-      ))}
-    </div>
+    <SettingGroup title={t.people.listTitle(members.length)}>
+      <div className="set-free set-stack">
+        {members.map((p) => (
+          <div key={p.id} className={`person${p.disabled ? ' off' : ''}`}>
+            <Avatar name={p.name} size="sm" />
+            <span className="person-name"><b>{p.name}{p.id === session.person?.id ? ` · ${t.people.you}` : ''}</b><small>{p.presence !== 'offline' ? <><StatusDot variant={p.presence === 'active' ? 'success' : 'warning'} label={t.people.presence[p.presence] ?? p.presence} /> {t.people.presence[p.presence]}</> : t.people.seen(ago(t, p.last_seen))}</small></span>
+            {session.manage
+              ? <Selector label={t.people.role} isLabelHidden value={p.role} onChange={(v) => { if (v) void update(p.id, { role: v }); }} options={people.roles.map((r) => ({ value: r.id, label: roleName(t, r, r.id) }))} />
+              : <Badge variant="gray" label={roleName(t, roleOf(p.role), p.role)} />}
+            {session.manage && <Button size="sm" variant="ghost" label={p.disabled ? t.people.letIn : t.people.shutOut} onClick={() => void update(p.id, { disabled: !p.disabled })} />}
+            {session.manage && <button type="button" className="row-x" aria-label={t.common.delete} title={t.common.delete} onClick={() => void remove(p)}>×</button>}
+          </div>
+        ))}
+      </div>
+    </SettingGroup>
   );
 }
 
@@ -298,19 +327,13 @@ function Access({ shared, manage, teams, notify, onChanged }: { shared: boolean;
     api('/people/mode', 'POST', { mode, name }).then(onChanged).catch((e: Error) => notify(e.message));
   };
   return (
-    <div className="transfer">
-      <div className="row"><Text type="label">{t.people.accessTitle}</Text><Badge variant={shared ? 'green' : 'gray'} label={shared ? t.people.shared : t.people.local} /></div>
-      <Text type="supporting" color="secondary">{shared ? t.people.sharedHint : teams ? t.people.localHint : t.people.localFreeHint}</Text>
-      {shared && !teams && <small className="note-warning">{t.people.sharedUnlicensed}</small>}
-      {manage && (teams || shared) && (shared
-        ? <div><Button size="sm" label={t.people.close} onClick={() => void setMode('local')} /></div>
-        : (
-          <div className="invite-make">
-            <TextInput label={t.people.yourName} isLabelHidden placeholder={t.people.yourName} value={name} onChange={setName} />
-            <Button label={t.people.open} isDisabled={!name.trim()} onClick={() => void setMode('shared')} />
-          </div>
-        ))}
-    </div>
+    <SettingGroup title={t.people.accessTitle}>
+      <SettingRow label={shared ? t.people.shared : t.people.local} hint={shared ? t.people.sharedHint : teams ? t.people.localHint : t.people.localFreeHint}>
+        {manage && shared && <Button size="sm" label={t.people.close} onClick={() => void setMode('local')} />}
+        {manage && teams && !shared && <span className="invite-make"><TextInput label={t.people.yourName} isLabelHidden placeholder={t.people.yourName} value={name} onChange={setName} /><Button label={t.people.open} isDisabled={!name.trim()} onClick={() => void setMode('shared')} /></span>}
+      </SettingRow>
+      {shared && !teams && <div className="set-free"><small className="note-warning">{t.people.sharedUnlicensed}</small></div>}
+    </SettingGroup>
   );
 }
 
@@ -341,40 +364,42 @@ export function PeoplePanel({ session, notify, onSession }: { session: Session; 
       {license && <LicenseCard license={license} seats={people.people.filter((p) => !p.pending && !p.disabled).length} manage={session.manage} notify={notify} onChanged={() => { reloadLicense(); reload(); }} />}
       {shared && session.person && <Profile me={session.person} notify={notify} onSession={onSession} onSaved={reload} />}
       {shared && session.manage && waiting.length > 0 && (
-        <div className="transfer waiting-people">
-          <Text type="label">{t.people.waitingTitle(waiting.length)}</Text>
-          <Text type="supporting" color="secondary">{t.people.waitingHint}</Text>
-          {waiting.map((p) => (
-            <div key={p.id} className="person">
-              <Avatar name={p.name} size="sm" />
-              <span className="person-name"><b>{p.name}</b><small>{t.people.cameAs(roleName(t, roleOf(p.role), p.role))} · {ago(t, p.created)}</small></span>
-              <Button size="sm" variant="primary" label={t.people.approve} onClick={() => api(`/people/${p.id}/approve`, 'POST').then(reload).catch(fail)} />
-              <Button size="sm" variant="ghost" label={t.people.deny} onClick={() => void deny(p)} />
-            </div>
-          ))}
-        </div>
+        <SettingGroup title={t.people.waitingTitle(waiting.length)} hint={t.people.waitingHint}>
+          <div className="set-free set-stack waiting-people">
+            {waiting.map((p) => (
+              <div key={p.id} className="person">
+                <Avatar name={p.name} size="sm" />
+                <span className="person-name"><b>{p.name}</b><small>{t.people.cameAs(roleName(t, roleOf(p.role), p.role))} · {ago(t, p.created)}</small></span>
+                <Button size="sm" variant="primary" label={t.people.approve} onClick={() => api(`/people/${p.id}/approve`, 'POST').then(reload).catch(fail)} />
+                <Button size="sm" variant="ghost" label={t.people.deny} onClick={() => void deny(p)} />
+              </div>
+            ))}
+          </div>
+        </SettingGroup>
       )}
       {shared && <Members people={people} session={session} notify={notify} reload={reload} />}
       {shared && session.manage && <InviteMaker roles={people.roles} notify={notify} onMade={reload} />}
       {shared && session.manage && people.invites.length > 0 && (
-        <div className="transfer">
-          <Text type="label">{t.people.invitesTitle}</Text>
-          {people.invites.map((i) => (
-            <div key={i.id} className="person">
-              <span className="person-name"><b>{roleName(t, roleOf(i.role), i.role)}{i.note ? ` · ${i.note}` : ''}</b><small>{t.people.expires(ago(t, i.expires))}</small></span>
-              <Button size="sm" variant="ghost" label={t.people.revoke} onClick={() => api(`/people/invites/${i.id}`, 'DELETE').then(reload).catch(fail)} />
-            </div>
-          ))}
-        </div>
+        <SettingGroup title={t.people.invitesTitle}>
+          <div className="set-free set-stack">
+            {people.invites.map((i) => (
+              <div key={i.id} className="person">
+                <span className="person-name"><b>{roleName(t, roleOf(i.role), i.role)}{i.note ? ` · ${i.note}` : ''}</b><small>{t.people.expires(ago(t, i.expires))}</small></span>
+                <Button size="sm" variant="ghost" label={t.people.revoke} onClick={() => api(`/people/invites/${i.id}`, 'DELETE').then(reload).catch(fail)} />
+              </div>
+            ))}
+          </div>
+        </SettingGroup>
       )}
       {session.manage && <Managing people={people} teams={teamsOn(license)} notify={notify} onSaved={reload} />}
       {shared && session.manage && people.log.length > 0 && (
-        <div className="transfer">
-          <Text type="label">{t.people.logTitle}</Text>
-          <ul className="people-log">
-            {people.log.map((e) => <li key={e.id}><time>{ago(t, e.ts)}</time><span>{(t.people.log[e.action] ?? ((x: LogEntry) => x.action))(e)}</span><small>{e.by || t.people.logOperator}</small></li>)}
-          </ul>
-        </div>
+        <SettingGroup title={t.people.logTitle}>
+          <div className="set-free set-stack">
+            <ul className="people-log">
+              {people.log.map((e) => <li key={e.id}><time>{ago(t, e.ts)}</time><span>{(t.people.log[e.action] ?? ((x: LogEntry) => x.action))(e)}</span><small>{e.by || t.people.logOperator}</small></li>)}
+            </ul>
+          </div>
+        </SettingGroup>
       )}
     </div>
   );

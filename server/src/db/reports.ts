@@ -27,16 +27,18 @@ export const eventsWithin = (w: Window, kinds: string[], projectId?: string): Pr
 export interface StepEndRow { task_id: string; project_id: string; title: string; name: string; kind: string; status: string; outcome: string | null; note: string; ended: number; tokens: number }
 export const stepsEndedWithin = (w: Window, projectId?: string): StepEndRow[] => orm.select({
   task_id: tasks.id, project_id: flowRuns.project_id, title: tasks.title, name: flowSteps.name, kind: flowSteps.kind, status: flowSteps.status, outcome: flowSteps.outcome, note: flowSteps.note,
-  ended: sql<number>`${flowSteps.ended}`.mapWith(Number), tokens: sql<number>`${flowSteps.tokens_in} + ${flowSteps.tokens_out}`.mapWith(Number),
+  ended: sql<number>`${flowSteps.ended}`.mapWith(Number), tokens: sql<number>`${flowSteps.tokens_in} - ${flowSteps.cache_read} + ${flowSteps.tokens_out}`.mapWith(Number),
 }).from(flowSteps).innerJoin(flowRuns, eq(flowRuns.id, flowSteps.run_id)).innerJoin(tasks, eq(tasks.id, flowRuns.task_id))
   .where(and(within(flowSteps.ended, w), inProject(flowRuns.project_id, projectId))).orderBy(flowSteps.ended).all();
 
-export interface TokenRow { project_id: string; kind: RunKind; agent: string; tokens: number; runs: number }
-const TOKENS = sql<number>`COALESCE(SUM(${runs.tokens_in} + ${runs.tokens_out}), 0)`.mapWith(Number);
-export const tokensWithin = (w: Window, projectId?: string): TokenRow[] => orm.select({ project_id: runs.project_id, kind: runs.kind, agent: runs.agent_name, tokens: TOKENS, runs: count() })
+export interface TokenRow { project_id: string; kind: RunKind; agent: string; tokens: number; cached: number; runs: number }
+const COUNTED = sql<number>`${runs.tokens_in} - ${runs.cache_read} + ${runs.tokens_out}`;
+const TOKENS = sql<number>`COALESCE(SUM(${COUNTED}), 0)`.mapWith(Number);
+const CACHED = sql<number>`COALESCE(SUM(${runs.cache_read}), 0)`.mapWith(Number);
+export const tokensWithin = (w: Window, projectId?: string): TokenRow[] => orm.select({ project_id: runs.project_id, kind: runs.kind, agent: runs.agent_name, tokens: TOKENS, cached: CACHED, runs: count() })
   .from(runs).where(and(within(runs.started, w), inProject(runs.project_id, projectId))).groupBy(runs.project_id, runs.kind, runs.agent_name).orderBy(desc(TOKENS)).all();
 
-export const tokenTimesWithin = (w: Window, projectId?: string): { started: number; tokens: number }[] => orm.select({ started: runs.started, tokens: sql<number>`${runs.tokens_in} + ${runs.tokens_out}`.mapWith(Number) })
+export const tokenTimesWithin = (w: Window, projectId?: string): { started: number; tokens: number; cached: number }[] => orm.select({ started: runs.started, tokens: COUNTED.mapWith(Number), cached: sql<number>`${runs.cache_read}`.mapWith(Number) })
   .from(runs).where(and(within(runs.started, w), inProject(runs.project_id, projectId))).all();
 
 export interface NoticeMoment { task_id: string | null; project_id: string; title: string; text: string; created: number }

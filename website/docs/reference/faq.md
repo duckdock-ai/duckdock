@@ -48,8 +48,8 @@ step that needs one doesn't run. See [Sandbox and isolation](../concepts/isolati
 
 **Can an agent read my SSH keys or other projects?**
 Not in an isolated project. The sandbox closes your home folder except the toolchain places a run needs, and
-always hides `.ssh`, `.aws`, `.gnupg` and other key folders. The Codex runtime's own sandbox doesn't close the
-home folder; see [Codex reads more](../concepts/isolation.md#codex-reads-more).
+always hides `.ssh`, `.aws`, `.gnupg` and other key folders, for every runtime: Codex too runs inside it (see
+[Codex](../concepts/isolation.md#codex)).
 
 **Do I need GitHub or GitLab?**
 No. A local repository is enough. Connect a code host when you want pull requests, CI checks, issues or private

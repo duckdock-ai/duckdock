@@ -8,15 +8,17 @@ export class Transport extends Expected {
   constructor(url: string, hints: string[]) { super(`Couldn't connect to DuckDock at ${url}.`, hints, 'server_transport_error'); }
 }
 
-const colour = process.stdout.isTTY && !process.env.NO_COLOR && !process.argv.includes('--no-color');
+export const colour = process.stdout.isTTY && !process.env.NO_COLOR && !process.argv.includes('--no-color');
 const GREEN = 32;
 const YELLOW = 33;
 const RED = 31;
 const CYAN = 36;
+const ITALIC = 3;
+const UNDERLINE = 4;
 const LAVENDER = '38;5;183';
 const ORANGE = '38;5;215';
 const paint = (code: number | string) => (text: string) => (colour ? `\u001b[${code}m${text}\u001b[0m` : text);
-export const theme = { heading: paint(1), muted: paint(2), success: paint(GREEN), warn: paint(YELLOW), error: paint(RED), command: paint(CYAN), duck: paint(LAVENDER), bill: paint(ORANGE) };
+export const theme = { heading: paint(1), muted: paint(2), success: paint(GREEN), warn: paint(YELLOW), error: paint(RED), command: paint(CYAN), duck: paint(LAVENDER), bill: paint(ORANGE), italic: paint(ITALIC), underline: paint(UNDERLINE) };
 
 export const wantsJson = (opts: { json?: boolean }) => opts.json === true;
 export const printJson = (value: unknown) => console.log(JSON.stringify(value, null, 2));

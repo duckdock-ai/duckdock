@@ -1,5 +1,6 @@
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import { ModelRoles } from './ModelRoles';
+import { ServiceModels } from './ServiceModels';
 import { useCallback, useEffect, useState } from 'react';
 import { Catalog, ConnectedHead } from './Catalog';
 import { Button } from '@astryxdesign/core/Button';
@@ -10,7 +11,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { CUSTOM_PROVIDER, leftOf, leftTone, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
-import { api, type Agent, type Connection } from '../platform/api';
+import { api, type Agent, type Connection, type Runtime } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
 import { AccountCard, useSignIns, type Account } from '../projects/Accounts';
@@ -254,7 +255,7 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
 
 const foundLine = (t: Dict, p: Offered) => (p.account?.signedIn ? t.models.signedInAs(p.account.detail || p.name) : p.found ? t.models.serverFound : p.env_key ? t.models.envKeyFound(p.env_key) : '');
 
-export function ModelsPanel({ connections, agents, notify }: { connections: Connection[]; agents: Agent[]; notify: Notify }) {
+export function ModelsPanel({ connections, agents, runtimes, notify }: { connections: Connection[]; agents: Agent[]; runtimes: Runtime[]; notify: Notify }) {
   const t = useT();
   const [offered, reload] = useOffered();
   const [adding, setAdding] = useState<string | null>(null);
@@ -265,7 +266,8 @@ export function ModelsPanel({ connections, agents, notify }: { connections: Conn
       {connections.map((c) => <ConnectionRow key={c.id} current={c} offered={offered?.find((p) => p.id === c.provider)} agents={agents} onAccount={reload} notify={notify} />)}
       {!offered && <Text color="secondary">{t.common.loading}</Text>}
       <Catalog title={t.models.add} search={t.models.search} onPick={setAdding} entries={(offered ?? []).map((p) => ({ id: p.id, icon: p.icon, name: nameOf(t, p), popular: p.popular, found: foundLine(t, p), hint: p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => t.models.ways[way].label).join(' · ') }))} />
-      <ModelRoles connections={connections} notify={notify} />
+      <ModelRoles connections={connections} runtimes={runtimes} notify={notify} />
+      <ServiceModels connections={connections} notify={notify} />
       {target && <ConnectDialog key={target.id} offered={target} agents={agents} onClose={() => setAdding(null)} onAccount={reload} notify={notify} />}
     </div>
   );

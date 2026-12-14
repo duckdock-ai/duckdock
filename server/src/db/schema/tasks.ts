@@ -1,13 +1,16 @@
 import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { spentTokens } from './columns.js';
 import { projectId } from './projects.js';
 
-export const STATUSES = ['backlog', 'ready', 'running', 'review', 'done', 'blocked'] as const;
-export type Status = (typeof STATUSES)[number];
+import { TASK_STATES, type TaskState } from '../../shapes/taskStates.shared.js';
+
+export const STATUSES = TASK_STATES;
+export type Status = TaskState;
 export const PROCESS_STATES = ['running', 'stopping', 'ended'] as const;
 export type ProcessState = (typeof PROCESS_STATES)[number];
 export const END_REASONS = ['exit', 'signal', 'stopped', 'task-over', 'timeout', 'quiet', 'lost'] as const;
 export type EndReason = (typeof END_REASONS)[number];
-export const RUN_KIND = { work: 'work', review: 'review', learning: 'learning', improvement: 'improvement', lead: 'lead', memory: 'memory', doubt: 'doubt', aside: 'aside', digest: 'digest' } as const;
+export const RUN_KIND = { work: 'work', review: 'review', learning: 'learning', improvement: 'improvement', lead: 'lead', memory: 'memory', doubt: 'doubt', aside: 'aside', digest: 'digest', here: 'here', commit: 'commit' } as const;
 export type RunKind = typeof RUN_KIND[keyof typeof RUN_KIND];
 export const TASK_KINDS = ['task', 'story'] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
@@ -27,14 +30,14 @@ export const tasks = sqliteTable('tasks', {
     turns: integer().notNull().default(0),
     run_started: integer(),
     heartbeat: integer(),
+    run_token: text().notNull().default(''),
     created: integer().notNull(),
     updated: integer().notNull(),
     pipeline_id: text(),
     stage_id: text(),
     loops: integer().notNull().default(0),
     sessions: text().notNull().default('{}'),
-    tokens_in: integer().notNull().default(0),
-    tokens_out: integer().notNull().default(0),
+    ...spentTokens,
     skills: text().notNull().default('[]'),
     pages: text().notNull().default('[]'),
     kind: text().$type<TaskKind>().notNull().default('task'),
@@ -52,6 +55,10 @@ export const tasks = sqliteTable('tasks', {
     delivered: text().notNull().default(''),
     inputs: text().notNull().default('{}'),
     called_by: text(),
+    conversation_id: text(),
+    follow_up: text().notNull().default(''),
+    origin: text().notNull().default(''),
+    lane: text().notNull().default(''),
 });
 
 export const taskExt = sqliteTable('task_ext', {
@@ -83,7 +90,11 @@ export const runs = sqliteTable('runs', {
     person_id: text().notNull().default(''),
     cache_read: integer().notNull().default(0),
     cache_write: integer().notNull().default(0),
+    cache_write_hour: integer().notNull().default(0),
     context: text().notNull().default(''),
+    model: text().notNull().default(''),
+    weighted: integer().notNull().default(0),
+    details: text().notNull().default('{}'),
 }, (table) => [
   index('runs_project').on(table.project_id, table.started),
 ]);

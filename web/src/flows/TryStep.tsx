@@ -3,19 +3,17 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Text } from '@astryxdesign/core/Text';
-import { api, type State } from '../platform/api';
+import { api, stepType, type State } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { Pick } from '../platform/Pick';
 import type { StageData } from './Flow';
 import { StepAnswersProvider, useNoteTried } from './StepValues';
-import type { AnswerField } from '../../../server/src/shapes/stepValues.shared';
+import type { Tried } from '../../../server/src/shapes/stepValues.shared';
 
-const TRIED_KINDS = ['request', 'service'];
 const RECENT_TASKS = 20;
 const DIALOG_WIDTH = 560;
-export const canTry = (kind: string) => TRIED_KINDS.includes(kind);
+export const canTry = (kind: string) => stepType(kind)?.tries === true;
 
-interface Tried { passed: boolean; status: number; sent: string; answer: string; fields: AnswerField[] }
 type Result = { tried: Tried } | { failed: string } | null;
 
 export function TryStep({ data, state, projectId }: { data: StageData; state: State; projectId: string | undefined }) {

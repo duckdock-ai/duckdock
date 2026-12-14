@@ -1,4 +1,3 @@
-import { type AnyZodRawShape, type SdkMcpToolDefinition } from '@anthropic-ai/claude-agent-sdk';
 import { requestShape, serviceConnections, serviceRequest } from '../services/serviceCommands.js';
 import { diagramEdit, diagramEditShape } from '../knowledge/diagramCommands.js';
 import { PANEL_VIEWS, SECTIONS, sectionView } from '../platform/screens.shared.js';
@@ -6,8 +5,8 @@ import { describeView, tasksOfView, viewRemove, viewSave, viewSettings } from '.
 import { getView, listProjects, listViews } from '../db.js';
 import { authorName, waitingOf, type WaitKind } from '../people/waiting.js';
 import { DECISION_ACTIONS, propose } from '../tasks/decisions.js';
-import { describePipeline, describeStepTypes, pipelineSave, projectPipelineSet } from '../flows/pipelineCommands.js';
-import { describeStatuses, projectStatuses, projectStatusesSet } from '../fields/statuses.js';
+import { describePipeline, describeStepTypes } from '../flows/pipelineCommands.js';
+import { describeStatuses, projectStatuses } from '../fields/statuses.js';
 import { projectProperties, readableProps, TYPE } from '../fields/properties.js';
 import { taskValues } from '../fields/taskExtensions.js';
 import { z } from 'zod';
@@ -18,33 +17,30 @@ import { providerCatalog, publicConnections } from '../agents/connections.js';
 import { signInInput, signInLink } from '../agents/connectionCommands.js';
 import { PROVIDERS } from '../people/auth.js';
 import { m } from '../platform/i18n.js';
-import { CommandError, forbiddenText, run, type Actor } from '../platform/command.js';
+import { CommandError, run, type Actor } from '../platform/command.js';
 import { readEntry } from '../knowledge/memory.js';
 import { searchConversations, taskReport, waitsFor } from '../db.js';
 import { pageLink } from '../knowledge/links.shared.js';
 import { taskCreate, taskMessage, taskUpdate } from '../tasks/taskCommands.js';
 import { foundEntry, outline, searchByMeaning } from '../knowledge/memory.js';
 import { memoryPlace, memorySave, memorySection } from '../knowledge/memoryCommands.js';
-import { agentCreate, agentUpdate } from '../agents/agentCommands.js';
-import { projectUpdate } from '../projects/projectCommands.js';
-import { configSet } from '../settings/config.js';
 import { improvementPropose, proposalShape } from '../improve/improvements.js';
 import { listModels } from '../agents/models.js';
 import { Turn } from './chatTurn.js';
 
-const DETAIL_EVENTS = 25;
-const DETAIL_EVENT_CHARS = 600;
+const DETAIL_EVENTS = 5;
+const MAX_DETAIL_EVENTS = 50;
+const DETAIL_EVENT_CHARS = 300;
+const DETAIL_TEXT_CHARS = 1500;
 const MIN_TASK_TITLE_CHARS = 3;
-const MAX_AGENT_TURNS = 300;
 const ISO_MINUTE_CHARS = 16;
 const FOUND_MESSAGE_CHARS = 500;
-const MAX_SLOTS = 8;
 export const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) }] });
 const propsOf = (t: Task) => { const p = getProject(t.project_id); const r = p ? readableProps(projectProperties(p), taskValues(t)) : {}; return Object.keys(r).length ? r : undefined; };
 const projectNamed = (ref: string) => listProjects().find((p) => p.id === ref) ?? listProjects().find((p) => p.name.toLowerCase() === ref.trim().toLowerCase());
 const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'story' ? { kind: t.kind } : {}), story: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
-const URGENCY: WaitKind[] = ['stopped', 'question', 'held', 'accept'];
+const URGENCY: WaitKind[] = ['stopped', 'question', 'held', 'accept', 'start'];
 function waitingFor(projectId: string, personId: string | undefined) {
   return listTasks().filter((t) => t.project_id === projectId && !t.archived).flatMap((t) => {
     const waiting = waitingOf(t);
@@ -56,11 +52,17 @@ function waitingFor(projectId: string, personId: string | undefined) {
 
 export const attempt = async (work: () => unknown) => { try { return text(await work()); } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; } };
 
-export type MakeTool = <S extends AnyZodRawShape>(name: string, description: string, shape: S, handler: SdkMcpToolDefinition<S>['handler']) => SdkMcpToolDefinition<S>;
+export type Said = ReturnType<typeof text>;
+export interface LeadTool { name: string; description: string; shape: z.ZodRawShape; handler: (args: Record<string, unknown>) => Promise<Said> }
+export type MakeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, handler: (args: z.infer<z.ZodObject<S>>) => Promise<Said>) => LeadTool;
+export const inputProblem = (error: z.ZodError): Said => text(error.issues.map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join('; '));
+export const plainTool: MakeTool = (name, description, shape, handler) => ({
+  name, description, shape,
+  handler: async (args) => { const parsed = z.object(shape).safeParse(args); return parsed.success ? handler(parsed.data) : inputProblem(parsed.error); },
+});
 export interface Desk {
   project: Project; turn: Turn; lead: Extract<Actor, { kind: 'lead' }>; signal: AbortSignal;
   tool: MakeTool;
-  setsUp: () => boolean;
 }
 
 export function boardTools({ project, turn: { sender }, lead, tool }: Desk) {
@@ -92,31 +94,38 @@ export function boardTools({ project, turn: { sender }, lead, tool }: Desk) {
   ];
 }
 
+const clipped = (said: string, limit: number) => (said.length > limit ? `${said.slice(0, limit)}…` : said);
+export function taskDetails(t: Task, events = DETAIL_EVENTS) {
+  const { held, work, review } = taskReport(t);
+  return { ...brief(t), description: clipped(t.description, DETAIL_TEXT_CHARS), pipeline: getPipeline(t.pipeline_id)?.name, summary: work?.summary, unfinished: work?.unfinished || undefined, waits: waitingOf(t)?.kind, why: held?.text, review: review ? `${review.verdict}: ${review.summary}` : undefined, events: listEvents(t.id).slice(-events).map((e) => `[${e.kind}] ${e.actor}: ${clipped(e.text.replace(/\s+/g, ' '), DETAIL_EVENT_CHARS)}`) };
+}
+
 export function taskTools({ project, lead, tool }: Desk) {
   const own = (id: string) => { const t = getTask(id); return t && t.project_id === project.id ? t : undefined; };
   return [
-    tool('task_details', 'One task in full: description, route and the last events of its feed (agent messages, tool calls, review verdicts).', { id: z.string() }, async ({ id }) => {
+    tool('task_details', `One task: its description, route, the summary of the work, why it waits for the person when it does, and the last events of its feed (agent messages, tool calls, review verdicts), each cut short. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, ${DETAIL_EVENTS} unless given, up to ${MAX_DETAIL_EVENTS}.`, { id: z.string(), events: z.number().int().min(1).max(MAX_DETAIL_EVENTS).optional() }, async ({ id, events }) => {
       const t = own(id);
       if (!t) return text(m().taskNotFound);
-      return text({ ...brief(t), description: t.description, pipeline: getPipeline(t.pipeline_id)?.name, events: listEvents(id).slice(-DETAIL_EVENTS).map((e) => `[${e.kind}] ${e.actor}: ${e.text.slice(0, DETAIL_EVENT_CHARS)}`) });
+      return text(taskDetails(t, events));
     }),
 
     tool('create_task', 'Create a task for a worker agent. The description must be self-contained. With start=true the task is queued at once; otherwise it stays in the backlog.', {
       title: z.string().min(MIN_TASK_TITLE_CHARS),
       description: z.string(),
-      pipeline_id: z.string().optional().describe('Route through this pipeline. list_agents shows every pipeline with what it is for: choose by that. Omit it to take the pipeline of the task type, else the project pipeline.'),
-      route_reason: z.string().min(1).describe('Why this pipeline (or single agent) fits the task, in one sentence naming what in the pipeline\'s purpose matches. It is kept on the task for the person to check.'),
+      pipeline_id: z.string().optional().describe('Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for: take one only when its purpose fits. Omit both this and agent_id to take the pipeline of the task type, else the project pipeline, else the first agent.'),
+      route_reason: z.string().min(1).describe('Why this agent (or pipeline) fits the task, in one sentence naming what in its use_when or purpose matches. It is kept on the task for the person to check.'),
       type: z.string().optional().describe('Task type, an option of the project property Type (for example task, bug, small, research). A type may carry its own pipeline.'),
-      agent_id: z.string().optional().describe('Single agent instead of a pipeline'),
+      agent_id: z.string().optional().describe('The one agent that does the task: the usual route. Pick it by use_when in list_agents; an agent that changes no files works in the project folder without a branch, and its result is accepted with nothing to merge.'),
       start: z.boolean().optional(),
       needs: z.array(z.string()).optional().describe('Ids of tasks that must be done before this one starts'),
       kind: z.enum(['task', 'story']).optional().describe('story: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the story first, then its tasks with parent_id.'),
       parent_id: z.string().optional().describe('Id of the story this task is part of'),
       criteria: z.array(z.string()).optional().describe('Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.'),
+      follow_up: z.string().optional().describe('When this task does only part of what the person asked: what you will do with its result to finish the request (for example: write the two skills from this study). The chat shows that you will continue, and the person can cancel it. DuckDock brings you back once with the result when the task is accepted. Leave it out when the task is the whole request: you hear about it with the person\'s next message.'),
       pages: z.array(z.string()).optional().describe('Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.'),
     }, async (a) => {
       try {
-        const made = run(taskCreate, { project_id: project.id, title: a.title, description: a.description, pages: a.pages, pipeline: a.agent_id ? null : a.pipeline_id, agent_id: a.agent_id, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
+        const made = run(taskCreate, { project_id: project.id, title: a.title, description: a.description, pages: a.pages, pipeline: a.agent_id ? null : a.pipeline_id, agent_id: a.agent_id, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
         return text({ ...brief(made), pipeline: getPipeline(made.pipeline_id)?.name });
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
     }),
@@ -152,21 +161,12 @@ export function agentTools({ project, turn, lead, tool }: Desk) {
       models: await listModels('claude-code', null).then((list) => list.map((x) => x.id), () => []),
       pipelines: listPipelines().map((p) => ({ id: p.id, name: p.name, for: p.purpose || undefined, stages: p.stages.map((s) => s.name), default: p.id === project.pipeline_id })),
     })),
-
-    tool('save_agent', 'Create a worker agent, or change one when id is given. Only on a direct request from the operator.', {
-      id: z.string().optional(), name: z.string().optional(), role: z.string().optional(), prompt: z.string().optional(), model: z.string().optional(), max_turns: z.number().int().min(1).max(MAX_AGENT_TURNS).optional(),
-    }, async ({ id, ...f }) => attempt(() => {
-      if (id) { run(agentUpdate, { id, ...f }, lead); return { id, updated: true }; }
-      const made = run(agentCreate, { ...f, name: f.name ?? '', runtime: 'claude-code' }, lead);
-      return { id: made.id, name: made.name };
-    })),
   ];
 }
 
-export function memoryTools({ project, lead, tool, turn }: Desk) {
-  const kept = <T>(what: (made: T) => string, made: T): T => { turn.kept?.push(what(made)); return made; };
+export function memoryTools({ project, lead, tool }: Desk) {
   return [
-    tool('about_person_add', personNoteAdd.description, { note: z.string() }, async (a) => attempt(() => kept(() => a.note, run(personNoteAdd, a, lead)))),
+    tool('about_person_add', personNoteAdd.description, { note: z.string() }, async (a) => attempt(() => run(personNoteAdd, a, lead))),
     tool('about_person_remove', personNoteRemove.description, { note: z.string() }, async (a) => attempt(() => run(personNoteRemove, a, lead))),
     tool('conversations_search', 'Search the earlier conversations with the operator in this project by words. Use it when the operator refers to something discussed before that is not in this conversation.', { query: z.string() }, async ({ query }) => {
       const found = searchConversations(project.id, query);
@@ -191,11 +191,11 @@ export function memoryTools({ project, lead, tool, turn }: Desk) {
     }),
     tool('memory_edit_section', 'Rewrite one section of a memory entry (the plan included) and leave the rest untouched. Prefer this to memory_save for an existing entry. `section` is an id from memory_outline; to add a section omit it and pass `heading`.', {
       id: z.string(), section: z.string().optional(), heading: z.string().optional(), body: z.string(),
-    }, async ({ id, section, heading, body }) => attempt(() => kept(() => getMemory(id)?.title ?? id, run(memorySection, { project_id: project.id, id, section, heading, body }, lead)))),
+    }, async ({ id, section, heading, body }) => attempt(() => run(memorySection, { project_id: project.id, id, section, heading, body }, lead))),
     tool('memory_save', 'Write to the project memory, which every agent of the project is given before its task. kind "plan": the single project plan, saving replaces it, so send the whole text. kind "decision": what was chosen and why. kind "diagram": a drawing of blocks, notes, groups and links, such as a state chart; make it with an empty body and fill it with diagram_edit. kind "area": a named place for pages on one subject (a service, a part of the product); its body says in a line or two what belongs there, and pages are put into it with parent. Before saving a decision or a note look at the areas in the index and put it into the one it belongs to. kind "note": a fact about the project that is costly to rediscover. Pass id to rewrite an entry.', {
       kind: z.enum(['plan', 'decision', 'note', 'area', 'diagram']), title: z.string(), body: z.string().describe('Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>). A formula is TeX: $…$ inside a line, $$…$$ on lines of its own.'), id: z.string().optional(), parent: z.string().optional().describe('For a new entry: id of the entry to put it under'),
     }, async ({ kind, title, body, id, parent }) => attempt(() => {
-      const saved = kept((page) => page.title, run(memorySave, { project_id: project.id, id, kind, title, body, parent_id: parent, force: true }, lead));
+      const saved = run(memorySave, { project_id: project.id, id, kind, title, body, parent_id: parent, force: true }, lead);
       return `saved ${saved.id}; link to it as [${saved.title}](${pageLink(project.id, saved.id)})`;
     })),
     tool('diagram_edit', `${diagramEdit.description} A new diagram is made with memory_save, kind "diagram" and an empty body.`, diagramEditShape, async (a) => attempt(() => {
@@ -205,35 +205,21 @@ export function memoryTools({ project, lead, tool, turn }: Desk) {
   ];
 }
 
-export function workflowTools({ project, lead, setsUp, tool }: Desk) {
+export function workflowTools({ project, tool }: Desk) {
   return [
-    tool('list_workflow', 'How this project works: its statuses (board columns), its pipelines step by step with where each outcome leads, and the step types a pipeline can be built from. Read it before proposing or changing a workflow.', {}, async () => text({
+    tool('list_workflow', 'How this project works: its statuses (board columns), its pipelines step by step with where each outcome leads, and the step types a pipeline can be built from. Read it before proposing or changing a workflow; propose the change with draft (project.statuses for the statuses, pipeline.save for a pipeline).', {}, async () => text({
       statuses: describeStatuses(projectStatuses(getProject(project.id) ?? project)),
       default_pipeline: getProject(project.id)?.pipeline_id ?? null,
       pipelines: listPipelines().map(describePipeline),
       step_types: describeStepTypes(),
     })),
-
-    tool('save_statuses', `${projectStatusesSet.description} Agree the list with the operator before saving.`, {
-      statuses: z.array(z.object({ id: z.string().optional(), name: z.string(), color: z.string().optional(), state: z.enum(['backlog', 'ready', 'running', 'review', 'done', 'blocked']) })),
-    }, async ({ statuses }) => (setsUp() ? attempt(() => describeStatuses(run(projectStatusesSet, { project_id: project.id, statuses }, lead))) : text(forbiddenText()))),
-
-    tool('save_pipeline', `${pipelineSave.description} Agree the route with the operator before saving. Statuses named by steps must exist: save them first.`, {
-      id: z.string().optional(), name: z.string(), max_loops: z.number().int().optional(),
-      steps: z.array(z.object({ name: z.string(), type: z.string(), agent: z.string().optional(), status: z.string().optional(), skills: z.array(z.string()).optional(), next: z.record(z.string(), z.string()).optional() })),
-      make_default: z.boolean().optional().describe('Also make it the pipeline new tasks of this project go through'),
-    }, async ({ make_default, ...input }) => (!setsUp() ? text(forbiddenText()) : attempt(() => {
-      const saved = run(pipelineSave, { ...input, project_id: project.id }, lead);
-      if (make_default) run(projectPipelineSet, { project_id: project.id, pipeline: saved.id }, lead);
-      return describePipeline(saved);
-    }))),
   ];
 }
 
 export function operatorTools({ project, turn, lead, tool }: Desk) {
   const { sender } = turn;
   return [
-    tool('propose_decision', `Put a decision before the operator: what happened to a task and the actions to choose from. The operator picks one and DuckDock carries it out; you do not. Actions: ${Object.entries(DECISION_ACTIONS).map(([id, x]) => `${id}${x.comment ? ' (needs comment: the text the task agent gets)' : ''}`).join(', ')}. Put the option you recommend first.`, {
+    tool('propose_decision', `Put a decision before the operator: what happened to a task and the actions to choose from. The operator picks one and DuckDock carries it out; you do not. Actions: ${Object.entries(DECISION_ACTIONS).map(([id, x]) => `${id} (${x.hint}${x.comment ? '; needs comment: the text the task agent gets' : ''})`).join(', ')}. A task that waits for acceptance takes accept or apply, never both: apply when accepting it merges or delivers changes, accept when there are no changes or nothing is delivered; DuckDock refuses the wrong one. Say it in those words: "Accept result", "Apply changes". Put the option you recommend first.`, {
       task_id: z.string(), summary: z.string().describe('Two or three sentences: what happened and why a decision is needed'),
       options: z.array(z.object({ label: z.string().describe('Short name of the option, as on a button'), action: z.string(), comment: z.string().optional() })),
     }, async (input) => attempt(() => { propose(project.id, input); return 'shown to the operator'; })),
@@ -254,13 +240,5 @@ export function operatorTools({ project, turn, lead, tool }: Desk) {
       announce({ type: 'show', project_id: where.id, person: sender?.id ?? null, view: section ? sectionView(section) : view, task: task ?? null, ...(section ? { section } : {}) });
       return text(m().showDone);
     }),
-
-    tool('set_settings', 'Change project settings: parallel agent slots, default pipeline, interface language. Only on a direct request from the operator.', {
-      slots: z.number().int().min(1).max(MAX_SLOTS).optional(), pipeline_id: z.string().nullable().optional(), language: z.enum(['ru', 'en']).optional(),
-    }, async ({ slots, pipeline_id, language }) => attempt(async () => {
-      if (slots !== undefined || pipeline_id !== undefined) await run(projectUpdate, { id: project.id, slots, pipeline_id }, lead);
-      if (language) run(configSet, { key: 'language', value: language }, lead);
-      return 'ok';
-    })),
   ];
 }

@@ -1,0 +1,38 @@
+import { expect, test } from 'bun:test';
+import { decisionOutcome, middleCut, outlookInDetails, reasonOf, type DecisionWords } from '../../web/src/tasks/decision.js';
+
+const words: DecisionWords = {
+  applyChanges: 'Apply changes', applyShort: 'Apply', decisionNothing: 'nothing to merge', decisionKept: 'the changes stay on the task branch',
+  decisionMerges: (label, into) => `${label} merges into ${into}`, decisionThen: (steps) => `then ${steps}`,
+};
+const branch = 'duckdock/161286c5-add-a-square-function-to-calc-';
+const merge = { files: 1, conflicts: [], into: 'main' };
+
+test('the decision says once what accepting does', () => {
+  const merging = { branch, ahead: [{ name: 'Merge', kind: 'merge' }] };
+  expect(decisionOutcome(words, merging, merge, 'Apply changes')).toBe('Apply merges into main');
+  expect(decisionOutcome(words, merging, merge, 'Ship it')).toBe('Ship it merges into main');
+  expect(decisionOutcome(words, merging, { ...merge, files: 0 }, 'Apply changes')).toBe('nothing to merge');
+  expect(decisionOutcome(words, { branch: null }, null, 'Accept result')).toBe('nothing to merge');
+  expect(decisionOutcome(words, { branch: null, ahead: [{ name: 'Publish', kind: 'command' }, { name: 'Tell the team', kind: 'notify' }] }, null, 'Ship it')).toBe('then Publish → Tell the team');
+});
+
+test('a long branch keeps its start and its end', () => {
+  const cut = middleCut(branch);
+  expect(cut.length).toBeLessThanOrEqual(28);
+  expect(cut.startsWith('duckdock/161286c5')).toBe(true);
+  expect(cut.endsWith('calc-')).toBe(true);
+  expect(middleCut('duckdock/short')).toBe('duckdock/short');
+});
+
+test('Details says how the merge goes only when the title does not already say it', () => {
+  expect(outlookInDetails({ behind: 0, conflicts: [] })).toBe(false);
+  expect(outlookInDetails({ behind: 2, conflicts: [] })).toBe(true);
+  expect(outlookInDetails({ behind: 2, conflicts: ['calc.js'] })).toBe(false);
+});
+
+test('a reason overrides a held decision, held by unmet criteria or by a hold alone, and is only a reason otherwise', () => {
+  expect(reasonOf({ held: true }, 'agreed')).toEqual({ override: 'agreed' });
+  expect(reasonOf({ held: false }, 'agreed')).toEqual({ why: 'agreed' });
+  expect(reasonOf(undefined, 'agreed')).toEqual({ why: 'agreed' });
+});

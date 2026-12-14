@@ -50,8 +50,10 @@ const OWN_LOGIN_ONLY = { ANTHROPIC_API_KEY: '' };
 export const settingsAt = (dir: string): Record<string, string> => (dir ? { CLAUDE_CONFIG_DIR: dir } : {});
 export const claudeSignedIn = (dir = '') => exec(SPECS.claude.bin, ['auth', 'status'], { ...OWN_LOGIN_ONLY, ...settingsAt(dir) }).then(claudeAccount);
 
+export const programRuns = (p: Provider): Promise<boolean> => exec(SPECS[p].bin, ['--version']).then(() => true, () => false);
+
 async function status(p: Provider, dir = ''): Promise<{ installed: boolean; signedIn: boolean; detail: string; expires?: number | null }> {
-  const installed = await exec(SPECS[p].bin, ['--version']).then(() => true, () => false);
+  const installed = await programRuns(p);
   if (!installed) return { installed, signedIn: false, detail: '' };
   try {
     if (p === 'claude') {

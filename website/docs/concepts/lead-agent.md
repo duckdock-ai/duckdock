@@ -32,10 +32,19 @@ Every conversation has a mode. The menu is <Label>How much the agent does on its
 | Mode | What happens to a command that changes something |
 |---|---|
 | <Label>Look only</Label> | It is refused. The agent reads and answers. |
-| <Label>Ask me</Label> | The agent asks you before every change. |
+| <Label>Ask me</Label> | The agent asks you before every change. You answer <Label>Once</Label>, <Label>For this conversation</Label>, <Label>For the project</Label>, <Label>Always for me</Label> or <Label>Refuse</Label>; if you are away, the question waits under <Label>For me</Label>. |
 | <Label>Auto</Label> | The agent works on its own and asks only before removing something and before your decisions. This is the default. |
 
 Only a person changes the mode.
+
+## Where it runs
+
+The lead agent runs on any working connection, like a task agent. Its model, its connection and its runtime
+(<Setting>chat_runtime</Setting>: Claude Code, Codex or DuckDock's own) are set in
+<Label>Settings › Models</Label>, under <Label>Models by role</Label>. When the connection cannot serve that
+runtime, or its program is not installed, the lead agent moves to DuckDock's own runtime, then to the runtime
+of the connection. So with only an OpenAI key, or your own OpenAI-compatible server, the chat works on
+DuckDock's own runtime. On Codex it answers without streaming and takes your next message as a new turn.
 
 ## What it reads
 
@@ -77,17 +86,17 @@ what it proposes next and waits for your go.
 
 ## Cost
 
-The lead agent runs on Claude Code. A few things keep its turns cheap:
+A few things keep its turns cheap:
 
-- **One-hour prompt cache.** The conversation is cached for an hour instead of five minutes, so a reply after
-  a coffee break reads the conversation from the cache. An hour-long cache write costs more, and DuckDock
-  counts it that way: see [Tokens and spending](./tokens-and-spend.md).
+- **A longer cache after a pause.** When you write after more than five minutes of quiet, the turn keeps the
+  prompt cache for an hour instead of five minutes (on Anthropic models), so the next reply after another
+  pause reads the conversation from the cache. An hour-long cache write costs more, and DuckDock counts it that
+  way: see [Tokens and spending](./tokens-and-spend.md).
 - **A small starting tool set.** Only the tools it uses all the time are loaded with every turn. The rest it
   finds by name with a tool search when it needs one.
-- **No account connectors.** Connectors from your claude.ai account are not loaded into its session.
 - **No sub-agents.** The `Agent` tool is closed to it.
-- **A daily limit holds it.** When the project's daily token limit is used up, the lead agent does not answer
-  until tomorrow or until the limit is raised. See [Tokens and spending](./tokens-and-spend.md#limits).
+- **The limits hold it.** When the project's daily or weekly token limit is used up, the lead agent does not
+  answer until the limit frees up or is raised. See [Tokens and spending](./tokens-and-spend.md#limits).
 
 ## Remembering a conversation
 

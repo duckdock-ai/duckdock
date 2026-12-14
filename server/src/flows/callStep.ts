@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { taskValues } from '../fields/taskExtensions.js';
-import { addEvent, createTask, flowStore, getPipeline, getTask, listTasks, setTask, type Stage, type Task } from '../db.js';
+import { addEvent, flowStore, getPipeline, getTask, listTasks, setTask, type Stage, type Task } from '../db.js';
 import { CommandError } from '../platform/command.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import { fieldsOf, type Field, type FieldValues } from '../platform/fields.shared.js';
@@ -10,14 +10,19 @@ import { ACTION_INPUT } from '../services/services.shared.js';
 import { taskInputs } from '../fields/inputFiles.js';
 import { flowOf, stepStarted } from './flow.js';
 import { PASS } from '../shapes/pipeline.shared.js';
-import { type StepResult, ends, holds, waits } from '../shapes/stepResult.shared.js';
+import { type StepResult, ends, holds, waitsInPlace } from '../shapes/stepResult.shared.js';
 import { INPUT_VALUE, PROP_VALUE } from '../shapes/stepValues.shared.js';
 import { withTask } from './stepText.js';
 import { readJson } from '../platform/stored.js';
+import { present } from '../platform/present.shared.js';
+import { ChildrenRefused, createChildren, type ChildSpec } from './childTasks.js';
+
+export const eachFailedInput = (tasks: string) => `Did not get to the end: ${tasks}. See their events.`;
+export const callFailedInput = (child: string, id: string) => `The called task "${child}" (${id}) stopped or was archived. See its events.`;
 
 const MINUTE_MS = 60_000;
 const CALL_CHECK_MINUTES = 10;
-const WHOLE = new RegExp(`^\\{\\{(${INPUT_VALUE.replace('.', '\\.')}|${PROP_VALUE.replace('.', '\\.')})\\.([\\w-]+)\\}\\}$`);
+const WHOLE = new RegExp(`^\\{\\{(${INPUT_VALUE.replace('.', '\\.')}|${PROP_VALUE.replace('.', '\\.')})\\.([\\w-]+(?:\\.[\\w-]+)?)\\}\\}$`);
 const NUMERIC = new Set<Field['kind']>(['number', 'integer']);
 const MAX_EACH = 50;
 
@@ -51,13 +56,14 @@ export const thisStep = (task: Task): Task[] => calledBy(task).filter((one) => o
 const childOf = (task: Task): Task | undefined => thisStep(task).at(-1);
 export const ended = (one: Task) => one.status === 'done' || one.status === 'blocked' || !!one.archived;
 const missed = new Set<string>();
+export const forgetMissed = (taskId: string): boolean => missed.delete(taskId);
 export const wake = { tick: (): void => undefined };
 function caughtUp(taskId: string): void {
   if (!missed.delete(taskId)) return;
   setTask(taskId, { wake: Date.now() }, false);
   wake.tick();
 }
-export const later = (taskId: string, then: () => void = () => undefined): StepResult => (waits(Date.now() + CALL_CHECK_MINUTES * MINUTE_MS, () => { then(); caughtUp(taskId); }));
+export const later = (taskId: string, then: () => void = () => undefined): StepResult => (waitsInPlace(Date.now() + CALL_CHECK_MINUTES * MINUTE_MS, () => { then(); caughtUp(taskId); }));
 
 export function outputOf(child: Task): Record<string, unknown> {
   const steps = child.run_id ? flowStore.steps(child.run_id) : [];
@@ -65,10 +71,14 @@ export function outputOf(child: Task): Record<string, unknown> {
   return { task: child.id, title: child.title, inputs: taskInputs(child), steps: Object.fromEntries(steps.filter((s) => s.status === 'done').map((s) => [s.name, s.output ? read(s.output) : s.note])) };
 }
 
-export function childFor(task: Task, stage: Stage, pipelineId: string, title: string, values: FieldValues): Task {
-  const child = createTask({ project_id: task.project_id, title, pipeline_id: pipelineId, author: stage.name });
-  setTask(child.id, { called_by: task.id, inputs: JSON.stringify(values) });
-  return child;
+export const childSpec = (stage: Stage, pipelineId: string, title: string, values: FieldValues): ChildSpec => ({ title, pipeline_id: pipelineId, author: stage.name, inputs: JSON.stringify(values) });
+export function refusedOrMade(task: Task, stage: Stage, specs: () => ChildSpec[]): Task[] | StepResult {
+  try { return createChildren(task, stage.name, specs()); }
+  catch (e) {
+    if (e instanceof CommandError) return holds(m().callInputs(stage.name, e.message));
+    if (e instanceof ChildrenRefused) return holds(e.message);
+    throw e;
+  }
 }
 export const startAll = (task: Task, children: Task[]): StepResult => later(task.id, () => { setTask(task.id, { activity: m().eachWaits(0, children.length) }, false); for (const child of children) setTask(child.id, { status: 'ready' }); wake.tick(); });
 
@@ -76,28 +86,28 @@ function started(task: Task, stage: Stage): StepResult {
   const flowId = stage.settings?.flow ?? '';
   const pipeline = getPipeline(flowId);
   if (!pipeline) return holds(m().callNotSet(stage.name));
-  let values: FieldValues;
-  try { values = valuesFor(flowOf({ pipeline_id: pipeline.id, run_id: null })?.inputs ?? null, stage, task); }
-  catch (e) { if (e instanceof CommandError) return holds(m().callInputs(stage.name, e.message)); throw e; }
-  const child = childFor(task, stage, pipeline.id, m().callTitle(task.title, pipeline.name), values);
+  const made = refusedOrMade(task, stage, () => [childSpec(stage, pipeline.id, m().callTitle(task.title, pipeline.name), valuesFor(flowOf({ pipeline_id: pipeline.id, run_id: null })?.inputs ?? null, stage, task))]);
+  if (!Array.isArray(made)) return made;
+  const child = present(made[0], 'called task');
   addEvent(task.id, 'system', 'dock', m().callStarted(stage.name, child.title));
   return later(task.id, () => { setTask(task.id, { activity: m().callWaits(child.title) }, false); setTask(child.id, { status: 'ready' }); wake.tick(); });
 }
 
 export function callStep(task: Task, stage: Stage): StepResult {
-  missed.delete(task.id);
+  forgetMissed(task.id);
   const child = childOf(task);
   if (!child) return started(task, stage);
   if (child.status === 'done') return ends(PASS, { note: m().callDone(stage.name, child.title), output: outputOf(child) });
-  if (child.status === 'blocked' || child.archived) return ends('fail', { note: m().callFailed(stage.name, child.title), input: m().callFailedInput(child.title, child.id) });
+  if (child.status === 'blocked' || child.archived) return ends('fail', { note: m().callFailed(stage.name, child.title), input: callFailedInput(child.title, child.id) });
   setTask(task.id, { activity: child.status === 'review' ? m().callWaitsPerson(child.title) : m().callWaits(child.title) }, false);
   return later(task.id);
 }
 
 function wakeCaller(taskId: string, tick: () => void): void {
   const caller = getTask(getTask(taskId)?.called_by ?? '');
-  if (caller?.status === 'running') { missed.add(caller.id); return; }
-  if (!caller || caller.status !== 'ready' || !caller.wake) return;
+  if (!caller || !LIVE.has(caller.status)) return;
+  if (caller.status === 'running' && !caller.wake) { missed.add(caller.id); return; }
+  if (!caller.wake) return;
   setTask(caller.id, { wake: Date.now() }, false);
   tick();
 }
@@ -124,22 +134,20 @@ function startedEach(task: Task, stage: Stage): StepResult {
   if (!items.length) return ends(PASS, { note: m().eachEmpty(stage.name), output: { items: [] } });
   if (items.length > MAX_EACH) return holds(m().eachTooMany(stage.name, items.length, MAX_EACH));
   const form = flowOf({ pipeline_id: pipeline.id, run_id: null })?.inputs ?? null;
-  let all: FieldValues[];
-  try { all = items.map((value) => valuesFor(form, stage, task, { field: stage.settings?.item ?? '', value })); }
-  catch (e) { if (e instanceof CommandError) return holds(m().callInputs(stage.name, e.message)); throw e; }
-  const children = all.map((values, at) => childFor(task, stage, pipeline.id, m().eachTitle(task.title, pipeline.name, at + 1, all.length), values));
+  const children = refusedOrMade(task, stage, () => items.map((value, at) => childSpec(stage, pipeline.id, m().eachTitle(task.title, pipeline.name, at + 1, items.length), valuesFor(form, stage, task, { field: stage.settings?.item ?? '', value }))));
+  if (!Array.isArray(children)) return children;
   addEvent(task.id, 'system', 'dock', m().eachStarted(stage.name, children.length, pipeline.name));
   return startAll(task, children);
 }
 
 export function eachStep(task: Task, stage: Stage): StepResult {
-  missed.delete(task.id);
+  forgetMissed(task.id);
   const children = thisStep(task);
   if (!children.length) return startedEach(task, stage);
   const done = children.filter(ended);
   if (done.length < children.length) { setTask(task.id, { activity: m().eachWaits(done.length, children.length) }, false); return later(task.id); }
   const failed = children.filter((one) => one.status !== 'done');
   const output = { items: children.map((one) => ({ ...outputOf(one), done: one.status === 'done' })) };
-  if (failed.length) return ends('fail', { note: m().eachFailed(stage.name, failed.length, children.length), input: m().eachFailedInput(failed.map((one) => `${one.title} (${one.id})`).join(', ')), output });
+  if (failed.length) return ends('fail', { note: m().eachFailed(stage.name, failed.length, children.length), input: eachFailedInput(failed.map((one) => `${one.title} (${one.id})`).join(', ')), output });
   return ends(PASS, { note: m().eachDone(stage.name, children.length), output });
 }

@@ -1,0 +1,35 @@
+#!/usr/bin/env bun
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const hooks = process.argv.slice(2).find((arg) => arg.startsWith('hooks='));
+const found = hooks ? /command = ("(?:[^"\\]|\\.)*")/.exec(hooks) : null;
+const command = found?.[1] ? JSON.parse(found[1]) : null;
+const plan = JSON.parse(process.env.FAKE_CODEX_PLAN ?? '[]');
+const out = (event) => console.log(JSON.stringify(event));
+
+function checked(step) {
+  if (!command || process.env.FAKE_CODEX_HOOKS === 'skip') return { allowed: true, reason: '' };
+  const ran = Bun.spawnSync(['sh', '-c', command], { stdin: Buffer.from(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: step.tool, tool_input: step.input })) });
+  if (ran.exitCode !== 0) return { allowed: false, reason: `hook failed: ${ran.stderr.toString()}` };
+  const text = ran.stdout.toString().trim();
+  const answer = text ? JSON.parse(text).hookSpecificOutput : undefined;
+  return answer?.permissionDecision === 'deny' ? { allowed: false, reason: answer.permissionDecisionReason } : { allowed: true, reason: '' };
+}
+
+function performed(step) {
+  if (!step.touch) return 'ok';
+  try { writeFileSync(join(process.cwd(), step.touch), 'written'); return 'wrote'; } catch (error) { return `blocked: ${error.code}`; }
+}
+
+out({ type: 'thread.started', thread_id: 'fake-thread' });
+out({ type: 'turn.started' });
+for (const [index, step] of plan.entries()) {
+  const { allowed, reason } = checked(step);
+  const output = allowed ? performed(step) : reason;
+  const item = { id: `item_${index}`, type: step.item, command: step.input.command ?? '', aggregated_output: output, exit_code: allowed ? 0 : null, changes: [{ path: 'a.txt', kind: 'update' }], status: allowed ? 'completed' : 'declined' };
+  if (allowed) out({ type: 'item.started', item: { ...item, status: 'in_progress' } });
+  out({ type: 'item.completed', item });
+}
+out({ type: 'item.completed', item: { id: 'message', type: 'agent_message', text: 'done' } });
+out({ type: 'turn.completed', usage: { input_tokens: 1200, cached_input_tokens: 1000, cache_write_input_tokens: 0, output_tokens: 80, reasoning_output_tokens: 20 } });

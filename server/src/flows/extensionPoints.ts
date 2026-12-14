@@ -2,6 +2,7 @@ import type { RunSpec } from '../agents/adapters/types.js';
 import type { ToolContext } from '../knowledge/memory.js';
 import type { McpTool } from './bridge.js';
 import type { Task } from '../db.js';
+import { m } from '../platform/i18n.js';
 
 export interface ToolCall { tool: string; input: Record<string, unknown>; agent: string; who: 'task' | 'lead'; project_id: string; task_id: string | null }
 export type ToolVerdict = { allow: true } | { allow: false; reason: string };
@@ -33,10 +34,14 @@ export function taskChangeAllowed(change: TaskChange): { refused: string } | { f
 
 export async function toolAllowed(call: ToolCall): Promise<ToolVerdict> {
   for (const guard of toolGuards) {
-    const verdict = await guard(call);
+    const verdict = await checked(guard, call);
     if (!verdict.allow) return verdict;
   }
   return { allow: true };
+}
+async function checked(guard: (call: ToolCall) => Promise<ToolVerdict>, call: ToolCall): Promise<ToolVerdict> {
+  try { return await guard(call); }
+  catch (error) { return { allow: false, reason: m().guardFailed(error instanceof Error ? error.message : String(error)) }; }
 }
 export const extensionFlowProblems = (draft: FlowDraft): string[] => flowChecks.flatMap((check) => check(draft));
 export const extensionRunTools = (ctx: ToolContext): McpTool<ToolContext>[] => runToolSources.flatMap((source) => source(ctx));

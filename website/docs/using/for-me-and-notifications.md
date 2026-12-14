@@ -25,10 +25,21 @@ Open <Label>For me</Label> on the rail. From top to bottom:
    | <Label>Your decision is needed</Label> | Return it with directions on what to do next. |
    | <Label>The work stopped</Label> | Write to the agent; it starts from what you wrote. |
 
+   Above the cards, <Label>Questions from agents</Label> lists what agents asked to be allowed to do, with the
+   answers of [Permissions and questions](../concepts/permissions.md).
+
+   Pull requests wait here too: a review asked of you, failed checks of your request, a problem a
+   [watch](../concepts/step-types.md#watch) handed you with what it tried (<Label>Give back to the watch</Label>
+   once you dealt with it), and a watched request that is green and waits for your merge.
+
 3. **<Label>Knowledge waiting for confirmation</Label>.** See [below](#knowledge-waiting-for-confirmation).
-4. **<Label>Harness improvements</Label>.** Proposals to change pipelines, prompts, skills or tools. See
+4. **<Label>Problems agents reported</Label>.** What task agents marked as broken in their task or in the
+   environment while they went on working, one group per task and one for the environment of the project; the
+   same report is counted in one line. <Label>Dealt with</Label> closes a group. See
+   [Reporting a broken task or environment](../concepts/agents-and-connections.md#reporting-a-broken-task-or-environment).
+5. **<Label>Harness improvements</Label>.** Proposals to change pipelines, prompts, skills or tools. See
    [Improving the harness](./improvements.md).
-5. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**.
+6. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**.
 
 When people sign in to DuckDock, <Label>Whose tasks</Label> at the top switches between <Label>Mine</Label>
 (tasks you posted) and <Label>The whole team</Label>. When nothing waits, the page says so: the agents manage by
@@ -60,7 +71,7 @@ where each kind should reach you.
 | <Label>An agent asks</Label> | An agent stopped to ask you. |
 | <Label>Returned or failed</Label> | A task stopped or a step did not pass. |
 | <Label>Done</Label> | A task finished or was merged into its branch. |
-| <Label>Token budget</Label> | A project spent 80% or all of its daily limit. |
+| <Label>Token budget</Label> | A project spent 80% or all of its daily or weekly limit. |
 | <Label>Improvement proposed</Label> | A change to a pipeline, an agent or a skill waits for a decision. |
 | <Label>Daily digest</Label> | The summary once a day. |
 
@@ -120,7 +131,9 @@ Apart from your own settings, a project chooses which task events the lead agent
 <Label>Settings › Project settings › Notifications</Label>, <Label>What the lead agent hears about</Label>.
 Your chat gets a short line, "A task waits for you:", with links to the tasks. The lead agent does not start by
 itself for it and spends nothing: it gets the same short list with your next message, and reads a task in full
-only when your message needs it. Ask it about a waiting task and it proposes options. See
+only when your message needs it. Ask it about a waiting task and it proposes options. When you ask the lead
+agent to go on by itself once a task is accepted, it comes back once, at that moment, to propose the next step.
+See
 [The lead agent](../concepts/lead-agent.md#it-stays-quiet-until-you-write).
 
 ## Commands

@@ -17,14 +17,51 @@ you can rename and extend; who may move a task between them is in [Statuses and 
 | State | Meaning | In `duckdock status` |
 |---|---|---|
 | `backlog` | Created, not started. | Backlog |
-| `ready` | Queued for the dispatcher. | Queued |
-| `running` | A step is being performed. | Running |
+| `ready` | Queued: an agent picks it up as soon as one is free. | Queued |
+| `running` | A step is being performed. | In progress |
 | `review` | Waits for a person. | Needs you |
-| `blocked` | Stopped. | Stopped |
+| `blocked` | Stopped, by a person or by DuckDock. | Stopped |
 | `done` | Finished. | Done |
 
+The board, the task panel, the settings and the command line call each state by the same word: Backlog,
+Queued, In progress, Needs you, Stopped, Done. The project can rename them (see
+[Projects](./projects.md#statuses-and-the-board)).
+
 A task waits for a person when an agent asks a question, when a step is for a person, when an outcome has no
-line to follow, or when DuckDock could not go further.
+line to follow, or when DuckDock could not go further. The task panel says which, and offers what fits:
+
+| What the task waits for | Buttons |
+|---|---|
+| An answer to the agent's question | **Answer** (your words go to the agent, which goes on) |
+| A step that used up the agent's turns | **Run again**, **Raise the turn limit**, **Move to backlog** |
+| A decision where DuckDock could not go further | **Run again**, **Move to backlog** |
+| Your step of the route | **Accept** (or the words the step gives it), **Return** with a comment |
+| Access the agent asked for | The access choices of the request |
+
+A stopped task says who stopped it and when, and why when DuckDock did: "Stopped at 10:44 · DuckDock: the run
+failed". **Run again** queues it and the agent goes on from the same point; **Move to backlog** parks it.
+
+## Who moves a task
+
+Agents and DuckDock move tasks between states: a free agent takes a queued task, a finished step hands it to
+the next one, a question, a failure or a person step stops at you. You start work, answer, accept, return
+and stop. Every move is written in the task's history with who made it, from where to where and why:
+"DuckDock · In progress → Needs you · the step "Your decision" is yours", "You · Backlog → Done · no merge",
+"Lead agent · Backlog → Queued · created and started". A task the lead agent created carries the mark *by the
+lead agent* on its card.
+
+On the board you can drag a card only where a person may move it: between Backlog and Queued, from Stopped
+or Needs you back to work or to the backlog, from a running task to the backlog or to Stopped (the agent is
+stopped), and into Done by hand. While you drag, the columns that refuse the card are dimmed and say *Agents
+move tasks here*. Dropping a task into Done when its route still has a merge or a pull request ahead asks
+first: the task becomes done, but its changes stay on its branch. The lead agent may only move a task between
+Backlog and Queued.
+
+**How statuses work** on the board bar says the same in one line and lists the project's rules as sentences,
+built from its route: which step stands in which column, where a question or a failure goes. The same list is
+under *Task statuses* in the project settings.
+
+A message to a finished task asks first whether to re-open it: sending it starts the agent on the task again.
 
 ## What a task carries
 
@@ -72,6 +109,17 @@ Deleting a task first saves the contents of its working copy as a commit under `
 the project repository. The snapshot lives 30 days and is returned as the branch `duckdock/restored-<id>` with the
 `snapshot.restore` command. If the snapshot cannot be made, the task is not deleted.
 
+After a step that may change files, DuckDock commits the work on the task's branch. The commit takes the task's
+title, or, once a model is chosen for commit messages (`service_commits_model` or its account, see
+[Configuration](../reference/configuration.md#settings)), a message in Conventional Commits form written from the
+title, the step, the worker's report and the changed files. The repository's hooks do not run on these commits.
+
+### The plan
+
+An agent that keeps a plan (a to-do list it updates as it goes) shows it in the task feed as one entry that
+changes in place, with how many items are done, and the task's working line names the item in progress. Every
+runtime feeds the same plan, and DuckDock's own runtime keeps it through a compaction.
+
 ## The report
 
 The account of the work is stored with the task: the last report of the worker (what was done, the checks, an
@@ -90,8 +138,7 @@ is still no report, the task goes on, and the account records that there was non
 | `task.message` | Send the task's agent a message. It continues the agent's session; a task that is not running is queued. |
 | `task.steer` | Hand a running agent the messages that wait for it now, instead of after its run. See below. |
 | `task.comment` | Leave a note for the people on the task. It does not wake the agent; the agent sees recent comments the next time it starts. |
-| `task.access` | Answer an agent's request to reach an internet host: for this task, for the project, or refuse. |
-| `task.denied` | Decide about a task stopped after repeated refusals: continue, return with a note, or stop. |
+| `ask.answer` | Answer a question an agent put to you: to run a command, use a tool, reach a host, change a path, or go on after repeated refusals. Only a person answers; the lead agent cannot. |
 | `task.stop` | Stop it. |
 | `task.approve` | Accept the work. |
 | `task.reject` | Return the work. |

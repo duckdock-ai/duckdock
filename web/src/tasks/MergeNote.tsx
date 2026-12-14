@@ -4,7 +4,7 @@ import { useT, type Dict } from '../platform/i18n';
 
 const CLASH_FILES_SHOWN = 4;
 
-export interface MergeState { behind: number; ahead: number; files: number; conflicts: string[]; into: string; method: string; sync: boolean; branch: string }
+export interface MergeState { behind: number; ahead: number; files: number; conflicts: string[]; into: string; method: string; sync: boolean; branch: string; uncommitted?: boolean }
 export function useTaskFact<Fact>(task: Task, during: Status, fact: string, again?: unknown): Fact | null {
   const [state, setState] = useState<Fact | null>(null);
   const [status, setStatus] = useState(task.status);
@@ -19,7 +19,7 @@ export function useTaskFact<Fact>(task: Task, during: Status, fact: string, agai
 }
 export const useMergeState = (task: Task): MergeState | null => useTaskFact<MergeState>(task, 'review', 'mergeable');
 
-function outlookLine(t: Dict, state: MergeState): string {
+export function outlookLine(t: Dict, state: MergeState): string {
   if (!state.files && !state.conflicts.length) return t.task.mergeNothing(state.into);
   if (state.conflicts.length) return t.task.mergeClash(state.into, state.conflicts.slice(0, CLASH_FILES_SHOWN).join(', '), Math.max(0, state.conflicts.length - CLASH_FILES_SHOWN));
   if (state.behind) return state.sync ? t.task.mergeBehind(state.into, state.behind) : t.task.mergeBehindAsIs(state.into, state.behind);

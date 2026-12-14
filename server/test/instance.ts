@@ -47,6 +47,7 @@ export function repository(files: Record<string, string>): string {
 const SAID_CHARS = 4000;
 export interface Instance {
   home: string;
+  url: string;
   call: <T>(command: string, input: Record<string, unknown>, shape: z.ZodType<T>) => Promise<T>;
   get: <T>(path: string, shape: z.ZodType<T>) => Promise<T>;
   raw: (path: string) => Promise<Response>;
@@ -78,6 +79,7 @@ export async function startInstance(env: Record<string, string> = {}): Promise<I
   };
   return {
     home,
+    url: base,
     call: async <T>(command: string, input: Record<string, unknown>, shape: z.ZodType<T>) => (await read(await fetch(`${base}/api/commands/${command}`, { method: 'POST', headers, body: JSON.stringify(input) }), z.object({ output: shape }))).output,
     get: async <T>(path: string, shape: z.ZodType<T>) => read(await fetch(`${base}${path}`, { headers }), shape),
     raw: (path: string) => fetch(`${base}${path}`, { headers }),

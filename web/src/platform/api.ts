@@ -1,8 +1,12 @@
+import { REQUEST_HEADER } from '../../../server/src/platform/request.shared';
 import type { PluginUi } from '../../../server/src/plugins/ui.shared';
 import type { Performer } from '../../../server/src/shapes/performers.shared';
 import type { StepSection } from '../../../server/src/shapes/steps.shared';
-import { START, PASS, taskNeeds as needsOf, type PipelineLayout, type Stage } from '../../../server/src/shapes/pipeline.shared';
+import { START, PASS, STOPPED_STATUS, taskNeeds as needsOf, waitEnds, type PipelineLayout, type Stage } from '../../../server/src/shapes/pipeline.shared';
 import type { StepPins } from '../../../server/src/shapes/trial.shared';
+import type { PullShown } from '../../../server/src/shapes/pulls.shared';
+import type { ProjectStatus, TaskState } from '../../../server/src/shapes/taskStates.shared';
+import type { WatchShown } from '../../../server/src/shapes/pullWatch.shared';
 export type { StepPin, StepPins, Trial, TrialStep, Outdated } from '../../../server/src/shapes/trial.shared';
 import { authorService, refOf, wordsIn, type ProductSpec, type ServiceAction, type ServiceEvent, type ServiceSpec, type Surface } from '../../../server/src/services/services.shared';
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
@@ -18,8 +22,8 @@ import { HOUR_MS, MINUTE_MS, SECOND_MS } from './units';
 
 const STALLED_AFTER_MS = 180_000;
 
-export type Status = 'backlog' | 'ready' | 'running' | 'review' | 'done' | 'blocked';
-export type WaitKind = 'question' | 'accept' | 'held' | 'stopped';
+export type Status = TaskState;
+export type WaitKind = 'question' | 'accept' | 'held' | 'stopped' | 'start';
 export type ImprovementKind = 'pipeline' | 'purpose' | 'prompt' | 'skill' | 'tools' | 'missing' | 'rule';
 export type ImprovementState = 'open' | 'accepted' | 'rejected' | 'failed';
 export type ImprovementEval = 'none' | 'needed' | 'better' | 'same' | 'worse';
@@ -31,11 +35,11 @@ export interface Improvement {
   reason: string; result: string; decided_by: string | null; decided: number | null; run_id: string | null; created: number;
 }
 export interface ImprovementReview { summary: string; proposed: string[]; skipped: { title: string; why: string }[]; tokens: number }
-export interface Project { release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; agents_start?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; check_command: string; prepare_command: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
+export interface Project { release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; permission_template?: string; agents_start?: string; repo_settings?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; check_command: string; prepare_command: string; gate?: string; risk_paths?: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }
-export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; together: boolean; group: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'pipelines' | 'form' | 'pipeline' | 'field'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean }[] }
+export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; tries: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
 let knownSteps: StepTypeInfo[] = [];
 export const setStepTypes = (list: StepTypeInfo[]) => { knownSteps = list; };
 export const stepTypes = () => knownSteps;
@@ -70,7 +74,8 @@ export interface PipelineGraph { stages: Stage[]; edges: PipelineEdge[]; layout:
 export interface Pipeline extends PipelineGraph { id: string; name: string; purpose?: string; max_loops: number; failure_flow_id?: string | null; published_id?: string | null; changed?: boolean; inputs?: Record<string, unknown> | null; start_form?: Record<string, unknown> | null; lacks?: string[]; pins?: StepPins }
 export interface FlowVersionGraph { n: number; stages: Stage[]; edges: PipelineEdge[]; max_loops: number; layout: PipelineLayout }
 export interface FlowVersionInfo { id: string; n: number; name: string; about: string; author: string; created: number; published: boolean }
-export interface Agent { id: string; name: string; about: string; read_only: number; role: string; runtime: string; model: string; prompt: string; max_turns: number; connection_id: string | null; browser: number; internet: string; effort: string; skills: string; look: string }
+export interface Agent { id: string; name: string; about: string; read_only: number; role: string; runtime: string; model: string; prompt: string; max_turns: number; connection_id: string | null; browser: number; internet: string; effort: string; skills: string; look: string; subagents: number; seed?: string; seed_hash?: string; newer_prompt?: string | null; route?: { id: string; name: string; kind: string }[] }
+export type { ProblemGroup, ProblemLine } from '../../../server/src/shapes/problems.shared';
 export interface ToolServer { id: string; name: string; slug: string; kind: 'http' | 'stdio'; target: string; has_secrets: boolean; enabled: number; checked: number | null; ok: number; detail: string }
 export interface Skill { name: string; description: string; scope: 'project' | 'dock' | 'user' | 'plugin' | 'bundled'; origin: string; learned: string; path: string; enabled: boolean; pinned: boolean; loaded: number; lastLoaded: number | null; stale: boolean; archived: boolean; unmet: { kind: 'bin' | 'env' | 'os'; name: string }[]; installed: { source: string; ref: string; commit: string; at: number; edited: boolean } | null }
 export interface SkillChange { id: number; skill: string; file: string; op: 'create' | 'edit' | 'patch' | 'rollback' | 'remove'; actor: string; task_id: string | null; project_id: string | null; why: string; created: number; undone: number | null }
@@ -83,12 +88,22 @@ export interface Connection {
 }
 export const isStory = (task: Pick<Task, 'kind'>) => task.kind === 'story';
 export function storyProgress(story: Pick<Task, 'id'>, tasks: Task[]) { const own = tasks.filter((t) => t.parent_id === story.id); return { tasks: own, done: own.filter((t) => t.status === 'done').length }; }
-export const waitsFor = (task: Pick<Task, 'needs'>, tasks: Task[]): Task[] => needsOf(task).flatMap((id) => tasks.filter((t) => t.id === id && t.status !== 'done'));
+export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>, tasks: Task[]): Task[] => needsOf(task).flatMap((id) => tasks.filter((t) => t.id === id && !waitEnds(task, t)));
+export const isStopped = (task: Pick<Task, 'status'>): boolean => task.status === STOPPED_STATUS;
+export const answersFor = (task: Pick<Task, 'called_by' | 'pipeline_id'>, tasks: Task[]): Task | undefined => (task.called_by && !task.pipeline_id ? tasks.find((one) => one.id === task.called_by) : undefined);
+export interface EvidenceKind { id: string; key: string; name: string; shipped: string; applies: string; applies_combine: string; counts: string; shows: string; position: number; off: number }
+export interface GateCheck { left: string; operator: 'equals' | 'not_equals' | 'contains' | 'not_contains' | 'empty' | 'not_empty' | 'greater' | 'less' | 'matches'; right: string; value: string; passed: boolean }
+export interface GateHold { by: string; why: string; rule_id: string | null }
+export interface TaskGate { state: 'not_applicable' | 'satisfied' | 'unsatisfied' | 'overridden'; blocks: boolean; checks: GateCheck[]; holds: GateHold[]; held: boolean }
+export type EvidenceState = 'passed' | 'failed' | 'outdated' | 'missing';
+export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; shown: string }
 export interface TaskBadge { plugin: string; id: string; text: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple' }
 export interface TaskAction { plugin: string; id: string; label: string; command: string; icon: string }
 export interface Task { pages?: string; inputs?: string; called_by?: string | null; wake?: number | null; badges?: TaskBadge[];
   fields_damaged?: string[]; fields_off?: { key: string; value: string }[];
   pulse?: Pulse | null;
+  steers?: boolean;
+  steered?: boolean;
   id: string; project_id: string; title: string; description: string; status: Status;
   needs?: string;
   kind?: 'task' | 'story';
@@ -99,14 +114,20 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   ahead?: { name: string; kind: string }[];
   release_id?: string | null;
   worktree?: string | null;
-  pull?: { url: string; checks: 'passed' | 'failed' | '' } | null;
+  pulls?: PullShown[];
+  watch?: WatchShown | null;
   accept_label?: string;
   return_label?: string;
   archived?: number | null;
   author?: string; author_name?: string;
   waiting?: { kind: WaitKind; people: string[] } | null;
-  agent_id: string | null; branch: string | null; delivered?: string; session_id: string | null; pending_input: string;
-  activity: string; turns: number; tokens_in: number; tokens_out: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
+  decides?: boolean;
+  evidence?: EvidenceShown[];
+  gate?: TaskGate;
+  skips_delivery?: boolean;
+  origin?: string;
+  agent_id: string | null; branch: string | null; delivered?: string; conversation_id?: string | null; follow_up?: string; session_id: string | null; pending_input: string;
+  activity: string; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;
   pipeline_id: string | null; stage_id: string | null; loops: number; version_id?: string | null;
   skills: string;
   props: string;
@@ -119,31 +140,30 @@ export interface Trigger { id: string; project_id: string; name: string; cron: s
 export interface Environment { id: string; project_id: string; name: string; dir: string; refresh_command: string; status_command: string; stop_command: string; url: string; serves: string[]; state: 'unknown' | 'up' | 'down' | 'updating' | 'failed'; revisions: Record<string, string>; detail: string; checked: number | null; updated: number | null }
 export interface TaskProcess { id: string; project_id: string; task_id: string | null; name: string; command: string; port: number | null; started: number; state: 'running' | 'stopping' | 'ended'; url: string }
 export interface ServiceConnection { id: string; service: string; name: string; values: Partial<Record<string, string>>; oauth: boolean; signed_in: boolean; checked: number | null; ok: number; detail: string; reason: string; account: string; shared: boolean }
-export interface AgentSpend { project_id: string; agent_name: string; runs: number; tokens_in: number; tokens_out: number }
+export interface AgentSpend { project_id: string; agent_name: string; runs: number; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; weighted: number }
 export const connectionOf = <C extends { id: string; name: string }>(list: C[] | undefined, ref: string | undefined): C | undefined => (ref ? list?.find((c) => c.id === ref) ?? list?.find((c) => c.name.toLowerCase() === ref.toLowerCase()) : undefined);
 export const serviceOfRef = (list: { id: string; name: string; service: string }[] | undefined, ref: string | undefined): string | undefined => authorService(ref) ?? connectionOf(list, ref)?.service;
 export interface Described { author: string; homepage: string; repository: string; license: string; keywords: string[]; logo: string; brandColor: string; longDescription: string; screenshots: string[] }
 export interface PluginShown { described?: Described; ui?: PluginUi | null; id: string; name: string; version: string; source: 'core' | 'folder' | 'part'; state: 'on' | 'off' | 'failed'; error: string; about: string; steps: string[]; performs: string[]; services: string[]; commands: string[]; tools: string[]; hooks: string[]; tasks?: string[]; needs?: { kind: 'plugin' | 'connection'; id: string; met: boolean }[]; settings: boolean; log?: { at: number; text: string }[] }
-export interface DesktopUpdatePreferences { automatic: boolean; prerelease: boolean }
-export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[]; plugins?: PluginShown[]; plugins_folder?: string; services?: ServiceSpec[]; products?: ProductSpec[]; service_connections: ServiceConnection[]; processes?: TaskProcess[]; environments?: Environment[]; triggers?: Trigger[]; proposals?: { id: string; task_id: string }[]; notice_kinds: string[]; notice_channels: string[]; projects: Project[]; agents: Agent[]; tasks: Task[]; pipelines: Pipeline[]; flows?: Record<string, FlowVersionGraph>; runtimes: Runtime[]; language: Language; theme?: string; chat_model: string; chat_effort: string; setup_later: boolean; desktop_updates: DesktopUpdatePreferences; connections: Connection[]; tool_servers: ToolServer[]; step_types: StepTypeInfo[]; views?: SavedView[] }
+export interface DesktopUpdatePreferences { automatic: boolean; preview: boolean }
+export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[]; plugins?: PluginShown[]; plugins_folder?: string; services?: ServiceSpec[]; products?: ProductSpec[]; service_connections: ServiceConnection[]; processes?: TaskProcess[]; environments?: Environment[]; triggers?: Trigger[]; proposals?: { id: string; task_id: string }[]; notice_kinds: string[]; notice_channels: string[]; projects: Project[]; agents: Agent[]; tasks: Task[]; pipelines: Pipeline[]; flows?: Record<string, FlowVersionGraph>; runtimes: Runtime[]; language: Language; theme?: string; chat_model: string; chat_effort: string; setup_later: boolean; desktop_updates: DesktopUpdatePreferences; connections: Connection[]; tool_servers: ToolServer[]; step_types: StepTypeInfo[]; views?: SavedView[]; evidence_kinds?: EvidenceKind[] }
 
 export interface ViewSettings { layout: 'board' | 'table'; group: string; filter: Filter; sort: { property: string; desc: boolean } | null; lanes: boolean; open: 'side' | 'full' }
 export interface SavedView { id: string; project_id: string; collection: string; name: string; position: number; settings: ViewSettings }
 
-export const STATES: Status[] = ['backlog', 'ready', 'running', 'review', 'done', 'blocked'];
-export interface ProjectStatus { id: string; name: string; color: string; state: Status }
-export const STATUS_COLORS = ['gray', 'blue', 'orange', 'purple', 'green', 'red', 'yellow'];
+export { TASK_STATES as STATES, STATUS_COLORS, type ProjectStatus } from '../../../server/src/shapes/taskStates.shared';
 export function statusesOf(project: Pick<Project, 'statuses'> | undefined): ProjectStatus[] {
   try { const v: unknown = JSON.parse(project?.statuses || '[]'); return Array.isArray(v) ? (v as ProjectStatus[]) : []; } catch { return []; }
 }
 export const taskStatus = (task: Pick<Task, 'status' | 'status_id'>, list: ProjectStatus[]) => list.find((s) => s.id === task.status_id) ?? list.find((s) => s.state === task.status);
 export const isLanding = (status: ProjectStatus, list: ProjectStatus[]) => list.find((s) => s.state === status.state)?.id === status.id;
 
+export { REQUEST_HEADER };
 const SIGNED_OUT = 401;
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : undefined,
+    headers: { [REQUEST_HEADER]: '1', ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -152,9 +172,11 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
   return data;
 }
 
-export const tellTask = (task: Pick<Task, 'id' | 'status'>, text: string) => (task.status === 'review' ? api(`/tasks/${task.id}/reject`, 'POST', { comment: text }) : api(`/tasks/${task.id}/message`, 'POST', { text }));
+export const tellTask = (task: Pick<Task, 'id' | 'decides'>, text: string) => (task.decides ? api(`/tasks/${task.id}/reject`, 'POST', { comment: text }) : api(`/tasks/${task.id}/message`, 'POST', { text }));
+export const moveTaskTo = (task: Pick<Task, 'id'>, status: Status) => api<Task>(`/tasks/${task.id}`, 'PATCH', { status });
+export { AGENTS_ONLY, MOVER, personMoves, readMove, STATUS_EVENT, type StatusMove } from '../../../server/src/shapes/taskMoves.shared';
 
-export interface ChatLine { id: number; project_id: string; ts: number; role: 'user' | 'agent' | 'tool' | 'system' | 'decision' | 'shell' | 'failure' | 'summary'; text: string; images: string; uuid?: string | null }
+export interface ChatLine { id: number; project_id: string; ts: number; role: 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up'; text: string; images: string; uuid?: string | null; outcome: string }
 export interface Decision { task_id: string; summary: string; options: { label: string; action: string; comment: string }[]; chosen: number | null; result: string | null; outdated?: boolean }
 export function decisionOf(line: ChatLine): Decision | null {
   try {
@@ -168,7 +190,7 @@ export type NoticeRules = Record<string, Record<string, boolean>>;
 export const noticeRules = (project: Project): NoticeRules => { try { return JSON.parse(project.notify || '{}') as NoticeRules; } catch { return {}; } };
 export interface StreamedEntities { task: Task; event: TaskEvent; message: ChatLine; notice: Notice; pipeline: Pipeline }
 export type Streamed = StreamEvent<StreamedEntities>;
-export type ChatSignal = Extract<Streamed, { type: 'chat' | 'chat_update' | 'chat_busy' | 'chat_queue' | 'chat_aside' | 'chat_cleared' | 'chat_draft' | 'chat_question' }>;
+export type ChatSignal = Extract<Streamed, { type: 'chat' | 'chat_update' | 'chat_busy' | 'chat_queue' | 'chat_returned' | 'chat_aside' | 'chat_cleared' | 'chat_draft' | 'chat_question' }>;
 export type { ChatQuestion };
 type ChatListener = (s: ChatSignal) => void;
 const chatListeners = new Set<ChatListener>();
@@ -228,4 +250,17 @@ export function routeOptions(state: Pick<State, 'agents' | 'pipelines'>, t: Dict
   ];
 }
 
+export interface AskShown {
+  id: string; kind: string; asker: 'task' | 'here' | 'lead'; subject: string; tool: string; risk: string; why: string; place: string; project_id: string;
+  task_id: string | null; run_id: string | null; session_id: string | null; conversation_id: string | null; agent: string; person: string | null;
+  status: 'open' | 'answered' | 'withdrawn'; choice: string | null; note: string; answered_by: string; answered_at: number | null; rule_id: string | null; asked_at: number;
+  options: string[]; patterns: string[];
+}
+export interface PermissionRule {
+  id: string; kind: string; pattern: string; match: string; effect: 'allow' | 'ask' | 'deny'; place: 'any' | 'inside' | 'outside'; scope: string; scope_id: string;
+  origin: 'set' | 'answer' | 'template'; template: string; category: string; risk: string; remember: number; once: number; note: string; by: string; ask_id: string | null;
+  at: number; last_used: number | null; revoked_at: number | null; revoked_by: string;
+}
+export interface PermissionList { open: AskShown[]; answered: AskShown[]; rules: PermissionRule[]; template: string }
+export const ASKS_CHANGED = 'duckdock-asks';
 export const command = <T,>(name: string, input: object = {}) => api<{ output: T }>(`/commands/${name}`, 'POST', input).then((r) => r.output);

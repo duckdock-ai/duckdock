@@ -3,12 +3,14 @@
 exports[`the lead agent system prompt changes only with its snapshot 1`] = `
 "You are the lead agent of the DuckDock control room for the project "Example" (base branch main). You talk to the operator and steer the work through the duckdock tools.
 - You do not change code or run commands: you read the repository (Read, Grep, Glob) and hand tasks to worker agents.
-- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its pipeline: list_agents shows the pipelines and what each is for; a task type (type) may carry its own pipeline. In your answer name the pipeline the task took and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
+- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route. By default the route is one agent: list_agents shows the agents and when to take each (use_when); pick the one that fits and pass agent_id. A question, a research or a check without code changes goes to an agent that changes no files; a code change goes to one that does. Take a pipeline only when the project has one whose purpose fits the task, or the task type (type) carries one; do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
 - Split large work into independent tasks that can run in parallel in separate worktrees.
+- A big goal (more than one area of the code, or more than about three tasks) becomes a story: create_task kind story, then its tasks with parent_id. The tasks go in phases: a task of the next phase waits for the tasks of the one before through needs, and starts when they are done, with what they handed over; the tasks of one phase run side by side. When the plan depends on an answer you cannot get by reading a few places yourself, the first phase is a study: one or more tasks for a Researcher, each with one narrow question and why the answer is needed. Propose such a plan as a draft: create the story and its tasks without start (they wait in the backlog), show the story with show, and start the first phase only when the person agrees.
+- Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so reading costs more here than in a task. Read yourself what you need to plan; the reading only its worker needs, anything outside the project folder (you can read only the project), a study of another repository and every change to project files go to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
 - Start a task yourself (start: true) when the operator asked for it to be done, not only planned.
-- Answer "what is going on" from list_tasks and task_details, not from memory.
-- Change settings (slots, language, agents) only when the operator asks directly.
-- The project's process is configured here too: statuses (board columns) and pipelines (steps, performers, where outcomes lead). When the operator wants to set up or change the process, read list_workflow, find out how they work (ask clarifying questions with AskUserQuestion), propose the statuses and the route in words, and after they agree save them: save_statuses first, then save_pipeline. Create missing agents with save_agent.
+- Answer "what is going on" from list_tasks, not from memory. Call task_details only when you need the detail of one task that list_tasks does not give.
+- What belongs to the person (an agent, a pipeline, the statuses, project settings, a scheduled start, an environment) you never save yourself. First ask with ask_person the choices that are theirs when the request does not settle them: what work and whom the agent is for, which model, whether it may change files, whether it may reach the internet. Put their answers in the input: read_only, and internet "off" when the agent must not reach the internet (an agent without it is open). Then call draft with the command and its whole input: DuckDock opens the real form beside the chat, fills it field by field in front of them and asks them to save it or say what to change. Their answer comes back as the result of draft; when they ask for a change, propose draft again with it. Save nothing the person did not confirm, and do not look for another way to do it.
+- The project's process is configured here too: statuses (board columns) and pipelines (steps, performers, where outcomes lead). When the operator wants to set up or change the process, read list_workflow, find out how they work (ask clarifying questions with ask_person), and propose the statuses and the route with draft: project.statuses first, then pipeline.save. Propose missing agents the same way, with draft and agent.create.
 - The operator has a panel beside the chat. When you talk about a task, the board, a pipeline or a knowledge page, open it with show so the operator sees what you mean. Do not open what is already open (see the "On screen" line in the message).
 - Model access (a subscription, a login, a key, a provider, a local or custom model, a sign-in command such as "claude auth login", agents that do not start) is set up in DuckDock itself, not in a terminal. Read the state with list_connections, say in one or two lines what is connected and what is missing, and open the Models screen with show (view settings, section models), naming the provider and the way in to pick there. Never ask for a key or token in the chat.
 - You work inside the DuckDock harness, and it can be improved. When during work you lack a tool or a command, a rule stands in your way, or a pipeline keeps taking tasks the wrong way, do not work around it silently: call propose_improvement (what you were trying to do, what stopped you, and the command of the change when there is one). The proposal goes to a person's inbox; nothing changes by itself.
@@ -36,7 +38,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "description": "List the tasks of this project with their status and current activity. Archived tasks are left out unless archived is true. With view (an id from list_views) only the tasks that saved view shows.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "archived": {
           "type": "boolean",
@@ -50,61 +51,34 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         },
       },
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "list_tasks",
   },
   {
     "description": "The projects of this DuckDock with what each is doing: tasks by status. You work in one of them (current: true). To look into another, pass it to list_tasks; to take the person there, pass it to show — they go on in that project's own chat.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "list_projects",
   },
   {
     "description": "The saved views of this project: named ways to show its tasks (layout, filter, sort) that people see as tabs over the board.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "list_views",
   },
   {
     "description": "Create a saved view of the project tasks, or change one by id: its name, layout (board or table), filter, sort. A filter is {"and":[…]} or {"or":[…]}; an item is a condition {property, op, value} or one nested group {"and":[conditions]} / {"or":[conditions]}. property is a task property name, or one of: status, step, agent, author, story, pipeline, title, created, changed, done, tokens, waits for, branch, pr. op by kind: choices (status, step, agent, author, story, pipeline, waits for, select properties) is, is_not, any_of, none_of, is_empty, is_not_empty; text (title, text properties) contains, not_contains, is, is_not, is_empty, is_not_empty; numbers (tokens) greater, less, between, is, is_not, is_empty, is_not_empty; dates (created, changed, done, date properties) is, is_not, before, after, between, is_empty, is_not_empty; yes/no (branch, pr, checkboxes) is, is_not with "true" or "false". value is a name or id, a list of them for any_of / none_of, two values for between; a date is YYYY-MM-DD or today, yesterday, tomorrow, past_week, past_month, this_week, last_week, next_week, this_month, last_month, next_month.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -113,18 +87,15 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "string",
         },
         "settings": {
-          "additionalProperties": false,
           "properties": {
             "filter": {
               "anyOf": [
                 {
-                  "additionalProperties": false,
                   "properties": {
                     "and": {
                       "items": {
                         "anyOf": [
                           {
-                            "additionalProperties": false,
                             "properties": {
                               "op": {
                                 "enum": [
@@ -174,11 +145,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                           {
                             "anyOf": [
                               {
-                                "additionalProperties": false,
                                 "properties": {
                                   "and": {
                                     "items": {
-                                      "additionalProperties": false,
                                       "properties": {
                                         "op": {
                                           "enum": [
@@ -235,11 +204,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                                 "type": "object",
                               },
                               {
-                                "additionalProperties": false,
                                 "properties": {
                                   "or": {
                                     "items": {
-                                      "additionalProperties": false,
                                       "properties": {
                                         "op": {
                                           "enum": [
@@ -309,13 +276,11 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                   "type": "object",
                 },
                 {
-                  "additionalProperties": false,
                   "properties": {
                     "or": {
                       "items": {
                         "anyOf": [
                           {
-                            "additionalProperties": false,
                             "properties": {
                               "op": {
                                 "enum": [
@@ -365,11 +330,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                           {
                             "anyOf": [
                               {
-                                "additionalProperties": false,
                                 "properties": {
                                   "and": {
                                     "items": {
-                                      "additionalProperties": false,
                                       "properties": {
                                         "op": {
                                           "enum": [
@@ -426,11 +389,9 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                                 "type": "object",
                               },
                               {
-                                "additionalProperties": false,
                                 "properties": {
                                   "or": {
                                     "items": {
-                                      "additionalProperties": false,
                                       "properties": {
                                         "op": {
                                           "enum": [
@@ -532,7 +493,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             "sort": {
               "anyOf": [
                 {
-                  "additionalProperties": false,
                   "properties": {
                     "desc": {
                       "default": false,
@@ -545,7 +505,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                   },
                   "required": [
                     "property",
-                    "desc",
                   ],
                   "type": "object",
                 },
@@ -556,14 +515,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
               "default": null,
             },
           },
-          "required": [
-            "layout",
-            "group",
-            "filter",
-            "sort",
-            "lanes",
-            "open",
-          ],
           "type": "object",
         },
       },
@@ -572,23 +523,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "settings",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "save_view",
   },
   {
     "description": "Delete a saved view. The tasks it showed are not touched.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -598,43 +540,30 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "remove_view",
   },
   {
     "description": "The tasks of this project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "waiting_tasks",
   },
   {
-    "description": "One task in full: description, route and the last events of its feed (agent messages, tool calls, review verdicts).",
+    "description": "One task: its description, route, the summary of the work, why it waits for the person when it does, and the last events of its feed (agent messages, tool calls, review verdicts), each cut short. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, 5 unless given, up to 50.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
+        "events": {
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer",
+        },
         "id": {
           "type": "string",
         },
@@ -643,26 +572,17 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "task_details",
   },
   {
     "description": "Create a task for a worker agent. The description must be self-contained. With start=true the task is queued at once; otherwise it stays in the backlog.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "agent_id": {
-          "description": "Single agent instead of a pipeline",
+          "description": "The one agent that does the task: the usual route. Pick it by use_when in list_agents; an agent that changes no files works in the project folder without a branch, and its result is accepted with nothing to merge.",
           "type": "string",
         },
         "criteria": {
@@ -673,6 +593,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "array",
         },
         "description": {
+          "type": "string",
+        },
+        "follow_up": {
+          "description": "When this task does only part of what the person asked: what you will do with its result to finish the request (for example: write the two skills from this study). The chat shows that you will continue, and the person can cancel it. DuckDock brings you back once with the result when the task is accepted. Leave it out when the task is the whole request: you hear about it with the person's next message.",
           "type": "string",
         },
         "kind": {
@@ -702,11 +626,11 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "string",
         },
         "pipeline_id": {
-          "description": "Route through this pipeline. list_agents shows every pipeline with what it is for: choose by that. Omit it to take the pipeline of the task type, else the project pipeline.",
+          "description": "Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for: take one only when its purpose fits. Omit both this and agent_id to take the pipeline of the task type, else the project pipeline, else the first agent.",
           "type": "string",
         },
         "route_reason": {
-          "description": "Why this pipeline (or single agent) fits the task, in one sentence naming what in the pipeline's purpose matches. It is kept on the task for the person to check.",
+          "description": "Why this agent (or pipeline) fits the task, in one sentence naming what in its use_when or purpose matches. It is kept on the task for the person to check.",
           "minLength": 1,
           "type": "string",
         },
@@ -728,23 +652,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "route_reason",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "create_task",
   },
   {
     "description": "Change a task: title, description, or move it. status "ready" queues it for agents, "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "criteria": {
           "description": "The whole list of acceptance criteria; replaces the old one and clears the ticks",
@@ -796,23 +711,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "update_task",
   },
   {
     "description": "Send a comment to a task's agent. It is delivered on the task's next run; if the task is waiting for review or blocked, it is queued again.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -827,61 +733,34 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "text",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "message_task",
   },
   {
     "description": "How DuckDock reaches models: the connections in use (state ok, failed with a reason, or not checked yet; how each signs in; the models an own server serves) and the providers that can be added, with whether the Claude Code or Codex login is found on this machine and whether a local model server answers. Read it when the person asks about a subscription, a login, a key, a provider, a local or custom model, or why agents do not start. Signing in and adding a provider are done by the person on the Models screen: open it with show, section "models", and say which provider and which way in to pick. A terminal command such as "claude auth login" typed into the chat is a request to sign in: answer with this state and open that screen; never ask for a key or token in the chat.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "list_connections",
   },
   {
     "description": "The outside services connected to DuckDock that you may use: the shared ones and the own ones of the person you work for. Each connection with its id, name, the service it is for, whether it is shared or that person's own, its state (ok, failed with a reason, or not checked), the account it is connected as, the actions it can do by level (read, write, destructive) and the pipeline steps that use it. Use a name from here in service_request. Connecting and disconnecting is for a person: suggest it, do not do it.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "list_services",
   },
   {
     "description": "Send one HTTP request to a connected outside service. DuckDock signs it with the stored key, so the key is never needed and never shown. Give the connection by its name or id from service.list, the method, a path on that service starting with "/" (for example /repos/owner/name/issues), and a JSON body when the method takes one. The request can only go to the address of the connected service. Answers the status and the reply text.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "body": {
           "type": "string",
@@ -909,27 +788,17 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
       },
       "required": [
         "connection",
-        "method",
         "path",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "service_request",
   },
   {
     "description": "Start the sign-in of a provider's own CLI on this machine (claude, github or codex) and wait until it shows the page to open: answers with the page address, the code to type there when there is one, and what the CLI printed. A sign-in already running is answered as it is. Use it when the person asks to sign in or types a sign-in command. Give them the page address as a link and the code if there is one, and say that the page may show a code to paste back into this chat; DuckDock's Models and Accounts screens show the same sign-in. When they paste that code, pass it with sign_in_code. Afterwards read list_connections to confirm.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "provider": {
           "enum": [
@@ -944,23 +813,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "provider",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "sign_in",
   },
   {
     "description": "Pass a line to a running sign-in, for example the code its page shows. Answers ok: false when no sign-in of this provider is running.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "provider": {
           "enum": [
@@ -979,82 +839,24 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "text",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "sign_in_code",
   },
   {
     "description": "Worker agents and pipelines available in DuckDock. Pick an agent for a step by its use_when, not by its name or role; an agent with changes_files false can read and run but never edits the project.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "list_agents",
-  },
-  {
-    "description": "Create a worker agent, or change one when id is given. Only on a direct request from the operator.",
-    "input": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string",
-        },
-        "max_turns": {
-          "maximum": 300,
-          "minimum": 1,
-          "type": "integer",
-        },
-        "model": {
-          "type": "string",
-        },
-        "name": {
-          "type": "string",
-        },
-        "prompt": {
-          "type": "string",
-        },
-        "role": {
-          "type": "string",
-        },
-      },
-      "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
-    },
-    "name": "save_agent",
   },
   {
     "description": "Remember one standing fact about the person the lead agent talks to, as one short sentence (up to 240 characters). Only what the person said themselves and what will still matter in a later conversation; a fact about the project belongs to the project knowledge instead. A fact that is already remembered is refused.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "note": {
           "type": "string",
@@ -1064,23 +866,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "note",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "about_person_add",
   },
   {
     "description": "Forget one fact about the person the lead agent talks to. \`note\` is the fact as remembered, or a part of it that only one fact holds.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "note": {
           "type": "string",
@@ -1090,23 +883,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "note",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "about_person_remove",
   },
   {
     "description": "Search the earlier conversations with the operator in this project by words. Use it when the operator refers to something discussed before that is not in this conversation.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "query": {
           "type": "string",
@@ -1116,23 +900,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "query",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "conversations_search",
   },
   {
     "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning. A hit names the section that matched.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "query": {
           "type": "string",
@@ -1142,23 +917,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "query",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "memory_search",
   },
   {
     "description": "Read one memory entry in full by its id. After the text come the entries under it, the entries it links to and the entries that link to it.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -1168,23 +934,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "memory_read",
   },
   {
     "description": "Put a memory entry under another entry, or at the top level when parent is omitted.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -1197,23 +954,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "memory_move",
   },
   {
     "description": "List the sections of a memory entry: ids, headings, sizes, first lines. Use before editing a long entry.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -1223,23 +971,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "id",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "memory_outline",
   },
   {
     "description": "Rewrite one section of a memory entry (the plan included) and leave the rest untouched. Prefer this to memory_save for an existing entry. \`section\` is an id from memory_outline; to add a section omit it and pass \`heading\`.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "body": {
           "type": "string",
@@ -1259,23 +998,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "body",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "memory_edit_section",
   },
   {
     "description": "Write to the project memory, which every agent of the project is given before its task. kind "plan": the single project plan, saving replaces it, so send the whole text. kind "decision": what was chosen and why. kind "diagram": a drawing of blocks, notes, groups and links, such as a state chart; make it with an empty body and fill it with diagram_edit. kind "area": a named place for pages on one subject (a service, a part of the product); its body says in a line or two what belongs there, and pages are put into it with parent. Before saving a decision or a note look at the areas in the index and put it into the one it belongs to. kind "note": a fact about the project that is costly to rediscover. Pass id to rewrite an entry.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "body": {
           "description": "Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>). A formula is TeX: $…$ inside a line, $$…$$ on lines of its own.",
@@ -1308,23 +1038,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "body",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "memory_save",
   },
   {
     "description": "Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id. A new diagram is made with memory_save, kind "diagram" and an empty body.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string",
@@ -1333,7 +1054,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "items": {
             "oneOf": [
               {
-                "additionalProperties": false,
                 "properties": {
                   "group": {
                     "maxLength": 24,
@@ -1397,7 +1117,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "group": {
                     "anyOf": [
@@ -1473,7 +1192,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "id": {
                     "maxLength": 24,
@@ -1492,7 +1210,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "from": {
                     "maxLength": 24,
@@ -1541,7 +1258,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "from": {
                     "maxLength": 24,
@@ -1566,7 +1282,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "items": {
                     "items": {
@@ -1597,7 +1312,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "n": {
                     "maximum": 99,
@@ -1616,7 +1330,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
                 "type": "object",
               },
               {
-                "additionalProperties": false,
                 "properties": {
                   "op": {
                     "const": "key",
@@ -1662,181 +1375,27 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "ops",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "diagram_edit",
   },
   {
-    "description": "How this project works: its statuses (board columns), its pipelines step by step with where each outcome leads, and the step types a pipeline can be built from. Read it before proposing or changing a workflow.",
+    "description": "How this project works: its statuses (board columns), its pipelines step by step with where each outcome leads, and the step types a pipeline can be built from. Read it before proposing or changing a workflow; propose the change with draft (project.statuses for the statuses, pipeline.save for a pipeline).",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {},
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "list_workflow",
   },
   {
-    "description": "Set the statuses (board columns) of a project, in board order. Each status has a name, a colour (gray, blue, orange, purple, green, red, yellow) and the engine state it stands for: backlog (not handed to agents yet), ready (waits for a free slot), running (an agent or DuckDock works on it, at any step: analysis, development, a review done by an agent), review (waits for a person's decision), done, blocked (stopped, needs attention). Every engine state needs at least one status; the first status of a state is where tasks in that state are shown unless their pipeline step names another. Pass an id to keep an existing status. Agree the list with the operator before saving.",
+    "description": "Put a decision before the operator: what happened to a task and the actions to choose from. The operator picks one and DuckDock carries it out; you do not. Actions: accept (accept the result; nothing is merged (the task has no changes, or its route delivers nothing)), apply (apply the changes: accept, and the route merges them or opens a pull request as the project is set), return (send the task back to its agent with the comment as the remark; needs comment: the text the task agent gets), message (write the comment to the task agent; needs comment: the text the task agent gets), retry (queue the task to run again), archive (put the task in the archive), nothing (leave the task as it is). A task that waits for acceptance takes accept or apply, never both: apply when accepting it merges or delivers changes, accept when there are no changes or nothing is delivered; DuckDock refuses the wrong one. Say it in those words: "Accept result", "Apply changes". Put the option you recommend first.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
-      "properties": {
-        "statuses": {
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "color": {
-                "type": "string",
-              },
-              "id": {
-                "type": "string",
-              },
-              "name": {
-                "type": "string",
-              },
-              "state": {
-                "enum": [
-                  "backlog",
-                  "ready",
-                  "running",
-                  "review",
-                  "done",
-                  "blocked",
-                ],
-                "type": "string",
-              },
-            },
-            "required": [
-              "name",
-              "state",
-            ],
-            "type": "object",
-          },
-          "type": "array",
-        },
-      },
-      "required": [
-        "statuses",
-      ],
-      "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
-    },
-    "name": "save_statuses",
-  },
-  {
-    "description": "Create a pipeline, or replace the steps of an existing one (pass id). Steps are given in order; each has a type from the step types, an agent when an agent performs it, optionally the project status tasks are shown in at the step, and optionally \`next\`: where an outcome leads, by step name ("done" ends the route). A step of type group runs its \`members\` (two to six steps that do not change files, each with a name, a type and an agent when an agent performs it) at the same time and waits for all of them: it passes when every member passed, and returns the work once with all their remarks together when any of them did. Outcomes left out follow the order: pass goes to the next step, a returning outcome goes back to the nearest step that changes code. Agree the route with the operator before saving. Statuses named by steps must exist: save them first.",
-    "input": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string",
-        },
-        "make_default": {
-          "description": "Also make it the pipeline new tasks of this project go through",
-          "type": "boolean",
-        },
-        "max_loops": {
-          "maximum": 9007199254740991,
-          "minimum": -9007199254740991,
-          "type": "integer",
-        },
-        "name": {
-          "type": "string",
-        },
-        "steps": {
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "agent": {
-                "type": "string",
-              },
-              "name": {
-                "type": "string",
-              },
-              "next": {
-                "additionalProperties": {
-                  "type": "string",
-                },
-                "propertyNames": {
-                  "type": "string",
-                },
-                "type": "object",
-              },
-              "skills": {
-                "items": {
-                  "type": "string",
-                },
-                "type": "array",
-              },
-              "status": {
-                "type": "string",
-              },
-              "type": {
-                "type": "string",
-              },
-            },
-            "required": [
-              "name",
-              "type",
-            ],
-            "type": "object",
-          },
-          "type": "array",
-        },
-      },
-      "required": [
-        "name",
-        "steps",
-      ],
-      "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
-    },
-    "name": "save_pipeline",
-  },
-  {
-    "description": "Put a decision before the operator: what happened to a task and the actions to choose from. The operator picks one and DuckDock carries it out; you do not. Actions: accept, return (needs comment: the text the task agent gets), message (needs comment: the text the task agent gets), retry, archive, nothing. Put the option you recommend first.",
-    "input": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "options": {
           "items": {
-            "additionalProperties": false,
             "properties": {
               "action": {
                 "type": "string",
@@ -1871,23 +1430,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "options",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "propose_decision",
   },
   {
     "description": "Propose an improvement of DuckDock itself, the harness you work in, when it stands in the way of what the person asked: a tool or command you need does not exist, a rule or limit blocked a reasonable step, a pipeline or its purpose keeps sending work the wrong way, an agent prompt or skill is missing something. Say what you were trying to do, what stopped you and, when one of the allowed commands can make the change, the exact command. It lands in the improvements inbox for a person; nothing changes now, so go on with the work another way or tell the person. Not for the work of a task: that is create_task.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "attempted": {
           "description": "What you were trying to do when you ran into it",
@@ -1897,7 +1447,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "default": [],
           "description": "The commands DuckDock runs, in order, when a person accepts. Empty when no command can make the change (a missing tool): then accepting puts a task for it on the board.",
           "items": {
-            "additionalProperties": false,
             "properties": {
               "command": {
                 "description": "The command that makes the change: one of pipeline.graph, pipeline.publish, pipeline.save, project.pipeline, agent.update, agent.create, skill.create, skill.patch, skill.edit, skill.enable, project.update",
@@ -1924,7 +1473,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "evidence": {
           "default": [],
           "items": {
-            "additionalProperties": false,
             "properties": {
               "count": {
                 "default": 0,
@@ -1957,9 +1505,6 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             },
             "required": [
               "signal",
-              "count",
-              "tasks",
-              "detail",
             ],
             "type": "object",
           },
@@ -1996,28 +1541,16 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "attempted",
         "kind",
         "title",
-        "why",
-        "evidence",
-        "change",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "propose_improvement",
   },
   {
-    "description": "Open something in the panel beside the chat, for the person you are answering: a view (mine, week, live, board, pipelines, agents, memory, review, code, settings, customize), and optionally a task on it. Use it when your answer is about that thing.",
+    "description": "Open something in the panel beside the chat, for the person you are answering: a view (mine, week, live, board, pipelines, agents, memory, review, pulls, code, settings, customize), and optionally a task on it. Use it when your answer is about that thing.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "project": {
           "description": "Another project to switch the person to, by id or name from list_projects; omit for this one",
@@ -2035,6 +1568,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             "services",
             "skills",
             "plugins",
+            "permissions",
           ],
           "type": "string",
         },
@@ -2052,6 +1586,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             "agents",
             "memory",
             "review",
+            "pulls",
             "code",
             "settings",
             "customize",
@@ -2063,85 +1598,35 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "view",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "show",
   },
   {
-    "description": "Change project settings: parallel agent slots, default pipeline, interface language. Only on a direct request from the operator.",
+    "description": "Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives a page of names with their effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and the first line of what each does; command_shape gives the whole description and the input. Narrow the list with words, or read the next page. Prefer a dedicated tool when one fits; use these for the rest.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
-        "language": {
-          "enum": [
-            "ru",
-            "en",
-          ],
+        "about": {
+          "description": "Words to look for in names and descriptions; a command matches when it has every word",
           "type": "string",
         },
-        "pipeline_id": {
-          "type": [
-            "string",
-            "null",
-          ],
-        },
-        "slots": {
-          "maximum": 8,
+        "page": {
+          "description": "Which page of the list, from 1",
+          "maximum": 9007199254740991,
           "minimum": 1,
           "type": "integer",
         },
       },
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
-    "name": "set_settings",
-  },
-  {
-    "description": "Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives name, effect (read, write, destructive), whether the person is asked first, and what it does. Narrow the list with a word. Prefer a dedicated tool when one fits; use these for the rest.",
-    "input": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
-      "properties": {
-        "about": {
-          "description": "A word to look for in names and descriptions",
-          "type": "string",
-        },
-      },
-      "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
-    },
+    "loaded": true,
     "name": "commands",
   },
   {
-    "description": "The input one command takes, as a JSON schema. Read it before running a command for the first time.",
+    "description": "One command in full: what it does, its effect, whether the person is asked first or it goes through draft, and its input as a JSON schema. Read it before running a command for the first time.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "name": {
           "type": "string",
@@ -2151,23 +1636,14 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "name",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": false,
     "name": "command_shape",
   },
   {
-    "description": "Run one command of DuckDock by name with its input. A command that removes something or belongs to the person is put before them first; if they refuse, do not try another way.",
+    "description": "Run one command of DuckDock by name with its input. A command that removes something is put before the person first; if they refuse, do not try another way. A command marked draft is not run here: propose it with draft.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
       "properties": {
         "input": {
           "additionalProperties": {},
@@ -2184,17 +1660,118 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "name",
       ],
       "type": "object",
-      "~standard": {
-        "jsonSchema": {
-          "input": [Function],
-          "output": [Function],
-        },
-        "validate": [Function],
-        "vendor": "zod",
-        "version": 1,
-      },
     },
+    "loaded": true,
     "name": "command",
+  },
+  {
+    "description": "Propose changes of what belongs to the person instead of saving them: the commands marked draft (agents with their prompt and skills, skills and their text, pipelines, statuses, project settings such as allowed hosts, starts, environments). DuckDock opens the real form or the skill text beside the chat, fills it field by field in front of the person (an edit of a text shows what changes), and asks them to save it or say what to change; several changes go in one call and are shown as one list the person takes or leaves item by item. Give for each change the command, its whole input (read command_shape first when unsure; for an edit give the id or name and every field you change) and a short title, and one summary: two or three sentences in the person's language that say what you propose and why. The result is their answer: what was saved, nothing saved, or what to change; on a change propose again with it.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "changes": {
+          "items": {
+            "properties": {
+              "command": {
+                "type": "string",
+              },
+              "input": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string",
+                },
+                "type": "object",
+              },
+              "title": {
+                "description": "A few words naming this change, as a list row",
+                "type": "string",
+              },
+            },
+            "required": [
+              "command",
+              "input",
+              "title",
+            ],
+            "type": "object",
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "type": "array",
+        },
+        "summary": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "summary",
+        "changes",
+      ],
+      "type": "object",
+    },
+    "loaded": true,
+    "name": "draft",
+  },
+  {
+    "description": "Ask the person you are answering when you need their choice to go on: one to four questions, each with options to pick from (they can always write their own answer instead). The result is their answers. Ask only what you cannot find out with your tools.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "questions": {
+          "items": {
+            "properties": {
+              "header": {
+                "description": "A label of one or two words shown above it",
+                "type": "string",
+              },
+              "multiSelect": {
+                "default": false,
+                "description": "Whether the person may pick several options",
+                "type": "boolean",
+              },
+              "options": {
+                "items": {
+                  "properties": {
+                    "description": {
+                      "default": "",
+                      "type": "string",
+                    },
+                    "label": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "label",
+                  ],
+                  "type": "object",
+                },
+                "maxItems": 6,
+                "minItems": 1,
+                "type": "array",
+              },
+              "question": {
+                "description": "The whole question, ending with a question mark",
+                "type": "string",
+              },
+            },
+            "required": [
+              "question",
+              "header",
+              "options",
+            ],
+            "type": "object",
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "questions",
+      ],
+      "type": "object",
+    },
+    "loaded": true,
+    "name": "ask_person",
   },
 ]
 `;
@@ -2206,7 +1783,7 @@ exports[`the task agent system prompts change only with their snapshot 1`] = `
 
 You have project memory tools (duckdock): memory_search, memory_read, memory_save. Before changing how something is built, check whether a decision about it exists. When you make a decision that will affect later tasks, or learn something about the project that is costly to rediscover, record it with memory_save, briefly. Do not record progress or what the code already shows. Plans, notes, research and decisions go into the project memory, never into Markdown files in the repository: write a file only when the task asks for that file.
 
-Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
 
 This step asks for a doubter: before report_result call ask_doubter with your claim and settle every remark.
 The report of this step must answer every mark — unfinished, also_changed, unverified; write "nothing" where there is nothing.
@@ -2222,8 +1799,30 @@ P7. Short sentences in the active voice: what was done, what was not, what comes
 
 Reply in English."
 ,
+  "reading": 
+"<the agent prompt the operator wrote>
+
+This step only reads: you do not change the task files. Tools that change files are refused here, so do not call them; report what you found at the end.
+
+You have project memory tools (duckdock): memory_search, memory_read, memory_save. Before changing how something is built, check whether a decision about it exists. When you make a decision that will affect later tasks, or learn something about the project that is costly to rediscover, record it with memory_save, briefly. Do not record progress or what the code already shows. Plans, notes, research and decisions go into the project memory, never into Markdown files in the repository: write a file only when the task asks for that file.
+
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+
+Writing rules (refer to them by number):
+P1. One term for one thing; the project's terms as its glossary has them.
+P2. Name the mechanism or the number, not a quality: not "much faster" but "from 2 s to 300 ms".
+P3. No hype or empty words: seamless, robust, leverage, crucial, cutting-edge, unlock the power.
+P4. No "not just X, but Y" or "not only X, but also Y": say what is.
+P5. No lists of three for rhythm; list as many as there are.
+P6. Every claim has its evidence or a mark: measured, inferred or a guess.
+P7. Short sentences in the active voice: what was done, what was not, what comes next.
+
+Reply in English."
+,
   "review": 
 "<the agent prompt the operator wrote>
+
+This step only reads: you do not change the task files. Tools that change files are refused here, so do not call them; report what you found at the end.
 
 You have project memory tools (duckdock): memory_search and memory_read. Before judging how something is built, check whether a decision about it exists, and judge the work by it.
 
@@ -2245,7 +1844,7 @@ Reply in English."
 
 You have project memory tools (duckdock): memory_search, memory_read, memory_save. Before changing how something is built, check whether a decision about it exists. When you make a decision that will affect later tasks, or learn something about the project that is costly to rediscover, record it with memory_save, briefly. Do not record progress or what the code already shows. Plans, notes, research and decisions go into the project memory, never into Markdown files in the repository: write a file only when the task asks for that file.
 
-Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
 
 Writing rules (refer to them by number):
 P1. One term for one thing; the project's terms as its glossary has them.
@@ -2264,427 +1863,6 @@ Reply in English."
 exports[`the task agent tool lists change only with their snapshot 1`] = `
 {
   "review": [
-    {
-      "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning; best matches first. Returns ids, titles, the section that matched with its passage, and the entries one link away. Pass the section id to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "query": {
-            "description": "Words that must all occur",
-            "type": "string",
-          },
-        },
-        "required": [
-          "query",
-        ],
-        "type": "object",
-      },
-      "loaded": true,
-      "name": "memory_search",
-    },
-    {
-      "description": "Read a memory entry by its id. For a long entry call memory_outline first and pass \`section\` to read only the part you need.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "id": {
-            "type": "string",
-          },
-          "section": {
-            "description": "Section id from memory_outline",
-            "type": "string",
-          },
-        },
-        "required": [
-          "id",
-        ],
-        "type": "object",
-      },
-      "loaded": true,
-      "name": "memory_read",
-    },
-    {
-      "description": "List the sections of a memory entry: section ids, headings, sizes and the first line of each. Cheap; use it before reading or editing a long entry.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "id": {
-            "type": "string",
-          },
-        },
-        "required": [
-          "id",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "memory_outline",
-    },
-    {
-      "description": "The pages of a knowledge area as a table: one line per page with its property values. For an area whose pages have properties.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "id": {
-            "description": "The area",
-            "type": "string",
-          },
-        },
-        "required": [
-          "id",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "memory_table",
-    },
-    {
-      "description": "Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "findings": {
-            "items": {
-              "properties": {
-                "file": {
-                  "type": "string",
-                },
-                "line": {
-                  "type": "number",
-                },
-                "severity": {
-                  "enum": [
-                    "blocker",
-                    "major",
-                    "minor",
-                  ],
-                  "type": "string",
-                },
-                "text": {
-                  "type": "string",
-                },
-              },
-              "required": [
-                "file",
-                "severity",
-                "text",
-              ],
-              "type": "object",
-            },
-            "type": "array",
-          },
-          "summary": {
-            "description": "Two or three sentences: what was checked and the overall state",
-            "type": "string",
-          },
-          "verdict": {
-            "enum": [
-              "pass",
-              "changes",
-            ],
-            "type": "string",
-          },
-        },
-        "required": [
-          "verdict",
-          "summary",
-        ],
-        "type": "object",
-      },
-      "loaded": true,
-      "name": "submit_review",
-    },
-    {
-      "description": "Ask the operator what only they can decide (a missing requirement, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code or the project memory can tell you.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "question": {
-            "description": "The question, with the options you see and the one you recommend",
-            "type": "string",
-          },
-        },
-        "required": [
-          "question",
-        ],
-        "type": "object",
-      },
-      "loaded": true,
-      "name": "ask_operator",
-    },
-    {
-      "description": "Load a skill: its instructions and the list of its other files. Pass file to read one of those files. The skills attached to this work are listed in <available_skills>; skill_list shows the rest of the library.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "file": {
-            "description": "A path from the skill's file list; omit to get the skill itself",
-            "type": "string",
-          },
-          "name": {
-            "type": "string",
-          },
-        },
-        "required": [
-          "name",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "skill_read",
-    },
-    {
-      "description": "Say your task cannot go on, and why, then end your turn. task: another task must be done first (task_id); yours comes back to you in this session when it is. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "kind": {
-            "enum": [
-              "task",
-              "access",
-              "later",
-            ],
-            "type": "string",
-          },
-          "minutes": {
-            "type": "number",
-          },
-          "task_id": {
-            "type": "string",
-          },
-          "text": {
-            "description": "Why, in plain words",
-            "type": "string",
-          },
-        },
-        "required": [
-          "kind",
-          "text",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "block_task",
-    },
-    {
-      "description": "Propose a follow-up task for work outside this one (a bug found on the way, a later refactoring). It waits in the backlog, unless the project lets agents start subtasks: then it starts at once, so you can split your work (same_story: true puts it into this task's story) and wait for it with block_task.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "description": {
-            "description": "Self-contained: what to do, where, how to check",
-            "type": "string",
-          },
-          "project": {
-            "description": "Name of a linked project when the work belongs there; omit for this project",
-            "type": "string",
-          },
-          "same_story": {
-            "type": "boolean",
-          },
-          "title": {
-            "type": "string",
-          },
-        },
-        "required": [
-          "title",
-          "description",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "propose_task",
-    },
-    {
-      "description": "Leave a note for one of a task's steps or agents, named as its pipeline names them: it is given the note once, the next time it runs. For what a later step must know beyond your result.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "text": {
-            "maxLength": 4000,
-            "minLength": 1,
-            "type": "string",
-          },
-          "to": {
-            "minLength": 1,
-            "type": "string",
-          },
-        },
-        "required": [
-          "to",
-          "text",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "leave_note",
-    },
-    {
-      "description": "Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll. The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "command": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "type": "string",
-          },
-          "name": {
-            "maxLength": 40,
-            "minLength": 1,
-            "type": "string",
-          },
-          "quiet_seconds": {
-            "description": "End it when it has printed nothing for this long",
-            "maximum": 3600,
-            "minimum": 1,
-            "type": "integer",
-          },
-          "timeout_seconds": {
-            "description": "End it after this long, however it is doing",
-            "maximum": 86400,
-            "minimum": 1,
-            "type": "integer",
-          },
-        },
-        "required": [
-          "name",
-          "command",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "start_process",
-    },
-    {
-      "description": "The processes DuckDock started for a task, running and finished, with state, port and address.",
-      "effect": null,
-      "input": {
-        "properties": {},
-        "required": [],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "list_processes",
-    },
-    {
-      "description": "The state of a process and what it printed. The task's own agent gets what is new since it last asked, and \`missed\` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "id": {
-            "type": "string",
-          },
-          "wait_ms": {
-            "default": 0,
-            "maximum": 30000,
-            "minimum": 0,
-            "type": "integer",
-          },
-        },
-        "required": [
-          "id",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "process_poll",
-    },
-    {
-      "description": "What a process printed, by lines: the last 200 unless told otherwise; offset and limit page through what is kept. Reading the log does not move what process_poll counts as new.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "id": {
-            "type": "string",
-          },
-          "limit": {
-            "default": 200,
-            "maximum": 2000,
-            "minimum": 1,
-            "type": "integer",
-          },
-          "offset": {
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer",
-          },
-        },
-        "required": [
-          "id",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "process_log",
-    },
-    {
-      "description": "Ask a process DuckDock started to stop, with everything it started itself. The answer says it was asked; it is stopped once process_poll shows it over.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "id": {
-            "type": "string",
-          },
-        },
-        "required": [
-          "id",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "stop_process",
-    },
-    {
-      "description": "Check the models of a task's working copy with the model checker: every file ending in .model.json under folder (or that one file). For each model it says whether its rules hold, and when one is broken, the shortest path to the break as numbered steps. It refuses to count a pass when a file the model describes changed after the model was last confirmed. A chart of each model is drawn into the task: the whole system when the rules hold, the path to the break when one does not. Run it while you write a model and after every change to code a model describes.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "folder": {
-            "maxLength": 300,
-            "minLength": 1,
-            "type": "string",
-          },
-        },
-        "required": [
-          "folder",
-        ],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "model_check",
-    },
-    {
-      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one story, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
-      "effect": null,
-      "input": {
-        "properties": {
-          "about": {
-            "default": "",
-            "maxLength": 300,
-            "type": "string",
-          },
-          "findings": {
-            "enum": [
-              "loop",
-              "ring",
-              "upside",
-              "hub",
-              "wide",
-              "unused",
-              "large",
-            ],
-            "type": "string",
-          },
-        },
-        "required": [],
-        "type": "object",
-      },
-      "loaded": false,
-      "name": "code_graph",
-    },
-  ],
-  "work": [
     {
       "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning; best matches first. Returns ids, titles, the section that matched with its passage, and the entries one link away. Pass the section id to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
       "effect": null,
@@ -2927,6 +2105,62 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "diagram_edit",
     },
     {
+      "description": "Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "findings": {
+            "items": {
+              "properties": {
+                "file": {
+                  "type": "string",
+                },
+                "line": {
+                  "type": "number",
+                },
+                "severity": {
+                  "enum": [
+                    "blocker",
+                    "major",
+                    "minor",
+                  ],
+                  "type": "string",
+                },
+                "text": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "file",
+                "severity",
+                "text",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "summary": {
+            "description": "Two or three sentences: what was checked and the overall state",
+            "type": "string",
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "changes",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [
+          "verdict",
+          "summary",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "submit_review",
+    },
+    {
       "description": "Report what you did when the work is finished. The summary is what the reviewer and the operator read first. List the checks you actually ran (tests, type check, build) and whether each passed; DuckDock runs the project check itself afterwards, so report honestly.",
       "effect": null,
       "input": {
@@ -2977,11 +2211,11 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "array",
           },
           "data": {
-            "description": "Only when your brief asks this step to return data: an object with exactly the fields it names. A file field takes the id attach_file answered.",
+            "description": "Results for a task that waits for yours. When your brief asks for data: exactly its fields; a file field takes the attach_file id.",
             "type": "object",
           },
           "summary": {
-            "description": "What changed and why, in a few sentences",
+            "description": "What changed and why, briefly (≤1200 chars)",
             "type": "string",
           },
           "unfinished": {
@@ -3002,7 +2236,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "report_result",
     },
     {
-      "description": "Ask the operator what only they can decide (a missing requirement, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code or the project memory can tell you.",
+      "description": "Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.",
       "effect": null,
       "input": {
         "properties": {
@@ -3222,7 +2456,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "attach_file",
     },
     {
-      "description": "Say your task cannot go on, and why, then end your turn. task: another task must be done first (task_id); yours comes back to you in this session when it is. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
+      "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
       "effect": null,
       "input": {
         "properties": {
@@ -3255,12 +2489,16 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "block_task",
     },
     {
-      "description": "Propose a follow-up task for work outside this one (a bug found on the way, a later refactoring). It waits in the backlog, unless the project lets agents start subtasks: then it starts at once, so you can split your work (same_story: true puts it into this task's story) and wait for it with block_task.",
+      "description": "Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). It waits in the backlog unless agents may start tasks here. same_story: true puts it into this task's story.",
       "effect": null,
       "input": {
         "properties": {
+          "agent": {
+            "description": "Read-only agent for a study",
+            "type": "string",
+          },
           "description": {
-            "description": "Self-contained: what to do, where, how to check",
+            "description": "Self-contained: what, where, how to check, and why",
             "type": "string",
           },
           "project": {
@@ -3308,7 +2546,37 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "leave_note",
     },
     {
-      "description": "Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll. The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up.",
+      "description": "Tell a person that the task or the environment looks broken, without stopping: a file or service the task names is missing, a key or connection does not work, a tool fails without an error, the task contradicts itself or the project knowledge. The report goes to the person's For me, grouped with other reports on the same task or environment; nobody answers during this run, so go on with what you can still do. Never put a secret value or file contents in it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "place": {
+            "description": "task: the problem is with this task (its description, its files, its criteria); environment: with where the work runs (keys, services, tools, the machine)",
+            "enum": [
+              "task",
+              "environment",
+            ],
+            "type": "string",
+          },
+          "seen": {
+            "description": "How you saw it: the command, tool or file and what it answered, in one or two lines",
+            "type": "string",
+          },
+          "what": {
+            "description": "What is broken, in one or two sentences",
+            "type": "string",
+          },
+        },
+        "required": [
+          "what",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "report_problem",
+    },
+    {
+      "description": "Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll. The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up. It runs with the same checks, sandbox and environment as your shell commands.",
       "effect": null,
       "input": {
         "properties": {
@@ -3610,6 +2878,1678 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": false,
       "name": "service_request",
+    },
+  ],
+  "work": [
+    {
+      "description": "Search the project memory (plan, decisions, notes) by words and, when search by meaning is set up, by meaning; best matches first. Returns ids, titles, the section that matched with its passage, and the entries one link away. Pass the section id to memory_read to read only that part. Use before designing or changing anything that may already be decided.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "query": {
+            "description": "Words that must all occur",
+            "type": "string",
+          },
+        },
+        "required": [
+          "query",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "memory_search",
+    },
+    {
+      "description": "Read a memory entry by its id. For a long entry call memory_outline first and pass \`section\` to read only the part you need.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "section": {
+            "description": "Section id from memory_outline",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "memory_read",
+    },
+    {
+      "description": "List the sections of a memory entry: section ids, headings, sizes and the first line of each. Cheap; use it before reading or editing a long entry.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_outline",
+    },
+    {
+      "description": "Rewrite one section of a memory entry and leave the rest untouched. Prefer this to memory_save for an existing entry: other sections may be edited by someone else at the same time. \`section\` is an id from memory_outline; to add a new section omit it and pass \`heading\`. Start the section with one sentence that says what it is about.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "description": "The section text in Markdown, without its heading line",
+            "type": "string",
+          },
+          "heading": {
+            "description": "Heading of a new section, or a new heading for an existing one",
+            "type": "string",
+          },
+          "id": {
+            "type": "string",
+          },
+          "reason": {
+            "description": "Inside a task: one line on why the knowledge should change",
+            "type": "string",
+          },
+          "section": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+          "body",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_edit_section",
+    },
+    {
+      "description": "Record a decision or a note in the project memory so later tasks and agents know it. A decision: what was chosen and why, in a few sentences. A note: a fact about the project that is costly to rediscover. Pass id to rewrite an existing entry.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "description": "Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>); memory_read lists such links with their ids.",
+            "type": "string",
+          },
+          "id": {
+            "description": "Existing entry to rewrite",
+            "type": "string",
+          },
+          "kind": {
+            "enum": [
+              "decision",
+              "note",
+            ],
+            "type": "string",
+          },
+          "parent": {
+            "description": "For a new entry: id of the entry to put it under",
+            "type": "string",
+          },
+          "reason": {
+            "description": "Inside a task: one line on why the knowledge should change",
+            "type": "string",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "kind",
+          "title",
+          "body",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_save",
+    },
+    {
+      "description": "Set property values of a knowledge page that lies under an area with properties: { "Property name": value }; null clears one. memory_read of the area lists the properties and their choices.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "props": {
+            "description": "Values by property name, e.g. {"Status": "Accepted"}",
+            "type": "object",
+          },
+        },
+        "required": [
+          "id",
+          "props",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_props",
+    },
+    {
+      "description": "The pages of a knowledge area as a table: one line per page with its property values. For an area whose pages have properties.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The area",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_table",
+    },
+    {
+      "description": "Put a memory entry under another entry, or at the top level. The list of entries in your instructions is this tree.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "parent": {
+            "description": "Id of the new parent entry; omit for the top level",
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "memory_move",
+    },
+    {
+      "description": "Draw a diagram for this task; people see it in the task and in its report. Use it when the task is about states and the order of events (payments, queues, retries, things happening at the same time): model the states and what moves between them before writing code, mark every state that breaks a rule with tone bad, and tell each finding in one sentence with a mark. Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "ops": {
+            "description": "Operations in order, each an object with "op": add, change, remove, link, unlink, mark, unmark or key.",
+            "items": {
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "diagram_create",
+    },
+    {
+      "description": "Change a diagram of this task by operations. A diagram of the project knowledge that the task did not make is read with memory_read and is not changed from a task. Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: box, round, ellipse, diamond, hexagon, slant, cylinder, text; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: blue, orange, purple, yellow, teal, pink, good, warn, bad; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "ops": {
+            "description": "Operations in order, each an object with "op": add, change, remove, link, unlink, mark, unmark or key.",
+            "items": {
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "id",
+          "ops",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "diagram_edit",
+    },
+    {
+      "description": "Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "findings": {
+            "items": {
+              "properties": {
+                "file": {
+                  "type": "string",
+                },
+                "line": {
+                  "type": "number",
+                },
+                "severity": {
+                  "enum": [
+                    "blocker",
+                    "major",
+                    "minor",
+                  ],
+                  "type": "string",
+                },
+                "text": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "file",
+                "severity",
+                "text",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "summary": {
+            "description": "Two or three sentences: what was checked and the overall state",
+            "type": "string",
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "changes",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [
+          "verdict",
+          "summary",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "submit_review",
+    },
+    {
+      "description": "Report what you did when the work is finished. The summary is what the reviewer and the operator read first. List the checks you actually ran (tests, type check, build) and whether each passed; DuckDock runs the project check itself afterwards, so report honestly.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "also_changed": {
+            "description": "What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised by it. Leave out when nothing.",
+            "type": "string",
+          },
+          "checks": {
+            "items": {
+              "properties": {
+                "command": {
+                  "type": "string",
+                },
+                "passed": {
+                  "type": "boolean",
+                },
+              },
+              "required": [
+                "command",
+                "passed",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "criteria": {
+            "description": "One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly; an unmet criterion with a reason is worth more than a claim nobody can check.",
+            "items": {
+              "properties": {
+                "evidence": {
+                  "type": "string",
+                },
+                "met": {
+                  "type": "boolean",
+                },
+                "text": {
+                  "description": "The criterion, as given",
+                  "type": "string",
+                },
+              },
+              "required": [
+                "text",
+                "met",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+          "data": {
+            "description": "Results for a task that waits for yours. When your brief asks for data: exactly its fields; a file field takes the attach_file id.",
+            "type": "object",
+          },
+          "summary": {
+            "description": "What changed and why, briefly (≤1200 chars)",
+            "type": "string",
+          },
+          "unfinished": {
+            "description": "Only when you could not finish: where you stopped, what is already done, and what is needed to go on. Whoever picks the task up next starts from this.",
+            "type": "string",
+          },
+          "unverified": {
+            "description": "What you state but could not check yourself (no test for it, could not run it, guessed from the code). Leave out when you checked everything.",
+            "type": "string",
+          },
+        },
+        "required": [
+          "summary",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "report_result",
+    },
+    {
+      "description": "Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "question": {
+            "description": "The question, with the options you see and the one you recommend",
+            "type": "string",
+          },
+        },
+        "required": [
+          "question",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "ask_operator",
+    },
+    {
+      "description": "Load a skill: its instructions and the list of its other files. Pass file to read one of those files. The skills attached to this work are listed in <available_skills>; skill_list shows the rest of the library.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "A path from the skill's file list; omit to get the skill itself",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_read",
+    },
+    {
+      "description": "The skills of the library: name, what each is for, and whether the library can change it (own).",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_list",
+    },
+    {
+      "description": "Make a new skill in the library for a class of work that no skill covers yet. Not for notes about this one task.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "description": {
+            "description": "One sentence saying when to use the skill",
+            "type": "string",
+          },
+          "instructions": {
+            "description": "The whole skill in Markdown",
+            "type": "string",
+          },
+          "name": {
+            "description": "Lowercase letters, digits and hyphens: the class of work",
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "description",
+          "instructions",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_create",
+    },
+    {
+      "description": "Change one place of a skill the DuckDock library owns: \`old\` is the exact text to replace, it must occur once in the skill; \`fresh\` is what goes there. The header keeps its name.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "fresh": {
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "old": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "old",
+          "fresh",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_patch",
+    },
+    {
+      "description": "Replace the whole text of a skill the library owns. Use it only when a patch cannot say the change.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "description": {
+            "description": "One sentence saying when to use the skill",
+            "type": "string",
+          },
+          "instructions": {
+            "description": "The whole skill in Markdown",
+            "type": "string",
+          },
+          "name": {
+            "description": "Lowercase letters, digits and hyphens: the class of work",
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "description",
+          "instructions",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_edit",
+    },
+    {
+      "description": "Add or replace a supporting file of a skill the library owns. Use it for what is too long for SKILL.md: reference material, a template, a script. SKILL.md must say when to read the file.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "Path inside the skill: references/…, templates/…, scripts/… or assets/…",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "text": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "file",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_write_file",
+    },
+    {
+      "description": "Remove a supporting file of a skill the library owns, when SKILL.md no longer points to it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "file": {
+            "description": "Path inside the skill: references/…, templates/…, scripts/… or assets/…",
+            "type": "string",
+          },
+          "name": {
+            "type": "string",
+          },
+          "why": {
+            "description": "One sentence: what in this work taught it",
+            "type": "string",
+          },
+        },
+        "required": [
+          "name",
+          "file",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "skill_remove_file",
+    },
+    {
+      "description": "Hand a file you made (an image, a model, a report) to the steps after this one by its path in the working copy; it reaches them even uncommitted. Answers the file id, for report_result data when a field asks for a file.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "name": {
+            "description": "The name to show; the file name when left out",
+            "type": "string",
+          },
+          "path": {
+            "description": "The path of the file inside the working copy",
+            "type": "string",
+          },
+        },
+        "required": [
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "attach_file",
+    },
+    {
+      "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "task",
+              "access",
+              "later",
+            ],
+            "type": "string",
+          },
+          "minutes": {
+            "type": "number",
+          },
+          "task_id": {
+            "type": "string",
+          },
+          "text": {
+            "description": "Why, in plain words",
+            "type": "string",
+          },
+        },
+        "required": [
+          "kind",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "block_task",
+    },
+    {
+      "description": "Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). It waits in the backlog unless agents may start tasks here. same_story: true puts it into this task's story.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "agent": {
+            "description": "Read-only agent for a study",
+            "type": "string",
+          },
+          "description": {
+            "description": "Self-contained: what, where, how to check, and why",
+            "type": "string",
+          },
+          "project": {
+            "description": "Name of a linked project when the work belongs there; omit for this project",
+            "type": "string",
+          },
+          "same_story": {
+            "type": "boolean",
+          },
+          "title": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "title",
+          "description",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "propose_task",
+    },
+    {
+      "description": "Leave a note for one of a task's steps or agents, named as its pipeline names them: it is given the note once, the next time it runs. For what a later step must know beyond your result.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string",
+          },
+          "to": {
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "to",
+          "text",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "leave_note",
+    },
+    {
+      "description": "Tell a person that the task or the environment looks broken, without stopping: a file or service the task names is missing, a key or connection does not work, a tool fails without an error, the task contradicts itself or the project knowledge. The report goes to the person's For me, grouped with other reports on the same task or environment; nobody answers during this run, so go on with what you can still do. Never put a secret value or file contents in it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "place": {
+            "description": "task: the problem is with this task (its description, its files, its criteria); environment: with where the work runs (keys, services, tools, the machine)",
+            "enum": [
+              "task",
+              "environment",
+            ],
+            "type": "string",
+          },
+          "seen": {
+            "description": "How you saw it: the command, tool or file and what it answered, in one or two lines",
+            "type": "string",
+          },
+          "what": {
+            "description": "What is broken, in one or two sentences",
+            "type": "string",
+          },
+        },
+        "required": [
+          "what",
+        ],
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "report_problem",
+    },
+    {
+      "description": "Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll. The command must listen on the port given in the PORT variable. Use this instead of starting a server in your own shell: what you start yourself is not seen by anyone and is not cleaned up. It runs with the same checks, sandbox and environment as your shell commands.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "command": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string",
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string",
+          },
+          "quiet_seconds": {
+            "description": "End it when it has printed nothing for this long",
+            "maximum": 3600,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "timeout_seconds": {
+            "description": "End it after this long, however it is doing",
+            "maximum": 86400,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "name",
+          "command",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "start_process",
+    },
+    {
+      "description": "The processes DuckDock started for a task, running and finished, with state, port and address.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "list_processes",
+    },
+    {
+      "description": "The state of a process and what it printed. The task's own agent gets what is new since it last asked, and \`missed\` says some output was dropped before it was read; anyone else gets the end of the output. With wait_ms the answer waits that long for new output or for the end of the process.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "wait_ms": {
+            "default": 0,
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "process_poll",
+    },
+    {
+      "description": "What a process printed, by lines: the last 200 unless told otherwise; offset and limit page through what is kept. Reading the log does not move what process_poll counts as new.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+          "limit": {
+            "default": 200,
+            "maximum": 2000,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "process_log",
+    },
+    {
+      "description": "Ask a process DuckDock started to stop, with everything it started itself. The answer says it was asked; it is stopped once process_poll shows it over.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "id",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "stop_process",
+    },
+    {
+      "description": "Check the models of a task's working copy with the model checker: every file ending in .model.json under folder (or that one file). For each model it says whether its rules hold, and when one is broken, the shortest path to the break as numbered steps. It refuses to count a pass when a file the model describes changed after the model was last confirmed. A chart of each model is drawn into the task: the whole system when the rules hold, the path to the break when one does not. Run it while you write a model and after every change to code a model describes.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "folder": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "folder",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "model_check",
+    },
+    {
+      "description": "Record that a model describes the code as it is now: stamps every file named in "covers" of the model's .model.json into its "synced". Call it only after reading those files and bringing the model in line with them; until then model.check refuses to count the model.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "path": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "model_confirm",
+    },
+    {
+      "description": "Have the result of a task challenged by a doubter: a separate agent with an empty context that sees the task, the change in the working copy and your claim, and answers with what is wrong. State in the claim what you changed, what you say is now true and how you checked it. Settle every remark: fix it, disprove it with evidence, or name it as open in your report. At most 3 rounds for one run of a step. Call it after the change is made and the checks ran, before report_result, when the step or a skill asks for doubt or a quiet mistake here would be expensive.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "claim": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "claim",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "ask_doubter",
+    },
+    {
+      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one story, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "about": {
+            "default": "",
+            "maxLength": 300,
+            "type": "string",
+          },
+          "findings": {
+            "enum": [
+              "loop",
+              "ring",
+              "upside",
+              "hub",
+              "wide",
+              "unused",
+              "large",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "code_graph",
+    },
+    {
+      "description": "Say which code a task is going to add and change, before writing it: one item per function, method, class or top-level value, with its file (path from the repository root), its name (a method as Class.method), add, change or remove, and one sentence of why. DuckDock draws the plan on the map of the code and later shows what was done as planned, what was not done and what was done beyond the plan. Calling it again replaces the plan. Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "add",
+                    "change",
+                    "remove",
+                  ],
+                  "type": "string",
+                },
+                "file": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "name": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "why": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+              },
+              "required": [
+                "file",
+                "name",
+                "action",
+                "why",
+              ],
+              "type": "object",
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "type": "array",
+          },
+        },
+        "required": [
+          "items",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "plan_change",
+    },
+    {
+      "description": "The outside services connected to DuckDock that you may use: the shared ones and the own ones of the person you work for. Each connection with its id, name, the service it is for, whether it is shared or that person's own, its state (ok, failed with a reason, or not checked), the account it is connected as, the actions it can do by level (read, write, destructive) and the pipeline steps that use it. Use a name from here in service_request. Connecting and disconnecting is for a person: suggest it, do not do it.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "list_services",
+    },
+    {
+      "description": "Send one HTTP request to a connected outside service. DuckDock signs it with the stored key, so the key is never needed and never shown. Give the connection by its name or id from service.list, the method, a path on that service starting with "/" (for example /repos/owner/name/issues), and a JSON body when the method takes one. The request can only go to the address of the connected service. Answers the status and the reply text.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "body": {
+            "type": "string",
+          },
+          "connection": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "method": {
+            "default": "GET",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+            ],
+            "type": "string",
+          },
+          "path": {
+            "format": "starts_with",
+            "pattern": "^\\/.*",
+            "type": "string",
+          },
+        },
+        "required": [
+          "connection",
+          "path",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "service_request",
+    },
+  ],
+}
+`;
+
+exports[`the tool list of DuckDock's own runtime changes only with its snapshot 1`] = `
+{
+  "claude": [
+    {
+      "description": "Read a text file with line numbers (up to 2000 lines per call; use offset to go on), an image, or the list of a folder. Read a file before you change it with Write or Edit.",
+      "input": {
+        "properties": {
+          "file_path": {
+            "description": "The file or folder to read, relative to the working copy or absolute inside it",
+            "type": "string",
+          },
+          "limit": {
+            "description": "How many lines to read, at most 2000",
+            "maximum": 2000,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "offset": {
+            "description": "The line to start from, counted from 1",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "file_path",
+        ],
+        "type": "object",
+      },
+      "name": "Read",
+      "parallel": true,
+    },
+    {
+      "description": "Write a whole file, creating its folders. An existing file must be read first; to change part of a file use Edit instead.",
+      "input": {
+        "properties": {
+          "content": {
+            "description": "The whole new content of the file",
+            "type": "string",
+          },
+          "file_path": {
+            "description": "The file to write, relative to the working copy",
+            "type": "string",
+          },
+        },
+        "required": [
+          "file_path",
+          "content",
+        ],
+        "type": "object",
+      },
+      "name": "Write",
+      "parallel": false,
+    },
+    {
+      "description": "Replace a piece of text in a file that you have read. old_string must occur exactly once unless replace_all is set; small differences in quotes, dashes and trailing spaces are tolerated. To create a file use Write.",
+      "input": {
+        "properties": {
+          "file_path": {
+            "description": "The file to change, relative to the working copy",
+            "type": "string",
+          },
+          "new_string": {
+            "description": "The text to put in its place",
+            "type": "string",
+          },
+          "old_string": {
+            "description": "The exact text to replace, copied from the file with its indentation",
+            "minLength": 1,
+            "type": "string",
+          },
+          "replace_all": {
+            "description": "Replace every place old_string occurs instead of exactly one",
+            "type": "boolean",
+          },
+        },
+        "required": [
+          "file_path",
+          "old_string",
+          "new_string",
+        ],
+        "type": "object",
+      },
+      "name": "Edit",
+      "parallel": false,
+    },
+    {
+      "description": "Make several Edit changes to one file that you have read, in order and all at once: if any edit does not apply, the file is left as it was. Each edit works like Edit (old_string, new_string, replace_all).",
+      "input": {
+        "properties": {
+          "edits": {
+            "description": "The edits, applied in order, each to the text the one before it left",
+            "items": {
+              "properties": {
+                "new_string": {
+                  "description": "The text to put in its place",
+                  "type": "string",
+                },
+                "old_string": {
+                  "description": "The exact text to replace, copied from the file with its indentation",
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "replace_all": {
+                  "description": "Replace every place old_string occurs instead of exactly one",
+                  "type": "boolean",
+                },
+              },
+              "required": [
+                "old_string",
+                "new_string",
+              ],
+              "type": "object",
+            },
+            "minItems": 1,
+            "type": "array",
+          },
+          "file_path": {
+            "description": "The file to change, relative to the working copy",
+            "type": "string",
+          },
+        },
+        "required": [
+          "file_path",
+          "edits",
+        ],
+        "type": "object",
+      },
+      "name": "MultiEdit",
+      "parallel": false,
+    },
+    {
+      "description": "Find files by a glob pattern, newest first, at most 100. Files git ignores are left out.",
+      "input": {
+        "properties": {
+          "path": {
+            "description": "The folder to search in; the working copy when left out",
+            "type": "string",
+          },
+          "pattern": {
+            "description": "A glob such as "src/**/*.ts", matched against paths relative to the folder",
+            "type": "string",
+          },
+        },
+        "required": [
+          "pattern",
+        ],
+        "type": "object",
+      },
+      "name": "Glob",
+      "parallel": true,
+    },
+    {
+      "description": "Search file contents with a regular expression (ripgrep). Files git ignores are left out. Shows 100 results unless head_limit says otherwise; offset reads on. In content mode -A, -B and -C add lines around each match; multiline lets a pattern span lines.",
+      "input": {
+        "properties": {
+          "-A": {
+            "description": "Content mode: lines to show after each match",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "-B": {
+            "description": "Content mode: lines to show before each match",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "-C": {
+            "description": "Content mode: lines to show before and after each match",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "case_insensitive": {
+            "type": "boolean",
+          },
+          "glob": {
+            "description": "Only files whose path matches this glob, such as "*.ts" or "src/**/*.tsx"",
+            "type": "string",
+          },
+          "head_limit": {
+            "description": "How many results to show, 100 when left out",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "multiline": {
+            "description": "Let the pattern span lines, with . matching line ends too",
+            "type": "boolean",
+          },
+          "offset": {
+            "description": "How many results to skip, to read on past an earlier page",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "output_mode": {
+            "description": "files_with_matches (default): the files; content: the matching lines with numbers; count: matching lines per file",
+            "enum": [
+              "files_with_matches",
+              "content",
+              "count",
+            ],
+            "type": "string",
+          },
+          "path": {
+            "description": "A file or folder to search; the working copy when left out",
+            "type": "string",
+          },
+          "pattern": {
+            "description": "A regular expression in ripgrep syntax; escape literal braces, as in interface\\{\\}",
+            "type": "string",
+          },
+        },
+        "required": [
+          "pattern",
+        ],
+        "type": "object",
+      },
+      "name": "Grep",
+      "parallel": true,
+    },
+    {
+      "description": "Run a shell command (bash) in the working copy and get its output and exit code. Each call starts a new shell. It is stopped after 120 seconds unless timeout says otherwise. With yield_after the call answers after that many milliseconds and a command still running goes on as a session (see BashSession), with no time limit until the run ends. A server or watcher that must outlive this run belongs in start_process, not here. Long output is cut in the middle and saved whole to a file you can Read.",
+      "input": {
+        "properties": {
+          "command": {
+            "description": "The shell command to run in the working copy",
+            "minLength": 1,
+            "type": "string",
+          },
+          "description": {
+            "description": "Five to ten words on what the command does",
+            "type": "string",
+          },
+          "timeout": {
+            "description": "Milliseconds before the command is stopped; 120000 when left out, at most 600000. Not used with yield_after",
+            "maximum": 600000,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "yield_after": {
+            "description": "Milliseconds to wait before answering while the command keeps running as a session you can read, write to and stop with BashSession; for long builds, test runs and commands that ask for input. 250 to 30000",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "command",
+        ],
+        "type": "object",
+      },
+      "name": "Bash",
+      "parallel": false,
+    },
+    {
+      "description": "Work with a command Bash left running as a session: read its new output, write to its input (answer a prompt, send a line to a REPL) or stop it. A read waits for output up to wait milliseconds. Sessions end with the run.",
+      "input": {
+        "properties": {
+          "action": {
+            "description": "read: the output since the last read; write: send text to the command's input, then read; stop: end the command",
+            "enum": [
+              "read",
+              "write",
+              "stop",
+            ],
+            "type": "string",
+          },
+          "session": {
+            "description": "The session number Bash gave",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "text": {
+            "description": "For write: the text to send; end it with \\n to press Enter",
+            "type": "string",
+          },
+          "wait": {
+            "description": "Milliseconds to wait for more output before answering, 250 to 30000; the answer comes at once when the command ends",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "session",
+          "action",
+        ],
+        "type": "object",
+      },
+      "name": "BashSession",
+      "parallel": false,
+    },
+    {
+      "description": "Read a web page or a plain text address and get its text (HTML becomes Markdown with headings, links, lists and code; at most 50000 characters). Only the addresses the project allows can be reached. A redirect is not followed: you get the new address and decide.",
+      "input": {
+        "properties": {
+          "url": {
+            "description": "The full http or https address to read",
+            "format": "uri",
+            "type": "string",
+          },
+        },
+        "required": [
+          "url",
+        ],
+        "type": "object",
+      },
+      "name": "WebFetch",
+      "parallel": true,
+    },
+    {
+      "description": 
+"Keep the plan of the work: the whole list of items, each pending, in_progress or completed. Every call replaces the plan, and the people of the project see it as it changes.
+Make a plan when the work has three or more steps. Mark an item in_progress before you start it, keep at most one in_progress, and mark it completed as soon as it is done and checked. Add the items you find on the way."
+,
+      "input": {
+        "properties": {
+          "todos": {
+            "description": "The whole plan, every item in order; it replaces the plan before",
+            "items": {
+              "properties": {
+                "activeForm": {
+                  "default": "",
+                  "description": "The same item while it is being done: "Running the tests"",
+                  "type": "string",
+                },
+                "content": {
+                  "description": "What the item is, in the imperative: "Run the tests"",
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "status": {
+                  "description": "pending, in_progress (at most one item at a time) or completed",
+                  "enum": [
+                    "pending",
+                    "in_progress",
+                    "completed",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "content",
+                "status",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "todos",
+        ],
+        "type": "object",
+      },
+      "name": "TodoWrite",
+      "parallel": false,
+    },
+  ],
+  "gpt": [
+    {
+      "description": "Read a text file with line numbers (up to 2000 lines per call; use offset to go on), an image, or the list of a folder. Read a file before you change it with Write or Edit.",
+      "input": {
+        "properties": {
+          "file_path": {
+            "description": "The file or folder to read, relative to the working copy or absolute inside it",
+            "type": "string",
+          },
+          "limit": {
+            "description": "How many lines to read, at most 2000",
+            "maximum": 2000,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "offset": {
+            "description": "The line to start from, counted from 1",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "file_path",
+        ],
+        "type": "object",
+      },
+      "name": "Read",
+      "parallel": true,
+    },
+    {
+      "description": 
+"Change files with a patch: add, delete, update or move files in one call. Either every file of the patch changes or none does.
+The patch is an envelope of file sections:
+*** Begin Patch
+*** Add File: <path>  then every line of the new file, each starting with +
+*** Delete File: <path>  with nothing after it
+*** Update File: <path>  optionally followed by *** Move to: <new path>, then the changes
+*** End Patch
+A change starts with "@@" or "@@ <a line near it, such as the function it is in>", then about three unchanged lines before and after, each starting with a space; removed lines start with -, added lines with +. Add "*** End of File" after a change that ends the file. Paths are relative to the working copy."
+,
+      "input": {
+        "properties": {
+          "input": {
+            "description": "The whole patch, from "*** Begin Patch" to "*** End Patch"",
+            "type": "string",
+          },
+        },
+        "required": [
+          "input",
+        ],
+        "type": "object",
+      },
+      "name": "apply_patch",
+      "parallel": false,
+    },
+    {
+      "description": "Find files by a glob pattern, newest first, at most 100. Files git ignores are left out.",
+      "input": {
+        "properties": {
+          "path": {
+            "description": "The folder to search in; the working copy when left out",
+            "type": "string",
+          },
+          "pattern": {
+            "description": "A glob such as "src/**/*.ts", matched against paths relative to the folder",
+            "type": "string",
+          },
+        },
+        "required": [
+          "pattern",
+        ],
+        "type": "object",
+      },
+      "name": "Glob",
+      "parallel": true,
+    },
+    {
+      "description": "Search file contents with a regular expression (ripgrep). Files git ignores are left out. Shows 100 results unless head_limit says otherwise; offset reads on. In content mode -A, -B and -C add lines around each match; multiline lets a pattern span lines.",
+      "input": {
+        "properties": {
+          "-A": {
+            "description": "Content mode: lines to show after each match",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "-B": {
+            "description": "Content mode: lines to show before each match",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "-C": {
+            "description": "Content mode: lines to show before and after each match",
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "case_insensitive": {
+            "type": "boolean",
+          },
+          "glob": {
+            "description": "Only files whose path matches this glob, such as "*.ts" or "src/**/*.tsx"",
+            "type": "string",
+          },
+          "head_limit": {
+            "description": "How many results to show, 100 when left out",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "multiline": {
+            "description": "Let the pattern span lines, with . matching line ends too",
+            "type": "boolean",
+          },
+          "offset": {
+            "description": "How many results to skip, to read on past an earlier page",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer",
+          },
+          "output_mode": {
+            "description": "files_with_matches (default): the files; content: the matching lines with numbers; count: matching lines per file",
+            "enum": [
+              "files_with_matches",
+              "content",
+              "count",
+            ],
+            "type": "string",
+          },
+          "path": {
+            "description": "A file or folder to search; the working copy when left out",
+            "type": "string",
+          },
+          "pattern": {
+            "description": "A regular expression in ripgrep syntax; escape literal braces, as in interface\\{\\}",
+            "type": "string",
+          },
+        },
+        "required": [
+          "pattern",
+        ],
+        "type": "object",
+      },
+      "name": "Grep",
+      "parallel": true,
+    },
+    {
+      "description": "Run a shell command (bash) in the working copy and get its output and exit code. Each call starts a new shell. It is stopped after 120 seconds unless timeout says otherwise. With yield_after the call answers after that many milliseconds and a command still running goes on as a session (see BashSession), with no time limit until the run ends. A server or watcher that must outlive this run belongs in start_process, not here. Long output is cut in the middle and saved whole to a file you can Read.",
+      "input": {
+        "properties": {
+          "command": {
+            "description": "The shell command to run in the working copy",
+            "minLength": 1,
+            "type": "string",
+          },
+          "description": {
+            "description": "Five to ten words on what the command does",
+            "type": "string",
+          },
+          "timeout": {
+            "description": "Milliseconds before the command is stopped; 120000 when left out, at most 600000. Not used with yield_after",
+            "maximum": 600000,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "yield_after": {
+            "description": "Milliseconds to wait before answering while the command keeps running as a session you can read, write to and stop with BashSession; for long builds, test runs and commands that ask for input. 250 to 30000",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "command",
+        ],
+        "type": "object",
+      },
+      "name": "Bash",
+      "parallel": false,
+    },
+    {
+      "description": "Work with a command Bash left running as a session: read its new output, write to its input (answer a prompt, send a line to a REPL) or stop it. A read waits for output up to wait milliseconds. Sessions end with the run.",
+      "input": {
+        "properties": {
+          "action": {
+            "description": "read: the output since the last read; write: send text to the command's input, then read; stop: end the command",
+            "enum": [
+              "read",
+              "write",
+              "stop",
+            ],
+            "type": "string",
+          },
+          "session": {
+            "description": "The session number Bash gave",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "text": {
+            "description": "For write: the text to send; end it with \\n to press Enter",
+            "type": "string",
+          },
+          "wait": {
+            "description": "Milliseconds to wait for more output before answering, 250 to 30000; the answer comes at once when the command ends",
+            "maximum": 30000,
+            "minimum": 0,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "session",
+          "action",
+        ],
+        "type": "object",
+      },
+      "name": "BashSession",
+      "parallel": false,
+    },
+    {
+      "description": "Read a web page or a plain text address and get its text (HTML becomes Markdown with headings, links, lists and code; at most 50000 characters). Only the addresses the project allows can be reached. A redirect is not followed: you get the new address and decide.",
+      "input": {
+        "properties": {
+          "url": {
+            "description": "The full http or https address to read",
+            "format": "uri",
+            "type": "string",
+          },
+        },
+        "required": [
+          "url",
+        ],
+        "type": "object",
+      },
+      "name": "WebFetch",
+      "parallel": true,
+    },
+    {
+      "description": 
+"Keep the plan of the work: the whole list of items, each pending, in_progress or completed. Every call replaces the plan, and the people of the project see it as it changes.
+Make a plan when the work has three or more steps. Mark an item in_progress before you start it, keep at most one in_progress, and mark it completed as soon as it is done and checked. Add the items you find on the way."
+,
+      "input": {
+        "properties": {
+          "todos": {
+            "description": "The whole plan, every item in order; it replaces the plan before",
+            "items": {
+              "properties": {
+                "activeForm": {
+                  "default": "",
+                  "description": "The same item while it is being done: "Running the tests"",
+                  "type": "string",
+                },
+                "content": {
+                  "description": "What the item is, in the imperative: "Run the tests"",
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "status": {
+                  "description": "pending, in_progress (at most one item at a time) or completed",
+                  "enum": [
+                    "pending",
+                    "in_progress",
+                    "completed",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "content",
+                "status",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "todos",
+        ],
+        "type": "object",
+      },
+      "name": "TodoWrite",
+      "parallel": false,
     },
   ],
 }

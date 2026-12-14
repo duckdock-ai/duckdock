@@ -1,0 +1,5 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`two task runs of one project send DuckDock's own runtime the same bytes up to the first message 1`] = `"4e243c9952ae37b8"`;
+
+exports[`the Coder, the Researcher and the Reviewer of one project send DuckDock's own runtime the same tool list, so a run of one role reads the tools another role wrote 1`] = `"63c4d4e3c3631ab5"`;

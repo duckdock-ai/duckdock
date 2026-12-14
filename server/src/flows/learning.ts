@@ -1,10 +1,10 @@
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { z } from 'zod';
 import { learningInterval, learningOn } from '../settings/config.js';
-import { addEvent, endRunRow, getProject, getTask, newId, RUN_KIND, startRunRow, type Task } from '../db.js';
+import { addEvent, endRunRow, getProject, getTask, newId, NOTHING_SPENT, RUN_KIND, skillChangesOf, startRunRow, tasksChangingSkill, type Task } from '../db.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { when } from '../platform/lifecycle.js';
+import { announce, when } from '../platform/lifecycle.js';
 import { forkedReview, reviewableOf } from './forkedReview.js';
 
 export const LESSONS_AGENT = 'Lessons';
@@ -42,17 +42,23 @@ Do not keep:
 
 Most real work teaches something: a correction, a command that had to be found, a step a skill missed. "Nothing to save" is an allowed answer, but it is not the expected one: give it only after you have looked for each of the three kinds above. End with one sentence saying what you saved and why, or why there was nothing.`;
 
+function keptLesson(task: Task, skill: string): void {
+  const why = skillChangesOf(skill).find((change) => change.task_id === task.id)?.why ?? '';
+  announce('lessonKept', { taskId: task.id, source: 'lesson', place: skill, title: skill, text: why, seen: tasksChangingSkill(skill, task.project_id) });
+}
+
 async function learn(task: Task) {
   const from = reviewableOf(task.id);
   if (!from) throw new CommandError('invalid', m().nothingToLearnFrom);
   const runId = newId();
-  startRunRow({ id: runId, kind: RUN_KIND.learning, projectId: task.project_id, taskId: task.id, agent: LESSONS_AGENT, runtime: from.runtime, connectionId: from.connectionId });
+  startRunRow({ id: runId, kind: RUN_KIND.learning, projectId: task.project_id, taskId: task.id, agent: LESSONS_AGENT, runtime: from.runtime, model: '', connectionId: from.connectionId });
   let told: Awaited<ReturnType<typeof forkedReview>> = null;
-  try { told = await forkedReview(task.id, REVIEW, mayUse); }
-  finally { endRunRow(runId, told?.ok ? 'ok' : 'error', { tokens_in: told?.tokens_in ?? 0, tokens_out: told?.tokens_out ?? 0, cache_read: told?.cache_read ?? 0, cache_write: told?.cache_write ?? 0 }); }
+  try { told = await forkedReview(task.id, REVIEW, mayUse, 'lessons'); }
+  finally { endRunRow(runId, told?.ok ? 'ok' : 'error', told ?? NOTHING_SPENT, told?.model ?? ''); }
   const saved = [...new Set(told?.saved ?? [])];
   const tokens = (told?.tokens_in ?? 0) + (told?.tokens_out ?? 0);
   addEvent(task.id, 'system', 'dock', saved.length ? m().lessonsSaved(saved.join(', '), tokens) : m().lessonsNothing(tokens));
+  for (const skill of saved) keptLesson(task, skill);
   return { saved, tokens };
 }
 

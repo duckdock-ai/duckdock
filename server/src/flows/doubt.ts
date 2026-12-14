@@ -1,18 +1,17 @@
 import { z } from 'zod';
-import { askModelSpent } from '../agents/ask.js';
+import { askService } from '../agents/ask.js';
 import { roleRun } from '../settings/config.js';
-import { connectionFor } from '../agents/connections.js';
-import { NOTHING_SPENT, endRunRow, getProject, getTask, newId, RUN_KIND, runsSince, startRunRow, taskCriteria, type Project, type Task } from '../db.js';
+import { getProject, getTask, RUN_KIND, runsSince, taskCriteria, type Project, type Task } from '../db.js';
 import { CommandError, define } from '../platform/command.js';
 import { taskDiff } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
+import { EVIDENCE_KIND, EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
 
 export const DOUBT_ROUNDS = 3;
 const CLAIM_CHARS = 4000;
 const CHANGE_CHARS = 30_000;
 const DOUBTER = 'Doubter';
 const NOTHING = 'NOTHING';
-const RUNTIME = 'claude-code';
 
 const SYSTEM = `You are the doubter. Another agent did a piece of work and claims a result. You see the task, the change it made and its claim. You do not see its reasoning and you owe it no agreement.
 
@@ -29,6 +28,8 @@ Rules:
 - Do not invent a problem to have something to say. If you find nothing, answer with the single word ${NOTHING}.
 - Answer with a numbered list of remarks, most serious first, at most seven. Nothing else.`;
 
+const remarkCount = (answer: string): number => Math.max(1, answer.split('\n').filter((line) => /^\s*\d+[.)]\s/.test(line)).length);
+
 function asked(task: Task, change: string, claim: string): string {
   const criteria = taskCriteria(task).map((c) => `- ${c.text}`).join('\n');
   const shown = change.length > CHANGE_CHARS ? `${change.slice(0, CHANGE_CHARS)}\n… (the change is cut here)` : change;
@@ -42,17 +43,9 @@ function asked(task: Task, change: string, claim: string): string {
 
 async function doubted(project: Project, task: Task, claim: string): Promise<string> {
   const change = await taskDiff(project, task).catch(() => '');
-  const id = newId();
-  startRunRow({ id, kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: DOUBTER, runtime: RUNTIME, connectionId: connectionFor({ runtime: RUNTIME, connection_id: roleRun('doubt').connectionId })?.id ?? null });
-  let spent = NOTHING_SPENT;
-  let ok = false;
-  try {
-    const role = roleRun('doubt');
-    const answer = await askModelSpent({ system: SYSTEM, prompt: asked(task, change, claim), model: role.model || undefined, connectionId: role.connectionId });
-    spent = answer.spent;
-    ok = true;
-    return answer.text;
-  } finally { endRunRow(id, ok ? 'ok' : 'error', spent); }
+  const role = roleRun('doubt');
+  const answer = await askService({ kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: DOUBTER }, { system: SYSTEM, prompt: asked(task, change, claim), model: role.model || undefined, connectionId: role.connectionId });
+  return answer.text;
 }
 
 export const doubtAsk = define({
@@ -69,7 +62,10 @@ export const doubtAsk = define({
     if (done >= DOUBT_ROUNDS) return { round: done, left: 0, remarks: [], next: m().doubtSpent(DOUBT_ROUNDS) };
     const answer = await doubted(project, task, claim);
     const left = DOUBT_ROUNDS - done - 1;
-    if (answer.trim() === NOTHING) return { round: done + 1, left, remarks: [], next: m().doubtNothing };
+    const nothing = answer.trim() === NOTHING;
+    const remarks = nothing ? 0 : remarkCount(answer);
+    await recordEvidence({ task: getTask(task.id) ?? task, project, kind: EVIDENCE_KIND.goals, step: DOUBTER, source: EVIDENCE_SOURCE.doubter, status: nothing ? 'passed' : 'failed', data: { round: done + 1, remarks: nothing ? '' : answer.slice(0, CLAIM_CHARS), [OPEN_FIELD]: remarks } });
+    if (nothing) return { round: done + 1, left, remarks: [], next: m().doubtNothing };
     return { round: done + 1, left, remarks: answer, next: m().doubtSettle(left) };
   },
 });

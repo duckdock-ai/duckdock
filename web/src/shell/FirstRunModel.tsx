@@ -16,7 +16,8 @@ type Phase = { at: 'pick' } | { at: 'form'; offered: Offered; draft?: Draft } | 
 const CHECKING_DUCK = 44;
 
 const foundLine = (t: Dict, p: Offered) => (p.account?.signedIn ? t.firstRun.foundLogin(p.name) : p.found ? t.firstRun.foundServer(p.name) : p.env_key ? t.firstRun.foundEnv(p.env_key) : '');
-const pitchOf = (t: Dict, p: Offered) => (p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => t.models.ways[way].label).join(' · '));
+const wayLine = (t: Dict, p: Offered, way: Way) => (way === 'local' && p.account && !p.account.installed ? t.firstRun.wayNotInstalled(t.models.ways[way].label) : t.models.ways[way].label);
+const pitchOf = (t: Dict, p: Offered) => (p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => wayLine(t, p, way)).join(' · '));
 const firstWay = (p: Offered): Way => (p.account?.signedIn && p.ways.includes('local') ? 'local' : p.ways.find((way) => way !== 'local') ?? p.ways[0] ?? 'local');
 
 function ProviderRow({ offered, found, featured, onPick, n }: { offered: Offered; found: string; featured: boolean; onPick: () => void; n: number }) {

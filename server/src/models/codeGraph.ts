@@ -1,3 +1,5 @@
+import type { Isolation } from '../agents/adapters/types.js';
+import type { Project as StoredProject } from '../db.js';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -130,10 +132,16 @@ function earlier(root: string, texts: Texts) {
   };
 }
 
-export async function codeGraphAt(root: string, changes: string, before?: Texts): Promise<CodeGraph> {
+export type ServerPlace = Isolation | null | undefined;
+type Confine = (project: StoredProject, folder: string, task: { id: string; branch: string | null }) => Isolation | null;
+let confine: Confine | null = null;
+export const confineLanguageServers = (fn: Confine) => { confine = fn; };
+export const serverPlaceOf = (project: StoredProject, folder: string, task: { id: string; branch: string | null }): ServerPlace => confine?.(project, folder, task);
+
+export async function codeGraphAt(root: string, changes: string, before: Texts | undefined, isolation: ServerPlace): Promise<CodeGraph> {
   const head = await git(root, 'rev-parse', 'HEAD').catch(() => '');
   const stamp = createHash('sha256').update(head).update(changes).digest('hex');
-  return kept.load(`${root}\n${before ? 'before' : 'now'}\n${stamp}`, () => codeGraph(root, before));
+  return kept.load(`${root}\n${before ? 'before' : 'now'}\n${stamp}`, () => codeGraph(root, before, isolation));
 }
 
 interface Part { units: CodeUnit[]; uses: CodeUse[] }
@@ -160,7 +168,7 @@ async function readTypeScript(root: string, listed: string[], before: Texts | un
   }
 }
 
-export async function codeGraph(root: string, before?: Texts): Promise<CodeGraph> {
+export async function codeGraph(root: string, before: Texts | undefined, isolation: ServerPlace): Promise<CodeGraph> {
   const tracked = (await git(root, 'ls-files').catch(() => '')).split('\n').filter(Boolean);
   const listed = [...new Set([...tracked, ...[...(before ?? [])].filter(([, text]) => text !== null).map(([path]) => path)])].filter((path) => !OUTSIDE.test(path));
   const parts: Part[] = [];
@@ -170,7 +178,7 @@ export async function codeGraph(root: string, before?: Texts): Promise<CodeGraph
   for (const server of LANGUAGE_SERVERS) {
     const paths = listed.filter((path) => server.files.test(path));
     if (!paths.length) continue;
-    const part = installed(server.command) ? await readWith(server, root, paths, before).catch(() => null) : null;
+    const part = isolation !== undefined && installed(server.command) ? await readWith(server, root, paths, before, isolation).catch(() => null) : null;
     if (part) parts.push(part); else missing.push(`${server.language} (${server.command})`);
   }
   return { units: parts.flatMap((part) => part.units), uses: parts.flatMap((part) => part.uses), analysed: parts.length > 0, missing };

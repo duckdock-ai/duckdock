@@ -1,0 +1,27 @@
+const MERGE = 'merge';
+const BRANCH_SHOWN = 28;
+const BRANCH_HEAD = 18;
+
+interface Ahead { name: string; kind: string }
+interface Decided { ahead?: Ahead[] | undefined; branch: string | null }
+interface Outlook { files: number; conflicts: string[]; into: string }
+export interface DecisionWords {
+  applyChanges: string; applyShort: string; decisionNothing: string; decisionKept: string;
+  decisionMerges: (label: string, into: string) => string; decisionThen: (steps: string) => string;
+}
+
+export const mergesNext = (task: Pick<Decided, 'ahead'>): boolean => (task.ahead ?? []).some((s) => s.kind === MERGE);
+
+export const middleCut = (text: string, room = BRANCH_SHOWN, head = BRANCH_HEAD): string => (text.length <= room ? text : `${text.slice(0, head)}…${text.slice(text.length - (room - head - 1))}`);
+
+export function decisionOutcome(words: DecisionWords, task: Decided, merge: Outlook | null, label: string): string {
+  const ahead = task.ahead ?? [];
+  if (mergesNext(task)) return merge && !merge.files && !merge.conflicts.length ? words.decisionNothing : words.decisionMerges(label === words.applyChanges ? words.applyShort : label, merge?.into ?? '');
+  if (ahead.length) return words.decisionThen(ahead.map((s) => s.name).join(' → '));
+  return task.branch ? words.decisionKept : words.decisionNothing;
+}
+
+export const outlookInDetails = (merge: { behind: number; conflicts: string[] }): boolean => merge.behind > 0 && !merge.conflicts.length;
+
+export const isHeld = (gate: { held: boolean } | undefined): boolean => gate?.held === true;
+export const reasonOf = (gate: { held: boolean } | undefined, reason: string): { override: string } | { why: string } => (isHeld(gate) ? { override: reason } : { why: reason });

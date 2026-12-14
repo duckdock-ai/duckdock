@@ -17,12 +17,15 @@ With isolation on, the shell of a task agent runs in a sandbox.
 
 | | Allowed | Closed |
 |---|---|---|
-| **Writing** | The working copy of the task, the git store of the repository, the task's scratch folder. | `hooks` and `config` inside the git store. For a read-only agent or step: the working copy too. |
+| **Writing** | The working copy of the task, the task's scratch folder, and in the git store only what the task's own commits need: the objects, the task's own entry and its own branch. | The base branch and the branches of other tasks, `packed-refs`, the store's `HEAD`, `config` and `hooks`, and the `.git` file of the working copy. For a read-only agent or step: the working copy too. |
 | **Reading** | The working copy, the git store, and the toolchain places in your home folder (package caches, `.bun`, `.npm`, `.cargo`, `.rustup`, `go`, `.gitconfig` and the like). | The rest of your home folder, including `.ssh`, `.aws`, `.gnupg`, `.netrc`, `.npmrc` and `.config/gh`. DuckDock's data folder, except what the run needs. |
-| **Network** | This machine (`localhost`, `127.0.0.1`, `::1`) and the hosts the project allows. | Everything else, until a person allows it. Web search is closed. |
+| **Network** | The hosts on the project's list, the ports of this machine the list opens, and the ports of the run's own processes. | Everything else, until a person allows it, and always the ports of DuckDock itself. Web search is closed. |
 
 - Leaving the sandbox at the agent's request is turned off.
 - **If the sandbox can't start, the run ends with an error.** It never goes on without one.
+- Some runtimes never let their agent write into certain folders in their sandbox. Claude Code, for one, keeps
+  its own settings folder (`~/.claude`) closed. DuckDock does not start a sandboxed run in such a folder: it says
+  which runtime refuses and asks you to choose a folder outside it, or another runtime.
 
 ### The home folder is closed
 
@@ -34,20 +37,45 @@ always hidden.
 ### Allowed hosts
 
 A host rule is a name such as `registry.npmjs.org`, or a wildcard such as `*.github.com` that matches every
-name under it. A port in the address is ignored. One per line in <Label>Allowed hosts</Label>.
+name under it. A port in the address is ignored for these. One per line in <Label>Allowed hosts</Label>.
+
+This machine is opened port by port too: `localhost:5432` opens one port, `localhost:*` opens every port. The
+same rule covers `127.0.0.1` and `::1`, and a name that leads back to this machine is checked as this machine.
+An isolated project with an empty list reaches no local port at all, except the ports of processes its own run
+started. The ports of DuckDock itself stay closed whatever the list says: an agent works with DuckDock only
+through its own tools.
+
+With the Claude Code runtime, the sandbox cannot tell local ports apart, so a run gets local networking only
+when the list opens a local port, and then it reaches every local port. DuckDock's API still answers only to a
+caller with the key of the machine, which an agent cannot read.
+
+The list holds for DuckDock's own commands on the task's code as well (see
+[Processes and checks](#processes-and-checks)), and nobody is asked about them. A prepare command that runs
+`npm install` needs `registry.npmjs.org` on the list; `pip install` needs `pypi.org` and
+`files.pythonhosted.org`. Without them the prepare command fails and the task stops with its output.
+
+### Task branches
+
+A task works on the branch `duckdock/<task id>/<words of the title>`. Each task's branch sits in a folder of
+its own in the git store, so the sandbox opens just that folder: the agent can commit on its branch and cannot
+move the base branch or the branch of another task.
 
 ### When an agent needs a host that isn't listed
 
 The agent doesn't have to guess. When it reaches for a host the project doesn't list (with `git clone`,
-`curl` or a web page), DuckDock refuses the call, ends the agent's turn and asks you. The task waits in
-<Label>Needs you</Label> with the host and three answers:
+`curl` or a web page), DuckDock asks the project's [permission rules](./permissions.md) about it. With the
+**Normal** set the call is refused, the agent's turn ends, and the task waits for you with the host under
+<Label>Reach an address</Label>. You answer:
 
-- <Label>Allow for this task</Label>: the host opens for this task only.
-- <Label>Allow for the project</Label>: the host is added to the project's <Label>Allowed hosts</Label>.
-- <Label>Refuse</Label>: the host stays closed for this task.
+- <Label>For this task</Label>: the host opens for this task only.
+- <Label>For the project</Label> or <Label>Always for me</Label>: a rule that opens it for every agent of the
+  project, or for your own work in every project.
+- <Label>Refuse</Label>: the host stays closed for this task. A note you add goes to the agent.
 
 When you've answered every host it asked for, the agent continues in the same session with the answer. It is
-told not to look for the same content another way. The command behind the answer is `task.access`.
+told not to look for the same content another way. With the **Strict** set a host that is not listed is
+refused without a question; with **Trusted** the common package registries are open as well. The answer is the
+command `ask.answer`.
 
 An agent whose <Label>Internet</Label> is off, or a step limited to this machine, is never asked about: it
 reaches only this machine.
@@ -55,14 +83,14 @@ reaches only this machine.
 ### When actions are refused again and again
 
 An agent whose actions keep being refused tends to try other ways, turn after turn. DuckDock stops the run
-after 3 refusals in a row or 20 in all. The task waits for you with the last refused actions and three
-choices:
+after 3 refusals in a row or 20 in all. The task waits for you with the last refused actions under
+<Label>Whether the agent goes on</Label>, and three choices:
 
 - <Label>Continue</Label>: the agent goes on in its session and the count starts again.
 - <Label>Return with a note</Label>: the work goes back to the agent with your note.
 - <Label>Stop</Label>: the task stays stopped with its working copy.
 
-The command behind the choice is `task.denied`.
+The answer is the command `ask.answer` as well.
 
 ## The sandbox on each system
 
@@ -72,7 +100,7 @@ Each runtime has its own sandbox. The rules above are the same for all of them.
 |---|---|---|
 | DuckDock | `sandbox-exec` with a profile built for the run. | bubblewrap (`bwrap`). |
 | Claude Code | Claude Code's own sandbox, set to fail when it isn't available. | The same. |
-| Codex | Codex's own `workspace-write` sandbox. | The same. |
+| Codex | DuckDock's sandbox around the whole Codex program, as for the DuckDock runtime; Codex's own sandbox is turned off inside it. | The same. |
 
 ### macOS
 
@@ -91,13 +119,15 @@ services on the machine's loopback are not reachable from the shell.
 
 When neither `sandbox-exec` nor a working `bwrap` is there, a step that needs the sandbox is refused with
 what to do: install bubblewrap with user namespaces allowed, turn the project's isolation off, or give the
-agent the Claude Code runtime.
+agent the Claude Code runtime. The same holds for Codex, which runs inside the same sandbox.
 
-### Codex reads more
+### Codex
 
-Codex's `workspace-write` sandbox keeps writes inside the working copy, but it doesn't close the home folder:
-DuckDock's reading rules don't reach it. Use the DuckDock or Claude Code runtime for a project where that
-matters.
+In an isolated project, DuckDock starts the Codex program itself inside its sandbox, with the project's hosts,
+and turns Codex's web search off. Codex's own folder stays open to it, but the settings, rules, skills and plugins
+in it are closed to writes. Every tool call of Codex passes DuckDock's guard as well. In a project with
+isolation off, Codex runs in its own `workspace-write` sandbox; a step that may only read is isolated anyway (see
+[Read-only agents](#read-only-agents)).
 
 ## Rules that always apply
 
@@ -108,7 +138,7 @@ Apart from the sandbox, some tool calls are refused whatever the isolation setti
 | Read-only | Any write tool, `apply_patch` included. |
 | Outside the working copy | A write to a path outside the task's working copy. |
 | Protected paths | A write to `.env` files, to anything under `.git/`, to `id_rsa` and `id_ed25519` keys and to `.pem` files. |
-| Shell commands | `git push` and `git worktree` however the command spells them (options before the subcommand, `git-push`, aliases), `sudo`, a recursive `rm` of `/`, `~` or `$HOME`, and a download piped into a shell. |
+| Shell commands | `git push` and `git worktree` however the command spells them (options before the subcommand, `git-push`, aliases), `sudo`, a recursive `rm` of `/`, `~`, `$HOME` or a system folder, and code that is downloaded or decoded and then run by a shell. Commands are read the way the shell reads them, so quoting or escaping a name does not get around a rule. |
 | Repeats | The same tool with the same arguments, again and again with no file changed between: a note to the agent on the third time, refused from the twentieth. |
 
 ## Read-only agents
@@ -118,8 +148,8 @@ copy and no branch; in the sandbox that folder is read-only. A [`review`](./step
 step with the limit `files: read`, and any step of an agent marked <Label>Read only</Label> rest on two bans:
 the write tools are refused, and writing from the shell is closed by the sandbox.
 
-The step limits *no network* and *read only* run the step isolated even where the project's isolation is off:
-otherwise nothing would enforce them.
+Any run that may only read, and a step with the limit *no network*, runs isolated even where the project's
+isolation is off: otherwise nothing would enforce it. A run that may only read cannot start processes either.
 
 ## The DuckDock runtime's tools
 
@@ -156,9 +186,19 @@ that. Your code host access never goes through the agent: DuckDock pushes with i
 The dispatcher gives every run a sandbox `DUCKDOCK_HOME`, so an agent that starts a DuckDock of its own
 doesn't touch yours.
 
+## Processes and checks
+
+A process an agent asks DuckDock to start (`start_process`) is a shell command like any other: a read-only step
+cannot start one, the rules above apply to its command line, it runs in the same sandbox with the same
+environment, and what it prints is shown with secrets hidden.
+
+DuckDock's own work on the task's code runs in the sandbox too when isolation is on, since it runs what the
+agent wrote: the project check, a command step, the prepare command and the language servers that read the code.
+The check reaches only the hosts on the list, like the agent. When DuckDock commits in a task's working copy,
+the repository's hooks do not run.
+
 ## What is outside the sandbox
 
-- the processes an agent asks DuckDock to start;
 - the lead agent in the chat (it has no file writes and no shell);
 - tool servers (MCP);
 - hooks from a repository's `.claude/settings.json`, when a person turned on

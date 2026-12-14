@@ -4,10 +4,12 @@ import { onShowFile } from './FileRef';
 import { SECTIONS, extensionOf, sectionView, type PanelView, type Section } from '../../../server/src/platform/screens.shared';
 
 export type { Section };
+export const SETTINGS_HOME = 'home';
+export type Place = Section | typeof SETTINGS_HOME;
 export type View = PanelView | PluginView;
 export type Modal = 'project' | null;
 export interface Route {
-  project: string | null; view: View; task: string | null; modal: Modal; section: Section;
+  project: string | null; view: View; task: string | null; modal: Modal; section: Place;
   item: string | null;
   run: string | null;
   file: string | null;
@@ -15,18 +17,22 @@ export interface Route {
   back: string | null;
 }
 
-const VIEWS: View[] = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'code'];
+const VIEWS: View[] = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'code'];
 const FILE_VIEW: View = 'code';
+const PAGE_VIEW: View = 'memory';
+const PAGE = 'page';
 const MODALS: Modal[] = ['project'];
 const PROJECT = 'project';
 const SCOPE = { project: 'p', settings: 'settings', customize: 'customize' } as const;
-const WITH_ITEM: View[] = ['agents', 'pipelines'];
+const WITH_ITEM: View[] = ['agents', 'pipelines', 'settings', 'customize'];
 const TASK_VIEW: View = 'board';
 const RUN_VIEW: View = 'pipelines';
 const TASK_VIEWS: View[] = ['mine', TASK_VIEW];
 const opensTasks = (view: View) => TASK_VIEWS.includes(view);
 
 const backOf = (): string | null => { const state: unknown = window.history.state; return state && typeof state === 'object' && 'back' in state && typeof state.back === 'string' ? state.back : null; };
+
+const placeOf = (segment: string | undefined): Place => SECTIONS.find((section) => section === segment) ?? SETTINGS_HOME;
 
 function viewOf(segment: string | undefined): View {
   const named = segment ? decodeURIComponent(segment) : '';
@@ -44,18 +50,19 @@ function parse(): Route {
     project: scope === SCOPE.project && project ? decodeURIComponent(project) : query.get(PROJECT),
     view: settings ? 'settings' : customize ? 'customize' : viewOf(view),
     task: query.get('task'),
-    item: query.get('id'),
+    item: query.get('id') ?? query.get(PAGE),
     run: query.get('run'),
     file: query.get('file'),
     copy: query.get('copy'),
     back: backOf(),
     modal: MODALS.includes(open) ? open : null,
-    section: customize ? extensionOf(project) : settings && SECTIONS.includes(project as Section) ? (project as Section) : 'project',
+    section: customize ? extensionOf(project) : settings ? placeOf(project) : 'project',
   };
 }
 
 function itemQuery(r: Route, query: URLSearchParams) {
   if (r.item && WITH_ITEM.includes(r.view)) query.set('id', r.item);
+  if (r.item && r.view === PAGE_VIEW) query.set(PAGE, r.item);
   if (r.run && r.item && r.view === RUN_VIEW) query.set('run', r.run);
   if (r.file && r.view === FILE_VIEW) query.set('file', r.file);
   if (r.copy && r.view === FILE_VIEW) query.set('copy', r.copy);
@@ -80,7 +87,11 @@ export const routeChanged = () => window.dispatchEvent(new Event(ROUTE_CHANGED))
 const SHOW_PLACE = 'duckdock-show-place';
 const showPlace = (place: Partial<Route>) => window.dispatchEvent(new CustomEvent(SHOW_PLACE, { detail: place }));
 export const showTask = (project: string, task: string) => showPlace({ project, task, ...(opensTasks(parse().view) ? {} : { view: TASK_VIEW }) });
-export const showSection = (section: Section) => showPlace({ view: sectionView(section), section });
+export const showSection = (section: Section) => showPlace({ view: sectionView(section), section, item: null });
+export const showSettingsHome = () => showPlace({ view: 'settings', section: SETTINGS_HOME, item: null });
+export const showSettingsPlace = (section: Section, part: string | null) => showPlace({ view: sectionView(section), section, item: part });
+export const showProjectSettings = (project: string) => showPlace({ view: 'settings', section: 'project', project, item: null });
+export const showPage = (project: string, page: string) => showPlace({ project, view: PAGE_VIEW, item: page, task: null });
 export const showView = (view: View, item?: string) => showPlace({ view, ...(item ? { item } : {}), ...(parse().project ? { project: parse().project } : {}) });
 export const showPipeline = (id: string, run?: string) => showPlace({ view: RUN_VIEW, item: id, run: run ?? null, task: null, ...(parse().project ? { project: parse().project } : {}) });
 

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+const CLOCK_TICK_MS = 5000;
+
 export function useNow(tickMs: number, running = true): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -9,3 +11,5 @@ export function useNow(tickMs: number, running = true): number {
   }, [tickMs, running]);
   return now;
 }
+
+export const useClock = (running = true) => useNow(CLOCK_TICK_MS, running);

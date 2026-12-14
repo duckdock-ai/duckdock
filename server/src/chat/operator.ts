@@ -1,4 +1,5 @@
 import { describePipeline, describeStepTypes, pipelineSave, projectPipelineSet } from '../flows/pipelineCommands.js';
+import { weightedOf } from '../shapes/tokens.shared.js';
 import { describeStatuses, projectStatuses, projectStatusesSet } from '../fields/statuses.js';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Context } from 'hono';
@@ -14,7 +15,7 @@ import { taskDiff } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { editSection, foundByMeaning, outline, readEntry, readSection } from '../knowledge/memory.js';
 import { placeMemory } from '../db.js';
-import { RPC_UNAUTHORIZED, serveMcp, type McpTool } from '../flows/bridge.js';
+import { overRate, RPC_UNAUTHORIZED, serveMcp, type McpTool } from '../flows/bridge.js';
 import { HTTP } from '../platform/http.js';
 
 const DIFF_LIMIT = 20000;
@@ -35,7 +36,7 @@ const project = (ref: unknown): Project => {
 };
 const task = (id: unknown): Task => { const t = getTask(str(id)); if (!t) throw new Error(m().taskNotFound); return t; };
 const stageName = (t: Task) => (t.pipeline_id && t.stage_id ? getPipeline(t.pipeline_id)?.stages.find((s) => s.id === t.stage_id)?.name ?? '' : '');
-const taskLine = (t: Task) => `[${t.id}] ${t.status}${stageName(t) ? ` @ ${stageName(t)}` : ''} — ${t.title}${t.activity ? ` (${t.activity})` : ''}${t.tokens_in + t.tokens_out ? ` ${t.tokens_in + t.tokens_out} tokens` : ''}`;
+const taskLine = (t: Task) => `[${t.id}] ${t.status}${stageName(t) ? ` @ ${stageName(t)}` : ''} — ${t.title}${t.activity ? ` (${t.activity})` : ''}${weightedOf(t) ? ` ${weightedOf(t)} tokens weighted by price, ${t.cache_read} of them read from cache` : ''}`;
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object' as const, properties, required });
 const S = { type: 'string' };
 
@@ -105,6 +106,7 @@ export const operatorTools: McpTool<Outside>[] = [
 ];
 
 const KEY = 'operator_key';
+const OPERATOR_CALLER = 'operator';
 export function operatorKey(rotate = false): string {
   let key = rotate ? undefined : getSetting(KEY);
   if (!key) { key = randomBytes(OPERATOR_KEY_BYTES).toString('hex'); setSetting(KEY, key); }
@@ -120,5 +122,5 @@ export async function handleOperator(c: Context): Promise<Response> {
   if (mode() === 'shared' ? !person : !same(given, operatorKey())) return c.json({ jsonrpc: '2.0', id: null, error: { code: RPC_UNAUTHORIZED, message: 'missing or wrong access key' } }, HTTP.unauthorized, { 'www-authenticate': 'Bearer' });
   const author = (c.req.header('x-duckdock-author') ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, MAX_AUTHOR_CHARS) || 'Claude Code';
   const outside: Outside = { kind: 'external', name: person?.name ?? author, ...(person ? { person } : {}) };
-  return serveMcp(c, operatorTools.filter((tool) => allows(outside, tool.effect ?? 'destructive')), outside, 'duckdock-operator');
+  return overRate(c, person?.id ?? OPERATOR_CALLER) ?? serveMcp(c, operatorTools.filter((tool) => allows(outside, tool.effect ?? 'destructive')), outside, 'duckdock-operator');
 }

@@ -28,7 +28,7 @@ export function toolSpec(s: ToolServer): ToolSpec | undefined {
   const secrets = s.secrets ? parsePairs(open(s.secrets)) : {};
   if (s.kind === 'http') return s.target ? { type: 'http', url: s.target, headers: secrets } : undefined;
   const [command, ...args] = splitCommand(s.target);
-  return command ? { command, args, env: { ...(process.env as Record<string, string>), ...secrets } } : undefined;
+  return command ? { command, args, env: secrets } : undefined;
 }
 
 export function sharedTools(): Record<string, ToolSpec> {

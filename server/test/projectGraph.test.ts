@@ -51,7 +51,7 @@ test('methods of a class that extends or implements another are reached through 
   ].join('\n'));
   await git(root, 'init', '-q');
   await git(root, 'add', '-A');
-  const unused = findingsOf(await codeGraph(root), FINDING.unused).findings.flatMap((finding) => finding.ids);
+  const unused = findingsOf(await codeGraph(root, undefined, null), FINDING.unused).findings.flatMap((finding) => finding.ids);
   expect(unused).toContain('src/guard.ts#Plain.forgotten');
   expect(unused).not.toContain('src/guard.ts#Guard.caught');
 });

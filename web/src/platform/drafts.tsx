@@ -1,0 +1,287 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Switch } from '@astryxdesign/core/Switch';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { ownForm, shownDraftKeys, SAVE_FIELD, type Draft, type DraftEnd, type DraftItem, type DraftPlace, type DraftShown, type TextChange } from '../../../server/src/platform/draft.shared';
+import { diffLines } from './diffLines';
+import { isMarked, pointAt, pointClear, pointMark } from './AgentPointer';
+import { DRAFT_PACES, FASTER, fieldPlay, paceFrom, type DraftPace } from './pace';
+import { api } from './api';
+import { draftWalk } from './draftWalk';
+import { useT } from './i18n';
+
+const WAIT_MS = 2600;
+const LONG_TEXT = 80;
+const JSON_INDENT = 2;
+const TEXT_ROWS = 4;
+const LONG_ROWS = 10;
+
+export interface DraftEnded extends DraftEnd { place: DraftPlace | null }
+interface Held { draft: Draft | null; ended: DraftEnded | null; shown: boolean }
+let held: Held = { draft: null, ended: null, shown: false };
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+const tell = () => listeners.forEach((listener) => listener());
+
+const PACE_KEY = 'duckdock.draftPace';
+const storedPace = (): string | null => { try { return localStorage.getItem(PACE_KEY); } catch { return null; } };
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const draftPace = (): DraftPace => paceFrom(storedPace(), reduced());
+export const chosenPace = (): DraftPace => paceFrom(storedPace(), false);
+export function chooseDraftPace(pace: DraftPace) { try { localStorage.setItem(PACE_KEY, pace); } catch { return; } tell(); }
+export const usePaceChoice = () => useSyncExternalStore(subscribe, chosenPace);
+export { DRAFT_PACES };
+
+interface Playing { draftId: string; speed: number; open: number }
+let playing: Playing = { draftId: '', speed: 1, open: 0 };
+const typers = new Map<string, () => void>();
+const fills = new Map<string, string[]>();
+export const usePlaying = () => useSyncExternalStore(subscribe, () => playing);
+const playingDraft = (fill: string) => fill.startsWith(`${playing.draftId}:`);
+function opened(fill: string, by: number) { if (playingDraft(fill)) { playing = { ...playing, open: Math.max(0, playing.open + by) }; tell(); } }
+export function playFaster() { playing = { ...playing, speed: playing.speed * FASTER }; tell(); }
+export function showAllNow() {
+  pointClear();
+  for (const finish of [...typers.values()]) finish();
+  for (const [fill, keys] of fills) if (playingDraft(fill)) reveal(fill, keys);
+  playing = { ...playing, open: 0 };
+  tell();
+}
+
+export function draftArrived(event: DraftShown, shown: boolean) {
+  if (event.draft) { held = { draft: event.draft, ended: null, shown }; playing = { draftId: event.draft.id, speed: 1, open: 0 }; }
+  else if (event.ended && held.draft?.id === event.ended.id) held = { draft: null, ended: { ...event.ended, place: ownForm(held.draft)?.place ?? null }, shown: false };
+  else return;
+  tell();
+}
+export const useDraft = () => useSyncExternalStore(subscribe, () => held.draft);
+export const useDraftEnd = () => useSyncExternalStore(subscribe, () => held.ended);
+export const fieldMark = (key: string) => pointMark('field', key);
+export const saveMark = () => pointMark('field', SAVE_FIELD);
+export interface Owned { draft: Draft; item: DraftItem; fill: string }
+export function draftAt(draft: Draft | null, view: DraftPlace['view'], at: string | null | undefined): Owned | null {
+  const item = draft ? ownForm(draft) : null;
+  if (!draft || !item?.place || item.place.view !== view || (item.place.item ?? null) !== (at ?? null)) return null;
+  return { draft, item, fill: `${draft.id}:0` };
+}
+
+interface Chosen { take: boolean; input?: Record<string, unknown> }
+export const saveDraft = (draft: Draft, items?: Chosen[]) => api(`/projects/${draft.project_id}/drafts/${draft.id}/save`, 'POST', items ? { items } : {});
+export const draftSavedBy = (draft: Draft, saved: string) => api(`/projects/${draft.project_id}/drafts/${draft.id}/save`, 'POST', { saved });
+export const discardDraft = (draft: Draft) => api(`/projects/${draft.project_id}/drafts/${draft.id}/discard`, 'POST');
+
+const proposed = (input: Record<string, unknown>, order: readonly string[]) => {
+  const keys = shownDraftKeys(input);
+  const at = (key: string) => { const i = order.indexOf(key); return i < 0 ? order.length : i; };
+  return keys.sort((a, b) => at(a) - at(b));
+};
+
+const NOTHING: ReadonlySet<string> = new Set();
+let filled = new Map<string, ReadonlySet<string>>();
+const queued = new Set<string>();
+function reveal(fill: string, keys: string[]) {
+  filled = new Map(filled).set(fill, new Set([...(filled.get(fill) ?? []), ...keys]));
+  tell();
+}
+
+function typeInto(fill: string, key: string, value: unknown, play: ReturnType<typeof fieldPlay>, show: (value: string) => void) {
+  const id = `${fill}/${key}`;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const finish = () => { clearTimeout(timer); typers.delete(id); if (filled.get(fill)?.has(key)) return; reveal(fill, [key]); opened(fill, -1); };
+  if (typeof value !== 'string' || !play.typedChars) { timer = setTimeout(finish, play.highlightMs); typers.set(id, finish); return; }
+  let typed = 0;
+  const step = () => {
+    typed += 1;
+    show(value.slice(0, typed));
+    timer = typed >= play.typedChars ? setTimeout(finish, play.charMs) : setTimeout(step, play.charMs);
+  };
+  timer = setTimeout(step, play.highlightMs);
+  typers.set(id, finish);
+}
+export function finishedValues(fill: string, input: Record<string, unknown>): Record<string, unknown> {
+  const done = filled.get(fill) ?? NOTHING;
+  return Object.fromEntries(Object.entries(input).filter(([key]) => !done.has(key)));
+}
+
+export interface Doors { of: (key: string) => string | undefined; title: (door: string) => string; open: (door: string) => void; close: () => void }
+const DOOR_PREFIX = 'door.';
+const BACK_FIELD = 'back';
+export const doorMark = (door: string) => pointMark('field', `${DOOR_PREFIX}${door}`);
+export const backMark = () => pointMark('field', BACK_FIELD);
+interface Fill { fill: string; input: Record<string, unknown>; order?: readonly string[]; mark?: (key: string) => string; last?: boolean; doors?: Doors }
+const animatedFor = (fill: string) => held.shown && !!held.draft && fill.startsWith(`${held.draft.id}:`);
+const reachable = (key: string, markOf: (key: string) => string, door: string | undefined) => isMarked('field', markOf(key)) || (!!door && isMarked('field', `${DOOR_PREFIX}${door}`));
+function useApplyShown(id: string, now: { current: { apply: (key: string, value: unknown) => void; fill: Fill | null } }) {
+  const shownKeys = useSyncExternalStore(subscribe, () => (id ? filled.get(id) ?? NOTHING : NOTHING));
+  const applied = useRef<{ id: string; keys: Set<string> }>({ id: '', keys: new Set() });
+  useEffect(() => {
+    const at = now.current.fill;
+    if (!at) return;
+    if (applied.current.id !== at.fill) applied.current = { id: at.fill, keys: new Set() };
+    for (const key of shownKeys) {
+      if (applied.current.keys.has(key)) continue;
+      applied.current.keys.add(key);
+      now.current.apply(key, at.input[key]);
+    }
+  }, [id, shownKeys, now]);
+}
+export function useDraftFill(fill: Fill | null, apply: (key: string, value: unknown) => void) {
+  const t = useT();
+  const now = useRef({ apply, t, fill });
+  useEffect(() => { now.current = { apply, t, fill }; });
+  const id = fill?.fill ?? '';
+  useApplyShown(id, now);
+  useEffect(() => {
+    const at = now.current.fill;
+    if (!at || queued.has(at.fill)) return;
+    queued.add(at.fill);
+    const keys = proposed(at.input, at.order ?? []);
+    const animated = animatedFor(at.fill);
+    const markOf = at.mark ?? ((key: string) => key);
+    const doors = at.doors;
+    const doorOf = doors?.of ?? (() => undefined);
+    const unseen = animated ? keys.filter((key) => !reachable(key, markOf, doorOf(key))) : keys;
+    if (unseen.length) reveal(at.fill, unseen);
+    if (!animated) return;
+    const words = now.current.t;
+    const who = words.chat.agent;
+    const walk = draftWalk(keys.filter((one) => !unseen.includes(one)), doorOf);
+    fills.set(at.fill, keys);
+    opened(at.fill, walk.filter((step) => step.kind === 'field').length);
+    for (const step of walk) {
+      if (step.kind === 'open') { pointAt({ kind: 'field', id: `${DOOR_PREFIX}${step.door}`, act: 'writes', text: words.pointer.opens(who, doors?.title(step.door) ?? ''), dwell: stepDwell, after: () => doors?.open(step.door) }); continue; }
+      if (step.kind === 'back') { pointAt({ kind: 'field', id: BACK_FIELD, act: 'writes', text: words.pointer.back(who), dwell: stepDwell, after: () => doors?.close() }); continue; }
+      const { key } = step;
+      const value = at.input[key];
+      const play = () => fieldPlay(value, draftPace(), playing.speed);
+      pointAt({ kind: 'field', id: markOf(key), act: 'writes', text: words.pointer.fills(who), dwell: () => play().totalMs, after: () => typeInto(at.fill, key, value, play(), (shown) => now.current.apply(key, shown)) });
+    }
+    if (at.last !== false) pointAt({ kind: 'field', id: SAVE_FIELD, act: 'writes', text: words.pointer.waits(who), dwell: WAIT_MS });
+  }, [id]);
+}
+
+export const stepDwell = (): number => fieldPlay(null, draftPace(), playing.speed).totalMs;
+
+export function DraftNote({ draft, notify, children }: { draft: Draft; notify: (m: string) => void; children?: ReactNode }) {
+  const t = useT();
+  const play = usePlaying();
+  const moving = play.draftId === draft.id && play.open > 0;
+  return (
+    <div className="draft-note" role="status">
+      <span className="agent-dot" />
+      <Text type="supporting">{t.drafts.note(t.chat.agent)}</Text>
+      {moving && <Button variant="ghost" size="sm" label={t.drafts.faster} onClick={playFaster} />}
+      {moving && <Button variant="ghost" size="sm" label={t.drafts.showAll} onClick={showAllNow} />}
+      <Button variant="ghost" size="sm" label={t.drafts.discard} onClick={() => { discardDraft(draft).catch((e: Error) => notify(e.message)); }} />
+      {children}
+    </div>
+  );
+}
+
+interface FieldSpec { type?: string; enum?: unknown[]; description?: string }
+const specOf = (shape: unknown, key: string): FieldSpec => {
+  if (!shape || typeof shape !== 'object' || !('properties' in shape)) return {};
+  const all = shape.properties;
+  if (!all || typeof all !== 'object') return {};
+  const spec: unknown = Object.entries(all).find(([name]) => name === key)?.[1];
+  if (!spec || typeof spec !== 'object') return {};
+  const type = 'type' in spec && typeof spec.type === 'string' ? spec.type : undefined;
+  const choices = 'enum' in spec && Array.isArray(spec.enum) ? spec.enum : undefined;
+  const description = 'description' in spec && typeof spec.description === 'string' ? spec.description : undefined;
+  return { ...(type ? { type } : {}), ...(choices ? { enum: choices } : {}), ...(description ? { description } : {}) };
+};
+const labelOf = (key: string) => key.replace(/_/g, ' ');
+const isText = (value: unknown, spec: FieldSpec) => typeof value === 'string' || spec.type === 'string';
+const shownJson = (value: unknown) => (value === undefined ? '' : JSON.stringify(value, null, JSON_INDENT));
+
+function DraftField({ name, spec, value, onChange }: { name: string; spec: FieldSpec; value: unknown; onChange: (value: unknown) => void }) {
+  const label = labelOf(name);
+  const hint = spec.description;
+  if (spec.enum) return <Selector label={label} description={hint} value={typeof value === 'string' ? value : ''} onChange={(v) => onChange(v)} options={spec.enum.map((one) => ({ value: String(one), label: String(one) }))} />;
+  if (typeof value === 'boolean' || spec.type === 'boolean') return <Switch label={label} value={value === true} onChange={onChange} />;
+  if (typeof value === 'number' || spec.type === 'number' || spec.type === 'integer') return <NumberInput label={label} description={hint} value={typeof value === 'number' ? value : 0} onChange={onChange} />;
+  if (isText(value, spec)) {
+    const text = typeof value === 'string' ? value : '';
+    const lines = text.split('\n').length;
+    return text.length > LONG_TEXT || lines > 1 ? <TextArea label={label} description={hint} value={text} rows={lines > TEXT_ROWS ? LONG_ROWS : TEXT_ROWS} onChange={onChange} /> : <TextInput label={label} description={hint} value={text} onChange={onChange} />;
+  }
+  return <JsonField label={label} hint={hint} value={value} onChange={onChange} />;
+}
+
+function JsonField({ label, hint, value, onChange }: { label: string; hint: string | undefined; value: unknown; onChange: (value: unknown) => void }) {
+  const [text, setText] = useState(shownJson(value));
+  const [was, setWas] = useState(value);
+  if (was !== value) { setWas(value); setText(shownJson(value)); }
+  const write = (next: string) => {
+    setText(next);
+    try { const parsed: unknown = JSON.parse(next); setWas(parsed); onChange(parsed); } catch { setWas(value); }
+  };
+  return <TextArea label={label} description={hint} value={text} rows={TEXT_ROWS} onChange={write} />;
+}
+
+export function ChangeShown({ change }: { change: TextChange }) {
+  const t = useT();
+  const lines = diffLines(change.before, change.after).filter((c, i, all) => c.sign !== ' ' || all[i - 1]?.sign !== ' ' || all[i + 1]?.sign !== ' ');
+  return (
+    <div className="draft-change">
+      <Text type="supporting" color="secondary">{t.drafts.changes}</Text>
+      <div className="memory-diff"><pre>{lines.map((c, i) => <span key={i} className={c.sign === '+' ? 'add' : c.sign === '-' ? 'del' : ''}>{c.sign} {c.text}{'\n'}</span>)}</pre></div>
+    </div>
+  );
+}
+
+interface ItemProps { draft: Draft; item: DraftItem; index: number; last: boolean; take: boolean; onTake: (take: boolean) => void; values: Record<string, unknown>; onValue: (key: string, value: unknown) => void }
+function DraftItemFields({ draft, item, index, last, take, onTake, values, onValue }: ItemProps) {
+  const mark = (key: string) => `${index}.${key}`;
+  const several = draft.items.length > 1;
+  useDraftFill({ fill: `${draft.id}:${index}`, input: item.input, mark, last }, onValue);
+  const change = item.change?.before ? item.change : null;
+  return (
+    <section className={`draft-item${take ? '' : ' left'}`} aria-label={item.title}>
+      <header>
+        {several ? <Switch label={item.title} value={take} onChange={onTake} /> : <Text weight="medium">{item.title}</Text>}
+        <Text type="supporting" color="secondary">{item.command}</Text>
+      </header>
+      {take && change && (values[change.field] !== undefined || !(change.field in item.input)) && <ChangeShown change={change} />}
+      {take && proposed(item.input, []).map((key) => (
+        <div key={key} className="draft-field" {...fieldMark(mark(key))}>
+          <DraftField name={key} spec={specOf(item.shape, key)} value={values[key]} onChange={(value) => onValue(key, value)} />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function DraftFields({ draft, notify }: { draft: Draft; notify: (m: string) => void }) {
+  const t = useT();
+  const [values, setValues] = useState<Record<string, unknown>[]>(() => draft.items.map(() => ({})));
+  const [takes, setTakes] = useState<boolean[]>(() => draft.items.map(() => true));
+  const chosen = () => draft.items.map((item, i) => ({ take: takes[i] ?? true, input: { ...item.input, ...values[i], ...finishedValues(`${draft.id}:${i}`, item.input) } }));
+  const taken = takes.filter(Boolean).length;
+  return (
+    <section className="draft-card" aria-label={t.drafts.title}>
+      <header><Text weight="medium">{t.drafts.title}</Text>{draft.items.length > 1 && <Text type="supporting" color="secondary">{t.drafts.taken(taken, draft.items.length)}</Text>}</header>
+      <Text>{draft.summary}</Text>
+      {draft.items.map((item, i) => (
+        <DraftItemFields
+          key={i} draft={draft} item={item} index={i} last={i === draft.items.length - 1}
+          take={takes[i] ?? true} onTake={(take) => setTakes((was) => was.map((x, j) => (j === i ? take : x)))}
+          values={values[i] ?? {}} onValue={(key, value) => setValues((was) => was.map((x, j) => (j === i ? { ...x, [key]: value } : x)))}
+        />
+      ))}
+      <DraftNote draft={draft} notify={notify}>
+        <span {...saveMark()}><Button variant="primary" size="sm" label={draft.items.length > 1 ? t.drafts.saveTaken(taken) : t.drafts.save} isDisabled={!taken} onClick={() => { const items = chosen(); showAllNow(); saveDraft(draft, items).catch((e: Error) => notify(e.message)); }} /></span>
+      </DraftNote>
+    </section>
+  );
+}
+
+export function DraftCard({ notify }: { notify: (m: string) => void }) {
+  const draft = useDraft();
+  if (!draft || ownForm(draft)) return null;
+  return <DraftFields key={draft.id} draft={draft} notify={notify} />;
+}

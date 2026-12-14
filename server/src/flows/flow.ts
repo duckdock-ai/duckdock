@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { noLayout, storedEdges, storedForm, storedLayout, storedStages, flowStore, getPipeline, getTask, listPipelines, newId, setTask, updatePipeline, type FlowRun, type FlowStep, type FlowVersion, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage, type StartForm, type Task } from '../db.js';
 import { stepType } from './steps.js';
+import type { Billed as Spent } from '../shapes/tokens.shared.js';
 import { parseJson } from '../platform/stored.js';
+import { announce } from '../platform/lifecycle.js';
 
 const OUTPUT_MAX = 20_000;
 const kept = (output: unknown): string => {
@@ -103,18 +105,9 @@ export function stepEnds(taskId: string, end: { status: Exclude<FlowStep['status
   const task = getTask(taskId);
   const run = task && current(task);
   const open = run && flowStore.openStep(run.id);
-  if (open) flowStore.endStep(open.id, { status: end.status, outcome: end.outcome ?? null, output: kept(end.output), note: end.note ?? '', ended: Date.now() });
-}
-
-export function memberEnds(taskId: string, member: Stage, started: number, end: Pick<FlowStep, 'status' | 'outcome' | 'input' | 'note'> & { output?: unknown }): void {
-  const task = getTask(taskId);
-  const run = task && current(task);
-  const group = run && flowStore.openStep(run.id);
-  if (!run || !group) return;
-  flowStore.addStep({
-    id: newId(), run_id: run.id, seq: flowStore.steps(run.id).length + 1, node_id: member.id, name: member.name, kind: member.kind,
-    performer: stepType(member.kind)?.performer ?? '', status: end.status, outcome: end.outcome, input: end.input, output: kept(end.output), note: end.note, started, ended: Date.now(), tokens_in: 0, tokens_out: 0, tries: 0, part_of: group.id,
-  });
+  if (!open) return;
+  flowStore.endStep(open.id, { status: end.status, outcome: end.outcome ?? null, output: kept(end.output), note: end.note ?? '', ended: Date.now() });
+  announce('stepFinished', { taskId, step: open.name, kind: open.kind, outcome: end.outcome ?? end.status });
 }
 
 export function stepStarted(taskId: string): number {
@@ -132,7 +125,14 @@ export function stepFailed(taskId: string): number {
   return open.tries + 1;
 }
 
-export function stepSpent(taskId: string, spent: { tokens_in: number; tokens_out: number }): void {
+export function stepInterrupted(taskId: string): { times: number; performer: string; name: string } | null {
+  const task = getTask(taskId);
+  const run = task && current(task);
+  const open = run && flowStore.openStep(run.id);
+  return open ? { times: flowStore.addInterruption(open.id), performer: open.performer, name: open.name } : null;
+}
+
+export function stepSpent(taskId: string, spent: Spent): void {
   const task = getTask(taskId);
   const run = task && current(task);
   const open = run && flowStore.openStep(run.id);

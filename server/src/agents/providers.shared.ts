@@ -5,7 +5,7 @@ export type SignIn = (typeof SIGN_INS)[number];
 export interface ProviderSpec {
   id: string;
   name: string;
-  runtime: 'claude-code' | 'codex';
+  runtime: 'claude-code' | 'codex' | 'duckdock';
   ways: Way[];
   popular: boolean;
   icon?: string;
@@ -26,6 +26,14 @@ export const MODEL_PROVIDERS: ProviderSpec[] = [
   { id: 'deepseek', icon: 'deepseek', name: 'DeepSeek', runtime: 'claude-code', ways: ['endpoint'], popular: false, baseUrl: 'https://api.deepseek.com/anthropic', site: 'https://platform.deepseek.com' },
   { id: 'zai', name: 'Z.ai · GLM', runtime: 'claude-code', ways: ['endpoint'], popular: false, baseUrl: 'https://api.z.ai/api/anthropic', site: 'https://z.ai' },
   { id: 'moonshot', name: 'Moonshot · Kimi', runtime: 'claude-code', ways: ['endpoint'], popular: false, baseUrl: 'https://api.moonshot.ai/anthropic', site: 'https://platform.moonshot.ai' },
+  { id: 'openai-compatible', icon: 'openai', name: 'OpenAI API · compatible', runtime: 'duckdock', ways: ['endpoint'], popular: true },
+  { id: 'ollama-openai', icon: 'ollama', name: 'Ollama · OpenAI API', runtime: 'duckdock', ways: ['endpoint'], popular: false, baseUrl: 'http://localhost:11434/v1', onThisMachine: true, site: 'https://ollama.com' },
+  { id: 'lmstudio-openai', icon: 'lmstudio', name: 'LM Studio · OpenAI API', runtime: 'duckdock', ways: ['endpoint'], popular: false, baseUrl: 'http://localhost:1234/v1', onThisMachine: true, site: 'https://lmstudio.ai' },
+  { id: 'vllm', name: 'vLLM', runtime: 'duckdock', ways: ['endpoint'], popular: false, baseUrl: 'http://localhost:8000/v1', onThisMachine: true, site: 'https://docs.vllm.ai' },
+  { id: 'groq', name: 'Groq', runtime: 'duckdock', ways: ['endpoint'], popular: false, baseUrl: 'https://api.groq.com/openai/v1', site: 'https://console.groq.com/keys' },
+  { id: 'mistral', name: 'Mistral', runtime: 'duckdock', ways: ['endpoint'], popular: false, baseUrl: 'https://api.mistral.ai/v1', site: 'https://console.mistral.ai/api-keys' },
+  { id: 'gemini', name: 'Gemini · Google', runtime: 'duckdock', ways: ['endpoint'], popular: false, baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', site: 'https://aistudio.google.com/apikey' },
+  { id: 'azure-openai', name: 'Azure OpenAI', runtime: 'duckdock', ways: ['endpoint'], popular: false, site: 'https://portal.azure.com' },
   { id: CUSTOM_PROVIDER, name: '', runtime: 'claude-code', ways: ['endpoint'], popular: true },
 ];
 
@@ -45,13 +53,13 @@ const NONE_LEFT = 10;
 export const leftOf = (w: UsageWindow): number => Math.round(WHOLE - Math.max(0, Math.min(WHOLE, w.used)));
 export const leftTone = (w: UsageWindow): 'warning' | 'error' | undefined => (leftOf(w) <= NONE_LEFT ? 'error' : leftOf(w) <= LOW_LEFT ? 'warning' : undefined);
 
-export const FAILURES = ['sign_in', 'rejected', 'billing', 'rate_limit', 'unreachable', 'timeout', 'model', 'unknown'] as const;
+export const FAILURES = ['missing', 'sign_in', 'rejected', 'billing', 'rate_limit', 'unreachable', 'timeout', 'model', 'unknown'] as const;
 export type Failure = (typeof FAILURES)[number];
 const SIGNS: [Failure, RegExp][] = [
   ['sign_in', /not logged in|please run \/login|auth login|oauth token (has )?(expired|revoked)|sign.?in (expired|required)/i],
   ['rejected', /\b401\b|\b403\b|invalid (x-)?api.?key|authentication|unauthori[sz]ed|permission/i],
   ['billing', /\b402\b|billing|credit balance|payment|insufficient (funds|balance|quota)/i],
-  ['rate_limit', /\b429\b|rate.?limit|usage limit|overloaded|too many requests/i],
+  ['rate_limit', /\b429\b|rate.?limit|usage limit|too many requests/i],
   ['unreachable', /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|connection error|socket hang up|certificate/i],
   ['timeout', /timed? ?out|aborted|ETIMEDOUT/i],
   ['model', /\b404\b|model.{0,40}(not found|does not exist|not exist|unknown)|not_found_error/i],

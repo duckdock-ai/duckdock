@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { confinedProgram } from '../agents/adapters/duckdock/sandbox.js';
+import type { Isolation } from '../agents/adapters/types.js';
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
 
@@ -36,8 +38,9 @@ function within<T>(promise: Promise<T>, what: string): Promise<T> {
   });
 }
 
-export function startLsp(command: string, args: string[], cwd: string): Lsp {
-  const child = spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'ignore'] });
+export function startLsp(command: string, args: string[], cwd: string, isolation: Isolation | null): Lsp {
+  const how = confinedProgram(command, args, isolation);
+  const child = spawn(how.file, how.args, { cwd, stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = new Map<number, Waiting>();
   const last = new Map<string, unknown>();
   const active = new Set<string>();

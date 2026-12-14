@@ -8,7 +8,7 @@ import { CommandError, define, mayManage, onForbid, type Actor, type Effect, typ
 import { getSetting, newId, peopleStore as store, setSetting, type Invite, type PeopleLogEntry, type Person } from '../db.js';
 import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
 import { m } from '../platform/i18n.js';
-import { DAY_MS, SECOND_MS } from '../platform/units.js';
+import { DAY_MS, MINUTE_MS, SECOND_MS } from '../platform/units.js';
 import { readJson } from '../platform/stored.js';
 import { present } from '../platform/present.shared.js';
 
@@ -18,7 +18,7 @@ const MAX_ROLES = 12;
 const MAX_PERSON_NAME_CHARS = 60;
 const MAX_INVITE_NOTE_CHARS = 80;
 
-onForbid(() => m().roleForbids, (name) => m().leadReadOnly(name));
+onForbid(() => m().roleForbids, (name) => m().leadReadOnly(name), (name) => m().draftOnly(name), (name, use) => m().ruleMayNot(name, use));
 
 export const EFFECTS: Effect[] = ['read', 'write', 'destructive'];
 export interface Role { id: string; name: string; effects: Effect[]; manage: boolean }
@@ -64,9 +64,11 @@ const ref = (person: Person): PersonRef | null => {
   return role && !person.disabled && !person.pending ? { id: person.id, name: person.name, effects: role.effects, manage: role.manage } : null;
 };
 
-export function identify(given: { localKey?: string; session?: string }): Actor | null {
-  if (mode() === 'local') return { kind: 'operator' };
-  if (given.localKey && same(given.localKey, localKey())) return { kind: 'operator' };
+const holdsKey = (given: string | undefined) => !!given && same(given, localKey());
+
+export function identify(given: { localKey?: string; browserKey?: string; session?: string }): Actor | null {
+  if (holdsKey(given.localKey)) return { kind: 'operator' };
+  if (mode() === 'local') return holdsKey(given.browserKey) ? { kind: 'operator' } : null;
   const session = given.session ? store.session(hash(given.session)) : undefined;
   if (!session || session.expires < Date.now()) return null;
   const person = store.person(session.person_id);
@@ -369,4 +371,24 @@ export const peopleSignOutEverywhere = define({
 export function ownerInvite(): string | null {
   const [first] = roles();
   return mode() === 'shared' && first ? makeInvite(first.id, '', '', true).token : null;
+}
+
+const OPEN_LINK_MINUTES = 15;
+const OPEN_LINK_MS = OPEN_LINK_MINUTES * MINUTE_MS;
+const openLinks = new Map<string, number>();
+export function openLink(): string {
+  const now = Date.now();
+  for (const [code, expires] of openLinks) if (expires < now) openLinks.delete(code);
+  const code = token();
+  openLinks.set(hash(code), now + OPEN_LINK_MS);
+  return code;
+}
+
+export function browserKeyFor(given: { code?: string | undefined; key?: string | undefined }): string | null {
+  if (mode() !== 'local') return null;
+  if (holdsKey(given.key)) return localKey();
+  const hashed = given.code ? hash(given.code) : '';
+  const expires = openLinks.get(hashed);
+  openLinks.delete(hashed);
+  return expires !== undefined && expires >= Date.now() ? localKey() : null;
 }

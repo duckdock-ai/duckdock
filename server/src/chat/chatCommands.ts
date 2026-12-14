@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { markRead } from '../people/attention.js';
-import { compactChat, sendChat, stopChat, unqueueChat } from './chat.js';
+import { compactChat, sendChat, sendQueuedNow, stopChat, unqueueChat } from './chat.js';
 import { answerChat, chatQuestion, dismissQuestion } from './chatQuestions.js';
 import { looking } from './chatLooking.js';
 import { askAside, asideIn } from './aside.js';
@@ -20,23 +20,31 @@ function refusing<T>(code: 'invalid' | 'conflict', work: () => T): T {
 const MAX_TRYING = 4;
 
 export const chatSend = define({
-  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off.',
-  input: z.object({ project_id: z.string(), text: z.string().trim().default(''), images: z.unknown().optional(), looking: looking.optional().catch(undefined), trying: z.array(z.string()).max(MAX_TRYING).default([]) }),
+  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; after: true keeps it for the next turn without stepping into this one; now: true interrupts the turn so the agent reads it at once.',
+  input: z.object({ project_id: z.string(), text: z.string().trim().default(''), images: z.unknown().optional(), looking: looking.optional().catch(undefined), trying: z.array(z.string()).max(MAX_TRYING).default([]), now: z.boolean().default(false), after: z.boolean().default(false) }),
   run: (input, actor) => {
     const sender = actor.kind === 'operator' ? actor.person : undefined;
     const aside = asideIn(input.text);
     if (aside) { askAside(input.project_id, aside, sender); return; }
-    refusing('invalid', () => sendChat(input.project_id, input.text, { images: input.images, sender, looking: input.looking, trying: input.trying }));
+    refusing('invalid', () => sendChat(input.project_id, input.text, { images: input.images, sender, looking: input.looking, trying: input.trying, now: input.now, after: input.after }));
   },
 });
 
 export const chatUnqueue = define({
-  name: 'chat.unqueue', lead: 'never', effect: 'write', description: 'Take back a message that waits for the lead agent to reach it, before it is delivered. Answers with its text.',
+  name: 'chat.unqueue', lead: 'never', effect: 'write', description: 'Take back a message that waits for the lead agent to reach it, before it is delivered. Answers with its text and pictures.',
   input: z.object({ project_id: z.string(), id: z.string() }),
   run: (input) => {
-    const text = unqueueChat(input.project_id, input.id);
-    if (text === undefined) throw new CommandError('conflict', m().alreadyDelivered);
-    return { text };
+    const taken = unqueueChat(input.project_id, input.id);
+    if (taken === undefined) throw new CommandError('conflict', m().alreadyDelivered);
+    return taken;
+  },
+});
+
+export const chatSendNow = define({
+  name: 'chat.send_now', lead: 'never', effect: 'write', description: 'Deliver a message waiting in the queue now: it goes first, and the turn the lead agent is working on is interrupted so the agent reads it at once, keeping the work done so far. Without id, the first waiting message.',
+  input: z.object({ project_id: z.string(), id: z.string().optional() }),
+  run: (input) => {
+    if (!sendQueuedNow(input.project_id, input.id)) throw new CommandError('conflict', m().alreadyDelivered);
   },
 });
 
@@ -68,7 +76,7 @@ export const chatDecide = define({
 });
 
 export const chatStop = define({
-  name: 'chat.stop', lead: 'never', effect: 'write', description: 'Stop the answer the lead agent of a project is writing, and drop the messages waiting for their turn.',
+  name: 'chat.stop', lead: 'never', effect: 'write', description: 'Stop the answer the lead agent of a project is writing. What it wrote so far stays in the chat, marked as stopped, and its next turn is told so. Nothing runs by itself after a stop: every message of a person still waiting in the queue goes back into that person\'s input field with its pictures, as chat.unqueue does; service messages in the queue are dropped.',
   input: z.object({ project_id: z.string() }),
   run: (input) => { stopChat(input.project_id); },
 });

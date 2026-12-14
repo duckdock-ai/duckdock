@@ -3,16 +3,41 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { z } from 'zod';
 import type { ToolSpec } from '../types.js';
 import type { LoopTool, ToolAnswer } from './loop.js';
-import type { Picture } from './transcript.js';
+import type { JsonObjectSchema, Picture } from './transcript.js';
 
 export const MCP_CONNECT_MS = 30_000;
+export const MCP_CALL_MS = 120_000;
 const CLIENT = { name: 'duckdock', version: '1' };
+export const TOOL_NAME_CHARS = 64;
+export const NAME_HASH_CHARS = 12;
 const anyInput = z.record(z.string(), z.unknown());
-const listedSchema = z.object({ properties: z.record(z.string(), z.unknown()).optional(), required: z.array(z.string()).optional() });
+const record = z.record(z.string(), z.unknown());
+const names = z.array(z.string());
+const UNSAFE = /[^a-zA-Z0-9_-]/g;
+const REBUILT = new Set(['not', 'type', 'properties', 'required']);
 
 export interface McpLink { tools: LoopTool[]; failed: string[]; close(): Promise<void> }
 
 export const mcpName = (server: string, tool: string) => `mcp__${server}__${tool}`;
+
+const hashOf = (text: string) => new Bun.CryptoHasher('sha1').update(text).digest('hex').slice(0, NAME_HASH_CHARS);
+
+export function callableName(real: string, taken: Set<string>): string {
+  const clean = real.replace(UNSAFE, '_');
+  let name = clean;
+  for (let attempt = 0; name.length > TOOL_NAME_CHARS || taken.has(name); attempt += 1) {
+    name = `${clean.slice(0, TOOL_NAME_CHARS - NAME_HASH_CHARS - 1)}_${hashOf(attempt ? `${real}\0${attempt}` : real)}`;
+  }
+  taken.add(name);
+  return name;
+}
+
+export function objectSchema(listed: unknown): JsonObjectSchema {
+  const schema = record.safeParse(listed).data ?? {};
+  const required = names.safeParse(schema.required).data;
+  const rest = Object.fromEntries(Object.entries(schema).filter(([key]) => !REBUILT.has(key)));
+  return { ...rest, type: 'object', properties: record.safeParse(schema.properties).data ?? {}, ...(required?.length ? { required } : {}) };
+}
 
 function transportOf(spec: ToolSpec, env: Record<string, string>) {
   if ('url' in spec) return new StreamableHTTPClientTransport(new URL(spec.url), { requestInit: { headers: spec.headers } });
@@ -26,18 +51,18 @@ function answerOf(content: Shown[], isError: boolean): ToolAnswer {
   return { text: text || (pictures.length ? '(picture)' : '(no output)'), isError, pictures };
 }
 
-async function serverTools(server: string, client: Client): Promise<LoopTool[]> {
+async function serverTools(server: string, client: Client, link: Linked): Promise<LoopTool[]> {
   const found: LoopTool[] = [];
   let cursor: string | undefined;
   do {
     const page = await client.listTools(cursor ? { cursor } : undefined);
     for (const tool of page.tools) {
-      const schema = listedSchema.parse(tool.inputSchema);
+      const real = mcpName(server, tool.name);
       found.push({
-        name: mcpName(server, tool.name), description: tool.description ?? '', input: anyInput, parallel: tool.annotations?.readOnlyHint === true,
-        inputSchema: { type: 'object', properties: schema.properties ?? {}, ...(schema.required?.length ? { required: schema.required } : {}) },
+        name: callableName(real, link.taken), guardName: real, description: tool.description ?? '', input: anyInput, parallel: false,
+        inputSchema: objectSchema(tool.inputSchema),
         run: async (input, signal) => {
-          const result = await client.callTool({ name: tool.name, arguments: input }, { signal });
+          const result = await client.callTool({ name: tool.name, arguments: input }, { signal, timeout: link.callMs });
           return answerOf(result.content, result.isError === true);
         },
       });
@@ -47,16 +72,19 @@ async function serverTools(server: string, client: Client): Promise<LoopTool[]> 
   return found;
 }
 
-export async function mcpTools(servers: Record<string, ToolSpec>, env: Record<string, string>): Promise<McpLink> {
+interface Linked { taken: Set<string>; callMs: number }
+
+export async function mcpTools(servers: Record<string, ToolSpec>, env: Record<string, string>, callMs = MCP_CALL_MS): Promise<McpLink> {
   const clients: Client[] = [];
   const tools: LoopTool[] = [];
   const failed: string[] = [];
+  const link: Linked = { taken: new Set(), callMs };
   for (const [server, spec] of Object.entries(servers)) {
     const client = new Client(CLIENT);
     try {
       await client.connect(transportOf(spec, env), { timeout: MCP_CONNECT_MS });
       clients.push(client);
-      tools.push(...await serverTools(server, client));
+      tools.push(...await serverTools(server, client, link));
     } catch (error) {
       failed.push(`${server}: ${error instanceof Error ? error.message : String(error)}`);
       await client.close().catch(() => undefined);
