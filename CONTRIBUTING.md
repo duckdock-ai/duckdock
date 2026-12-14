@@ -46,6 +46,24 @@ person sees is in both dictionaries, Russian and English; no `any`; nothing hard
 4. One pull request does one thing. Work you found on the way is another issue.
 5. The description says the problem in plain words, what changes for the person, why
    this approach, and what you actually checked. A planned check is not a result.
+6. A change a person notices updates the docs site (`website/docs`) in the same pull request.
+
+## The docs site
+
+The pages in `website/docs` describe what the code does, in the interface's own words. In a page:
+
+- a label of the interface is written `<Label>Send now</Label>`, copied from the English dictionary
+  (`web/src/platform/i18n.tsx`, or `desktop/src/app/texts.ts` for the desktop app); a path through
+  screens is `<Label>Settings › General</Label>`;
+- a setting is written `<Setting>learning</Setting>`, with its key from `server/src/settings/config.ts`;
+  every setting is listed in the table of `reference/configuration.md`;
+- a command (`task.create`), an environment variable (`DUCKDOCK_HOME`) and a command line
+  (`duckdock setup`) go in backticks.
+
+`bun run docs` (part of `bun run check`) fails when a page quotes a label that is not in the
+dictionary, a setting, command or environment variable the code does not have, a command line the
+CLI does not have, or when the settings table misses a setting. Rename a label and the pages that
+quote it in the same change. `cd website && bun install && bun run build` fails on a broken link.
 
 ## Branches, commits and merging
 
