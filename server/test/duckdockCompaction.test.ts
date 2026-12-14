@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { ceilingOf, CLEARED_RESULT, compactionDue, MIN_WINDOW_TOKENS, SUMMARY_PREFIX, SUMMARY_SYSTEM } from '../src/agents/adapters/duckdock/compaction.js';
+import { ceilingOf, compactionDue, MIN_WINDOW_TOKENS, SUMMARY_PREFIX, SUMMARY_SYSTEM } from '../src/agents/adapters/duckdock/compaction.js';
 import { runLoop, type LoopSpec, type LoopTool } from '../src/agents/adapters/duckdock/loop.js';
 import { contextOf, memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { Answer, ModelPort, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
@@ -64,18 +64,20 @@ test('the ceiling leaves room for the answer the way the references set it', () 
   expect(compactionDue(1_000_000, null)).toBe(false);
 });
 
-test('near the window, old tool results are cleared first, without asking the model', async () => {
+test('near the window the earlier work is summarised, and no tool result already sent is changed', async () => {
   const { port, main, summaries } = fake(WINDOW, (n) => (n === 1 ? callsAnswer(['a1', 'a2'], 100) : n === 2 ? callAnswer('b', NEAR_CEILING, NOTE_TEXT) : doneAnswer(100)));
   const byPath: LoopTool = { ...reader(''), run: ({ path }) => ({ text: path === 'b' ? MEDIUM : BIG }) };
   const events = await eventsOf(specOf(port, byPath));
-  expect(summaries).toHaveLength(0);
+  expect(summaries).toHaveLength(1);
   expect(events.find((e) => e.type === 'compacted')).toMatchObject({ type: 'compacted', before: NEAR_CEILING });
-  const result = main[2]?.messages[2]?.parts[0];
-  expect(result?.type === 'tool_result' && result.text).toBe(CLEARED_RESULT);
+  const results = main[2]?.messages.flatMap((msg) => msg.parts.flatMap((p) => (p.type === 'tool_result' ? [p] : []))) ?? [];
+  expect(results.map((r) => [r.id, r.text.slice(0, 1)])).toEqual([['b', 'z']]);
+  const account = main[2]?.messages[1]?.parts[0];
+  expect(account?.type === 'text' && account.text.startsWith(SUMMARY_PREFIX)).toBe(true);
   expect(events.at(-1)).toEqual({ type: 'finished', ok: true });
 });
 
-test('when clearing is not enough the middle is summarised, the task and the recent turns stay word for word', async () => {
+test('the middle is summarised into a message after the task, and the task and the recent turns stay word for word', async () => {
   const store = memoryStore();
   const { port, main, summaries } = fake(WINDOW, (n) => (n === 2 ? callAnswer('c2', NEAR_CEILING, WIDE_TEXT) : n < 4 ? callAnswer(`c${n}`, 1000, WIDE_TEXT) : doneAnswer(100)));
   const events = await eventsOf(specOf(port, reader('small'), store));
@@ -84,9 +86,11 @@ test('when clearing is not enough the middle is summarised, the task and the rec
   expect(asked?.type === 'text' && asked.text).toContain('The task the agent was given:\nthe task');
   const after = main.at(-1)?.messages ?? [];
   const head = after[0]?.parts;
-  expect(head?.[0]).toEqual({ type: 'text', text: 'the task' });
-  expect(head?.[1]?.type === 'text' && head[1].text.startsWith(SUMMARY_PREFIX)).toBe(true);
-  expect(after[1]?.role).toBe('assistant');
+  expect(head).toEqual([{ type: 'text', text: 'the task' }]);
+  const account = after[1]?.parts[0];
+  expect(after[1]?.role).toBe('user');
+  expect(account?.type === 'text' && account.text.startsWith(SUMMARY_PREFIX)).toBe(true);
+  expect(after[2]?.role).toBe('assistant');
   expect(events.filter((e) => e.type === 'compacted')).toHaveLength(1);
   const started = events[0];
   expect(contextOf(store.read(started?.type === 'started' ? started.sessionId : '') ?? [])[0]?.parts).toEqual(head);
@@ -107,9 +111,9 @@ test('a provider that says the prompt is too long gets a compacted history and t
   const events = await eventsOf(specOf(port, reader(BIG)));
   expect(main).toHaveLength(3);
   expect(events.filter((e) => e.type === 'compacted')).toHaveLength(1);
-  expect(summaries).toHaveLength(0);
-  const retried = main[2]?.messages[2]?.parts[0];
-  expect(retried?.type === 'tool_result' && retried.text).toBe(CLEARED_RESULT);
+  expect(summaries).toHaveLength(1);
+  const account = main[2]?.messages[1]?.parts[0];
+  expect(account?.type === 'text' && account.text.startsWith(SUMMARY_PREFIX)).toBe(true);
   expect(events.at(-2)).toEqual({ type: 'usage', turns: 2 });
   expect(events.at(-1)).toEqual({ type: 'finished', ok: true });
 });

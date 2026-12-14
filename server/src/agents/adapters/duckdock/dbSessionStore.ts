@@ -15,7 +15,8 @@ const part = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tool_result'), id: z.string(), text: z.string(), isError: z.boolean(), pictures: z.array(picture) }),
 ]);
 const message: z.ZodType<Message> = z.object({ role: z.enum(['user', 'assistant']), parts: z.array(part) });
-const compaction = z.object({ messages: z.array(message), before: z.number(), after: z.number() });
+const compaction = z.object({ messages: z.array(message), before: z.number(), after: z.number(), stripped: z.number().int() });
+const binding = z.object({ drop: z.boolean(), turn: z.number().int(), lost: z.array(z.object({ type: z.string(), reason: z.string(), key: z.string() })) });
 const inputSchema = z.looseObject({ type: z.literal('object'), properties: z.record(z.string(), z.unknown()), required: z.array(z.string()).optional() });
 const tools = z.object({ tools: z.array(z.object({ name: z.string(), description: z.string(), inputSchema })) });
 const shell = z.object({ pid: z.number().int(), started: z.number(), live: z.boolean() });
@@ -33,6 +34,10 @@ function entryOf(row: AgentSessionEntry): Added[] {
     const read = readJson(row.body, tools);
     return read ? [{ kind: 'tools', ...read }] : [];
   }
+  if (row.kind === 'binding') {
+    const read = readJson(row.body, binding);
+    return read ? [{ kind: 'binding', ...read }] : [];
+  }
   const read = readJson(row.body, compaction);
   return read ? [{ kind: 'compaction', ...read }] : [];
 }
@@ -40,8 +45,9 @@ function entryOf(row: AgentSessionEntry): Added[] {
 function bodyOf(entry: Added): string {
   if (entry.kind === 'message') return JSON.stringify(entry.message);
   if (entry.kind === 'tools') return JSON.stringify({ tools: entry.tools });
+  if (entry.kind === 'binding') return JSON.stringify({ drop: entry.drop, turn: entry.turn, lost: entry.lost });
   if (entry.kind === 'shell') return JSON.stringify({ pid: entry.pid, started: entry.started, live: entry.live });
-  return JSON.stringify({ messages: entry.messages, before: entry.before, after: entry.after });
+  return JSON.stringify({ messages: entry.messages, before: entry.before, after: entry.after, stripped: entry.stripped });
 }
 
 export const dbSessionStore: SessionStore = {

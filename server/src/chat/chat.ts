@@ -158,6 +158,7 @@ const onLeadEvent: AgentEventHandlers<Heard> = {
   limited: (_ev, { place }) => { void noteLimit(place.connection.id); },
   pulse: (ev, { draft, spend }) => { spend.pulsed(ev.pulse); draft.pulsed(ev.pulse); },
   subagent: (ev, { spend }) => { spend.subagent(ev.spend); },
+  thinking_lost: () => {},
   compacted: (ev, { conversation }) => { addChat(conversation.project_id, 'system', m().compacted(ev.before, ev.after || null), { conversationId: conversation.id }); },
   context: (ev, heard) => { heard.fill = ev.fill ?? heard.fill; },
   finished: (ev, heard) => { heard.finished = ev; },

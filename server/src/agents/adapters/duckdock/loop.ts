@@ -16,6 +16,7 @@ export const EMPTY_ANSWER_NOTE = 'Your last answer was empty. Continue the task,
 export const MAX_LENGTH_CUTS = 3;
 export const CONTINUE_AFTER_CUT = 'Your last answer was cut off by the output limit. Continue from where it stopped, and break the remaining work into smaller pieces.';
 export const STOPPED_TOOL = 'The run was stopped before this tool ran.';
+export const PREFIX_MISMATCH = 'prefix_binding_mismatch';
 export const WITHDRAWN_TOOL = 'This tool is not available in this run. Go on without it.';
 
 export interface ToolAnswer { text: string; isError?: boolean; pictures?: Picture[] }
@@ -64,6 +65,8 @@ interface Run {
   tools: Map<string, LoopTool>;
   decls: ToolDecl[];
   withdrawn: Set<string>;
+  dropping: boolean;
+  lost: Set<string>;
   turns: number;
   noticed: boolean;
   cuts: number;
@@ -164,7 +167,7 @@ async function* compactNow(run: Run): AsyncGenerator<AgentEvent, boolean> {
   if (!done) return false;
   run.context = done.context;
   run.lastInput = done.after;
-  run.spec.store.append(run.id, { kind: 'compaction', messages: done.context, before: done.before, after: done.after });
+  run.spec.store.append(run.id, { kind: 'compaction', messages: done.context, before: done.before, after: done.after, stripped: done.stripped });
   yield { type: 'compacted', before: done.before, after: done.after };
   return true;
 }
@@ -190,7 +193,7 @@ async function* ask(run: Run): AsyncGenerator<AgentEvent, Answer> {
   const cacheTtl = run.spec.waitsOnPerson?.() ? PERSON_WAIT_CACHE_TTL : undefined;
   const drafted = drafter();
   if (streams) yield { type: 'draft', draft: { kind: 'message' } };
-  for await (const ev of port.turn({ model, effort, signal, system: run.system, tools: run.decls, messages: run.context, sessionId: run.id, cacheTtl }, run.limits.output)) {
+  for await (const ev of port.turn({ model, effort, signal, system: run.system, tools: run.decls, messages: run.context, sessionId: run.id, cacheTtl, dropMismatchedThinking: run.dropping }, run.limits.output)) {
     if (ev.kind === 'answer') answer = ev.answer;
     if (run.meter.take(ev)) yield { type: 'pulse', pulse: run.meter.pulse() };
     if (streams) yield* drafted(ev);
@@ -254,6 +257,23 @@ function* modelFailed(signal: AbortSignal, error: unknown): Generator<AgentEvent
   return failed(error instanceof Error ? error.message : String(error));
 }
 
+function* droppedFromNowOn(run: Run, error: unknown): Generator<AgentEvent, boolean> {
+  if (run.dropping || !(error instanceof ModelError) || error.kind !== 'thinking_binding' || run.spec.signal.aborted) return false;
+  run.dropping = true;
+  run.turns -= 1;
+  run.spec.store.append(run.id, { kind: 'binding', drop: true, turn: run.turns + 1, lost: [] });
+  yield { type: 'thinking_lost', blocks: 0, reason: PREFIX_MISMATCH, fallback: true };
+  return true;
+}
+
+function* noted(run: Run, answer: Answer): Generator<AgentEvent> {
+  const fresh = (answer.lost ?? []).filter((l) => !run.lost.has(l.key));
+  if (!fresh.length) return;
+  for (const l of fresh) run.lost.add(l.key);
+  run.spec.store.append(run.id, { kind: 'binding', drop: false, turn: run.turns, lost: fresh });
+  for (const reason of new Set(fresh.map((l) => l.reason))) yield { type: 'thinking_lost', blocks: fresh.filter((l) => l.reason === reason).length, reason, fallback: false };
+}
+
 const withoutCalls = (message: Message): Message => ({ ...message, parts: message.parts.filter((p) => p.type !== 'tool_call') });
 
 async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
@@ -266,8 +286,9 @@ async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
   try {
     if (compactionDue(run.lastInput, run.limits.window)) yield* compactNow(run);
     answer = yield* ask(run);
-  } catch (error) { return yield* overflowed(run, error); }
+  } catch (error) { return (yield* droppedFromNowOn(run, error)) ? null : yield* overflowed(run, error); }
   run.lastInput = answer.usage.input;
+  yield* noted(run, answer);
   const looped = answer.message.parts.some((p) => (p.type === 'text' || p.type === 'thinking') && loops(p.text));
   const message = answer.stop === 'length' || looped ? withoutCalls(answer.message) : answer.message;
   remember(run, message);
@@ -319,7 +340,7 @@ export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
   const decls = declared(spec.store, opened.id, opened.tools, spec.tools);
   const run: Run = {
     spec, id: opened.id, system: opened.system, context: opened.context,
-    tools, decls, withdrawn: new Set(decls.flatMap((d) => (tools.has(d.name) ? [] : [d.name]))),
+    tools, decls, withdrawn: new Set(decls.flatMap((d) => (tools.has(d.name) ? [] : [d.name]))), dropping: opened.dropping, lost: opened.lost,
     turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, ended: null, emptied: false, took: new Map(),
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };

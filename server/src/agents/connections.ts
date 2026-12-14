@@ -157,7 +157,7 @@ async function probe(c: Connection, runs: boolean): Promise<void> {
 
 const KIND_FAILURE: Record<ModelErrorKind, Failure> = {
   auth: 'rejected', billing: 'billing', rate_limit: 'rate_limit', model_not_found: 'model', network: 'unreachable', timeout: 'timeout',
-  overloaded: 'unknown', server: 'unknown', context_overflow: 'unknown', too_large: 'unknown', invalid: 'unknown', unknown: 'unknown',
+  overloaded: 'unknown', server: 'unknown', context_overflow: 'unknown', too_large: 'unknown', thinking_binding: 'unknown', invalid: 'unknown', unknown: 'unknown',
 };
 export const errorFailure = (error: unknown): Failure => (error instanceof ModelError ? KIND_FAILURE[error.kind] : failureOf(error instanceof Error ? error.message : String(error)));
 export const runFailure = (ev: AgentEventOf<'finished'>): Failure => (ev.kind ? KIND_FAILURE[ev.kind] : failureOf(ev.error ?? ''));

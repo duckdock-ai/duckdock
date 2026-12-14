@@ -34,6 +34,7 @@ const DEFAULT_REMEMBER_INTERVAL = 0;
 const SETUP_LATER = 'setup_later';
 const UPDATE_CHECK = 'desktop_update_check';
 const UPDATE_PREVIEW = 'desktop_update_preview';
+const REQUEST_CAPTURE = 'model_request_capture';
 const DEFAULT_OWN_STEPS = 4;
 const AGENT_LOOPS = 'agent_max_loops';
 const MAX_OWN_STEPS = 32;
@@ -77,6 +78,7 @@ export const SETTINGS: Setting[] = [
   { key: 'chat_model', description: 'Model the lead agent in the project chat runs on; empty means the default of its runtime.', value: z.string().max(MAX_MODEL_CHARS), fallback: '' },
   { key: LEAD_RUNTIME, description: 'Runtime the lead agent in the project chat runs on: claude-code, codex or duckdock (DuckDock\'s own). When its account cannot serve that runtime or the program is missing, the lead goes to DuckDock\'s own runtime and then to the runtime of the account, so it works on any working connection.', value: z.enum(LEAD_RUNTIMES), fallback: 'claude-code' },
   ...serviceSettings(),
+  { key: REQUEST_CAPTURE, description: 'For debugging the DuckDock runtime: on writes the body of every request it sends to a model over the Anthropic protocol to captures/<session>.jsonl in the DuckDock data folder, one request per line, with anything shaped like a key hidden. The files hold the conversations as sent, so keep them on this machine and delete them when done. Off by default.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: CHAT_EFFORT, description: 'How hard the lead agent in the project chat thinks and works: low, medium, high, xhigh or max; empty leaves it to the model. Higher is more thorough, slower and uses limits faster.', value: z.enum(['', ...EFFORT_LEVELS]), fallback: '' },
 ];
 const find = (key: string) => { const s = SETTINGS.find((x) => x.key === key); if (!s) throw new CommandError('not_found', m().unknownSetting(key, SETTINGS.map((x) => x.key).join(', '))); return s; };
@@ -91,6 +93,7 @@ export const agentMaxLoops = (): number => Number(read(find(AGENT_LOOPS)));
 
 export const setupLater = (): boolean => read(find(SETUP_LATER)) === 'on';
 export const desktopUpdates = (): { automatic: boolean; preview: boolean } => ({ automatic: read(find(UPDATE_CHECK)) === 'on', preview: read(find(UPDATE_PREVIEW)) === 'on' });
+export const requestCaptureOn = (): boolean => read(find(REQUEST_CAPTURE)) === 'on';
 export const learningOn = (): boolean => read(find(LEARNING)) === 'on';
 export const learningInterval = (): number => Number(read(find(LEARNING_INTERVAL)));
 export const improvementDays = (): number => Number(read(find(IMPROVEMENT_DAYS)));
