@@ -113,10 +113,15 @@ Tests that start servers can flake on a busy machine. Run a failing file alone b
 4. The description says the problem in plain words, what changes for the person, why this approach, and what
    you actually checked. A planned check is not a result.
 5. A change a person notices adds a line under `## Unreleased` in `CHANGELOG.md`.
+6. A change a person notices updates these docs (`website/docs`) in the same pull request. See
+   [These docs](#these-docs).
 
 ## Branches, commits and merging
 
 Work on a short branch from `main` (`fix/…`, `feature/…`, `docs/…`) and open a pull request against `main`.
+A fix for a version that is already out, when it cannot wait for the next one, goes by pull request to the
+release branch of its minor version, `release/X.Y`, under the same rules as `main`, and is then
+cherry-picked into `main` by a second pull request (see [Releases](./releases.md#hotfix)).
 Pull requests are squash-merged: the title becomes the one commit on `main`. The title and every commit
 follow [Conventional Commits](https://www.conventionalcommits.org/), `type(scope): summary`, for example
 `fix(board): keep the filter when a task moves`. Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`,
@@ -128,13 +133,18 @@ in CI enforce both.
 
 | Workflow | When | What |
 |---|---|---|
-| `check` | Every pull request and push to `main` | The gate in parallel jobs: types; lint, copies, layers, version; migrations, schema, proofs; server tests; the interface build; actionlint. **All checks pass** is the one required check. |
-| `desktop` | Pull requests that touch the app or the lockfile, pushes to `main` | Packages the app on macOS, Windows and Linux and checks that the packaged server answers. |
-| `install` | Pull requests that touch `install.sh` or `cli/` | Installs from the commit into an empty folder on Linux and macOS. |
-| `docs-site` | Pull requests that touch `website/` | Typechecks and builds these docs. |
+| `check` | Every pull request, every push to `main` or `release/*` | The gate in parallel jobs: types; lint, copies, layers, version, docs; migrations, schema, proofs; server tests; the interface build; actionlint. |
+| `pr-title` | A pull request is opened, edited or pushed | The title, the description and every commit follow Conventional Commits and carry no AI attribution. |
+| `cla` | A pull request is opened or pushed, a signing comment | Every author signed the contributor licence agreement. |
+| `desktop` | Pull requests that touch the app, the manifests or the lockfile; pushes to `main` or `release/*` | Packages the app on macOS, Windows and Linux, installs each package and checks that its server answers. |
+| `install` | Pull requests that touch `install.sh`, `cli/`, the manifest or the lockfile | Installs from the commit into an empty folder on Linux and macOS, and updates the newest stable version to the commit. |
+| `docs-site` | Pull requests and pushes that touch `website/` | Typechecks and builds these docs; on `main` it also publishes them. |
+
+Three checks are required to merge into `main` and `release/*`: **All checks pass**, **Commit messages**
+and **CLA Check**.
 
 A server test file that fails in CI is run once more; if it then passes, the run is green and the file is
-reported as flaky. A pull request merges with **All checks pass** green and a maintainer's approval. How
+reported as flaky. A pull request merges with the three checks green and a maintainer's approval. How
 versions are released is on [Releases](./releases.md).
 
 ## Work written with an AI agent
@@ -163,10 +173,11 @@ The name, the logo and the mascots are not part of the code's licence; see [Lice
 A maintainer or a review agent may leave findings. Answer each: fix it, or say why not. Resolving a
 conversation is the author's job once it is answered.
 
-## These docs
+## These docs {#these-docs}
 
-The documentation is Markdown in the `website/docs` folder of the repository, built with Docusaurus. The
-`website` folder is not part of the root workspaces: it has its own `package.json` and lockfile.
+The documentation is Markdown in the `website/docs` folder of the repository, built with Docusaurus and
+published at docs.duckdock.ai on every merge to `main`. The `website` folder is not part of the root
+workspaces: it has its own `package.json` and lockfile.
 
 ```sh
 cd website
@@ -174,6 +185,22 @@ bun install
 bun run start    # a local preview
 bun run build    # static files in website/build; fails on a broken link or anchor
 ```
+
+A page describes what the code does, in the interface's own words:
+
+- a label of the interface is written `<Label>Send now</Label>`, copied from the English dictionary
+  (`web/src/platform/i18n.tsx`, or `desktop/src/app/texts.ts` for the desktop app). A path through screens
+  is `<Label>Settings › General</Label>`. Where the label carries a value, write a real one:
+  `<Label>DuckDock 0.1.1</Label>`;
+- a setting is written `<Setting>learning</Setting>`, with its key from `server/src/settings/config.ts`;
+  every setting is listed in the settings table of [Configuration](../reference/configuration.md#settings);
+- a command (`task.create`), an environment variable (`DUCKDOCK_HOME`) and a command line
+  (`duckdock setup`) go in backticks.
+
+`bun run docs`, part of `bun run check`, reads every page and fails when a page quotes a label that is not
+in the dictionary, names a setting, command or environment variable the code does not have or a command
+line the CLI does not have, or when the settings table misses a setting. Rename a label and the pages that
+quote it in the same pull request.
 
 ## Conduct
 

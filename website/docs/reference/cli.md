@@ -164,7 +164,7 @@ file instead.
 
 ## config
 
-DuckDock's own settings. The keys are listed in [Configuration](./configuration.md#settings).
+DuckDock's own settings. Every key, with its default, is listed in [Configuration](./configuration.md#settings).
 
 | Command | What it does |
 |---|---|
@@ -275,8 +275,10 @@ duckdock update [--dry-run] [--no-restart] [--json]
 duckdock update status [--json]
 ```
 
-Update DuckDock to the newest release, or along the git branch its checkout follows, then install
-dependencies, build the interface and restart the running service.
+Update DuckDock to the newest stable release, or along the git branch its checkout follows, then install
+dependencies, build the interface and restart the running service. On a release, only stable versions
+(`vX.Y.Z`) count: a release candidate (`vX.Y.Z-rc.N`) or a preview build (`vX.Y.Z-canary.<stamp>`) is never
+taken. Preview builds reach only the desktop app; see [Updates](../using/updates.md).
 
 | Option | What it does |
 |---|---|
@@ -307,7 +309,8 @@ Generate a shell completion script for `zsh`, `bash` or `fish`. Without `--shell
 
 ## Commands of the running DuckDock
 
-When DuckDock answers, its own commands are added to the program. Each takes its fields as options, and the
+When DuckDock answers, its own commands are added to the program: the tools of its connection for outside
+programs, with `_` read as a space (`task_create` is `task create`). Each takes its fields as options, and the
 values of the required options may be given in order instead. Run any of them with `--help` to see its
 options.
 

@@ -1,12 +1,13 @@
 ---
 title: Licence
-description: DuckDock is source-available under the Sustainable Use License. Which licence covers which files, and where to read the terms.
+description: DuckDock is fair-code, under the Sustainable Use License. Which licence covers which files, and where to read the terms.
 ---
 
 # Licence
 
-DuckDock is source-available. This page says which licence covers which part and quotes the terms that
-matter most. **It does not replace the licence files.** The terms are the text of
+DuckDock is [fair-code](https://faircode.io): the source is public, and you may use and change it for your
+own work; selling it or offering it to others as a service needs an agreement. The copyright holder is the [`duckdock-ai`](https://github.com/duckdock-ai) organisation. This
+page says which licence covers which part and quotes the terms that matter most. **It does not replace the licence files.** The terms are the text of
 [`LICENSE.md`](https://github.com/duckdock-ai/duckdock/blob/main/LICENSE.md) and
 [`LICENSE_EE.md`](https://github.com/duckdock-ai/duckdock/blob/main/LICENSE_EE.md) in the repository.
 
