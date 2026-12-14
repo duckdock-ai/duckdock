@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { decisionsOfTask, dropRef, dropKnowledgeItems, getConversation, getTask, keepKnowledgeItem, knowledgeItem, listConversations, listEvents, listProjects, listTasks, replaceChunks, conversationLines, type ChatMessage, type Conversation, type KnowledgeSourceId, type Task } from '../db.js';
+import { decisionsOfTask, dropRef, dropKnowledgeItems, getConversation, getTask, keepKnowledgeItem, knowledgeItem, listConversations, eventsOfTasks, listProjects, listTasks, replaceChunks, conversationLines, type ChatMessage, type Conversation, type KnowledgeSourceId, type Task } from '../db.js';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
@@ -13,7 +13,7 @@ export const CONVERSATIONS = 'conversations';
 const TASK_PREFIX = 'task:';
 const CONVERSATION_PREFIX = 'conversation:';
 const FINISHED: readonly string[] = ['done', 'blocked'];
-const PERSON_EVENTS: readonly string[] = ['user', 'review'];
+const PERSON_EVENTS = ['user', 'review'];
 const DAY_CHARS = 10;
 const MAX_FAMILY_DEPTH = 16;
 
@@ -38,7 +38,7 @@ export function taskMarkdown(task: Task): string {
     section('Report', work ? [work.summary, work.unfinished ? `Left unfinished: ${work.unfinished}` : '', work.alsoChanged ? `Also changed: ${work.alsoChanged}` : '', work.unverified ? `Not verified: ${work.unverified}` : ''] : []),
     section('Review', review ? [`${review.verdict}: ${review.summary}`] : []),
     section('Decisions', decisionsOfTask(task.id).map((d) => `${d.kind} by ${d.decider}${d.why ? `: ${d.why}` : ''}`)),
-    section('What people said', listEvents(task.id).filter((e) => PERSON_EVENTS.includes(e.kind)).map((e) => `${e.actor}: ${e.text}`)),
+    section('What people said', eventsOfTasks([task.id], PERSON_EVENTS).map((e) => `${e.actor}: ${e.text}`)),
   ].filter(Boolean).join('\n\n');
 }
 function indexTask(taskId: string): void {
