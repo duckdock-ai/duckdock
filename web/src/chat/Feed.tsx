@@ -7,12 +7,12 @@ import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { useT } from '../platform/i18n';
 import type { ChatLine } from '../platform/api';
+import type { AnswerPart } from './Answer';
 
 const FENCE = /^\s*(```|~~~)/;
 const RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const FOLDED_ROWS = 8;
 const WIDE_TABLE = 1100;
-const NAMES_SHOWN = 4;
 const CODE_FOLD_LINES = 14;
 const LONG_ANSWER_CHARS = 1800;
 
@@ -133,41 +133,24 @@ export function AgentText({ text, past = false }: { text: string; past?: boolean
   );
 }
 
-export type FeedItem = { kind: 'line'; line: ChatLine } | { kind: 'steps'; id: number; lines: ChatLine[] };
+export type FeedItem = { kind: 'line'; line: ChatLine } | { kind: 'answer'; id: number; ts: number; parts: AnswerPart[] };
+const ANSWER_ROLES = new Set<string>(['agent', 'thinking', 'tool', 'plan']);
+
+function joined(parts: AnswerPart[], line: ChatLine) {
+  const last = parts.at(-1);
+  if (line.role === 'tool' && last?.kind === 'steps') last.lines.push(line);
+  else if (line.role === 'tool') parts.push({ kind: 'steps', id: line.id, lines: [line] });
+  else if (line.role === 'agent') parts.push({ kind: 'text', line });
+  else if (line.role === 'thinking' || line.role === 'plan') parts.push({ kind: line.role, line });
+}
 
 export function feedOf(lines: ChatLine[]): FeedItem[] {
   const feed: FeedItem[] = [];
   for (const line of lines) {
     const last = feed.at(-1);
-    if (line.role !== 'tool') feed.push({ kind: 'line', line });
-    else if (last?.kind === 'steps') last.lines.push(line);
-    else feed.push({ kind: 'steps', id: line.id, lines: [line] });
+    if (!ANSWER_ROLES.has(line.role)) feed.push({ kind: 'line', line });
+    else if (last?.kind === 'answer') joined(last.parts, line);
+    else { const answer: FeedItem = { kind: 'answer', id: line.id, ts: line.ts, parts: [] }; joined(answer.parts, line); feed.push(answer); }
   }
   return feed;
-}
-
-const nameOf = (text: string) => text.split(' ')[0] ?? '';
-
-function ToolLine({ text }: { text: string }) {
-  const [name, ...rest] = text.split(' ');
-  return <div className="tool-line"><b>{name}</b><code>{rest.join(' ')}</code></div>;
-}
-
-export function Steps({ lines }: { lines: ChatLine[] }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [only] = lines;
-  if (lines.length === 1 && only) return <ToolLine text={only.text} />;
-  const names = [...new Set(lines.map((line) => nameOf(line.text)))];
-  const listed = names.slice(0, NAMES_SHOWN).join(', ') + (names.length > NAMES_SHOWN ? '…' : '');
-  return (
-    <div className="steps">
-      <button className="steps-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="steps-fold" aria-hidden="true">{open ? '▾' : '▸'}</span>
-        <b>{t.chat.did(lines.length)}</b>
-        {!open && <code>{listed}</code>}
-      </button>
-      {open && lines.map((line) => <ToolLine key={line.id} text={line.text} />)}
-    </div>
-  );
 }

@@ -1,10 +1,11 @@
 import { forkSession, getSessionMessages } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { branchConversation, chatLineIn, listConversations, currentConversation, getProject, openConversation, promptAfter, updateConversation, type ChatMessage, type Conversation, type Project } from '../db.js';
+import { branchConversation, chatLineIn, listChat, listConversations, currentConversation, getProject, openConversation, promptAfter, updateConversation, type ChatMessage, type Conversation, type Project } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { chatBusy } from './chat.js';
+import { chatBusy, sendChat } from './chat.js';
+import { imagesNamed } from './chatTurn.js';
 import { readJson } from '../platform/stored.js';
 
 const place = z.object({ project_id: z.string(), message_id: z.coerce.number().int() });
@@ -83,5 +84,25 @@ export const conversationFork = define({
     const branch = branchConversation(conversation, { title, session_id: session, before: cut?.id ?? null, uuids });
     openConversation(project.id, branch.id);
     return { id: branch.id, text: line.role === 'user' ? line.text : '', images: line.role === 'user' ? imagesOf(line) : [] };
+  },
+});
+
+async function retryPoint(project: Project, conversation: Conversation, prompt: ChatMessage): Promise<string | null> {
+  if (!conversation.session_id || !prompt.uuid) return null;
+  const chain = await chainOf(project, conversation.session_id);
+  const at = chain.findIndex((entry) => entry.uuid === prompt.uuid);
+  return at < 0 ? (chain.at(-1)?.uuid ?? null) : (chain[at - 1]?.uuid ?? null);
+}
+
+export const chatRetry = define({
+  name: 'chat.retry', lead: 'never', effect: 'write', description: 'Ask the lead agent again with the last message of the person in the open conversation, after its answer failed: what came after that message leaves the conversation and the message is sent again as it was, with its pictures.',
+  input: z.object({ project_id: z.string() }),
+  run: async (input, actor) => {
+    const { project, conversation } = quiet(input.project_id);
+    const prompt = listChat(project.id).findLast((line) => line.role === 'user' && line.uuid);
+    if (!prompt) throw new CommandError('conflict', m().nothingToRetry);
+    updateConversation(conversation.id, { rewound: prompt.id, resume_at: await retryPoint(project, conversation, prompt) });
+    sendChat(project.id, prompt.text, { images: imagesNamed(imagesOf(prompt)), sender: actor.kind === 'operator' ? actor.person : undefined });
+    announce({ type: 'chat_cleared', project_id: project.id });
   },
 });

@@ -9,6 +9,7 @@ import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
 import { leadAllowed, leadConsent, type ConsentPlace } from './leadConsent.js';
 import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.js';
+import { PLAN_TOOLS } from './turnSteps.js';
 import { Desk, MakeTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 
 const MAX_COMMAND_INPUT_SHOWN = 600;
@@ -106,7 +107,7 @@ const consent = (at: Asked, asked: ConsentNeeded): Promise<string | null> =>
 const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft']);
 const PLUGIN_DESCRIPTION_CHARS = 1024;
 export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(name);
-export const LEAD_BUILTIN_TOOLS = ['Read', 'Grep', 'Glob', 'ToolSearch', 'TodoWrite'];
+export const LEAD_BUILTIN_TOOLS = ['Read', 'Grep', 'Glob', 'ToolSearch', ...PLAN_TOOLS];
 const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) => sdkTool(name, description, shape, async (args, extra) => {
   try { return await handler(args, extra); } catch (e) {
     if (!(e instanceof ConsentNeeded)) throw e;
