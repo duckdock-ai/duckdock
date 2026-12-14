@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1cbe7608-9863-42f2-a736-4ccc763c6d85",
+  "id": "f011c812-b294-47c2-aa2e-d2a46818c42a",
   "prevIds": [
-    "65a218ff-d786-4cc9-9ca1-9858f7abff25"
+    "0b0d2dda-24d8-4104-8931-e2daf8fa0cda"
   ],
   "ddl": [
     {
@@ -51,11 +51,19 @@
       "entityType": "tables"
     },
     {
-      "name": "memory",
+      "name": "embedding_cache",
       "entityType": "tables"
     },
     {
-      "name": "memory_chunks",
+      "name": "knowledge_chunks",
+      "entityType": "tables"
+    },
+    {
+      "name": "knowledge_items",
+      "entityType": "tables"
+    },
+    {
+      "name": "memory",
       "entityType": "tables"
     },
     {
@@ -1413,6 +1421,326 @@
       "entityType": "columns"
     },
     {
+      "table": "embedding_cache",
+      "name": "embedder",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "embedding_cache",
+      "name": "hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "embedding_cache",
+      "name": "vector",
+      "type": "blob",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "embedding_cache",
+      "name": "used",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "source",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "ref",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "section",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "part",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "title",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "heading",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "text",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "pages",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "changed",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "flag",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "model",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "embedding",
+      "type": "blob",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "terms",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "terms_by",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "source",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "ref",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "version",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "format",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'indexed'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "reason",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "detail",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "pages",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "chars",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "indexed",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "memory",
       "name": "id",
       "type": "text",
@@ -1609,136 +1937,6 @@
       "notNull": true,
       "autoincrement": false,
       "default": "1",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": true,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "memory_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "project_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "section",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "part",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "heading",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "text",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "hash",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "model",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "embedding",
-      "type": "blob",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "terms",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "terms_by",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -3799,6 +3997,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "knowledge_globs",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
       "generated": null,
       "entityType": "columns"
     },
@@ -7655,6 +7863,52 @@
       "entityType": "indexes"
     },
     {
+      "table": "embedding_cache",
+      "name": "embedding_cache_used",
+      "columns": [
+        {
+          "value": "used",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "knowledge_chunks_ref",
+      "columns": [
+        {
+          "value": "source",
+          "isExpression": false
+        },
+        {
+          "value": "ref",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "knowledge_chunks",
+      "name": "knowledge_chunks_project",
+      "columns": [
+        {
+          "value": "project_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "memory",
       "name": "memory_project",
       "columns": [
@@ -7664,34 +7918,6 @@
         },
         {
           "value": "updated",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "memory_chunks_page",
-      "columns": [
-        {
-          "value": "memory_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "memory_chunks",
-      "name": "memory_chunks_project",
-      "columns": [
-        {
-          "value": "project_id",
           "isExpression": false
         }
       ],
@@ -8369,8 +8595,8 @@
       "entityType": "fks"
     },
     {
-      "table": "memory",
-      "name": "fk_memory_project_id_projects_id_fk",
+      "table": "knowledge_chunks",
+      "name": "fk_knowledge_chunks_project_id_projects_id_fk",
       "columns": [
         "project_id"
       ],
@@ -8384,12 +8610,27 @@
       "entityType": "fks"
     },
     {
-      "table": "memory_chunks",
-      "name": "fk_memory_chunks_memory_id_memory_id_fk",
+      "table": "knowledge_items",
+      "name": "fk_knowledge_items_project_id_projects_id_fk",
       "columns": [
-        "memory_id"
+        "project_id"
       ],
-      "tableTo": "memory",
+      "tableTo": "projects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "memory",
+      "name": "fk_memory_project_id_projects_id_fk",
+      "columns": [
+        "project_id"
+      ],
+      "tableTo": "projects",
       "columnsTo": [
         "id"
       ],
@@ -8899,6 +9140,27 @@
       "entityType": "pks"
     },
     {
+      "table": "embedding_cache",
+      "name": "embedding_cache_pk",
+      "columns": [
+        "embedder",
+        "hash"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "knowledge_items",
+      "name": "knowledge_items_pk",
+      "columns": [
+        "project_id",
+        "source",
+        "ref"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "memory_versions",
       "name": "memory_versions_pk",
       "columns": [
@@ -9043,8 +9305,8 @@
       "entityType": "pks"
     },
     {
-      "table": "memory",
-      "name": "memory_pk",
+      "table": "knowledge_chunks",
+      "name": "knowledge_chunks_pk",
       "columns": [
         "id"
       ],
@@ -9052,8 +9314,8 @@
       "entityType": "pks"
     },
     {
-      "table": "memory_chunks",
-      "name": "memory_chunks_pk",
+      "table": "memory",
+      "name": "memory_pk",
       "columns": [
         "id"
       ],

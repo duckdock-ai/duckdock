@@ -5,7 +5,7 @@ import { directApiOf, DUCKDOCK_RUNTIME, type Answered, type Asked } from './dire
 import { connectionEnv, limitedUntil, modelFor, runtimeRuns } from './connections.js';
 import { listModels } from './models.js';
 import { pulseSpent } from './runSpend.js';
-import { pricedOf, type Priced } from './prices.js';
+import { catalogPrice, pricedOf, type Priced } from './prices.js';
 import type { Pulse } from './pulse.shared.js';
 import { endRunRow, getConnection, listConnections, newId, NOTHING_SPENT, startRunRow, type Connection, type RunKind } from '../db.js';
 import { m } from '../platform/i18n.js';
@@ -25,6 +25,8 @@ const fallbackConnection = (): Connection | undefined => {
 const listed = async (connection: Connection, wanted: string | undefined): Promise<boolean> =>
   !!wanted && (await listModels(connection.runtime, connection.id)).some((model) => model.id === wanted);
 
+const costOf = (model: string) => { const price = catalogPrice(model); return price ? price.input + price.output : Number.POSITIVE_INFINITY; };
+export const cheapestOf = (models: string[]): string => models.reduce((best, model) => (costOf(model) < costOf(best) ? model : best), models[0] ?? '');
 export async function placeService({ connectionId, model }: Pick<Asked, 'connectionId' | 'model'>): Promise<ServicePlace> {
   const connection = getConnection(connectionId ?? '') ?? fallbackConnection();
   if (!connection) throw new Error(m().noModelConnection);
@@ -32,7 +34,7 @@ export async function placeService({ connectionId, model }: Pick<Asked, 'connect
   if (!api) return { connection, runtime: connection.runtime, model: model ?? '' };
   if (await listed(connection, model)) return { connection, runtime: DUCKDOCK_RUNTIME, model: model ?? '' };
   if (connection.runtime === CLAUDE_CODE && await runtimeRuns(CLAUDE_CODE)) return { connection, runtime: CLAUDE_CODE, model: model ?? '' };
-  return { connection, runtime: DUCKDOCK_RUNTIME, model: (await api.listed(connection))[0]?.id ?? '' };
+  return { connection, runtime: DUCKDOCK_RUNTIME, model: cheapestOf((await api.listed(connection)).map((one) => one.id)) };
 }
 
 const ONE_TURN = 1;

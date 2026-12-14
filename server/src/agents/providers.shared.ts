@@ -16,6 +16,7 @@ export interface ProviderSpec {
 }
 
 export const CUSTOM_PROVIDER = 'custom';
+export const DUCKDOCK_RUNTIME = 'duckdock';
 
 export const MODEL_PROVIDERS: ProviderSpec[] = [
   { id: 'claude', icon: 'claude', name: 'Claude', runtime: 'claude-code', ways: ['local', 'token', 'api_key'], popular: true, signIn: 'claude', site: 'https://claude.ai' },

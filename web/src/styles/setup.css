@@ -195,3 +195,13 @@
 .setup-item-ready { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-success); }
 .setup-item-ready svg { width: 13px; height: 13px; }
 .setup-items > li.setup-items-foot { display: flex; }
+.intro-knowledge { list-style: none; margin: 0; padding: var(--spacing-1); display: flex; flex-direction: column; }
+.intro-knowledge-row { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: var(--spacing-3); padding: var(--spacing-3); animation: intro-in 420ms var(--intro-ease) both; }
+.intro-knowledge-row + .intro-knowledge-row { border-top: var(--border-width) solid var(--color-border); }
+.intro-knowledge-row .intro-place-text { gap: var(--spacing-1); }
+.intro-knowledge-control { align-self: center; display: flex; justify-content: flex-end; }
+.intro-knowledge-wait { flex-direction: row; align-items: center; }
+@media (max-width: 560px) {
+  .intro-knowledge-row { grid-template-columns: auto 1fr; }
+  .intro-knowledge-control { grid-column: 2; justify-content: flex-start; }
+}

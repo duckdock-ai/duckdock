@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, ne, or } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
 import { orm } from './connection.js';
@@ -8,13 +8,9 @@ export { MEMORY_KINDS, type MemoryEntry, type MemoryKind, type MemoryOrigin, typ
 export interface Source { conversation_id?: string | null; message_id?: number | null; task_id?: string | null }
 export interface Signed { author: string; origin: MemoryOrigin; accepted?: boolean; from?: Source }
 export type PageSource = Pick<MemoryVersion, 'origin' | 'author' | 'conversation_id' | 'message_id' | 'task_id' | 'ts' | 'version'>;
-const TITLE_WEIGHT = 5;
 const CONFIRMER = 'operator';
 export const everyMemory = (): MemoryEntry[] => orm.select().from(memory).all();
 export const listMemory = (projectId: string): MemoryEntry[] => orm.select().from(memory).where(eq(memory.project_id, projectId)).orderBy(desc(memory.updated)).all();
-export function matchMemory(projectId: string, match: string, limit: number): MemoryEntry[] {
-  return orm.select({ page: memory }).from(memory).innerJoin(sql`memory_fts`, sql`memory.rowid = memory_fts.rowid`).where(and(sql`memory_fts MATCH ${match}`, eq(memory.project_id, projectId))).orderBy(sql`bm25(memory_fts, ${sql.raw(String(TITLE_WEIGHT))}, 1)`).limit(limit).all().map(({ page }) => page);
-}
 export const taskDiagrams = (taskId: string): MemoryEntry[] => orm.select().from(memory).where(and(eq(memory.task_id, taskId), eq(memory.kind, 'diagram'))).orderBy(memory.created).all();
 export const taskPages = (taskId: string): MemoryEntry[] => orm.select().from(memory).where(and(eq(memory.task_id, taskId), ne(memory.kind, 'diagram'))).orderBy(memory.created).all();
 export const getMemory = (id: string): MemoryEntry | undefined => orm.select().from(memory).where(eq(memory.id, id)).get();

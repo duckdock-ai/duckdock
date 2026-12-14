@@ -10,9 +10,10 @@ import { putIntroAway } from '../platform/SetupChecklist';
 import { FinishStep, type Leave } from './FirstRunFinish';
 import { ModelStep } from './FirstRunModel';
 import { ProjectStep } from './FirstRunProject';
+import { KnowledgeStep } from './FirstRunKnowledge';
 import { Duck } from '../platform/Duck';
 
-const BEATS = ['welcome', 'model', 'project', 'start'] as const;
+const BEATS = ['welcome', 'model', 'project', 'knowledge', 'start'] as const;
 type Beat = (typeof BEATS)[number];
 const PLACES = ['lead', 'tasks', 'flows', 'knowledge'] as const;
 type Place = (typeof PLACES)[number];
@@ -109,9 +110,9 @@ export function FirstRun({ state, project, onLight, onCreated, onLeave, notify }
   const [leaving, setLeaving] = useState<Leave | null>(null);
   const modelDone = state.connections.some((c) => c.ok);
   const show = (to: Beat) => { setBeat(to); };
-  const done: Record<Beat, boolean> = { welcome: beat !== 'welcome', model: modelDone, project: !!project, start: false };
+  const done: Record<Beat, boolean> = { welcome: beat !== 'welcome', model: modelDone, project: !!project, knowledge: !!project && (project.knowledge_globs ?? '[]') !== '[]', start: false };
   useEffect(() => () => onLight(null), [onLight]);
-  const next = (from: Beat) => show(from === 'welcome' && !modelDone ? 'model' : from !== 'project' && !project ? 'project' : 'start');
+  const next = (from: Beat) => show(from === 'welcome' && !modelDone ? 'model' : from !== 'project' && from !== 'knowledge' && !project ? 'project' : from === 'project' && project ? 'knowledge' : 'start');
   const finish = (how: Leave) => { putIntroAway(true).catch((e: Error) => notify(e.message)); onLeave(how); };
   const leave = (how: Leave) => {
     onLight(null);
@@ -121,7 +122,8 @@ export function FirstRun({ state, project, onLight, onCreated, onLeave, notify }
   const steps: Record<Beat, ReactNode> = {
     welcome: <Welcome onBegin={() => next('welcome')} onLight={onLight} />,
     model: <><StepHead title={t.firstRun.modelTitle} line={t.firstRun.modelLine} /><ModelStep connections={state.connections} onNext={() => next('model')} notify={notify} />{!modelDone && <Later label={t.firstRun.connectLater} onClick={() => next('model')} />}</>,
-    project: <><StepHead title={t.firstRun.projectTitle} line={t.firstRun.projectLine} /><ProjectStep project={project} connections={state.service_connections} notify={notify} onCreated={(id) => { onCreated(id); show('start'); }} onNext={() => next('project')} />{!project && !emptyOnly && <Later label={t.firstRun.projectLater} onClick={() => show('start')} />}</>,
+    project: <><StepHead title={t.firstRun.projectTitle} line={t.firstRun.projectLine} /><ProjectStep project={project} connections={state.service_connections} notify={notify} onCreated={(id) => { onCreated(id); show('knowledge'); }} onNext={() => next('project')} />{!project && !emptyOnly && <Later label={t.firstRun.projectLater} onClick={() => show('start')} />}</>,
+    knowledge: <><StepHead title={t.firstRun.knowledgeTitle} line={t.firstRun.knowledgeLine} /><KnowledgeStep project={project} onNext={() => show('start')} notify={notify} /><Later label={t.firstRun.knowledgeLater} onClick={() => show('start')} /></>,
     start: <FinishStep state={state} project={project} modelDone={modelDone} onModel={() => show('model')} onLeave={leave} notify={notify} />,
   };
   return (

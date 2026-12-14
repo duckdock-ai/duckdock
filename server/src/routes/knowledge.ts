@@ -1,7 +1,6 @@
-import { z } from 'zod';
-import { embedderSettings } from '../settings/config.js';
-import { checkEmbedder, findEmbedders, indexStatus } from '../knowledge/embeddings.js';
-import { searchByMeaning } from '../knowledge/memory.js';
+import { indexStatus } from '../knowledge/embeddings.js';
+import { knowledgeDocuments, knowledgeDocumentsList, knowledgeEmbedders, knowledgeVectors } from '../knowledge/indexCommands.js';
+import { searchKnowledge } from '../knowledge/search.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Hono } from 'hono';
@@ -16,10 +15,6 @@ import { diagramArrange, diagramEdit, diagramRestore } from '../knowledge/diagra
 import { assistRewrite, fileSave, memoryPlace, memoryConfirm, memoryDiscard, memoryRemove, memorySave } from '../knowledge/memoryCommands.js';
 import { areaPropertiesSet, pagePropsSet } from '../knowledge/pageProperties.js';
 
-const MAX_URL_CHARS = 300;
-const MAX_MODEL_NAME_CHARS = 120;
-const EmbedderUrl = z.string().trim().url().max(MAX_URL_CHARS);
-const EmbedderAsked = z.object({ url: EmbedderUrl, model: z.string().trim().min(1).max(MAX_MODEL_NAME_CHARS) });
 const KEPT_A_DAY = 'private, max-age=86400';
 const KEPT_AN_HOUR = 'private, max-age=3600';
 
@@ -30,10 +25,12 @@ async function picture(c: Ctx, dir: () => string, name: string): Promise<Respons
 
 export function knowledgeRoutes(app: Hono<Env>): void {
   app.get('/api/projects/:id/memory', (c) => c.json(sourcedPages(c.req.param('id'))));
-  app.get('/api/knowledge/embedders', async (c) => c.json(await findEmbedders(EmbedderUrl.parse(c.req.query('url') ?? embedderSettings().url))));
-  app.post('/api/knowledge/embedders/check', async (c) => c.json(await checkEmbedder(EmbedderAsked.parse(await c.req.json()))));
+  app.get('/api/knowledge/embedders', async (c) => command(c, knowledgeEmbedders, { connection_id: c.req.query('connection') ?? '' }));
+  app.post('/api/knowledge/vectors', async (c) => command(c, knowledgeVectors, await body(c)));
+  app.get('/api/projects/:id/knowledge/documents', (c) => command(c, knowledgeDocumentsList, { project_id: c.req.param('id') }));
+  app.put('/api/projects/:id/knowledge/documents', async (c) => command(c, knowledgeDocuments, { ...(await body(c)), project_id: c.req.param('id') }));
   app.get('/api/projects/:id/memory/index', (c) => c.json(indexStatus(c.req.param('id'))));
-  app.get('/api/projects/:id/memory/search', async (c) => { const { found, note } = await searchByMeaning(c.req.param('id'), c.req.query('q') ?? ''); return c.json({ note, found: found.map((f) => ({ id: f.entry.id, section: f.section, heading: f.heading })) }); });
+  app.get('/api/projects/:id/memory/search', async (c) => { const { found, note } = await searchKnowledge(c.req.param('id'), c.req.query('q') ?? '', { sources: ['pages'] }); return c.json({ note, found: found.map((f) => ({ id: f.ref, section: f.section, heading: f.heading })) }); });
   app.post('/api/projects/:id/memory', async (c) => {
     const input = { ...(await body(c)), project_id: c.req.param('id') };
     try { return await command(c, memorySave, input); }

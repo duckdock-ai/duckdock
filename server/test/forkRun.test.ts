@@ -43,7 +43,8 @@ const model = Bun.serve({
     if (new URL(req.url).pathname !== '/v1/messages') return new Response('not found', { status: 404 });
     const body = await req.text();
     const { messages } = askedShape.parse(JSON.parse(body));
-    const first = JSON.stringify(messages[0]?.content ?? '');
+    const whole = JSON.stringify(messages[0]?.content ?? '');
+    const first = whole.slice(Math.max(0, whole.indexOf(String.raw`\n\n---\n\n`)));
     asked.push(body);
     return scripted(first, answered(messages));
   },

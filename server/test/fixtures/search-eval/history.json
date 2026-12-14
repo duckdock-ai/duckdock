@@ -1,0 +1,147 @@
+{
+ "tasks": [
+  {
+   "title": "Drop the Redis cache for sessions",
+   "description": "Sessions are read from a Redis cache in front of the database. Find out whether the cache still pays for itself and remove it if not.",
+   "summary": "Removed the Redis cache. Sessions now live in the sessions table with an expiry column and an index on the token; a nightly job deletes expired rows. Reads stayed under 5 ms at the 99th percentile in the load test.",
+   "decisions": [
+    {
+     "kind": "accepted",
+     "decider": "anna",
+     "why": "One less service to run and back up; the load test shows no slowdown."
+    }
+   ],
+   "said": [
+    "anna: keep the expiry at 30 days as before"
+   ]
+  },
+  {
+   "title": "Move invoice PDFs to object storage",
+   "description": "Invoice PDFs are written to the local disk of the web server, so a second server cannot serve them.",
+   "summary": "Invoices are uploaded to the object storage bucket invoices-prod and the database keeps only the key. Old files were copied by a one-off script.",
+   "review": {
+    "verdict": "changes",
+    "summary": "The bucket has no retention rule; invoices must be kept for ten years by law."
+   },
+   "decisions": [
+    {
+     "kind": "returned",
+     "decider": "boris",
+     "why": "Add the ten-year retention rule to the bucket before we accept."
+    },
+    {
+     "kind": "accepted",
+     "decider": "boris",
+     "why": "Retention is set; files are copied and checked."
+    }
+   ],
+   "said": [
+    "boris: the accountant needs the files for ten years"
+   ]
+  },
+  {
+   "title": "Switch the e-mail provider",
+   "description": "Our mail provider stores data in the US only. Move transactional e-mail to a provider with EU data residency.",
+   "summary": "Transactional e-mail goes through the new EU provider over SMTP with DKIM set for our domain. Bounces come back by webhook and mark the address as undeliverable.",
+   "decisions": [
+    {
+     "kind": "accepted",
+     "decider": "anna",
+     "why": "Customers in the EU asked for data to stay in the EU."
+    }
+   ],
+   "said": []
+  },
+  {
+   "title": "Rate limit the public API",
+   "description": "One customer script sent thousands of requests a minute and slowed the API for everyone.",
+   "summary": "Added a token bucket per API key: 100 requests a minute with bursts of 20. Over the limit the API answers 429 with a Retry-After header.",
+   "decisions": [
+    {
+     "kind": "accepted",
+     "decider": "chen",
+     "why": ""
+    }
+   ],
+   "said": [
+    "chen: start with 100 a minute, we can raise it per plan later"
+   ]
+  },
+  {
+   "title": "Remove the legacy XML export",
+   "description": "The XML export is old code that breaks on every schema change.",
+   "summary": "Removed the XML export and its endpoint. The access logs show no calls in the last six months. The CSV export stays.",
+   "decisions": [
+    {
+     "kind": "accepted",
+     "decider": "anna",
+     "why": "Nobody used it for half a year; CSV covers the same data."
+    }
+   ],
+   "said": [
+    "anna: keep CSV, some customers import it into spreadsheets"
+   ]
+  },
+  {
+   "title": "Добавить двухфакторный вход",
+   "description": "Нужен второй фактор при входе для администраторов магазина.",
+   "summary": "Добавлены одноразовые коды из приложения-аутентификатора (TOTP) и десять резервных кодов. Коды по SMS не делали.",
+   "decisions": [
+    {
+     "kind": "accepted",
+     "decider": "dmitry",
+     "why": "SMS дорогие и уязвимы к перевыпуску SIM-карты, поэтому только приложение."
+    }
+   ],
+   "said": [
+    "dmitry: резервные коды показываем один раз"
+   ]
+  }
+ ],
+ "conversations": [
+  {
+   "title": "Notifications in the browser",
+   "turns": [
+    {
+     "person": "How should the browser learn about new notifications: websockets, polling or something else?",
+     "lead": "Use server-sent events. The traffic goes one way, from the server to the browser, it passes through the proxies we have, and the browser reconnects by itself. Polling would send a request every few seconds for nothing; websockets need a second protocol we do not use anywhere else."
+    },
+    {
+     "person": "ok, go with that",
+     "lead": "Noted: notifications reach the browser over server-sent events."
+    }
+   ]
+  },
+  {
+   "title": "Хранение вложений",
+   "turns": [
+    {
+     "person": "Где хранить файлы, которые люди прикладывают к задачам?",
+     "lead": "В объектном хранилище, а в базе — только ключ файла и его размер. Локальный диск оставляем только для разработки: на нескольких серверах он не работает."
+    }
+   ]
+  },
+  {
+   "title": "Release cadence",
+   "turns": [
+    {
+     "person": "How often should we ship?",
+     "lead": "A release every second Tuesday from main, after the full test run. A hotfix can go out on any day, from a branch off the last release."
+    },
+    {
+     "person": "and who approves a release?",
+     "lead": "The person on duty that week approves; the release notes are written from the merged pull requests."
+    }
+   ]
+  },
+  {
+   "title": "Analytics database",
+   "turns": [
+    {
+     "person": "Should analytics move off the main database now?",
+     "lead": "Not yet. Keep the reports on a read replica of the main database until the events table passes about fifty million rows; then move them to a columnar store."
+    }
+   ]
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 import { type Measured } from '../agents/adapters/contextUsage.js';
 export type { Measured, MeasuredPart } from '../agents/adapters/contextUsage.js';
-import { claudeReads, nearRulesOnce, trustsRepoSettings, type RulesGiven } from '../agents/adapters/projectRules.js';
+import { claudeReads, knowledgeOnce, nearRulesOnce, trustsRepoSettings, type RulesGiven } from '../agents/adapters/projectRules.js';
+import type { KnowledgeGiven } from '../agents/adapters/types.js';
 import { cache } from '../platform/cache.js';
 import { enabledPluginPaths, pluginConfigsFor } from '../plugins/standard/library.js';
 import { CHAT_EFFORT, effortOf } from '../platform/effort.shared.js';
@@ -32,6 +33,8 @@ import { toolAllowed } from '../plugins/hooks.js';
 import { admitInput, changeInputs, inputByRequest, putInputsFirst, queuedInputs, startedInputs, unknownInputs } from '../db.js';
 import { currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
 import { memoryBrief } from '../knowledge/memory.js';
+import { earlierHint } from '../knowledge/history.js';
+import { knowledgeNear } from '../knowledge/nearFiles.js';
 import { openEpicsLine } from './openEpics.js';
 import { proseRulesText } from '../platform/prose.js';
 import { Turn, saveImages } from './chatTurn.js';
@@ -77,6 +80,8 @@ const sessionOf = (conversation: Conversation, place: LeadPlace): Pick<RunSpec, 
 interface Leading { project: Project; turn: Turn; abort: AbortController; conversation: Conversation; place: LeadPlace; tools: RunToolParts }
 const MAX_LEAD_SESSIONS = 100;
 const givenRules = cache<RulesGiven>({ name: 'chat.lead-rules', maxEntries: MAX_LEAD_SESSIONS });
+const givenKnowledge = cache<KnowledgeGiven>({ name: 'chat.lead-knowledge', maxEntries: MAX_LEAD_SESSIONS });
+const leadKnowledgeGiven = (project: Project, conversation: Conversation): KnowledgeGiven => givenKnowledge.get(conversation.id) ?? givenKnowledge.set(conversation.id, knowledgeOnce(knowledgeNear(project.id, project.repo_path)));
 const leadRulesGiven = (project: Project, conversation: Conversation): RulesGiven => givenRules.get(conversation.id) ?? givenRules.set(conversation.id, nearRulesOnce(project.repo_path, claudeReads(trustsRepoSettings(project))));
 
 export function leadSpec({ project, turn, abort, conversation, place, tools }: Leading): RunSpec {
@@ -88,7 +93,7 @@ export function leadSpec({ project, turn, abort, conversation, place, tools }: L
     systemPrompt: leadSystemPrompt(project), base: 'harness', model: place.model, ...(effort ? { effort } : {}),
     maxTurns: LEAD_MAX_TURNS, ...sessionOf(conversation, place), abort,
     env: place.runtime.ownTools ? {} : connectionEnv(place.connection),
-    guard: leadGuard(project), asksPerson: true, repoSettings: trustsRepoSettings(project), rulesGiven: leadRulesGiven(project, conversation),
+    guard: leadGuard(project), asksPerson: true, repoSettings: trustsRepoSettings(project), rulesGiven: leadRulesGiven(project, conversation), nearKnowledge: knowledgeNear(project.id, project.repo_path), knowledgeGiven: leadKnowledgeGiven(project, conversation),
     plugins: enabledPluginPaths(project.id, turn.trying), pluginConfigs: pluginConfigsFor(project.id, turn.trying),
     builtins: LEAD_BUILTIN_TOOLS, withoutTools: LEAD_WITHOUT, readsOnly: true, reads: [dockSkillsDir()],
     resumedAfterPerson: hourly(), waitsOnPerson: hourly,
@@ -147,7 +152,8 @@ async function answered(at: Answering, spend: Spend): Promise<Worked> {
   const say = (role: 'agent' | 'thinking' | 'tool', text: string) => addChat(project.id, role, text, { conversationId: conversation.id });
   const ran = turn.bare ? [] : ranSinceAnswer(project.id);
   const tools = toolParts(dockTools(project, turn, abort.signal, conversation), place.runtime.ownTools === true);
-  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, turn, ran) };
+  const earlier = turn.bare || conversation.session_id ? '' : await earlierHint(project.id, turn.text, conversation.id);
+  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, turn, ran, earlier) };
   const halt = new AbortController();
   const spec: RunSpec = { ...leadSpec({ ...at, turn: prompt, tools }), ...inboxOf(project, turn), streams: true, halt: halt.signal };
   try { return await listened(at, { spec, say, spend, halt, bare: turn.bare }); } finally { tools.close(); cutting.delete(project.id); }
@@ -337,10 +343,10 @@ function takeLeading(projectId: string, like: Turn, steered = false): Turn[] {
   return mine.map(turnOf);
 }
 
-function turnText(project: Project, turn: Turn, before: string[]): string {
+function turnText(project: Project, turn: Turn, before: string[], earlier = ''): string {
   const conversation = currentConversation(project.id);
   const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id) });
-  return [...context, ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
+  return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
 }
 type Cut = 'steer' | 'stop';
 const cutting = new Map<string, (why: Cut) => void>();

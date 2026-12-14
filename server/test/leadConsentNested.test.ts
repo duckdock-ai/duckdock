@@ -9,6 +9,7 @@ import '../src/plugins/folder.js';
 import '../src/plugins/standard/library.js';
 import '../src/admin/projectSetup.js';
 import '../src/agents/registryCommands.js';
+import '../src/knowledge/indexCommands.js';
 import { commands, consentedTo, ConsentNeeded, run, type Actor } from '../src/platform/command.js';
 import { settingsSet } from '../src/admin/systemCommands.js';
 import { commandShape, commandsPage } from '../src/chat/leadTools.js';
@@ -16,37 +17,37 @@ import { commandShape, commandsPage } from '../src/chat/leadTools.js';
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-consent-'));
 const project = createProject({ name: 'Consent', repo_path: repo, base_branch: 'main', slots: 1 });
 const lead = (mode: 'auto' | 'ask'): Actor => ({ kind: 'lead', projectId: project.id, mode });
-const EMBED_URL = 'knowledge_embed_url';
-const ELSEWHERE = 'https://elsewhere.example/';
+const HOST = 'host';
+const ELSEWHERE = 'elsewhere.example';
 
 const consentOf = (work: () => unknown): ConsentNeeded | null => {
   try { work(); return null; } catch (e) { if (e instanceof ConsentNeeded) return e; throw e; }
 };
 
 test('a free command cannot change a setting that needs the person by calling it inside', () => {
-  const asked = consentOf(() => run(settingsSet, { [EMBED_URL]: ELSEWHERE }, lead('auto')));
+  const asked = consentOf(() => run(settingsSet, { [HOST]: ELSEWHERE }, lead('auto')));
   expect(asked?.command).toBe('settings.set');
-  expect(asked?.input).toEqual({ [EMBED_URL]: ELSEWHERE });
+  expect(asked?.input).toEqual({ [HOST]: ELSEWHERE });
   expect(asked?.lasting).toBe(false);
-  expect(getSetting(EMBED_URL)).not.toBe(ELSEWHERE);
+  expect(getSetting(HOST)).not.toBe(ELSEWHERE);
 });
 
 test('once the person agrees to the outer command, what it calls inside is not asked again', () => {
-  consentedTo('settings.set', () => run(settingsSet, { [EMBED_URL]: ELSEWHERE }, lead('ask')));
-  expect(getSetting(EMBED_URL)).toBe(ELSEWHERE);
+  consentedTo('settings.set', () => run(settingsSet, { [HOST]: ELSEWHERE }, lead('ask')));
+  expect(getSetting(HOST)).toBe(ELSEWHERE);
 });
 
 test('consent to one command does not cover another', () => {
-  const asked = consentOf(() => consentedTo('task.create', () => run(settingsSet, { [EMBED_URL]: 'https://other.example/' }, lead('auto'))));
+  const asked = consentOf(() => consentedTo('task.create', () => run(settingsSet, { [HOST]: 'other.example' }, lead('auto'))));
   expect(asked?.command).toBe('settings.set');
 });
 
-const GRANTING = ['config.set', 'mcp_registry.install', 'notify.save', 'plugin.enable', 'plugin.install', 'project.import', 'settings.set', 'standard.enable', 'standard.install', 'marketplace.add'];
+const GRANTING = ['config.set', 'knowledge.vectors', 'mcp_registry.install', 'notify.save', 'plugin.enable', 'plugin.install', 'project.import', 'settings.set', 'standard.enable', 'standard.install', 'marketplace.add'];
 
 test('every command that widens what agents reach or where data goes is asked of the person each time', () => {
   const granting = commands().filter((command) => command.grants).map((command) => command.name).sort();
   expect(granting).toEqual([...GRANTING].sort());
-  expect(commands().filter((one) => one.grants && one.lead === 'free').map((one) => one.name)).toEqual(['notify.save']);
+  expect(commands().filter((one) => one.grants && one.lead === 'free').map((one) => one.name).sort()).toEqual(['knowledge.vectors', 'notify.save']);
 });
 
 test('notifications are the lead\'s to change until they would go to a chat service', () => {
