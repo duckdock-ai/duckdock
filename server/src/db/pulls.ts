@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
+import { announce as lifecycle } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
 import { CHECK_STATES, NO_CHECKS, PULL_ORIGINS, PULL_STATES, REVIEW_STATES, type PullShown } from '../shapes/pulls.shared.js';
 import { newId } from './core.js';
@@ -17,6 +18,9 @@ const told = (taskIds: (string | null)[]) => {
   announce({ type: 'pulls' });
 };
 
+const pullMoved = (had: PullRequestRow | undefined, now: PullRequestRow): boolean => !had || had.state !== now.state || had.review !== now.review || had.checks !== now.checks;
+const pullChanged = (taskId: string, row: PullRequestRow): void => lifecycle('pullChanged', { taskId, number: row.number, state: row.state, review: row.review, checks: row.checks });
+
 export const getPull = (id: string): PullRequestRow | undefined => orm.select().from(pullRequests).where(eq(pullRequests.id, id)).get();
 export const pullAt = (place: PullPlace, number: number): PullRequestRow | undefined =>
   orm.select().from(pullRequests).where(and(eq(pullRequests.site, place.site), eq(pullRequests.repo, place.repo), eq(pullRequests.number, number))).get();
@@ -32,10 +36,11 @@ export function keepPulls(rows: PullFacts[], synced: number): PullRequestRow[] {
       ? tx.update(pullRequests).set({ ...facts, synced }).where(eq(pullRequests.id, had.id)).returning().get()
       : tx.insert(pullRequests).values({ ...facts, id: newId(), synced }).returning().get();
     if (!saved) throw new Error(`no pull request ${facts.repo}#${facts.number}`);
-    return saved;
+    return { had, saved };
   }));
-  if (kept.length) told(kept.map((row) => row.task_id));
-  return kept;
+  if (kept.length) told(kept.map(({ saved }) => saved.task_id));
+  for (const { had, saved } of kept) if (saved.task_id && pullMoved(had, saved)) pullChanged(saved.task_id, saved);
+  return kept.map(({ saved }) => saved);
 }
 
 type PullChange = Partial<Omit<PullRequestRow, 'id' | 'site' | 'repo' | 'number'>>;

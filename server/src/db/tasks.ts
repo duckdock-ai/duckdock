@@ -37,6 +37,7 @@ function noteMove(task: Task, from: Status, given?: Mover) {
   const names = m().statusNames;
   const who = mover.by === MOVER.dock ? m().moverDock : mover.by === MOVER.lead ? m().moverLead : mover.by === MOVER.person ? m().moverPerson : mover.by;
   addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips }) });
+  told('taskMoved', { taskId: task.id, from, to: task.status, by: mover.by });
 }
 
 export const listTasks = (): Task[] => orm.select().from(tasks).orderBy(asc(tasks.updated)).all();
@@ -75,7 +76,6 @@ export function setTask(id: string, f: TaskChange, touch = true): Task | undefin
   const task = getTask(id);
   if (task && was && was.status !== task.status) noteMove(task, was.status);
   if (task) announce({ type: 'task', task });
-  if (task && was && was.status !== task.status) told('taskMoved', { taskId: id, from: was.status, to: task.status });
   if (left && left !== task?.parent_id) syncStory(left);
   if (task?.parent_id && (f.status !== undefined || f.parent_id !== undefined)) syncStory(task.parent_id);
   return task;
@@ -86,7 +86,6 @@ export function claimTask(id: string, activity: string): Task | undefined {
   if (!task) return undefined;
   noteMove(task, 'ready', BY_DOCK);
   announce({ type: 'task', task });
-  told('taskMoved', { taskId: id, from: 'ready', to: 'running' });
   if (task.parent_id) syncStory(task.parent_id);
   return task;
 }

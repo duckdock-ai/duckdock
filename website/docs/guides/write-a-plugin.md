@@ -407,7 +407,7 @@ or its promise fails, the reason goes to the plugin's log (shown in Customize â†
 | `run.over` | `{ task_id, how }`: `done`, `stopped` or `deleted` |
 | `task.failed` | `{ task_id, reason }` |
 | `task.created` | `{ task_id }` |
-| `task.moved` | `{ task_id, from, to }`: the task's state before and after |
+| `task.moved` | `{ task_id, from, to, by }`: the task's state before and after, and who moved it |
 | `task.waits` | `{ task_id }`: the task waits for a person |
 | `step.finished` | `{ task_id, step, kind, outcome }` |
 | `evidence.recorded` | `{ task_id, kind, status, source }` |
@@ -415,6 +415,7 @@ or its promise fails, the reason goes to the plugin's log (shown in Customize â†
 | `decision.made` | `{ task_id, kind, decider, by }` |
 | `schedule.fired` | `{ task_id, trigger }`: a schedule created the task |
 | `service.event` | `{ task_id, trigger, key }`: a service event created the task |
+| `pull_request.changed` | `{ task_id, number, state, review, checks }`: the task's pull request changed |
 
 The same events start the project's rules, so a rule and a plugin hear one list.
 

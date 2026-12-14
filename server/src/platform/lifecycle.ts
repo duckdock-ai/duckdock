@@ -10,18 +10,19 @@ export interface Lifecycle {
   waitsForPerson: { taskId: string };
   pullPushed: { site: string; repo: string };
   taskCreated: { taskId: string };
-  taskMoved: { taskId: string; from: string; to: string };
+  taskMoved: { taskId: string; from: string; to: string; by: string };
   stepFinished: { taskId: string; step: string; kind: string; outcome: string };
   evidenceRecorded: { taskId: string; kind: string; status: string; source: string };
   evidenceOutdated: { taskId: string; records: number };
   decisionMade: { taskId: string; kind: string; decider: string; by: string };
   scheduleFired: { taskId: string; trigger: string };
   serviceEvent: { taskId: string; trigger: string; key: string };
+  pullChanged: { taskId: string; number: number; state: string; review: string; checks: string };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
 const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = {
   runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [],
-  taskCreated: [], taskMoved: [], stepFinished: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], scheduleFired: [], serviceEvent: [],
+  taskCreated: [], taskMoved: [], stepFinished: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], scheduleFired: [], serviceEvent: [], pullChanged: [],
 };
 export const queueChanged = () => announce('queueChanged', {});
 
@@ -39,7 +40,7 @@ type TaskKey = { [K in keyof Lifecycle]: Lifecycle[K] extends { taskId: string }
 const PUBLIC: Record<TaskEventName, TaskKey> = {
   'task.created': 'taskCreated', 'task.moved': 'taskMoved', 'task.waits': 'waitsForPerson', 'step.finished': 'stepFinished',
   'evidence.recorded': 'evidenceRecorded', 'evidence.outdated': 'evidenceOutdated', 'decision.made': 'decisionMade',
-  'run.over': 'runOver', 'task.failed': 'taskFailed', 'schedule.fired': 'scheduleFired', 'service.event': 'serviceEvent',
+  'run.over': 'runOver', 'task.failed': 'taskFailed', 'schedule.fired': 'scheduleFired', 'service.event': 'serviceEvent', 'pull_request.changed': 'pullChanged',
 };
 
 export type TaskEventFields = Record<string, string | number>;
