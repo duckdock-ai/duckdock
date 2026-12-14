@@ -23,8 +23,16 @@ import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, checksStep, pullStep } from
 import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
 import { CHECK_RETRIES, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import { EVIDENCE_KIND, EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
 
 const MAX_WAIT_MINUTES = 10_080;
+const CHECK_TAIL_CHARS = 2000;
+async function checked(project: Project, task: Task, worktree: string, step: string, timeoutMs?: number) {
+  const check = await runCheck(project.check_command, worktree, timeoutMs);
+  const data = { command: project.check_command, output: check.output.slice(-CHECK_TAIL_CHARS) };
+  await recordEvidence({ task, project, kind: EVIDENCE_KIND.check, step, source: EVIDENCE_SOURCE.check, status: check.ok ? 'passed' : 'failed', data });
+  return check;
+}
 const turns = new Map<string, Promise<unknown>>();
 function inTurn<T>(projectId: string, work: () => Promise<T>, onWait: () => void): Promise<T> {
   const before = turns.get(projectId);
@@ -49,7 +57,7 @@ async function deliver(project: Project, task: Task, stage: Stage): Promise<Excl
   const plan = mergePlanOf(project, task, stage);
   const moved = plan.sync ? await syncWithBase(project, task, plan.into) : false;
   if (moved && project.check_command && task.worktree) {
-    const check = await runCheck(project.check_command, task.worktree);
+    const check = await checked(project, getTask(task.id) ?? task, task.worktree, stage.name);
     if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: m().checkFailedInput(project.check_command, check.output) });
   }
   const delivered = await mergeInto(project, getTask(task.id) ?? task, plan);
@@ -99,7 +107,7 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       if (!project.check_command.trim()) return ends(PASS, { note: m().checkNotSet(stage.name, project.name) });
       if (!task.worktree) return holds(m().noWorktree);
       setTask(task.id, { activity: m().checkRunning(project.check_command), heartbeat: Date.now() }, false);
-      const check = await runCheck(project.check_command, task.worktree, timeoutMs);
+      const check = await checked(project, task, task.worktree, stage.name, timeoutMs);
       const output = { command: project.check_command, passed: check.ok, output: check.output };
       if (check.ok) { checkFails.delete(task.id); return ends(PASS, { note: m().checkPassed(project.check_command), output }); }
       const fails = (checkFails.get(task.id) ?? 0) + 1;

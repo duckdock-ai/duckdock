@@ -243,6 +243,14 @@
 .task-waiting { display: flex; align-items: center; gap: var(--spacing-2); padding: var(--spacing-1) var(--spacing-1) var(--spacing-1) var(--spacing-3); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-container); }
 .task-waiting-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .decision-bar .review-bar-text { gap: 0; }
+.decision-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--spacing-3); min-width: 0; }
+.decision-evidence-item { display: inline-flex; align-items: baseline; gap: var(--spacing-1); white-space: nowrap; }
+.decision-evidence-item.is-passed > :last-child { color: var(--color-text-success); }
+.decision-evidence-item.is-failed > :last-child { color: var(--color-text-error); }
+.decision-evidence-item.is-outdated > :last-child, .decision-evidence-item.is-missing > :last-child { color: var(--color-text-warning); }
+.decision-gate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--spacing-3); min-width: 0; }
+.decision-gate-item.is-met > * { color: var(--color-text-success); }
+.decision-gate-item.is-unmet > * { color: var(--color-text-error); }
 .decision-facts { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 var(--spacing-2); min-width: 0; white-space: nowrap; }
 .decision-facts:has(.decision-details[open]) { flex-wrap: wrap; }
 .decision-facts > :has(.decision-branch) { min-width: 0; overflow: hidden; }
@@ -259,3 +267,6 @@
 .decision-details-body { display: flex; flex-direction: column; gap: var(--spacing-1); padding-top: var(--spacing-1); }
 .decision-clash { color: var(--color-text-error); font-size: var(--font-size-sm, inherit); }
 .decision-actions { display: flex; align-items: center; gap: var(--spacing-2); margin-inline-start: auto; }
+.task-decision { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--spacing-1) var(--spacing-3); padding-block: var(--spacing-1); border-top: 1px solid var(--color-border); }
+.risk-places { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.risk-place { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: var(--spacing-2); align-items: center; }

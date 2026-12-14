@@ -47,18 +47,31 @@ export function treeOrder(entries: MemoryEntry[]): (MemoryEntry & { depth: numbe
 }
 
 const ATTACHED_LIMIT = 24_000;
-export function attachedPages(ids: string[]): string {
-  const pages = ids.map((id) => getMemory(id)).filter((e): e is MemoryEntry => !!e && e.status === 'active');
-  if (!pages.length) return '';
+function pagesWithin(pages: MemoryEntry[], limit: number): { whole: string[]; left: MemoryEntry[] } {
   const whole: string[] = [];
   const left: MemoryEntry[] = [];
   let used = 0;
   for (const page of pages) {
-    if (used + page.body.length > ATTACHED_LIMIT) { left.push(page); continue; }
+    if (used + page.body.length > limit) { left.push(page); continue; }
     used += page.body.length;
     whole.push(`## ${page.title} [${page.id}]\n${page.body}`);
   }
+  return { whole, left };
+}
+export function attachedPages(ids: string[]): string {
+  const pages = ids.map((id) => getMemory(id)).filter((e): e is MemoryEntry => !!e && e.status === 'active');
+  if (!pages.length) return '';
+  const { whole, left } = pagesWithin(pages, ATTACHED_LIMIT);
   return [m().memoryAttached, ...whole, left.length ? m().memoryAttachedLeft(left.map(line).join('\n')) : ''].filter(Boolean).join('\n\n');
+}
+
+const STANDARDS_LIMIT = 12_000;
+const SERVED_KINDS: readonly string[] = ['standard', 'gotcha'];
+export function standardsBrief(projectId: string): { text: string; ids: string[] } {
+  const pages = listMemory(projectId).filter((e) => SERVED_KINDS.includes(e.kind) && e.confirmed === 1 && e.status === 'active');
+  if (!pages.length) return { text: '', ids: [] };
+  const { whole, left } = pagesWithin(pages, STANDARDS_LIMIT);
+  return { text: [m().standardsBrief, ...whole, left.length ? m().standardsLeft(left.map(line).join('\n')) : ''].filter(Boolean).join('\n\n'), ids: pages.map((page) => page.id) };
 }
 
 export function memoryBrief(projectId: string, about = '', attached: string[] = []): string {

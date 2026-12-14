@@ -25,6 +25,8 @@ export const projects = sqliteTable('projects', {
     carried: text().notNull().default('[]'),
     analysis_task: text(),
     commands: text().notNull().default('[]'),
+    gate: text().notNull().default('{}'),
+    risk_paths: text().notNull().default('[]'),
     release: text().notNull().default(''),
     agents_start: text().notNull().default('off'),
     repo_settings: text().notNull().default('off'),

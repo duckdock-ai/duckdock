@@ -53,12 +53,12 @@ test('a follow-up the person asked for brings the lead agent back once, not on e
   expect(nudged[0]).toContain('propose step two');
 });
 
-test('after the person accepts a task, the next turn of the lead agent names it as accepted, once', () => {
+test('after the person accepts a task, the next turn of the lead agent names it as accepted, once', async () => {
   const done = made('Count the lines');
   noteReport(done, { held: { ts: Date.now(), text: 'No changes to the code. Read the result and accept it.' } });
   setTask(done, { status: 'review' });
   mailbox(project.id, conversation());
-  run(taskApprove, { id: done }, { kind: 'operator' });
+  await run(taskApprove, { id: done }, { kind: 'operator' });
   const told = mailbox(project.id, conversation()).join('');
   expect(told).toContain('Accepted: "Count the lines"');
   expect(mailbox(project.id, conversation()).join('')).not.toContain('Accepted');
@@ -72,21 +72,21 @@ const studied = (title: string, followUp?: string) => {
   return id;
 };
 
-test('a task the lead delegated with a follow-up brings it back once with the result, and the chat says it will', () => {
+test('a task the lead delegated with a follow-up brings it back once with the result, and the chat says it will', async () => {
   nudged.length = 0;
   const id = studied('Study src', 'write the two skills from this study');
   expect(listChat(project.id).some((line) => line.role === 'follow_up' && line.text.includes(id))).toBe(true);
-  run(taskApprove, { id }, { kind: 'operator' });
+  await run(taskApprove, { id }, { kind: 'operator' });
   expect(nudged).toHaveLength(1);
   expect(nudged[0]).toContain('write the two skills from this study');
   expect(nudged[0]).toContain('prices are rounded in price.ts');
 });
 
-test('without a follow-up, or once the person cancels it, an accepted task starts no turn of the lead', () => {
+test('without a follow-up, or once the person cancels it, an accepted task starts no turn of the lead', async () => {
   nudged.length = 0;
-  run(taskApprove, { id: studied('Study src again') }, { kind: 'operator' });
+  await run(taskApprove, { id: studied('Study src again') }, { kind: 'operator' });
   const cancelled = studied('Study tests', 'write a testing skill');
   run(taskCancelFollowUp, { id: cancelled }, { kind: 'operator' });
-  run(taskApprove, { id: cancelled }, { kind: 'operator' });
+  await run(taskApprove, { id: cancelled }, { kind: 'operator' });
   expect(nudged).toEqual([]);
 });

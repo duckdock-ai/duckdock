@@ -3,7 +3,7 @@ import { tasks } from './tasks.js';
 import { projectId } from './projects.js';
 import type { MemoryOrigin } from '../../knowledge/pageSource.shared.js';
 
-export const MEMORY_KINDS = ['plan', 'decision', 'note', 'area', 'diagram'] as const;
+export const MEMORY_KINDS = ['plan', 'decision', 'note', 'area', 'diagram', 'gotcha', 'standard'] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
 export type MemoryStatus = 'active' | 'obsolete';
 export type { MemoryOrigin };

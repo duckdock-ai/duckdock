@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { api } from '../platform/api';
 import { useT } from '../platform/i18n';
-import { inputPlace, placeOf, propPlace, stepPlace, TASK_VALUES, type AnswerField, type StepAnswer } from '../../../server/src/shapes/stepValues.shared';
+import { EVIDENCE_FIELDS, evidencePlace, inputPlace, placeOf, propPlace, stepPlace, TASK_VALUES, type AnswerField, type StepAnswer } from '../../../server/src/shapes/stepValues.shared';
 
 const MENU_WIDTH = 320;
 const MENU_MAX_HEIGHT = 420;
@@ -14,8 +14,8 @@ export interface EarlierStep { name: string; outputs: { path: string; label: str
 const EarlierSteps = createContext<EarlierStep[]>([]);
 export const EarlierStepsProvider = EarlierSteps.Provider;
 export interface NamedValue { id: string; label: string }
-export interface TaskFields { inputs: NamedValue[]; props: NamedValue[] }
-const TaskFieldsContext = createContext<TaskFields>({ inputs: [], props: [] });
+export interface TaskFields { inputs: NamedValue[]; props: NamedValue[]; evidence: NamedValue[] }
+const TaskFieldsContext = createContext<TaskFields>({ inputs: [], props: [], evidence: [] });
 export const TaskFieldsProvider = TaskFieldsContext.Provider;
 export const useNoteTried = () => useContext(KnownAnswers).noteTried;
 
@@ -62,6 +62,7 @@ export function useValueSections(): ValueSection[] {
     ...named(t.form.startForm, 'inputs', fields.inputs, inputPlace),
     ...named(t.flow.values.props, 'props', fields.props, propPlace),
     { title: t.flow.values.run, id: 'run', items: RUN_VALUES.map(plain) },
+    ...(fields.evidence.length ? [{ title: t.flow.values.evidence, id: 'evidence', items: fields.evidence.flatMap((kind) => EVIDENCE_FIELDS.map((field) => ({ label: t.flow.values.evidenceField(kind.label, field), place: evidencePlace(kind.id, field), note: evidencePlace(kind.id, field) }))) }] : []),
     ...earlier.map(ofStep),
   ];
 }
