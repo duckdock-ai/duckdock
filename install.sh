@@ -61,7 +61,7 @@ else
 fi
 
 if [ -z "$VERSION" ]; then
-  VERSION="$(git -C "$DIR" tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)"
+  VERSION="$(git -C "$DIR" tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
   [ -n "$VERSION" ] || VERSION="main"
 fi
 

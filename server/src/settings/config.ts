@@ -28,8 +28,7 @@ const REMEMBER_INTERVAL = 'chat_memory_interval';
 const DEFAULT_REMEMBER_INTERVAL = 10;
 const SETUP_LATER = 'setup_later';
 const UPDATE_CHECK = 'desktop_update_check';
-const UPDATE_CHANNEL = 'desktop_update_channel';
-const UPDATE_CHANNELS = ['stable', 'prerelease'] as const;
+const UPDATE_PREVIEW = 'desktop_update_preview';
 const DEFAULT_OWN_STEPS = 4;
 const MAX_OWN_STEPS = 32;
 function changeLanguage(value: string) {
@@ -53,7 +52,7 @@ export const SETTINGS: Setting[] = [
   { key: EMBED_URL, description: 'Address of the embedding service that speaks the Ollama API; used only when the embedding model is set.', value: z.string().trim().url().max(MAX_HOST_CHARS), fallback: 'http://127.0.0.1:11434' },
   { key: SETUP_LATER, description: 'Whether the first-run introduction is finished or put away: off opens it (welcome, how DuckDock works, connecting a model, the first project, the first piece of work) over the interface; on leaves only the setup list in Settings → General.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: UPDATE_CHECK, description: 'Whether the desktop app looks for a new version by itself: a short while after it starts, then once a day. on or off; off leaves only Check for updates in Settings and in the menu bar or tray menu.', value: z.enum(['on', 'off']), fallback: 'on' },
-  { key: UPDATE_CHANNEL, description: 'Which versions the desktop app is offered: stable (published versions only) or prerelease (release candidates too, as soon as they are published).', value: z.enum(UPDATE_CHANNELS), fallback: 'stable' },
+  { key: UPDATE_PREVIEW, description: 'Whether the desktop app is offered preview versions: on also offers the canary builds of main, published as pre-releases about once a day and tested less; off (the default) offers only published stable versions.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: DOUBT_MODEL, description: 'Model the doubter runs on: the separate agent with an empty context that challenges the result of a step before it is handed in. Empty means the default of its runtime; a different model than the workers catches other mistakes.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: MODEL_ROLES.lead.connection, description: 'Account (connection id) the lead agent and the writing help run on; empty picks the first working account of their runtime.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: MODEL_ROLES.doubt.connection, description: 'Account (connection id) the doubter runs on; empty picks the first working account.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
@@ -71,7 +70,7 @@ function write(s: Setting, value: string) {
 export const ownStepSlots = (): number => Number(read(find(OWN_STEPS))) || DEFAULT_OWN_STEPS;
 
 export const setupLater = (): boolean => read(find(SETUP_LATER)) === 'on';
-export const desktopUpdates = (): { automatic: boolean; prerelease: boolean } => ({ automatic: read(find(UPDATE_CHECK)) === 'on', prerelease: read(find(UPDATE_CHANNEL)) === 'prerelease' });
+export const desktopUpdates = (): { automatic: boolean; preview: boolean } => ({ automatic: read(find(UPDATE_CHECK)) === 'on', preview: read(find(UPDATE_PREVIEW)) === 'on' });
 export const learningOn = (): boolean => read(find(LEARNING)) === 'on';
 export const learningInterval = (): number => Number(read(find(LEARNING_INTERVAL)));
 export const improvementDays = (): number => Number(read(find(IMPROVEMENT_DAYS)));

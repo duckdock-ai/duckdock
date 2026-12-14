@@ -8,7 +8,13 @@ const MAX_REASON_CHARS = 240;
 const DISK_IMAGE = /\.dmg$/;
 const FULL_PERCENT = 100;
 
-export const UpdatePreferencesShape = z.object({ automatic: z.boolean(), prerelease: z.boolean() });
+export const UpdatePreferencesShape = z.object({ automatic: z.boolean(), preview: z.boolean() });
+export const STABLE_CHANNEL = 'latest';
+export const PREVIEW_CHANNEL = 'canary';
+
+export interface UpdaterChannel { allowPrerelease: boolean; channel: string }
+
+export const updaterChannelOf = (preferences: UpdatePreferences): UpdaterChannel => (preferences.preview ? { allowPrerelease: true, channel: PREVIEW_CHANNEL } : { allowPrerelease: false, channel: STABLE_CHANNEL });
 const TaggedRelease = z.object({ tag: z.string().min(1) });
 
 export type UpdateEvent =

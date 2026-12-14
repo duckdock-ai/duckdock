@@ -15,7 +15,7 @@ const SERVER_SOURCE = join(ROOT, 'server');
 const STAGED_MODULES = join(STAGE, 'server', 'node_modules');
 const Manifest = z.object({ version: z.string(), dependencies: z.record(z.string(), z.string()).default({}) });
 const EXECUTABLE_MODE = 0o755;
-const FEED_FILES = process.argv.includes('--feed-files');
+const FEED_CHANNEL = process.argv.find((one) => one.startsWith('--feed='))?.slice('--feed='.length);
 
 async function compileServer() {
   await run(process.execPath, ['build', '--compile', SERVER_ENTRY, '--outfile', join(STAGE, 'server', SERVER_EXECUTABLE)], ROOT);
@@ -54,7 +54,7 @@ function stageServerFiles() {
 }
 
 function publishFlags(): string[] {
-  return FEED_FILES ? ['-c.publish.provider=github', `-c.publish.owner=${UPDATE_REPOSITORY.owner}`, `-c.publish.repo=${UPDATE_REPOSITORY.repo}`] : [];
+  return FEED_CHANNEL ? ['-c.publish.provider=github', `-c.publish.owner=${UPDATE_REPOSITORY.owner}`, `-c.publish.repo=${UPDATE_REPOSITORY.repo}`, `-c.publish.channel=${FEED_CHANNEL}`] : [];
 }
 
 rmSync(STAGE, { recursive: true, force: true });

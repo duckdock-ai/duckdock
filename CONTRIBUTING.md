@@ -54,6 +54,10 @@ Work on a short branch from `main` (`fix/…`, `feature/…`, `docs/…`) and op
 commit follow Conventional Commits (`type(scope): summary`), as `AGENTS.md` sets out; the summary says
 what changed for the person or the operator, in English. The commit hook and CI check this. A change a person notices adds a line under `## Unreleased` in `CHANGELOG.md`.
 
+A fix for an already released version, when it cannot wait for the next one, goes by pull request to
+the release branch of its minor version, under the same rules as `main`, and is then cherry-picked into `main`
+by a second pull request; `RELEASING.md` has the steps.
+
 CI runs the same gate in parallel jobs. A pull request merges with three checks green, **All checks
 pass**, **Commit messages** and **CLA Check**, and a maintainer's approval. Changes to the desktop app
 also build it on macOS, Windows and Linux. `.github/WORKFLOWS.md` describes every workflow; how versions

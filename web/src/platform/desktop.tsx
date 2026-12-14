@@ -100,6 +100,6 @@ export function useDesktopUpdates(): DesktopUpdateControl | null {
 
 export function useDesktopUpdatePreferences(preferences: UpdatePreferences) {
   const [desktop] = useState(desktopUpdates);
-  const { automatic, prerelease } = preferences;
-  useEffect(() => { if (desktop) void desktop.updates.configure({ automatic, prerelease }); }, [desktop, automatic, prerelease]);
+  const { automatic, preview } = preferences;
+  useEffect(() => { if (desktop) void desktop.updates.configure({ automatic, preview }); }, [desktop, automatic, preview]);
 }

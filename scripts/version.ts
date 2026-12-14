@@ -1,13 +1,15 @@
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ROOT = resolve(import.meta.dirname, '..');
+const treeFlag = process.argv.find((one) => one.startsWith('--tree='))?.slice('--tree='.length);
+const ROOT = treeFlag ? resolve(treeFlag) : resolve(import.meta.dirname, '..');
 const PRODUCT = 'package.json';
 const MIRRORS = ['desktop/package.json'];
 const CHANGELOG = 'CHANGELOG.md';
 const UNRELEASED = 'Unreleased';
 const RELEASE = /^\d+\.\d+\.\d+$/;
 const TAG = /^v(\d+\.\d+\.\d+)(-rc\.(\d+))?$/;
+const CANARY = /^\d+\.\d+\.\d+-canary\.\d{12}$/;
 const BUMPS = ['major', 'minor', 'patch'] as const;
 const JSON_INDENT = 2;
 
@@ -101,24 +103,21 @@ function bump(wanted: string, apply: boolean) {
 function parseTag(tag: string) {
   const match = TAG.exec(tag);
   if (!match?.[1]) refuse(`"${tag}" is not a release tag like v0.1.0 or v0.1.0-rc.1`);
-  return { core: match[1], candidate: Boolean(match[2]), version: tag.slice(1) };
+  return { core: match[1] };
 }
 
 function verify(tag: string, notesFile: string | undefined) {
-  const { core, candidate, version } = parseTag(tag);
+  const { core } = parseTag(tag);
   const product = agreed();
   if (product !== core) refuse(`the tag ${tag} names ${core}, ${PRODUCT} says ${product}`);
   const notes = notesFor(core);
   if (notesFile) writeFileSync(notesFile, `${notes}\n`);
-  const output = process.env.GITHUB_OUTPUT;
-  const lines = [`version=${version}`, `prerelease=${candidate}`];
-  if (output) appendFileSync(output, `${lines.join('\n')}\n`);
-  process.stdout.write(`${lines.join('\n')}\n`);
+  process.stdout.write(`version=${core}\n`);
 }
 
-function stamp(tag: string, apply: boolean) {
-  const { version } = parseTag(tag);
-  verify(tag, undefined);
+function stamp(version: string, apply: boolean) {
+  if (RELEASE.test(version)) { const product = agreed(); if (product !== version) refuse(`${version} is not the version of the manifests, ${product}`); }
+  else if (!CANARY.test(version)) refuse(`"${version}" is neither a version like 0.1.0 nor a canary like 0.1.1-canary.202612140641`);
   write(apply, new Map([PRODUCT, ...MIRRORS].map((file) => [file, withManifest(file, version)])));
 }
 
@@ -131,4 +130,4 @@ else if (command === 'bump' && argument) bump(argument, apply);
 else if (command === 'verify' && argument) verify(argument, notesFlag);
 else if (command === 'notes' && argument) process.stdout.write(`${notesFor(argument)}\n`);
 else if (command === 'stamp' && argument) stamp(argument, apply);
-else refuse('usage: version.ts check | bump <major|minor|patch|X.Y.Z> [--apply] | verify <vX.Y.Z[-rc.N]> [--notes=<file>] | notes <X.Y.Z> | stamp <vX.Y.Z[-rc.N]> [--apply]');
+else refuse('usage: version.ts check | bump <major|minor|patch|X.Y.Z> [--apply] | verify <vX.Y.Z[-rc.N]> [--notes=<file>] | notes <X.Y.Z> | stamp <X.Y.Z|X.Y.Z-canary.<stamp>> [--apply]; --tree=<folder> reads the manifests and the changelog from that folder');

@@ -3,15 +3,20 @@ name: check
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   workflow_dispatch:
   workflow_call:
+    inputs:
+      commit:
+        description: The commit to check; the release workflow passes its claimed commit.
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.event_name }}-${{ github.ref }}
+  group: check-${{ github.event_name }}-${{ github.ref }}${{ inputs.commit && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -23,10 +28,12 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
         with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
           save-cache: 'true'
       - name: Typecheck every workspace
         run: bun run typecheck
@@ -39,9 +46,12 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Lint and the ban on comments
         if: ${{ !cancelled() }}
         run: bun run lint
@@ -69,9 +79,12 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Every schema change has a migration
         if: ${{ !cancelled() }}
         run: bun run migrations --check
@@ -90,9 +103,12 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Git identity for tests that commit
         run: |
           git config --global user.name "DuckDock CI"
@@ -109,9 +125,12 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
+        with:
+          cache: ${{ !inputs.commit && 'true' || 'false' }}
       - name: Build the interface
         run: bun run --filter @duckdock/web build
 
@@ -123,6 +142,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - name: actionlint over every workflow
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
