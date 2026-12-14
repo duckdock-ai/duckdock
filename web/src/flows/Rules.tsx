@@ -6,7 +6,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, type State } from '../platform/api';
 import { ask } from '../platform/confirm';
-import { FormCard, FormList } from '../platform/FormList';
+import { FormCard, FormList, useDraft } from '../platform/FormList';
 import { useT, type Dict } from '../platform/i18n';
 import { addSettingsPart, type SettingsPartProps } from '../platform/settingsParts';
 import { commandFields } from '../../../server/src/flows/commandFields.shared';
@@ -17,7 +17,7 @@ import { ConditionChecks } from './ConditionChecks';
 import { kindText } from './Flow';
 import { kindOfParam } from './paramKinds';
 import { ParamField } from './ParamField';
-import { TaskFieldsProvider, type ValueSection } from './StepValues';
+import { evidenceValues, TaskFieldsProvider, type ValueSection } from './StepValues';
 import { RiskPlaces } from './RiskPlaces';
 import { RuleSets } from './RuleSets';
 
@@ -54,8 +54,7 @@ function useRuleValues(t: Dict, state: State, event: string) {
     { id: 'event', title: t.rules.fromEvent, items: eventFields(event).map((field) => ({ label: t.rules.eventFields[field] ?? field, place: eventPlace(field), note: eventPlace(field) })) },
     { id: 'has', title: t.rules.routeHas, items: state.step_types.map((type) => ({ label: kindText(t, type.id).label, place: hasPlace(type.id), note: hasPlace(type.id) })) },
   ];
-  const evidence = (state.evidence_kinds ?? []).filter((kind) => !kind.off).map((kind) => ({ id: kind.key, label: t.task.evidenceKinds[kind.key] ?? (kind.name || kind.key) }));
-  return { inputs: [], props: [], evidence, extra: extra.filter((section) => section.items.length) };
+  return { inputs: [], props: [], evidence: evidenceValues(t, state), extra: extra.filter((section) => section.items.length) };
 }
 
 const paramLabel = (t: Dict, command: string, id: string): string => { const kind = kindOfParam(command, id); return (kind && t.flow.params.kinds[kind]) || (t.flow.params.names[id] ?? id); };
@@ -66,8 +65,7 @@ export const ruleLine = (t: Dict, rule: Pick<RuleShown, 'event' | 'checks' | 'co
 interface FormProps { owner: RuleOwner; state: State; from: Draft; offered: Offered[]; locked?: boolean; report?: ReportRow | undefined; days?: number; notify: (m: string) => void; onDone: () => void }
 export function RuleForm({ owner, state, from, offered, locked, report, days, notify, onDone }: FormProps) {
   const t = useT();
-  const [d, setD] = useState<Draft>(from);
-  const set = (fields: Partial<Draft>) => setD((now) => ({ ...now, ...fields }));
+  const [d, set] = useDraft<Draft>(from);
   const fields = useInputFields(d.command);
   const picked = offered.find((one) => one.name === d.command);
   const fail = (e: Error) => notify(e.message);

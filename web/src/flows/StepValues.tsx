@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
-import { api } from '../platform/api';
-import { useT } from '../platform/i18n';
+import { api, type State } from '../platform/api';
+import { useT, type Dict } from '../platform/i18n';
 import { EVIDENCE_FIELDS, evidencePlace, inputPlace, placeOf, propPlace, stepPlace, TASK_VALUES, type AnswerField, type StepAnswer } from '../../../server/src/shapes/stepValues.shared';
 
 const MENU_WIDTH = 320;
@@ -17,6 +17,7 @@ export interface NamedValue { id: string; label: string }
 export interface TaskFields { inputs: NamedValue[]; props: NamedValue[]; evidence: NamedValue[]; extra?: ValueSection[] }
 const TaskFieldsContext = createContext<TaskFields>({ inputs: [], props: [], evidence: [] });
 export const TaskFieldsProvider = TaskFieldsContext.Provider;
+export const evidenceValues = (t: Dict, state: State): NamedValue[] => (state.evidence_kinds ?? []).filter((kind) => !kind.off).map((kind) => ({ id: kind.key, label: t.task.evidenceKinds[kind.key] ?? (kind.name || kind.key) }));
 export const useNoteTried = () => useContext(KnownAnswers).noteTried;
 
 export function StepAnswersProvider({ pipelineId, children }: { pipelineId: string | null; children: ReactNode }) {
