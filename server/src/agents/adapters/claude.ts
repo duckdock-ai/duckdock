@@ -43,7 +43,7 @@ export function claudeSessionFiles(cwd: string, env: Record<string, string>): st
 function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   return {
     enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-    network: { allowedDomains: [], allowLocalBinding: true },
+    network: { allowedDomains: [], allowLocalBinding: isolation.local.any || isolation.local.ports.length > 0 },
     filesystem: { allowWrite: isolation.write, denyWrite: isolation.denyWrite, denyRead: isolation.denyRead, allowRead: isolation.read },
   };
 }

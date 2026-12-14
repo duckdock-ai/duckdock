@@ -26,6 +26,7 @@ const asked: MessageBox[] = [];
 const answers: number[] = [];
 const openedPaths: string[] = [];
 const quitEvents: QuitEvent[] = [];
+const cookies: { url: string; name: string; value: string; httpOnly?: boolean; sameSite?: string }[] = [];
 
 class FakeWindow extends EventEmitter {
   static made: FakeWindow[] = [];
@@ -72,6 +73,7 @@ mock.module('electron', () => ({
   Tray: class { setToolTip() {} on() {} setContextMenu() {} },
   nativeImage: { createFromPath: () => ({}) },
   nativeTheme: { shouldUseDarkColors: false },
+  session: { defaultSession: { cookies: { set: async (cookie: (typeof cookies)[number]) => { cookies.push(cookie); } } } },
   shell: { openExternal: async () => undefined, openPath: async (path: string) => { openedPaths.push(path); return ''; } },
 }));
 mock.module('electron-updater', () => ({ autoUpdater: new EventEmitter() }));
@@ -98,6 +100,13 @@ const opened = () => until(async () => FakeWindow.made[0], STATE_WITHIN_MS, 'the
 const lastLoaded = (window: FakeWindow) => window.loaded.at(-1) ?? '';
 const stoppedPageShown = (window: FakeWindow) => until(async () => (lastLoaded(window).startsWith('data:text/html') ? decodeURIComponent(lastLoaded(window)) : undefined), STATE_WITHIN_MS, 'the page about the stopped server');
 const trayQuit = () => menus.at(-1)?.find((item) => item.label === 'Quit DuckDock')?.click?.();
+
+test('the window is signed in with the key of this machine before the page loads', async () => {
+  const window = await opened();
+  const cookie = cookies.at(-1);
+  expect(cookie).toMatchObject({ name: 'duckdock_local', value: readFileSync(join(home, 'local.key'), 'utf8').trim(), httpOnly: true, sameSite: 'strict' });
+  expect(lastLoaded(window).startsWith(cookie?.url ?? '-')).toBe(true);
+});
 
 test('minimising the window keeps DuckDock in the Dock, though macOS reports the window hidden', async () => {
   const window = await opened();

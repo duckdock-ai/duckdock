@@ -6,14 +6,14 @@ import { printJson, wantsJson } from '../lib/output.js';
 
 const OPENERS: Partial<Record<NodeJS.Platform, string>> = { darwin: 'open', linux: 'xdg-open' };
 
-export const SINGLE_USE_NOTE = 'This link signs you in once; it is valid for seven days.';
+export const SINGLE_USE_NOTE = 'This link signs you in once.';
 export async function openInterface(open: boolean): Promise<{ url: string; singleUse: boolean; opened: boolean }> {
-  const { token } = await api<{ token: string | null }>('/people/owner-link', 'POST', {});
-  const url = token ? `${interfaceUrl()}/join/${token}` : interfaceUrl();
+  const { path } = await api<{ path: string }>('/people/owner-link', 'POST', {});
+  const url = `${interfaceUrl()}${path}`;
   const opener = OPENERS[process.platform];
   const opened = open && opener !== undefined;
   if (opened && opener) spawn(opener, [url], { stdio: 'ignore', detached: true }).unref();
-  return { url, singleUse: token !== null, opened };
+  return { url, singleUse: true, opened };
 }
 
 export function registerDashboard(program: Command) {

@@ -170,6 +170,7 @@ const ru = {
     effects: { read: 'Смотреть', write: 'Менять', destructive: 'Удалять' } as Record<string, string>,
     manage: 'Настраивать DuckDock', roleAdd: 'Роль', signOut: 'Выйти',
     joinHint: 'Вас пригласили в DuckDock. Как вас называть?', join: 'Войти', needInvite: 'Этот DuckDock открыт по приглашениям. Попросите ссылку у того, кто им управляет.',
+    machineHint: 'Этот DuckDock отвечает только тому, кто работает на этом компьютере. Откройте его командой duckdock dashboard или вставьте ключ из файла local.key в папке данных DuckDock.', machineKey: 'Ключ этой машины', machineOpen: 'Открыть',
   },
   notices: {
     title: 'Уведомления', empty: 'Пока ничего. Здесь появится то, что требует вашего внимания.', readAll: 'Прочитать все',
@@ -441,7 +442,7 @@ const ru = {
     offHint: 'Изоляция выключена: командная строка агента может всё, что может ваш пользователь на этой машине, — писать в любые папки, ходить в сеть, запускать скачанное.',
     toggle: 'Изолировать командную строку агентов',
     turnedOn: 'Изоляция включена', turnedOff: 'Изоляция выключена',
-    hosts: 'Разрешённые адреса', hostsHint: 'По одному в строке. Звёздочка в начале — все поддомены: *.github.com. Свой компьютер (localhost) разрешён всегда.', hostsSaved: 'Адреса сохранены', hostsNone: 'Пока ни одного: агенты достают только до этого компьютера',
+    hosts: 'Разрешённые адреса', hostsHint: 'По одному в строке. Звёздочка в начале — все поддомены: *.github.com. Порты этого компьютера открываются по одному: localhost:5432, или все сразу: localhost:*. Порты самого DuckDock закрыты всегда.', hostsSaved: 'Адреса сохранены', hostsNone: 'Пока ни одного: агенты не выходят в сеть, а на этом компьютере достают только до своих процессов',
   },
   startForm: {
     about: 'Что спросить у человека или ведущего агента, когда задача запускается на этом пайплайне.', fieldTitle: 'Название поля', kind: 'Тип', hint: 'Подсказка', choices: 'Варианты', choicesHint: 'Через запятую', accept: 'Какие файлы', acceptHint: 'Например image/*, .pdf, .glb', required: 'Обязательное',
@@ -2402,6 +2403,7 @@ const en: Dict = {
     effects: { read: 'View', write: 'Change', destructive: 'Delete' },
     manage: 'Set DuckDock up', roleAdd: 'Role', signOut: 'Sign out',
     joinHint: 'You are invited to DuckDock. What should you be called?', join: 'Come in', needInvite: 'This DuckDock is open by invite. Ask whoever manages it for a link.',
+    machineHint: 'This DuckDock answers only the person who works on this computer. Open it with the command duckdock dashboard, or paste the key from the file local.key in the DuckDock data folder.', machineKey: 'Key of this machine', machineOpen: 'Open',
   },
   notices: {
     title: 'Notifications', empty: 'Nothing yet. What needs your attention shows up here.', readAll: 'Mark all read',
@@ -2673,7 +2675,7 @@ const en: Dict = {
     offHint: 'Isolation is off: the shell of an agent can do whatever your user can on this machine: write anywhere, reach the network, run what it downloads.',
     toggle: 'Isolate the shell of agents',
     turnedOn: 'Isolation is on', turnedOff: 'Isolation is off',
-    hosts: 'Allowed hosts', hostsHint: 'One per line. A leading star means every subdomain: *.github.com. This machine (localhost) is always allowed.', hostsSaved: 'Hosts saved', hostsNone: 'None yet: agents reach only this machine',
+    hosts: 'Allowed hosts', hostsHint: 'One per line. A leading star means every subdomain: *.github.com. Ports of this machine open one by one, localhost:5432, or all at once, localhost:*. The ports of DuckDock itself stay closed.', hostsSaved: 'Hosts saved', hostsNone: 'None yet: agents stay off the network and reach only their own processes on this machine',
   },
   pointer: { says: (who, act) => `${who} ${act}`, opens: (who, what) => `${who} opens: ${what}`, fills: (who) => `${who} fills in`, waits: (who) => `${who} waits for your answer`, back: (who) => `${who} goes back`, acts: { creates: 'creates', changes: 'changes', opens: 'opens', writes: 'writes to the agent', removes: 'removes' } },
   drafts: { note: (who) => `${who} proposes this. Nothing is saved yet.`, faster: 'Faster', showAll: 'Show all now', pace: 'Draft playback', paceHint: 'How fast the lead agent fills a form in front of you. Kept in this browser.', paces: { normal: 'Normal', slow: 'Slow', instant: 'Instant' }, save: 'Save', discard: 'Do not save', shows: (who) => `${who} proposes a draft`, title: 'Draft', changes: 'What changes', taken: (taken, all) => `${taken} of ${all} chosen`, saveTaken: (count) => `Save the chosen ${count}` },

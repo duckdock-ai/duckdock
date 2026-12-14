@@ -1,5 +1,6 @@
 import { platform } from 'node:os';
-import type { Isolation } from '../types.js';
+import { m } from '../../../platform/i18n.js';
+import type { Isolation, LocalReach } from '../types.js';
 import { bwrapReady, linuxConfined } from './linuxSandbox.js';
 import { program } from './programs.js';
 import { real } from './scope.js';
@@ -19,10 +20,15 @@ const BASE = [
   '(allow file-read*)',
 ];
 const LOCAL_NETWORK = [
-  '(allow network-outbound (remote ip "localhost:*"))',
   '(allow network-outbound (remote unix-socket))',
   '(allow network-bind network-inbound (local ip "localhost:*"))',
 ];
+const ANY_LOCAL_PORT = '*';
+const outbound = (action: 'allow' | 'deny', port: number | typeof ANY_LOCAL_PORT) => `(${action} network-outbound (remote ip "localhost:${port}"))`;
+export function localRules(local: LocalReach, ports: number[]): string[] {
+  const open = [...new Set([...local.ports, ...ports])].filter((port) => !local.never.includes(port));
+  return [...LOCAL_NETWORK, ...(local.any ? [outbound('allow', ANY_LOCAL_PORT)] : open.map((port) => outbound('allow', port))), ...local.never.map((port) => outbound('deny', port))];
+}
 
 interface Params { rules: string[]; values: [string, string][] }
 function rule(params: Params, action: string, prefix: string, paths: string[], kind: 'subpath' | 'literal') {
@@ -35,7 +41,7 @@ function rule(params: Params, action: string, prefix: string, paths: string[], k
   params.rules.push(`(${action} ${names.join(' ')})`);
 }
 
-export function seatbeltProfile(isolation: Isolation, network: 'open' | 'local'): Params {
+export function seatbeltProfile(isolation: Isolation, network: 'open' | 'local', ports: number[] = []): Params {
   const params: Params = { rules: [...BASE], values: [] };
   rule(params, 'deny file-read*', 'DENY_READ', isolation.denyRead.map(real), 'subpath');
   rule(params, 'allow file-read*', 'READ', isolation.read.map(real), 'subpath');
@@ -43,14 +49,22 @@ export function seatbeltProfile(isolation: Isolation, network: 'open' | 'local')
   rule(params, 'allow file-write*', 'DEVICE', DEVICES, 'literal');
   rule(params, 'allow file-write*', 'FD', ['/dev/fd'], 'subpath');
   rule(params, 'deny file-write*', 'DENY_WRITE', isolation.denyWrite.map(real), 'subpath');
-  params.rules.push(...(network === 'open' ? ['(allow network*)'] : LOCAL_NETWORK));
+  params.rules.push(...(network === 'open' ? ['(allow network*)', ...isolation.local.never.map((port) => outbound('deny', port))] : localRules(isolation.local, ports)));
   return params;
 }
 
 export const sandboxReady = (): boolean => platform() === MAC || (platform() === LINUX && bwrapReady());
 
-export function confined(command: string, isolation: Isolation, network: 'open' | 'local'): Confined {
+export function confined(command: string, isolation: Isolation, network: 'open' | 'local', ports: number[] = []): Confined {
   if (platform() === LINUX) return linuxConfined(command, isolation, network);
-  const { rules, values } = seatbeltProfile(isolation, network);
+  const { rules, values } = seatbeltProfile(isolation, network, ports);
   return { file: program('sandbox-exec'), args: ['-p', rules.join('\n'), ...values.flatMap(([name, value]) => ['-D', `${name}=${value}`]), program('bash'), '-c', command] };
+}
+
+export class SandboxMissing extends Error { constructor() { super(m().sandboxMissing); } }
+const quoted = (part: string) => `'${part.replaceAll("'", `'\\''`)}'`;
+export function confinedProgram(file: string, args: string[], isolation: Isolation | null): Confined {
+  if (!isolation) return { file, args };
+  if (!sandboxReady()) throw new SandboxMissing();
+  return confined([file, ...args].map(quoted).join(' '), isolation, 'local');
 }

@@ -1,10 +1,18 @@
+import { join, resolve, sep } from 'node:path';
+import { DUCKDOCK_HOME } from './home.js';
 import { gitEnv } from './shadow.js';
+
+export const WORKTREES_HOME = join(DUCKDOCK_HOME, 'worktrees');
+export const TRIALS_HOME = join(DUCKDOCK_HOME, 'trials');
+const TASK_COPIES = [WORKTREES_HOME, TRIALS_HOME];
+const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
+const inTaskCopy = (cwd: string) => TASK_COPIES.some((folder) => resolve(cwd).startsWith(folder + sep));
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function gitWith(cwd: string, env: Record<string, string>, args: string[]): Promise<string> {
   let child;
-  try { child = Bun.spawn(['git', ...args], { cwd, env: { ...gitEnv(cwd), ...env }, stdout: 'pipe', stderr: 'pipe' }); }
+  try { child = Bun.spawn(['git', ...(inTaskCopy(cwd) ? NO_HOOKS : []), ...args], { cwd, env: { ...gitEnv(cwd), ...env }, stdout: 'pipe', stderr: 'pipe' }); }
   catch (e) { throw new Error(said(e)); }
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   if (code !== 0) throw new Error((stderr || `Command failed: git ${args.join(' ')}`).trim());

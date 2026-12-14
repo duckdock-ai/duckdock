@@ -1,10 +1,15 @@
+import { lookup } from 'node:dns/promises';
 import { connect, createServer, type Server, type Socket } from 'node:net';
+import { networkInterfaces } from 'node:os';
 
 export const HEAD_BYTES = 16_384;
 const HTTP_PORT = 80;
 const HTTPS_PORT = 443;
 const LOOPBACK = '127.0.0.1';
 const HEAD_END = '\r\n\r\n';
+const LOCAL_NAME = 'localhost';
+const UNSPECIFIED = ['0.0.0.0', '::'];
+const MAPPED = /^::ffff:/;
 
 export type HostCheck = (host: string) => Promise<{ allow: boolean; reason?: string }>;
 export interface Proxy { url: string; close(): void }
@@ -46,6 +51,22 @@ function relay(client: Socket, target: Target, initial: Buffer) {
   client.on('close', () => upstream.destroy());
 }
 
+const named = (host: string, port: number) => `${host.includes(':') ? `[${host}]` : host}:${port}`;
+const isLoopback = (address: string) => address.startsWith('127.') || address === '::1';
+const ownAddresses = () => new Set([...UNSPECIFIED, ...Object.values(networkInterfaces()).flatMap((all) => (all ?? []).map((one) => one.address))]);
+export const isLocalAddress = (raw: string): boolean => { const address = raw.replace(MAPPED, ''); return isLoopback(address) || ownAddresses().has(address); };
+
+async function reached(target: Target, check: HostCheck): Promise<{ address: string } | { status: string; reason: string }> {
+  const asked = await check(named(target.host, target.port));
+  if (!asked.allow) return { status: '403 Forbidden', reason: asked.reason ?? `${target.host} is not allowed` };
+  const found = await lookup(target.host, { all: true }).catch(() => []);
+  const [first] = found;
+  if (!first) return { status: '502 Bad Gateway', reason: `could not resolve ${target.host}` };
+  if (!found.some((one) => isLocalAddress(one.address))) return { address: first.address };
+  const local = await check(named(LOCAL_NAME, target.port));
+  return local.allow ? { address: first.address } : { status: '403 Forbidden', reason: local.reason ?? `${target.host} is this machine` };
+}
+
 function serve(client: Socket, check: HostCheck) {
   let head = Buffer.alloc(0);
   const onData = (chunk: Buffer) => {
@@ -56,9 +77,9 @@ function serve(client: Socket, check: HostCheck) {
     client.pause();
     const target = end === -1 ? null : targetOf(head.toString('latin1'));
     if (!target) { refuse(client, '400 Bad Request', 'not a proxy request'); return; }
-    void check(target.host).then((verdict) => {
-      if (!verdict.allow) { refuse(client, '403 Forbidden', verdict.reason ?? `${target.host} is not allowed`); return; }
-      relay(client, target, target.tunnel ? head.subarray(end + HEAD_END.length) : closingHead(head, end));
+    void reached(target, check).then((where) => {
+      if (!('address' in where)) { refuse(client, where.status, where.reason); return; }
+      relay(client, { ...target, host: where.address }, target.tunnel ? head.subarray(end + HEAD_END.length) : closingHead(head, end));
     });
   };
   client.on('data', onData);

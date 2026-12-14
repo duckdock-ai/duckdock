@@ -1,3 +1,4 @@
+import { REQUEST_HEADER } from '../../../server/src/platform/request.shared';
 import type { PluginUi } from '../../../server/src/plugins/ui.shared';
 import type { Performer } from '../../../server/src/shapes/performers.shared';
 import type { StepSection } from '../../../server/src/shapes/steps.shared';
@@ -154,11 +155,12 @@ export function statusesOf(project: Pick<Project, 'statuses'> | undefined): Proj
 export const taskStatus = (task: Pick<Task, 'status' | 'status_id'>, list: ProjectStatus[]) => list.find((s) => s.id === task.status_id) ?? list.find((s) => s.state === task.status);
 export const isLanding = (status: ProjectStatus, list: ProjectStatus[]) => list.find((s) => s.state === status.state)?.id === status.id;
 
+export { REQUEST_HEADER };
 const SIGNED_OUT = 401;
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : undefined,
+    headers: { [REQUEST_HEADER]: '1', ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));

@@ -8,7 +8,7 @@ import { addHereLine, addHereSpend, endRunRow, getAgent, getHereSession, getProj
 import { skillNames } from '../db/skillNames.js';
 import { runToolParts } from '../flows/bridge.js';
 import { emptyOutcome } from '../flows/runtools.js';
-import { fileWriters, isolated, isolationOf, refuseShutPlace } from '../flows/policy.js';
+import { fileWriters, isolated, isolationOf, localReachOf, refuseShutPlace } from '../flows/policy.js';
 import { memoryBrief, type ToolContext } from '../knowledge/memory.js';
 import { runSkills, skillsPrompt } from '../knowledge/skills.js';
 import { sharedTools } from '../agents/toolservers.js';
@@ -23,7 +23,7 @@ import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import type { Pulse } from '../agents/pulse.shared.js';
 import { runSpend, type RunSpend } from '../agents/runSpend.js';
 import type { HereLineShown } from './here.shared.js';
-import { hereGuard } from './hereGuard.js';
+import { hereGuard, hostsOf } from './hereGuard.js';
 import { windowOf } from './hereWindow.js';
 import { beginTurn, endTurn, showLive, takeNext, turnOf } from './hereState.js';
 
@@ -67,7 +67,7 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
   mkdirSync(scratch, { recursive: true });
   const env = { ...(runtime.ownTools ? {} : connectionEnv(connection)), DUCKDOCK_HOME: scratch };
   refuseShutPlace(runtime, session.folder, connectionEnv(connection), isolated(project));
-  const isolation = isolated(project) ? isolationOf({ worktree: session.folder, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly, user: homedir(), runtime: runtime.sessionFiles?.(session.folder, env) ?? [] }) : undefined;
+  const isolation = isolated(project) ? isolationOf({ worktree: session.folder, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly, user: homedir(), runtime: runtime.sessionFiles?.(session.folder, env) ?? [], branch: null, local: localReachOf(hostsOf(session)) }) : undefined;
   const skills = runSkills(project, skillNames(agent.skills), runtime.id === 'claude-code');
   const ctx: ToolContext = { projectId: project.id, taskId: null, author: agent.name, readOnly, role: readOnly ? 'review' : 'work', outcome: emptyOutcome(), skills, worktree: session.folder, only: HERE_TOOLS };
   const own = runToolParts(ctx, runtime.ownTools === true);

@@ -188,7 +188,7 @@ test('a fork whose author allows no edits can be reviewed but not finished', asy
   const task = await dock.call('pull.review_with_agent', { project_id: projectId, id: pull?.id ?? '' }, idShape);
   const made = await taskWhen(task.id, (t) => t.status === 'review', 'the review to wait for the person');
   expect(made.title).toBe('Review #8: Fix the pond edge');
-  expect(made.branch).toBe(`duckdock/${task.id}-pr-8`);
+  expect(made.branch).toBe(`duckdock/${task.id}/pr-8`);
   expect(git(made.worktree ?? repo, 'rev-parse', 'HEAD')).toBe(hub.heads.patch ?? '');
   expect(made.ahead).toEqual([]);
   expect(made.pulls).toMatchObject([{ number: 8, origin: 'taken', task_id: task.id }]);

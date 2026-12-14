@@ -1,12 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
 import type { Isolation } from '../types.js';
 import { real } from './scope.js';
 import { BWRAP_MODE } from './bwrapRun.js';
 import { hasProgram, program } from './programs.js';
 
 export const BWRAP_RUNNER = fileURLToPath(new URL('./bwrapRun.ts', import.meta.url));
+export const BWRAP_RUNNER_PLACE = dirname(BWRAP_RUNNER);
 let runner: string[] = [BWRAP_RUNNER];
 export function runnerInBinary() { runner = [BWRAP_MODE]; }
 const PROBE_TIMEOUT_MS = 10_000;

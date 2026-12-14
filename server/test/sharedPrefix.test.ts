@@ -45,7 +45,7 @@ function runOf(cwd: string, task: string, port: number): RunSpec {
     cwd, taskId: task, prompt: `# Task: ${task}\n\nYour port is ${port}.`, systemPrompt: runSystemPrompt('You write code for the shop.', false, { doubt: false, marks: false }, false),
     model: MODEL, maxTurns: 40, sessionId: null, abort: new AbortController(), env: { PORT: String(port) },
     tools: { duckdock: { command: 'duckdock-tools', args: ['--project', 'p1'] } }, guard: () => ({ allow: true }),
-    isolation: { write: [cwd], denyWrite: [], denyRead: [], read: [] },
+    isolation: { write: [cwd], denyWrite: [], denyRead: [], read: [], local: { any: false, ports: [], never: [] } },
   };
 }
 const first = runOf(worktree('task-a'), 'a', 50100);

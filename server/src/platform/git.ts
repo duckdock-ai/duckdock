@@ -2,9 +2,8 @@ import { deliveredOf } from './merge.shared.js';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DUCKDOCK_HOME } from './home.js';
 import { keepFolder } from './folderHistory.js';
-import { asDuckDock, git, gitWith, inTurn } from './gitRun.js';
+import { asDuckDock, git, gitWith, inTurn, TRIALS_HOME, WORKTREES_HOME } from './gitRun.js';
 import { forgetStepStart } from './stepStart.js';
 import { m } from './i18n.js';
 import { DAY_MS, SECOND_MS } from './units.js';
@@ -30,6 +29,7 @@ export async function inspectRepo(path: string): Promise<string> {
 }
 
 export const TASK_BRANCHES = 'duckdock/';
+const TASK_BRANCH_LEAF = 'work';
 export async function branchesOf(repoPath: string): Promise<string[]> {
   const listed = await git(repoPath, 'for-each-ref', '--format=%(refname:short)', 'refs/heads');
   return listed.split('\n').map((name) => name.trim()).filter((name) => name && !name.startsWith(TASK_BRANCHES));
@@ -38,8 +38,8 @@ export async function branchesOf(repoPath: string): Promise<string[]> {
 export async function ensureWorktree(project: GitProject, task: GitTask): Promise<{ worktree: string; branch: string; made: boolean }> {
   if (task.worktree && task.branch && existsSync(task.worktree)) return { worktree: task.worktree, branch: task.branch, made: false };
   const slug = task.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, BRANCH_SLUG_CHARS);
-  const branch = task.branch ?? `${TASK_BRANCHES}${task.id}${slug ? '-' + slug : ''}`;
-  const dir = join(DUCKDOCK_HOME, 'worktrees', project.id);
+  const branch = task.branch ?? `${TASK_BRANCHES}${task.id}/${slug || TASK_BRANCH_LEAF}`;
+  const dir = join(WORKTREES_HOME, project.id);
   mkdirSync(dir, { recursive: true });
   const worktree = join(dir, task.id);
   await keepFolder(project.repo_path);
@@ -51,7 +51,7 @@ export async function ensureWorktree(project: GitProject, task: GitTask): Promis
 }
 
 export async function throwawayCopy(project: GitProject, branch: string | null, name: string): Promise<string> {
-  const dir = join(DUCKDOCK_HOME, 'trials', project.id);
+  const dir = join(TRIALS_HOME, project.id);
   mkdirSync(dir, { recursive: true });
   const copy = join(dir, name);
   const ownBranch = branch ? await git(project.repo_path, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).then(() => true, () => false) : false;

@@ -3,6 +3,7 @@ import { propose, seenPage } from './proposals.js';
 import { collectionTable, describeCollection, pagePropsSet } from './pageProperties.js';
 import { agentActor, run } from '../platform/command.js';
 import type { LinkedProject } from '../projects/linked.js';
+import type { Launch } from '../processes/processes.js';
 import type { Skill } from './skills.js';
 import { linkedPages, pageLink } from './links.shared.js';
 import { gist, joinSections, mergeSections, splitSections } from './sections.shared.js';
@@ -231,6 +232,7 @@ export interface ToolContext {
   contract?: StepContract;
   stepTools?: string[];
   only?: string[];
+  launch?: Launch;
 }
 export interface StepContract { doubt: boolean; marks: boolean }
 export interface DockTool {

@@ -50,7 +50,7 @@ async function freshOf(row: PullRequestRow): Promise<PullRead | null> {
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function fetchInto(task: Task, kind: TakeKind, row: PullRequestRow, remoteUrl: string, repoPath: string): Promise<string> {
-  const branch = `${TASK_BRANCHES}${task.id}-pr-${row.number}`;
+  const branch = `${TASK_BRANCHES}${task.id}/pr-${row.number}`;
   const fork = shownPull(row).fork;
   const from = kind === 'finish' && fork ? `${row.site}/${row.head_repo}.git` : remoteUrl;
   const source = kind === 'review' ? `refs/pull/${row.number}/head` : `refs/heads/${row.head_ref}`;
