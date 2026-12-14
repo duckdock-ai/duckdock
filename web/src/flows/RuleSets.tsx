@@ -6,7 +6,7 @@ import { api, type Project, type State } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT } from '../platform/i18n';
 import { SettingGroup } from '../platform/SettingRows';
-import { draftOf, RuleForm, ruleLine, type Offered, type RuleShown } from './Rules';
+import { checksLine, draftOf, RuleForm, ruleLine, type Offered, type RuleShown } from './Rules';
 
 interface SetShown { id: string; name: string; about: string; shipped: string; rules: RuleShown[] }
 interface Props { project: Project; state: State; offered: Offered[]; notify: (m: string) => void; onUsed: () => void }
@@ -20,7 +20,12 @@ function SetRules({ set, state, offered, notify, onChanged }: { set: SetShown; s
     <div className="rule-set-rules">
       {locked && <Text type="supporting" color="secondary">{t.rules.shippedLocked}</Text>}
       {set.rules.map((rule) => locked
-        ? <Text key={rule.id} type="supporting">{`${rule.position + 1}. ${rule.name} — ${ruleLine(t, rule)}`}</Text>
+        ? (
+          <div key={rule.id} className="rule-set-rule">
+            <Text type="supporting">{`${rule.position + 1}. ${rule.name} — ${ruleLine(t, rule)}`}</Text>
+            {rule.checks.length > 0 && <Text type="supporting" color="secondary">{t.rules.checksAre(rule.combine === 'any' ? t.rules.combines.any : t.rules.combines.all, checksLine(rule.checks))}</Text>}
+          </div>
+        )
         : <RuleForm key={`${rule.id}-${rule.position}`} owner={owner} state={state} offered={offered} from={draftOf(rule)} notify={notify} onDone={onChanged} />)}
       {!locked && (adding
         ? <RuleForm owner={owner} state={state} offered={offered} from={{ name: t.rules.firstName, event: 'task.waits', checks: '[]', combine: 'all', command: '', input: {}, decides: false, position: set.rules.length, off: false }} notify={notify} onDone={() => { setAdding(false); onChanged(); }} />

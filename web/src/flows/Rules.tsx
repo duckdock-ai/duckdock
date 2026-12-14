@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
@@ -14,6 +15,7 @@ import { eventFields, TASK_EVENT_NAMES } from '../../../server/src/shapes/taskEv
 import { eventPlace, hasPlace } from '../../../server/src/shapes/stepValues.shared';
 import { ConditionChecks } from './ConditionChecks';
 import { kindText } from './Flow';
+import { kindOfParam } from './paramKinds';
 import { ParamField } from './ParamField';
 import { TaskFieldsProvider, type ValueSection } from './StepValues';
 import { RiskPlaces } from './RiskPlaces';
@@ -56,7 +58,9 @@ function useRuleValues(t: Dict, state: State, event: string) {
   return { inputs: [], props: [], evidence, extra: extra.filter((section) => section.items.length) };
 }
 
+const paramLabel = (t: Dict, command: string, id: string): string => { const kind = kindOfParam(command, id); return (kind && t.flow.params.kinds[kind]) || (t.flow.params.names[id] ?? id); };
 export const eventLabel = (t: Dict, event: string): string => t.rules.events[event] ?? event;
+export const checksLine = (checks: Check[]): string => checks.map((check) => `${check.left} ${check.operator} ${check.right}`.trim()).join('; ');
 export const ruleLine = (t: Dict, rule: Pick<RuleShown, 'event' | 'checks' | 'command'>): string => t.rules.line(eventLabel(t, rule.event), rule.checks.length, rule.command);
 
 interface FormProps { owner: RuleOwner; state: State; from: Draft; offered: Offered[]; locked?: boolean; report?: ReportRow | undefined; days?: number; notify: (m: string) => void; onDone: () => void }
@@ -86,7 +90,7 @@ export function RuleForm({ owner, state, from, offered, locked, report, days, no
         </div>
         {picked && <Text type="supporting" color="secondary">{picked.description}</Text>}
         {fields.map((id) => (
-          <ParamField key={id} label={t.flow.params.names[id] ?? id} value={d.input[id] ?? ''} onChange={(value) => set({ input: { ...d.input, [id]: value } })}
+          <ParamField key={id} label={paramLabel(t, d.command, id)} value={d.input[id] ?? ''} onChange={(value) => set({ input: { ...d.input, [id]: value } })}
             fixed={({ value, onChange }) => <TextInput label={id} isLabelHidden value={value} onChange={onChange} />} />
         ))}
         {picked?.decides && <Switch label={t.rules.decides} description={t.rules.decidesHint} value={d.decides} onChange={(decides) => set({ decides })} />}
@@ -97,6 +101,25 @@ export function RuleForm({ owner, state, from, offered, locked, report, days, no
         {report && days !== undefined && <Text type="supporting" color="secondary" hasTabularNumbers>{t.rules.report(days, report.took, report.people, report.would, report.undone)}</Text>}
       </FormCard>
     </TaskFieldsProvider>
+  );
+}
+
+interface RowProps { rule: RuleShown; owner: RuleOwner; state: State; offered: Offered[]; report: ReportRow | undefined; days: number | undefined; notify: (m: string) => void; onDone: () => void }
+function RuleRow({ rule, owner, state, offered, report, days, notify, onDone }: RowProps) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const turn = (on: boolean) => api('/commands/rule.save', 'POST', { ...owner, ...draftOf(rule), checks: rule.checks, off: !on }).then(onDone).catch((e: Error) => notify(e.message));
+  if (open) return <RuleForm owner={owner} state={state} offered={offered} from={draftOf(rule)} report={report} days={days} notify={notify} onDone={() => { setOpen(false); onDone(); }} />;
+  const facts = [ruleLine(t, rule), rule.turned_on_by ? t.rules.by(rule.turned_on_by) : '', report && days !== undefined && report.took + report.people > 0 ? t.rules.report(days, report.took, report.people, report.would, report.undone) : ''];
+  return (
+    <div className="row rule-row">
+      <div className="rule-row-text">
+        <Text weight="medium">{`${rule.position + 1}. ${rule.name}`}</Text>
+        <Text type="supporting" color="secondary">{facts.filter(Boolean).join(' · ')}</Text>
+      </div>
+      <Button size="sm" variant="ghost" label={t.rules.edit} onClick={() => setOpen(true)} />
+      <Switch label={t.rules.on} isLabelHidden value={!rule.off} onChange={(on) => { void turn(on); }} />
+    </div>
   );
 }
 
@@ -115,14 +138,13 @@ export function RuleSettings({ project, state, notify }: SettingsPartProps) {
     <>
       <FormList title={t.rules.title} hint={t.rules.hint} addLabel={t.rules.add} blank={(done) => <RuleForm owner={owner} state={state} offered={offered} from={blank(t.rules.firstName, rules.length)} notify={notify} onDone={() => { done(); load(); }} />}>
         {rules.map((rule) => (
-          <div key={`${rule.id}-${rule.position}-${rule.off ? 1 : 0}`} className="rule-card">
-            <Text type="supporting" color="secondary">{[ruleLine(t, rule), rule.turned_on_by ? t.rules.by(rule.turned_on_by) : ''].filter(Boolean).join(' · ')}</Text>
-            <RuleForm owner={owner} state={state} offered={offered} from={draftOf(rule)} report={report?.rules.find((one) => one.id === rule.id)} days={report?.days} notify={notify} onDone={load} />
-          </div>
+          <RuleRow key={`${rule.id}-${rule.position}-${rule.off ? 1 : 0}`} rule={rule} owner={owner} state={state} offered={offered} report={report?.rules.find((one) => one.id === rule.id)} days={report?.days} notify={notify} onDone={load} />
         ))}
       </FormList>
-      <RuleSets project={project} state={state} offered={offered} notify={notify} onUsed={load} />
-      <RiskPlaces project={project} notify={notify} />
+      <div className="rules-more">
+        <RuleSets project={project} state={state} offered={offered} notify={notify} onUsed={load} />
+        <RiskPlaces project={project} notify={notify} />
+      </div>
     </>
   );
 }

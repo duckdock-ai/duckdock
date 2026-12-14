@@ -7,7 +7,7 @@ import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { useChangeTotals } from '../projects/Review';
 import { PullRow } from '../platform/PullRow';
-import { decisionOutcome, mergesNext, middleCut, outlookInDetails } from './decision';
+import { decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
 import { EvidenceLine } from './EvidenceLine';
 import { GateLine } from './GateLine';
@@ -86,7 +86,7 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
   const totals = useChangeTotals({ projectId: task.project_id, copy: task.id }, `${task.updated}`);
   const [returning, setReturning] = useState(false);
   const [reasoning, setReasoning] = useState(false);
-  const held = task.gate?.held === true;
+  const held = isHeld(task.gate);
   const words = held ? { label: t.task.gateReason, hint: t.task.gateReasonHint, button: t.task.gateAnyway } : { label: t.task.decideWhyLabel, hint: t.task.decideWhyHint, button: label };
   const [text, setText] = useState('');
   const back = task.return_label || t.moves.returnLabel;
