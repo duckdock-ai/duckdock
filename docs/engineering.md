@@ -50,7 +50,9 @@ if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandErr
 Every change in DuckDock is a command. Commands live next to their area in `<area>Commands.ts`
 files (25 of them, from `server/src/tasks/taskCommands.ts` to `server/src/services/serviceCommands.ts`)
 and are kept in one registry (`commands()` in `server/src/platform/command.ts`), which the lead agent
-reaches through its `commands`, `command_shape` and `command` tools. The writes that still bypass a
+reaches through its `commands` (a page of names, searched by words), `command_shape` and `command` tools.
+A command that widens what agents may reach or where data goes declares `grants: true`; the lead agent is then
+asked every time, also when another command runs it. The writes that still bypass a
 command are listed in §11; a task that touches one moves it into a command first and does not add
 another direct write.
 

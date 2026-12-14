@@ -65,6 +65,7 @@ export const marketplaceAdd = define({
   name: 'marketplace.add',
   effect: 'write',
   lead: 'ask',
+  grants: true,
   description: 'Add a plugin marketplace in the format Claude Code, Cursor and Codex share (.claude-plugin/marketplace.json, .cursor-plugin/marketplace.json or .agents/plugins/marketplace.json): an owner/repo on GitHub, a git address, or a folder on this machine. Its plugins can then be looked at and installed.',
   input: z.object({ source: z.string().trim().min(1).max(MAX_SOURCE_CHARS).refine((s) => !s.startsWith('-')) }),
   run: async ({ source }, actor) => {
@@ -213,6 +214,7 @@ export const standardInstall = define({
   name: 'standard.install',
   effect: 'write',
   lead: 'ask',
+  grants: true,
   description: 'Install a plugin of a marketplace (Claude Code, Cursor, Codex or Agent Plugins format) into the DuckDock library. It stays off until it is turned on for a project or for all. A plugin in another format is brought to the Claude Code layout, so Claude agents load it as it is.',
   input: z.object({ marketplace: z.string().min(1), plugin: z.string().min(1) }),
   run: async ({ marketplace, plugin }, actor) => {
@@ -275,14 +277,14 @@ const changed = (id: string, change: (one: Installed) => Installed) => {
   return installedPlugins().find((one) => one.id === id);
 };
 
-const turned = (name: string, description: string, change: (one: Installed, projectId: string | undefined) => Installed) => define({
-  name, effect: 'write', lead: 'ask', description,
+const turned = (name: string, description: string, change: (one: Installed, projectId: string | undefined) => Installed, grants?: true) => define({
+  name, effect: 'write', lead: 'ask', ...(grants ? { grants } : {}), description,
   input: z.object({ id: z.string().min(1), project_id: z.string().optional() }),
   run: ({ id, project_id }, actor) => { manage(actor); return changed(id, (one) => change(one, project_id)); },
 });
 
 export const standardEnable = turned('standard.enable', 'Turn an installed plugin on for one project (project_id) or for all projects (no project_id). Agents of those projects that run on Claude then load its skills, commands, agents, hooks and MCP servers.',
-  (one, projectId) => ({ ...one, enabled: true, projects: projectId ? [...new Set([...(one.projects === ALL ? [] : one.projects), projectId])] : ALL }));
+  (one, projectId) => ({ ...one, enabled: true, projects: projectId ? [...new Set([...(one.projects === ALL ? [] : one.projects), projectId])] : ALL }), true);
 
 export const standardDisable = turned('standard.disable', 'Turn an installed plugin off for one project (project_id) or everywhere (no project_id).', (one, projectId) => {
   const left = projectId && one.projects !== ALL ? one.projects.filter((p) => p !== projectId) : [];

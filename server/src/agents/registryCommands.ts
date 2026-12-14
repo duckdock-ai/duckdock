@@ -41,6 +41,7 @@ export const registryInstall = define({
   name: 'mcp_registry.install',
   effect: 'write',
   lead: 'ask',
+  grants: true,
   description: 'Add an MCP server from the MCP Registry as an outside tool for agents: its registry name, the way to run it (an id from mcp_registry.search) and the values of the settings that way asks for. Secrets are stored encrypted; the server is then checked.',
   input: z.object({ name: z.string().min(1), version: z.string().default('latest'), way: z.string().min(1), values: z.record(z.string(), z.unknown()).default({}), title: z.string().trim().default('') }),
   run: async ({ name, version, way, values, title }, actor) => {

@@ -31,6 +31,7 @@ const kindsPatch = z.partialRecord(z.enum(NOTIFY_KINDS), channelsPatch);
 
 export const notifySave = define({
   name: 'notify.save',
+  grants: (input) => input.chat !== undefined,
   effect: 'write',
   description: 'Change how the person is told about events. Give only what changes: kinds (for a kind, the channels to turn on or off, for example {"merged": {"desktop": true}}), quiet (on, from and to as HH:MM in the time of this machine; desktop notifications and chat messages wait silent during them, the inbox still records), chat (connection: the name or id of a connected chat service such as Slack, Telegram or Discord; channel: the channel or chat id to write to; empty strings to stop), digest (on, at as HH:MM when the daily summary is delivered, lead: whether a model writes a short opening paragraph from the facts).',
   input: z.object({ kinds: kindsPatch.optional(), quiet: quietShape.optional(), chat: chatShape.optional(), digest: digestShape.optional() }),

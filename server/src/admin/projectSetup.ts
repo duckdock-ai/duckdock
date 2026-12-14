@@ -60,6 +60,7 @@ export const projectCreate = define({
 
 export const projectImport = define({
   name: 'project.import',
+  grants: true,
   effect: 'write',
   description: 'Create a project from an exported archive on a repository named as in project.create. `parts` chooses what to take: knowledge, tasks, pipelines, chat; all of them unless given.',
   input: z.object({ ...source, archive: z.unknown(), name: z.string().optional(), parts: z.union([z.array(z.string()), z.string()]).optional() }),

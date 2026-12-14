@@ -3,7 +3,7 @@ import { createSdkMcpServer, tool as sdkTool } from '@anthropic-ai/claude-agent-
 import { z } from 'zod';
 import { getTask, lineSaid, listAgents, type Project } from '../db.js';
 import { m } from '../platform/i18n.js';
-import { commandNamed, commands, ConsentNeeded, LEAD_MODES, type LeadMode, type Listed } from '../platform/command.js';
+import { commandNamed, commands, consentedTo, ConsentNeeded, LEAD_MODES, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
 import { pluginToolsFor, withinTime } from '../plugins/tools.js';
 import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
@@ -30,18 +30,33 @@ function shownInput(input: unknown): string {
 }
 const placeOf = ({ project, turn, signal }: Pick<Desk, 'project' | 'turn' | 'signal'>, conversationId: string): ConsentPlace => ({ project, asked: turn.asked === true, sender: turn.sender, signal, conversationId });
 
+const COMMANDS_PAGE = 40;
+const FIRST_LINE_CHARS = 140;
+const SENTENCE_END = /^(.+?[.!?])(\s|$)/;
+const COMMANDS_DESCRIPTION = 'Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives a page of names with their effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and the first line of what each does; command_shape gives the whole description and the input. Narrow the list with words, or read the next page. Prefer a dedicated tool when one fits; use these for the rest.';
+function firstLine(description: string): string {
+  const line = SENTENCE_END.exec(description)?.[1] ?? description;
+  return line.length > FIRST_LINE_CHARS ? `${line.slice(0, FIRST_LINE_CHARS)}…` : line;
+}
+const useOf = (c: Listed) => ({ asks_person: c.lead === 'ask', draft: c.lead === 'draft' || undefined });
+const leadCommands = () => commands().filter((c) => c.lead !== 'never');
+export function commandsPage({ about, page }: { about?: string | undefined; page?: number | undefined }) {
+  const words = (about ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  const found = leadCommands().filter((c) => words.every((word) => c.name.toLowerCase().includes(word) || c.description.toLowerCase().includes(word)));
+  const pages = Math.max(1, Math.ceil(found.length / COMMANDS_PAGE));
+  const at = Math.min(page ?? 1, pages);
+  return { total: found.length, page: at, pages, commands: found.slice((at - 1) * COMMANDS_PAGE, at * COMMANDS_PAGE).map((c) => ({ name: c.name, effect: c.effect, ...useOf(c), does: firstLine(c.description) })) };
+}
+export function commandShape(name: string) {
+  const command = leadCommands().find((c) => c.name === name);
+  return command ? { name: command.name, effect: command.effect, ...useOf(command), does: command.description, input: command.shape() } : m().noSuchCommand(name);
+}
+
 function commandTools(desk: Desk) {
   const { tool } = desk;
-  const open = () => commands().filter((c) => c.lead !== 'never');
   return [
-    tool('commands', 'Everything DuckDock can do, as named commands: every form and button of the interface is one of them. Gives name, effect (read, write, destructive), whether the person is asked first, whether it belongs to the person and goes through draft, and what it does. Narrow the list with a word. Prefer a dedicated tool when one fits; use these for the rest.', { about: z.string().optional().describe('A word to look for in names and descriptions') }, async ({ about }) => {
-      const word = about?.toLowerCase();
-      return text(open().filter((c) => !word || c.name.toLowerCase().includes(word) || c.description.toLowerCase().includes(word)).map((c) => ({ name: c.name, effect: c.effect, asks_person: c.lead === 'ask', draft: c.lead === 'draft' || undefined, does: c.description })));
-    }),
-    tool('command_shape', 'The input one command takes, as a JSON schema. Read it before running a command for the first time.', { name: z.string() }, async ({ name }) => {
-      const command = open().find((c) => c.name === name);
-      return text(command ? command.shape() : m().noSuchCommand(name));
-    }),
+    tool('commands', COMMANDS_DESCRIPTION, { about: z.string().optional().describe('Words to look for in names and descriptions; a command matches when it has every word'), page: z.number().int().min(1).optional().describe('Which page of the list, from 1') }, async (asked) => text(commandsPage(asked))),
+    tool('command_shape', 'One command in full: what it does, its effect, whether the person is asked first or it goes through draft, and its input as a JSON schema. Read it before running a command for the first time.', { name: z.string() }, async ({ name }) => text(commandShape(name))),
     tool('command', 'Run one command of DuckDock by name with its input. A command that removes something is put before the person first; if they refuse, do not try another way. A command marked draft is not run here: propose it with draft.', { name: z.string(), input: z.record(z.string(), z.unknown()).optional() }, async ({ name, input }) => {
       const command = commandNamed(name);
       if (!command || command.lead === 'never') return text(m().noSuchCommand(name));
@@ -79,7 +94,7 @@ function draftTool(desk: Desk) {
 async function runAsLead(desk: Desk, command: Listed, input: Record<string, unknown>, guard: (work: () => unknown) => Promise<ReturnType<typeof text>>) {
   if (command.lead !== 'ask') return guard(() => command.run(input, desk.lead));
   if (desk.lead.mode === 'read') return text(m().leadReadOnly(command.name));
-  const refusal = await leadConsent(placeOf(desk, desk.lead.conversationId ?? ''), { command: command.name, shown: shownInput(input), about: m().ask.riskDestructive, lasting: false });
+  const refusal = await leadConsent(placeOf(desk, desk.lead.conversationId ?? ''), { command: command.name, shown: shownInput(input), about: riskText(command.grants ? 'grants' : command.effect), lasting: false });
   if (refusal) return text(refusal);
   return guard(() => command.run(input, { kind: 'operator', person: desk.turn.sender }));
 }
@@ -101,8 +116,9 @@ function pluginTools(desk: Desk) {
 const modeOf = (conversation: Conversation): LeadMode => LEAD_MODES.find((mode) => mode === conversation.mode) ?? 'auto';
 
 interface Asked { project: Project; turn: Turn; signal: AbortSignal; conversation: Conversation }
+const riskText = (risk: ConsentRisk): string => (risk === 'grants' ? m().ask.riskGrants : risk === 'destructive' ? m().ask.riskDestructive : m().ask.riskWrite);
 const consent = (at: Asked, asked: ConsentNeeded): Promise<string | null> =>
-  leadConsent(placeOf(at, at.conversation.id), { command: asked.command, shown: shownInput(asked.input), about: commandNamed(asked.command)?.effect === 'destructive' ? m().ask.riskDestructive : m().ask.riskWrite, lasting: true });
+  leadConsent(placeOf(at, at.conversation.id), { command: asked.command, shown: shownInput(asked.input), about: riskText(asked.risk), lasting: asked.lasting });
 
 const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft']);
 const PLUGIN_DESCRIPTION_CHARS = 1024;
@@ -112,7 +128,7 @@ const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) 
   try { return await handler(args, extra); } catch (e) {
     if (!(e instanceof ConsentNeeded)) throw e;
     const refusal = await consent(at, e);
-    return refusal ? text(refusal) : handler(args, extra);
+    return refusal ? text(refusal) : consentedTo(e.command, () => handler(args, extra));
   }
 }, { alwaysLoad: alwaysLoaded(name) });
 
