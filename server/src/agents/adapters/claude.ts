@@ -61,8 +61,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     },
     hooks: {
       PreToolUse: [{
-        timeout: GUARD_WAIT_S,
-        onFailure: 'block',
+        ...(spec.asksPerson ? { timeout: GUARD_WAIT_S, onFailure: 'block' as const } : {}),
         hooks: [async (input) => {
           if (input.hook_event_name !== 'PreToolUse') return {};
           const v = await spec.guard(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>, true);

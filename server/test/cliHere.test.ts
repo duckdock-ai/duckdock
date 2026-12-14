@@ -61,11 +61,15 @@ describe('command output and answers to a question', () => {
     expect(stepLines({ name: 'Read', input: { file_path: '/w/a.ts' }, ok: true, output: 'text' }, '/w', 80).lines).toHaveLength(1);
   });
 
-  test('a number or a letter picks an option; other words refuse with those words', () => {
-    expect(replyOf('edit', '2')).toEqual({ answer: 'always', note: '' });
-    expect(replyOf('command', 'y')).toEqual({ answer: 'once', note: '' });
-    expect(replyOf('host', '2')).toEqual({ answer: 'project', note: '' });
-    expect(replyOf('command', 'n')).toEqual({ answer: 'deny', note: '' });
-    expect(replyOf('command', 'use bun instead')).toEqual({ answer: 'deny', note: 'use bun instead' });
+  test('an approval is answered only by an option; other words are a message to queue, never a refusal', () => {
+    expect(replyOf('edit', '2')).toEqual({ kind: 'answer', answer: 'always' });
+    expect(replyOf('command', 'y')).toEqual({ kind: 'answer', answer: 'once' });
+    expect(replyOf('host', '2')).toEqual({ kind: 'answer', answer: 'project' });
+    expect(replyOf('command', '3')).toEqual({ kind: 'answer', answer: 'deny' });
+    expect(replyOf('command', 'n')).toEqual({ kind: 'answer', answer: 'deny' });
+    expect(replyOf('edit', '4')).toEqual({ kind: 'note' });
+    expect(replyOf('command', 'also rename add to sum')).toEqual({ kind: 'message' });
+    expect(replyOf('command', 'no')).toEqual({ kind: 'message' });
+    expect(replyOf('edit', '5')).toEqual({ kind: 'message' });
   });
 });

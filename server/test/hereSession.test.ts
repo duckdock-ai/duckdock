@@ -10,6 +10,8 @@ import { hereAnswer, hereGet, hereOpen, hereSet, hereStop } from '../src/here/he
 import { hereGuard } from '../src/here/hereGuard.js';
 import { askOf } from '../src/here/hereState.js';
 import { git, repository, until } from './instance.js';
+import { GUARD_WAIT_S, optionsFor } from '../src/agents/adapters/claude.js';
+import type { RunSpec } from '../src/agents/adapters/types.js';
 
 const operator = { kind: 'operator' } as const;
 const agentActor = { kind: 'agent', name: 'Coder', projectId: 'p', taskId: null } as const;
@@ -133,5 +135,15 @@ describe('the guard of a folder session', () => {
     expect(askOf(session.id)?.subject).toBe('pwd');
     run(hereAnswer, { id: session.id, ask_id: askOf(session.id)?.id ?? '', answer: 'once' }, operator);
     expect([await first, await second].map((v) => v.allow)).toEqual([false, true]);
+  });
+});
+
+describe('the guard hook of Claude Code', () => {
+  test('waits for a person and blocks on failure only in a session that asks one; a task guard keeps the default', () => {
+    const spec: RunSpec = { cwd: tmpdir(), prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }) };
+    const hookOf = (one: RunSpec) => optionsFor(one, { seen: new Set(), noticed: false }).hooks?.PreToolUse?.[0];
+    expect(hookOf(spec)?.timeout).toBeUndefined();
+    expect(hookOf(spec)?.onFailure).toBeUndefined();
+    expect(hookOf({ ...spec, asksPerson: true })).toMatchObject({ timeout: GUARD_WAIT_S, onFailure: 'block' });
   });
 });

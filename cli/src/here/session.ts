@@ -1,5 +1,5 @@
 import { deliver, type StreamHandlers } from '../../../server/src/platform/stream.shared.js';
-import { stepOf, type HereAsk, type HereLineShown, type HereLive, type HereNow, type HereStep } from '../../../server/src/here/here.shared.js';
+import { stepOf, type HereAnswer, type HereAsk, type HereLineShown, type HereLive, type HereNow, type HereStep } from '../../../server/src/here/here.shared.js';
 import { theme } from '../lib/output.js';
 import type { Entities, Event } from '../chat/client.js';
 import type { Key, KeyName } from '../chat/keys.js';
@@ -22,6 +22,7 @@ export class HereSession {
   private live: HereLive = NOTHING;
   private queued: string[] = [];
   private asking: HereAsk | null = null;
+  private noting = false;
   private steps = new Map<number, HereStep>();
   private whole: string[] | null = null;
   private seen = 0;
@@ -72,7 +73,7 @@ export class HereSession {
     here_step: ({ session_id: id, line, ok, output }) => { if (this.mine(id)) this.stepEnded(line, ok, output); },
     here_busy: ({ session_id: id, busy }) => { if (this.mine(id)) this.setBusy(busy); },
     here_live: ({ session_id: id, tool, pulse, context }) => { if (this.mine(id)) this.live = { tool, pulse, context }; },
-    here_ask: ({ session_id: id, ask }) => { if (!this.mine(id)) return; if (ask) this.asked(ask); else this.asking = null; },
+    here_ask: ({ session_id: id, ask }) => { if (!this.mine(id)) return; if (ask) this.asked(ask); else { this.asking = null; this.noting = false; } },
     here_queue: ({ session_id: id, queued }) => { if (this.mine(id)) this.queued = queued; },
     here_returned: ({ session_id: id, texts }) => { if (this.mine(id)) this.talk.returned(texts); },
     here_session: ({ session_id: id }) => { if (this.mine(id)) void here.get(this.id).then((now) => { this.now = { ...now, lines: [] }; this.screen.redraw(); }, () => undefined); },
@@ -126,6 +127,7 @@ export class HereSession {
   private asked(ask: HereAsk) {
     if (this.asking?.id === ask.id) return;
     this.asking = ask;
+    this.noting = false;
     this.talk.print(askLines(ask, this.root, this.talk.width));
   }
 
@@ -167,7 +169,7 @@ export class HereSession {
 
   private async escape() {
     const ask = this.asking;
-    if (ask) { this.asking = null; await here.answer(this.id, ask.id, 'deny', '').catch((e) => this.fail(e)); return; }
+    if (ask) { this.asking = null; this.noting = false; await here.answer(this.id, ask.id, 'deny', '').catch((e) => this.fail(e)); return; }
     if (this.talk.busy) await here.stop(this.id).catch((e) => this.fail(e));
   }
 
@@ -186,13 +188,17 @@ export class HereSession {
     this.composer.take();
     if (parsed.kind === 'slash') { await hereSlash(this, parsed.name, parsed.args).catch((e) => this.fail(e)); return; }
     const ask = this.asking;
-    if (ask) {
-      const reply = replyOf(ask.kind, text);
-      this.asking = null;
-      this.talk.print([`${theme.bill('?')} ${theme.muted(w().here.answered(reply.note || optionLabel(ask.kind, reply.answer)))}`]);
-      await here.answer(this.id, ask.id, reply.answer, reply.note).catch((e) => this.fail(e));
-      return;
-    }
-    await here.send(this.id, text, false).catch((e) => { this.composer.putBack(text); this.fail(e); });
+    if (ask && this.noting) { await this.reply(ask, 'deny', text); return; }
+    const reply = ask ? replyOf(ask.kind, text) : { kind: 'message' as const };
+    if (ask && reply.kind === 'note') { this.noting = true; this.talk.print([theme.muted(w().here.notePrompt)]); return; }
+    if (ask && reply.kind === 'answer') { await this.reply(ask, reply.answer, ''); return; }
+    await here.send(this.id, text, false).then(() => { if (ask) this.talk.print([theme.muted(`  ${w().here.queuedWhileAsking}`)]); }, (e) => { this.composer.putBack(text); this.fail(e); });
+  }
+
+  private async reply(ask: HereAsk, answer: HereAnswer, note: string) {
+    this.asking = null;
+    this.noting = false;
+    this.talk.print([`${theme.bill('?')} ${theme.muted(w().here.answered(note || optionLabel(ask.kind, answer)))}`]);
+    await here.answer(this.id, ask.id, answer, note).catch((e) => this.fail(e));
   }
 }

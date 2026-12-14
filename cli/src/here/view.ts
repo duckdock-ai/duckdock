@@ -11,7 +11,8 @@ const INDENT = '  ';
 const ASK_ROOM = 3;
 const ROW_INDENT = '    ';
 const SHOWS_OUTPUT = new Set(['Bash', 'BashSession', 'check']);
-const KEYS: Record<string, number> = { y: 0, yes: 0, a: 1, always: 1, p: 1, n: 2, no: 2 };
+const KEYS: Record<string, number> = { y: 0, a: 1, p: 1, n: 2 };
+const NOTE_OPTION = 4;
 
 export interface Drawn { lines: string[]; whole: string[] | null }
 
@@ -60,19 +61,18 @@ export function askLines(ask: HereAsk, root: string, width: number): string[] {
     '',
     `${theme.bill('?')} ${theme.heading(words.asks[ask.kind])} ${theme.command(cut(subject, Math.max(1, width - Bun.stringWidth(words.asks[ask.kind]) - ASK_ROOM)))}`,
     ...preview,
-    ...words.options[ask.kind].map((label, at) => `${INDENT}${theme.command(`${at + 1}.`)} ${label}`),
+    ...[...words.options[ask.kind], words.withNote].map((label, at) => `${INDENT}${theme.command(`${at + 1}.`)} ${label}`),
     theme.muted(words.askHint),
   ];
 }
 
-export interface Reply { answer: HereAnswer; note: string }
+export type Reply = { kind: 'answer'; answer: HereAnswer } | { kind: 'note' } | { kind: 'message' };
 export function replyOf(kind: HereAskKind, said: string): Reply {
-  const text = said.trim();
-  const word = text.toLowerCase();
+  const word = said.trim().toLowerCase();
+  if (word === String(NOTE_OPTION)) return { kind: 'note' };
   const at = /^[1-9]$/.test(word) ? Number(word) - 1 : KEYS[word];
   const answer = at === undefined ? undefined : ASK_ANSWERS[kind][at];
-  if (answer) return { answer, note: '' };
-  return { answer: 'deny', note: text };
+  return answer ? { kind: 'answer', answer } : { kind: 'message' };
 }
 
 export const optionLabel = (kind: HereAskKind, answer: HereAnswer): string => w().here.options[kind][ASK_ANSWERS[kind].indexOf(answer)] ?? answer;

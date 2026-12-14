@@ -73,7 +73,7 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
   const brief = sessionId ? '' : firstBrief(project, session, turn.text, skillsPrompt(skills));
   const note = turn.keepSession && stopped.delete(session.id) ? m().here.wasStopped : '';
   const spec: RunSpec = {
-    cwd: session.folder, taskId: null, connectionId: connection.id, native: own.native,
+    cwd: session.folder, taskId: null, connectionId: connection.id, native: own.native, asksPerson: true,
     prompt: [brief, note, turn.text].filter(Boolean).join('\n\n---\n\n'),
     systemPrompt: hereSystemPrompt(agent, readOnly), model, maxTurns: agent.max_turns, sessionId, abort, env,
     tools: { ...sharedTools(), ...own.tools },
