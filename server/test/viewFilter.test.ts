@@ -6,7 +6,7 @@ const DAY_MS = 86_400_000;
 const schema: FieldSchema[] = [{ id: 'priority', type: 'select' }, { id: 'note', type: 'text' }, { id: 'estimate', type: 'number' }, { id: 'due', type: 'date' }, { id: 'urgent', type: 'checkbox' }, { id: 'plugin.size', type: 'select' }];
 
 function task(over: Partial<FilterTask> = {}): FilterTask {
-  return { id: 't1', title: 'Fix the login page', status: 'ready', status_id: 'ready', agent_id: null, pipeline_id: 'p1', stage_id: 's2', parent_id: 'story1', author: 'ann', branch: 'dd/t1', created: NOW - 3 * DAY_MS, updated: NOW - DAY_MS, tokens_in: 1200, tokens_out: 300, needs: '["t2","t3"]', pull: { url: 'https://example.test/pr/1' }, ...over };
+  return { id: 't1', title: 'Fix the login page', status: 'ready', status_id: 'ready', agent_id: null, pipeline_id: 'p1', stage_id: 's2', parent_id: 'story1', author: 'ann', branch: 'dd/t1', created: NOW - 3 * DAY_MS, updated: NOW - DAY_MS, tokens_in: 1200, tokens_out: 300, needs: '["t2","t3"]', pulls: [{ url: 'https://example.test/pr/1' }], ...over };
 }
 const source = (over: Partial<FactSource> = {}): FactSource => ({ values: { priority: 'high', note: 'Needs a Designer', estimate: 5, due: '2026-12-20', urgent: true, 'plugin.size': 'l' }, step: 'Review', agent: 'coder', isOpen: (id) => id === 't2', ...over });
 const facts = (t: Partial<FilterTask> = {}, s: Partial<FactSource> = {}) => factsOf(task(t), source(s), schema);
@@ -63,7 +63,7 @@ test('dates take days and relative ranges', () => {
 
 test('yes or no fields', () => {
   expect(passes(one(FIELD.branch, 'is', 'true'), facts(), NOW)).toBe(true);
-  expect(passes(one(FIELD.pull, 'is', 'false'), facts({ pull: null }), NOW)).toBe(true);
+  expect(passes(one(FIELD.pull, 'is', 'false'), facts({ pulls: [] }), NOW)).toBe(true);
   expect(passes(one('urgent', 'is_not', 'true'), facts(), NOW)).toBe(false);
 });
 

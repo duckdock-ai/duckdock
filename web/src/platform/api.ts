@@ -3,6 +3,7 @@ import type { Performer } from '../../../server/src/shapes/performers.shared';
 import type { StepSection } from '../../../server/src/shapes/steps.shared';
 import { START, PASS, STOPPED_STATUS, taskNeeds as needsOf, waitEnds, type PipelineLayout, type Stage } from '../../../server/src/shapes/pipeline.shared';
 import type { StepPins } from '../../../server/src/shapes/trial.shared';
+import type { PullShown } from '../../../server/src/shapes/pulls.shared';
 export type { StepPin, StepPins, Trial, TrialStep, Outdated } from '../../../server/src/shapes/trial.shared';
 import { authorService, refOf, wordsIn, type ProductSpec, type ServiceAction, type ServiceEvent, type ServiceSpec, type Surface } from '../../../server/src/services/services.shared';
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
@@ -107,7 +108,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   ahead?: { name: string; kind: string }[];
   release_id?: string | null;
   worktree?: string | null;
-  pull?: { url: string; checks: 'passed' | 'failed' | '' } | null;
+  pulls?: PullShown[];
   accept_label?: string;
   return_label?: string;
   archived?: number | null;

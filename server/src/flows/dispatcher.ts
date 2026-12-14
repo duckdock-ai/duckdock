@@ -10,7 +10,8 @@ import { chainEdges, membersOf, readingRoute, standardRoute, stepType, PASS, aut
 import { ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
-import { addEvent, addTaskSpent, runningTasks, endRunRow, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { addEvent, addTaskSpent, runningTasks, endRunRow, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { STEP } from '../shapes/steps.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
 import { openingLine, setTaskPulse } from '../agents/pulse.js';
@@ -118,9 +119,10 @@ function routeOf(task: Task): Pipeline {
   const solo = [{ id: '$agent', name: agent.name, agent_id: agent.id, kind: authorType() }];
   const reads = agent.read_only === 1;
   const ids = reads ? ['$human'] : ['$check', '$human', '$delivery'];
-  const route = reads ? readingRoute : standardRoute;
+  const next = () => present(ids.shift(), 'step id');
+  const delivery = pullsOfTask(task.id).some((pull) => pull.origin === 'taken') ? stepType(STEP.pull) : undefined;
   const settings = gateSettings(projectGateOf(getProject(task.project_id)?.gate ?? ''));
-  const built: Stage[] = reads && task.called_by ? solo : route(solo, () => present(ids.shift(), 'step id'), m().stepNames);
+  const built: Stage[] = reads && task.called_by ? solo : reads ? readingRoute(solo, next, m().stepNames) : standardRoute(solo, next, m().stepNames, delivery);
   const stages = built.map((stage) => (byHuman(stepType(stage.kind)) && Object.keys(settings).length ? { ...stage, settings: { ...stage.settings, ...settings } } : stage));
   return { id: '', name: '', purpose: '', stages, edges: chainEdges(stages), max_loops: 0, created: 0, layout: noLayout(), published_id: null, inputs: null };
 }
