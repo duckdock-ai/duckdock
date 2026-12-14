@@ -10,7 +10,7 @@ import { KnowledgeEditor, type Mentions } from '../knowledge/KnowledgeEditor';
 import { parseSkills, useOfferedSkills } from '../platform/SkillPicker';
 import { ask } from '../platform/confirm';
 import { Button } from '@astryxdesign/core/Button';
-import { Dialog } from '@astryxdesign/core/Dialog';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -77,6 +77,7 @@ interface Props {
   notify: (m: string) => void;
   onAsk?: (text: string) => void;
   inDialog?: boolean;
+  onClose?: () => void;
 }
 
 function AgentStart({ onAsk, onPick }: { onAsk?: (text: string) => void; onPick: (start: Partial<Form>) => void }) {
@@ -263,13 +264,14 @@ function useAgentDraft(draft: Owned | null, setForm: (change: (f: Form) => Form)
   } : null, (key, value) => setForm((f) => ({ ...f, ...formValue(key, value) })));
 }
 
-interface FrameParts { trail: Crumb[]; title: string; icon?: ReactNode; badge?: ReactNode; actions?: ReactNode; children: ReactNode }
-function DialogFrame({ trail, title, actions, children }: FrameParts) {
+interface FrameParts { trail: Crumb[]; title: string; icon?: ReactNode; badge?: ReactNode; actions?: ReactNode; onClose?: () => void; children: ReactNode }
+function DialogFrame({ trail, title, actions, onClose, children }: FrameParts) {
   return (
     <div className="agent-dialog">
       <header className="agent-dialog-head">
         <Crumbs trail={trail} />
-        <div className="set-hero"><h1 title={title}>{title}</h1><span className="set-hero-gap" />{actions}</div>
+        <DialogHeader title={title} onOpenChange={() => onClose?.()} />
+        {actions && <div className="row end">{actions}</div>}
       </header>
       {children}
     </div>
@@ -277,7 +279,7 @@ function DialogFrame({ trail, title, actions, children }: FrameParts) {
 }
 
 export function AgentForm(props: Props) {
-  const { agent, draft = null, onSaved, onDeleted, notify, onAsk, place, onGiveTask, inDialog } = props;
+  const { agent, draft = null, onSaved, onDeleted, notify, onAsk, place, onGiveTask, inDialog, onClose } = props;
   const t = useT();
   const [form, setFormValue] = useState<Form>(agent ?? blank);
   const [started, setStarted] = useState(!!agent || !!draft);
@@ -305,7 +307,7 @@ export function AgentForm(props: Props) {
   const actions = <AgentActions agent={agent} canSave={canSave} onSave={save} onGiveTask={onGiveTask} onRemove={onDeleted ? remove : undefined} />;
   const Frame = inDialog ? DialogFrame : PageFrame;
   return (
-    <Frame trail={trail} {...(part ? { title: partTitle(t, part) } : { title: name, icon: <Blob look={lookOf({ id: agent?.id ?? NEW_LOOK, look: form.look, role: form.role })} size={HERO_BLOB} />, badge: place?.badge, actions })}>
+    <Frame trail={trail} onClose={onClose} {...(part ? { title: partTitle(t, part) } : { title: name, icon: <Blob look={lookOf({ id: agent?.id ?? NEW_LOOK, look: form.look, role: form.role })} size={HERO_BLOB} />, badge: place?.badge, actions })}>
       {draft && <DraftNote draft={draft.draft} notify={notify} />}
       {part ? <PartBody part={part} shared={shared} /> : <AgentHome shared={shared} open={setPart} />}
       {agent && <SaveBar dirty={dirty} canSave={canSave} label={t.settings.unsaved} saveLabel={t.common.save} point={saveMark()} onSave={() => { void save(); }} />}
@@ -331,7 +333,7 @@ function PageFrame({ trail, title, icon, badge, actions, children }: FrameParts)
 export function AgentDialog({ onClose, ...props }: Omit<Props, 'inDialog'> & { onClose: () => void }) {
   return (
     <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={720} maxHeight="90dvh" padding={4}>
-      <AgentForm {...props} inDialog onSaved={(a) => { props.onSaved(a); onClose(); }} onDeleted={props.onDeleted ? () => { props.onDeleted?.(); onClose(); } : undefined} />
+      <AgentForm {...props} inDialog onClose={onClose} onSaved={(a) => { props.onSaved(a); onClose(); }} onDeleted={props.onDeleted ? () => { props.onDeleted?.(); onClose(); } : undefined} />
     </Dialog>
   );
 }
