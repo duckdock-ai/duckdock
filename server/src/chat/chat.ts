@@ -35,6 +35,7 @@ import { currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRun
 import { memoryBrief } from '../knowledge/memory.js';
 import { earlierHint } from '../knowledge/history.js';
 import { knowledgeNear } from '../knowledge/nearFiles.js';
+import { openEpicsLine } from './openEpics.js';
 import { proseRulesText } from '../platform/prose.js';
 import { Turn, saveImages } from './chatTurn.js';
 import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInputs.js';
@@ -344,7 +345,7 @@ function takeLeading(projectId: string, like: Turn, steered = false): Turn[] {
 
 function turnText(project: Project, turn: Turn, before: string[], earlier = ''): string {
   const conversation = currentConversation(project.id);
-  const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id) });
+  const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id) });
   return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
 }
 type Cut = 'steer' | 'stop';

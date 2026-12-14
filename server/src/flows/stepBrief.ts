@@ -19,9 +19,9 @@ import { pastAttempts } from './pastAttempts.js';
 
 function accepted(task: Task): string {
   const list = (of: Pick<Task, 'criteria'>) => taskCriteria(of).map((c) => `- ${c.text}`).join('\n');
-  const story = task.parent_id ? getTask(task.parent_id) : undefined;
+  const epic = task.parent_id ? getTask(task.parent_id) : undefined;
   const own = list(task);
-  const parts = [own ? `## ${m().criteriaTitle}\n${own}` : '', story ? `${m().storyBrief(story.title)}${list(story) ? `\n${list(story)}` : ''}` : ''];
+  const parts = [own ? `## ${m().criteriaTitle}\n${own}` : '', epic ? `${m().epicBrief(epic.title)}${list(epic) ? `\n${list(epic)}` : ''}` : ''];
   return parts.filter(Boolean).join('\n\n');
 }
 const BRIEF_COMMENTS = 10;

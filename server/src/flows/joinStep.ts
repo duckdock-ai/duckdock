@@ -184,7 +184,7 @@ async function laid({ task, project, flow, stage }: Fork, child: Task, { start, 
   flowStore.addRun({ id: runId, project_id: task.project_id, task_id: child.id, flow_id: flow.id, flow_name: flow.name, version_id: flow.version_id ?? '', status: 'running', source: 'branch', input: '{}', started: Date.now(), ended: null });
   const lane: Lane = { join: stage.id, line, name: start.name, ...(writes ? {} : { shares: true }) };
   const copy = await forkedCopy(task, project, child, writes);
-  const made = setTask(child.id, { called_by: task.id, inputs: task.inputs, pages: task.pages, skills: task.skills, run_id: runId, stage_id: start.id, pending_input: task.pending_input, lane: JSON.stringify(lane), ...copy }, false) ?? child;
+  const made = setTask(child.id, { called_by: task.id, agent_id: task.agent_id, inputs: task.inputs, pages: task.pages, skills: task.skills, run_id: runId, stage_id: start.id, pending_input: task.pending_input, lane: JSON.stringify(lane), ...copy }, false) ?? child;
   return { child: made, start };
 }
 

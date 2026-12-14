@@ -134,7 +134,7 @@ const RECENT_SHOWN = 5;
 function FeedIdle({ tasks, onWatch, onMine, onBoard }: { tasks: Task[]; onWatch: (id: string) => void; onMine: () => void; onBoard: () => void }) {
   const t = useT();
   const words = t.dispatch;
-  const live = tasks.filter((task) => !task.archived && task.kind !== 'story');
+  const live = tasks.filter((task) => !task.archived && task.kind !== 'epic');
   const queued = live.filter((task) => task.status === 'ready').length;
   const waiting = live.filter((task) => task.waiting).length;
   const recent = live.filter((task) => task.run_started).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);

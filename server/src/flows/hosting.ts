@@ -100,9 +100,21 @@ async function pushToTaken(task: Task, stage: Stage, pull: PullRequestRow): Prom
   return ends('pass', { note: m().pullUpdated(stage.name, pull.url), output: { command: `git push ${target} ${task.branch ?? ''}:${pull.head_ref}`, passed: true, output: pull.url } });
 }
 
+async function nothingToSend(task: Task, into: string): Promise<boolean> {
+  if (!task.worktree || !task.branch) return false;
+  await commitPending(task);
+  const ahead = await git(task.worktree, 'rev-list', '--count', `${into}..HEAD`).catch(() => '');
+  return ahead.trim() === '0';
+}
+
 export async function pullStep(task: Task, project: Project, stage: Stage): Promise<HostingResult> {
   const taken = takenPull(task);
   if (taken) return pushToTaken(task, stage, taken);
+  if (await nothingToSend(task, stage.settings?.into?.trim() || project.base_branch)) return ends('pass', { note: m().pullNothing(stage.name) });
+  return sendPull(task, project, stage);
+}
+
+async function sendPull(task: Task, project: Project, stage: Stage): Promise<HostingResult> {
   const at = await placeOf(task, stage);
   if (isHeld(at)) return at;
   const { cwd, branch, remote, access } = at;

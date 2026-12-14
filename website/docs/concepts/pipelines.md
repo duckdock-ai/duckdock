@@ -150,6 +150,22 @@ votes by field, and the last duck writes the answer. **Three reviewers** forks a
 three reviewers whose verdicts meet at a join that sends the work back. Pick either under *New pipeline →
 From a template*. The copy is an ordinary pipeline that you can change.
 
+Two more templates are for work that is not merged. **Decision** is a choice that belongs to you: an agent
+that changes no files prepares the options with the recommended one first, you pick one in a form, and your
+choice and reason go to the tasks that wait for the decision. **Spike** is a throwaway prototype: an agent
+writes code, the project check runs, you read the result; nothing is merged, and accepting removes the branch
+and keeps a snapshot of the work for 30 days (the person step's *Branch after accepting* setting).
+
+## How a pipeline ends
+
+DuckDock reads from the graph how a pipeline ends, and shows it in the pipeline settings as *Ends with*:
+a delivered change (a merge, a push or a pull request), a kept branch (files change, nothing is delivered),
+or a result only (an answer, a page or a decision; no files change). A new task says whether its result is a
+change to files; a route that does not fit is refused, and the form offers only the routes that fit. Work
+that changes no files and names no route goes to an agent that changes none; the project's default pipeline
+is the default for changes. A pipeline whose delivery step has no step before it that writes files is not
+published: there would be nothing to deliver.
+
 Do not confuse a fork with a *group frame* on the canvas. A frame only draws a box with a name around
 neighbouring steps, to explain the pipeline; it does not change how tasks go. See
 [Group frames](./pipeline-editor.md#group-frames).

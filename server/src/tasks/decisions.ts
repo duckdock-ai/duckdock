@@ -7,6 +7,8 @@ import { m } from '../platform/i18n.js';
 import { taskApprove, taskReject } from './reviewCommands.js';
 import { taskArchive, taskMessage, taskUpdate } from './taskCommands.js';
 import { parseJson } from '../platform/stored.js';
+import { existsSync } from 'node:fs';
+import { hasChanges } from '../platform/git.js';
 
 type Delivery = 'none' | 'delivers';
 interface DecisionAction { comment?: boolean; delivery?: Delivery; hint: string; run: (taskId: string, comment: string, actor: Actor) => unknown }
@@ -33,16 +35,17 @@ const stored = proposal.extend({
 });
 export type Decision = z.infer<typeof stored>;
 
-function deliveryOf(task: Task): Delivery {
+async function deliveryOf(task: Task): Promise<Delivery> {
   const project = getProject(task.project_id);
-  return project && stepsAhead(task, project).some((s) => stepType(s.kind)?.delivers === true) ? 'delivers' : 'none';
+  if (!project || !task.worktree || !existsSync(task.worktree) || !stepsAhead(task, project).some((s) => stepType(s.kind)?.delivers === true)) return 'none';
+  return (await hasChanges(project, task.worktree)) ? 'delivers' : 'none';
 }
 
-export function propose(projectId: string, raw: unknown) {
+export async function propose(projectId: string, raw: unknown) {
   const given = proposal.parse(raw);
   const task = getTask(given.task_id);
   if (!task || task.project_id !== projectId) throw new CommandError('not_found', m().taskNotFound);
-  const delivery = deliveryOf(task);
+  const delivery = await deliveryOf(task);
   for (const o of given.options) {
     const action = DECISION_ACTIONS[o.action];
     if (!action) throw new CommandError('invalid', m().unknownDecision(o.action, Object.keys(DECISION_ACTIONS).join(', ')));

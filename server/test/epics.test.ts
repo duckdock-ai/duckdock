@@ -13,7 +13,7 @@ let projectId: string;
 beforeAll(async () => {
   dock = await startInstance();
   repo = repository({ 'README.md': 'A repository for tests\n' });
-  projectId = (await dock.call('project.create', { repo_path: repo, name: 'Stories' }, z.object({ id: z.string() }))).id;
+  projectId = (await dock.call('project.create', { repo_path: repo, name: 'Epics' }, z.object({ id: z.string() }))).id;
 });
 
 afterAll(async () => {
@@ -26,26 +26,26 @@ const change = (id: string, more: Record<string, unknown>) => dock.call('task.up
 const statusOf = async (id: string) => (await dock.get('/api/state', stateShape)).tasks.find((one) => one.id === id)?.status;
 const refusal = (asked: Promise<unknown>) => asked.then(() => '', (e: unknown) => String(e));
 
-test('a story holds tasks, is never run itself and closes when all its tasks are done', async () => {
-  const story = await create('Promo codes', { kind: 'story' });
-  expect(story.kind).toBe('story');
-  const first = await create('Store the codes', { parent_id: story.id });
-  const second = await create('Show the discount', { parent_id: story.id });
-  expect(first.parent_id).toBe(story.id);
-  expect(await refusal(change(story.id, { status: 'ready' }))).not.toBe('');
-  expect(await refusal(create('A story in a story', { kind: 'story', parent_id: story.id }))).not.toBe('');
+test('an epic holds tasks, is never run itself and closes when all its tasks are done', async () => {
+  const epic = await create('Promo codes', { kind: 'epic' });
+  expect(epic.kind).toBe('epic');
+  const first = await create('Store the codes', { parent_id: epic.id });
+  const second = await create('Show the discount', { parent_id: epic.id });
+  expect(first.parent_id).toBe(epic.id);
+  expect(await refusal(change(epic.id, { status: 'ready' }))).not.toBe('');
+  expect(await refusal(create('An epic in an epic', { kind: 'epic', parent_id: epic.id }))).not.toBe('');
   expect(await refusal(create('In a task', { parent_id: first.id }))).not.toBe('');
   await change(first.id, { status: 'done' });
-  expect(await statusOf(story.id)).toBe('backlog');
+  expect(await statusOf(epic.id)).toBe('backlog');
   await change(second.id, { status: 'done' });
-  expect(await statusOf(story.id)).toBe('done');
-  await create('One more', { parent_id: story.id });
-  expect(await statusOf(story.id)).toBe('backlog');
+  expect(await statusOf(epic.id)).toBe('done');
+  await create('One more', { parent_id: epic.id });
+  expect(await statusOf(epic.id)).toBe('backlog');
 });
 
-test('a task moved out of a story no longer holds it open, and the story it moves into follows it', async () => {
-  const from = await create('Loyalty points', { kind: 'story' });
-  const into = await create('Free shipping', { kind: 'story' });
+test('a task moved out of an epic no longer holds it open, and the epic it moves into follows it', async () => {
+  const from = await create('Loyalty points', { kind: 'epic' });
+  const into = await create('Free shipping', { kind: 'epic' });
   const done = await create('Count the points', { parent_id: from.id });
   const open = await create('Show the banner', { parent_id: from.id });
   const closed = await create('Set the threshold', { parent_id: into.id });
@@ -60,14 +60,14 @@ test('a task moved out of a story no longer holds it open, and the story it move
   expect(await statusOf(into.id)).toBe('done');
 });
 
-test('deleting a story leaves its tasks, and deleting the last open task closes the story', async () => {
-  const story = await create('Gift cards', { kind: 'story' });
-  const kept = await create('Sell a card', { parent_id: story.id });
-  const dropped = await create('Print a card', { parent_id: story.id });
+test('deleting an epic leaves its tasks, and deleting the last open task closes the epic', async () => {
+  const epic = await create('Gift cards', { kind: 'epic' });
+  const kept = await create('Sell a card', { parent_id: epic.id });
+  const dropped = await create('Print a card', { parent_id: epic.id });
   await change(kept.id, { status: 'done' });
   await dock.call('task.delete', { id: dropped.id }, z.unknown());
-  expect(await statusOf(story.id)).toBe('done');
-  await dock.call('task.delete', { id: story.id }, z.unknown());
+  expect(await statusOf(epic.id)).toBe('done');
+  await dock.call('task.delete', { id: epic.id }, z.unknown());
   const left = (await dock.get('/api/state', stateShape)).tasks.find((one) => one.id === kept.id);
   expect(left?.parent_id ?? null).toBeNull();
 });

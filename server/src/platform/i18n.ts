@@ -1,6 +1,7 @@
 export type Language = 'ru' | 'en';
 export const LANGUAGES: Language[] = ['ru', 'en'];
 export interface StepLimits { started: string; turns: number; minutes: number; budget: number; left: number }
+export interface OpenEpicWords { title: string; id: string; done: number; all: number; running: string[]; waiting: string[]; days: number }
 
 const ru = {
   operator: 'оператор',
@@ -121,7 +122,7 @@ const ru = {
   reportCut: (summary: number, text: number, items: number) => `Отчёт обрезан: итог до ${summary} символов, текст в data до ${text}, список до ${items} пунктов. Пиши короче; за подробностями спрашивающий прочитает файлы.`,
   handoffTask: (title: string, id: string, ending: string) => `### «${title}» (задача ${id}): ${ending}`,
   handoffEnding: { done: 'сделана', failed: 'не удалась', stopped: 'остановлена' },
-  handoffParts: { reason: 'Причина', summary: 'Итог', unfinished: 'Не доделано', unverified: 'Не проверено', data: 'Данные' },
+  handoffParts: { reason: 'Причина', summary: 'Итог', answers: 'Ответ человека', unfinished: 'Не доделано', unverified: 'Не проверено', data: 'Данные' },
   handoffEmpty: 'Итога она не оставила.',
   handoffCut: (id: string) => `Здесь обрезано; весь результат — в задаче ${id}.`,
   attemptLine: (status: string, outcome: string, note: string) => `- ${({ failed: 'провалилась', held: 'остановилась и ждала человека', stopped: 'была остановлена' } as Record<string, string>)[status] ?? status}${outcome ? ` (исход «${outcome}»)` : ''}${note ? `: ${note}` : ''}`,
@@ -191,6 +192,7 @@ const ru = {
   chartStranded: (step: string) => `Задача встаёт: из «${step}» некуда идти`,
   chartNoProject: 'Схему кладут в знания проекта: укажите проект.',
   flowEndless: (step: string) => `Шаг «${step}» стоит в круге, который ничто не останавливает: в нём нет ни человека, ни возврата с подсчётом кругов.`,
+  flowNoWriter: (step: string) => `Шаг «${step}» доставляет изменения, но ни один шаг перед ним не меняет файлы: доставлять нечего. Поставьте перед ним шаг, который пишет, или уберите доставку.`,
   flowForkNoJoin: (step: string, outcome: string) => `Линии исхода «${outcome}» шага «${step}» расходятся и нигде не сходятся: поставьте уточку «Сбор», до которой доходит каждая из них.`,
   flowForkLoops: (step: string, outcome: string) => `Ветка развилки «${step}» (${outcome}) может вернуться к самой развилке, минуя сбор.`,
   flowJoinShared: (step: string) => `Сбор «${step}» собирает две развилки сразу; у каждой развилки должен быть свой сбор.`,
@@ -408,6 +410,18 @@ const ru = {
       steps: { code: 'Код', check: 'Проверка проекта', pull: 'Pull request', watch: 'Присмотр за pull request' },
       asks: {},
     },
+    decision: {
+      name: 'Решение',
+      purpose: 'Выбор, который принадлежит человеку: агент, который не меняет файлы, готовит варианты с ценой и риском и ставит рекомендуемый первым, человек выбирает в форме, а его выбор и причина переходят к задачам, которые ждут это решение. Файлы не меняются.',
+      steps: { options: 'Варианты', decide: 'Ваш выбор' },
+      asks: {},
+    },
+    spike: {
+      name: 'Набросок',
+      purpose: 'Одноразовый прототип, чтобы понять, выполнимо ли что-то: агент пишет код, проверка проекта, человек читает итог. Ничего не вливается; после принятия ветка убирается, а снимок работы хранится 30 дней.',
+      steps: { prototype: 'Прототип', check: 'Проверка проекта', person: 'Ваше решение' },
+      asks: {},
+    },
   } as Record<string, { name: string; purpose: string; steps: Record<string, string>; asks: Record<string, string> }>,
   stepNames: { check: 'Проверка проекта', human: 'Ваше решение', knowledge: 'Обновление знаний', merge: 'Слияние', pull: 'Отправка в pull request', watch: 'Присмотр за pull request' } as Record<string, string>,
   unknownStep: (stage: string, kind: string) => `У шага «${stage}» неизвестный тип «${kind}».`,
@@ -537,6 +551,14 @@ const ru = {
   pipelineUnknown: (given: string, known: string) => `Конвейера «${given}» нет. Есть: ${known}.`,
   routeChosen: (who: string, way: string, why: string) => `Путь «${way}» выбрал ${who}: ${why}`,
   routeUnexplained: (who: string, way: string) => `Путь «${way}» выбрал ${who} без объяснения.`,
+  routeMarked: (way: string, changes: boolean) => changes ? `Путь «${way}»: задача меняет файлы.` : `Путь «${way}»: задача не меняет файлы.`,
+  routeMisfits: (changes: boolean, fits: string) => changes ? `Задача меняет файлы, а этот путь их не меняет. Подходят: ${fits}.` : `Задача не меняет файлы, а этот путь их меняет или доставляет изменения. Подходят: ${fits}.`,
+  routeNoneFits: 'ни одного: создайте агента или конвейер, который подходит',
+  routeAgentNamed: (name: string, id: string) => `агент «${name}» (${id})`,
+  routePipelineNamed: (name: string, id: string) => `конвейер «${name}» (${id})`,
+  noReader: 'Для работы, которая не меняет файлы, нужен агент, который их не меняет, а такого нет. Создайте его или укажите путь задачи.',
+  pullNothing: (step: string) => `«${step}»: на ветке задачи нет изменений, запрос на слияние не нужен.`,
+  changesFilesNeeded: 'Скажи changes_files: меняет ли задача файлы (true) или её итог — ответ, страница или решение (false).',
   routeAgainstType: (pipeline: string) => `Тип задачи обычно идёт по «${pipeline}»: проверьте, что выбран нужный конвейер.`,
   memoryConflict: (author: string) => `Пока вы правили, запись изменил ${author}, и правки задевают один и тот же раздел. Ничего не сохранено.`,
   memoryPlanOperator: 'План проекта меняет оператор или главный агент. Если план нужно поправить, предложи это через ask_operator.',
@@ -592,6 +614,7 @@ const ru = {
   answerEmpty: 'DuckDock остановил шаг: модель дважды подряд ответила пустым сообщением — без текста и без вызова инструментов, поэтому неизвестно, сделана ли работа. Запустите шаг снова или выберите модель посильнее.',
   approvedKept: (branch: string) => `Принято. Изменения остались в ветке ${branch}.`,
   decidedDone: (title: string, pages: string[]) => `Принято: «${title}». Сливать нечего, задача готова.${pages.length ? ` В знаниях проекта: ${pages.map((p) => `«${p}»`).join(', ')}.` : ''}`,
+  decidedSnapshot: (title: string, days: number) => `Принято: «${title}». Ничего не вливается: ветка убрана, снимок работы хранится ${days} дней (вернуть его можно командой snapshot.restore).`,
   decidedApplying: (title: string, into: string) => `Принято: «${title}». Изменения вливаются в ${into}…`,
   decidedApplied: (title: string, into: string, files: number) => `Изменения влиты в ${into} (файлов: ${files}): «${title}».`,
   decidedNothingApplied: (title: string, into: string) => `Принято: «${title}». В ${into} уже есть эти изменения.`,
@@ -744,12 +767,14 @@ const ru = {
   releaseGathered: (n: number) => `Релиз собрал задач: ${n}`,
   acceptedByRelease: (title: string) => `Принято релизом «${title}»`,
   roleHasPeople: (role: string) => `В роли «${role}» есть люди: укажите, в какую роль их перевести`,
-  storyMissing: (id: string) => `Истории ${id} в этом проекте нет`,
-  storyHoldsOnly: 'История только объединяет задачи: её нельзя вложить в другую историю или запустить',
-  storyFollows: (tasks: number) => `Историю не запускают и не двигают: она идёт за своими задачами (сейчас их ${tasks}) и закрывается, когда закрыты все они`,
+  epicMissing: (id: string) => `Эпика ${id} в этом проекте нет`,
+  epicHoldsOnly: 'Эпик только объединяет задачи: его нельзя вложить в другой эпик или запустить',
+  epicFollows: (tasks: number) => `Эпик не запускают и не двигают: он идёт за своими задачами (сейчас их ${tasks}) и закрывается, когда закрыты все они`,
   criteriaTitle: 'Критерии приёмки',
   reportBrief: (summary: string, unmet: number, unfinished: string) => `${unmet ? `Не выполнено критериев: ${unmet}. ` : ''}Отчёт исполнителя: ${summary}${unfinished ? ` Не закончено: ${unfinished}` : ''}`,
-  storyBrief: (title: string) => `Задача — часть истории «${title}».`,
+  epicBrief: (title: string) => `Задача — часть эпика «${title}».`,
+  openEpics: (epics: string, more: number) => `Открытые эпики: ${epics}${more ? `; и ещё ${more}` : ''}.`,
+  openEpic: (e: OpenEpicWords) => `«${e.title}» (id ${e.id}; готово ${e.done} из ${e.all}${e.running.length ? `; идёт: ${e.running.map((t) => `«${t}»`).join(', ')}` : ''}${e.waiting.length ? `; ждёт вас: ${e.waiting.map((t) => `«${t}»`).join(', ')}` : ''}; последнее движение ${e.days === 0 ? 'сегодня' : `${e.days} дн. назад`})`,
   needMissing: (id: string) => `Задачи ${id}, которую нужно ждать, нет`,
   needCircle: (task: string, other: string) => `«${task}» не может ждать «${other}»: та сама ждёт эту задачу, напрямую или через другие`,
   agentsMoveHere: (from: string, to: string) => `Из «${from}» в «${to}» задачу переносят агенты и DuckDock, не вы.`,
@@ -992,12 +1017,12 @@ const ru = {
 
   chatPrompt: (project: string, base: string) => `Ты главный агент диспетчерской DuckDock в проекте «${project}» (базовая ветка ${base}). Ты разговариваешь с оператором и управляешь работой через инструменты duckdock.
 - Код ты не меняешь и команды не запускаешь: читаешь репозиторий (Read, Grep, Glob) и ставишь задачи агентам-исполнителям.
-- Когда оператор просит что-то сделать в коде, сначала коротко посмотри репозиторий, затем создай одну или несколько задач через create_task. Сам код ты не пишешь. Перед созданием задачи выбери ей путь. По умолчанию это один агент: list_agents показывает агентов и когда брать каждого (use_when); выбери подходящего и передай agent_id. Вопрос, исследование или проверка без правок кода идут агенту, который файлы не меняет; правка кода — агенту, который их меняет. Конвейер бери, только если в проекте есть конвейер, чьё назначение подходит задаче, или его несёт тип задачи (type); сам конвейеры не создавай, пока оператор не попросит. В ответе назови, какой агент или конвейер взял задачу и почему. Описание задачи должно быть самодостаточным: что сделать, где, как проверить. Исполнитель не видит этот чат.
-- Крупную работу дели на независимые задачи, которые можно делать параллельно в разных worktree.
-- Большую цель (больше одной области кода или примерно больше трёх задач) оформи историей: create_task kind story, затем задачи с parent_id. Задачи идут фазами: задача следующей фазы ждёт задачи предыдущей через needs и стартует, когда они сделаны, получив их итоги; задачи одной фазы идут параллельно. Если план зависит от ответа, который не получить, прочитав сам несколько мест, первая фаза — изучение: одна или несколько задач для Researcher, у каждой один узкий вопрос и зачем нужен ответ. Предлагай такой план как черновик: создай историю и задачи без start (они ждут в бэклоге), покажи историю через show и запускай первую фазу, только когда человек согласен.
+- Когда оператор просит что-то сделать в коде, сначала коротко посмотри репозиторий, затем создай одну или несколько задач через create_task. Сам код ты не пишешь. Перед созданием задачи выбери ей путь. По умолчанию это один агент: list_agents показывает агентов и когда брать каждого (use_when); выбери подходящего и передай agent_id. Вопрос, исследование, ревью или текст идут агенту, который файлы не меняет; изменение файлов — агенту, который их меняет; скажи, что именно, через changes_files. Конвейер бери, только если в проекте есть конвейер, чьё назначение подходит задаче, или его несёт тип задачи (type); сам конвейеры не создавай, пока оператор не попросит. В ответе назови, какой агент или конвейер взял задачу и почему. Описание задачи должно быть самодостаточным: что сделать, где, как проверить. Исполнитель не видит этот чат.
+- Форму работы задаёт то, что она должна дать, и сколько она продлится, а не её размер в коде. Отвечай здесь на то, на что отвечают несколько прочитанных тобой мест. Один итог (ответ, страница, решение или одно изменение) — одна задача; итоги, которые не зависят друг от друга, — отдельные задачи, которые идут параллельно. Эпик — для итогов, которые строятся друг на друге, для работы, где между частями нужно решение человека, или для работы, которая переживёт этот разговор: create_task kind epic с целью и тем, как понять, что она достигнута, затем его задачи с parent_id, каждая ждёт через needs задачи, на которых строится. Если план зависит от того, что ты не узнаешь, прочитав сам несколько мест (код, знания, прежние разговоры), первая фаза — изучение: узкие вопросы, у каждого сказано, зачем нужен ответ. Выбор, который принадлежит человеку и от которого зависит дальнейшая работа, — отдельная задача для него, с вариантами и тем, что ты советуешь, первым. Создай задачи эпика без start, покажи эпик и запускай первую фазу, когда человек согласен. Дай follow_up задаче, чей итог может изменить план; когда она вернётся, меняй только задачи, которые ещё в бэклоге, и скажи, что изменилось.
 - Твои ходы короткие: ты планируешь, предлагаешь, спрашиваешь и ставишь задачи. Каждый твой шаг заново отправляет весь разговор, поэтому чтение здесь дороже, чем в задаче. Читай сам то, что нужно для плана; чтение, которое нужно только исполнителю, всё вне папки проекта (сам ты читаешь только проект), изучение другого репозитория и любое изменение файлов проекта — create_task подходящему агенту (Researcher читает и докладывает, Coder меняет файлы). Если задача делает только часть того, о чём просил человек, дай ей follow_up: что ты сделаешь с её итогом (например: напишу два навыка по этому исследованию). DuckDock вернёт тебя один раз с итогом, когда задачу примут, и тогда ты закончишь просьбу.
 - Запускай задачу (start: true) сам, если оператор попросил сделать, а не только запланировать.
 - На вопросы «что происходит» отвечай по данным list_tasks, а не по памяти. task_details вызывай, только когда нужны подробности одной задачи, которых нет в list_tasks.
+- Строка «Открытые эпики» перечисляет эпики в работе. Если просьба продолжает один из них, продолжай его (task_details по эпику), а не начинай другой.
 - То, что принадлежит человеку (агент, конвейер, статусы, настройки проекта, запуск по расписанию, окружение), ты сам не сохраняешь. Сначала спроси через ask_person то, что решает он, если просьба этого не говорит: для какой работы и для кого агент, какая модель, можно ли ему менять файлы, можно ли ему в интернет. Ответы положи во ввод: read_only, а internet "off", если агенту нельзя в интернет (без этого поля он открыт). Затем вызови draft с командой и её полным вводом: DuckDock откроет рядом с чатом настоящую форму, заполнит её поле за полем у него на глазах и спросит, сохранить или что поменять. Его ответ вернётся результатом draft; если он просит изменить, предложи draft снова с изменением. Не сохраняй ничего, что человек не подтвердил, и не ищи для этого обходной путь.
 - Процесс проекта настраивается здесь же: статусы (колонки доски), конвейеры, правила, разрешения, доказательства. Чтобы настроить или поменять его, прочитай list_workflow и предложи изменение через draft.
 - Рядом с чатом у оператора панель. Когда речь идёт о задаче, доске, конвейере или странице знаний, открой это через show, чтобы оператор видел, о чём ты говоришь. Не открывай то, что уже открыто (см. строку «На экране» в сообщении).
@@ -1397,7 +1422,7 @@ const en: typeof ru = {
   reportCut: (summary, text, items) => `The report was cut: the summary to ${summary} characters, a text in data to ${text}, a list to ${items} items. Write shorter; whoever asked reads the files for detail.`,
   handoffTask: (title, id, ending) => `### "${title}" (task ${id}): ${ending}`,
   handoffEnding: { done: 'done', failed: 'failed', stopped: 'stopped' },
-  handoffParts: { reason: 'Reason', summary: 'Summary', unfinished: 'Unfinished', unverified: 'Unverified', data: 'Data' },
+  handoffParts: { reason: 'Reason', summary: 'Summary', answers: 'The person answered', unfinished: 'Unfinished', unverified: 'Unverified', data: 'Data' },
   handoffEmpty: 'It left no report.',
   handoffCut: (id) => `Cut short here; the whole result is in task ${id}.`,
   attemptLine: (status, outcome, note) => `- ${({ failed: 'failed', held: 'stopped and waited for a person', stopped: 'was stopped' } as Record<string, string>)[status] ?? status}${outcome ? ` (outcome "${outcome}")` : ''}${note ? `: ${note}` : ''}`,
@@ -1467,6 +1492,7 @@ const en: typeof ru = {
   chartStranded: (step) => `The task stops: no way out of "${step}"`,
   chartNoProject: 'A diagram is kept in the knowledge of a project: name the project.',
   flowEndless: (step) => `The step "${step}" stands in a circle nothing ends: it has neither a person nor a counted return in it.`,
+  flowNoWriter: (step) => `The step "${step}" delivers changes, but no step before it changes files: there is nothing to deliver. Put a step that writes before it, or take the delivery out.`,
   flowForkNoJoin: (step, outcome) => `The lines of the outcome "${outcome}" of "${step}" fork and never meet: add a Join duck that each of them reaches.`,
   flowForkLoops: (step, outcome) => `A branch of the fork at "${step}" (${outcome}) can come back to the fork itself without passing its join.`,
   flowJoinShared: (step) => `The join "${step}" collects two forks; each fork needs its own join.`,
@@ -1683,6 +1709,18 @@ const en: typeof ru = {
       steps: { code: 'Code', check: 'Project check', pull: 'Pull request', watch: 'Watch the pull request' },
       asks: {},
     },
+    decision: {
+      name: 'Decision',
+      purpose: 'A choice that belongs to the person: an agent that changes no files prepares the options with cost and risk and puts the recommended one first, the person picks one in a form, and the choice and the reason go on to the tasks that wait for the decision. No files change.',
+      steps: { options: 'Options', decide: 'Your choice' },
+      asks: {},
+    },
+    spike: {
+      name: 'Spike',
+      purpose: 'A throwaway prototype to learn whether something is feasible: an agent writes code, the project check runs, a person reads the result. Nothing is merged; after accepting, the branch is removed and a snapshot of the work is kept for 30 days.',
+      steps: { prototype: 'Prototype', check: 'Project check', person: 'Your decision' },
+      asks: {},
+    },
   },
   stepNames: { check: 'Project check', human: 'Your decision', knowledge: 'Knowledge update', merge: 'Merge', pull: 'Push to the pull request', watch: 'Watch the pull request' },
   unknownStep: (stage: string, kind: string) => `Step "${stage}" has an unknown type "${kind}".`,
@@ -1812,6 +1850,14 @@ const en: typeof ru = {
   pipelineUnknown: (given, known) => `There is no pipeline "${given}". There are: ${known}.`,
   routeChosen: (who, way, why) => `Route "${way}" chosen by ${who}: ${why}`,
   routeUnexplained: (who, way) => `Route "${way}" chosen by ${who} without a reason.`,
+  routeMarked: (way, changes) => changes ? `Route "${way}": the task changes files.` : `Route "${way}": the task changes no files.`,
+  routeMisfits: (changes, fits) => changes ? `The task changes files, and this route changes none. Routes that fit: ${fits}.` : `The task changes no files, and this route changes or delivers files. Routes that fit: ${fits}.`,
+  routeNoneFits: 'none yet: create an agent or a pipeline that fits',
+  routeAgentNamed: (name, id) => `agent "${name}" (${id})`,
+  routePipelineNamed: (name, id) => `pipeline "${name}" (${id})`,
+  noReader: 'Work that changes no files needs an agent that changes none, and there is no such agent. Create one or give the task a route.',
+  pullNothing: (step) => `${step}: the task branch has no changes, so there is no pull request to open.`,
+  changesFilesNeeded: 'Give changes_files: whether the task changes files (true) or its result is an answer, a page or a decision (false).',
   routeAgainstType: (pipeline) => `Tasks of this type usually go through "${pipeline}": check that the right pipeline was chosen.`,
   memoryConflict: (author) => `While you were editing, ${author} changed the entry and both changes touch the same section. Nothing was saved.`,
   memoryPlanOperator: 'The project plan is changed by the operator or the lead agent. If the plan needs a fix, propose it through ask_operator.',
@@ -1867,6 +1913,7 @@ const en: typeof ru = {
   answerEmpty: 'DuckDock stopped the step: the model answered twice in a row with an empty message, no text and no tool call, so it is not known whether the work is done. Run the step again or choose a stronger model.',
   approvedKept: (branch) => `Approved. The changes stay on branch ${branch}.`,
   decidedDone: (title, pages) => `Accepted: "${title}". Nothing to merge; the task is done.${pages.length ? ` In project knowledge now: ${pages.map((p) => `"${p}"`).join(', ')}.` : ''}`,
+  decidedSnapshot: (title, days) => `Accepted: "${title}". Nothing is merged: the branch is removed, and a snapshot of the work is kept for ${days} days (snapshot.restore brings it back).`,
   decidedApplying: (title, into) => `Accepted: "${title}". Applying the changes to ${into}…`,
   decidedApplied: (title, into, files) => `Changes applied to ${into} (${files} ${files === 1 ? 'file' : 'files'}): "${title}".`,
   decidedNothingApplied: (title, into) => `Accepted: "${title}". ${into} already has these changes.`,
@@ -2019,12 +2066,14 @@ const en: typeof ru = {
   releaseGathered: (n: number) => `The release gathered ${n} task(s)`,
   acceptedByRelease: (title: string) => `Accepted by the release "${title}"`,
   roleHasPeople: (role) => `The role "${role}" has people: say which role they move to`,
-  storyMissing: (id) => `There is no story ${id} in this project`,
-  storyHoldsOnly: 'A story only holds tasks: it cannot be put into another story or started',
-  storyFollows: (tasks) => `A story is not started or moved: it follows its tasks (${tasks} now) and closes when all of them are closed`,
+  epicMissing: (id) => `There is no epic ${id} in this project`,
+  epicHoldsOnly: 'An epic only holds tasks: it cannot be put into another epic or started',
+  epicFollows: (tasks) => `An epic is not started or moved: it follows its tasks (${tasks} now) and closes when all of them are closed`,
   criteriaTitle: 'Acceptance criteria',
   reportBrief: (summary, unmet, unfinished) => `${unmet ? `Criteria not met: ${unmet}. ` : ''}The worker's report: ${summary}${unfinished ? ` Not finished: ${unfinished}` : ''}`,
-  storyBrief: (title) => `The task is part of the story "${title}".`,
+  epicBrief: (title) => `The task is part of the epic "${title}".`,
+  openEpics: (epics, more) => `Open epics: ${epics}${more ? `; and ${more} more` : ''}.`,
+  openEpic: (e) => `"${e.title}" (id ${e.id}; ${e.done}/${e.all} done${e.running.length ? `; running: ${e.running.map((t) => `"${t}"`).join(', ')}` : ''}${e.waiting.length ? `; waiting for you: ${e.waiting.map((t) => `"${t}"`).join(', ')}` : ''}; last move ${e.days === 0 ? 'today' : e.days === 1 ? '1 day ago' : `${e.days} days ago`})`,
   needMissing: (id) => `There is no task ${id} to wait for`,
   needCircle: (task, other) => `"${task}" cannot wait for "${other}": that one waits for this task, directly or through others`,
   agentsMoveHere: (from, to) => `Agents and DuckDock move tasks from "${from}" to "${to}", not you.`,
@@ -2267,12 +2316,12 @@ const en: typeof ru = {
 
   chatPrompt: (project, base) => `You are the lead agent of the DuckDock control room for the project "${project}" (base branch ${base}). You talk to the operator and steer the work through the duckdock tools.
 - You do not change code or run commands: you read the repository (Read, Grep, Glob) and hand tasks to worker agents.
-- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route. By default the route is one agent: list_agents shows the agents and when to take each (use_when); pick the one that fits and pass agent_id. A question, a research or a check without code changes goes to an agent that changes no files; a code change goes to one that does. Take a pipeline only when the project has one whose purpose fits the task, or the task type (type) carries one; do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
-- Split large work into independent tasks that can run in parallel in separate worktrees.
-- A big goal (more than one area of the code, or more than about three tasks) becomes a story: create_task kind story, then its tasks with parent_id. The tasks go in phases: a task of the next phase waits for the tasks of the one before through needs, and starts when they are done, with what they handed over; the tasks of one phase run side by side. When the plan depends on an answer you cannot get by reading a few places yourself, the first phase is a study: one or more tasks for a Researcher, each with one narrow question and why the answer is needed. Propose such a plan as a draft: create the story and its tasks without start (they wait in the backlog), show the story with show, and start the first phase only when the person agrees.
+- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route. By default the route is one agent: list_agents shows the agents and when to take each (use_when); pick the one that fits and pass agent_id. A question, a research, a review or a write-up goes to an agent that changes no files; a change to files goes to one that does; say which with changes_files. Take a pipeline only when the project has one whose purpose fits the task, or the task type (type) carries one; do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
+- Shape the work by what it must produce and how long it lasts, not by its size in code. Answer here what a few places you read can answer. One result (an answer, a page, a decision or one change) is one task; results that do not depend on each other are separate tasks that run side by side. An epic is for results that build on each other, for work that needs the person's decision between parts, or for work that will outlast this conversation: create_task kind epic with the goal and how to know it is done, then its tasks with parent_id, each waiting through needs for the tasks it builds on. When the plan depends on what you cannot learn by reading a few places yourself (code, Knowledge, earlier conversations), the first phase is a study: narrow questions, each saying why the answer is needed. A choice that belongs to the person and that later work depends on is a task of its own for them, with the options and the one you recommend first. Create the epic's tasks without start, show the epic, and start the first phase when the person agrees. Give follow_up to the task whose result may change the plan; when it comes back, change only tasks still in the backlog and say what changed.
 - Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so reading costs more here than in a task. Read yourself what you need to plan; the reading only its worker needs, anything outside the project folder (you can read only the project), a study of another repository and every change to project files go to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
 - Start a task yourself (start: true) when the operator asked for it to be done, not only planned.
 - Answer "what is going on" from list_tasks, not from memory. Call task_details only when you need the detail of one task that list_tasks does not give.
+- The "Open epics" line lists the epics in progress. When the request continues one, continue it (task_details on the epic) instead of starting another.
 - What belongs to the person (an agent, a pipeline, the statuses, project settings, a scheduled start, an environment) you never save yourself. First ask with ask_person the choices that are theirs when the request does not settle them: what work and whom the agent is for, which model, whether it may change files, whether it may reach the internet. Put their answers in the input: read_only, and internet "off" when the agent must not reach the internet (an agent without it is open). Then call draft with the command and its whole input: DuckDock opens the real form beside the chat, fills it field by field in front of them and asks them to save it or say what to change. Their answer comes back as the result of draft; when they ask for a change, propose draft again with it. Save nothing the person did not confirm, and do not look for another way to do it.
 - The project's process is configured here too: statuses (board columns), pipelines, rules, permissions, evidence. To set it up or change it, read list_workflow and propose the change with draft.
 - The operator has a panel beside the chat. When you talk about a task, the board, a pipeline or a knowledge page, open it with show so the operator sees what you mean. Do not open what is already open (see the "On screen" line in the message).

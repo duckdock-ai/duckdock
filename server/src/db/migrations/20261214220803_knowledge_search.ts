@@ -1,7 +1,7 @@
 import type { Migration } from '../migrate.js';
 
 export const migration: Migration = {
-  id: '20261214183136_knowledge_search',
+  id: '20261214220803_knowledge_search',
   statements: [
     'DROP TABLE IF EXISTS memory_chunks_fts',
     'DROP TRIGGER IF EXISTS memory_fts_add',

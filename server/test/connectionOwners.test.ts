@@ -106,6 +106,9 @@ test('the pull request step gives git and gh the task author\'s access and keeps
   git(repo, 'remote', 'add', 'origin', 'https://github.com/duck/pond.git');
   git(repo, 'remote', 'set-url', '--push', 'origin', remote);
   git(repo, 'checkout', '-q', '-b', 'duckdock/pond');
+  writeFileSync(join(repo, 'pond.txt'), 'ducks\n');
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Pond');
   const path = process.env.PATH;
   process.env.PATH = `${state}${delimiter}${path ?? ''}`;
   process.env.HOSTING_STATE = state;

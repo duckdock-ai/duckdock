@@ -8,7 +8,7 @@ export type { Trigger } from './schema/index.js';
 const changed = () => announce({ type: 'state' });
 export const listTriggers = (): Trigger[] => orm.select().from(triggers).orderBy(asc(triggers.created)).all();
 export const getTrigger = (id: string): Trigger | undefined => orm.select().from(triggers).where(eq(triggers.id, id)).get();
-type Described = Pick<Trigger, 'project_id' | 'name' | 'cron' | 'title' | 'description' | 'pipeline_id' | 'enabled' | 'connection' | 'event' | 'inputs'>;
+type Described = Pick<Trigger, 'project_id' | 'name' | 'cron' | 'title' | 'description' | 'pipeline_id' | 'agent_id' | 'enabled' | 'connection' | 'event' | 'inputs'>;
 const WATCHED = ['connection', 'event', 'inputs'] as const;
 export function putTrigger(t: Described & { id?: string }): Trigger {
   const now = Date.now();

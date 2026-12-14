@@ -7,7 +7,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { api, type Project, type State, type Trigger } from '../platform/api';
+import { api, routeBody, routeOptions, type Project, type State, type Trigger } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT, type Dict } from '../platform/i18n';
 import { InsertValue, type ValueItems } from './StepValues';
@@ -41,9 +41,10 @@ function cronOf(preset: Preset, time: string, custom: string): string | null {
 
 const clock = (t: Dict, at: number) => new Date(at).toLocaleString(t.time.locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-type Draft = Pick<Trigger, 'name' | 'cron' | 'title' | 'description' | 'enabled' | 'connection' | 'event' | 'inputs'> & { id?: string; pipeline_id: string };
-const draftOf = (one: Trigger): Draft => ({ id: one.id, name: one.name, cron: one.cron, title: one.title, description: one.description, enabled: one.enabled, connection: one.connection, event: one.event, inputs: one.inputs, pipeline_id: one.pipeline_id ?? '' });
-const EMPTY: Draft = { name: '', cron: '0 9 * * 1-5', title: '', description: '', pipeline_id: '', enabled: true, connection: '', event: '', inputs: {} };
+type Draft = Pick<Trigger, 'name' | 'cron' | 'title' | 'description' | 'enabled' | 'connection' | 'event' | 'inputs'> & { id?: string; pipeline_id: string; agent_id: string };
+const draftOf = (one: Trigger): Draft => ({ id: one.id, name: one.name, cron: one.cron, title: one.title, description: one.description, enabled: one.enabled, connection: one.connection, event: one.event, inputs: one.inputs, pipeline_id: one.pipeline_id ?? '', agent_id: one.agent_id ?? '' });
+const routeValue = (d: Draft) => (d.agent_id ? `a:${d.agent_id}` : d.pipeline_id ? `p:${d.pipeline_id}` : '');
+const EMPTY: Draft = { name: '', cron: '0 9 * * 1-5', title: '', description: '', pipeline_id: '', agent_id: '', enabled: true, connection: '', event: '', inputs: {} };
 
 export function TriggerSettings({ project, state, notify }: { project: Project; state: State; notify: (m: string) => void }) {
   const t = useT();
@@ -99,7 +100,7 @@ function TriggerForm({ project, state, from, saved, notify, onDone }: FormProps)
   const cron = cronOf(preset, time, d.cron);
   const byEvent = preset === EVENT;
   const eventValues = useEventValues(byEvent ? eventOfDraft(state, d) : undefined);
-  const sent = { ...d, cron: cron ?? '', event: byEvent ? d.event : '', pipeline_id: d.pipeline_id || null, project_id: project.id };
+  const sent = { ...d, cron: cron ?? '', event: byEvent ? d.event : '', pipeline_id: d.pipeline_id || null, agent_id: d.agent_id || null, project_id: project.id };
   const timed = byEvent ? !!d.connection && !!d.event : !!cron;
   const save = () => api('/commands/trigger.save', 'POST', sent).then(() => { notify(t.triggers.saved(d.name)); onDone?.(); }).catch(fail);
   const remove = async () => { if (from.id && await ask(t.triggers.removeConfirm(from.name), t.triggers.remove)) api('/commands/trigger.remove', 'POST', { id: from.id }).catch(fail); };
@@ -109,7 +110,7 @@ function TriggerForm({ project, state, from, saved, notify, onDone }: FormProps)
     <FormCard
       name={d.name} onName={(name) => set({ name })} stored={!!from.id} removeLabel={t.triggers.remove} onRemove={() => { void remove(); }} onCancel={() => onDone?.()}
       canSave={dirty && !!d.name.trim() && !!d.title.trim() && timed} onSave={() => { void save(); }}
-      beside={<Selector label={t.triggers.pipeline} value={d.pipeline_id} onChange={(v) => set({ pipeline_id: v ?? '' })} options={[{ value: '', label: t.triggers.pipelineAuto }, ...state.pipelines.map((p) => ({ value: p.id, label: p.name }))]} />}
+      beside={<Selector label={t.triggers.route} value={routeValue(d)} onChange={(v) => set(v ? { pipeline_id: '', agent_id: '', ...routeBody(v) } : { pipeline_id: '', agent_id: '' })} options={[{ value: '', label: t.triggers.routeAuto }, ...routeOptions(state, t)]} />}
       more={from.id && <Button size="sm" variant="secondary" label={byEvent ? t.triggers.checkNow : t.triggers.runNow} onClick={fire} />}
     >
       <div className="grid2">

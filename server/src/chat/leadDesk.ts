@@ -21,7 +21,8 @@ import { CommandError, run, type Actor } from '../platform/command.js';
 import { readEntry } from '../knowledge/memory.js';
 import { KNOWLEDGE_SOURCES, searchConversations, taskReport, waitsFor } from '../db.js';
 import { pageLink } from '../knowledge/links.shared.js';
-import { taskCreate, taskMessage, taskUpdate } from '../tasks/taskCommands.js';
+import { CHANGES_FILES, taskCreate, taskMessage, taskUpdate } from '../tasks/taskCommands.js';
+import { ENDS_SAID, pipelineEnds } from '../flows/ends.js';
 import { foundByMeaning, outline, readSection } from '../knowledge/memory.js';
 import { outlineIndexed, readIndexed } from '../knowledge/sources.js';
 import { memoryPlace, memorySave, memorySection } from '../knowledge/memoryCommands.js';
@@ -39,7 +40,7 @@ const FOUND_MESSAGE_CHARS = 500;
 export const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) }] });
 const propsOf = (t: Task) => { const p = getProject(t.project_id); const r = p ? readableProps(projectProperties(p), taskValues(t)) : {}; return Object.keys(r).length ? r : undefined; };
 const projectNamed = (ref: string) => listProjects().find((p) => p.id === ref) ?? listProjects().find((p) => p.name.toLowerCase() === ref.trim().toLowerCase());
-const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'story' ? { kind: t.kind } : {}), story: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
+const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
 const URGENCY: WaitKind[] = ['stopped', 'question', 'held', 'accept', 'start'];
 function waitingFor(projectId: string, personId: string | undefined) {
@@ -113,20 +114,22 @@ export function taskTools({ project, lead, tool }: Desk) {
     tool('create_task', 'Create a task for a worker agent. The description must be self-contained. With start=true the task is queued at once; otherwise it stays in the backlog.', {
       title: z.string().min(MIN_TASK_TITLE_CHARS),
       description: z.string(),
-      pipeline_id: z.string().optional().describe('Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for: take one only when its purpose fits. Omit both this and agent_id to take the pipeline of the task type, else the project pipeline, else the first agent.'),
+      pipeline_id: z.string().optional().describe('Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for and how it ends: take one only when its purpose fits. With agent_id too, that agent does the work steps of the pipeline. Omit both this and agent_id to take the pipeline of the task type, else, for a change to files, the project pipeline, and for work that changes no files, an agent that changes none.'),
       route_reason: z.string().min(1).describe('Why this agent (or pipeline) fits the task, in one sentence naming what in its use_when or purpose matches. It is kept on the task for the person to check.'),
       type: z.string().optional().describe('Task type, an option of the project property Type (for example task, bug, small, research). A type may carry its own pipeline.'),
       agent_id: z.string().optional().describe('The one agent that does the task: the usual route. Pick it by use_when in list_agents; an agent that changes no files works in the project folder without a branch, and its result is accepted with nothing to merge.'),
+      changes_files: z.boolean().optional().describe(`${CHANGES_FILES} Required for every task but an epic.`),
       start: z.boolean().optional(),
       needs: z.array(z.string()).optional().describe('Ids of tasks that must be done before this one starts'),
-      kind: z.enum(['task', 'story']).optional().describe('story: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the story first, then its tasks with parent_id.'),
-      parent_id: z.string().optional().describe('Id of the story this task is part of'),
+      kind: z.enum(['task', 'epic']).optional().describe('epic: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the epic first, then its tasks with parent_id.'),
+      parent_id: z.string().optional().describe('Id of the epic this task is part of'),
       criteria: z.array(z.string()).optional().describe('Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.'),
       follow_up: z.string().optional().describe('When this task does only part of what the person asked: what you will do with its result to finish the request (for example: write the two skills from this study). The chat shows that you will continue, and the person can cancel it. DuckDock brings you back once with the result when the task is accepted. Leave it out when the task is the whole request: you hear about it with the person\'s next message.'),
       pages: z.array(z.string()).optional().describe('Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.'),
     }, async (a) => {
+      if (a.kind !== 'epic' && a.changes_files === undefined) return text(m().changesFilesNeeded);
       try {
-        const made = run(taskCreate, { project_id: project.id, title: a.title, description: a.description, pages: a.pages, pipeline: a.agent_id ? null : a.pipeline_id, agent_id: a.agent_id, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
+        const made = run(taskCreate, { project_id: project.id, title: a.title, description: a.description, pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
         return text({ ...brief(made), pipeline: getPipeline(made.pipeline_id)?.name });
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
     }),
@@ -135,7 +138,7 @@ export function taskTools({ project, lead, tool }: Desk) {
       id: z.string(), title: z.string().optional(), description: z.string().optional(), status: z.enum(['backlog', 'ready']).optional(),
       props: z.record(z.string(), z.unknown()).optional().describe('Task properties to set, by name, e.g. {"Priority": "High"}; null clears one. list_tasks shows the current values.'),
       needs: z.array(z.string()).optional().describe('Ids of the tasks this one waits for: the whole list, [] frees it. A queued task starts only when all of them are done.'),
-      parent_id: z.string().nullable().optional().describe('Id of the story to put the task into; null takes it out'),
+      parent_id: z.string().nullable().optional().describe('Id of the epic to put the task into; null takes it out'),
       criteria: z.array(z.string()).optional().describe('The whole list of acceptance criteria; replaces the old one and clears the ticks'),
     }, async (a) => attempt(() => brief(run(taskUpdate, a, lead)))),
 
@@ -160,7 +163,7 @@ export function agentTools({ project, turn, lead, tool }: Desk) {
     tool('list_agents', 'Worker agents and pipelines available in DuckDock. Pick an agent for a step by its use_when, not by its name or role; an agent with changes_files false can read and run but never edits the project.', {}, async () => text({
       agents: listAgents().map((a) => ({ id: a.id, name: a.name, use_when: a.about || undefined, role: a.role, changes_files: a.read_only !== 1, browser: a.browser === 1, runtime: a.runtime, model: a.model || 'default' })),
       models: await listModels('claude-code', null).then((list) => list.map((x) => x.id), () => []),
-      pipelines: listPipelines().map((p) => ({ id: p.id, name: p.name, for: p.purpose || undefined, stages: p.stages.map((s) => s.name), default: p.id === project.pipeline_id })),
+      pipelines: listPipelines().map((p) => ({ id: p.id, name: p.name, for: p.purpose || undefined, ends: ENDS_SAID[pipelineEnds(p)], stages: p.stages.map((s) => s.name), default: p.id === project.pipeline_id })),
     })),
   ];
 }
@@ -221,7 +224,7 @@ export function operatorTools({ project, turn, lead, tool }: Desk) {
     tool('propose_decision', `Put a decision before the operator: what happened to a task and the actions to choose from. The operator picks one and DuckDock carries it out; you do not. Actions: ${Object.entries(DECISION_ACTIONS).map(([id, x]) => `${id} (${x.hint}${x.comment ? '; needs comment: the text the task agent gets' : ''})`).join(', ')}. A task that waits for acceptance takes accept or apply, never both: apply when accepting it merges or delivers changes, accept when there are no changes or nothing is delivered; DuckDock refuses the wrong one. Say it in those words: "Accept result", "Apply changes". Put the option you recommend first.`, {
       task_id: z.string(), summary: z.string().describe('Two or three sentences: what happened and why a decision is needed'),
       options: z.array(z.object({ label: z.string().describe('Short name of the option, as on a button'), action: z.string(), comment: z.string().optional() })),
-    }, async (input) => attempt(() => { propose(project.id, input); return 'shown to the operator'; })),
+    }, async (input) => attempt(async () => { await propose(project.id, input); return 'shown to the operator'; })),
 
     tool('propose_improvement', 'Propose an improvement of DuckDock itself, the harness you work in, when it stands in the way of what the person asked: a tool or command you need does not exist, a rule or limit blocked a reasonable step, a pipeline or its purpose keeps sending work the wrong way, an agent prompt or skill is missing something. Say what you were trying to do, what stopped you and, when one of the allowed commands can make the change, the exact command. It lands in the improvements inbox for a person; nothing changes now, so go on with the work another way or tell the person. Not for the work of a task: that is create_task.', {
       attempted: z.string().describe('What you were trying to do when you ran into it'), ...proposalShape,

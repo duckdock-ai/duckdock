@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "0230dcd8-98db-49c4-9018-99d905845dcf",
+  "id": "a3fae0f9-7b5d-4942-ad75-f090e4f9558d",
   "prevIds": [
-    "c858be8a-d751-4089-9492-0efb7669d596"
+    "9064dbd8-1e8f-4028-b316-d6a53a6abb70"
   ],
   "ddl": [
     {
@@ -4073,6 +4073,16 @@
     {
       "table": "triggers",
       "name": "pipeline_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "triggers",
+      "name": "agent_id",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

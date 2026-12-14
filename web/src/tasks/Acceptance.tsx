@@ -2,15 +2,15 @@ import { Text } from '@astryxdesign/core/Text';
 import type { Task } from '../platform/api';
 import { MergeNote, type MergeState } from './MergeNote';
 import { useT } from '../platform/i18n';
-import { mergesNext } from './decision';
+import { appliesChanges, mergesNext } from './decision';
 import { PullRow } from '../platform/PullRow';
 
 
-export function useAcceptLabel(task: Task, sending: boolean): string {
+export function useAcceptLabel(task: Task, sending: boolean, merge: MergeState | null): string {
   const t = useT();
   if (sending) return t.task.sending;
   if (task.accept_label) return task.accept_label;
-  if (mergesNext(task)) return t.task.applyChanges;
+  if (appliesChanges(task, merge)) return t.task.applyChanges;
   return task.branch ? t.task.accept : t.task.acceptResult;
 }
 
