@@ -47,7 +47,7 @@ const concerns = (task: Task, me: string | null, scope: Scope): boolean => {
   return !task.author || task.author === me;
 };
 
-export const waitingOnMe = (tasks: Task[], me: string | null): number => tasks.filter((task) => !task.archived && task.kind !== 'story' && task.waiting && concerns(task, me, 'mine')).length;
+export const waitingOnMe = (tasks: Task[], me: string | null): number => tasks.filter((task) => !task.archived && task.kind !== 'epic' && task.waiting && concerns(task, me, 'mine')).length;
 
 interface CardProps { task: Task; isFirst: boolean; isOpen: boolean; onOpen: (id: string) => void; notify: (m: string) => void }
 
@@ -131,7 +131,7 @@ interface Props {
 export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, notify }: Props) {
   const t = useT();
   const [scope, setScope] = useState<Scope>('mine');
-  const own = tasks.filter((task) => task.kind !== 'story' && concerns(task, me, scope));
+  const own = tasks.filter((task) => task.kind !== 'epic' && concerns(task, me, scope));
   const needs = own.filter((task) => task.waiting).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
   const pages = useWaitingPages(projectId);

@@ -73,8 +73,8 @@
 .criterion span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .criterion.done span { color: var(--color-text-secondary); text-decoration: line-through; }
 .criterion input { margin-top: 4px; accent-color: var(--color-accent); }
-.story-task { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
-.story-task .link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; text-align: start; }
+.epic-task { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
+.epic-task .link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; text-align: start; }
 
 
 .account { display: flex; flex-direction: column; gap: var(--spacing-3); padding: var(--spacing-3); border: var(--border-width) solid var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-surface); min-width: 0; }

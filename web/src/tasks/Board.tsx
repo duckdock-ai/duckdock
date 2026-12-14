@@ -14,7 +14,7 @@ import { conditionsOf, EMPTY_FILTER, FIELD, nodesOf, readFilter, type Filter } f
 import { FilterBar } from './FilterBar';
 import { filteredTasks, filterFields, listOf } from './filterFields';
 import { taskMark } from './shownTasks';
-import { Stories, StoryChip } from './Stories';
+import { Epics, EpicChip } from './Epics';
 import { performerText } from '../flows/Flow';
 import { OptionChip, schemaOf, TYPE, valuesOf, type Property } from '../platform/props';
 import { TaskTable, type TableView } from './TaskTable';
@@ -33,7 +33,7 @@ import { HowStatuses, agentSteps, routeText } from '../platform/StatusRules';
 import { shownStatusOf } from './StatusLine';
 import { Popover } from '@astryxdesign/core/Popover';
 import { ask } from '../platform/confirm';
-import { api, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isStory, statusesOf, storyProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
+import { api, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isEpic, statusesOf, epicProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { WatchCardLine } from './WatchLine';
@@ -51,7 +51,7 @@ function useBoardView(project: Project, state: State, notify: (m: string) => voi
   const views = (state.views ?? []).filter((v) => v.project_id === project.id && v.collection === TASKS);
   const [picked, setPicked] = useState(() => localStorage.getItem(`${store}:picked`));
   const saved = views.find((v) => v.id === picked) ?? null;
-  const builtIn = picked === STORIES || picked === ARCHIVE ? picked : null;
+  const builtIn = picked === EPICS || picked === ARCHIVE ? picked : null;
   const pick = (id: string | null) => { if (id) localStorage.setItem(`${store}:picked`, id); else localStorage.removeItem(`${store}:picked`); setPicked(id); };
   const view = saved ? fromSaved(own, saved.settings) : own;
   const change = (f: Partial<BoardView>) => {
@@ -67,10 +67,10 @@ function passing(all: Task[], view: BoardView, project: Project, state: State): 
   const found = words.length ? all.filter((task) => words.every((w) => `${task.title} ${task.description}`.toLowerCase().includes(w))) : all;
   return filteredTasks(found, view.filter, project, state, Date.now());
 }
-function storyIn(filter: Filter): string {
+function epicIn(filter: Filter): string {
   const only = nodesOf(filter).length === 1 && 'and' in filter ? conditionsOf(filter)[0] : undefined;
-  if (only?.property !== FIELD.story) return '';
-  if (only.op === 'is_empty') return NO_STORY;
+  if (only?.property !== FIELD.epic) return '';
+  if (only.op === 'is_empty') return NO_EPIC;
   const values = listOf(only);
   return only.op === 'is' && values.length === 1 ? values[0] ?? '' : '';
 }
@@ -84,9 +84,9 @@ function planOf(t: Dict, project: Project, state: State, view: BoardView): Plan 
   return { layout: view.mode === 'table' ? 'table' : 'board', statuses, groupable, grouped, bySteps, ...(bySteps ? stepColumns(t, mainWay(bySteps), statuses, state) : columnsOf(t, grouped, statuses)) };
 }
 
-function dropChange(task: Task, col: string, story: string | null | undefined, plan: Plan): Record<string, unknown> | null {
-  const regrouped = story !== undefined && (task.parent_id ?? null) !== story;
-  const parent = regrouped ? { parent_id: story } : {};
+function dropChange(task: Task, col: string, epic: string | null | undefined, plan: Plan): Record<string, unknown> | null {
+  const regrouped = epic !== undefined && (task.parent_id ?? null) !== epic;
+  const parent = regrouped ? { parent_id: epic } : {};
   if (plan.grouped) return plan.colOf(task) === col && !regrouped ? null : { props: { [plan.grouped.id]: col || null }, ...parent };
   const status = plan.statuses.find((s) => s.id === col)?.state;
   if (!status) return null;
@@ -117,39 +117,39 @@ export function Board({ project, tasks, state, openTask, onOpen, notify }: Props
   const put = tasks.filter((task) => !!task.archived).length;
   const all = tasks.filter((task) => !!task.archived === archive);
   tasks = passing(all, view, project, state);
-  const story = storyIn(view.filter);
+  const epic = epicIn(view.filter);
 
-  const stories = all.filter(isStory);
-  const cards = tasks.filter((task) => !isStory(task));
-  const rows = story ? [...all.filter((task) => task.id === story), ...tasks] : tasks;
+  const epics = all.filter(isEpic);
+  const cards = tasks.filter((task) => !isEpic(task));
+  const rows = epic ? [...all.filter((task) => task.id === epic), ...tasks] : tasks;
   const plan = planOf(t, project, state, view);
   const onBoard = plan.layout === 'board' && !builtIn;
-  const lanes = view.lanes && stories.length > 0 && !story;
+  const lanes = view.lanes && epics.length > 0 && !epic;
   const [dragging, setDragging] = useState<Task | null>(null);
-  const dropInto = (col: string, id: string, story?: string | null) => {
+  const dropInto = (col: string, id: string, epic?: string | null) => {
     setDragging(null);
     const task = cards.find((x) => x.id === id);
-    const body = task ? dropChange(task, col, story, plan) : null;
+    const body = task ? dropChange(task, col, epic, plan) : null;
     if (task && body) void finishing(task, body, t).then((go) => (go ? api(`/tasks/${id}`, 'PATCH', body) : null)).catch((e: Error) => notify(e.message));
   };
   const columns = { cols: plan.cols, colOf: plan.colOf, state, openTask, onOpen, act, notify, dragging, onDrag: setDragging, onAdd: () => setAdding(true), onArchiveDone: () => { api(`/projects/${project.id}/archive-done`, 'POST').catch((e) => notify(e.message)); } };
 
   return (
     <div className="board-wrap">
-      <ViewTabs projectId={project.id} views={views} fixed={[{ id: STORIES, name: t.table.modes.stories }, { id: ARCHIVE, name: put > 0 ? `${t.table.modes.archive} ${put}` : t.table.modes.archive }]} picked={saved?.id ?? builtIn} onPick={pick} current={toSaved(view, FIRST_SAVED)} notify={notify}
+      <ViewTabs projectId={project.id} views={views} fixed={[{ id: EPICS, name: t.table.modes.epics }, { id: ARCHIVE, name: put > 0 ? `${t.table.modes.archive} ${put}` : t.table.modes.archive }]} picked={saved?.id ?? builtIn} onPick={pick} current={toSaved(view, FIRST_SAVED)} notify={notify}
         end={<FindTasks query={view.query} onChange={(query) => shown.change({ query })} />}
       />
-      <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} story={story} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
-      {adding && <NewTask project={project} state={state} stories={stories} story={story} shows={saved} route={given} onDone={() => { setAdding(false); setGiven(undefined); }} notify={notify} />}
+      <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} epic={epic} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
+      {adding && <NewTask project={project} state={state} epics={epics} epic={epic} shows={saved} route={given} onDone={() => { setAdding(false); setGiven(undefined); }} notify={notify} />}
       <AllHidden count={all.length} shown={tasks.length} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
-      {builtIn === STORIES && <Stories project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
+      {builtIn === EPICS && <Epics project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
       {((plan.layout === 'table' && !builtIn) || archive) && (
         <>
           {archive && !all.length && <Text type="supporting" color="secondary">{t.board.archiveEmpty(project.archive_days ?? 0)}</Text>}
           <TaskList act={act} notify={notify} groups={archive ? undefined : { list: plan.cols.map((c) => ({ id: c.id, name: c.name, hideEmpty: c.hideEmpty, mark: <span className={`pip pip-${c.color}`} /> })), of: plan.colOf }} tasks={rows} schema={schemaOf(project)} statuses={plan.statuses} state={state} view={view.table} onView={(table) => change({ table })} openTask={openTask} onOpen={onOpen} />
         </>
       )}
-      {onBoard && (lanes ? <Lanes columns={columns} cards={cards} stories={stories} onDrop={dropInto} /> : <Columns {...columns} tasks={cards} onDrop={(col, id) => dropInto(col, id)} className="board" />)}
+      {onBoard && (lanes ? <Lanes columns={columns} cards={cards} epics={epics} onDrop={dropInto} /> : <Columns {...columns} tasks={cards} onDrop={(col, id) => dropInto(col, id)} className="board" />)}
     </div>
   );
 }
@@ -159,15 +159,15 @@ function FindTasks({ query, onChange }: { query: string; onChange: (query: strin
   return <label className={`view-find${query ? ' filled' : ''}`}><NavIcon name="search" /><input type="search" value={query} onChange={(e) => onChange(e.target.value)} placeholder={t.table.search} aria-label={t.table.search} /></label>;
 }
 
-interface BoardBarProps { shown: Shown; plan: Plan; project: Project; state: State; all: Task[]; story: string; hidden: number; onAdd: () => void; notify: (m: string) => void }
+interface BoardBarProps { shown: Shown; plan: Plan; project: Project; state: State; all: Task[]; epic: string; hidden: number; onAdd: () => void; notify: (m: string) => void }
 const LAYOUT_ICON: Record<(typeof LAYOUTS)[number], IconName> = { board: 'board', table: 'list' };
 
-function BoardBar({ shown, plan, project, state, all, story, hidden, onAdd, notify }: BoardBarProps) {
+function BoardBar({ shown, plan, project, state, all, epic, hidden, onAdd, notify }: BoardBarProps) {
   const t = useT();
   const { view, builtIn, change } = shown;
   const { layout, grouped, bySteps } = plan;
   const onBoard = layout === 'board' && !builtIn;
-  const stories = all.filter(isStory);
+  const epics = all.filter(isEpic);
   return (
     <div className="view-bar">
       <div className="view-switch" role="tablist" aria-label={t.table.view}>
@@ -176,7 +176,7 @@ function BoardBar({ shown, plan, project, state, all, story, hidden, onAdd, noti
       <FilterBar filter={view.filter} fields={filterFields(t, project, state, all)} onChange={(filter) => change({ filter })} hidden={hidden} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
       <span className="spacer" />
       {onBoard && <Popover label={t.moves.howTitle} width={420} placement="below" alignment="end" content={<HowStatuses project={project} state={state} />}><Button variant="ghost" size="sm" label={t.moves.howTitle} /></Popover>}
-      {onBoard && <DisplayMenu shown={shown} plan={plan} steps={!!projectFlow(project, state)} lanes={stories.length > 0 && !story} />}
+      {onBoard && <DisplayMenu shown={shown} plan={plan} steps={!!projectFlow(project, state)} lanes={epics.length > 0 && !epic} />}
       <ReleaseButton project={project} tasks={state.tasks} notify={notify} />
       {(layout === 'table' || grouped || bySteps) && !builtIn && <Button variant="ghost" size="sm" label={t.board.addTask} onClick={onAdd} />}
     </div>
@@ -202,27 +202,27 @@ function DisplayMenu({ shown: { view, change }, plan: { groupable, grouped, bySt
   const columns = [{ id: STATUSES, name: t.views.groupByStatus }, ...(steps ? [{ id: STEPS, name: t.views.groupBySteps }] : []), ...groupable.map((p) => ({ id: p.id, name: t.views.groupByProp(p.name) }))];
   const items = [
     { type: 'section' as const, id: 'columns', title: t.views.groupBy, items: columns.map((one) => ({ label: `${one.id === now ? PICKED : ''}${one.name}`, onClick: () => change({ group: one.id }) })) },
-    ...(lanes ? [{ type: 'section' as const, id: 'lanes', title: t.views.rows, items: [{ label: `${view.lanes ? PICKED : ''}${t.board.byStory}`, onClick: () => change({ lanes: !view.lanes }) }] }] : []),
+    ...(lanes ? [{ type: 'section' as const, id: 'lanes', title: t.views.rows, items: [{ label: `${view.lanes ? PICKED : ''}${t.board.byEpic}`, onClick: () => change({ lanes: !view.lanes }) }] }] : []),
   ];
   return <DropdownMenu button={{ label: t.views.display, variant: 'ghost', size: 'sm' }} alignment="end" items={items} />;
 }
 
-function Lanes({ columns, cards, stories, onDrop }: { columns: Omit<ColumnsProps, 'tasks' | 'className'>; cards: Task[]; stories: Task[]; onDrop: (col: string, id: string, story: string | null) => void }) {
+function Lanes({ columns, cards, epics, onDrop }: { columns: Omit<ColumnsProps, 'tasks' | 'className'>; cards: Task[]; epics: Task[]; onDrop: (col: string, id: string, epic: string | null) => void }) {
   const t = useT();
   return (
     <div className="lanes">
       <Columns {...columns} tasks={cards} headsOnly className="board lane-heads" />
-      {[...stories, null].map((story) => {
-        const own = cards.filter((x) => (x.parent_id ?? null) === (story?.id ?? null));
-        const progress = story ? storyProgress(story, columns.state.tasks) : null;
-        if (!story && !own.length) return null;
+      {[...epics, null].map((epic) => {
+        const own = cards.filter((x) => (x.parent_id ?? null) === (epic?.id ?? null));
+        const progress = epic ? epicProgress(epic, columns.state.tasks) : null;
+        if (!epic && !own.length) return null;
         return (
-          <section key={story?.id ?? NO_STORY} className="story-lane">
+          <section key={epic?.id ?? NO_EPIC} className="epic-lane">
             <header className="lane-head">
-              {story ? <button className="link" onClick={() => columns.onOpen(story.id)}><StoryChip story={story} /></button> : <Text color="secondary">{t.board.noStory}</Text>}
-              {progress && <Text type="supporting" color="secondary" hasTabularNumbers>{t.board.storyTasks(progress.done, progress.tasks.length)}</Text>}
+              {epic ? <button className="link" onClick={() => columns.onOpen(epic.id)}><EpicChip epic={epic} /></button> : <Text color="secondary">{t.board.noEpic}</Text>}
+              {progress && <Text type="supporting" color="secondary" hasTabularNumbers>{t.board.epicTasks(progress.done, progress.tasks.length)}</Text>}
             </header>
-            <Columns {...columns} tasks={own} bare onDrop={(col, id) => onDrop(col, id, story?.id ?? null)} className="board lane-row" />
+            <Columns {...columns} tasks={own} bare onDrop={(col, id) => onDrop(col, id, epic?.id ?? null)} className="board lane-row" />
           </section>
         );
       })}
@@ -230,7 +230,7 @@ function Lanes({ columns, cards, stories, onDrop }: { columns: Omit<ColumnsProps
   );
 }
 
-const NO_STORY = '-';
+const NO_EPIC = '-';
 function stepColumns(t: Dict, way: Stage[], statuses: ReturnType<typeof statusesOf>, state: State): { cols: Col[]; colOf: (task: Task) => string } {
   const landing = (s: Status) => statuses.find((x) => x.state === s && isLanding(x, statuses));
   const end = (s: Status, extra: Partial<Col> = {}): Col[] => { const at = landing(s); return at ? [{ id: at.id, name: at.name, color: at.color, hint: t.status[s].hint, droppable: true, state: s, ...extra }] : []; };
@@ -307,7 +307,7 @@ const STATUSES = '';
 const OTHER = '$other';
 const WAITING: Status[] = ['backlog', 'ready', 'done', 'blocked'];
 const LAYOUTS = ['board', 'table'] as const;
-const STORIES = '$stories';
+const EPICS = '$epics';
 const ARCHIVE = '$archive';
 interface BoardView { mode: (typeof LAYOUTS)[number]; group: string; query: string; filter: Filter; table: TableView; lanes: boolean }
 const TASKS = 'tasks';
@@ -423,7 +423,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: 
           <code>{stalled ? t.common.noActivityFor(elapsed(task.heartbeat, now, t)) : task.activity || `${harbourWord(t.common.harbour, task.id, now)}…`}</code>
         </div>
       )}
-      {parent && <div className="card-meta"><button className="link" onClick={(e) => { e.stopPropagation(); onOpen(parent.id); }}><StoryChip story={parent} /></button></div>}
+      {parent && <div className="card-meta"><button className="link" onClick={(e) => { e.stopPropagation(); onOpen(parent.id); }}><EpicChip epic={parent} /></button></div>}
       <CardMarks task={task} />
       {asker && <div className="card-meta"><Text type="supporting" color="secondary" maxLines={1}>{t.board.answerFor(asker.title)}</Text></div>}
       {waits.length > 0 && <div className="card-meta card-waits" title={waits.map((x) => x.title).join('\n')}><Text type="supporting" color="secondary" maxLines={2}>{stoppedNeed ? t.board.waitsStopped(stoppedNeed.title, reportOf(stoppedNeed).held?.text ?? '') : t.board.waitsFor(waits.length, waits[0]?.title ?? '')}</Text></div>}
@@ -488,8 +488,8 @@ function RouteChoice({ project, state, options, route, onPick }: RouteChoiceProp
   );
 }
 
-interface NewTaskProps { project: Project; state: State; stories: Task[]; shows: SavedView | null; story: string; route?: string; onDone: () => void; notify: (m: string) => void }
-function NewTask({ project, state, stories, story: first, shows, route: given, onDone, notify }: NewTaskProps) {
+interface NewTaskProps { project: Project; state: State; epics: Task[]; shows: SavedView | null; epic: string; route?: string; onDone: () => void; notify: (m: string) => void }
+function NewTask({ project, state, epics, epic: first, shows, route: given, onDone, notify }: NewTaskProps) {
   const t = useT();
   const [changes, setChanges] = useState(() => routeChanges(state, given));
   const options = routeOptions(state, t, changes);
@@ -497,7 +497,7 @@ function NewTask({ project, state, stories, story: first, shows, route: given, o
   const [description, setDescription] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [pages, setPages] = useState<string[]>([]);
-  const [story, setStory] = useState(first || NO_STORY);
+  const [epic, setEpic] = useState(first || NO_EPIC);
   const start = startOf(project, state, shows, options.find((o) => o.value.startsWith('a:'))?.value ?? options[0]?.value ?? '', changes);
   const { types } = start;
   const [type, setType] = useState(start.first);
@@ -510,7 +510,7 @@ function NewTask({ project, state, stories, story: first, shows, route: given, o
   const missing = form ? missingOf(fieldsOf(form, t.lang), values) : undefined;
   const blocked = !title.trim() || !!missing;
   const save = (status?: Status) =>
-    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(story === NO_STORY ? {} : { parent_id: story }), ...routeBody(route), changes_files: changes, ...(form ? { inputs: values } : {}) })
+    api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(epic === NO_EPIC ? {} : { parent_id: epic }), ...routeBody(route), changes_files: changes, ...(form ? { inputs: values } : {}) })
       .then((t) => (status ? api(`/tasks/${t.id}`, 'PATCH', { status }) : null))
       .then(onDone)
       .catch((e) => notify(e.message));
@@ -525,7 +525,7 @@ function NewTask({ project, state, stories, story: first, shows, route: given, o
           <KnowledgeEditor compact value="" onChange={setDescription} />
         </div>
         {types.length > 0 && <Selector label={t.board.type} options={types.map((o) => ({ value: o.id, label: o.name }))} value={type} onChange={(v) => v && setType(v)} />}
-        {stories.length > 0 && <Selector label={t.board.story} options={[{ value: NO_STORY, label: t.board.noStory }, ...stories.map((x) => ({ value: x.id, label: x.title }))]} value={story} onChange={(v) => v && setStory(v)} />}
+        {epics.length > 0 && <Selector label={t.board.epic} options={[{ value: NO_EPIC, label: t.board.noEpic }, ...epics.map((x) => ({ value: x.id, label: x.title }))]} value={epic} onChange={(v) => v && setEpic(v)} />}
         {form && (
           <section className="start-form">
             <Text type="label">{t.form.startForm}</Text>

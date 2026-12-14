@@ -87,8 +87,8 @@ export interface Connection {
   detail: string; version: string; has_secret: boolean; spent_today: number; auth_modes: AuthMode[];
   provider: string; base_url: string; models: string; reason: string; limited_until: number | null; own_account: boolean; runtimes: string[];
 }
-export const isStory = (task: Pick<Task, 'kind'>) => task.kind === 'story';
-export function storyProgress(story: Pick<Task, 'id'>, tasks: Task[]) { const own = tasks.filter((t) => t.parent_id === story.id); return { tasks: own, done: own.filter((t) => t.status === 'done').length }; }
+export const isEpic = (task: Pick<Task, 'kind'>) => task.kind === 'epic';
+export function epicProgress(epic: Pick<Task, 'id'>, tasks: Task[]) { const own = tasks.filter((t) => t.parent_id === epic.id); return { tasks: own, done: own.filter((t) => t.status === 'done').length }; }
 export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>, tasks: Task[]): Task[] => needsOf(task).flatMap((id) => tasks.filter((t) => t.id === id && !waitEnds(task, t)));
 export const isStopped = (task: Pick<Task, 'status'>): boolean => task.status === STOPPED_STATUS;
 export const answersFor = (task: Pick<Task, 'called_by' | 'pipeline_id'>, tasks: Task[]): Task | undefined => (task.called_by && !task.pipeline_id ? tasks.find((one) => one.id === task.called_by) : undefined);
@@ -107,7 +107,7 @@ export interface Task { pages?: string; inputs?: string; called_by?: string | nu
   steered?: boolean;
   id: string; project_id: string; title: string; description: string; status: Status;
   needs?: string;
-  kind?: 'task' | 'story';
+  kind?: 'task' | 'epic';
   parent_id?: string | null;
   criteria?: string;
   report?: string;

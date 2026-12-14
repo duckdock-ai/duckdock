@@ -2,7 +2,7 @@ import { spentOf, tokensCount } from '../platform/PulseNote';
 import { useMemo } from 'react';
 import { taskMark } from './shownTasks';
 import { Blob, lookOf } from '../agents/Blob';
-import { taskRoute, taskStatus, type ProjectStatus, type State, type Task, isStory } from '../platform/api';
+import { taskRoute, taskStatus, type ProjectStatus, type State, type Task, isEpic } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { PropValue, sortKey, valuesOf, type Property } from '../platform/props';
 import { RecordTable, type Column, type RowGroups, type TableSort } from '../platform/RecordTable';
@@ -13,7 +13,7 @@ export type TableView = TableSort;
 const STEP_BLOB = 20;
 
 const byUpdate = (a: Task, b: Task) => a.updated - b.updated;
-function underStories(ordered: Task[]): Task[] {
+function underEpics(ordered: Task[]): Task[] {
   const listed = new Set(ordered.map((x) => x.id));
   return ordered.flatMap((x) => (x.parent_id && listed.has(x.parent_id) ? [] : [x, ...ordered.filter((c) => c.parent_id === x.id)]));
 }
@@ -22,9 +22,9 @@ export function TaskTable({ tasks, schema, statuses, state, view, onView, openTa
   const t = useT();
   const columns = useMemo((): Column<Task>[] => {
     const when = (ts: number) => new Date(ts).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    const step = (task: Task) => { const { pipeline, stage, agent } = taskRoute(task, state); return isStory(task) ? '' : <span className="step-cell">{agent && <Blob look={lookOf(agent)} size={STEP_BLOB} busy={task.status === 'running'} />}{stage?.name ?? (pipeline ? pipeline.name : agent?.name ?? '')}</span>; };
+    const step = (task: Task) => { const { pipeline, stage, agent } = taskRoute(task, state); return isEpic(task) ? '' : <span className="step-cell">{agent && <Blob look={lookOf(agent)} size={STEP_BLOB} busy={task.status === 'running'} />}{stage?.name ?? (pipeline ? pipeline.name : agent?.name ?? '')}</span>; };
     return [
-      { id: 'title', name: t.table.task, key: (x) => x.title.toLowerCase(), className: (x) => `title${x.parent_id ? ' in-story' : ''}${isStory(x) ? ' story' : ''}`, cell: (x) => <div><StatusMark status={x.status} label={t.status[x.status].title} /><span title={x.title}>{x.title}</span></div> },
+      { id: 'title', name: t.table.task, key: (x) => x.title.toLowerCase(), className: (x) => `title${x.parent_id ? ' in-epic' : ''}${isEpic(x) ? ' epic' : ''}`, cell: (x) => <div><StatusMark status={x.status} label={t.status[x.status].title} /><span title={x.title}>{x.title}</span></div> },
       { id: 'status', name: t.table.status, key: (x) => { const shown = taskStatus(x, statuses); return shown ? statuses.indexOf(shown) : statuses.length; }, cell: (x) => <span className={`chip chip-${taskStatus(x, statuses)?.color ?? 'gray'}`}>{taskStatus(x, statuses)?.name ?? t.status[x.status].title}</span> },
       { id: 'step', name: t.table.step, dim: true, cell: step },
       ...schema.map((p): Column<Task> => ({ id: p.id, name: p.name, minor: true, key: (x) => sortKey(p, valuesOf(x)[p.id]), cell: (x) => <PropValue prop={p} value={valuesOf(x)[p.id]} /> })),
@@ -33,5 +33,5 @@ export function TaskTable({ tasks, schema, statuses, state, view, onView, openTa
       { id: 'quick', name: '', className: () => 'quick', cell: (x) => <TaskQuick task={x} act={act} notify={notify} onOpen={onOpen} /> },
     ];
   }, [t, schema, statuses, state, act, notify, onOpen]);
-  return <RecordTable rows={tasks} columns={columns} idOf={(x) => x.id} sort={view} onSort={onView} open={openTask} onOpen={onOpen} none={t.table.none} tie={byUpdate} arrange={underStories} mark={taskMark} groups={groups} pick={{ ids: picked, onChange: onPick, label: (x) => t.task.bulkPick(x.title), all: t.task.bulkPickAll }} />;
+  return <RecordTable rows={tasks} columns={columns} idOf={(x) => x.id} sort={view} onSort={onView} open={openTask} onOpen={onOpen} none={t.table.none} tie={byUpdate} arrange={underEpics} mark={taskMark} groups={groups} pick={{ ids: picked, onChange: onPick, label: (x) => t.task.bulkPick(x.title), all: t.task.bulkPickAll }} />;
 }

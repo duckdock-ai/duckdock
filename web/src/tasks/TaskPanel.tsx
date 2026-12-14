@@ -51,7 +51,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { useFeedWindow } from '../platform/useFeedWindow';
 import { shownStatusOf, StatusLine } from './StatusLine';
 import { HeldBar, QuestionBar, StoppedBar } from './WaitBars';
-import { api, tellTask, statusesOf, STATUS_EVENT, type ProjectStatus, criteriaOf, isStory, isStopped, reportOf, needsOf, storyProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
+import { api, tellTask, statusesOf, STATUS_EVENT, type ProjectStatus, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
 import { MiniRoute } from '../flows/MiniRoute';
@@ -114,14 +114,14 @@ function Criteria({ task, onChange }: { task: Task; onChange: (criteria: { text:
   );
 }
 
-function StoryTasks({ story, state, onAdd }: { story: Task; state: State; onAdd: (title: string) => void }) {
+function EpicTasks({ epic, state, onAdd }: { epic: Task; state: State; onAdd: (title: string) => void }) {
   const t = useT();
-  const { tasks, done } = storyProgress(story, state.tasks);
+  const { tasks, done } = epicProgress(epic, state.tasks);
   return (
     <div className="criteria">
-      {tasks.length > 0 && <Text type="supporting" color="secondary">{t.task.storyDone(done, tasks.length)}</Text>}
+      {tasks.length > 0 && <Text type="supporting" color="secondary">{t.task.epicDone(done, tasks.length)}</Text>}
       <TaskLinks tasks={tasks} />
-      <AddLine label={t.task.storyAdd} hint={t.task.storyAddHint} onAdd={onAdd} />
+      <AddLine label={t.task.epicAdd} hint={t.task.epicAddHint} onAdd={onAdd} />
     </div>
   );
 }
@@ -147,7 +147,7 @@ function Needs({ task, state, onChange }: { task: Task; state: State; onChange: 
       })}
       <PickField
         adds label={t.task.needAdd} hint={t.task.needHint} placeholder={`+ ${t.task.needAdd}`} value=""
-        options={others.filter((x) => !needs.includes(x.id) && x.status !== 'done' && !isStory(x)).sort((a, b) => projectOf(a).localeCompare(projectOf(b))).map((x) => ({ value: x.id, label: x.title, hint: [...new Set([projectOf(x), t.status[x.status].title, taskRoute(x, state).stage?.name ?? ''])].filter(Boolean).join(' · '), mark: <StatusMark status={x.status} label={t.status[x.status].title} /> }))}
+        options={others.filter((x) => !needs.includes(x.id) && x.status !== 'done' && !isEpic(x)).sort((a, b) => projectOf(a).localeCompare(projectOf(b))).map((x) => ({ value: x.id, label: x.title, hint: [...new Set([projectOf(x), t.status[x.status].title, taskRoute(x, state).stage?.name ?? ''])].filter(Boolean).join(' · '), mark: <StatusMark status={x.status} label={t.status[x.status].title} /> }))}
         onPick={(v) => onChange([...needs, v])}
       />
       {after.length > 0 && <span className="needs-after"><Text type="supporting" color="secondary">{t.task.neededBy}</Text>{after.map((x) => <Fragment key={x.id}>{link(x)}</Fragment>)}</span>}
@@ -155,7 +155,7 @@ function Needs({ task, state, onChange }: { task: Task; state: State; onChange: 
   );
 }
 
-const NO_STORY = '-';
+const NO_EPIC = '-';
 const ROUTE_BLOB = 28;
 
 const WIDE_KEY = 'duckdock.task.wide';
@@ -253,12 +253,12 @@ function WorkProps({ task, project, state, act }: Pick<Props, 'task' | 'project'
       <dd><SkillPicker label={t.skills.title} isLabelHidden hint={t.skills.taskHint} value={parseSkills(task.skills)} onChange={(names) => act(api(`/tasks/${task.id}`, 'PATCH', { skills: names }))} /></dd></div>
       <div className="prop"><dt>{t.taskPages.title}</dt>
       <dd><PagePicker projectId={task.project_id} isLabelHidden value={parseSkills(task.pages)} onChange={(pages) => act(api(`/tasks/${task.id}`, 'PATCH', { pages }))} /></dd></div>
-      <div className="prop"><dt>{t.task.propStory}</dt>
+      <div className="prop"><dt>{t.task.propEpic}</dt>
       <dd>
         <PickField
-          label={t.task.propStory} hint={t.task.storyHint} placeholder={t.task.noStory} value={task.parent_id ?? NO_STORY}
-          options={[{ value: NO_STORY, label: t.task.noStory }, ...state.tasks.filter((x) => x.project_id === task.project_id && isStory(x)).map((x) => { const progress = storyProgress(x, state.tasks); return { value: x.id, label: x.title, hint: t.task.storyDone(progress.done, progress.tasks.length), mark: <StatusMark status={x.status} label={t.status[x.status].title} /> }; })]}
-          onPick={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { parent_id: v === NO_STORY ? null : v }))}
+          label={t.task.propEpic} hint={t.task.epicHint} placeholder={t.task.noEpic} value={task.parent_id ?? NO_EPIC}
+          options={[{ value: NO_EPIC, label: t.task.noEpic }, ...state.tasks.filter((x) => x.project_id === task.project_id && isEpic(x)).map((x) => { const progress = epicProgress(x, state.tasks); return { value: x.id, label: x.title, hint: t.task.epicDone(progress.done, progress.tasks.length), mark: <StatusMark status={x.status} label={t.status[x.status].title} /> }; })]}
+          onPick={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { parent_id: v === NO_EPIC ? null : v }))}
         />
       </dd></div>
     </>
@@ -270,7 +270,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
   const inRelease = task.release_id ? state.tasks.find((x) => x.id === task.release_id) : undefined;
   return (
     <dl className="props">
-      {!isStory(task) && <WorkProps task={task} project={project} state={state} act={act} />}
+      {!isEpic(task) && <WorkProps task={task} project={project} state={state} act={act} />}
       {schemaOf(project).map((p) => (
         <div className="prop" key={p.id}><dt>{p.name}</dt><dd><PropField prop={p} value={valuesOf(task)[p.id]} empty={t.table.empty} onChange={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { props: { [p.id]: v } }))} />{task.fields_damaged?.includes(p.id) && <Text type="supporting" color="secondary">{t.task.fieldDamaged}</Text>}</dd></div>
       ))}
@@ -296,7 +296,7 @@ function Overview({ task, state, editable, act, notify }: Pick<Props, 'task' | '
       <StartValues task={task} state={state} />
       <CallLinks task={task} state={state} />
       {heldBy(task, state.tasks).length > 0 && <section><h3>{t.release.holds(heldBy(task, state.tasks).length)}</h3><ReleaseTasks release={task} tasks={state.tasks} /></section>}
-      {isStory(task) && <section><h3>{t.task.propTasks}</h3><StoryTasks story={task} state={state} onAdd={(title) => act(api('/tasks', 'POST', { project_id: task.project_id, title, parent_id: task.id }))} /></section>}
+      {isEpic(task) && <section><h3>{t.task.propTasks}</h3><EpicTasks epic={task} state={state} onAdd={(title) => act(api('/tasks', 'POST', { project_id: task.project_id, title, parent_id: task.id }))} /></section>}
       <section><h3>{t.task.propCriteria}</h3><Criteria task={task} onChange={(criteria) => act(api(`/tasks/${task.id}`, 'PATCH', { criteria }))} /></section>
       <TaskDecisions task={task} />
     </div>
@@ -396,7 +396,7 @@ function StateBar({ task, project, state, events, busy, act, onReview, notify }:
   if (task.status === 'done') return <AcceptedBar task={task} project={project} busy={busy} act={act} />;
   const returned = reportOf(task).decided?.kind === 'returned';
   if (returned && (task.status === 'ready' || task.status === 'running')) return <DecidedBar task={task} />;
-  if (task.kind !== 'story' && (task.status === 'backlog' || task.status === 'ready')) return <StartBar task={task} busy={busy} act={act} />;
+  if (task.kind !== 'epic' && (task.status === 'backlog' || task.status === 'ready')) return <StartBar task={task} busy={busy} act={act} />;
   return null;
 }
 
@@ -527,9 +527,9 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const showRail = (on: boolean) => { localStorage.setItem(RAIL_KEY, on ? ON : OFF); setRail(on); };
   const t = useT();
   const running = task.status === 'running';
-  const story = isStory(task);
+  const epic = isEpic(task);
   const [picked, setTab] = useState(running ? 'chat' : OVERVIEW);
-  const tab = story ? OVERVIEW : picked;
+  const tab = epic ? OVERVIEW : picked;
   const proposed = (state.proposals ?? []).filter((p) => p.task_id === task.id).length;
   const [busy, setBusy] = useState(false);
   const editable = !task.session_id && !running;
@@ -559,14 +559,14 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
         <TaskTitle task={task} editable={editable} act={act} />
         <StateBar task={task} project={project} state={state} events={feed.events} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
-        {!story && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
-        {!story && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
+        {!epic && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
+        {!epic && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
       </div>
       <div className="task-body">
         <div className="task-col">
           {tab === OVERVIEW && <Account task={task} notify={notify} />}
           {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} act={act} notify={notify} />}
-          {tab === OVERVIEW && !story && <TaskComments task={task} events={feed.events} act={act} />}
+          {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} act={act} onStop={stop} />}
           {tab !== OVERVIEW && tab !== 'chat' && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
         </div>

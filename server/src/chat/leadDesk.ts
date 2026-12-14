@@ -39,7 +39,7 @@ const FOUND_MESSAGE_CHARS = 500;
 export const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) }] });
 const propsOf = (t: Task) => { const p = getProject(t.project_id); const r = p ? readableProps(projectProperties(p), taskValues(t)) : {}; return Object.keys(r).length ? r : undefined; };
 const projectNamed = (ref: string) => listProjects().find((p) => p.id === ref) ?? listProjects().find((p) => p.name.toLowerCase() === ref.trim().toLowerCase());
-const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'story' ? { kind: t.kind } : {}), story: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
+const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
 const URGENCY: WaitKind[] = ['stopped', 'question', 'held', 'accept', 'start'];
 function waitingFor(projectId: string, personId: string | undefined) {
@@ -117,16 +117,16 @@ export function taskTools({ project, lead, tool }: Desk) {
       route_reason: z.string().min(1).describe('Why this agent (or pipeline) fits the task, in one sentence naming what in its use_when or purpose matches. It is kept on the task for the person to check.'),
       type: z.string().optional().describe('Task type, an option of the project property Type (for example task, bug, small, research). A type may carry its own pipeline.'),
       agent_id: z.string().optional().describe('The one agent that does the task: the usual route. Pick it by use_when in list_agents; an agent that changes no files works in the project folder without a branch, and its result is accepted with nothing to merge.'),
-      changes_files: z.boolean().optional().describe(`${CHANGES_FILES} Required for every task but a story.`),
+      changes_files: z.boolean().optional().describe(`${CHANGES_FILES} Required for every task but an epic.`),
       start: z.boolean().optional(),
       needs: z.array(z.string()).optional().describe('Ids of tasks that must be done before this one starts'),
-      kind: z.enum(['task', 'story']).optional().describe('story: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the story first, then its tasks with parent_id.'),
-      parent_id: z.string().optional().describe('Id of the story this task is part of'),
+      kind: z.enum(['task', 'epic']).optional().describe('epic: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the epic first, then its tasks with parent_id.'),
+      parent_id: z.string().optional().describe('Id of the epic this task is part of'),
       criteria: z.array(z.string()).optional().describe('Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.'),
       follow_up: z.string().optional().describe('When this task does only part of what the person asked: what you will do with its result to finish the request (for example: write the two skills from this study). The chat shows that you will continue, and the person can cancel it. DuckDock brings you back once with the result when the task is accepted. Leave it out when the task is the whole request: you hear about it with the person\'s next message.'),
       pages: z.array(z.string()).optional().describe('Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.'),
     }, async (a) => {
-      if (a.kind !== 'story' && a.changes_files === undefined) return text(m().changesFilesNeeded);
+      if (a.kind !== 'epic' && a.changes_files === undefined) return text(m().changesFilesNeeded);
       try {
         const made = run(taskCreate, { project_id: project.id, title: a.title, description: a.description, pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
         return text({ ...brief(made), pipeline: getPipeline(made.pipeline_id)?.name });
@@ -137,7 +137,7 @@ export function taskTools({ project, lead, tool }: Desk) {
       id: z.string(), title: z.string().optional(), description: z.string().optional(), status: z.enum(['backlog', 'ready']).optional(),
       props: z.record(z.string(), z.unknown()).optional().describe('Task properties to set, by name, e.g. {"Priority": "High"}; null clears one. list_tasks shows the current values.'),
       needs: z.array(z.string()).optional().describe('Ids of the tasks this one waits for: the whole list, [] frees it. A queued task starts only when all of them are done.'),
-      parent_id: z.string().nullable().optional().describe('Id of the story to put the task into; null takes it out'),
+      parent_id: z.string().nullable().optional().describe('Id of the epic to put the task into; null takes it out'),
       criteria: z.array(z.string()).optional().describe('The whole list of acceptance criteria; replaces the old one and clears the ticks'),
     }, async (a) => attempt(() => brief(run(taskUpdate, a, lead)))),
 

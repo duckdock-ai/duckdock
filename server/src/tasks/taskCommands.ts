@@ -11,7 +11,7 @@ import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps }
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, define, isPerson, personOf } from '../platform/command.js';
-import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, storyTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
+import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
 import { steer, stopRun } from '../flows/agentRun.js';
 import { sharesCopy } from '../flows/joinStep.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
@@ -31,10 +31,10 @@ const CRITERION_LENGTH = 500;
 const criterion = z.union([z.string().trim().min(1).max(CRITERION_LENGTH).transform((text): Criterion => ({ text, done: false })), z.object({ text: z.string().trim().min(1).max(CRITERION_LENGTH), done: z.boolean().default(false) })]);
 const criteriaInput = z.array(criterion).max(MAX_CRITERIA);
 
-function storyFor(projectId: string, id: string): string {
-  const story = getTask(id);
-  if (!story || story.project_id !== projectId || story.kind !== 'story') throw new CommandError('not_found', m().storyMissing(id));
-  return story.id;
+function epicFor(projectId: string, id: string): string {
+  const epic = getTask(id);
+  if (!epic || epic.project_id !== projectId || epic.kind !== 'epic') throw new CommandError('not_found', m().epicMissing(id));
+  return epic.id;
 }
 
 const MAX_NEEDS = 20;
@@ -110,7 +110,7 @@ function noteOrigin(task: Task, actor: Actor, route: Omit<Route, 'chooser'> & { 
   if (actor.kind === 'lead') setTask(task.id, { conversation_id: actor.conversationId ?? null, follow_up: route.followUp ?? '' }, false);
   if (actor.kind === 'lead' && route.followUp) addChat(task.project_id, 'follow_up', JSON.stringify({ task_id: task.id, title: task.title, plan: route.followUp }), actor.conversationId ? { conversationId: actor.conversationId } : {});
   if (actor.kind === 'external') addEvent(task.id, 'system', 'dock', m().createdBy(actorName(actor)));
-  if (task.kind !== 'story') noteRoute(task, { ...route, chooser: actor.kind === 'operator' ? undefined : actorName(actor) });
+  if (task.kind !== 'epic') noteRoute(task, { ...route, chooser: actor.kind === 'operator' ? undefined : actorName(actor) });
   if (actor.kind === 'agent' && route.agent) answerFor(task, actor.taskId);
 }
 
@@ -166,12 +166,12 @@ export const taskCreate = define({
     const free = actor.kind !== 'agent';
     const { pipeline, agent, typed } = routeFor(project, input, free);
     const inputs = startValues(project.id, pipeline, input.inputs);
-    const story = input.kind === 'story';
-    if (story && (input.parent_id || input.start)) throw new CommandError('invalid', m().storyHoldsOnly);
+    const epic = input.kind === 'epic';
+    if (epic && (input.parent_id || input.start)) throw new CommandError('invalid', m().epicHoldsOnly);
     const task = createTask({
       project_id: project.id, title: input.title, description: input.description, kind: input.kind, author: authorFor(actor) ?? '', origin: actor.kind,
-      parent_id: input.parent_id ? storyFor(project.id, input.parent_id) : null,
-      pipeline_id: story ? null : pipeline?.id ?? null, agent_id: story ? null : agent?.id ?? (pipeline ? null : listAgents()[0]?.id ?? null),
+      parent_id: input.parent_id ? epicFor(project.id, input.parent_id) : null,
+      pipeline_id: epic ? null : pipeline?.id ?? null, agent_id: epic ? null : agent?.id ?? (pipeline ? null : listAgents()[0]?.id ?? null),
     });
     fillNew(task, input, free);
     if (inputs) setTask(task.id, { inputs: JSON.stringify(inputs) }, false);
@@ -223,8 +223,8 @@ function contentFor(task: Task, input: UpdateInput): Partial<Task> {
   if (input.needs) f.needs = JSON.stringify(needsFor(task, input.needs));
   if (input.criteria) f.criteria = JSON.stringify(input.criteria);
   if (input.parent_id !== undefined) {
-    if (task.kind === 'story') throw new CommandError('invalid', m().storyHoldsOnly);
-    f.parent_id = input.parent_id ? storyFor(task.project_id, input.parent_id) : null;
+    if (task.kind === 'epic') throw new CommandError('invalid', m().epicHoldsOnly);
+    f.parent_id = input.parent_id ? epicFor(task.project_id, input.parent_id) : null;
   }
   return f;
 }
@@ -269,7 +269,7 @@ export const taskUpdate = define({
   run: (input, actor): Task => {
     const task = reach(input.id, actor);
     const f = contentFor(task, input);
-    if (task.kind === 'story' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().storyFollows(storyTasks(task.id).length));
+    if (task.kind === 'epic' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
     Object.assign(f, rerouteFor(task, input));
     if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
     const skips = f.status === 'done' && skipsDelivery(task);
@@ -303,7 +303,7 @@ export const taskWaitFor = define({
 
 function ownRoute(id: string, actor: Actor): Task {
   const task = reach(id, actor);
-  if (task.kind === 'story') throw new CommandError('invalid', m().storyFollows(storyTasks(task.id).length));
+  if (task.kind === 'epic') throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
   return task;
 }
 

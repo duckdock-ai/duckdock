@@ -47,15 +47,15 @@ export function noteReport(taskId: string, part: TaskReport) {
   const task = getTask(taskId);
   if (task) setTask(taskId, { report: JSON.stringify({ ...taskReport(task), ...part }) }, false);
 }
-export const storyTasks = (storyId: string): Task[] => orm.select().from(tasks).where(eq(tasks.parent_id, storyId)).orderBy(asc(tasks.created)).all();
+export const epicTasks = (epicId: string): Task[] => orm.select().from(tasks).where(eq(tasks.parent_id, epicId)).orderBy(asc(tasks.created)).all();
 export const releaseTasks = (releaseId: string): Task[] => orm.select().from(tasks).where(eq(tasks.release_id, releaseId)).orderBy(asc(tasks.created)).all();
 export const waitingOn = (id: string): Task[] => orm.select().from(tasks).where(like(tasks.needs, `%"${id}"%`)).all();
-function syncStory(storyId: string) {
-  const story = getTask(storyId);
-  const children = storyTasks(storyId);
-  if (!story || !children.length) return;
+function syncEpic(epicId: string) {
+  const epic = getTask(epicId);
+  const children = epicTasks(epicId);
+  if (!epic || !children.length) return;
   const done = children.every((t) => t.status === 'done');
-  if (done !== (story.status === 'done')) setTask(story.id, { status: done ? 'done' : 'backlog' });
+  if (done !== (epic.status === 'done')) setTask(epic.id, { status: done ? 'done' : 'backlog' });
 }
 export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>): Task[] => taskNeeds(task).map((id) => getTask(id)).filter((t): t is Task => !!t && !waitEnds(task, t));
 export const readyTasks = (projectId: string): Task[] =>
@@ -64,7 +64,7 @@ export const runningTasks = (projectId: string): Task[] => orm.select().from(tas
 export function createTask(t: { project_id: string; title: string; description?: string; agent_id?: string | null; pipeline_id?: string | null; kind?: TaskKind; parent_id?: string | null; author?: string; origin?: string }): Task {
   const now = Date.now();
   const task = orm.insert(tasks).values({ id: newId(), project_id: t.project_id, title: t.title, description: t.description ?? '', agent_id: t.agent_id ?? null, pipeline_id: t.pipeline_id ?? null, created: now, updated: now, kind: t.kind ?? 'task', parent_id: t.parent_id ?? null, author: t.author ?? '', origin: t.origin ?? '' }).returning().get();
-  if (t.parent_id) syncStory(t.parent_id);
+  if (t.parent_id) syncEpic(t.parent_id);
   announce({ type: 'task', task });
   told('taskCreated', { taskId: task.id });
   return task;
@@ -77,8 +77,8 @@ export function setTask(id: string, f: TaskChange, touch = true): Task | undefin
   const task = getTask(id);
   if (task && was && was.status !== task.status) noteMove(task, was.status);
   if (task) announce({ type: 'task', task });
-  if (left && left !== task?.parent_id) syncStory(left);
-  if (task?.parent_id && (f.status !== undefined || f.parent_id !== undefined)) syncStory(task.parent_id);
+  if (left && left !== task?.parent_id) syncEpic(left);
+  if (task?.parent_id && (f.status !== undefined || f.parent_id !== undefined)) syncEpic(task.parent_id);
   return task;
 }
 export function claimTask(id: string, activity: string): Task | undefined {
@@ -87,7 +87,7 @@ export function claimTask(id: string, activity: string): Task | undefined {
   if (!task) return undefined;
   noteMove(task, 'ready', BY_DOCK);
   announce({ type: 'task', task });
-  if (task.parent_id) syncStory(task.parent_id);
+  if (task.parent_id) syncEpic(task.parent_id);
   return task;
 }
 export const NO_RUN = '';
@@ -115,7 +115,7 @@ export function inputLeft(id: string, taken: string): string {
 
 export function deleteTask(id: string) {
   const gone = getTask(id);
-  const touched = [...storyTasks(id), ...releaseTasks(id), ...waitingOn(id)].map((t) => t.id);
+  const touched = [...epicTasks(id), ...releaseTasks(id), ...waitingOn(id)].map((t) => t.id);
   const now = Date.now();
   orm.transaction((tx) => {
     tx.update(tasks).set({ updated: now }).where(eq(tasks.parent_id, id)).run();
@@ -124,6 +124,6 @@ export function deleteTask(id: string) {
     tx.delete(runs).where(eq(runs.task_id, id)).run();
   });
   for (const taskId of touched) { const task = getTask(taskId); if (task) announce({ type: 'task', task }); }
-  if (gone?.parent_id) syncStory(gone.parent_id);
+  if (gone?.parent_id) syncEpic(gone.parent_id);
   announce({ type: 'task_deleted', id });
 }

@@ -62,7 +62,7 @@ interface Choice { id: string; name: string }
 interface Field { id: string; name: string; words: string[]; options: Choice[] | null }
 const FIELD_WORDS: Record<string, string[]> = {
   [FIELD.status]: ['status', 'state'], [FIELD.step]: ['step', 'stage'], [FIELD.agent]: ['agent', 'assignee'], [FIELD.author]: ['author', 'created by'],
-  [FIELD.story]: ['story', 'parent'], [FIELD.pipeline]: ['pipeline', 'flow'], [FIELD.title]: ['title', 'name'], [FIELD.created]: ['created'],
+  [FIELD.epic]: ['epic', 'parent'], [FIELD.pipeline]: ['pipeline', 'flow'], [FIELD.title]: ['title', 'name'], [FIELD.created]: ['created'],
   [FIELD.updated]: ['updated', 'changed'], [FIELD.done]: ['done', 'completed', 'finished'], [FIELD.tokens]: ['tokens', 'spent'],
   [FIELD.waits]: ['waits for', 'waits_for', 'blocked by'], [FIELD.branch]: ['branch', 'has branch'], [FIELD.pull]: ['pull request', 'pr', 'has pr'],
 };
@@ -71,7 +71,7 @@ function fieldsOf(project: Project, schema: Property[]): Field[] {
   const steps = [...new Set(listPipelines().flatMap((p) => flowOf({ pipeline_id: p.id, run_id: null })?.stages.map((s) => s.name) ?? []))].map((name) => ({ id: name, name }));
   const options: Record<string, Choice[] | null> = {
     [FIELD.status]: projectStatuses(project), [FIELD.step]: steps, [FIELD.agent]: listAgents(), [FIELD.author]: members(),
-    [FIELD.story]: tasks.filter((t) => t.kind === 'story').map((t) => ({ id: t.id, name: t.title })), [FIELD.pipeline]: listPipelines(),
+    [FIELD.epic]: tasks.filter((t) => t.kind === 'epic').map((t) => ({ id: t.id, name: t.title })), [FIELD.pipeline]: listPipelines(),
     [FIELD.waits]: tasks.map((t) => ({ id: t.id, name: t.title })),
   };
   const builtIn = Object.entries(FIELD_WORDS).map(([id, words]) => ({ id, name: words[0] ?? id, words, options: options[id] ?? null }));
@@ -123,8 +123,8 @@ export const viewSave = define({
   effect: 'write',
   description: 'Create a saved view of the project tasks, or change one by id: its name, layout (board or table), filter, sort. '
     + 'A filter is {"and":[…]} or {"or":[…]}; an item is a condition {property, op, value} or one nested group {"and":[conditions]} / {"or":[conditions]}. '
-    + 'property is a task property name, or one of: status, step, agent, author, story, pipeline, title, created, changed, done, tokens, waits for, branch, pr. '
-    + 'op by kind: choices (status, step, agent, author, story, pipeline, waits for, select properties) is, is_not, any_of, none_of, is_empty, is_not_empty; '
+    + 'property is a task property name, or one of: status, step, agent, author, epic, pipeline, title, created, changed, done, tokens, waits for, branch, pr. '
+    + 'op by kind: choices (status, step, agent, author, epic, pipeline, waits for, select properties) is, is_not, any_of, none_of, is_empty, is_not_empty; '
     + 'text (title, text properties) contains, not_contains, is, is_not, is_empty, is_not_empty; numbers (tokens) greater, less, between, is, is_not, is_empty, is_not_empty; '
     + 'dates (created, changed, done, date properties) is, is_not, before, after, between, is_empty, is_not_empty; yes/no (branch, pr, checkboxes) is, is_not with "true" or "false". '
     + 'value is a name or id, a list of them for any_of / none_of, two values for between; a date is YYYY-MM-DD or today, yesterday, tomorrow, past_week, past_month, this_week, last_week, next_week, this_month, last_month, next_month.',

@@ -3,7 +3,7 @@ import { command, type Instance } from '../duckdock.js';
 import { tally, type Grade, type GradeContext, type Made, type MadeTask } from '../lib/grade.js';
 import { MINUTE_MS, type BatteryTask, type KnowledgeSeed, type PipelineSeed } from '../battery/types.js';
 
-export const EPIC = 'story';
+export const EPIC = 'epic';
 const TIMEOUT_MINUTES = 8;
 const WEIGHT = {
   a1: { none: 1 },
