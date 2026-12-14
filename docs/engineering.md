@@ -439,6 +439,9 @@ run its own `DUCKDOCK_HOME`, so a test never opens the live data.
 - **No mocks of our own code.** Use the real database in the test's home, a real git repository in a
   temporary folder, the real command. An outside service is replaced by its recorded answer (the
   examples in `server/src/services/catalog/examples/`), never by the network or a real key.
+- **A server a test starts listens on `127.0.0.1`**, the address its requests go to (`hostname` in
+  `Bun.serve`). On macOS a server on every address shares its port with a later listener on
+  `127.0.0.1` from another process, which then gets its requests (`server/test/loopbackServers.test.ts`).
 - **No sleeps to wait for a state and no retries in a test.** Wait for the event, or poll the state
   with a named timeout (`server/test/instance.ts`); a sleep is only for letting a time pass that the
   test is about, such as a cache's time to live, and its constant says so. A test that passes only sometimes is a bug in the test or the code: find which. In CI, `scripts/test-ci.ts`

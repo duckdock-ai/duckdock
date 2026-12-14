@@ -8,6 +8,7 @@ export function fakeModel(replies: Reply[], fallback?: Reply): FakeModel {
   const seen: FakeModel['seen'] = [];
   const queue = [...replies];
   const server = Bun.serve({
+    hostname: '127.0.0.1',
     port: 0,
     idleTimeout: 0,
     async fetch(request) {
