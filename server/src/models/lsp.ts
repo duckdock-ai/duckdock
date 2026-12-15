@@ -3,6 +3,7 @@ import { confinedProgram } from '../agents/adapters/duckdock/sandbox.js';
 import type { Isolation } from '../agents/adapters/types.js';
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
+import { holdChild } from '../platform/serverStop.js';
 
 const ANSWER_MS = 120_000;
 const HEADER_END = '\r\n\r\n';
@@ -41,6 +42,7 @@ function within<T>(promise: Promise<T>, what: string): Promise<T> {
 export function startLsp(command: string, args: string[], cwd: string, isolation: Isolation | null): Lsp {
   const how = confinedProgram(command, args, isolation);
   const child = spawn(how.file, how.args, { cwd, stdio: ['pipe', 'pipe', 'ignore'] });
+  holdChild(child);
   const waiting = new Map<number, Waiting>();
   const last = new Map<string, unknown>();
   const active = new Set<string>();

@@ -1,0 +1,63 @@
+const STEP_WITHIN_MS = 3_000;
+const STOPPED_CLEANLY = 0;
+const STOP_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
+
+interface Child {
+  readonly pid?: number | undefined;
+  readonly exitCode: number | null;
+  readonly signalCode: NodeJS.Signals | null;
+  kill(signal: NodeJS.Signals): boolean;
+  once(event: 'exit' | 'error', listener: () => void): unknown;
+}
+
+const held = new Map<Promise<void>, () => void>();
+const lastSteps: (() => void)[] = [];
+const firstSteps: (() => Promise<unknown> | void)[] = [];
+let stopping: Promise<void> | null = null;
+
+const running = (child: Child) => child.exitCode === null && child.signalCode === null;
+
+export function killGroup(child: Child): void {
+  if (!child.pid || !running(child)) return;
+  try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+}
+
+export function holdChild(child: Child): void {
+  if (!running(child)) return;
+  const ended = new Promise<void>((resolve) => {
+    child.once('exit', () => resolve());
+    child.once('error', () => resolve());
+  });
+  held.set(ended, () => killGroup(child));
+  void ended.then(() => { held.delete(ended); });
+}
+
+export const whenServerStops = (step: () => Promise<unknown> | void): void => { firstSteps.push(step); };
+export const lastWhenServerStops = (step: () => void): void => { lastSteps.push(step); };
+
+const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const within = (work: Promise<unknown>, ms: number) => new Promise<void>((resolve) => {
+  const timer = setTimeout(resolve, ms);
+  void work.finally(() => { clearTimeout(timer); resolve(); });
+});
+
+async function endChildren(): Promise<void> {
+  const waiting = [...held];
+  for (const [, end] of waiting) end();
+  await within(Promise.all(waiting.map(([ended]) => ended)), STEP_WITHIN_MS);
+}
+
+async function stopAll(): Promise<void> {
+  await within(Promise.allSettled(firstSteps.map(async (step) => step())), STEP_WITHIN_MS);
+  await endChildren();
+  for (const step of lastSteps) {
+    try { step(); } catch (e) { console.error('duckdock stop step failed:', said(e)); }
+  }
+  process.exit(STOPPED_CLEANLY);
+}
+
+export const stopServer = (): Promise<void> => (stopping ??= stopAll());
+
+export function stopOnSignals(): void {
+  for (const signal of STOP_SIGNALS) process.on(signal, () => void stopServer());
+}

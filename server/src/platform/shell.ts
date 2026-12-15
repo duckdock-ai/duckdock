@@ -1,5 +1,6 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { m } from './i18n.js';
+import { holdChild, killGroup } from './serverStop.js';
 import { stopSignal } from './stopSignal.js';
 import { SECOND_MS } from './units.js';
 
@@ -14,16 +15,12 @@ export const ENDED = { exited: 'exited', timedOut: 'timedOut', stopped: 'stopped
 export type Ending = (typeof ENDED)[keyof typeof ENDED];
 export interface Ran { code: number | null; stdout: string; stderr: string; ended: Ending }
 
-function killGroup(child: ChildProcess) {
-  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
-  try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
-}
-
 export function runBounded(file: string, args: string[], run: Bounded): Promise<Ran> {
   const signal = run.signal ?? stopSignal();
   if (signal?.aborted) return Promise.resolve({ code: null, stdout: '', stderr: '', ended: ENDED.stopped });
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, { cwd: run.cwd, env: run.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    holdChild(child);
     let stdout = '';
     let stderr = '';
     let ended: Ending = ENDED.exited;

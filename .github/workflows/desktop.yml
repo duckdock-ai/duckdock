@@ -80,7 +80,7 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
         run: bun desktop/src/tools/build.ts ${CHANNEL:+--feed=$CHANNEL}
       - name: The packages exist, install silently, and the installed server starts on a throwaway data folder
-        if: inputs.smoke != false
+        if: format('{0}', inputs.smoke) != 'false'
         env:
           CHANNEL: ${{ inputs.channel }}
         run: bun desktop/src/tools/smoke.ts --installed ${CHANNEL:+--feed=$CHANNEL}

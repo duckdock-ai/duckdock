@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readJson } from '../../platform/stored.js';
+import { holdChild } from '../../platform/serverStop.js';
 import { m } from '../../platform/i18n.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -225,6 +226,7 @@ async function* run(spec: RunSpec, gate: Gate, place: { token: string; gateway: 
   const how = launchOf(spec, argsFor(spec, tools.args, hook), codexEnv(spec.env, tools.env), { proxy: place.gateway.url, scratch: place.scratch });
   const child = spawn(how.file, how.args, { cwd: spec.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: how.env });
   gate.child = child;
+  holdChild(child);
   spec.abort.signal.addEventListener('abort', () => child.kill('SIGTERM'));
   spec.halt?.addEventListener('abort', () => child.kill('SIGTERM'));
   let stderr = '';

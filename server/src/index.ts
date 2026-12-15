@@ -61,6 +61,7 @@ import { interfaceRoutes } from './routes/interface.js';
 import { HTTP, LOOPBACK, OPERATOR_MCP_PATH, askedPort, body, command, listensOn, localUrl, ownFramesOnly, type Ctx, type Env } from './platform/http.js';
 import { PORT_TAKEN_EXIT, forgetListening, noteListening } from './platform/listening.js';
 import { DUCKDOCK_HOME } from './platform/home.js';
+import { stopOnSignals, whenServerStops } from './platform/serverStop.js';
 import { keepLog } from './admin/logfile.js';
 import { arrive, prepareLocalKey, settleOwner } from './people/people.ee.js';
 import { recoverDeliveries, watchChatDelivery } from './notify/deliveries.js';
@@ -124,6 +125,7 @@ const PORT_TAKEN = 'EADDRINUSE';
 const BACKUP_EVERY_MS = 21_600_000;
 
 keepLog();
+stopOnSignals();
 openDatabase();
 rechunkIfChanged();
 startTerms();
@@ -313,6 +315,7 @@ function listen(): Bun.Server<undefined> {
   }
 }
 const listener = listen();
+whenServerStops(() => listener.stop(true));
 listensOn(listener.port ?? askedPort());
 noteListening(DUCKDOCK_HOME, listener.port ?? askedPort());
 console.log(`duckdock server: ${localUrl()}`);

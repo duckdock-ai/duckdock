@@ -18,6 +18,8 @@ const HEALTH_PATH = '/healthz';
 const PAGE_MARK = '<div id="root">';
 const READY_WAIT_MS = 60_000;
 const READY_POLL_MS = 500;
+const STOP_WAIT_MS = 10_000;
+const STOPPED_CLEANLY = 0;
 const LOOPBACK = '127.0.0.1';
 const EXECUTABLE_MODE = 0o755;
 const ANY_PORT = 0;
@@ -111,10 +113,13 @@ async function checkServer(resources: Resources, label: string) {
     if (!healthy) await Bun.sleep(READY_POLL_MS);
   }
   const page = healthy ? await text(`${base}/`) : undefined;
-  server.kill();
+  if (server.exitCode === null) await server.stdin.end();
+  const ended = await Promise.race([server.exited, Bun.sleep(STOP_WAIT_MS).then(() => null)]);
+  if (ended === null) server.kill();
   await server.exited;
   rmSync(home, { recursive: true, force: true });
   if (!healthy) refuse(`the ${label} server did not answer ${HEALTH_PATH} within ${READY_WAIT_MS} ms`);
+  if (ended !== STOPPED_CLEANLY) refuse(`the ${label} server did not stop cleanly within ${STOP_WAIT_MS} ms of its input closing: ${ended ?? 'still running'}`);
   if (!page?.includes(PAGE_MARK)) refuse(`the ${label} server answered ${HEALTH_PATH} but did not serve the interface page`);
   console.log(`desktop smoke: the ${label} server answers ${HEALTH_PATH} and serves the interface`);
 }
