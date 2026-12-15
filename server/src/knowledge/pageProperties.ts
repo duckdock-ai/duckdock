@@ -40,6 +40,7 @@ export const areaPropertiesSet = define({
     setPageData(id, { properties: JSON.stringify(schema) });
     return schema;
   },
+  touches: ({ id }) => [{ kind: 'page', id, act: 'changes' }],
 });
 
 export const pagePropsSet = define({
@@ -58,4 +59,5 @@ export const pagePropsSet = define({
     setPageData(id, { props: JSON.stringify(next) });
     return readableProps(schema, next);
   },
+  touches: ({ id }) => [{ kind: 'page', id, act: 'changes' }],
 });

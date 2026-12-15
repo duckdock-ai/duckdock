@@ -6,6 +6,7 @@ import { useT } from '../platform/i18n';
 import { useMemoryList, type ListedPage } from '../platform/memoryList';
 import { showPage } from '../platform/route';
 import { SourceLine } from '../knowledge/PageSource';
+import { ReturnPage } from '../knowledge/ReturnPage';
 import { waitsConfirmation } from '../../../server/src/knowledge/pageSource.shared';
 
 export const useWaitingPages = (projectId: string): ListedPage[] => (useMemoryList(projectId) ?? []).filter(waitsConfirmation).sort((a, b) => b.updated - a.updated);
@@ -30,6 +31,7 @@ export function KnowledgeWaiting({ projectId, pages, notify }: { projectId: stri
             </span>
             <span className="mine-knowledge-acts">
               <Button size="sm" variant="secondary" label={t.memory.confirm} onClick={() => confirm(page)} />
+              <ReturnPage projectId={projectId} page={page} notify={notify} />
               <Button size="sm" variant="ghost" label={t.memory.discard} onClick={() => { void discard(page); }} />
             </span>
           </li>

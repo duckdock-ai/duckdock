@@ -51,7 +51,7 @@ themselves.
 
 Pages that agents wrote to the project [knowledge](../concepts/knowledge.md) and no person has confirmed yet.
 Until you confirm them, other agents read them as notes, not as rules. Each page shows where it came from, with
-a link to the conversation message or the task. <Label>Confirm</Label> makes it a rule of the project;
+a link to the conversation message or the task. <Label>Accept</Label> makes it a rule of the project; <Label>Return with a remark</Label> sends what to fix to the lead agent in the chat;
 <Label>Discard</Label> takes the page back to the last version a person wrote or confirmed, or deletes a page
 no person ever confirmed.
 

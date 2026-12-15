@@ -61,8 +61,8 @@ import { showTask } from '../platform/route';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { Resizer } from '../platform/Resizer';
 import { copySourceOf, reasonOf } from './decision';
-import { typedText, useTaskReplay, type TaskReplay } from './taskReplay';
-import { DraftNote, fieldMark, saveMark } from '../platform/drafts';
+import { useTaskReplay, type TaskReplay } from './taskReplay';
+import { fieldMark, ReplayNote, typedOf, typedText } from '../platform/drafts';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
 
@@ -536,6 +536,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const [picked, setTab] = useState(running ? 'chat' : OVERVIEW);
   const replay = useTaskReplay(task.id, OVERVIEW);
   const tab = shownTab(epic, replay, picked);
+  const typed = typedOf(replay);
   const proposed = (state.proposals ?? []).filter((p) => p.task_id === task.id).length;
   const [busy, setBusy] = useState(false);
   const editable = !task.session_id && !running;
@@ -563,8 +564,8 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
           <TaskMenu task={task} act={act} onGone={close} notify={notify} steps={stepNamesOf(task, state)} />
         </div>
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
-        <ReplayNote replay={replay} notify={notify} />
-        <TaskTitle task={task} editable={editable} typed={typedText(replay, 'title')} act={act} />
+        <ReplayNote replay={replay} saves notify={notify} />
+        <TaskTitle task={task} editable={editable} typed={typedText(typed, 'title')} act={act} />
         <StateBar task={task} project={project} state={state} events={feed.events} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
         {!epic && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
         {!epic && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
@@ -572,9 +573,9 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       <div className="task-body">
         <div className="task-col">
           {tab === OVERVIEW && <Account task={task} notify={notify} />}
-          {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} typed={typedText(replay, 'description')} act={act} notify={notify} />}
+          {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
-          {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} typed={typedText(replay, 'text')} act={act} onStop={stop} />}
+          {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} />}
           {tab !== OVERVIEW && tab !== 'chat' && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
         </div>
         {rail && <section className="task-rail" aria-label={t.task.props}><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
@@ -585,10 +586,6 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
 }
 
 const shownTab = (epic: boolean, replay: TaskReplay | null, picked: string) => (epic ? OVERVIEW : replay?.tab ?? picked);
-function ReplayNote({ replay, notify }: { replay: TaskReplay | null; notify: (m: string) => void }) {
-  if (!replay) return null;
-  return <div {...saveMark()}><DraftNote draft={replay.draft} notify={notify} /></div>;
-}
 
 const NOTE = 'note';
 function ToolLine({ event }: { event: TaskEvent }) {

@@ -59,7 +59,8 @@ So text that got into Knowledge through an agent does not become an instruction 
 Unconfirmed pages wait for you on the [For me](../using/for-me-and-notifications.md#knowledge-waiting-for-confirmation)
 page and on the page itself:
 
-- <Label>Confirm</Label> makes the page a rule of the project (`memory.confirm`).
+- <Label>Accept</Label> makes the page a rule of the project (`memory.confirm`).
+- <Label>Return with a remark</Label> sends what to fix to the lead agent in the chat; the page keeps waiting.
 - <Label>Discard</Label> takes the page back to the last version a person wrote or confirmed. A page no person
   ever confirmed is deleted (`memory.discard`).
 

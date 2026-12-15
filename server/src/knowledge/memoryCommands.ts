@@ -35,6 +35,7 @@ export const memorySave = define({
     if (!id) return saveMemory(entry);
     return saveEdited({ ...entry, id }, base_version ?? NO_VERSION, force);
   },
+  touches: ({ id }, saved) => [{ kind: 'page', id: saved.id, act: id ? 'changes' : 'creates' }],
 });
 
 export const memorySection = define({
@@ -43,6 +44,7 @@ export const memorySection = define({
   description: 'Rewrite one section of a page of the project knowledge and leave the rest untouched: section is the id of the section; to add a section omit it and give heading.',
   input: z.object({ project_id: z.string(), id: z.string(), section: z.string().optional(), heading: z.string().optional(), body: z.string() }),
   run: ({ project_id, id, section, heading, body }, actor) => editSection({ projectId: project_id, taskId: null, ...signed(actor) }, id, section, heading, { body }),
+  touches: ({ id }) => [{ kind: 'page', id, act: 'changes' }],
 });
 
 export const memoryPlace = define({
@@ -61,6 +63,7 @@ export const memoryPlace = define({
     placeMemory(id, { ...(parent_id !== undefined ? { parent_id } : {}), ...(position !== undefined ? { position } : {}), ...(pinned !== undefined ? { pinned } : {}), ...(icon !== undefined ? { icon } : {}) });
     return { ok: true };
   },
+  touches: ({ id }) => [{ kind: 'page', id, act: 'changes' }],
 });
 
 export const memoryConfirm = define({

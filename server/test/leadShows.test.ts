@@ -3,6 +3,8 @@ import { createProject } from '../src/db.js';
 import { onEvery, type Announced } from '../src/platform/bus.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { taskCreate, taskMessage, taskUpdate } from '../src/tasks/taskCommands.js';
+import { memorySave, memorySection } from '../src/knowledge/memoryCommands.js';
+import { diagramEdit } from '../src/knowledge/diagramCommands.js';
 
 const project = createProject({ name: 'Shows', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 const lead: Actor = { kind: 'lead', projectId: project.id, mode: 'auto' };
@@ -35,4 +37,15 @@ test('a change and instructions the lead agent writes into a task carry what it 
 
 test('what a person does is not replayed to them', () => {
   expect(pointsOf(() => run(taskCreate, { project_id: project.id, title: 'Mine' }, operator))).toHaveLength(0);
+});
+
+test('a page the lead agent writes is pointed at with its title and text, and so is every later edit of it', () => {
+  let id = '';
+  const made = pointsOf(() => { id = run(memorySave, { project_id: project.id, kind: 'decision', title: 'Search design', body: 'Search runs on titles.' }, lead).id; });
+  expect(made[0]).toMatchObject({ kind: 'page', id, act: 'creates', command: 'memory.save', input: { title: 'Search design', body: 'Search runs on titles.' } });
+  const section = pointsOf(() => run(memorySection, { project_id: project.id, id, heading: 'Why', body: 'Fast enough.' }, lead));
+  expect(section[0]).toMatchObject({ kind: 'page', id, act: 'changes', command: 'memory.section' });
+  const drawing = run(memorySave, { project_id: project.id, kind: 'diagram', title: 'Flow', body: '' }, operator);
+  const drawn = pointsOf(() => run(diagramEdit, { id: drawing.id, ops: [{ op: 'add', kind: 'block', title: 'Typed' }] }, lead));
+  expect(drawn[0]).toMatchObject({ kind: 'page', id: drawing.id, act: 'changes', command: 'diagram.edit' });
 });

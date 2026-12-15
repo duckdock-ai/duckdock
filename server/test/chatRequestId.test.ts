@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { sendingOf } from '../../web/src/chat/requestId.js';
+import { sendingOf } from '../../web/src/platform/requestId.js';
 
 test('MainChat sends a stable request id on retry of the same send', () => {
   let made = 0;

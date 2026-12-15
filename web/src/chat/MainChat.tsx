@@ -37,7 +37,7 @@ import { TurnSummary } from './ContextMeter';
 import { LineActions, RewoundNote, useBranching, type LineDoing } from './branching';
 import { SavedLine } from './SavedLine';
 import { CutTurnCard } from './CutTurnCard';
-import { newRequestId, sendingOf, type Sending } from './requestId';
+import { newRequestId, sendingOf, type Sending } from '../platform/requestId';
 import { chatLineId, useShownLine } from '../platform/chatPlace';
 import type { ListedPage } from '../platform/memoryList';
 
