@@ -1,5 +1,6 @@
-import { BrowserWindow, app, nativeTheme, shell, type BrowserWindowConstructorOptions } from 'electron';
+import { BrowserWindow, app, nativeTheme, type BrowserWindowConstructorOptions } from 'electron';
 import { join } from 'node:path';
+import { openOutside } from './outside.js';
 import { CHANNELS, TITLE_STRIP_HEIGHT, desktopPlatform, titleBarOf, type TitleBar, type TitleBarColors } from './bridge.js';
 
 const WINDOW_WIDTH = 1440;
@@ -46,13 +47,13 @@ export function openWindow(host: WindowHost, address: string): BrowserWindow {
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
     const inside = sameOrigin(url, host.origin());
-    if (!inside) void shell.openExternal(url);
+    if (!inside) void openOutside(url);
     return { action: inside ? 'allow' : 'deny' };
   });
   window.webContents.on('will-navigate', (event, url) => {
     if (sameOrigin(url, host.origin())) return;
     event.preventDefault();
-    void shell.openExternal(url);
+    void openOutside(url);
   });
   window.on('close', (event) => {
     if (!host.keepRunning()) return;
