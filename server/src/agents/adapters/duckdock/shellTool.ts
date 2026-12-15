@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
-import { prefixed, type Isolation, type Prefix } from '../types.js';
+import { madeNames, throughPlace, type Isolation, type RunsAt } from '../types.js';
 import { declared, FILE_BYTES } from './fileTools.js';
 import type { LoopTool, ToolAnswer } from './loop.js';
 import { allowedProgram, program } from './programs.js';
@@ -20,7 +20,7 @@ const MS_IN_SECOND = 1000;
 const LOCAL_NAMES = 'localhost,127.0.0.1,::1';
 const KEY_NAMES = /^(ANTHROPIC_|OPENAI_|CLAUDE_CODE_OAUTH_TOKEN$)/;
 
-export interface ShellPlace { scope: Scope; env: Record<string, string>; isolation: Isolation | null; proxy: string | null; processes?: ProcessLog | undefined; localPorts?: (() => number[]) | undefined; prefix?: Prefix | undefined }
+export interface ShellPlace { scope: Scope; env: Record<string, string>; isolation: Isolation | null; proxy: string | null; processes?: ProcessLog | undefined; localPorts?: (() => number[]) | undefined; at?: RunsAt | undefined }
 
 export const proxyEnv = (url: string): Record<string, string> => ({ HTTP_PROXY: url, HTTPS_PROXY: url, http_proxy: url, https_proxy: url, NO_PROXY: LOCAL_NAMES, no_proxy: LOCAL_NAMES });
 export function shellEnv(place: ShellPlace): Record<string, string> {
@@ -50,7 +50,7 @@ function started(place: ShellPlace, command: string, keep: number): Proc {
   const how = commandOf(place, command);
   const cwd = reach(place.scope, place.scope.cwd, true);
   const env = shellEnv(place);
-  const run = prefixed(place.prefix, { interactive: true, env: Object.keys(env), cwd }, { file: allowedProgram(how.file), args: how.args });
+  const run = throughPlace(place.at, { file: allowedProgram(how.file), args: how.args }, { interactive: true, env: madeNames(env), cwd });
   const child = spawn(run.file, run.args, { cwd, env, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
   const proc: Proc = {
     child, unread: '', dropped: 0, code: null, exited: Promise.resolve(),

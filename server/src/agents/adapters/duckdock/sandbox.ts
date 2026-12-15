@@ -46,7 +46,11 @@ function rule(params: Params, action: string, prefix: string, paths: string[], k
 
 export function seatbeltProfile(isolation: Isolation, network: 'open' | 'local', ports: number[] = []): Params {
   const params: Params = { rules: [...BASE], values: [] };
-  rule(params, 'deny file-read*', 'DENY_READ', isolation.denyRead.map(real), 'subpath');
+  const shut = isolation.shut ?? { folders: [], passable: [], kept: [], loose: isolation.denyRead.map(real) };
+  rule(params, 'deny file-read*', 'SHUT', shut.folders, 'subpath');
+  rule(params, 'allow file-read*', 'PASSABLE', shut.passable, 'literal');
+  rule(params, 'allow file-read*', 'KEPT', shut.kept, 'subpath');
+  rule(params, 'deny file-read*', 'DENY_READ', shut.loose, 'subpath');
   rule(params, 'allow file-read*', 'READ', isolation.read.map(real), 'subpath');
   rule(params, 'allow file-write*', 'WRITE', isolation.write.map(real), 'subpath');
   rule(params, 'allow file-write*', 'DEVICE', DEVICES, 'literal');

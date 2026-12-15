@@ -12,7 +12,8 @@ import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps }
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, define, isPerson, personOf } from '../platform/command.js';
-import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects } from '../db.js';
+import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
+import { LOCAL_PLACE } from '../db/schema/places.js';
 import { steer, stopRun } from '../flows/agentRun.js';
 import { sharesCopy } from '../flows/joinStep.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
@@ -131,6 +132,7 @@ function fillNew(task: Task, input: CreateInput, free: boolean) {
   fieldsFor(task.id, input.props);
   if (input.needs.length) setTask(task.id, { needs: JSON.stringify(needsFor(task, input.needs)) }, false);
   if (input.criteria.length) setTask(task.id, { criteria: JSON.stringify(input.criteria) }, false);
+  if (free && input.place_id !== undefined) setTask(task.id, placeChoice(input.place_id), false);
 }
 
 const AGENTS_START = 'on';
@@ -157,6 +159,7 @@ export const taskCreate = define({
     description: z.string().default(''),
     pipeline: z.string().nullish(),
     agent_id: z.string().nullish(),
+    place_id: z.string().nullish().describe('Where the agents and DuckDock\'s own steps of this task run: a place id from place.list; null or local for this machine. Otherwise the step, the agent or the project decides. Fixed once the task has started working somewhere.'),
     start: z.boolean().default(false),
     skills: z.array(z.string()).default([]),
     pages: z.array(z.string()).max(MAX_TASK_PAGES).default([]),
@@ -257,6 +260,14 @@ function moveTo(task: Task, status: Status, actor: Actor): Partial<Task> {
   return { status, activity: '' };
 }
 
+function placeChange(task: Task, id: string | null | undefined, actor: Actor): { place_id?: string | null } {
+  if (id === undefined) return {};
+  if (actor.kind === 'agent') throw new CommandError('forbidden', m().placeIsPersons);
+  const chosen = placeChoice(id);
+  if (task.placed_on && (chosen.place_id ?? LOCAL_PLACE) !== task.placed_on) throw new CommandError('conflict', m().placeFixed(task.title));
+  return chosen;
+}
+
 export const taskUpdate = define({
   name: 'task.update',
   touches: ({ id }) => [{ kind: 'task', id, act: 'changes' }],
@@ -274,13 +285,14 @@ export const taskUpdate = define({
     criteria: criteriaInput.optional(),
     pipeline_id: z.string().optional(),
     agent_id: z.string().optional(),
+    place_id: z.string().nullish().describe('Where the agents and DuckDock\'s own steps of this task run: a place id from place.list; null or local for this machine. Otherwise the step, the agent or the project decides. Fixed once the task has started working somewhere.'),
     status: z.enum(STATUSES).optional(),
   }),
   run: (input, actor): Task => {
     const task = reach(input.id, actor);
     const f = contentFor(task, input);
     if (task.kind === 'epic' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
-    Object.assign(f, rerouteFor(task, input));
+    Object.assign(f, rerouteFor(task, input), placeChange(task, input.place_id, actor));
     if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
     const skips = f.status === 'done' && skipsDelivery(task);
     transaction(() => {

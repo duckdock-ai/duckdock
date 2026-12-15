@@ -111,7 +111,7 @@ export function StepPanel(props: Props) {
                   {!expanded && <StepPin step={step} editor={editor} notify={notify} />}
                 </>
               )
-              : <StepSettings data={step.data} project={project} set={set} />}
+              : <StepSettings data={step.data} project={project} places={state.places ?? []} set={set} />}
           </div>
           {!expanded && tab === 'parameters' && <ValuesTray />}
         </div>

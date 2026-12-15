@@ -36,7 +36,8 @@ import { onAgentEvent } from './agentEvents.js';
 import { readsOnly } from './agentLimits.js';
 import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
-import { startAgent, workplace } from './agentStart.js';
+import { enterForSteps, startAgent, workplace } from './agentStart.js';
+import type { Entered } from '../places/place.js';
 import { openPlaceFor } from '../places/places.js';
 import { present } from '../platform/present.shared.js';
 import { joinOpenProblem, runFailedOf } from './systemProblems.js';
@@ -253,6 +254,14 @@ when('queueChanged', () => tick());
 
 const noteOf = (result: object): string => ('note' in result && typeof result.note === 'string' ? result.note : '');
 
+async function stepPlace(task: Task, { project, stage }: Place, inWorktree: boolean): Promise<Entered | null> {
+  if (!inWorktree && !task.worktree) return null;
+  const opened = await openPlaceFor(task, stage, null, project);
+  if (inWorktree && !task.worktree) setTask(task.id, await workplace(project, task, opened), false);
+  const now = getTask(task.id) ?? task;
+  return now.worktree ? enterForSteps(opened, project, now, now.worktree, now.branch) : null;
+}
+
 async function runDock(taskId: string, at: Place, fresh = false) {
   const { project, pipeline, stage } = at;
   const state: Active = { abort: new AbortController(), runId: newId(), detached: false, timedOut: false };
@@ -266,9 +275,8 @@ async function runDock(taskId: string, at: Place, fresh = false) {
     const timeoutMs = policyOf(stage).timeoutMs || CHECK_TIMEOUT_MS;
     const signal = state.abort.signal;
     const result = await withStop(signal, async () => {
-      const opened = step.inWorktree || task.worktree ? await openPlaceFor(task, stage, null, project) : null;
-      if (opened && step.inWorktree && !task.worktree) setTask(taskId, await workplace(project, task, opened), false);
-      const made = await tried(taskId, at, state, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs, signal, ...(opened ? { prefix: opened.prefix } : {}) }));
+      const placed = await stepPlace(task, at, step.inWorktree === true);
+      const made = await tried(taskId, at, state, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs, signal, ...(placed ? { at: placed.at } : {}) })).finally(() => placed?.close());
       if (!state.detached && !stepType(stage.kind)?.readOnly) await stepSettled(taskId, project, stepCommitWriter({ projectId: project.id, taskId, title: task.title, step: stage.name, summary: noteOf(made) }));
       return made;
     });
@@ -484,6 +492,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType):
     clearTimeout(limit);
     if (state.timedOut) { run.ok = false; run.error = m().stepTimedOut(step.stage.name, timeoutMs / MINUTE_MS); }
     run.closeBridge();
+    run.closePlace?.();
     untrack(task.id, state);
     run.failed = failedOf(run);
     endRunRow(runId, state.detached ? 'stopped' : run.ok ? 'ok' : 'error', spent, run.spend.model(), run.failed);

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { parseRules } from '../people/attention.js';
 import { CommandError, define, isPerson, mayManage, run, type Actor } from '../platform/command.js';
 import { cutRules } from '../agents/adapters/projectRules.js';
-import { deleteProject, getProject, listTasks, updateProject } from '../db.js';
+import { deleteProject, getProject, listTasks, placeChoice, updateProject } from '../db.js';
 import { ISOLATION } from '../shapes/isolation.shared.js';
 import { branchesOf } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
@@ -94,7 +94,7 @@ export const projectBranches = define({
 });
 
 const ICON_LENGTH = 8;
-const PROJECT_FIELDS = ['slots', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths'] as const;
+const PROJECT_FIELDS = ['slots', 'place_id', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths'] as const;
 const unique = (list: string[]) => JSON.stringify([...new Set(list)]);
 interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
 function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens, weekly_budget_tokens, gate, risk_paths }: Extras) {
@@ -144,6 +144,7 @@ export const projectUpdate = define({
     archive_days: z.number().int().min(0).optional(),
     base_branch: z.string().optional(),
     pipeline_id: z.string().nullable().optional(),
+    place_id: z.string().nullable().optional().describe('Where the agents and DuckDock\'s own steps of the project\'s tasks run: a place id from place.list; null or local for this machine. A task keeps the place it started on.'),
     check_command: z.string().trim().optional(),
     prepare_command: z.string().trim().optional(),
     icon: z.string().transform((icon) => icon.trim().slice(0, ICON_LENGTH)).optional(),
@@ -178,6 +179,7 @@ export const projectUpdate = define({
       ...(input.archive_days !== undefined ? { archive_days: Math.min(input.archive_days, MAX_ARCHIVE_DAYS) } : {}),
       ...(input.base_branch ? { base_branch: input.base_branch } : {}),
       ...(input.pipeline_id !== undefined ? { pipeline_id: input.pipeline_id || null } : {}),
+      ...placeChoice(input.place_id),
       ...(input.check_command !== undefined ? { check_command: input.check_command } : {}),
       ...(input.prepare_command !== undefined ? { prepare_command: input.prepare_command } : {}),
       ...(input.icon !== undefined ? { icon: input.icon } : {}),

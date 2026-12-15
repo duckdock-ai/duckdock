@@ -489,3 +489,7 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .token-new .pref-row-control > * { width: auto; }
 .token-made { display: flex; flex-direction: column; align-items: stretch; gap: var(--spacing-2); }
 .token-actions > * { width: auto; }
+
+.place-row-state { display: flex; align-items: center; gap: var(--spacing-1); white-space: nowrap; }
+.place-row-actions { display: flex; align-items: center; gap: var(--spacing-2); flex-shrink: 0; }
+.place-new-limits { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-2); }

@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { readJson } from '../platform/stored.js';
 import { saveFile } from '../platform/files.js';
 import { type AgentEventHandlers, type AgentEventOf } from '../agents/adapters/types.js';
@@ -111,11 +112,22 @@ function planAnswered(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_result
   return line;
 }
 
+function realOf(path: string): string {
+  try { return realpathSync(path); } catch { return path; }
+}
+
+function worktreeRoots(worktree: string): string[] {
+  return [...new Set([realOf(worktree), worktree])].sort((a, b) => b.length - a.length).map((root) => `${root}/`);
+}
+
+const inWorktree = (text: string, roots: string[]) => roots.reduce((cut, root) => cut.replaceAll(root, ''), text);
+
 function toolCalled(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_call'>): string {
   const { task, state: { runId }, worktree } = run;
   run.called += 1;
-  const line = `${ev.name} ${ev.summary.replaceAll(worktree + '/', '')}`.trim();
-  const detail = { tool: ev.name, input: shortInput(ev.input, worktree) };
+  const roots = worktreeRoots(worktree);
+  const line = `${ev.name} ${inWorktree(ev.summary, roots)}`.trim();
+  const detail = { tool: ev.name, input: shortInput(ev.input, roots) };
   run.lastCall = { id: addEvent(task.id, 'tool', agent.name, line, { runId, detail: JSON.stringify(detail) }).id, detail };
   if (ev.id) run.calls.set(ev.id, run.lastCall);
   return line;
@@ -138,11 +150,11 @@ function subagentEnded(run: AgentRun, agent: Agent, id: string) {
   addEvent(run.task.id, 'subagent', agent.name, m().subagentSpent(one.agent, one.model, one.spent.weighted, one.tools), { runId: run.state.runId, detail: JSON.stringify(detail) });
 }
 
-function shortInput(input: unknown, worktree: string): unknown {
+function shortInput(input: unknown, roots: string[]): unknown {
   if (!input || typeof input !== 'object') return input ?? null;
   return Object.fromEntries(Object.entries(input as Record<string, unknown>).map(([k, v]) => {
     const text = typeof v === 'string' ? v : JSON.stringify(v) ?? '';
-    const cut = text.replaceAll(worktree + '/', '').slice(0, INPUT_VALUE_CHARS);
+    const cut = inWorktree(text, roots).slice(0, INPUT_VALUE_CHARS);
     return [k, typeof v === 'string' || text.length > INPUT_VALUE_CHARS ? cut : v];
   }));
 }

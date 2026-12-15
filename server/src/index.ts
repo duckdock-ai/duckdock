@@ -23,7 +23,9 @@ import { newerPrompt, refreshSeededPrompts } from './agents/seededPrompts.js';
 import { seedEvidenceKinds } from './flows/evidence.js';
 import './flows/evidenceCommands.js';
 import './flows/risk.js';
-import './places/placeCommands.js';
+import { shownPlaces } from './places/placeCommands.js';
+import { MODEL_PROXY_PATH, modelProxy } from './places/modelProxy.js';
+import { reconcilePlaces, watchPlaces } from './places/placeLife.js';
 import './flows/rules.js';
 import { seedRuleSets } from './flows/ruleCommands.js';
 import './flows/taskValues.js';
@@ -123,6 +125,8 @@ app.use('/mcp/*', ownRequest);
 app.use('/hooks/*', ownRequest);
 app.use('/v1/*', ownRequest);
 app.use('/api/*', gate);
+app.use(`${MODEL_PROXY_PATH}/*`, ownRequest);
+app.all(`${MODEL_PROXY_PATH}/:token/*`, modelProxy);
 peopleRoutes(app);
 projectRoutes(app);
 setupRoutes(app);
@@ -143,7 +147,7 @@ app.get('/api/state', async (c) => {
   return c.json({
     projects: listProjects().map((p) => ({ ...p, properties: JSON.stringify(projectProperties(p)), statuses: JSON.stringify(projectStatuses(p)), notify: JSON.stringify(rulesOf(p)), idle_steps: idleSteps(p) })), agents: listAgents().map((agent) => ({ ...agent, newer_prompt: newerPrompt(agent), route: agentRoute(agent).map(({ id, name, kind }) => ({ id, name, kind })) })), tasks: listTasks().map((task) => ({ ...shown(task), version_id: flows.tasks[task.id] ?? null })), pipelines: listPipelines().map((p) => ({ ...p, changed: flowChanged(p), start_form: flowOf({ pipeline_id: p.id, run_id: null })?.inputs ?? null, lacks: pipelineLacks(flowOf({ pipeline_id: p.id, run_id: null }) ?? p), ends: pipelineEnds(p) })), flows: flows.versions, task_actions: taskActions(), runtimes: await runtimeInfo(),
     service_connections: shownServiceConnections(viewerOf(c.get('actor'))), spend_today: spendToday(),
-    step_types: stepTypeList(getLanguage()), evidence_kinds: evidenceKindList(), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, language: getLanguage(), theme: getSetting(THEME_SETTING) ?? DEFAULT_THEME, chat_model: getSetting('chat_model') ?? '', chat_effort: getSetting(CHAT_EFFORT) ?? '', setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView),
+    step_types: stepTypeList(getLanguage()), evidence_kinds: evidenceKindList(), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, language: getLanguage(), theme: getSetting(THEME_SETTING) ?? DEFAULT_THEME, chat_model: getSetting('chat_model') ?? '', chat_effort: getSetting(CHAT_EFFORT) ?? '', setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView), places: shownPlaces(),
   });
 });
 
@@ -274,6 +278,8 @@ startPullSync();
 startWatching();
 watchReleases();
 resumeProcesses();
+watchPlaces();
+void reconcilePlaces().catch(() => undefined);
 expireOldSnapshots();
 setInterval(expireOldSnapshots, ARCHIVE_SWEEP_MS).unref();
 forgetListening(DUCKDOCK_HOME);

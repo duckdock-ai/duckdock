@@ -15,6 +15,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { pointMark } from '../platform/AgentPointer';
 import { EnvironmentSettings } from '../projects/Environments';
 import { IsolationSettings } from '../projects/Isolation';
+import { ProjectPlace } from '../projects/ProjectPlace';
 import { schemaOf, valuesOf, type Property } from '../platform/props';
 import { PropertyEditor } from '../platform/PropertyEditor';
 import { StatusesEditor } from './StatusesEditor';
@@ -31,7 +32,7 @@ import { NamedCommandSettings } from '../projects/NamedCommands';
 import { settingsParts } from '../platform/settingsParts';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { api, services, noticeRules, type DesktopUpdatePreferences, type NoticeRules, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
+import { api, services, noticeRules, type DesktopUpdatePreferences, type NoticeRules, type PlaceShown, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
 import { LANGUAGES, useT, type Dict, type Language } from '../platform/i18n';
 import { chooseDraftPace, DRAFT_PACES, usePaceChoice } from '../platform/drafts';
 import { AccountsPanel } from '../projects/Accounts';
@@ -51,6 +52,7 @@ import { SpendSettings } from '../projects/Spend';
 import { Leftovers } from './Leftovers';
 import { UpdateSettings } from './Updates';
 import { MachineSettings } from './MachineSettings';
+import { PlacesSettings } from './PlacesSettings';
 import { useDesktopUpdates } from '../platform/desktop';
 import { chooseTheme, THEMES, useThemeChoice, type ThemeChoice } from '../platform/theme';
 import { EXTENSIONS, extensionOf } from '../../../server/src/platform/screens.shared';
@@ -91,7 +93,7 @@ export function SettingsPage({ state, project, section, item, language, session,
   }
   return (
     <SettingsFrame trail={[home, { label: sectionTitle(t, section) }]} title={sectionTitle(t, section)} lead={t.settings.leads[section] ?? ''} search={search}>
-      {section === 'general' && <GeneralSettings language={language} theme={theme} updates={state.desktop_updates} onLanguage={onLanguage} notify={notify} />}
+      {section === 'general' && <GeneralSettings language={language} theme={theme} updates={state.desktop_updates} places={state.places ?? []} onLanguage={onLanguage} notify={notify} />}
       {section === 'notifications' && <NotificationSettings state={state} notify={notify} />}
       {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
       {section === 'accounts' && <><AccountsPanel notify={notify} /><ApiTokens notify={notify} /></>}
@@ -137,7 +139,7 @@ function DraftPaceChoice() {
   return <Selector label={t.drafts.pace} isLabelHidden options={DRAFT_PACES.map((value) => ({ value, label: t.drafts.paces[value] }))} value={pace} onChange={(v) => { const chosen = DRAFT_PACES.find((one) => one === v); if (chosen) chooseDraftPace(chosen); }} />;
 }
 
-function GeneralSettings({ language, theme, updates, onLanguage, notify }: { language: Language; theme: ReturnType<typeof useThemeChoice>; updates: DesktopUpdatePreferences; onLanguage: (v: string | null) => void; notify: (m: string) => void }) {
+function GeneralSettings({ language, theme, updates, places, onLanguage, notify }: { language: Language; theme: ReturnType<typeof useThemeChoice>; updates: DesktopUpdatePreferences; places: PlaceShown[]; onLanguage: (v: string | null) => void; notify: (m: string) => void }) {
   const t = useT();
   return (
     <>
@@ -147,6 +149,7 @@ function GeneralSettings({ language, theme, updates, onLanguage, notify }: { lan
         <SettingRow mark="theme" label={t.settings.theme} hint={t.settings.themeDescription}><Selector label={t.settings.theme} isLabelHidden options={THEMES.map((value) => ({ value, label: t.settings.themes[value] }))} value={theme} onChange={(v) => { if (v) chooseTheme(v as ThemeChoice); }} /></SettingRow>
       </SettingGroup>
       <UpdateSettings preferences={updates} notify={notify} />
+      <PlacesSettings places={places} notify={notify} />
       <SettingGroup title={t.settings.leadTitle} mark="about_you">
         <div className="set-free"><AboutYou notify={notify} /></div>
       </SettingGroup>
@@ -257,7 +260,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
           <div {...pointMark('setting', 'carried')}><CarriedFiles project={project} notify={notify} /></div>
         </>
       ),
-    access: () => (<><div {...pointMark('setting', 'isolation')}><IsolationSettings project={project} notify={notify} /></div><div {...pointMark('setting', 'repo_settings')}><RepoSettingsTrust project={project} notify={notify} /></div><div {...pointMark('setting', 'environments')}><EnvironmentSettings project={project} state={state} notify={notify} /></div></>),
+    access: () => (<><div {...pointMark('setting', 'place_id')}><ProjectPlace project={project} places={state.places ?? []} notify={notify} /></div><div {...pointMark('setting', 'isolation')}><IsolationSettings project={project} notify={notify} /></div><div {...pointMark('setting', 'repo_settings')}><RepoSettingsTrust project={project} notify={notify} /></div><div {...pointMark('setting', 'environments')}><EnvironmentSettings project={project} state={state} notify={notify} /></div></>),
     automation: () => (<><div {...pointMark('setting', 'agents_start')}><AgentsStartSettings project={project} notify={notify} /></div>{settingsParts('automation').map(({ id, component: Part }) => <div key={id} {...pointMark('setting', id)}><Part project={project} state={state} notify={notify} /></div>)}</>),
     spending: () => <div {...pointMark('setting', 'daily_budget_tokens')}><SpendSettings project={project} spentToday={(state.spend_today ?? []).filter((a) => a.project_id === project.id).reduce((sum, a) => sum + spentOf(a), 0)} notify={notify} /></div>,
     notices: () => <SettingGroup mark="notify" title={t.notices.rulesTitle} hint={t.notices.rulesHint}><div className="set-free">{rulesTable}</div></SettingGroup>,

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { lstatSync } from 'node:fs';
+import { lstatSync, readlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
-import type { Isolation } from '../types.js';
+import { dirname, sep } from 'node:path';
+import type { Isolation, ShutReads } from '../types.js';
 import { real } from './scope.js';
 import { BWRAP_MODE } from './bwrapRun.js';
 import { hasProgram, program } from './programs.js';
@@ -34,15 +34,35 @@ function masked(paths: string[]): string[] {
 
 const bound = (flag: '--ro-bind' | '--bind', paths: string[]): string[] => paths.map(real).filter((path) => kindOf(path)).flatMap((path) => [flag, path, path]);
 
+const deepest = (paths: string[]): string[] => [...new Set(paths)].sort((a, b) => a.split(sep).length - b.split(sep).length);
+const placed = (flag: '--dir' | '--ro-bind') => (path: string): string[] => {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink()) return ['--symlink', readlinkSync(path), path];
+  if (!stat || real(path) !== path || (flag === '--dir' && !stat.isDirectory())) return [];
+  return flag === '--dir' ? [flag, path] : [flag, path, path];
+};
+const shutFolders = (shut: ShutReads): string[] => deepest(shut.folders).filter((folder) => kindOf(folder) === 'dir');
+function opened(shut: ShutReads): string[] {
+  const folders = shutFolders(shut);
+  return [
+    ...folders.flatMap((folder) => ['--tmpfs', folder]),
+    ...deepest(shut.passable).filter((path) => !folders.includes(path)).flatMap(placed('--dir')),
+    ...deepest(shut.kept).flatMap(placed('--ro-bind')),
+  ];
+}
+const sealed = (shut: ShutReads): string[] => shutFolders(shut).flatMap((folder) => ['--remount-ro', folder]);
+
 const baseOf = (freshProc: boolean): string[] => ['--ro-bind', '/', '/', '--dev', '/dev', ...(freshProc ? ['--proc', '/proc'] : [])];
 
 export function bwrapArgs(isolation: Isolation, network: 'open' | 'local', freshProc = true): string[] {
   return [
     ...baseOf(freshProc),
-    ...masked(isolation.denyRead),
+    ...(isolation.shut ? opened(isolation.shut) : []),
+    ...masked(isolation.shut ? isolation.shut.loose : isolation.denyRead),
     ...bound('--ro-bind', isolation.read),
     ...bound('--bind', isolation.write),
     ...bound('--ro-bind', isolation.denyWrite),
+    ...(isolation.shut ? sealed(isolation.shut) : []),
     ...NAMESPACES,
     ...(network === 'local' ? ['--unshare-net'] : []),
   ];

@@ -35,16 +35,20 @@ export interface Inbox { take(): Steered[] }
 export type NearKnowledge = (paths: string[], given: (key: string, text: string) => boolean) => { key: string; text: string }[];
 export interface KnowledgeGiven { touched(input: Record<string, unknown>): string; forget(): void }
 export interface Program { file: string; args: string[] }
-export interface PrefixAsk { interactive: boolean; env: string[]; cwd: string }
-export type Prefix = (ask: PrefixAsk) => Program | null;
-export function prefixed(prefix: Prefix | undefined, ask: PrefixAsk, program: Program): Program {
-  const before = prefix?.(ask);
-  return before ? { file: before.file, args: [...before.args, program.file, ...program.args] } : program;
+export interface RunAsk { interactive: boolean; env: string[]; cwd: string }
+export interface RunsAt {
+  here: boolean;
+  confines: boolean;
+  through(program: Program, ask: RunAsk): Program;
+  reverse(port: number): Promise<void>;
+  env: Record<string, string>;
 }
+export const madeNames = (env: Record<string, string | undefined>): string[] => Object.keys(env).filter((name) => env[name] !== process.env[name]);
+export const throughPlace = (at: RunsAt | undefined, program: Program, ask: RunAsk): Program => (at ? at.through(program, ask) : program);
 
 export interface RunSpec {
   cwd: string;
-  prefix?: Prefix;
+  at?: RunsAt;
   taskId?: string | null;
   connectionId?: string;
   native?: NativeTool[];
@@ -89,7 +93,8 @@ export interface RunSpec {
 }
 
 export interface LocalReach { any: boolean; ports: number[]; never: number[] }
-export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach }
+export interface ShutReads { folders: string[]; passable: string[]; kept: string[]; loose: string[] }
+export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach; shut?: ShutReads }
 
 export type Drafted =
   | { kind: 'message' }
@@ -166,6 +171,7 @@ export interface AgentRuntime {
   start(spec: RunSpec): AsyncIterable<AgentEvent>;
   sessionFiles?(cwd: string, env: Record<string, string>): string[];
   sandboxShuts?(env: Record<string, string>): string[];
+  placeRefusal?(at: RunsAt, cwd: string, place: string): Promise<string | null>;
 }
 
 export function summarize(input: unknown): string {
