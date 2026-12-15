@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { addStepRun, addStepType } from '../src/flows/stepRegistry.js';
 import { pipelineLacks, pipelineTryStep } from '../src/flows/pipelineCommands.js';
 import { recordsEvidence, stageHas, standardType, stepTypeList } from '../src/flows/steps.js';
@@ -10,11 +10,14 @@ const NEXT = { id: 'pass', to: 'next' as const };
 const stage = (kind: string, settings: Record<string, string> = {}): Stage => ({ id: kind, name: `Step ${kind}`, agent_id: '', kind, settings });
 const operator = { kind: 'operator' as const };
 
-addStepType({ id: 'audit.review', performer: 'agent', section: 'agents', readOnly: true, records: ['review'], outcomes: [NEXT] });
-addStepType({ id: 'audit.fanout', performer: 'dock', section: 'pipelines', settings: [{ id: 'targets', pick: 'pipeline' }], outcomes: [NEXT] });
-addStepType({ id: 'audit.notify', performer: 'dock', section: 'services', settings: [{ id: 'via', required: true, pick: 'service' }], outcomes: [NEXT] });
-addStepType({ id: 'audit.ping', performer: 'dock', section: 'services', outcomes: [NEXT] });
-addStepRun('audit.ping', { run: async () => ({ kind: 'holds', text: 'never run here' }), tryOut: async ({ stage: tried }) => ({ passed: true, status: 200, sent: `PING ${tried.name}`, answer: 'pong', fields: [] }) });
+const added = [
+  addStepType({ id: 'audit.review', performer: 'agent', section: 'agents', readOnly: true, records: ['review'], outcomes: [NEXT] }),
+  addStepType({ id: 'audit.fanout', performer: 'dock', section: 'pipelines', settings: [{ id: 'targets', pick: 'pipeline' }], outcomes: [NEXT] }),
+  addStepType({ id: 'audit.notify', performer: 'dock', section: 'services', settings: [{ id: 'via', required: true, pick: 'service' }], outcomes: [NEXT] }),
+  addStepType({ id: 'audit.ping', performer: 'dock', section: 'services', outcomes: [NEXT] }),
+  addStepRun('audit.ping', { run: async () => ({ kind: 'holds', text: 'never run here' }), tryOut: async ({ stage: tried }) => ({ passed: true, status: 200, sent: `PING ${tried.name}`, answer: 'pong', fields: [] }) }),
+];
+afterAll(() => { for (const remove of added.reverse()) remove(); });
 
 test('a step type from a plugin that records review evidence is a review step for the engine and for task values', () => {
   expect(recordsEvidence('audit.review', 'review')).toBe(true);
