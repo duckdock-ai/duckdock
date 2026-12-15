@@ -5,79 +5,215 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
-- **Open DuckDock in one click.** The sign-in screen of a local DuckDock has one button that opens DuckDock in your default browser at a one-time link; the command and the pasted key are under Another way, and a pasted model key is refused on the spot instead of being sent. Settings › People lists the browsers signed in on this machine, with Sign out for each and everywhere, and shows where the key of this machine is.
-- **A browser never holds the key of this machine.** Signing in a browser (by `duckdock dashboard`, the desktop app or the pasted key) now gives it a credential of its own, kept on the server only as a hash, ended by signing out or by `people.forgetBrowsers`; browsers signed in before must sign in once more. The cookie is Secure behind https, `duckdock dashboard` opens a private redirect page instead of putting the one-time link on a command line, and only loopback addresses and listed names count as this machine.
-- **A decision before any agent ran opens cleanly.** A task that waits for a person before it has a working copy no longer asks for that copy's changes, so opening it on the board gives no error.
-- **Editors over ACP.** `duckdock acp` speaks the Agent Client Protocol over stdio, so an editor such as Zed can use a DuckDock agent in a folder: answers and tool calls stream in, and each approval the agent needs is asked in the editor.
-- **Signed inbound webhooks.** A project can take events its services push: each webhook has its own address and secret, checks GitHub's `X-Hub-Signature-256` or DuckDock's timed signature, refuses replays, stale and oversized deliveries, and starts a task that raises `service.event` for the project rules. Settings › Automation › Webhooks adds, copies, rotates and revokes them and shows recent deliveries.
-- **An OpenAI-compatible API.** `POST /v1/chat/completions` (whole or streamed) and `GET /v1/models` let an editor or a script talk to the lead agent of a project or start a named agent as a task, with the rights of the person whose API token it uses. Tokens are made and revoked in Settings › Accounts › API tokens; callers cannot bring their own tools.
-- **Cheaper, less forgetful compaction in DuckDock's own runtime.** Near the window the agent first loses only the text of old tool outputs, kept in files it can read again; a summary is written only when that is not enough. On the recall eval with a small local model it kept 94% of the planted facts against 39% for the summary.
-- **Agents search the whole project, not only its pages.** Knowledge search now also covers the
-  documents of the repository (README and `docs/`, in place, from the main branch), past tasks and
-  earlier conversations with the lead agent. PDF and Word specifications are read, a finding in a PDF
-  cites its page, and a scanned PDF without text is listed as left out with the reason; plugins add
-  other formats. Every finding says whether it is a confirmed rule, a note to check or history.
-- **Knowledge comes when it is needed.** A task starts with pointers to the sections related to it, an
-  agent that opens a file gets the gotchas and decisions that name it, and a new conversation with the
-  lead agent points to earlier ones on the same subject.
-- **Search by meaning through a connection.** Vectors come from any connection with the OpenAI API
-  (Ollama, LM Studio, vLLM or a cloud service) in batches, with a cache; a cloud connection is marked
-  because the text of the knowledge goes there. The separate address setting is gone.
-- **A Knowledge step in the first run** shows what agents could search and turns it on in one screen.
-- **Text that gives orders to agents is marked** in findings and listed for a person.
-- **The lead agent knows DuckDock itself.** It reads the built-in skill `duckdock`, references made from
-  this documentation and the step types, before it proposes a pipeline, a rule, a permission or a kind of
-  evidence, and `list_workflow` says what every step type and setting means. An agent on a pipeline step
-  is told the step it is on and the steps after it.
-- **Agents see their real limits.** An agent's first message names when the step started, its turns,
-  the step timeout and what is left of the task's token budget; about every ten minutes it is told how
-  much time has passed.
-- **Agents report a broken task or environment without stopping.** `report_problem` is there for every
-  agent; the reports reach *For me*, grouped per task and for the environment, with repeats counted.
-- **Delegation when it pays off.** Workers and the lead agent read what they need themselves and hand a
-  study away only when it is a separate question, instead of a fixed count of files.
-- **Fewer tokens per request in DuckDock's own runtime.** Rarely used tools, every tool of a connected
-  tool server and the DuckDock tools a step does not load at start, are no longer sent in full. The agent
-  sees their names, loads the definitions it needs with `ToolSearch` and calls them with `ToolCall`. A work
-  step sends about 4,300 fewer tokens of tool definitions with every request, and the prompt cache stays
-  valid because the tool list never changes during a run.
-- **Spending limits hold during a run.** A run that crosses the task, daily or new weekly limit stops at
-  its next tool call, and the task waits for you with the reason and its session kept. Tokens of
-  sub-agents count toward the limits, and each run is weighed by the price of the model it ran on.
-- **What a run did, in numbers.** The task feed shows how long each tool call took. A tool that keeps
-  failing gets a note on the third failure in a row and ends the run on the twentieth. The spending of
-  a task lists every run with its model, its tokens by kind, the time and failures of each tool, and
-  what each sub-agent cost.
-- **Codex runs under DuckDock's limits.** Every Codex tool call passes DuckDock's guard, the turn
-  limit and the repeat limits; in an isolated or read-only run Codex works inside DuckDock's sandbox
-  with the project's hosts, and its tokens count toward budgets and summaries. A step whose runtime
-  cannot hold a limit it needs is refused with the plain reason before the work starts.
-- **Safety checks fail closed.** A plugin check that breaks, or a Claude Code guard hook that fails,
-  now refuses the call instead of letting it run. A review step, or any agent that may only read, is
-  write-protected by the system sandbox even in a project with isolation off, and it cannot start
-  host processes. Outside tool servers' read-only hints are not trusted, each tool server call has
-  its own time limit, and DuckDock's own tool servers limit how often one run or person calls them.
-- **The lead agent works with any model connection.** It runs on Claude Code, on DuckDock's own runtime
-  or on Codex, chosen in *Settings → Models → Models by role*; when its account does not fit that runtime,
-  it moves to DuckDock's own. So the chat works with only an OpenAI key or your own OpenAI-compatible
-  server, with streaming, questions, drafts, steering and compaction. Background work (the doubter,
-  the digest, the memory and improvement reviews, the writing help) also runs on any working connection.
-- **The lead agent asks before what widens access.** Changing DuckDock's own settings, sending
-  notifications to a chat service, importing a project with its settings, and installing or turning on
-  plugins, marketplaces and MCP servers are asked about every time, in every mode. The question also
-  comes when one command runs another inside it, and one answer covers the whole call.
+The second version. Tasks now go to agents first, and pipelines come in when a task needs more steps.
+DuckDock can be reached from more places: editors, scripts, webhooks and the terminal. It also shows what
+work costs and how it ended. Every runtime is sandboxed more tightly.
+
+### Before you update
+
+Most of these changes come from security fixes. Each one asks something of you once:
+
+- **Sign in again once.** Browsers, sessions and keys signed in to an earlier version stop working after
+  the update. Open DuckDock with the new **Open DuckDock** button, the desktop app or `duckdock dashboard`.
+  Each browser now gets a credential of its own and never holds the key of this machine.
+- **Claude Code agents can no longer reach local ports.** Claude Code's sandbox can't open a single port
+  of this machine without opening all of them, DuckDock's own included. So a Claude Code run gets no local
+  ports, whatever the project's host list says. If agents need a local service, such as a database on
+  `localhost:5432`, run them on DuckDock's own runtime or on Codex. Both open this machine port by port.
+- **Unix sockets are closed unless you list them.** A sandboxed run can no longer connect to sockets
+  such as Docker's, ssh-agent's or gpg-agent's. To give one to agents, list its path in *Settings →
+  General → Execution places* (the `sandbox_sockets` setting).
+- **The old daily token caps of connections are not carried over.** A connection now has one budget, in
+  dollars for an API key and in tokens for a subscription, by day, by month or once. Set it again in
+  *Settings → Models*.
+- **Claude Code 2.1.327 or newer is required.** DuckDock now passes Claude Code its settings and
+  sandbox privately instead of on the command line. The desktop app and a fresh install already ship a
+  new enough Claude Code. A server run from a checkout needs `duckdock update` or `bun install`. With an
+  older Claude Code, runs are refused with the version they need.
+
+### New
+
+**Agents and tasks**
+
+- **Agents first.** A new project starts with three agents: Coder changes code, Reviewer checks a
+  change, Researcher answers a question. A task goes to one of them, and the task says why. A pipeline
+  is used only when you choose one, and the route always fits the result a task must produce.
+- **Ducks that run side by side.** A pipeline can fork into branches that run at the same time and meet
+  at a join. It ships with templates: three reviewers, a council of models that answer blind and vote,
+  code → pull request → watch, a decision and a spike.
+- **Run a task's agents in a Docker container.** Add a container under *Settings → General → Execution
+  places* with its image, network, CPUs and memory, and choose it for a project, an agent or a step.
+  The task's working copy is mounted inside, and diffs, checks and merges work as before.
+- **Evidence and decisions.** Every check of a task (the review, the project check, the criteria, a
+  person) is recorded against the exact code it looked at. A decision can wait on that evidence, and
+  every accept, return and undo goes into a decision log.
+- **Rules on any task event.** A rule can act when a task is created, moves, finishes a step, gets
+  evidence or a decision, or when a pull request changes. Shipped rule sets are starting points you can
+  copy and change.
+- **Review findings stay settled.** A finding is open, fixed or declined. The next review round sees
+  how the last one ended, so a settled finding does not come back.
+- **A score for every finished task.** DuckDock reads how each task ended from what it already
+  recorded: accepted the first time, after returns, returned, failed or undone. The Week view and each
+  agent's page add these up by agent, pipeline and model. Rules can read the score too.
+- **Tasks that fail the same way are one problem.** When a key expires or a proxy goes down, the tasks
+  wait without spending their tries, and *For me* shows one card. A task that stops the same way again
+  is marked **Same again**.
+- **A limit for the whole machine.** DuckDock starts no more agents than the machine can hold, and
+  waits when memory runs low. Projects share the places by task importance and waiting time.
+
+**Where you reach DuckDock**
+
 - **Chat with the lead agent in a terminal.** `duckdock` with no command opens the project's
-  conversation in the terminal: the answer as it is written, each step with ✓ or ✗, the agent's
-  questions and drafts answered in place, a status line with the time, the model and the context.
-  Enter queues a message while the agent works, Tab sends it at once, Esc stops; `/tasks`, `/board`,
-  `/approve`, `/return`, `/model` and `/help` reach the rest. It works against a remote DuckDock too.
-- **The desktop app updates itself.** It looks for a new version in the newest GitHub release a few
-  seconds after it starts and then once a day. *Settings → General → Updates* shows the version, the
-  state of the check or the download, **Check for updates**, **Check automatically** and **Get preview
-  versions**; a calm notice in the corner offers the restart or the download.
-- **Preview versions.** A canary build of `main` is published about once a day as a pre-release. Turn
-  on **Get preview versions** in *Settings → General → Updates* to receive them; everyone else keeps
-  getting only stable versions.
+  conversation in the terminal, with steps, questions, drafts and the queue. It works against a remote
+  DuckDock too.
+- **One agent in your own folder.** `duckdock here` works with one agent in the current folder, turn by
+  turn, with approvals and diffs. `/undo` takes back the file changes of the last turn and keeps your own
+  edits.
+- **Editors over ACP.** `duckdock acp` speaks the Agent Client Protocol, so an editor such as Zed can
+  use a DuckDock agent in a folder. Answers and tool calls stream in, and each approval is asked in the
+  editor.
+- **An OpenAI-compatible API.** `POST /v1/chat/completions` and `GET /v1/models` let an editor or a
+  script talk to a project's lead agent or start an agent as a task, with the rights of the person whose
+  API token it uses. Tokens are made and revoked in *Settings › Accounts › API tokens*.
+- **Signed inbound webhooks.** A project can start tasks from events its services push, such as a
+  GitHub issue. Each webhook has its own address and secret, accepts GitHub's signature or DuckDock's
+  timed one, and refuses replays. *Settings › Automation › Webhooks* manages them and shows recent
+  deliveries.
+- **A project's process as files.** `duckdock process export`, or *Project settings › Data*, writes the
+  project's settings, pipelines, rules, permissions and agents to `.duckdock/` in its repository, so they
+  can be reviewed in a pull request. Importing them back always shows the plan first, and nothing is
+  applied by itself. `duckdock process check` checks the files in CI. The format is an open
+  specification under `spec/process/`.
+- **Open DuckDock in one click.** The sign-in screen of a local DuckDock has one button that opens it in
+  your default browser. *Settings › People* lists the browsers signed in on this machine and signs any
+  of them out.
+
+**Spend**
+
+- **Spend and a budget on each connection.** A connection with an API key shows what was spent through
+  DuckDock today, this month and in total, with a budget bar when it has a budget. With an OpenAI Admin
+  key, it also shows what the whole organization spent this month. Background work (the connection
+  check, writing help, search terms) counts as well.
+- **Spending limits hold during a run.** A run that crosses the task, daily or new weekly limit stops at
+  its next tool call and waits for you with the reason. Sub-agents count, and each run is weighed by
+  the price of the model it ran on, so a cheap model counts for less.
+- **What a run did, in numbers.** The task feed shows how long each tool call took. A task's spending
+  lists every run with its model, tokens, tool failures and sub-agents.
+
+**The lead agent and the chat**
+
+- **The lead agent works with any model connection.** It runs on Claude Code, on DuckDock's own runtime
+  or on Codex, so the chat works with only an OpenAI key or a local server.
+- **Drafts you can follow.** When the lead agent wants to change an agent, a skill, a pipeline or a
+  setting, it fills in the real form in front of you, and nothing is saved until you say yes.
+- **Each turn, step by step.** The chat shows each tool step with ✓ or ✗, its time and its output, in
+  the order the agent worked.
+- **Messages survive a restart.** A turn cut by a restart is shown with **Run again** and
+  **Don't run**, and nothing repeats by itself.
+- **The lead agent knows DuckDock itself.** It reads a built-in guide made from this documentation
+  before it proposes a pipeline, a rule or a permission.
+- **Faster conversation search.** Titles match as you type, and messages are searched right after.
+
+**Knowledge**
+
+- **Agents search the whole project.** Knowledge search covers the project's pages, the documents of
+  the repository (PDF and Word included), past tasks and earlier conversations. Every finding says
+  whether it is a confirmed rule, a note or history.
+- **Knowledge comes when it is needed.** A task starts with pointers to the related sections, and an
+  agent that opens a file gets the notes that name it.
+- **Search by meaning through any OpenAI-compatible connection**, such as Ollama, LM Studio or a cloud
+  service. A cloud connection is marked, because the text goes there.
+
+**Desktop app**
+
+- **The app updates itself.** It checks the newest release after start and once a day. *Settings →
+  General → Updates* has **Check for updates**, **Check automatically** and **Get preview versions** for
+  daily builds of `main`.
+
+### Changed
+
+- **Permissions are rules you can see.** What agents do without asking, what they ask about and what
+  they never do are rules with a scope: a task, a project, you or everyone. Every question says **why
+  DuckDock asked** and links to the rule. An answer can become a rule for the task, the project or you.
+- **The lead agent asks before widening access**: changing DuckDock's settings, sending to a chat
+  service, importing a project, or turning on plugins and tool servers. It is asked every time, in every
+  mode.
+- **One word for each state**: Backlog, Queued, In progress, Needs you, Stopped, Done. Every move is in
+  the task history, with who made it and why.
+- **A work step names its agent or takes the task's agent.** The pipeline says who works each step.
+- **The agent form starts from the connection.** Pick a connection and DuckDock picks the runtime that
+  serves it. An OpenAI key runs on DuckDock's own runtime unless you choose Codex.
+- **The CI step waits only for required checks**, on the exact commit of the task. A flaky optional
+  check no longer fails the task.
+- **Pull requests are followed.** DuckDock reads each GitHub pull request's reviews, comments and
+  checks once a minute, and a pipeline can watch one until it is merged.
+- **Chat notifications are delivered at least once** and logged, so a question is not lost when the
+  chat service is briefly down.
+- **Settings** open as a home of sections, and the pages of agents, skills and connections follow the
+  same calm layout. Background work can use its own service models.
+- **The board.** Empty columns fold, tasks waiting for you come first, a card shows its pull request's
+  size, and a task shows the agent's latest summary at the top. Empty Pipelines and Board pages open
+  on how to start.
+- **A stored setting that fails its check is kept and reported** in Settings, and DuckDock uses the
+  default until you fix it.
+- **DuckDock's own runtime grows up.** It works with any server with the chat completions API, knows
+  each model's window, retries dropped calls, and stops a looping run. Near a full window it first sets
+  aside old tool outputs in files, and summarises only when that is not enough. Rarely used tools are
+  loaded only when needed.
+- **Fewer tokens per run.** Runs of a project share one prompt prefix, every role has one tool list, and
+  the prompt cache is kept longer only while a person is awaited.
+- **Agents see their real limits** (time, turns and budget), report a broken task or environment
+  without stopping, and hand work to a sub-agent only when it pays off.
+- **Agent commands never stop at a pager**: `PAGER`, `GIT_PAGER` and the others are turned off for
+  agents.
+- **The server picks a free port** when asked, and says which one it got.
+
+### Fixed
+
+- A task that waits for a person before any agent ran opens with no error.
+- The first click on a step in the pipeline editor opens its panel.
+- A `duckdock here` session can commit in your own folder.
+- A used-up budget is shown as a used-up budget, with a link to raise it, not as a broken connection.
+- A run stopped by a spend limit shows only the reason, not a second tool error.
+- Tool lines in the task feed show paths inside the copy correctly on macOS.
+- The setup screens show every working model and the steps truly left.
+- The Linux sandbox starts however many folders the home folder holds, and the sandbox starts much
+  faster on macOS and Linux.
+- Working copies of one repository are made in turn, so parallel branches no longer break each other.
+- A task waiting for a free slot no longer keeps the dispatcher busy, and a changed slot limit takes
+  effect at once.
+- A database upgrade that rebuilds a table keeps the rows that point to it.
+- A session keeps its tools across runs, so the model's earlier thinking stays valid, also through
+  compaction.
+- A work folder inside a hidden place stays writable.
+- The desktop window has a title strip on every system, and the composer buttons share one shape.
+
+### Security
+
+- **Browsers get their own credential.** Signing in gives a browser a credential of its own, kept on the
+  server only as a hash and ended by signing out. The cookie is Secure behind https. Only loopback
+  addresses and listed names count as this machine, and the one-time sign-in link never appears on a
+  command line.
+- **Claude Code runs get no local ports**, and **sandboxed runs reach no unix socket** unless listed
+  (see *Before you update*).
+- **Claude Code's settings and sandbox stay off the command line**, where other users of the machine
+  could read them.
+- **Files DuckDock serves back are sandboxed.** A page or a drawing an agent attached can no longer run
+  as DuckDock, and no other site can show DuckDock in a frame.
+- **Safety checks fail closed.** A broken plugin check or guard hook refuses the call. A step that may
+  only read is write-protected by the sandbox even with isolation off.
+- **A harder command guard.** It reads commands as the shell would, so `sudo`, wiping the home folder,
+  or running downloaded code is refused however it is spelled. It also refuses disk erase, power off,
+  keychain reads and writes into DuckDock's data folder.
+- **Secrets stay out of agents.** The server's keys are kept out of every agent's environment, and the
+  home folder is closed to sandboxed agents except what a run needs.
+- **The lead agent cannot start processes** in a task's working copy. It hands that work to task
+  agents, whose runs are checked.
+- **Codex runs under DuckDock's guard**, limits and sandbox like the other runtimes.
+<!-- PENDING: security temp folder. Add one line under Security when it lands. -->
+<!-- PENDING: medium security fixes. Add their lines under Security when they land. -->
+<!-- PENDING: here /undo follow-up. Update the duckdock here line under New when it lands. -->
+<!-- PENDING: admin key. Add a line under Security or Changed when it lands. -->
 
 ## 0.1.0 — 2026-12-13
 

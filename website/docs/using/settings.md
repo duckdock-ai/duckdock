@@ -40,6 +40,7 @@ opens [Updates](./updates.md).
 | <Label>Look</Label> | <Label>Language</Label> of the interface and of what DuckDock writes, and <Label>Theme</Label>. |
 | <Label>Updates</Label> | The version, <Label>Check for updates</Label>, <Label>Check automatically</Label> and <Label>Get preview versions</Label>. See [Updates](./updates.md). |
 | <Label>Lead agent</Label> | What the lead agent remembers about you. |
+| <Label>Execution places</Label> | Where task agents run: this machine or a Docker container, <Label>Agents on this machine reach the model through DuckDock</Label>, and <Label>Sockets open to agents</Label>. See [Running in a Docker container](../concepts/isolation.md#running-in-a-docker-container). |
 | <Label>Advanced</Label> | Folded by default: <Label>Introduction and setup</Label>, <Label>Left by deleted projects</Label> (data a removed project left on disk), and where the data lives. |
 
 <Label>Notifications</Label>, <Label>People</Label>, <Label>Accounts</Label> and <Label>Models</Label> are
@@ -52,6 +53,12 @@ model for background work that does not need the main one: the writing help, the
 review, the review of a conversation, the lesson review, commit messages and compaction. Until you pick one,
 each runs on the model of its main role; see [Configuration](../reference/configuration.md#settings).
 
+<Label>People</Label> also lists the <Label>Browsers signed in on this machine</Label>, with
+<Label>Sign out</Label> for each and <Label>Sign out everywhere</Label>. <Label>Accounts</Label> holds
+<Label>API tokens</Label> for programs that use the [OpenAI-compatible API](../reference/openai-api.md): a token
+is shown once when it is made and can be revoked. On <Label>Models</Label>, a connection with an API key shows
+what was spent through it and its budget; see [Tokens and spend](../concepts/tokens-and-spend.md).
+
 ## Project settings
 
 A project's page is a home of its own, in four groups. With more than one project, a picker at the top
@@ -60,11 +67,11 @@ switches between them.
 | Group | Page | What it holds |
 |---|---|---|
 | <Label>Project</Label> | <Label>Basics</Label> | <Label>Name</Label> and icon, <Label>Slots</Label> (agents at once), <Label>Base branch</Label>, <Label>Default pipeline</Label> and <Label>Archive finished tasks after, days</Label>. |
-| | <Label>Data</Label> | <Label>Work of deleted tasks</Label> (kept for 30 days, brought back as a branch), <Label>Hand the project over</Label> (a project file) and <Label>Remove project from DuckDock</Label>. |
+| | <Label>Data</Label> | <Label>Process in the repository</Label> (see [The process file](../reference/process-file.md)), <Label>Work of deleted tasks</Label> (kept for 30 days, brought back as a branch), <Label>Hand the project over</Label> (a project file) and <Label>Remove project from DuckDock</Label>. |
 | <Label>How work runs</Label> | <Label>Code and checks</Label> | <Label>Preparing the working copy</Label>, <Label>Project check</Label>, <Label>Project commands</Label>, <Label>Files outside git</Label> and <Label>Decision criteria</Label> (what must be true to accept a task without a pipeline). |
-| | <Label>Automation</Label> | <Label>Agents start their subtasks</Label>, <Label>Release</Label>, <Label>Starts</Label> (scheduled tasks), <Label>Rules</Label>, <Label>Sets of rules</Label> and <Label>Sensitive places</Label>. See [Rules and evidence](../concepts/rules.md). |
+| | <Label>Automation</Label> | <Label>Agents start their subtasks</Label>, <Label>Release</Label>, <Label>Starts</Label> (scheduled tasks), <Label>Rules</Label>, <Label>Sets of rules</Label>, <Label>Sensitive places</Label> and <Label>Webhooks</Label>. See [Rules and evidence](../concepts/rules.md) and [Signed inbound webhooks](../concepts/schedules.md#signed-inbound-webhooks). |
 | | <Label>Fields and statuses</Label> | <Label>Task statuses</Label>, <Label>Task properties</Label> and <Label>Linked projects</Label>. |
-| <Label>Access</Label> | <Label>Access and environments</Label> | <Label>Agent isolation</Label>, <Label>Claude Code settings from the repository</Label> and <Label>Environments</Label>. |
+| <Label>Access</Label> | <Label>Access and environments</Label> | <Label>Agent isolation</Label>, <Label>Where agents work</Label>, <Label>Claude Code settings from the repository</Label> and <Label>Environments</Label>. |
 | <Label>Money and attention</Label> | <Label>Spending</Label> | Token limits per task, per day and per week. See [Tokens and spend](../concepts/tokens-and-spend.md). |
 | | <Label>Notifications</Label> | <Label>What the lead agent hears about</Label>: which events of this project's tasks reach the lead agent. |
 

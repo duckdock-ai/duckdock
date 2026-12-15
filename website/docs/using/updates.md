@@ -17,6 +17,20 @@ and install it over 0.1.0, as described in [Install](../getting-started/install.
 and settings stay: they live in the data folder, not in the app. From 0.1.1 on the app finds new versions
 itself.
 
+A few things change once with 0.1.1:
+
+- Browsers signed in before must sign in again. Open DuckDock with <Label>Open DuckDock</Label> on the sign-in
+  screen or with `duckdock dashboard`.
+- Claude Code agents no longer reach ports of this machine, and sandboxed runs reach no unix socket unless it is
+  listed. See [Allowed hosts](../concepts/isolation.md#allowed-hosts) and
+  [Unix sockets](../concepts/isolation.md#unix-sockets).
+- The daily token caps of connections are gone; set a budget on the connection in <Label>Settings › Models</Label>
+  instead.
+- Claude Code 2.1.327 or newer is needed. The app ships one; a server run from a checkout gets it with
+  `duckdock update`.
+
+The [changelog](https://github.com/duckdock-ai/duckdock/blob/main/CHANGELOG.md) lists everything else.
+
 ## Where to see the version
 
 - At the bottom of the settings home, a line such as <Label>DuckDock 0.1.1</Label> shows the version of this app.

@@ -37,6 +37,7 @@ opens Updates.
 | *Look* | *Language* of the interface and of what DuckDock writes, and *Theme*. |
 | *Updates* | The version, *Check for updates*, *Check automatically* and *Get preview versions*. See Updates. |
 | *Lead agent* | What the lead agent remembers about you. |
+| *Execution places* | Where task agents run: this machine or a Docker container, *Agents on this machine reach the model through DuckDock*, and *Sockets open to agents*. See Running in a Docker container. |
 | *Advanced* | Folded by default: *Introduction and setup*, *Left by deleted projects* (data a removed project left on disk), and where the data lives. |
 
 *Notifications*, *People*, *Accounts* and *Models* are
@@ -49,6 +50,12 @@ model for background work that does not need the main one: the writing help, the
 review, the review of a conversation, the lesson review, commit messages and compaction. Until you pick one,
 each runs on the model of its main role; see Configuration.
 
+*People* also lists the *Browsers signed in on this machine*, with
+*Sign out* for each and *Sign out everywhere*. *Accounts* holds
+*API tokens* for programs that use the OpenAI-compatible API: a token
+is shown once when it is made and can be revoked. On *Models*, a connection with an API key shows
+what was spent through it and its budget; see Tokens and spend.
+
 ### Project settings
 
 A project's page is a home of its own, in four groups. With more than one project, a picker at the top
@@ -57,11 +64,11 @@ switches between them.
 | Group | Page | What it holds |
 |---|---|---|
 | *Project* | *Basics* | *Name* and icon, *Slots* (agents at once), *Base branch*, *Default pipeline* and *Archive finished tasks after, days*. |
-| | *Data* | *Work of deleted tasks* (kept for 30 days, brought back as a branch), *Hand the project over* (a project file) and *Remove project from DuckDock*. |
+| | *Data* | *Process in the repository* (see The process file), *Work of deleted tasks* (kept for 30 days, brought back as a branch), *Hand the project over* (a project file) and *Remove project from DuckDock*. |
 | *How work runs* | *Code and checks* | *Preparing the working copy*, *Project check*, *Project commands*, *Files outside git* and *Decision criteria* (what must be true to accept a task without a pipeline). |
-| | *Automation* | *Agents start their subtasks*, *Release*, *Starts* (scheduled tasks), *Rules*, *Sets of rules* and *Sensitive places*. See Rules and evidence. |
+| | *Automation* | *Agents start their subtasks*, *Release*, *Starts* (scheduled tasks), *Rules*, *Sets of rules*, *Sensitive places* and *Webhooks*. See Rules and evidence and Signed inbound webhooks. |
 | | *Fields and statuses* | *Task statuses*, *Task properties* and *Linked projects*. |
-| *Access* | *Access and environments* | *Agent isolation*, *Claude Code settings from the repository* and *Environments*. |
+| *Access* | *Access and environments* | *Agent isolation*, *Where agents work*, *Claude Code settings from the repository* and *Environments*. |
 | *Money and attention* | *Spending* | Token limits per task, per day and per week. See Tokens and spend. |
 | | *Notifications* | *What the lead agent hears about*: which events of this project's tasks reach the lead agent. |
 

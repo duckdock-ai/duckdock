@@ -78,9 +78,17 @@ in [Sandbox and isolation](../concepts/isolation.md).
   stored. A person who signed in by an invite waits until somebody who manages DuckDock lets them in.
 - The key of this machine is the file `local.key` in the data folder. `duckdock doctor` warns when other users
   of the machine can read it, and `duckdock doctor --fix` closes it.
-- Every request to the server carries the key of this machine, a browser cookie made from it, or a session;
-  coming from this machine is not enough, since task agents run on it too. `duckdock dashboard` opens the
-  interface with a one-time link, and the desktop app signs its window in itself.
+- Every request to the server carries the key of this machine, a browser credential, an API token or a session;
+  coming from this machine is not enough, since task agents run on it too. `duckdock dashboard`, the
+  <Label>Open DuckDock</Label> button and the desktop app sign a browser in with a one-time link. The browser
+  then gets a credential of its own, kept on the server only as a hash and ended by signing out; it never holds
+  the key of this machine. <Label>Settings › People</Label> lists the signed-in browsers.
+- Only loopback addresses, `localhost` and the names in `DUCKDOCK_HOST` and `DUCKDOCK_ALLOWED_HOSTS` count as
+  this machine.
+- Files DuckDock keeps and serves back (attachments, uploads, pictures, screenshots) are served sandboxed, with no
+  scripts; a page or a drawing among them is downloaded, not opened. No other site can show DuckDock in a frame.
+- DuckDock passes Claude Code its settings and sandbox over standard input, not on the command line where other
+  users of the machine could read them. This needs Claude Code 2.1.327 or newer.
 - The server answers only requests sent to its own addresses, refuses a change a browser sends from another
   page, and accepts a change only as JSON or with its own header.
 - A plugin's code runs inside the server with everything the server can reach. Turn on only plugins whose

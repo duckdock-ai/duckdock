@@ -141,6 +141,31 @@ in it are closed to writes. Every tool call of Codex passes DuckDock's guard as 
 isolation off, Codex runs in its own `workspace-write` sandbox; a step that may only read is isolated anyway (see
 [Read-only agents](#read-only-agents)).
 
+## Running in a Docker container
+
+For a firmer wall than the system sandbox, or a clean environment with tools of its own, a task's agents can
+run in a Docker container. Add one in <Label>Settings › General</Label>, under <Label>Execution places</Label>,
+with <Label>Add a place</Label>: a name, an image, the network (<Label>Through DuckDock only</Label> or
+<Label>Open</Label>), CPUs and memory. <Label>Check</Label> shows what the image holds. The image needs what the
+agents use: `claude` (Claude Code 2.1.327 or newer) for Claude Code, `codex` for Codex, `git` and `curl`.
+
+Choose the place for a whole project (<Label>Where agents work</Label> in
+<Label>Project settings › Access and environments</Label>), for one agent (<Label>Where it works</Label> on its
+page), or for one step of a pipeline (<Label>Place</Label> in the step's settings). The most particular choice
+wins, and a task that has started keeps its place. Its card on the board says where it works.
+
+- **One container per task.** It is removed when the task's run is over, and at start DuckDock removes the
+  containers of tasks that are over.
+- **The same files.** The task's working copy is mounted at the same path, so diffs, commits, checks and merges
+  work as on this machine. A run that only reads gets it read-only.
+- **No way out but DuckDock.** The container has no network of its own, no capabilities and no new privileges.
+  It reaches the model, DuckDock's tools and the project's allowed hosts only through DuckDock, and the model
+  key never enters it. A connection signed in by subscription cannot work this way.
+
+The lead agent and `duckdock here` always run on this machine. On this machine, the switch
+<Label>Agents on this machine reach the model through DuckDock</Label> (`model_proxy_local`) keeps the model
+key out of the agent's process as well.
+
 ## Rules that always apply
 
 Apart from the sandbox, some tool calls are refused whatever the isolation setting is.
