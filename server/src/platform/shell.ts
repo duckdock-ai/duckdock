@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { m } from './i18n.js';
-import { holdChild, killGroup } from './serverStop.js';
+import { HELD_IN_OWN_GROUP, holdChild, killGroup } from './serverStop.js';
 import { stopSignal } from './stopSignal.js';
 import { SECOND_MS } from './units.js';
 
@@ -19,7 +19,7 @@ export function runBounded(file: string, args: string[], run: Bounded): Promise<
   const signal = run.signal ?? stopSignal();
   if (signal?.aborted) return Promise.resolve({ code: null, stdout: '', stderr: '', ended: ENDED.stopped });
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { cwd: run.cwd, env: run.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(file, args, { cwd: run.cwd, env: run.env, detached: HELD_IN_OWN_GROUP, stdio: ['ignore', 'pipe', 'pipe'] });
     holdChild(child);
     let stdout = '';
     let stderr = '';

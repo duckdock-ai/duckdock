@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { networkInterfaces } from 'node:os';
+import { isLoopbackAddress } from '../../../platform/net.js';
 
 export const HEAD_BYTES = 16_384;
 const HTTP_PORT = 80;
@@ -56,9 +57,8 @@ function relay(client: Socket, target: Target, initial: Buffer) {
 }
 
 const named = (host: string, port: number) => `${host.includes(':') ? `[${host}]` : host}:${port}`;
-const isLoopback = (address: string) => address.startsWith('127.') || address === '::1';
 const ownAddresses = () => new Set([...UNSPECIFIED, ...Object.values(networkInterfaces()).flatMap((all) => (all ?? []).map((one) => one.address))]);
-export const isLocalAddress = (raw: string): boolean => { const address = raw.replace(MAPPED, ''); return isLoopback(address) || ownAddresses().has(address); };
+export const isLocalAddress = (raw: string): boolean => { const address = raw.replace(MAPPED, ''); return isLoopbackAddress(address) || ownAddresses().has(address); };
 
 async function reached(target: Target, check: HostCheck): Promise<{ address: string } | { status: string; reason: string }> {
   const asked = await check(named(target.host, target.port));

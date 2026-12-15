@@ -23,6 +23,15 @@ version is cut is in `RELEASING.md`.
 - Clicking a view tab no longer leaves a focus ring on it. The ring shows only when you move by keyboard.
 - A done task card no longer shows "acceptance 0/5" when nobody marked the criteria. It shows what the
   agent reported, or nothing.
+- On Windows the desktop app opens its window again. In 0.1.1 the server crashed on the window's
+  sign-in (a Bun bug in `node:net` `BlockList` on Windows), and the app stayed running with no window.
+- A desktop start that fails for any reason shows *DuckDock did not start* with the reason and the
+  server's last lines, instead of leaving the app running without a window. What the server writes to
+  its error output, a crash report included, goes to `logs/desktop.log`.
+- When Windows reserves the port the desktop app kept (Hyper-V and WinNAT port ranges), the server takes a
+  free port, as it already did for a port another program holds.
+- The tray icon on Windows and Linux is the coloured DuckDock icon instead of a black shape. macOS keeps
+  its menu bar template image.
 
 ## 0.1.1 — 2026-12-15
 

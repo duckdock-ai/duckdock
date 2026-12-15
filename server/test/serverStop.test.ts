@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { listeningIn } from '../src/platform/listening.js';
+import { PORT_TAKEN_EXIT, listeningIn } from '../src/platform/listening.js';
 
 const ENTRY = join(import.meta.dir, '../../desktop/src/server/entry.ts');
 const LOOPBACK = '127.0.0.1';
@@ -38,15 +38,20 @@ function slowDocker(): { bin: string; pidFile: string } {
   return { bin, pidFile };
 }
 
-async function startedServer() {
+function spawnServer(port: number) {
   const home = mkdtempSync(join(place, 'home-'));
   const files = join(home, '..', `files-${Date.now()}`);
   mkdirSync(files);
   const { bin, pidFile } = slowDocker();
   const server = Bun.spawn([process.execPath, ENTRY], {
     cwd: files, stdin: 'pipe', stdout: 'ignore', stderr: 'pipe',
-    env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(ANY_PORT), DUCKDOCK_WEB_DIST: files, DUCKDOCK_SERVER_FILES: files },
+    env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port), DUCKDOCK_WEB_DIST: files, DUCKDOCK_SERVER_FILES: files },
   });
+  return { home, pidFile, server };
+}
+
+async function startedServer() {
+  const { home, pidFile, server } = spawnServer(ANY_PORT);
   const ready = await until(async () => {
     const port = listeningIn(home, server.pid);
     return port !== null && existsSync(pidFile) && (await answers(`http://${LOOPBACK}:${port}/healthz`));
@@ -69,4 +74,14 @@ test.skipIf(process.platform === 'win32')('SIGTERM stops the programs the server
   server.kill('SIGTERM');
   expect(await Promise.race([server.exited, Bun.sleep(STOP_WAIT_MS).then(() => 'still running')])).toBe(CLEAN_EXIT);
   expect(await until(() => !alive(child), STOP_WAIT_MS)).toBe(true);
+}, TEST_MS);
+
+test.skipIf(process.platform === 'win32')('a server whose port is taken stops the programs it already started before it exits', async () => {
+  const taker = Bun.serve({ hostname: LOOPBACK, port: ANY_PORT, fetch: () => new Response('taken') });
+  try {
+    const { pidFile, server } = spawnServer(taker.port ?? ANY_PORT);
+    expect(await Promise.race([server.exited, Bun.sleep(READY_WAIT_MS).then(() => 'still running')])).toBe(PORT_TAKEN_EXIT);
+    const started = existsSync(pidFile) ? Number(readFileSync(pidFile, 'utf8').trim()) : null;
+    expect(started === null || !alive(started)).toBe(true);
+  } finally { void taker.stop(true); }
 }, TEST_MS);

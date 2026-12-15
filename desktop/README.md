@@ -5,13 +5,20 @@ executable that ships inside the app on a loopback port, with its own data folde
 until the server answers and opens a window on it. The port is kept in `desktop-port.json` in the
 data folder and used again on the next launch, so the window keeps one origin and what the interface
 keeps in the browser storage (panel widths and the like) survives a restart. The server binds the port
-itself and writes the port it got to `listening.json` in the data folder; when the kept port is taken it
-ends with its own exit code, and the app starts it again on port 0, so the system picks a free port, which
+itself and writes the port it got to `listening.json` in the data folder; when the kept port is taken
+(`EADDRINUSE`) or reserved by Windows (`EACCES`, the port ranges Hyper-V and WinNAT exclude) it ends with
+its own exit code, 75, and the app starts it again on port 0, so the system picks a free port, which
 the app keeps instead (`src/app/serverPort.ts`, `src/app/serverProcess.ts`). The app never looks for a free
 port itself and hands it over later, so no other program can take it in between. The server serves the built interface itself
 (`DUCKDOCK_WEB_DIST`, `server/src/routes/interface.ts`), so the window, the API and the event
-stream share one origin. Closing the window leaves DuckDock running in the
-menu bar (macOS) or the tray (Windows, Linux); **Quit** in that menu stops the server. On macOS the
+stream share one origin. Before the window opens, the app signs it in with a browser credential of its
+own; a server that answers but cannot do that is a failed start too. A failed start, whatever the cause,
+shows *DuckDock did not start* with the reason and the last lines the server wrote, writes the same to
+`logs/desktop.log` and ends the app: it never stays running without a window. Closing the window leaves
+DuckDock running in the menu bar (macOS) or the tray (Windows, Linux); **Quit** in that menu, or
+starting the app again with `--quit`, stops the server. The menu bar icon on macOS is a monochrome
+template image the system tints; Windows gets a coloured `.ico` with every size the taskbar asks for, and
+Linux a coloured image (`TRAY_ICONS` in `src/app/bridge.ts`). On macOS the
 Dock icon goes away only when the window is closed: a minimised, hidden or covered window keeps it
 (macOS reports such a window to the app as hidden, so the app never reads that report as a close).
 Only one copy runs at a time, and `duckdock://<path>` links open that path in the running app.
@@ -22,7 +29,9 @@ runs, it shows the window and asks: *DuckDock is still working on N tasks. Quitt
 mid-task.* — **Keep running** or **Quit anyway**. Installing an update does not ask. The quit is held
 only while there is a server process to stop (`src/app/quitGuard.ts`). The server runs in a process
 group of its own (on Windows, as a process tree), and stopping it stops the agents and helpers it
-started too: SIGTERM to the group, up to 5 seconds for it to end, then SIGKILL and up to 1 more second;
+started too: SIGTERM to the group (on Windows, closing the server's input, which runs the server's own
+stop: it ends what it started and closes the database), up to 5 seconds for it to end, then SIGKILL
+(on Windows, `taskkill /T /F` on its process tree) and up to 1 more second;
 after that the app stops waiting and quits. Each step is written to `logs/desktop.log`
 (`src/app/serverProcess.ts`).
 
@@ -33,8 +42,9 @@ server again on the same port and opens the interface) and **Open log** (opens t
 The app writes how it ends to `logs/desktop.log` in its data folder, next to the server's log: the
 start, the reason for a quit (**Quit** in the menu, or the app menu, the system or an update), the
 server process exiting with its code or signal, a window or helper process that went away, an
-uncaught error, the server failing to start and a second copy handing over to the running one, each
-line with its time (`src/app/endings.ts`).
+uncaught error, the server failing to start, a window opening, every line the server writes to its
+error output (so a crash of the server's runtime says why) and a second copy handing over to the running
+one, each line with its time (`src/app/endings.ts`).
 
 ## Build
 
@@ -100,11 +110,16 @@ against a local feed. An app run from source (`desktop:dev`) reports updates as 
 `latest*.yml` for `--feed=latest`, `canary*.yml` for `--feed=canary` (electron-builder's
 `publish.channel`; its github provider writes only the channel it is given). The release workflow builds
 this way and attaches them to the release. `bun desktop/src/tools/smoke.ts`
-checks a finished build: the packages are there and the packaged server answers `/healthz` and serves
-the interface. With `--installed` it also installs the package the way a person does (the `.app` copied
+checks a finished build: the packages are there and the packaged server answers `/healthz`, serves
+the interface and signs a window in. With `--installed` it also installs the package the way a person does (the `.app` copied
 out of the `.dmg` on macOS, the NSIS installer run silently with `/S` on Windows, the AppImage
 extracted on Linux) and starts the installed server on a throwaway data folder; CI runs it this way on
-every platform.
+every platform. On Windows it then runs `desktop/src/tools/appSmoke.ts`, which starts the installed
+app itself on a throwaway data folder: with its kept port taken by another listener, and with it in a
+range Windows excludes (`netsh int ipv4 show excludedportrange`, a range Windows set itself, not one an
+administrator added: those still bind), the window must open on a free port, and after
+`--quit`, or after the app is killed, no `duckdock-server.exe` may be left and nothing the app started may
+still hold the data folder.
 
 When it checks (`src/app/updates.ts`, the rules in `src/app/updatePlan.ts`):
 

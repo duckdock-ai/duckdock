@@ -2,7 +2,7 @@ import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } f
 import { join } from 'node:path';
 import { CHANNELS, desktopPlatform, titleBarOf, type UpdateState } from './bridge.js';
 import { PROTOCOL, dataFolder, serverLaunch } from './config.js';
-import { LOGS_FOLDER, describeError, desktopLog } from './endings.js';
+import { LOGS_FOLDER, QUIT_ARGUMENT, WINDOW_OPENED, describeError, desktopLog } from './endings.js';
 import { t } from './i18n.js';
 import { QUIT_ANYWAY, activeWork, createQuitFlow, quitPromptFor } from './quitGuard.js';
 import { ServerStartFailed, startServer, type RunningServer } from './serverProcess.js';
@@ -53,7 +53,11 @@ function show(path: string) {
   const running = server;
   if (!running && stoppedLog === null) { pendingPath = path; return; }
   const shown = liveWindow();
-  if (!shown) { window = openWindow(host, running ? new URL(path, running.url).toString() : stoppedPage(t(), stoppedLog ?? '')); return; }
+  if (!shown) {
+    window = openWindow(host, running ? new URL(path, running.url).toString() : stoppedPage(t(), stoppedLog ?? ''));
+    log(`${WINDOW_OPENED} ${running ? 'on the interface' : 'on the page about the stopped server'}`);
+    return;
+  }
   showWindow(shown, running && path !== HOME_PATH ? new URL(path, running.url).toString() : null);
 }
 
@@ -64,11 +68,7 @@ function showStopped(tail: string) {
 
 function launch(): Promise<RunningServer> {
   const home = dataFolder();
-  const started = (async () => {
-    const running = await startServer({ launch: serverLaunch(), home, path: await loginShellPath(), log, exited: serverExited });
-    await signInWindows(running.url, home);
-    return running;
-  })();
+  const started = (async () => startServer({ launch: serverLaunch(), home, path: await loginShellPath(), log, admit: (url) => signInWindows(url, home), exited: serverExited }))();
   starting = started;
   void started.then(() => undefined, () => undefined).finally(() => { if (starting === started) starting = null; });
   return started;
@@ -83,6 +83,8 @@ function serverExited(code: number | null, signal: NodeJS.Signals | null) {
   showStopped(gone.logTail());
 }
 
+const failureLog = (error: unknown) => (error instanceof ServerStartFailed ? error.log : describeError(error));
+
 async function restartServer() {
   if (server || starting || quitting) return;
   log('restarting the server, asked on the page about the stopped server');
@@ -94,9 +96,9 @@ async function restartServer() {
     log(`server restarted on ${running.url}`);
     void liveWindow()?.loadURL(new URL(HOME_PATH, running.url).toString());
   } catch (error) {
-    if (!(error instanceof ServerStartFailed)) throw error;
-    log(`the server did not restart\n${error.log}`);
-    showStopped(error.log);
+    const failure = failureLog(error);
+    log(`the server did not restart\n${failure}`);
+    showStopped(failure);
   }
 }
 
@@ -197,9 +199,9 @@ async function start() {
   try {
     running = await launch();
   } catch (error) {
-    if (!(error instanceof ServerStartFailed)) throw error;
-    log(`exiting with code ${FAILED_EXIT}: the server did not start\n${error.log}`);
-    if (!quitting) dialog.showErrorBox(t().serverFailedTitle, t().serverFailedDetail(error.log));
+    const failure = failureLog(error);
+    log(`exiting with code ${FAILED_EXIT}: the server did not start\n${failure}`);
+    if (!quitting) dialog.showErrorBox(t().serverFailedTitle, t().serverFailedDetail(failure));
     app.exit(FAILED_EXIT);
     return;
   }
@@ -222,10 +224,15 @@ function recordEndings() {
 
 function run() {
   recordEndings();
+  if (process.argv.includes(QUIT_ARGUMENT)) { log('asked to quit with nothing running; this copy quits'); app.quit(); return; }
   if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOL);
   const link = linkIn(process.argv);
   if (link) pendingPath = pathOfLink(link);
-  app.on('second-instance', (_event, argv) => { const opened = linkIn(argv); show(opened ? pathOfLink(opened) : HOME_PATH); });
+  app.on('second-instance', (_event, argv) => {
+    if (argv.includes(QUIT_ARGUMENT)) { quitReason = `${QUIT_ARGUMENT} given to another copy`; app.quit(); return; }
+    const opened = linkIn(argv);
+    show(opened ? pathOfLink(opened) : HOME_PATH);
+  });
   app.on('open-url', (event, url) => { event.preventDefault(); show(pathOfLink(url)); });
   app.on('activate', () => show(HOME_PATH));
   app.on('before-quit', quitFlow);

@@ -10,7 +10,7 @@
     { "from": "out/server", "to": "server" },
     { "from": "out/server/node_modules", "to": "server/node_modules", "filter": ["**/*"] },
     { "from": "out/web", "to": "web" },
-    { "from": "assets", "to": "assets", "filter": ["tray*.png"] }
+    { "from": "assets", "to": "assets", "filter": ["tray*.png", "tray.ico"] }
   ],
   "protocols": [{ "name": "DuckDock", "schemes": ["duckdock"] }],
   "electronLanguages": ["en", "ru"],

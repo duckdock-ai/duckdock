@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { readJson } from './stored.js';
 
 export const LISTENING_FILE = 'listening.json';
-export const PORT_TAKEN_EXIT = 3;
+export const PORT_TAKEN_EXIT = 75;
 const Listening = z.object({ port: z.number().int().positive(), pid: z.number().int().positive() });
 
 export function listeningIn(home: string, pid: number): number | null {

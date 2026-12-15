@@ -1,6 +1,10 @@
+import { spawnSync } from 'node:child_process';
+
 const STEP_WITHIN_MS = 3_000;
 const STOPPED_CLEANLY = 0;
 const STOP_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
+const WINDOWS = process.platform === 'win32';
+export const HELD_IN_OWN_GROUP = !WINDOWS;
 
 interface Child {
   readonly pid?: number | undefined;
@@ -13,12 +17,13 @@ interface Child {
 const held = new Map<Promise<void>, () => void>();
 const lastSteps: (() => void)[] = [];
 const firstSteps: (() => Promise<unknown> | void)[] = [];
-let stopping: Promise<void> | null = null;
+let stopping: Promise<never> | null = null;
 
 const running = (child: Child) => child.exitCode === null && child.signalCode === null;
 
 export function killGroup(child: Child): void {
   if (!child.pid || !running(child)) return;
+  if (WINDOWS) { spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore', windowsHide: true }); return; }
   try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
 }
 
@@ -47,16 +52,16 @@ async function endChildren(): Promise<void> {
   await within(Promise.all(waiting.map(([ended]) => ended)), STEP_WITHIN_MS);
 }
 
-async function stopAll(): Promise<void> {
+async function stopAll(exitCode: number): Promise<never> {
   await within(Promise.allSettled(firstSteps.map(async (step) => step())), STEP_WITHIN_MS);
   await endChildren();
   for (const step of lastSteps) {
     try { step(); } catch (e) { console.error('duckdock stop step failed:', said(e)); }
   }
-  process.exit(STOPPED_CLEANLY);
+  return process.exit(exitCode);
 }
 
-export const stopServer = (): Promise<void> => (stopping ??= stopAll());
+export const stopServer = (exitCode = STOPPED_CLEANLY): Promise<never> => (stopping ??= stopAll(exitCode));
 
 export function stopOnSignals(): void {
   for (const signal of STOP_SIGNALS) process.on(signal, () => void stopServer());

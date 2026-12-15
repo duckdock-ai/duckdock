@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOOPBACK, PORT_FILE } from '../../desktop/src/app/serverPort.js';
-import { STOP_GRACE_MS, startServer } from '../../desktop/src/app/serverProcess.js';
+import { STOP_GRACE_MS, ServerStartFailed, startServer } from '../../desktop/src/app/serverProcess.js';
 import { until } from './instance.js';
 
 const GONE_WITHIN_MS = 5_000;
@@ -13,7 +13,9 @@ const HERMES_BUDGET_MS = 7_000;
 
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-async function treeServer(stubborn: boolean, home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-server-'))) {
+const admitted = async () => undefined;
+
+async function treeServer(stubborn: boolean, home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-server-')), admit: (url: string) => Promise<void> = admitted) {
   const helperFile = join(home, 'helper.pid');
   const lines: string[] = [];
   const env: Record<string, string> = { DUCKDOCK_FAKE_HELPER: helperFile, ...(stubborn ? { DUCKDOCK_FAKE_STUBBORN: '1' } : {}) };
@@ -22,6 +24,7 @@ async function treeServer(stubborn: boolean, home = mkdtempSync(join(tmpdir(), '
     home,
     path: process.env.PATH,
     log: (line) => lines.push(line),
+    admit,
     exited: () => undefined,
   });
   return { running, lines, helper: Number(readFileSync(helperFile, 'utf8')) };
@@ -72,3 +75,20 @@ test('the server gets the same port on every launch, and a new one is kept when 
   expect(portOf(fresh.running.url)).toBeGreaterThan(0);
   await fresh.running.stop();
 }, STUBBORN_TEST_MS);
+
+test('a server that answers but cannot sign the window in is a failed start with its reason and its output, and it is stopped', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-admit-'));
+  const signInFailed = new TypeError('fetch failed', { cause: new Error('read ECONNRESET') });
+  const failed = await treeServer(false, home, async () => { throw signInFailed; }).catch((error: unknown) => error);
+  if (!(failed instanceof ServerStartFailed)) throw new Error(`expected a failed start, got ${String(failed)}`);
+  expect(failed.log).toContain('fetch failed: read ECONNRESET');
+  expect(failed.log).toContain('tree server listening on');
+  const helper = Number(readFileSync(join(home, 'helper.pid'), 'utf8'));
+  await until(async () => (alive(helper) ? undefined : true), GONE_WITHIN_MS, 'the helper of the failed server to end');
+});
+
+test('what the server writes to its error output goes to the desktop log, so a crash says why', async () => {
+  const { running, lines } = await treeServer(false);
+  await until(async () => (lines.includes('server error output: tree server error line') ? true : undefined), GONE_WITHIN_MS, 'the error line in the log');
+  await running.stop();
+});
