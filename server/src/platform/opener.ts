@@ -1,0 +1,32 @@
+import { spawn } from 'node:child_process';
+import { chmodSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export const OPENER_FILE = 'open.html';
+const OWNER_ONLY = 0o600;
+const OPENERS: Partial<Record<NodeJS.Platform, string>> = { darwin: 'open', linux: 'xdg-open' };
+
+const attribute = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const redirect = (url: string) => `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${attribute(url)}"><title>DuckDock</title></head>
+<body><a href="${attribute(url)}">DuckDock</a></body></html>
+`;
+
+export function openerPage(url: string, folder: string): string {
+  const page = join(folder, OPENER_FILE);
+  writeFileSync(page, redirect(url), { mode: OWNER_ONLY });
+  chmodSync(page, OWNER_ONLY);
+  return page;
+}
+
+const hasDesktop = () => process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+
+export function openInBrowser(page: string): boolean {
+  const opener = OPENERS[process.platform];
+  if (!opener || !hasDesktop()) return false;
+  const child = spawn(opener, [pathToFileURL(page).href], { stdio: 'ignore', detached: true });
+  child.once('error', () => undefined);
+  child.unref();
+  return true;
+}

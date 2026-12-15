@@ -21,7 +21,7 @@ export const chatHere = () => process.stdin.isTTY === true && process.stdout.isT
 const inside = (folder: string, path: string) => { const root = resolve(folder); return path === root || path.startsWith(`${root}${sep}`); };
 const names = (projects: Project[]) => projects.map((p) => p.name).join(', ');
 
-async function chosenProject(projects: Project[], wanted: string | undefined, ask: boolean): Promise<Project> {
+export async function chosenProject(projects: Project[], wanted: string | undefined, ask: boolean): Promise<Project> {
   if (!projects.length) throw new Expected(w().noProjects);
   if (wanted) {
     const found = projects.find((p) => p.id === wanted || p.name.toLowerCase() === wanted.toLowerCase());

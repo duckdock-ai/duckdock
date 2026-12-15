@@ -4,9 +4,8 @@ import type { DenyKey as TextKey } from './commandFloor.js';
 import { ANY, type RuleMatch } from './askKinds.js';
 import { CATALOGUE, EDIT_CATALOGUE, READ_ONLY_COMMANDS, RISK_CATEGORIES_TRUSTED, type CatalogueEntry, type EditEntry } from './catalogue.js';
 import type { CommandMatch } from './commandMatch.js';
+import type { PermissionTemplate } from '../shapes/permissionTemplates.shared.js';
 
-export const PERMISSION_TEMPLATES = ['strict', 'normal', 'trusted'] as const;
-export type PermissionTemplate = (typeof PERMISSION_TEMPLATES)[number];
 export const readOnlyRules = (): TemplateRule[] => READ_ONLY_COMMANDS.map(allowCommand);
 export const DEFAULT_TEMPLATE: PermissionTemplate = 'normal';
 export const PLAIN_FOLDER_TEMPLATE: PermissionTemplate = 'strict';

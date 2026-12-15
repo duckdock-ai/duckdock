@@ -22,10 +22,8 @@ const BASE = [
   '(allow sysctl-read mach-lookup ipc-posix* pseudo-tty iokit-open file-ioctl system-socket)',
   '(allow file-read*)',
 ];
-const LOCAL_NETWORK = [
-  '(allow network-outbound (remote unix-socket))',
-  '(allow network-bind network-inbound (local ip "localhost:*"))',
-];
+const LOCAL_NETWORK = ['(allow network-bind network-inbound (local ip "localhost:*"))'];
+const NO_SOCKETS = '(deny network-outbound (remote unix-socket))';
 const ANY_LOCAL_PORT = '*';
 const outbound = (action: 'allow' | 'deny', port: number | typeof ANY_LOCAL_PORT) => `(${action} network-outbound (remote ip "localhost:${port}"))`;
 export function localRules(local: LocalReach, ports: number[]): string[] {
@@ -44,6 +42,14 @@ function rule(params: Params, action: string, prefix: string, paths: string[], k
   params.rules.push(`(${action} ${names.join(' ')})`);
 }
 
+function socketRules(params: Params, sockets: string[]) {
+  [...new Set(sockets.flatMap((path) => [path, real(path)]))].forEach((path, i) => {
+    const name = `SOCKET_${i}`;
+    params.values.push([name, path]);
+    params.rules.push(`(allow network-outbound (remote unix-socket (path-literal (param "${name}"))))`);
+  });
+}
+
 export function seatbeltProfile(isolation: Isolation, network: 'open' | 'local', ports: number[] = []): Params {
   const params: Params = { rules: [...BASE], values: [] };
   const shut = isolation.shut ?? { folders: [], passable: [], kept: [], loose: isolation.denyRead.map(real) };
@@ -56,7 +62,8 @@ export function seatbeltProfile(isolation: Isolation, network: 'open' | 'local',
   rule(params, 'allow file-write*', 'DEVICE', DEVICES, 'literal');
   rule(params, 'allow file-write*', 'FD', ['/dev/fd'], 'subpath');
   rule(params, 'deny file-write*', 'DENY_WRITE', isolation.denyWrite.map(real), 'subpath');
-  params.rules.push(...(network === 'open' ? ['(allow network*)', ...isolation.local.never.map((port) => outbound('deny', port))] : localRules(isolation.local, ports)));
+  params.rules.push(...(network === 'open' ? ['(allow network*)', ...isolation.local.never.map((port) => outbound('deny', port))] : localRules(isolation.local, ports)), NO_SOCKETS);
+  socketRules(params, isolation.local.sockets);
   return params;
 }
 

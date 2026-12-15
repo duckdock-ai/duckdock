@@ -40,6 +40,7 @@ import './agents/registryCommands.js';
 import './here/hereCommands.js';
 import './plugins/standard/upload.js';
 import './admin/measureCommands.js';
+import './admin/processCommands.js';
 import './improve/improvements.js';
 import './improve/problems.js';
 import { IMPROVE_SWEEP_MS, sweepImprovements } from './improve/review.js';

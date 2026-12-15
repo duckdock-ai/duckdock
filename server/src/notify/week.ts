@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { decisionsWithin, eventsOfTasks, getProject, improvementsTouchedWithin, lessonsWithin, stepsEndedWithin, tokensWithin, tokenTimesWithin, type Window } from '../db.js';
+import { BACKGROUND_KINDS, BACKGROUND_LINE, decisionsWithin, eventsOfTasks, getProject, improvementsTouchedWithin, lessonsWithin, stepsEndedWithin, tokensWithin, tokenTimesWithin, type Window } from '../db.js';
 import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { HOUR_MS } from '../platform/units.js';
@@ -85,7 +85,7 @@ export function weekOf(projectId: string, weeksAgo = 0, now = Date.now()): Week 
   const stuckBefore = stuckWithin(before, projectId);
   const now7 = returns(finished, stuck);
   const then7 = returns(finishedBefore, stuckBefore);
-  const role = (win: Window) => tokensWithin(win, projectId).map((r) => ({ name: r.kind, tokens: r.tokens }));
+  const role = (win: Window) => tokensWithin(win, projectId).map((r) => ({ name: BACKGROUND_KINDS.some((kind) => kind === r.kind) ? BACKGROUND_LINE : r.kind, tokens: r.tokens }));
   const step = (win: Window) => stepsEndedWithin(win, projectId).map((s) => ({ name: s.name, tokens: s.tokens }));
   const byRole = namedAgainst(role(w), role(before));
   const cached = (win: Window) => tokensWithin(win, projectId).reduce((sum, r) => sum + r.cached, 0);

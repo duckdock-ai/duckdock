@@ -5,6 +5,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, command, LOCAL_PLACE, type PlaceShown } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
@@ -12,6 +13,8 @@ import { SettingGroup, SettingRow } from '../platform/SettingRows';
 import { useConfigValues } from './useConfigValues';
 
 const MODEL_PROXY_LOCAL = 'model_proxy_local';
+const SANDBOX_SOCKETS = 'sandbox_sockets';
+const SOCKET_ROWS = 3;
 const DOCKER = 'docker';
 const NETWORKS = ['proxy', 'open'] as const;
 type Network = (typeof NETWORKS)[number];
@@ -71,6 +74,21 @@ function NewPlace({ onDone, notify }: { onDone: () => void; notify: (m: string) 
   );
 }
 
+function SocketsRow({ kept, onSaved, notify }: { kept: string; onSaved: (value: string) => void; notify: (m: string) => void }) {
+  const t = useT();
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? kept;
+  const save = () => api(`/config/${SANDBOX_SOCKETS}`, 'PUT', { value: shown }).then(() => { onSaved(shown); setDraft(null); notify(t.places.socketsSaved); }).catch((e: Error) => notify(e.message));
+  return (
+    <SettingRow mark={SANDBOX_SOCKETS} label={t.places.sockets} hint={t.places.socketsHint} wide>
+      <div className="set-stack">
+        <TextArea label={t.places.sockets} isLabelHidden rows={SOCKET_ROWS} value={shown} placeholder="/var/run/docker.sock" onChange={setDraft} />
+        {draft !== null && draft !== kept && <span className="row"><Button size="sm" label={t.common.save} onClick={save} /><Button size="sm" variant="secondary" label={t.common.cancel} onClick={() => setDraft(null)} /></span>}
+      </div>
+    </SettingRow>
+  );
+}
+
 export function PlacesSettings({ places, notify }: { places: PlaceShown[]; notify: (m: string) => void }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
@@ -87,6 +105,7 @@ export function PlacesSettings({ places, notify }: { places: PlaceShown[]; notif
       <SettingRow mark={MODEL_PROXY_LOCAL} label={t.places.modelProxyHere} hint={t.places.modelProxyHereHint}>
         <Switch label={t.places.modelProxyHere} isLabelHidden value={proxied} onChange={setProxied} />
       </SettingRow>
+      <SocketsRow kept={values[SANDBOX_SOCKETS] ?? ''} onSaved={(value) => setValues((all) => ({ ...all, [SANDBOX_SOCKETS]: value }))} notify={notify} />
       {adding ? <NewPlace onDone={() => setAdding(false)} notify={notify} /> : <div className="set-free"><Button size="sm" variant="secondary" label={t.places.add} onClick={() => setAdding(true)} /></div>}
     </SettingGroup>
   );

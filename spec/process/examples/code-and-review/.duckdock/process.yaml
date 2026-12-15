@@ -1,0 +1,81 @@
+version: duckdock.process/v1
+project:
+  slots: 2
+  check_command: bun run check
+  prepare_command: bun install --frozen-lockfile
+  isolation: "on"
+  hosts:
+    - registry.npmjs.org
+  risk_paths:
+    - pattern: billing/**
+      level: high
+      why: Money moves here
+  pipeline: Code and review
+  permission_template: normal
+statuses:
+  - name: Backlog
+    color: gray
+    state: backlog
+  - name: Queued
+    color: blue
+    state: ready
+  - name: In progress
+    color: orange
+    state: running
+  - name: Needs you
+    color: purple
+    state: review
+  - name: Stopped
+    color: red
+    state: blocked
+  - name: Done
+    color: green
+    state: done
+pipelines:
+  - name: Code and review
+    purpose: Changes to the code that a second agent reviews before a person accepts them
+    max_loops: 2
+    steps:
+      - name: Code
+        type: work
+        agent: Coder
+      - name: Check
+        type: check
+        next:
+          pass: Review
+          fail: Code
+      - name: Review
+        type: review
+        agent: Reviewer
+        limits:
+          network: local
+        next:
+          pass: Accept
+          changes: Code
+      - name: Accept
+        type: human
+        next:
+          pass: Merge
+          changes: Code
+      - name: Merge
+        type: merge
+rule_sets:
+  - system_problems
+rules:
+  - name: Say when a task waits
+    event: task.waits
+    command: task.comment
+    input:
+      id: "{{task.id}}"
+      text: Waiting for a person
+permissions:
+  - kind: command
+    pattern: git push *
+    effect: ask
+    scope: project
+  - kind: command
+    pattern: curl *
+    effect: deny
+    scope: step
+    pipeline: Code and review
+    step: Review

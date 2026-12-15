@@ -495,6 +495,10 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .place-row-state { display: flex; align-items: center; gap: var(--spacing-1); white-space: nowrap; }
 .place-row-actions { display: flex; align-items: center; gap: var(--spacing-2); flex-shrink: 0; }
 .place-new-limits { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-2); }
+.process-plan-box { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.process-plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--spacing-1); }
+.process-plan li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--spacing-2); padding: var(--spacing-1) var(--spacing-2); border-radius: var(--radius-2); overflow-wrap: anywhere; }
+.process-plan-alert { background: var(--color-background-card); }
 .model-spend { align-items: flex-start; }
 .model-spent { display: grid; gap: 2px; }
 .model-spend-note { flex-basis: 100%; max-width: 72ch; display: grid; gap: 2px; }

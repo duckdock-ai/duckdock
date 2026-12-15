@@ -45,6 +45,8 @@ const MEMORY_FLOOR = 'memory_floor_mb';
 const MAX_MACHINE_SLOTS = 64;
 const HOLD_REPEATS = 'hold_repeat_limit';
 const MODEL_PROXY_LOCAL = 'model_proxy_local';
+const SANDBOX_SOCKETS = 'sandbox_sockets';
+const socketLines = (value: string): string[] => value.split('\n').map((line) => line.trim()).filter(Boolean);
 const DEFAULT_HOLD_REPEATS = 2;
 const MAX_HOLD_REPEATS = 20;
 const MAX_MACHINE_OWN_STEPS = 128;
@@ -76,6 +78,7 @@ export const SETTINGS: Setting[] = [
   { key: MACHINE_OWN_STEPS, limitsQueue: true, description: "How many of DuckDock's own steps (checks, commands, merges) run at once on this whole machine, on top of own_step_slots of each project. Empty is twice the agents at once on the machine.", value: countUpTo(MAX_MACHINE_OWN_STEPS), fallback: '' },
   { key: MEMORY_FLOOR, limitsQueue: true, description: 'Free memory of the machine, in megabytes, below which no new agent or own step starts; the task waits and says so in its feed. Empty is a tenth of the memory of the machine, at least 1024.', value: z.string().trim().regex(/^\d*$/).refine((v) => v === '' || Number(v) <= MAX_MEMORY_FLOOR_MB, `empty or 0 to ${MAX_MEMORY_FLOOR_MB}`), fallback: '' },
   { key: MODEL_PROXY_LOCAL, description: 'Whether agents on this machine reach their model through DuckDock\'s model proxy, so the model key stays in DuckDock and never enters the agent\'s process: on or off. Off by default: on this machine the key goes to the runtime as before. A place that is not this machine, such as a Docker container, always uses the proxy.', value: z.enum(['on', 'off']), fallback: 'off' },
+  { key: SANDBOX_SOCKETS, description: 'Unix sockets a sandboxed agent may connect to, one absolute path per line, for example /var/run/docker.sock for Docker or the path in SSH_AUTH_SOCK for ssh-agent. Empty, the default, lets none: no task agent, check or command step reaches Docker, ssh-agent, gpg-agent or any other service of this machine over a socket. A socket listed here hands that service to every sandboxed run on this machine. On Linux the sandbox cannot tell sockets apart by path, so any line here opens every socket the run can see.', value: z.string().refine((v) => socketLines(v).every((line) => line.startsWith('/') && !line.includes('*')), 'absolute paths, one per line, no wildcards'), fallback: '' },
   { key: HOLD_REPEATS, description: `After how many identical stops in a row (the same step waiting for a person for the same reason, numbers and ids aside) a task waits as "same again" in For me and announces hold.repeated, 1 to ${MAX_HOLD_REPEATS}. Moving to another step starts the count again.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_HOLD_REPEATS, `1 to ${MAX_HOLD_REPEATS}`), fallback: String(DEFAULT_HOLD_REPEATS) },
   { key: AGENT_LOOPS, description: `How many times a task with a single agent and no pipeline goes back to its agent for rework (a failed check, a return by a person) before it waits for a person to decide. The same default as a new pipeline: ${DEFAULT_LOOPS}.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LOOPS, `0 to ${MAX_LOOPS}`), fallback: String(DEFAULT_LOOPS) },
   { key: LEARNING, description: 'Whether DuckDock learns from the work of its agents: after a run of an agent a background review reads the whole conversation and works what it taught into the skill library. Off by default: it is background model work the person turns on. on or off.', value: z.enum(['on', 'off']), fallback: 'off' },
@@ -116,6 +119,7 @@ function write(s: Setting, value: string) {
 export const ownStepSlots = (): number => Number(read(find(OWN_STEPS))) || DEFAULT_OWN_STEPS;
 const chosenNumber = (key: string): number | null => { const value = read(find(key)); return value === '' ? null : Number(value); };
 export const machineSettings = (): { slots: number | null; ownSteps: number | null; floorMb: number | null } => ({ slots: chosenNumber(MACHINE_SLOTS), ownSteps: chosenNumber(MACHINE_OWN_STEPS), floorMb: chosenNumber(MEMORY_FLOOR) });
+export const grantedSockets = (): string[] => socketLines(read(find(SANDBOX_SOCKETS)));
 export const modelProxyHere = (): boolean => read(find(MODEL_PROXY_LOCAL)) === 'on';
 export const holdRepeatLimit = (): number => Number(read(find(HOLD_REPEATS))) || DEFAULT_HOLD_REPEATS;
 export const agentMaxLoops = (): number => Number(read(find(AGENT_LOOPS)));

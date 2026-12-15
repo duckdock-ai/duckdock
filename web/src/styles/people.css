@@ -31,3 +31,19 @@
 .license-enter { display: flex; flex-direction: column; gap: var(--spacing-2); margin-top: var(--spacing-1); }
 .own-key { display: flex; flex-direction: column; gap: var(--spacing-2); margin-top: var(--spacing-2); padding-top: var(--spacing-3); border-top: var(--border-width) solid var(--color-border); }
 .own-key pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.machine-entrance { width: min(400px, 92vw); gap: var(--spacing-5); padding: var(--spacing-6) var(--spacing-5) var(--spacing-4); border-radius: 16px; background: var(--color-background-surface); }
+.machine-head { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-2); text-align: center; }
+.machine-title { margin: var(--spacing-1) 0 0; font-family: var(--font-family-heading); font-size: 24px; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; color: var(--color-text-primary); }
+.machine-step { display: flex; flex-direction: column; gap: var(--spacing-2); min-width: 0; }
+.machine-step > button { width: 100%; }
+.machine-opened { display: flex; align-items: flex-start; gap: var(--spacing-3); padding: var(--spacing-3); border-radius: var(--radius-element); background: var(--color-background-muted); }
+.machine-opened-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.machine-other { border-top: var(--border-width) solid var(--color-border); padding-top: var(--spacing-1); }
+.machine-ways { display: flex; flex-direction: column; gap: var(--spacing-4); padding: var(--spacing-2) 0 var(--spacing-1); }
+.machine-command { display: flex; flex-direction: column; align-items: stretch; gap: var(--spacing-1); min-width: 0; }
+.machine-command > button { align-self: flex-end; }
+.machine-command > code, .machine-step > code { display: block; min-width: 0; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-element); overflow-wrap: anywhere; line-height: 1.5; }
+.machine-key { display: flex; align-items: flex-start; gap: var(--spacing-2); }
+.machine-key > :first-child { flex: 1; min-width: 0; }
+.machine-key-file > code { display: block; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-element); overflow-wrap: anywhere; }

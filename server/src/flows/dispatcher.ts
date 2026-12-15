@@ -464,7 +464,7 @@ async function runAgent(task: Task, step: Omit<Place, 'runId'>, type: StepType) 
 
 function failedOf(run: AgentRun): RunFailed | null {
   if (run.state.detached || run.ok || run.limited) return null;
-  return runFailedOf({ error: run.error, failure: run.failure, refused: run.refused, connectionId: run.connectionId ?? getAgent(run.at.stage.agent_id)?.connection_id ?? null });
+  return runFailedOf({ error: run.error, failure: run.failure, refused: run.refused, refusedFor: run.refusedFor, connectionId: run.connectionId ?? getAgent(run.at.stage.agent_id)?.connection_id ?? null });
 }
 
 async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType): Promise<AgentRun> {
@@ -484,6 +484,7 @@ async function agentRun(task: Task, step: Omit<Place, 'runId'>, type: StepType):
     run.error = e instanceof Error ? e.message : String(e);
     if (e instanceof ConnectionLimited) run.limited = true;
     if (e instanceof ConnectionRefused || e instanceof PlaceRefused) run.refused = e.message;
+    if (e instanceof ConnectionRefused) run.refusedFor = e.reason;
   } finally {
     const spent = run.spend.total();
     const opening = openingLine(step.stage.name, run.pulse);

@@ -162,7 +162,9 @@ optionally, the day it starts to count. On a connection billed per use the amoun
 given once, such as $200, are a budget that never renews from the day they came. On a subscription it is in
 weighted tokens. The row then shows a bar, "$X of $Y left", and when the budget renews; a monthly budget
 renews on the day of its start date. Once it is used up, new runs through the connection wait until it
-renews or is raised. The command `connection.spend` gives the same figures.
+renews or is raised. The refusal says what it is, "Budget for <connection> is used up: $X of $Y. Raise it in
+Settings › Models.", in the chat, on the task and in a folder session; it is not shown as a broken connection.
+The command `connection.spend` gives the same figures.
 
 An OpenAI connection with an API key can also take an **Admin key**, in the connection's settings. DuckDock
 uses it only to read the organization's costs report for this month and shows it next to its own count, so

@@ -1,0 +1,4 @@
+version: duckdock.process/v1
+project:
+  slots: two
+  isolation: maybe
