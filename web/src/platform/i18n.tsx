@@ -64,6 +64,7 @@ const ru = {
     sendNow: 'Сразу',
     accepting: (title: string) => `Принимаю «${title}»`,
     httpError: (status: number) => `Ошибка ${status}`,
+    requestTooLarge: (mib: number) => `Запрос больше ${mib} МиБ, сервер его не принял.`,
   },
   plugins: {
     viewGone: 'Этой страницы больше нет: её плагин выключен или удалён.',
@@ -596,7 +597,7 @@ const ru = {
   call: { pickField: 'Выберите поле', pick: 'Выберите пайплайн', noForm: 'У этого пайплайна нет формы запуска: задача получит только название.', calledBy: 'Вызвана задачей', called: 'Вызванные задачи', answerFor: 'Ответ для задачи' },
   switchStep: { name: 'Ветка', namePlaceholder: 'например, срочно', when: 'Идёт сюда, когда', add: 'Добавить ветку', remove: 'Убрать ветку', otherwise: 'Если ни одна ветка не подошла, задача идёт по «иначе».', count: (n: number) => (n ? `Веток: ${n}` : 'Нет веток') },
   condition: { and: 'и', or: 'или', left: 'Значение', operator: 'Сравнение', right: 'С чем', add: 'Добавить проверку', remove: 'Убрать проверку', count: (n: number) => (n ? `Проверок: ${n}` : 'Нет проверок'), operators: { equals: 'равно', not_equals: 'не равно', contains: 'содержит', not_contains: 'не содержит', empty: 'пусто', not_empty: 'не пусто', greater: 'больше', less: 'меньше', matches: 'подходит под выражение' } },
-  form: { yes: 'Да', no: 'Нет', uploading: 'Загружаю…', uploaded: 'Загружено', startForm: 'Форма запуска', startFormHint: 'Эти значения пайплайн передаст своим уточкам.', fillRequired: (title: string) => `Заполните «${title}»` },
+  form: { yes: 'Да', no: 'Нет', uploading: 'Загружаю…', uploaded: 'Загружено', fileTooLarge: (name: string, mib: number) => `Файл «${name}» больше ${mib} МиБ: такой загрузить нельзя.`, startForm: 'Форма запуска', startFormHint: 'Эти значения пайплайн передаст своим уточкам.', fillRequired: (title: string) => `Заполните «${title}»` },
   pointer: { says: (who: string, act: string) => `${who} ${act}`, opens: (who: string, what: string) => `${who} открывает: ${what}`, fills: (who: string) => `${who} заполняет`, waits: (who: string) => `${who} ждёт вашего ответа`, back: (who: string) => `${who} возвращается`, acts: { creates: 'создаёт', changes: 'меняет', opens: 'открывает', writes: 'пишет агенту', removes: 'убирает' } },
   drafts: { note: (who: string) => `${who} предлагает это. Пока ничего не сохранено.`, faster: 'Быстрее', showAll: 'Показать всё сразу', pace: 'Показ черновиков', paceHint: 'Как быстро главный агент заполняет форму у вас на глазах. Хранится в этом браузере.', paces: { normal: 'Обычно', slow: 'Медленно', instant: 'Сразу' }, save: 'Сохранить', discard: 'Не сохранять', shows: (who: string) => `${who} предлагает черновик`, title: 'Черновик', changes: 'Что меняется', taken: (taken: number, all: number) => `Выбрано ${taken} из ${all}`, saveTaken: (count: number) => `Сохранить выбранные: ${count}` },
   review: {
@@ -2543,7 +2544,7 @@ const en: Dict = {
   call: { pickField: 'Pick a field', pick: 'Pick a pipeline', noForm: 'This pipeline has no start form: the task gets only its title.', calledBy: 'Called by the task', called: 'Called tasks', answerFor: 'An answer for the task' },
   switchStep: { name: 'Branch', namePlaceholder: 'e.g. urgent', when: 'Goes this way when', add: 'Add a branch', remove: 'Remove the branch', otherwise: 'When no branch fits, the task goes by "otherwise".', count: (n: number) => (n ? `${n} ${n === 1 ? 'branch' : 'branches'}` : 'No branches') },
   condition: { and: 'and', or: 'or', left: 'Value', operator: 'Comparison', right: 'Against', add: 'Add a check', remove: 'Remove the check', count: (n) => (n ? `${n} ${n === 1 ? 'check' : 'checks'}` : 'No checks'), operators: { equals: 'equals', not_equals: 'does not equal', contains: 'contains', not_contains: 'does not contain', empty: 'is empty', not_empty: 'is not empty', greater: 'greater than', less: 'less than', matches: 'matches the pattern' } },
-  form: { yes: 'Yes', no: 'No', uploading: 'Uploading…', uploaded: 'Uploaded', startForm: 'Start form', startFormHint: 'The pipeline hands these values to its steps.', fillRequired: (title) => `Fill in "${title}"` },
+  form: { yes: 'Yes', no: 'No', uploading: 'Uploading…', uploaded: 'Uploaded', fileTooLarge: (name, mib) => `The file "${name}" is larger than ${mib} MiB and cannot be uploaded.`, startForm: 'Start form', startFormHint: 'The pipeline hands these values to its steps.', fillRequired: (title) => `Fill in "${title}"` },
   common: {
     search: 'Search',
     nothingFound: 'Nothing found',
@@ -2576,6 +2577,7 @@ const en: Dict = {
     sendNow: 'Now',
     accepting: (title) => `Accepting "${title}"`,
     httpError: (status) => `Error ${status}`,
+    requestTooLarge: (mib) => `The request is larger than ${mib} MiB, so the server did not take it.`,
   },
   plugins: {
     viewGone: 'This page is gone: its plugin was turned off or removed.',

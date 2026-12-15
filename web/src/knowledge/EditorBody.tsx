@@ -13,14 +13,19 @@ import { preserve, type Baseline } from './preserve';
 
 const SAVE_DELAY_MS = 700;
 
-async function uploadPicture(file: File): Promise<string> {
+async function uploadPicture(file: File, notify: (message: string) => void): Promise<string> {
   const data = await new Promise<string>((done, fail) => {
     const reader = new FileReader();
     reader.onload = () => done(String(reader.result).split(',')[1] ?? '');
     reader.onerror = () => fail(reader.error);
     reader.readAsDataURL(file);
   });
-  return (await api<{ url: string }>('/files', 'POST', { type: file.type, data })).url;
+  try {
+    return (await api<{ url: string }>('/files', 'POST', { type: file.type, data })).url;
+  } catch (e) {
+    notify(e instanceof Error ? e.message : String(e));
+    throw e;
+  }
 }
 const ASSIST_WIDTH = 560;
 const ASSIST_MIN_WIDTH = 280;
@@ -31,10 +36,10 @@ export interface LinkTarget { title: string; group: string; href: string }
 export interface Mentions { find: (query: string) => LinkTarget[]; create?: (title: string) => Promise<LinkTarget | null> }
 const TEXT_BLOCKS = ['paragraph', 'heading', 'bulletListItem', 'numberedListItem', 'checkListItem', 'quote'];
 
-export function EditorBody({ value, onChange, onDirty = () => {}, compact = false, flat = false, mentions }: { mentions?: Mentions; value: string; onChange: (markdown: string) => void; onDirty?: (dirty: boolean) => void; compact?: boolean; flat?: boolean }) {
+export function EditorBody({ value, onChange, onDirty = () => {}, compact = false, flat = false, mentions, notify }: { mentions?: Mentions; value: string; onChange: (markdown: string) => void; onDirty?: (dirty: boolean) => void; compact?: boolean; flat?: boolean; notify: (message: string) => void }) {
   const dark = useDark();
   const t = useT();
-  const editor = useCreateBlockNote({ schema: knowledgeSchema, dictionary: t.time.locale === 'ru' ? ru : en, uploadFile: uploadPicture }, [t.time.locale]);
+  const editor = useCreateBlockNote({ schema: knowledgeSchema, dictionary: t.time.locale === 'ru' ? ru : en, uploadFile: (file) => uploadPicture(file, latest.current.notify) }, [t.time.locale]);
   const base = useRef<Baseline>({ original: '', rendered: '' });
   const emitted = useRef<string | null>(null);
   const loading = useRef(false);
@@ -47,8 +52,8 @@ export function EditorBody({ value, onChange, onDirty = () => {}, compact = fals
     emitted.current = markdown;
     latest.current.onChange(markdown);
   };
-  const latest = useRef({ onChange, onDirty, flush });
-  useEffect(() => { latest.current = { onChange, onDirty, flush }; });
+  const latest = useRef({ onChange, onDirty, flush, notify });
+  useEffect(() => { latest.current = { onChange, onDirty, flush, notify }; });
 
   useEffect(() => {
     let alive = true;

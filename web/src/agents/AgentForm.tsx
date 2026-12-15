@@ -212,7 +212,7 @@ function PartBody({ part, shared }: { part: Part; shared: Shared }) {
       <>
         <NewerPrompt agent={agent} prompt={form.prompt} onTaken={(prompt) => set('prompt', prompt)} notify={props.notify} />
         <SettingGroup>
-          <div className="set-free agent-rules" {...fieldMark('prompt')}><KnowledgeEditor compact flat mentions={props.mentions} value={form.prompt} onChange={(v) => set('prompt', v)} onDirty={setTyping} /></div>
+          <div className="set-free agent-rules" {...fieldMark('prompt')}><KnowledgeEditor compact flat mentions={props.mentions} notify={props.notify} value={form.prompt} onChange={(v) => set('prompt', v)} onDirty={setTyping} /></div>
         </SettingGroup>
         <Text type="supporting" color="secondary">{t.agents.rulesGiven}</Text>
       </>

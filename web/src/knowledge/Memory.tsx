@@ -280,7 +280,7 @@ function PageHead({ k, draft, actions, projectId, onOpenTask, notify }: PageHead
   );
 }
 
-function PageText({ k, draft, project }: { k: Knowledge; draft: Draft; project: Project }) {
+function PageText({ k, draft, project, notify }: { k: Knowledge; draft: Draft; project: Project; notify: (m: string) => void }) {
   const t = useT();
   const { all, current } = k;
   const mentions: Mentions = {
@@ -297,7 +297,7 @@ function PageText({ k, draft, project }: { k: Knowledge; draft: Draft; project: 
   };
   return (
     <div className="page-body" onMouseDownCapture={followLink} onClickCapture={followLink}>
-      <KnowledgeEditor key={draft.id} mentions={mentions} value={draft.body} onChange={(body) => k.edit({ body })} onDirty={k.setTyping} />
+      <KnowledgeEditor key={draft.id} mentions={mentions} notify={notify} value={draft.body} onChange={(body) => k.edit({ body })} onDirty={k.setTyping} />
     </div>
   );
 }
@@ -346,7 +346,7 @@ function OpenPage({ k, draft, project, actions, view, setView, versions, onOpenT
       )}
       {history && <PageHistory k={k} projectId={project.id} versions={versions} onPick={(picked) => setView((v) => ({ ...v, picked }))} notify={notify} />}
       {!history && current && drawn && <DiagramView page={current} notify={notify} onChanged={async () => { const list = await api<Entry[]>(`/projects/${project.id}/memory`); await k.load(); const fresh = list.find((e) => e.id === current.id); if (fresh) k.open(fresh); }} />}
-      {!history && !drawn && draft.id && <PageText k={k} draft={draft} project={project} />}
+      {!history && !drawn && draft.id && <PageText k={k} draft={draft} project={project} notify={notify} />}
       {!history && <PageFoot k={k} notify={notify} />}
     </>
   );
