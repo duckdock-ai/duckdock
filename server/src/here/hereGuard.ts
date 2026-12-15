@@ -8,18 +8,17 @@ import { toolAllowed } from '../flows/extensionPoints.js';
 import { openAsk, personKey } from '../flows/asks.js';
 import { decide, type Decision, type Scoped } from '../flows/permissions.js';
 import { actionsOf, type Action } from '../flows/permissionActions.js';
-import { anyRule, readOnlyRules, replaceTemplateRules, type TemplateRule } from '../flows/permissionTemplates.js';
+import { anyRule, readOnlyRules, replaceTemplateRules, SESSION_MODE_TEMPLATE, type TemplateRule } from '../flows/permissionTemplates.js';
 import { allowedHosts } from '../projects/hosts.js';
 import { waitForAnswer } from './hereState.js';
 
 export interface HerePlace { session: HereSession; readOnly: boolean; unreadable: string[]; signal: AbortSignal; actor: Actor; agent: string }
 
-const MODE_TEMPLATE = 'here-';
 const askEverything = (kinds: string[]): TemplateRule[] => [...kinds.map((kind) => anyRule(kind, 'ask', 'riskSessionAsks')), ...readOnlyRules()];
 const MODE_RULES: Record<HereMode, () => TemplateRule[]> = { ask: () => askEverything(['command', 'edit', 'tool']), edits: () => askEverything(['command', 'tool']), all: () => [] };
 
 export function keepModeRules(session: Pick<HereSession, 'id' | 'mode'>, by: string): void {
-  const wanted = `${MODE_TEMPLATE}${session.mode}`;
+  const wanted = `${SESSION_MODE_TEMPLATE}${session.mode}`;
   const rules = MODE_RULES[session.mode]();
   const current = templateRulesOf('session', session.id)[0]?.template;
   if (rules.length ? current !== wanted : current !== undefined) replaceTemplateRules({ scope: 'session', id: session.id }, wanted, rules, by);
@@ -35,7 +34,7 @@ async function asked(place: HerePlace, action: Action & { tool: string; input: R
   const { session } = place;
   const ask = openAsk({
     kind: action.kind, asker: 'here', subject: action.subject, tool: action.tool, input: action.input, risk: decision.risk, why: action.why, place: session.folder,
-    project_id: session.project_id, session_id: session.id, agent: place.agent, person: personOf(place.actor)?.id ?? null, patterns: decision.patterns,
+    project_id: session.project_id, session_id: session.id, agent: place.agent, person: personOf(place.actor)?.id ?? null, patterns: decision.patterns, cause_rule_id: decision.rule,
   });
   const settled = await waitForAnswer(session.id, ask.id, place.signal);
   const now = getAsk(ask.id);

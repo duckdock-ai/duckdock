@@ -70,7 +70,7 @@ export function ChangeTotals({ changes }: { changes: Changes | null }) {
 
 const totalsOf = (changes: Changes) => ({ plus: changes.files.reduce((sum, file) => sum + file.additions, 0), minus: changes.files.reduce((sum, file) => sum + file.deletions, 0) });
 
-export function useChangeTotals(source: Source, stamp: string): { files: number; plus: number; minus: number } | null {
+export function useChangeTotals(source: Source | null, stamp: string): { files: number; plus: number; minus: number } | null {
   const { changes } = useChanges(source, 'branch', stamp);
   return changes?.files.length ? { files: changes.files.length, ...totalsOf(changes) } : null;
 }

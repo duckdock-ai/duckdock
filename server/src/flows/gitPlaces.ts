@@ -48,9 +48,15 @@ function ownRefs(store: string, branch: string): string[] {
   return [...own, ...own.map((place) => join(LOGS, place))].map((place) => join(store, place));
 }
 
-export function gitPlacesOf(worktree: string, store: string, branch: string | null): GitPlaces {
+function personsCheckout(store: string, locked: string[]): GitPlaces {
+  mkdirSync(join(store, HOOKS), { recursive: true });
+  return { write: [store], denyWrite: locked };
+}
+
+export function gitPlacesOf(worktree: string, store: string, branch: string | null, ownCheckout = false): GitPlaces {
   const locked = [join(store, HOOKS), join(store, CONFIG)];
   const admin = ownAdminOf(worktree, store);
+  if (!admin && ownCheckout) return personsCheckout(store, locked);
   if (!admin) return { write: [], denyWrite: inside(real(store), real(worktree)) ? [store] : locked };
   const own = branch ?? checkedOut(admin);
   return {

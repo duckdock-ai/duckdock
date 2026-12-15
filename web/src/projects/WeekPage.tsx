@@ -11,6 +11,8 @@ import { StatTile } from '../platform/StatTile';
 import { HOUR_MS, PERCENT } from '../platform/units';
 import { DayChart } from './WeekChart';
 import { TitledPart } from '../platform/TitledPart';
+import { SettingGroup } from '../platform/SettingRows';
+import { ScoreGroupRows, ScoreSumRows } from '../platform/ScoreRows';
 
 const MAX_WEEKS_BACK = 12;
 const HOURS_IN_DAY = 24;
@@ -83,6 +85,7 @@ function WeekBody({ week, onOpenTask }: { week: Week; onOpenTask: (id: string) =
           {week.by_step.length ? <HBars label={words.byStep} format={(n) => compact(t, n)} rows={week.by_step.slice(0, LISTED).map((r) => ({ key: r.name, label: r.name, value: r.tokens, before: r.before }))} /> : <Text color="secondary">{words.noSteps}</Text>}
         </Panel>
       </div>
+      <WeekScore week={week} />
       <Reasons reasons={week.reasons} onOpenTask={onOpenTask} />
       <div className="week-grid">
         <Finished week={week} onOpenTask={onOpenTask} />
@@ -91,6 +94,21 @@ function WeekBody({ week, onOpenTask }: { week: Week; onOpenTask: (id: string) =
         <Improvements week={week} />
       </div>
     </>
+  );
+}
+
+function WeekScore({ week }: { week: Week }) {
+  const t = useT();
+  if (!week.score.tasks) return null;
+  return (
+    <Panel title={t.score.title} hint={t.score.hint}>
+      <div className="week-score">
+        <SettingGroup><ScoreSumRows sum={week.score} /></SettingGroup>
+        <ScoreGroupRows title={t.score.byAgent} groups={week.score_by.agents} />
+        <ScoreGroupRows title={t.score.byPipeline} groups={week.score_by.pipelines} unnamed={t.score.noPipeline} />
+        <ScoreGroupRows title={t.score.byModel} groups={week.score_by.models} />
+      </div>
+    </Panel>
   );
 }
 

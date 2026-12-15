@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2d11e72d-ab41-463d-89b9-05a19faef0eb",
+  "id": "ff8588ec-58f9-4b4b-8ba1-c230c7e2c49f",
   "prevIds": [
-    "14215696-ec74-4737-a83f-538ac906ad2a"
+    "f4b2f1b8-7922-4af9-adbd-af51ed0cf435"
   ],
   "ddl": [
     {
@@ -732,11 +732,31 @@
     },
     {
       "table": "connections",
-      "name": "daily_budget_tokens",
+      "name": "budget",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connections",
+      "name": "budget_period",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'none'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connections",
+      "name": "budget_since",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -7473,6 +7493,16 @@
     {
       "table": "asks",
       "name": "rule_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "asks",
+      "name": "cause_rule_id",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

@@ -1,3 +1,5 @@
+import type { ScoreGroup, ScoreSum } from '../shapes/score.shared.js';
+
 export type WaitingKind = 'repeated' | 'stopped' | 'question' | 'held' | 'accept' | 'start';
 export type StuckHow = 'stopped' | 'returned' | 'failed';
 
@@ -35,4 +37,5 @@ export interface Week {
   lessons: Lesson[]; decisions: DecisionPage[];
   improvements: ImprovementMove[]; proposed: number; accepted: number;
   finished: Finished[]; stuck_tasks: Stuck[];
+  score: ScoreSum; score_before: ScoreSum; score_by: { agents: ScoreGroup[]; pipelines: ScoreGroup[]; models: ScoreGroup[] };
 }

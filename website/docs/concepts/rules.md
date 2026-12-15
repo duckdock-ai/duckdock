@@ -15,12 +15,19 @@ protective set, **System problems**, on by default; every other rule is added by
 | Part | What it is |
 |---|---|
 | <Label>When</Label> | The event: <Label>A task is created</Label>, <Label>A task changes state</Label>, <Label>A task waits for a person</Label>, <Label>A step finishes</Label>, <Label>A pull request changes</Label>, <Label>Evidence goes outdated</Label> and others. The full list, with the fields of each, is the command `rule.events`. |
-| <Label>If</Label> | Conditions, written the way a condition step writes them, over the task's values (`{{task.status}}`, `{{task.delivers}}`, `{{gate.state}}`, `{{evidence.risk.data.files}}`) and the event's fields (`{{event.from}}`). With no conditions the rule always runs. |
+| <Label>If</Label> | Conditions, written the way a condition step writes them, over the task's values (`{{task.status}}`, `{{task.delivers}}`, `{{task.score}}`, `{{gate.state}}`, `{{evidence.risk.data.files}}`) and the event's fields (`{{event.from}}`). With no conditions the rule always runs. |
 | <Label>Run</Label> | One command with its input. Only commands that say a rule may run them are offered (`rule.commands`), plugin commands included. |
 | <Label>May decide for a person</Label> | Accepting or merging a task is a person's decision. A rule runs such a command only when this is on. |
 
 Rules run in their order. A rule runs its command as itself, so the task history, the feed and the decision log
 say a rule did it and which one. A rule can be turned off without being removed.
+
+A rule can act on how tasks end. When a task is accepted, returned, undone, fails or reaches done with no person
+step, the event <Label>A task gets its outcome</Label> (`task.scored`) carries its outcome, returns, cost, agent and
+`agent_first_time`: the per cent of that agent's tasks in the project accepted the first time over the last 30 days.
+For example: when a task gets its outcome, if `{{event.agent_first_time}}` is less than 60, notify me. The task's own
+[score](./tokens-and-spend.md#how-a-task-ended) is `{{task.score}}`, `{{task.score.returns}}` and
+`{{task.score.cost}}`. DuckDock ships no such rule.
 
 The same events reach [plugins](../guides/write-a-plugin.md), so a rule and a plugin hear one list.
 

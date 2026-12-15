@@ -78,7 +78,7 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
   mkdirSync(scratch, { recursive: true });
   const env = { ...(runtime.ownTools ? {} : connectionEnv(connection)), DUCKDOCK_HOME: scratch };
   refuseShutPlace(runtime, session.folder, connectionEnv(connection), isolated(project));
-  const isolation = isolated(project) ? isolationOf({ worktree: session.folder, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly, user: homedir(), runtime: runtime.sessionFiles?.(session.folder, env) ?? [], branch: null, local: localReachOf(hostsOf(session)) }) : undefined;
+  const isolation = isolated(project) ? isolationOf({ worktree: session.folder, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly, user: homedir(), runtime: runtime.sessionFiles?.(session.folder, env) ?? [], branch: null, local: localReachOf(hostsOf(session)), ownCheckout: true }) : undefined;
   const skills = runSkills(project, skillNames(agent.skills), runtime.id === 'claude-code');
   const ctx: ToolContext = { projectId: project.id, taskId: null, author: agent.name, readOnly, role: readOnly ? 'review' : 'work', outcome: emptyOutcome(), skills, worktree: session.folder, only: HERE_TOOLS };
   const own = runToolParts(ctx, runtime.ownTools === true);

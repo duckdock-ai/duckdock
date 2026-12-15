@@ -96,6 +96,7 @@ export function PullChip({ pull }: { pull: PullShown }) {
     <span className="pull-chip" title={t.pulls.rowAria(pull.repo, pull.number, pull.title)}>
       <PullStateIcon pull={pull} />
       <Text type="supporting" color="secondary" hasTabularNumbers>#{pull.number}</Text>
+      {pull.files > 0 && <span className="pull-size"><Text type="supporting" hasTabularNumbers>{t.pulls.added(pull.additions)}</Text><Text type="supporting" hasTabularNumbers>{t.pulls.removed(pull.deletions)}</Text></span>}
       <PullChecks pull={pull} />
       <PullComments pull={pull} />
     </span>

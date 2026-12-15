@@ -42,6 +42,7 @@ export const asks = sqliteTable('asks', {
     answered_by: text().notNull().default(''),
     answered_at: integer(),
     rule_id: text(),
+    cause_rule_id: text(),
     asked_at: integer().notNull(),
 }, (table) => [
   index('asks_status').on(table.status, table.asked_at),

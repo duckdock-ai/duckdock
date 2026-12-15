@@ -146,12 +146,12 @@ export function refuseShutPlace(runtime: Pick<AgentRuntime, 'label' | 'sandboxSh
   if (refusal) throw new PlaceRefused(refusal);
 }
 
-export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach }
+export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach; ownCheckout?: boolean }
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
   const kept = [place.worktree, store, place.scratch, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
   const walk = walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, PRIVATE_PLACES);
-  const git = gitPlacesOf(place.worktree, store, place.branch);
+  const git = gitPlacesOf(place.worktree, store, place.branch, place.ownCheckout === true);
   return {
     write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, ...git.write],
     denyWrite: [...git.denyWrite, ...(place.readOnly ? [place.worktree] : [])],

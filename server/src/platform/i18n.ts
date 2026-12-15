@@ -1,5 +1,7 @@
 import { GIB } from './units.js';
+import { dollarsText, type SpendUnit } from '../shapes/budget.shared.js';
 import { ON_BY_DEFAULT } from '../shapes/ruleDefaults.shared.js';
+const amountIn = (locale: string, unit: SpendUnit, amount: number) => (unit === 'usd' ? dollarsText(amount) : Math.round(amount).toLocaleString(locale));
 export type Language = 'ru' | 'en';
 export const LANGUAGES: Language[] = ['ru', 'en'];
 export interface StepLimits { started: string; turns: number; minutes: number; budget: number; left: number }
@@ -1029,7 +1031,7 @@ const ru = {
   projectBudgetSpent: (name: string, budget: number) => `Дневной лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова завтра или после увеличения лимита.`,
   projectWeekBudgetSpent: (name: string, budget: number) => `Недельный лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова, когда за семь дней потратится меньше, или после увеличения лимита.`,
   leadWeekBudgetSpent: (name: string, budget: number) => `Недельный лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан, поэтому главный агент не отвечает. Он снова ответит, когда за семь дней потратится меньше, или после увеличения лимита в настройках проекта.`,
-  budgetSpent: (name: string, budget: number) => `Дневной лимит токенов подключения «${name}» (${budget.toLocaleString('ru')}) исчерпан. Задача продолжится завтра или после увеличения бюджета.`,
+  budgetSpent: (name: string, budget: number, unit: SpendUnit) => `Бюджет подключения «${name}» (${amountIn('ru', unit, budget)}) исчерпан. Запуски через него ждут, пока бюджет обновится или его увеличат.`,
 
   deniedByPolicy: 'Запрещено политикой DuckDock',
   mcpRateLimited: (seconds: number) => `Слишком много вызовов инструментов DuckDock подряд. Подожди ${seconds} с и повтори.`,
@@ -1208,6 +1210,18 @@ const ru = {
     notYours: 'Этот вопрос задан другому человеку.',
     noticeTitle: (agent: string) => `${agent || 'Агент'} просит разрешения`,
     nobodyHere: 'Сейчас у экрана никого нет. DuckDock оставил вопрос открытым в «Для меня»; закончи ход и скажи, что ждёшь ответа.',
+    because: {
+      sets: { strict: 'Строгий', normal: 'Обычный', trusted: 'Доверенный' } as Record<string, string>,
+      places: { any: '', inside: ', внутри песочницы', outside: ', вне песочницы' } as Record<string, string>,
+      modes: { ask: 'спрашивать перед правками и командами', edits: 'правки без вопросов, команды через человека' } as Record<string, string>,
+      fromSet: (pattern: string, set: string, place: string) => `Правило «${pattern}» из набора «${set}»${place}.`,
+      setDefault: (set: string, place: string) => `Правило по умолчанию набора «${set}» для таких действий${place}.`,
+      opaque: (set: string, place: string) => `Правило набора «${set}» для кода, который DuckDock не может прочитать насквозь${place}.`,
+      mode: (mode: string) => `Режим этой сессии: ${mode}.`,
+      setBy: (pattern: string, by: string, place: string) => `Правило «${pattern}», которое задал(а) ${by}${place}.`,
+      noRule: 'Ни одно правило не разрешает это, а такие действия DuckDock по умолчанию спрашивает.',
+      paused: (count: number) => `Подряд отклонено действий: ${count} (жёсткий пол или запрещающие правила), поэтому DuckDock остановил работу.`,
+    },
   },
   here: {
     prompt: 'Ты работаешь прямо в папке человека, без отдельной копии, и человек смотрит за каждым шагом в терминале. Делай то, о чём он просит в этом сообщении, и только это. Читай файл перед тем, как менять его, меняй только нужное и проверяй сделанное командой проекта, если она есть. Правка или команда может ждать разрешения человека: если он отказал, не ищи обхода — скажи, что не сделано и почему. Отвечай коротко: что изменилось и как проверено.',
@@ -1307,6 +1321,8 @@ const ru = {
       asks: { edit: 'Изменить файл?', command: 'Выполнить команду?', host: 'Открыть адрес в интернете?', tool: 'Вызвать инструмент?', app: 'Выполнить действие DuckDock?' },
       askOther: 'Разрешить?',
       risk: (risk: string) => `Риск: ${risk}`,
+      why: (text: string) => `Почему спросили: ${text}`,
+      rule: (link: string) => `Правило: ${link}`,
       options: {
         once: 'Да, один раз',
         session: 'Да, в этой сессии',
@@ -2379,7 +2395,7 @@ const en: typeof ru = {
   projectBudgetSpent: (name, budget) => `The daily token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again tomorrow or after the limit is raised.`,
   projectWeekBudgetSpent: (name, budget) => `The weekly token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again once the last seven days spent less, or after the limit is raised.`,
   leadWeekBudgetSpent: (name, budget) => `The weekly token limit of project "${name}" (${budget.toLocaleString('en')}) is used up, so the lead agent does not answer. It answers again once the last seven days spent less, or after the limit is raised in the project settings.`,
-  budgetSpent: (name, budget) => `The daily token limit of connection "${name}" (${budget.toLocaleString('en')}) is used up. The task continues tomorrow or after the limit is raised.`,
+  budgetSpent: (name, budget, unit) => `The budget of connection "${name}" (${amountIn('en', unit, budget)}) is used up. Runs through it wait until the budget renews or is raised.`,
 
   deniedByPolicy: 'Denied by DuckDock policy',
   mcpRateLimited: (seconds) => `Too many DuckDock tool calls in a row. Wait ${seconds} s and try again.`,
@@ -2558,6 +2574,18 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     notYours: 'This question was put to another person.',
     noticeTitle: (agent) => `${agent || 'An agent'} asks for permission`,
     nobodyHere: 'Nobody is at the screen now. DuckDock left the question open under For me; end your turn and say you are waiting for the answer.',
+    because: {
+      sets: { strict: 'Strict', normal: 'Normal', trusted: 'Trusted' },
+      places: { any: '', inside: ', inside the sandbox', outside: ', outside the sandbox' },
+      modes: { ask: 'ask before edits and commands', edits: 'edits go through, commands are asked' },
+      fromSet: (pattern, set, place) => `Rule "${pattern}" from the ${set} rule set${place}.`,
+      setDefault: (set, place) => `The ${set} rule set's default for this kind of action${place}.`,
+      opaque: (set, place) => `The ${set} rule set's rule for code DuckDock cannot read through${place}.`,
+      mode: (mode) => `This session's mode: ${mode}.`,
+      setBy: (pattern, by, place) => `Rule "${pattern}" set by ${by}${place}.`,
+      noRule: 'No rule allows this, and DuckDock asks about this kind of action by default.',
+      paused: (count) => `${count} actions in a row were refused (by the hard floor or by deny rules), so DuckDock paused the work.`,
+    },
   },
   here: {
     prompt: 'You work directly in the person\'s folder, without a separate copy, and the person watches every step in the terminal. Do what this message asks, and only that. Read a file before you change it, change only what is needed and check the result with the project\'s command when there is one. An edit or a command may wait for the person\'s approval: when they refuse, do not look for a way around it; say what was not done and why. Answer briefly: what changed and how it was checked.',
@@ -2657,6 +2685,8 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
       asks: { edit: 'Change this file?', command: 'Run this command?', host: 'Open this internet address?', tool: 'Use this tool?', app: 'Run this DuckDock action?' },
       askOther: 'Allow this?',
       risk: (risk) => `Risk: ${risk}`,
+      why: (text) => `Why we asked: ${text}`,
+      rule: (link) => `Rule: ${link}`,
       options: {
         once: 'Yes, once',
         session: 'Yes, in this session',

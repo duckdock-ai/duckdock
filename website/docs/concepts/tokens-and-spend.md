@@ -68,6 +68,30 @@ waited for a person. Other turns keep the usual five minutes.
 The command `spend.project` gives the same numbers for a project, `spend.task` for a task, and `spend.people`
 what the work each person started cost, for those who manage DuckDock.
 
+## How a task ended {#how-a-task-ended}
+
+Spend says what work cost; the score says what it bought. When a task ends, DuckDock reads how from what it already
+recorded, with no model call and nothing extra to pay:
+
+| Outcome | When |
+|---|---|
+| <Label>Accepted the first time</Label> | Accepted with no return from a person or a review step. A task done by its pipeline with no person step counts here too. |
+| <Label>Accepted after returns</Label> | Accepted after one or more returns. |
+| <Label>Returned</Label> | A person sent it back and it is not accepted yet. |
+| <Label>Failed</Label> | It stopped on a failed step. |
+| <Label>Undone</Label> | Its merge was taken back. |
+
+Next to the outcome come the facts behind it: the number of returns, whether it was accepted despite the criteria,
+whether it was merged, failed checks, stops in a row, weighted tokens and the time from the request to the outcome.
+A task shows it under <Label>Outcome</Label>, and every run of a pipeline shows its steps, returns, failed steps,
+tokens and time in its record.
+
+Over a period the scores add up: the share accepted the first time, returns per task, spend per accepted task (all
+the spend over the accepted tasks, so failed work is paid for by what landed) and the median time. The
+[Week view](../using/week.md) shows them for a project, with the same numbers by agent, pipeline and model, and an
+agent's page shows them for that agent over 30 days, by project and model when there is more than one. The
+commands are `report.week`, `spend.project`, `spend.agent` and `spend.task`; [rules](./rules.md) read the score too.
+
 ## Limits {#limits}
 
 A project has three limits, in <Label>Settings › Project settings › Spending</Label>, all off by default:
@@ -83,6 +107,13 @@ tokens of sub-agents an agent starts count toward them too. DuckDock checks them
 before a turn of the lead agent. A run that crosses a limit while it works stops at its next tool call; the
 task waits for you with the reason and keeps its session, so after you raise the limit it goes on from where
 it stopped.
+
+A connection has its own budget, set on its row in <Label>Settings › Models</Label>: an amount, in dollars
+for an API key or a model server and in weighted tokens for a subscription, that never renews or renews every
+day or every month, from an optional start day. DuckDock checks it before every run through the connection;
+past it, new runs wait. The row shows the bar with what is left, and for a connection billed per use what
+DuckDock spent through it today, this month and in total
+(see [Usage and limits](./agents-and-connections.md#usage-and-limits)).
 
 When a project passes 80% of its daily or weekly limit, and again when it uses all of it, you get a
 <Label>Token budget</Label> notice, once per level a day. Where it reaches you is in your

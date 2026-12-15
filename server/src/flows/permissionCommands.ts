@@ -8,16 +8,17 @@ import { CommandError, define, isPerson, mayManage, personOf, type Actor } from 
 import { m } from '../platform/i18n.js';
 import { askKindIds, ruleMatchShape } from './askKinds.js';
 import { answerAsk, optionsOf, patternsOf, personKey } from './asks.js';
+import { reasonOf, type AskReason } from './askReason.js';
 import { applyTemplate, PERMISSION_TEMPLATES, templateRules } from './permissionTemplates.js';
 
 const MAX_NOTE_CHARS = 4_000;
 const MAX_PATTERN_CHARS = 1_000;
 const MAX_RISK_CHARS = 300;
 
-export interface AskShown extends Omit<Ask, 'options' | 'patterns' | 'input'> { options: string[]; patterns: string[] }
+export interface AskShown extends Omit<Ask, 'options' | 'patterns' | 'input'> { options: string[]; patterns: string[]; reason: AskReason }
 export const askShown = (ask: Ask): AskShown => {
   const { options: _options, patterns: _patterns, input: _input, ...rest } = ask;
-  return { ...rest, options: optionsOf(ask), patterns: patternsOf(ask) };
+  return { ...rest, options: optionsOf(ask), patterns: patternsOf(ask), reason: reasonOf(ask) };
 };
 
 const kindName = z.string().refine((kind) => askKindIds().includes(kind), { message: 'unknown kind' });

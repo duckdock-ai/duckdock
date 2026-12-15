@@ -1,6 +1,7 @@
 import { takesTaskAgent } from '../../../server/src/shapes/steps.shared';
 import { REQUEST_HEADER } from '../../../server/src/platform/request.shared';
 import type { PluginUi } from '../../../server/src/plugins/ui.shared';
+import type { ConnectionSpend } from '../../../server/src/shapes/budget.shared';
 import type { Performer } from '../../../server/src/shapes/performers.shared';
 import type { StepSection } from '../../../server/src/shapes/steps.shared';
 import { START, PASS, STOPPED_STATUS, taskNeeds as needsOf, waitEnds, type PipelineLayout, type Stage } from '../../../server/src/shapes/pipeline.shared';
@@ -12,6 +13,7 @@ export type { StepPin, StepPins, Trial, TrialStep, Outdated } from '../../../ser
 import { authorService, refOf, wordsIn, type ProductSpec, type ServiceAction, type ServiceEvent, type ServiceSpec, type Surface } from '../../../server/src/services/services.shared';
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
 import type { ChatQuestion } from '../../../server/src/chat/question.shared';
+import type { AskReason } from '../../../server/src/flows/askReason.shared';
 import type { StreamEvent } from '../../../server/src/platform/stream.shared';
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import type { Filter } from '../../../server/src/shapes/viewFilter.shared';
@@ -84,8 +86,8 @@ export interface SkillChange { id: number; skill: string; file: string; op: 'cre
 export interface Artifact { name: string; ts: number }
 export type AuthMode = Way;
 export interface Connection {
-  id: string; name: string; runtime: string; auth: AuthMode; daily_budget_tokens: number; checked: number | null; ok: number;
-  detail: string; version: string; has_secret: boolean; spent_today: number; auth_modes: AuthMode[];
+  id: string; name: string; runtime: string; auth: AuthMode; checked: number | null; ok: number;
+  detail: string; version: string; has_secret: boolean; spend: ConnectionSpend; auth_modes: AuthMode[];
   provider: string; base_url: string; models: string; reason: string; limited_until: number | null; own_account: boolean; runtimes: string[];
 }
 export const isEpic = (task: Pick<Task, 'kind'>) => task.kind === 'epic';
@@ -152,7 +154,8 @@ export const serviceOfRef = (list: { id: string; name: string; service: string }
 export interface Described { author: string; homepage: string; repository: string; license: string; keywords: string[]; logo: string; brandColor: string; longDescription: string; screenshots: string[] }
 export interface PluginShown { described?: Described; ui?: PluginUi | null; id: string; name: string; version: string; source: 'core' | 'folder' | 'part'; state: 'on' | 'off' | 'failed'; error: string; about: string; steps: string[]; performs: string[]; services: string[]; commands: string[]; tools: string[]; hooks: string[]; tasks?: string[]; formats?: string[]; needs?: { kind: 'plugin' | 'connection'; id: string; met: boolean }[]; settings: boolean; log?: { at: number; text: string }[] }
 export interface DesktopUpdatePreferences { automatic: boolean; preview: boolean }
-export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[]; plugins?: PluginShown[]; plugins_folder?: string; services?: ServiceSpec[]; products?: ProductSpec[]; service_connections: ServiceConnection[]; processes?: TaskProcess[]; environments?: Environment[]; triggers?: Trigger[]; proposals?: { id: string; task_id: string }[]; notice_kinds: string[]; notice_channels: string[]; projects: Project[]; agents: Agent[]; tasks: Task[]; pipelines: Pipeline[]; flows?: Record<string, FlowVersionGraph>; runtimes: Runtime[]; language: Language; theme?: string; chat_model: string; chat_effort: string; setup_later: boolean; desktop_updates: DesktopUpdatePreferences; connections: Connection[]; tool_servers: ToolServer[]; step_types: StepTypeInfo[]; views?: SavedView[]; evidence_kinds?: EvidenceKind[]; places?: PlaceShown[] }
+export interface KeptSetting { key: string; kept: string; value: string }
+export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[]; plugins?: PluginShown[]; plugins_folder?: string; services?: ServiceSpec[]; products?: ProductSpec[]; service_connections: ServiceConnection[]; processes?: TaskProcess[]; environments?: Environment[]; triggers?: Trigger[]; proposals?: { id: string; task_id: string }[]; notice_kinds: string[]; notice_channels: string[]; projects: Project[]; agents: Agent[]; tasks: Task[]; pipelines: Pipeline[]; flows?: Record<string, FlowVersionGraph>; runtimes: Runtime[]; language: Language; theme?: string; chat_model: string; chat_effort: string; setup_later: boolean; kept_settings?: KeptSetting[]; desktop_updates: DesktopUpdatePreferences; connections: Connection[]; tool_servers: ToolServer[]; step_types: StepTypeInfo[]; views?: SavedView[]; evidence_kinds?: EvidenceKind[]; places?: PlaceShown[] }
 
 export type PlaceState = 'ok' | 'unreachable' | 'unknown';
 export interface PlaceShown { id: string; name: string; kind: string; settings: Record<string, unknown>; state: PlaceState; checked: number | null; detail: string | null }
@@ -266,7 +269,7 @@ export interface AskShown {
   id: string; kind: string; asker: 'task' | 'here' | 'lead'; subject: string; tool: string; risk: string; why: string; place: string; project_id: string;
   task_id: string | null; run_id: string | null; session_id: string | null; conversation_id: string | null; agent: string; person: string | null;
   status: 'open' | 'answered' | 'withdrawn'; choice: string | null; note: string; answered_by: string; answered_at: number | null; rule_id: string | null; asked_at: number;
-  options: string[]; patterns: string[];
+  options: string[]; patterns: string[]; reason: AskReason;
 }
 export interface PermissionRule {
   id: string; kind: string; pattern: string; match: string; effect: 'allow' | 'ask' | 'deny'; place: 'any' | 'inside' | 'outside'; scope: string; scope_id: string;
