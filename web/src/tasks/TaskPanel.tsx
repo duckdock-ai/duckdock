@@ -61,6 +61,8 @@ import { showTask } from '../platform/route';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { Resizer } from '../platform/Resizer';
 import { copySourceOf, reasonOf } from './decision';
+import { typedText, useTaskReplay, type TaskReplay } from './taskReplay';
+import { DraftNote, fieldMark, saveMark } from '../platform/drafts';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
 
@@ -217,11 +219,12 @@ function useShots(task: Task): Artifact[] {
   return shots;
 }
 
-function TaskTitle({ task, editable, act }: { task: Task; editable: boolean; act: Act }) {
+function TaskTitle({ task, editable, typed, act }: { task: Task; editable: boolean; typed: string | undefined; act: Act }) {
   const t = useT();
+  if (typed !== undefined) return <div className="task-title" {...fieldMark('title')}>{typed}</div>;
   return (
     <div
-      className="task-title" role="textbox" aria-label={t.common.name} aria-multiline="false" spellCheck={false}
+      {...fieldMark('title')} className="task-title" role="textbox" aria-label={t.common.name} aria-multiline="false" spellCheck={false}
       contentEditable={editable ? 'plaintext-only' : false} suppressContentEditableWarning
       onBlur={(e) => { const next = (e.currentTarget.textContent ?? '').replace(/\s+/g, ' ').trim(); if (!next) e.currentTarget.textContent = task.title; else if (next !== task.title) act(api(`/tasks/${task.id}`, 'PATCH', { title: next })); }}
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
@@ -269,7 +272,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
   const t = useT();
   const inRelease = task.release_id ? state.tasks.find((x) => x.id === task.release_id) : undefined;
   return (
-    <dl className="props">
+    <dl className="props" {...fieldMark('props')}>
       {!isEpic(task) && <WorkProps task={task} project={project} state={state} act={act} />}
       {schemaOf(project).map((p) => (
         <div className="prop" key={p.id}><dt>{p.name}</dt><dd><PropField prop={p} value={valuesOf(task)[p.id]} empty={t.table.empty} onChange={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { props: { [p.id]: v } }))} />{task.fields_damaged?.includes(p.id) && <Text type="supporting" color="secondary">{t.task.fieldDamaged}</Text>}</dd></div>
@@ -289,24 +292,25 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
   );
 }
 
-function Overview({ task, state, editable, act, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { editable: boolean; act: Act }) {
+function Overview({ task, state, editable, typed, act, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { editable: boolean; typed: string | undefined; act: Act }) {
   const t = useT();
   return (
     <div className="task-overview">
-      <TaskDescription task={task} editable={editable} notify={notify} />
+      <div {...fieldMark('description')}><TaskDescription task={task} editable={editable} typed={typed} notify={notify} /></div>
       <StartValues task={task} state={state} />
       <CallLinks task={task} state={state} />
       {heldBy(task, state.tasks).length > 0 && <section><h3>{t.release.holds(heldBy(task, state.tasks).length)}</h3><ReleaseTasks release={task} tasks={state.tasks} /></section>}
       {isEpic(task) && <section><h3>{t.task.propTasks}</h3><EpicTasks epic={task} state={state} onAdd={(title) => act(api('/tasks', 'POST', { project_id: task.project_id, title, parent_id: task.id }))} /></section>}
-      <section><h3>{t.task.propCriteria}</h3><Criteria task={task} onChange={(criteria) => act(api(`/tasks/${task.id}`, 'PATCH', { criteria }))} /></section>
+      <section {...fieldMark('criteria')}><h3>{t.task.propCriteria}</h3><Criteria task={task} onChange={(criteria) => act(api(`/tasks/${task.id}`, 'PATCH', { criteria }))} /></section>
       <TaskDecisions task={task} />
     </div>
   );
 }
 
-function TaskDescription({ task, editable, notify }: Pick<Props, 'task' | 'notify'> & { editable: boolean }) {
+function TaskDescription({ task, editable, typed, notify }: Pick<Props, 'task' | 'notify'> & { editable: boolean; typed: string | undefined }) {
   const [description, setDescription] = useState(task.description);
   const mentions = usePageMentions(task.project_id);
+  if (typed !== undefined) return <div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{typed}</Markdown></div>;
   if (editable) return <KnowledgeEditor compact flat mentions={mentions} notify={notify} value={description} onChange={(next) => { setDescription(next); api(`/tasks/${task.id}`, 'PATCH', { description: next }).catch((e) => notify(e.message)); }} />;
   return task.description ? <div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{task.description}</Markdown></div> : null;
 }
@@ -454,7 +458,7 @@ function DiffTab({ task, project, notify }: { task: Task; project: Project; noti
   return <Review source={source} base={project.base_branch} stamp={`${task.updated}`} owner={task} notify={notify} />;
 }
 
-function TaskChat({ task, project, feed, act, onStop }: { task: Task; project: Project; feed: ReturnType<typeof useTaskEvents>; act: Act; onStop: () => void }) {
+function TaskChat({ task, project, feed, typed, act, onStop }: { task: Task; project: Project; feed: ReturnType<typeof useTaskEvents>; typed: string | undefined; act: Act; onStop: () => void }) {
   const t = useT();
   const inReview = task.status === 'review';
   const running = task.status === 'running';
@@ -473,10 +477,10 @@ function TaskChat({ task, project, feed, act, onStop }: { task: Task; project: P
       <ChatLayout
         density="compact"
         composer={
-          <ChatComposer
+          <div {...fieldMark('text')}><ChatComposer
             density="compact"
             onSubmit={send}
-            value={draft}
+            value={typed ?? draft}
             onChange={setDraft}
             isStopShown={running}
             onStop={onStop}
@@ -488,7 +492,7 @@ function TaskChat({ task, project, feed, act, onStop }: { task: Task; project: P
                 {!task.steered && <Button size="sm" variant="secondary" label={t.task.sendNow} onClick={() => act(api(`/tasks/${task.id}/steer`, 'POST'))} />}
               </div>
             ) : undefined}
-          />
+          /></div>
         }
       >
         <ChatMessageList density="compact" align="top">
@@ -530,7 +534,8 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const running = task.status === 'running';
   const epic = isEpic(task);
   const [picked, setTab] = useState(running ? 'chat' : OVERVIEW);
-  const tab = epic ? OVERVIEW : picked;
+  const replay = useTaskReplay(task.id, OVERVIEW);
+  const tab = shownTab(epic, replay, picked);
   const proposed = (state.proposals ?? []).filter((p) => p.task_id === task.id).length;
   const [busy, setBusy] = useState(false);
   const editable = !task.session_id && !running;
@@ -558,7 +563,8 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
           <TaskMenu task={task} act={act} onGone={close} notify={notify} steps={stepNamesOf(task, state)} />
         </div>
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
-        <TaskTitle task={task} editable={editable} act={act} />
+        <ReplayNote replay={replay} notify={notify} />
+        <TaskTitle task={task} editable={editable} typed={typedText(replay, 'title')} act={act} />
         <StateBar task={task} project={project} state={state} events={feed.events} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
         {!epic && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
         {!epic && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
@@ -566,9 +572,9 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       <div className="task-body">
         <div className="task-col">
           {tab === OVERVIEW && <Account task={task} notify={notify} />}
-          {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} act={act} notify={notify} />}
+          {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} typed={typedText(replay, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
-          {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} act={act} onStop={stop} />}
+          {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} typed={typedText(replay, 'text')} act={act} onStop={stop} />}
           {tab !== OVERVIEW && tab !== 'chat' && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
         </div>
         {rail && <section className="task-rail" aria-label={t.task.props}><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
@@ -576,6 +582,12 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
     </aside>
     </FileScopeProvider>
   );
+}
+
+const shownTab = (epic: boolean, replay: TaskReplay | null, picked: string) => (epic ? OVERVIEW : replay?.tab ?? picked);
+function ReplayNote({ replay, notify }: { replay: TaskReplay | null; notify: (m: string) => void }) {
+  if (!replay) return null;
+  return <div {...saveMark()}><DraftNote draft={replay.draft} notify={notify} /></div>;
 }
 
 const NOTE = 'note';

@@ -42,6 +42,8 @@ import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { WatchCardLine } from './WatchLine';
 import { columnOrder } from './columnOrder';
 import { PullChip } from '../platform/PullRow';
+import { DraftNote, draftAt, fieldMark, saveMark, skipReplay, useDraft, useDraftFill, type Owned } from '../platform/drafts';
+import { NEW_ITEM } from '../../../server/src/platform/draft.shared';
 
 interface Props {
   project: Project; tasks: Task[]; state: State;
@@ -137,10 +139,17 @@ async function finishing(task: Task, body: Record<string, unknown>, t: Dict): Pr
 const bare = (builtIn: string | null, count: number, adding: boolean) => !builtIn && !count && !adding;
 const asTable = (layout: string, builtIn: string | null, archive: boolean) => (layout === 'table' && !builtIn) || archive;
 
-export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }: Props) {
+function useNewTaskForm() {
   const [adding, setAdding] = useState(false);
   const [given, setGiven] = useState<string | undefined>(undefined);
   useNewTaskAsk(useCallback((route: string) => { setGiven(route); setAdding(true); }, []));
+  const replayed = draftAt(useDraft(), 'board', NEW_ITEM);
+  return { adding, setAdding, given, replayed, shown: adding || !!replayed, key: replayed?.draft.id ?? NEW_ITEM, close: () => { setAdding(false); setGiven(undefined); } };
+}
+
+export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }: Props) {
+  const newTask = useNewTaskForm();
+  const { adding, setAdding } = newTask;
   const act = useCallback<Act>((work) => { work.catch((e: Error) => notify(e.message)); }, [notify]);
   const t = useT();
   const shown = useBoardView(project, state, notify);
@@ -173,7 +182,7 @@ export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }
         end={<>{shown.edits.changed && <ViewEdits edits={shown.edits} />}<FindTasks query={view.query} onChange={(query) => shown.change({ query })} /></>}
       />
       <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} epic={epic} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
-      {adding && <NewTask project={project} state={state} epics={epics} epic={epic} shows={saved} route={given} onDone={() => { setAdding(false); setGiven(undefined); }} notify={notify} />}
+      {newTask.shown && <NewTask key={newTask.key} project={project} state={state} epics={epics} epic={epic} shows={saved} route={newTask.given} replayed={newTask.replayed} onDone={newTask.close} notify={notify} />}
       <AllHidden count={all.length} shown={tasks.length} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
       {builtIn === EPICS && <Epics project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
       {none ? <BoardEmpty onAsk={onAsk} onAdd={() => setAdding(true)} /> : asTable(plan.layout, builtIn, archive) && (
@@ -611,8 +620,38 @@ function RouteChoice({ project, state, options, route, worker, onPick }: RouteCh
   );
 }
 
-interface NewTaskProps { project: Project; state: State; epics: Task[]; shows: SavedView | null; epic: string; route?: string; onDone: () => void; notify: (m: string) => void }
-function NewTask({ project, state, epics, epic: first, shows, route: given, onDone, notify }: NewTaskProps) {
+interface Typed { setTitle: (v: string) => void; setDescription: (v: string) => void; setType: (v: string) => void; setEpic: (v: string) => void; setSkills: (v: string[]) => void; setPages: (v: string[]) => void; setChanges: (v: boolean) => void }
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : []);
+function typedInto(to: Typed, key: string, value: unknown) {
+  if (key === 'title' && typeof value === 'string') to.setTitle(value);
+  if (key === 'description' && typeof value === 'string') to.setDescription(value);
+  if (key === 'props' && value && typeof value === 'object' && TYPE in value && typeof value[TYPE] === 'string') to.setType(value[TYPE]);
+  if (key === 'parent_id' && typeof value === 'string') to.setEpic(value);
+  if (key === 'skills') to.setSkills(texts(value));
+  if (key === 'pages') to.setPages(texts(value));
+  if (key === 'changes_files' && typeof value === 'boolean') to.setChanges(value);
+}
+const NEW_TASK_ORDER = ['title', 'description', 'props', 'parent_id', 'skills', 'pages', 'changes_files'];
+function useNewTaskReplay(replayed: Owned | null, to: Typed, onDone: () => void) {
+  useDraftFill(replayed ? { fill: replayed.fill, input: replayed.item.input, order: NEW_TASK_ORDER } : null, (key, value) => typedInto(to, key, value));
+  const done = replayed ? () => skipReplay(replayed.draft) : onDone;
+  return { done, started: replayed?.item.input.start === true, saving: (create: (status?: Status) => void) => (replayed ? done : create) };
+}
+function ReplayNote({ replayed, notify }: { replayed: Owned | null; notify: (m: string) => void }) {
+  return replayed && <DraftNote draft={replayed.draft} notify={notify} />;
+}
+function SaveButtons({ blocked, started, onSave }: { blocked: boolean; started: boolean; onSave: (status?: Status) => void }) {
+  const t = useT();
+  return (
+    <>
+      <span {...(started ? {} : saveMark())}><Button label={t.board.toBacklog} isDisabled={blocked} onClick={() => onSave()} /></span>
+      <span {...(started ? saveMark() : {})}><Button variant="primary" label={t.common.startWork} isDisabled={blocked} onClick={() => onSave('ready')} /></span>
+    </>
+  );
+}
+
+interface NewTaskProps { project: Project; state: State; epics: Task[]; shows: SavedView | null; epic: string; route?: string; replayed: Owned | null; onDone: () => void; notify: (m: string) => void }
+function NewTask({ project, state, epics, epic: first, shows, route: given, replayed, onDone, notify }: NewTaskProps) {
   const t = useT();
   const [changes, setChanges] = useState(() => routeChanges(state, given));
   const options = routeOptions(state, t, changes);
@@ -633,23 +672,26 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, onDo
   const values = inputs ?? startingValues(fieldsOf(form, t.lang));
   const missing = form ? missingOf(fieldsOf(form, t.lang), values) : undefined;
   const blocked = !title.trim() || !!missing;
-  const save = (status?: Status) =>
+  const { done, started, saving } = useNewTaskReplay(replayed, { setTitle, setDescription, setType, setEpic, setSkills, setPages, setChanges }, onDone);
+  const save = saving((status?: Status) => {
     api<Task>('/tasks', 'POST', { project_id: project.id, title: title.trim(), description, skills, pages, ...(type ? { props: { [TYPE]: type } } : {}), ...(epic === NO_EPIC ? {} : { parent_id: epic }), ...routeBody(route), ...workerBody(worker), changes_files: changes, ...(form ? { inputs: values } : {}) })
       .then((t) => (status ? api(`/tasks/${t.id}`, 'PATCH', { status }) : null))
       .then(onDone)
       .catch((e) => notify(e.message));
+  });
   return (
-    <Dialog isOpen onOpenChange={(open) => !open && onDone()} purpose="form" width={640} maxHeight="88dvh" padding={4}>
-      <DialogHeader title={t.board.newTask} subtitle={project.name} onOpenChange={onDone} />
+    <Dialog isOpen onOpenChange={(open) => !open && done()} purpose="form" width={640} maxHeight="88dvh" padding={4}>
+      <DialogHeader title={t.board.newTask} subtitle={project.name} onOpenChange={done} />
       <div className="form-body">
-        <TextInput label={t.common.name} value={title} onChange={setTitle} hasAutoFocus placeholder={t.board.titlePlaceholder} />
-        <div className="doc-field">
+        <ReplayNote replayed={replayed} notify={notify} />
+        <div {...fieldMark('title')}><TextInput label={t.common.name} value={title} onChange={setTitle} hasAutoFocus={!replayed} placeholder={t.board.titlePlaceholder} /></div>
+        <div className="doc-field" {...fieldMark('description')}>
           <Text type="label">{t.board.description}</Text>
           <Text type="supporting" color="secondary">{t.board.descriptionPlaceholder}</Text>
-          <KnowledgeEditor compact value="" onChange={setDescription} notify={notify} />
+          <KnowledgeEditor compact value={description} onChange={setDescription} notify={notify} />
         </div>
-        {types.length > 0 && <Selector label={t.board.type} options={types.map((o) => ({ value: o.id, label: o.name }))} value={type} onChange={(v) => v && setType(v)} />}
-        {epics.length > 0 && <Selector label={t.board.epic} options={[{ value: NO_EPIC, label: t.board.noEpic }, ...epics.map((x) => ({ value: x.id, label: x.title }))]} value={epic} onChange={(v) => v && setEpic(v)} />}
+        {types.length > 0 && <div {...fieldMark('props')}><Selector label={t.board.type} options={types.map((o) => ({ value: o.id, label: o.name }))} value={type} onChange={(v) => v && setType(v)} /></div>}
+        {epics.length > 0 && <div {...fieldMark('parent_id')}><Selector label={t.board.epic} options={[{ value: NO_EPIC, label: t.board.noEpic }, ...epics.map((x) => ({ value: x.id, label: x.title }))]} value={epic} onChange={(v) => v && setEpic(v)} /></div>}
         {form && (
           <section className="start-form">
             <Text type="label">{t.form.startForm}</Text>
@@ -657,17 +699,16 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, onDo
             <SchemaForm schema={form} values={values} onChange={setInputs} projectId={project.id} notify={notify} />
           </section>
         )}
-        <SkillPicker label={t.skills.title} hint={t.skills.taskHint} value={skills} onChange={setSkills} />
-        <PagePicker projectId={project.id} value={pages} onChange={setPages} />
-        <Selector label={t.board.result} options={[{ value: CHANGES, label: t.board.resultChanges }, { value: NO_CHANGES, label: t.board.resultNoChanges }]} value={changes ? CHANGES : NO_CHANGES} onChange={(v) => v && setChanges(v === CHANGES)} />
+        <div {...fieldMark('skills')}><SkillPicker label={t.skills.title} hint={t.skills.taskHint} value={skills} onChange={setSkills} /></div>
+        <div {...fieldMark('pages')}><PagePicker projectId={project.id} value={pages} onChange={setPages} /></div>
+        <div {...fieldMark('changes_files')}><Selector label={t.board.result} options={[{ value: CHANGES, label: t.board.resultChanges }, { value: NO_CHANGES, label: t.board.resultNoChanges }]} value={changes ? CHANGES : NO_CHANGES} onChange={(v) => v && setChanges(v === CHANGES)} /></div>
         <RouteChoice project={project} state={state} options={options} route={route} worker={worker} onPick={setPicked} />
         <WorkerChoice state={state} route={route} worker={worker} onPick={setWorker} />
         <div className="row end">
-          <Button variant="ghost" label={t.common.cancel} onClick={onDone} />
+          <Button variant="ghost" label={t.common.cancel} onClick={done} />
           {lacks.length > 0 && <Text type="supporting" color="secondary">{t.pipelines.cannotRun(lacks.join(' '))}</Text>}
           {missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}
-          <Button label={t.board.toBacklog} isDisabled={blocked} onClick={() => save()} />
-          <Button variant="primary" label={t.common.startWork} isDisabled={blocked} onClick={() => save('ready')} />
+          <SaveButtons blocked={blocked} started={started} onSave={save} />
         </div>
       </div>
     </Dialog>

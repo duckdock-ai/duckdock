@@ -29,8 +29,8 @@ import type { Leave } from './FirstRunFinish';
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { AgentPointer, pointAt } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
-import { placeOf, type DraftShown } from '../../../server/src/platform/draft.shared';
-import { DraftCard, draftArrived } from '../platform/drafts';
+import { NEW_ITEM, placeOf, type DraftPlace, type DraftShown } from '../../../server/src/platform/draft.shared';
+import { DraftCard, draftArrived, replay, replaying } from '../platform/drafts';
 import { EnvironmentMarks } from '../projects/Environments';
 import { FlowList } from '../flows/FlowList';
 import { Agents } from '../agents/Agents';
@@ -76,6 +76,12 @@ function pointAtFlow(flow: Pipeline) {
   if (first) window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail: { project_id: '', person: null, kind: 'step', id: first.id, act: 'changes', item: flow.id } }));
 }
 const HOME: Partial<Record<PointKind, Pick<Shown, 'view' | 'section'>>> = { task: { view: 'board' }, agent: { view: 'agents' }, step: { view: 'pipelines' }, setting: { view: 'settings', section: 'project' } };
+const REPLAYED: Partial<Record<PointKind, (at: Pointed) => DraftPlace>> = { task: (at) => (at.act === 'creates' ? { view: 'board', item: NEW_ITEM } : { view: 'board', task: at.id }) };
+const filled = (input: Record<string, unknown>) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && !value.length)));
+const replayOf = (at: Pointed) => {
+  const place = REPLAYED[at.kind]?.(at);
+  return place && at.command && at.input ? { place, item: { command: at.command, title: '', input: filled(at.input), place, card: false, shows: null, change: null, shape: null } } : null;
+};
 const announces = (name: string) => () => window.dispatchEvent(new Event(name));
 function streamHandlers(setState: (change: (s: State | null) => State | null) => void, load: () => void): StreamHandlers<StreamedEntities> {
   return {
@@ -175,7 +181,14 @@ function useAgentShows(me: string | null, language: Language, open: (shown: Show
     else notify(words.app.agentShows(viewLabels(words)[shown.view]), () => open(shown));
   });
   const onPoint = useEffectEvent((at: Pointed) => {
-    if ((at.person && at.person !== me) || !follow || screenHeld() || personBusy(WORK_AREA)) return;
+    if ((at.person && at.person !== me) || !follow || (!replaying() && (screenHeld() || personBusy(WORK_AREA)))) return;
+    const replayed = replayOf(at);
+    if (replayed) {
+      const words = dictionaries[language];
+      const { place } = replayed;
+      replay(at.project_id, replayed.item, () => pointAt({ kind: 'view', id: place.view, act: 'opens', shownFirst: true, go: () => open({ project_id: at.project_id, person: at.person, task: place.task ?? null, view: place.view, ...(place.item ? { item: place.item } : {}) }), text: words.pointer.opens(words.chat.agent, viewLabels(words)[place.view]) }));
+      return;
+    }
     const home = HOME[at.kind];
     const item = at.kind === 'setting' ? settingPart(at.id) ?? null : at.item;
     pointAt({ kind: at.kind, id: at.id, act: at.act, ...(home ? { go: () => open({ project_id: at.project_id, person: at.person, task: null, ...home, ...(item ? { item } : {}) }) } : {}) });

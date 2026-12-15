@@ -58,9 +58,11 @@ export const commandNamed = (name: string) => registry.get(name);
 export const forget = (name: string): void => { registry.delete(name); };
 
 export interface Touch { kind: PointKind; id: string; act: PointAct }
-export function touched(actor: Actor, touches: Touch[]) {
+export interface Done { command: string; input: Record<string, unknown> }
+const valuesOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input)) : {});
+export function touched(actor: Actor, touches: Touch[], done?: Done) {
   if (actor.kind !== 'lead') return;
-  for (const touch of touches) announce({ type: 'point', project_id: actor.projectId, person: actor.behalf?.id ?? null, ...touch } satisfies Pointed & { type: 'point' });
+  for (const touch of touches) announce({ type: 'point', project_id: actor.projectId, person: actor.behalf?.id ?? null, ...touch, ...done } satisfies Pointed & { type: 'point' });
 }
 
 let forbids = () => 'forbidden';
@@ -128,7 +130,7 @@ export function run<I, O>(command: Command<I, O>, input: unknown, actor: Actor):
   return withinCall(actor, { name: command.name, input: parsed.data }, () => {
     leadMay(actor, command, parsed.data);
     const output = command.run(parsed.data, actor);
-    if (command.touches) touched(actor, command.touches(parsed.data, output));
+    if (command.touches) touched(actor, command.touches(parsed.data, output), { command: command.name, input: valuesOf(parsed.data) });
     return output;
   });
 }

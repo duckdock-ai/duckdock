@@ -5,7 +5,7 @@ export const SAVE_FIELD = 'save';
 export const HIDDEN_DRAFT_FIELDS = ['id', 'project_id'];
 export const shownDraftKeys = (input: Record<string, unknown>): string[] => Object.keys(input).filter((key) => !HIDDEN_DRAFT_FIELDS.includes(key));
 
-export interface DraftPlace { view: PanelView; section?: Section; item?: string }
+export interface DraftPlace { view: PanelView; section?: Section; item?: string; task?: string }
 export interface TextChange { field: string; before: string; after: string }
 export interface DraftForm { place: DraftPlace; card?: boolean; shows?: unknown; change?: TextChange }
 
@@ -19,7 +19,7 @@ export interface DraftItem {
   change: TextChange | null;
   shape: unknown;
 }
-export interface Draft { id: string; project_id: string; summary: string; items: DraftItem[] }
+export interface Draft { id: string; project_id: string; summary: string; items: DraftItem[]; done?: boolean }
 export interface DraftEnd { id: string; saved: string | null }
 export interface DraftShown { project_id: string; person: string | null; draft: Draft | null; ended: DraftEnd | null }
 
