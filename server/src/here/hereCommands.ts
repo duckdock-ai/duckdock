@@ -14,9 +14,10 @@ import { runCheck } from '../flows/stepPolicy.js';
 import { isolated, sandboxRefusal } from '../flows/policy.js';
 import { connectionEnv } from '../agents/connections.js';
 import { taskCreate } from '../tasks/taskCommands.js';
-import type { HereNow, HereSessionShown } from './here.shared.js';
+import type { HereNow, HereSessionShown, TurnChange } from './here.shared.js';
+import { turnChanges, undoTurn } from './turnUndo.js';
 import { digestOf } from './digest.js';
-import { hereAgent, sayLine, shownLine, startHereTurn } from './hereRun.js';
+import { hereAgent, noteUndone, sayLine, shownLine, startHereTurn } from './hereRun.js';
 import { askOf, cutTurn, enqueue, isBusy, liveOf, queueOf, returnQueue, settleWaiting, showAsk } from './hereState.js';
 import { when } from '../platform/lifecycle.js';
 import { toldOf } from '../flows/asks.js';
@@ -202,6 +203,29 @@ export const hereReview = define({
     sayLine(session.id, 'system', m().here.reviewing(reviewer.name));
     void startHereTurn({ session, text: m().here.reviewAsk(diff), actor, agent: reviewer, readOnly: true, keepSession: false, said: 'review' });
     return { ok: true };
+  },
+});
+
+export const hereTurnChanges = define({
+  name: 'here.turn_changes', effect: 'read', lead: 'never',
+  description: 'The files the last turn of a folder session changed, added or removed, as here.undo would put them back.',
+  input: z.object({ id: z.string() }),
+  run: async (input, actor): Promise<TurnChange[]> => { person(actor); return turnChanges(sessionOf(input.id)); },
+});
+
+export const hereUndo = define({
+  name: 'here.undo', effect: 'write', lead: 'never',
+  description: 'Put the files of a folder session back as they were before its last turn: changed and removed files come back, added ones go. What the person changed before that turn stays. Refused while the agent works.',
+  input: z.object({ id: z.string() }),
+  run: async (input, actor): Promise<TurnChange[]> => {
+    person(actor);
+    const session = sessionOf(input.id);
+    if (isBusy(session.id)) throw new CommandError('conflict', m().here.busy);
+    const undone = await undoTurn(session);
+    if (!undone.length) throw new CommandError('invalid', m().here.nothingToUndo);
+    noteUndone(session.id, undone.map((one) => one.path));
+    sayLine(session.id, 'system', m().here.undone(undone.length));
+    return undone;
   },
 });
 

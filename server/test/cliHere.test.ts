@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { completeName, parseNamed } from '../../cli/src/chat/slash.js';
 import { editsOf, fold, lineDiff, patchEdits } from '../../cli/src/here/diff.js';
 import { HERE_ALIASES, HERE_SLASH } from '../../cli/src/here/slash.js';
-import { FOLD_ROWS, TAIL_LINES, askLines, optionLabel, replyOf, stepLines, tailLines } from '../../cli/src/here/view.js';
+import { FOLD_ROWS, TAIL_LINES, askLines, confirmsUndo, optionLabel, replyOf, stepLines, tailLines, undoLines } from '../../cli/src/here/view.js';
 import { m } from '../src/platform/i18n.js';
 
 const plain = (lines: string[]) => lines.map((line) => line.replace(/\u001b\[[0-9;]*m/g, ''));
@@ -84,5 +84,14 @@ describe('command output and answers to a question', () => {
     const lines = plain(askLines(ask, '/w', 200)).join('\n');
     expect(lines).toContain(m().cli.here.why(ask.reason.text));
     expect(lines).toContain('/settings/permissions?project=p1&id=r9');
+  });
+
+  test('undo lists the files of the last turn and goes ahead only on a yes', () => {
+    const lines = plain(undoLines([{ path: 'a.ts', kind: 'modified' }, { path: 'new.ts', kind: 'added' }, { path: 'b.ts', kind: 'deleted' }], 80));
+    expect(lines.join('\n')).toContain(m().cli.here.undoTitle(3));
+    expect(lines.filter((line) => /^ {2}[+~-] /.test(line))).toEqual(['  ~ a.ts', '  + new.ts', '  - b.ts']);
+    expect(plain(undoLines([], 80))).toEqual([`  ${m().cli.here.undoNothing}`]);
+    expect(['y', 'Yes', 'да'].every(confirmsUndo)).toBe(true);
+    expect(['', 'n', 'undo it later'].some(confirmsUndo)).toBe(false);
   });
 });

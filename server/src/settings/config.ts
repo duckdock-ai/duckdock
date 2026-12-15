@@ -99,7 +99,14 @@ export const SETTINGS: Setting[] = [
   { key: CHAT_EFFORT, description: 'How hard the lead agent in the project chat thinks and works: low, medium, high, xhigh or max; empty leaves it to the model. Higher is more thorough, slower and uses limits faster.', value: z.enum(['', ...EFFORT_LEVELS]), fallback: '' },
 ];
 const find = (key: string) => { const s = SETTINGS.find((x) => x.key === key); if (!s) throw new CommandError('not_found', m().unknownSetting(key, SETTINGS.map((x) => x.key).join(', '))); return s; };
-const read = (s: Setting) => (s.read ? s.read() : getSetting(s.key) ?? s.fallback);
+const keptOf = (s: Setting): string | null => {
+  const stored = s.read ? undefined : getSetting(s.key);
+  return stored === undefined || s.value.safeParse(stored).success ? null : stored;
+};
+const read = (s: Setting) => (s.read ? s.read() : keptOf(s) === null ? getSetting(s.key) ?? s.fallback : s.fallback);
+export const settingValue = (key: string): string => read(find(key));
+export const keptSettings = (): { key: string; kept: string; value: string }[] =>
+  SETTINGS.flatMap((s) => { const kept = keptOf(s); return kept === null ? [] : [{ key: s.key, kept, value: s.fallback }]; });
 function write(s: Setting, value: string) {
   if (s.write) s.write(value); else setSetting(s.key, value);
   announce({ type: 'state' });
@@ -158,9 +165,9 @@ function managed(actor: Actor, key: string): Setting {
 }
 
 export const configGet = define({
-  name: 'config.get', effect: 'read', description: 'Settings of DuckDock itself with their descriptions; one of them when key is given.',
+  name: 'config.get', effect: 'read', description: 'Settings of DuckDock itself with their descriptions; one of them when key is given. A stored value that fails its check is shown as kept: DuckDock keeps it untouched and uses the default until it is set again.',
   input: z.object({ key: z.string().optional() }),
-  run: (input) => (input.key ? [find(input.key)] : SETTINGS).map((s) => ({ key: s.key, value: read(s), description: s.description })),
+  run: (input) => (input.key ? [find(input.key)] : SETTINGS).map((s) => { const kept = keptOf(s); return { key: s.key, value: read(s), description: s.description, ...(kept === null ? {} : { kept }) }; }),
 });
 export const configSet = define({
   name: 'config.set', lead: 'ask', grants: true, effect: 'write', description: 'Change a setting of DuckDock itself. The value is checked before it is saved.',

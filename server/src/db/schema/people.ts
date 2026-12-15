@@ -17,6 +17,14 @@ export const sessions = sqliteTable('sessions', {
     expires: integer().notNull(),
 });
 
+export const browserKeys = sqliteTable('browser_keys', {
+    hash: text().primaryKey(),
+    created: integer().notNull(),
+    expires: integer().notNull(),
+    id: text().notNull().default(''),
+    last_used: integer().notNull().default(0),
+});
+
 export const invites = sqliteTable('invites', {
     id: text().primaryKey(),
     hash: text().notNull(),
@@ -57,6 +65,7 @@ export const notifySettings = sqliteTable('notify_settings', {
 
 export type Person = typeof people.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
+export type BrowserKey = typeof browserKeys.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
 export type NotifySettingsRow = typeof notifySettings.$inferSelect;
 export type PeopleLogEntry = typeof peopleLog.$inferSelect;

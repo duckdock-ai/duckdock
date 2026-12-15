@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { checkConnection } from '../agents/connections.js';
-import { getProject, listConnections, listProjects } from '../db.js';
+import { getProject, listConnections, listProjects, type Connection } from '../db.js';
 import { checkEmbedder, embedConnections, embedderNow, findEmbedders, ollamaHere, ollamaModels, suggestedEmbedder } from '../knowledge/embeddings.js';
 import { knowledgeVectors } from '../knowledge/indexCommands.js';
 import { DEFAULT_DOCUMENT_GLOBS, documentGlobs, previewDocuments } from '../knowledge/documents.js';
@@ -16,10 +16,19 @@ import { SETUP_STATE, SETUP_STEPS, type SetupChecked, type SetupFix, type SetupS
 
 const NAMES_SHOWN = 3;
 
+const connectionShown = (c: Connection): string => {
+  const provider = providerSpec(c.provider)?.name;
+  return provider && provider !== c.name ? `${c.name} · ${provider}` : c.name;
+};
+const shownNames = (names: string[]): string => {
+  const shown = names.slice(0, NAMES_SHOWN).join(', ');
+  return names.length > NAMES_SHOWN ? m().setup.andMore(shown, names.length - NAMES_SHOWN) : shown;
+};
+
 async function agentStep(): Promise<SetupStep> {
   const words = m().setup;
-  const working = listConnections().find((c) => c.ok);
-  if (working) return { id: 'agent', required: true, state: SETUP_STATE.done, title: words.agent, value: working.detail ? `${working.name} · ${working.detail}` : working.name, hint: '', checkable: true };
+  const working = listConnections().filter((c) => c.ok).map(connectionShown);
+  if (working.length) return { id: 'agent', required: true, state: SETUP_STATE.done, title: words.agent, value: shownNames(working), hint: '', checkable: true };
   const claude = (await accounts()).find((a) => a.provider === 'claude');
   const hint = !claude?.installed ? words.agentInstall : claude.signedIn ? words.agentCheck : words.agentSignIn;
   return { id: 'agent', required: true, state: SETUP_STATE.todo, title: words.agent, value: words.notSet, hint, checkable: listConnections().length > 0 };
@@ -29,8 +38,7 @@ function projectStep(): SetupStep {
   const words = m().setup;
   const names = listProjects().map((p) => p.name);
   if (!names.length) return { id: 'project', required: true, state: SETUP_STATE.todo, title: words.project, value: words.notSet, hint: words.projectHint, checkable: false };
-  const shown = names.slice(0, NAMES_SHOWN).join(', ');
-  return { id: 'project', required: true, state: SETUP_STATE.done, title: words.project, value: names.length > NAMES_SHOWN ? words.andMore(shown, names.length - NAMES_SHOWN) : shown, hint: '', checkable: false };
+  return { id: 'project', required: true, state: SETUP_STATE.done, title: words.project, value: shownNames(names), hint: '', checkable: false };
 }
 
 const TERMS_DEFAULT = 'haiku';
