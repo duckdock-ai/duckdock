@@ -5,6 +5,8 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+## 0.1.2 — 2026-12-15
+
 ### New
 
 - When you follow the lead agent, a task it creates is shown being filled into the new-task form, and a
