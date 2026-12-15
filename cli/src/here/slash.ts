@@ -7,7 +7,7 @@ import { w } from '../chat/words.js';
 import { here } from './client.js';
 import type { HereSession } from './session.js';
 
-export const HERE_SLASH = ['help', 'model', 'runtime', 'mode', 'task', 'check', 'review', 'new', 'copy', 'status', 'quit'] as const;
+export const HERE_SLASH = ['help', 'model', 'runtime', 'mode', 'task', 'check', 'review', 'undo', 'new', 'copy', 'status', 'quit'] as const;
 export type HereSlash = (typeof HERE_SLASH)[number];
 export const HERE_ALIASES: Partial<Record<string, HereSlash>> = { exit: 'quit', q: 'quit', clear: 'new', '?': 'help' };
 const RUNTIMES = ['claude-code', 'codex', 'duckdock'];
@@ -49,6 +49,7 @@ export async function hereSlash(session: HereSession, name: HereSlash, args: str
     task: async () => { await here.task(session.id, word); return []; },
     check: async () => { session.talk.print([theme.muted(`${INDENT}${words.checking}`)]); await here.check(session.id); return []; },
     review: async () => { await here.review(session.id); return []; },
+    undo: async () => session.offerUndo(await here.turnChanges(session.id)),
     new: async () => { session.restart(await here.open({ folder: session.root, continue: false })); return []; },
     copy: () => copyText(session.talk.lastAnswer),
     status: () => status(session),

@@ -1,6 +1,7 @@
 import { takesTaskAgent } from '../../../server/src/shapes/steps.shared';
 import { REQUEST_HEADER } from '../../../server/src/platform/request.shared';
 import type { PluginUi } from '../../../server/src/plugins/ui.shared';
+import type { ConnectionSpend } from '../../../server/src/shapes/budget.shared';
 import type { Performer } from '../../../server/src/shapes/performers.shared';
 import type { StepSection } from '../../../server/src/shapes/steps.shared';
 import { START, PASS, STOPPED_STATUS, taskNeeds as needsOf, waitEnds, type PipelineLayout, type Stage } from '../../../server/src/shapes/pipeline.shared';
@@ -85,8 +86,8 @@ export interface SkillChange { id: number; skill: string; file: string; op: 'cre
 export interface Artifact { name: string; ts: number }
 export type AuthMode = Way;
 export interface Connection {
-  id: string; name: string; runtime: string; auth: AuthMode; daily_budget_tokens: number; checked: number | null; ok: number;
-  detail: string; version: string; has_secret: boolean; spent_today: number; auth_modes: AuthMode[];
+  id: string; name: string; runtime: string; auth: AuthMode; checked: number | null; ok: number;
+  detail: string; version: string; has_secret: boolean; spend: ConnectionSpend; auth_modes: AuthMode[];
   provider: string; base_url: string; models: string; reason: string; limited_until: number | null; own_account: boolean; runtimes: string[];
 }
 export const isEpic = (task: Pick<Task, 'kind'>) => task.kind === 'epic';

@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "5156b6d6-3a0d-4b1d-8613-6bce7bb72cf2",
+  "id": "c26e90d3-b84a-48e8-9ada-32910bda9b9e",
   "prevIds": [
-    "bddeecec-3d62-4517-a03d-423ae59bb165"
+    "887a6d1f-ef80-45d1-a472-727964a41fed"
   ],
   "ddl": [
     {
@@ -736,11 +736,31 @@
     },
     {
       "table": "connections",
-      "name": "daily_budget_tokens",
+      "name": "budget",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connections",
+      "name": "budget_period",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'none'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connections",
+      "name": "budget_since",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },

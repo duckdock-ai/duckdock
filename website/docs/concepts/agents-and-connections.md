@@ -150,6 +150,20 @@ For a subscription, DuckDock reads the plan usage through a runtime session: the
 <Label>Week</Label> windows with the share used and the reset time. A failed read is shown as "could not find
 out", not as a connection error.
 
+For a connection billed per use (an API key, or a model server with an address), the row shows what DuckDock
+itself spent through it: today, this month and in total, in
+dollars at the list prices of the model catalog. The provider does not report the remaining credit of an
+ordinary API key, so the row says so: the figures are DuckDock's own runs, and spend made outside DuckDock is
+not in them. A model the catalog has no price for is named under the figures, since it is counted at the
+price of the reference model.
+
+A connection can have a budget: an amount, how often it renews (never, every day or every month) and,
+optionally, the day it starts to count. On a connection billed per use the amount is in dollars, so credits
+given once, such as $200, are a budget that never renews from the day they came. On a subscription it is in
+weighted tokens. The row then shows a bar, "$X of $Y left", and when the budget renews; a monthly budget
+renews on the day of its start date. Once it is used up, new runs through the connection wait until it
+renews or is raised. The command `connection.spend` gives the same figures.
+
 An agent without its own connection moves to the next working one if the first did not pass the check or ran
 out of budget. What happens when a provider stops accepting requests is in
 [What happens at a provider limit](../guides/provider-limits.md).

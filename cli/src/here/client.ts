@@ -1,4 +1,4 @@
-import type { HereNow } from '../../../server/src/here/here.shared.js';
+import type { HereNow, TurnChange } from '../../../server/src/here/here.shared.js';
 import { runCommand } from '../chat/client.js';
 
 export interface Opening { folder: string; continue: boolean; runtime?: string; model?: string }
@@ -12,4 +12,6 @@ export const here = {
   task: (id: string, text: string) => runCommand<{ id: string; title: string }>('here.task', { id, text }),
   check: (id: string) => runCommand<{ ok: boolean }>('here.check', { id }),
   review: (id: string) => runCommand('here.review', { id }),
+  turnChanges: (id: string) => runCommand<TurnChange[]>('here.turn_changes', { id }),
+  undo: (id: string) => runCommand<TurnChange[]>('here.undo', { id }),
 };
