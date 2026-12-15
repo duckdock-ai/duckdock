@@ -46,7 +46,7 @@ function AnswerRow({ ask, revoked }: { ask: AskShown; revoked: boolean }) {
   const now = useAgo();
   const said = ask.status === 'withdrawn' ? t.permissions.withdrawn : t.permissions.answeredBy(ask.answered_by, choiceLabel(t, ask, ask.choice ?? ''));
   const hint = [askHeadline(t, ask), said, ask.answered_at ? agoText(ask.answered_at, now, t) : '', ask.note, revoked ? t.permissions.revoked : ''].filter(Boolean).join(' · ');
-  return <SettingRow label={ask.subject} hint={hint}><span className="perm-rule-end"><Badge variant={ask.choice === 'refuse' || ask.choice === 'stop' ? 'red' : 'gray'} label={choiceLabel(t, ask, ask.choice ?? ask.status)} /></span></SettingRow>;
+  return <SettingRow label={ask.subject} hint={hint}><span className="perm-rule-end"><Badge variant={ask.choice === 'refuse' || ask.choice === 'stop' ? 'red' : 'gray'} label={ask.status === 'withdrawn' ? t.permissions.unanswered : choiceLabel(t, ask, ask.choice ?? ask.status)} /></span></SettingRow>;
 }
 
 function TemplateChoice({ project, current, notify }: { project: Project; current: string; notify: (m: string) => void }) {
