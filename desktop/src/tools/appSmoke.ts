@@ -103,14 +103,17 @@ async function runScenario(app: string, scenario: Scenario) {
     const left = await waitFor(async () => ((await serversRunning()).length === 0 ? true : undefined), GONE_WAIT_MS);
     if (!left) refuse(`${scenario.name}: ${SERVER_IMAGE} still runs after the app ended: ${(await serversRunning()).join(', ')}`, home);
     console.log(readLog(home));
-    const running = await processNames();
-    console.log(`desktop app smoke: ${scenario.name}: programs running now that were not before: ${[...running].filter((name) => !startedWith.has(name)).join(', ') || 'none'}`);
-    console.log(`desktop app smoke: ${scenario.name}: a free port was taken, the window opened, and no server is left after the app ended`);
   } finally {
     kept.release();
     if (shown.exitCode === null) shown.kill();
-    rmSync(home, { recursive: true, force: true, maxRetries: REMOVE_TRIES, retryDelay: REMOVE_PAUSE_MS });
   }
+  try { rmSync(home, { recursive: true, force: true, maxRetries: REMOVE_TRIES, retryDelay: REMOVE_PAUSE_MS }); }
+  catch (error) {
+    const added = [...(await processNames())].filter((name) => !startedWith.has(name));
+    console.error(await output(['powershell', '-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { @(${added.map((name) => `'${name}'`).join(',') || "''"}) -contains $_.Name } | Format-List ProcessId,ParentProcessId,Name,CommandLine`]));
+    refuse(`${scenario.name}: something the app started still holds its data folder after it ended (${String(error)}); programs running now that were not before: ${added.join(', ') || 'none'}`);
+  }
+  console.log(`desktop app smoke: ${scenario.name}: a free port was taken, the window opened, and nothing the app started is left after it ended`);
 }
 
 if (process.platform !== 'win32') refuse('the app smoke runs on Windows');

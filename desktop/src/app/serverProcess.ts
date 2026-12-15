@@ -9,6 +9,8 @@ export const KILL_WAIT_MS = 1_000;
 const LOG_TAIL_LINES = 40;
 const READY_PATH = '/readyz';
 const WINDOWS = process.platform === 'win32';
+const ASKED = WINDOWS ? 'its input closing' : 'SIGTERM';
+const FORCED = WINDOWS ? 'taskkill' : 'SIGKILL';
 
 export type ServerLog = (line: string) => void;
 export interface RunningServer { url: string; stop: () => Promise<void>; logTail: () => string }
@@ -78,16 +80,24 @@ const reason = (error: unknown): string => {
 function signalTree(child: ChildProcess, signal: NodeJS.Signals, log: ServerLog) {
   const pid = child.pid;
   if (pid === undefined) { log(`server stop: the server has no process id; ${signal} not sent`); return; }
-  if (WINDOWS) {
-    try { execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore', windowsHide: true }); log(`server stop: taskkill /T /F on the server's process tree ${pid}`); }
-    catch (error) { log(`server stop: taskkill on ${pid} failed: ${reason(error)}`); }
-    return;
-  }
   try { process.kill(-pid, signal); log(`server stop: ${signal} to the server's process group ${pid}`); }
   catch (error) {
     log(`server stop: ${signal} to the process group ${pid} failed (${reason(error)}); sending it to the server alone`);
     child.kill(signal);
   }
+}
+
+function askToStop(child: ChildProcess, log: ServerLog) {
+  if (!WINDOWS) { signalTree(child, 'SIGTERM', log); return; }
+  child.stdin?.end();
+  log('server stop: closed the server\'s input, which runs its own stop');
+}
+
+function forceStop(child: ChildProcess, log: ServerLog) {
+  const pid = child.pid;
+  if (!WINDOWS || pid === undefined) { signalTree(child, 'SIGKILL', log); return; }
+  try { execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore', windowsHide: true }); log(`server stop: taskkill /T /F on the server's process tree ${pid}`); }
+  catch (error) { log(`server stop: taskkill on ${pid} failed: ${reason(error)}`); }
 }
 
 function clearLeftovers(child: ChildProcess, log: ServerLog) {
@@ -99,12 +109,12 @@ function clearLeftovers(child: ChildProcess, log: ServerLog) {
 
 async function stopTree(child: ChildProcess, log: ServerLog) {
   if (ended(child)) { clearLeftovers(child, log); return; }
-  signalTree(child, 'SIGTERM', log);
+  askToStop(child, log);
   if (await exitWithin(child, STOP_GRACE_MS)) { log('server stop: the server exited'); return; }
-  log(`server stop: the server did not exit within ${STOP_GRACE_MS} ms of SIGTERM`);
-  signalTree(child, 'SIGKILL', log);
-  if (await exitWithin(child, KILL_WAIT_MS)) { log('server stop: the server exited after SIGKILL'); return; }
-  log(`server stop: the server did not exit within ${KILL_WAIT_MS} ms of SIGKILL; DuckDock stops waiting for it`);
+  log(`server stop: the server did not exit within ${STOP_GRACE_MS} ms of ${ASKED}`);
+  forceStop(child, log);
+  if (await exitWithin(child, KILL_WAIT_MS)) { log(`server stop: the server exited after ${FORCED}`); return; }
+  log(`server stop: the server did not exit within ${KILL_WAIT_MS} ms of ${FORCED}; DuckDock stops waiting for it`);
 }
 
 function stopper(child: ChildProcess, log: ServerLog) {

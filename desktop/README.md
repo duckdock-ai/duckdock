@@ -29,7 +29,9 @@ runs, it shows the window and asks: *DuckDock is still working on N tasks. Quitt
 mid-task.* — **Keep running** or **Quit anyway**. Installing an update does not ask. The quit is held
 only while there is a server process to stop (`src/app/quitGuard.ts`). The server runs in a process
 group of its own (on Windows, as a process tree), and stopping it stops the agents and helpers it
-started too: SIGTERM to the group, up to 5 seconds for it to end, then SIGKILL and up to 1 more second;
+started too: SIGTERM to the group (on Windows, closing the server's input, which runs the server's own
+stop: it ends what it started and closes the database), up to 5 seconds for it to end, then SIGKILL
+(on Windows, `taskkill /T /F` on its process tree) and up to 1 more second;
 after that the app stops waiting and quits. Each step is written to `logs/desktop.log`
 (`src/app/serverProcess.ts`).
 
@@ -115,7 +117,8 @@ extracted on Linux) and starts the installed server on a throwaway data folder; 
 every platform. On Windows CI then runs `bun desktop/src/tools/appSmoke.ts`, which starts the installed
 app itself on a throwaway data folder: with its kept port taken by another listener, and with it
 reserved by `netsh int ipv4 add excludedportrange`, the window must open on a free port, and after
-`--quit`, or after the app is killed, no `duckdock-server.exe` may be left.
+`--quit`, or after the app is killed, no `duckdock-server.exe` may be left and nothing the app started may
+still hold the data folder.
 
 When it checks (`src/app/updates.ts`, the rules in `src/app/updatePlan.ts`):
 
