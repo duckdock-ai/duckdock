@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
+import { Link } from '@astryxdesign/core/Link';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { ASKS_CHANGED, command, type AskShown, type PermissionList } from './api';
 import { useT, type Dict } from './i18n';
 import { agoText, useAgo } from './PullRow';
+import { showRule } from './route';
+import { ruleLink, type AskReason } from '../../../server/src/flows/askReason.shared';
 
 const NOTE_ROWS = 2;
 const PAUSE = 'pause';
@@ -32,6 +35,20 @@ function Fact({ label, children }: { label: string; children: string }) {
   return <div className="ask-fact"><Text type="supporting" color="secondary">{label}</Text><Text type="supporting">{children}</Text></div>;
 }
 
+export function AskReasonLine({ reason, projectId }: { reason: AskReason; projectId: string }) {
+  const t = useT();
+  const open = (e: MouseEvent) => { e.preventDefault(); showRule(projectId, reason.rule_id); };
+  return (
+    <div className="ask-fact">
+      <Text type="supporting" color="secondary">{t.asks.because}</Text>
+      <span className="ask-reason">
+        <Text type="supporting">{reason.text}</Text>
+        <Link type="supporting" hasUnderline href={ruleLink('', projectId, reason.rule_id)} onClick={open}>{reason.rule_id ? t.asks.openRule : t.asks.openRules}</Link>
+      </span>
+    </div>
+  );
+}
+
 export function AskCard({ ask, notify }: { ask: AskShown; notify: (m: string) => void }) {
   const t = useT();
   const now = useAgo();
@@ -56,6 +73,7 @@ export function AskCard({ ask, notify }: { ask: AskShown; notify: (m: string) =>
         <Fact label={t.asks.why}>{ask.why === ask.subject ? '' : ask.why}</Fact>
         <Fact label={t.asks.where}>{ask.place}</Fact>
         <Fact label={t.asks.pattern}>{remembers ? ask.patterns.join(', ') : ''}</Fact>
+        <AskReasonLine reason={ask.reason} projectId={ask.project_id} />
       </div>
       {!remembers && !pause && <Text type="supporting" color="secondary">{t.asks.neverRemembered}</Text>}
       <TextArea label={t.asks.note} rows={NOTE_ROWS} isOptional={!pause} placeholder={t.asks.noteHint} value={note} onChange={(v) => setNote(v ?? '')} />

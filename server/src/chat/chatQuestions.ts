@@ -41,11 +41,12 @@ const askedQuestions = z.array(z.object({
   question: askedText, header: askedText, multiSelect: z.unknown().transform((v) => v === true).catch(false), options: z.array(askedOption).catch([]),
 }).catch({ question: '', header: '', multiSelect: false, options: [] })).catch([]);
 export const ask = async (projectId: string, input: Record<string, unknown>, signal: AbortSignal) => (await asking(projectId, input, signal)).answers;
-export function asking(projectId: string, input: Record<string, unknown>, signal: AbortSignal): Promise<Reply> {
+export function asking(projectId: string, input: Record<string, unknown>, signal: AbortSignal, reason?: ChatQuestion['reason']): Promise<Reply> {
   const list = askedQuestions.parse(input.questions);
   const question: ChatQuestion = {
     id: randomUUID().slice(0, QUESTION_ID_CHARS),
     questions: list.slice(0, MAX_QUESTIONS).map((q) => ({ ...q, options: q.options.slice(0, MAX_OPTIONS) })).filter((q) => q.question),
+    ...(reason ? { reason } : {}),
   };
   if (!question.questions.length) return Promise.resolve({ answers: null, why: 'stopped' });
   return new Promise((resolve) => {

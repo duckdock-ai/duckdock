@@ -7,7 +7,7 @@ export interface Asking { kind: string; subject: string; where: Where; scoped: S
 export type Decision =
   | { effect: 'allow' }
   | { effect: 'deny'; reason: string }
-  | { effect: 'ask'; risk: string; patterns: string[] | null };
+  | { effect: 'ask'; risk: string; patterns: string[] | null; rule: string | null };
 
 const USED_ONCE = 'once';
 const SCOPE_KEYS: [RuleScope, keyof Scoped | null][] = [['workspace', null], ['person', 'person'], ['project', 'project'], ['step', 'step'], ['agent', 'agent'], ['task', 'task'], ['session', 'session']];
@@ -24,7 +24,8 @@ const withEffect = (rules: PermissionRule[], effect: PermissionRule['effect']) =
 
 function asked(weighed: Weighed, rules: PermissionRule[]): Decision {
   const patterns = rules.some((rule) => !rule.remember) ? null : weighed.kind.patternsOf(weighed.asking.subject);
-  return { effect: 'ask', risk: rules.map((rule) => rule.risk).find(Boolean) ?? '', patterns };
+  const cause = rules.find((rule) => rule.risk) ?? rules[0];
+  return { effect: 'ask', risk: cause?.risk ?? '', patterns, rule: cause?.id ?? null };
 }
 
 function standingDecision(weighed: Weighed): Decision | 'none' {
@@ -58,14 +59,14 @@ function settledByAnswer(weighed: Weighed, remembered: boolean): boolean {
 
 export function decide(asking: Asking): Decision {
   const kind = askKindNamed(asking.kind);
-  if (!kind) return { effect: 'ask', risk: m().permissionUnknownKind(asking.kind), patterns: null };
+  if (!kind) return { effect: 'ask', risk: m().permissionUnknownKind(asking.kind), patterns: null, rule: null };
   const rules = livePermissionRulesOf(asking.kind, scopesOf(asking.scoped)).filter((rule) => placeFits(rule, asking.where));
   const weighed: Weighed = { kind, asking, rules };
   const deny = touched(weighed, withEffect(rules.filter((rule) => !isDefault(rule)), 'deny'))[0];
   if (deny) return denied(deny);
   const standing = standingDecision(weighed);
   if (standing === 'none' && kind.unmatched === 'allow') return { effect: 'allow' };
-  const ask = standing === 'none' ? { effect: 'ask' as const, risk: kind.unmatchedRisk?.() ?? '', patterns: kind.patternsOf(asking.subject) } : standing;
+  const ask = standing === 'none' ? { effect: 'ask' as const, risk: kind.unmatchedRisk?.() ?? '', patterns: kind.patternsOf(asking.subject), rule: null } : standing;
   if (ask.effect !== 'ask') return ask;
   return settledByAnswer(weighed, ask.patterns !== null) ? { effect: 'allow' } : ask;
 }

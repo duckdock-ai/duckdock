@@ -48,7 +48,7 @@ export function hostsFor(run: AgentRun): string[] | null {
 function asked(run: AgentRun, kind: string, subject: string, decision: Extract<Decision, { effect: 'ask' }>, why = ''): string {
   const ask = openAsk({
     kind, asker: 'task', subject, risk: decision.risk, why, place: run.worktree, project_id: run.at.project.id, task_id: run.task.id, run_id: run.state.runId,
-    agent: run.at.stage.name, person: run.task.author || null, patterns: decision.patterns,
+    agent: run.at.stage.name, person: run.task.author || null, patterns: decision.patterns, cause_rule_id: decision.rule,
   });
   if (!run.outcome.asks.includes(ask.id)) run.outcome.asks.push(ask.id);
   return ask.id;
@@ -166,7 +166,7 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
     const paused = denials.denied(`${tool} ${summarize(toolInput)} — ${verdict.reason ?? m().deniedByPolicy}`);
     if (!paused) return verdict;
     run.outcome.pausedFor = paused;
-    asked(run, 'pause', paused.join('\n'), { effect: 'ask', risk: '', patterns: null });
+    asked(run, 'pause', paused.join('\n'), { effect: 'ask', risk: '', patterns: null, rule: null });
     return { allow: false, reason: `${verdict.reason ?? m().deniedByPolicy}\n\n${m().denialsPaused}` };
   };
 }

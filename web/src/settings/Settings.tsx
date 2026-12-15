@@ -98,7 +98,7 @@ export function SettingsPage({ state, project, section, item, language, session,
       {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
       {section === 'accounts' && <><AccountsPanel notify={notify} /><ApiTokens notify={notify} /></>}
       {section === 'models' && <ModelsPanel connections={state.connections} agents={state.agents} runtimes={state.runtimes} notify={notify} />}
-      {section === 'permissions' && <PermissionsPanel project={project} notify={notify} />}
+      {section === 'permissions' && <PermissionsPanel project={project} focus={item} notify={notify} />}
     </SettingsFrame>
   );
 }
