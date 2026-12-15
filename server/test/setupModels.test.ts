@@ -1,9 +1,10 @@
-import { afterAll, expect, test } from 'bun:test';
-import { createConnection, deleteConnection, setConnection, type Connection } from '../src/db.js';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { createConnection, deleteConnection, listConnections, setConnection, type Connection } from '../src/db.js';
 import { setupRead } from '../src/admin/setup.js';
 import { run } from '../src/platform/command.js';
 
 const made: Connection[] = [];
+beforeAll(() => { for (const left of listConnections()) deleteConnection(left.id); });
 afterAll(() => { for (const one of made) deleteConnection(one.id); });
 function working(fields: Parameters<typeof createConnection>[0]): Connection {
   const one = createConnection(fields);
