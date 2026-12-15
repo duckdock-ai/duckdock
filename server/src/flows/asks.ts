@@ -105,7 +105,6 @@ function resumeTask(ask: Ask, choice: AskChoice, told: string, { by, person }: A
   addEvent(task.id, 'user', by, told);
   const pending = inputAdded(task.id, told);
   if (choice === 'stop') {
-    for (const left of openAsksOfTask(task.id)) setAsk(left.id, { status: 'withdrawn', answered_at: Date.now() });
     noteReport(task.id, { held: null });
     movedBy(task.id, { by, why: m().whyStopped, person }, () => setTask(task.id, { status: 'blocked', activity: '' }));
     return;
@@ -158,9 +157,12 @@ function withdrawAsks(asks: Ask[]): void {
   for (const ask of asks) {
     settleNotice(noticeOf(ask));
     setAsk(ask.id, { status: 'withdrawn', answered_at: Date.now() });
+    if (ask.task_id) addEvent(ask.task_id, 'system', 'dock', m().ask.closedUnanswered(ask.subject));
     announce({ type: 'asks', project_id: ask.project_id });
     signal('askAnswered', { askId: ask.id });
   }
 }
 
+const WAITS_FOR_ANSWER = 'review';
 when('runOver', ({ taskId, how }) => { if (how !== 'done') withdrawAsks(openAsksOfTask(taskId)); });
+when('taskMoved', ({ taskId, to }) => { if (to !== WAITS_FOR_ANSWER) withdrawAsks(openAsksOfTask(taskId)); });

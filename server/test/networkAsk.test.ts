@@ -10,7 +10,9 @@ import { NETWORK_ASK } from '../src/agents/adapters/types.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { run } from '../src/platform/command.js';
 import { askAnswer } from '../src/flows/permissionCommands.js';
-import { createProject, createTask, getProject, getTask, listEvents, livePermissionRules, noteReport, openAsksOfTask, setTask, type Stage, type Task } from '../src/db.js';
+import { taskMessage, taskUpdate } from '../src/tasks/taskCommands.js';
+import { createProject, createTask, getAsk, getProject, getTask, listEvents, livePermissionRules, noteReport, openAsksOfTask, setTask, type Stage, type Task } from '../src/db.js';
+import { m } from '../src/platform/i18n.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import { STATUS_EVENT, readMove } from '../src/shapes/taskMoves.shared.js';
@@ -85,4 +87,35 @@ test('a person who answers the request of a task is recorded as the one who sent
   expect(getTask(task.id)?.status).toBe('ready');
   const moved = readMove(listEvents(task.id).findLast((e) => e.kind === STATUS_EVENT)?.detail);
   expect(moved).toMatchObject({ to: 'ready', person: true });
+});
+
+test('a request the task moved on from closes as unanswered and says so in the task history', async () => {
+  const task = createTask({ project_id: project.id, title: 'Moved on by the person' });
+  const ids = await heldAsking(task, ['example.org']);
+  await run(taskUpdate, { id: task.id, status: 'backlog' }, operator);
+  expect(openAsksOfTask(task.id)).toEqual([]);
+  expect(getAsk(ids['example.org'] ?? '')?.status).toBe('withdrawn');
+  expect(listEvents(task.id).map((one) => one.text)).toContain(m().ask.closedUnanswered('example.org'));
+  expect(() => run(askAnswer, { id: ids['example.org'] ?? '', choice: 'task' }, operator)).toThrow();
+});
+
+test('a person who sends a waiting task back to work closes its open requests, and the next run asks anew', async () => {
+  const task = createTask({ project_id: project.id, title: 'Told to go on' });
+  const ids = await heldAsking(task, ['example.net']);
+  await run(taskMessage, { id: task.id, text: 'Do it without the network' }, operator);
+  expect(getAsk(ids['example.net'] ?? '')?.status).toBe('withdrawn');
+  const again = runOf(getTask(task.id) ?? task);
+  await guardOf(again)(NETWORK_ASK, { host: 'example.net' }, false);
+  expect(openAsksOfTask(task.id).map((ask) => ask.id)).toEqual(again.outcome.asks);
+  expect(again.outcome.asks).not.toContain(ids['example.net']);
+});
+
+test('answering one of two requests keeps the task waiting on the other', async () => {
+  const task = createTask({ project_id: project.id, title: 'Two at once' });
+  const ids = await heldAsking(task, ['one.example', 'two.example']);
+  await run(askAnswer, { id: ids['one.example'], choice: 'task' }, operator);
+  expect(getTask(task.id)?.status).toBe('review');
+  expect(getAsk(ids['two.example'] ?? '')?.status).toBe('open');
+  await run(askAnswer, { id: ids['two.example'], choice: 'task' }, operator);
+  expect(getTask(task.id)?.status).toBe('ready');
 });
