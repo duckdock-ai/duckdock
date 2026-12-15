@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { Glob } from 'bun';
@@ -54,7 +54,7 @@ async function listedFiles(scope: Scope, base: string): Promise<string[]> {
   if (statSync(base).isFile()) return [base];
   if (base === scope.cwd || base.startsWith(`${scope.cwd}/`)) {
     const listed = await git(base, 'ls-files', '-z', '--cached', '--others', '--exclude-standard');
-    return listed.split('\0').filter(Boolean).map((name) => join(base, name)).filter((path) => existsSync(path)).sort();
+    return listed.split('\0').filter(Boolean).map((name) => join(base, name)).filter((path) => lstatSync(path, { throwIfNoEntry: false })?.isFile() === true).sort();
   }
   return readdirSync(base, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.parentPath.split('/').some((part) => SKIPPED.has(part))).map((e) => join(e.parentPath, e.name)).sort();
 }
