@@ -130,6 +130,7 @@ export interface Task { place_id?: string | null; placed_on?: string | null; pag
   evidence?: EvidenceShown[];
   gate?: TaskGate;
   skips_delivery?: boolean;
+  accepting?: number | null;
   origin?: string;
   agent_id: string | null; branch: string | null; delivered?: string; conversation_id?: string | null; follow_up?: string; session_id: string | null; pending_input: string;
   activity: string; problem_id?: string | null; hold_repeats: number; turns: number; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number; run_started: number | null; heartbeat: number | null; created: number; updated: number;

@@ -42,6 +42,10 @@ const ru = {
   unknownSetting: (key: string, known: string) => `Настройки «${key}» нет. Есть: ${known}`,
   serviceRoleKeepsAccount: 'Разбор уроков продолжает разговор агента на его же подключении: у него меняется только модель.',
   decisionIsPersons: 'Решение по задаче принимает человек',
+  acceptPending: 'Задача уже принимается: отмените это или дождитесь, пока оно выполнится',
+  acceptNotPending: 'Принятие этой задачи уже выполнено или отменено',
+  acceptTakenBack: (who: string) => `${who} отменил(а) принятие до того, как оно выполнилось.`,
+  acceptDropped: (why: string) => `Отложенное принятие не выполнено: ${why}`,
   roleNames: { owner: 'Владелец', member: 'Участник', viewer: 'Наблюдатель' } as Record<string, string>,
   setup: {
     git: 'Git', models: 'Проверка правил кода', browser: 'Браузер для агентов', languages: 'Карта кода для других языков', notFound: 'не найдено',
@@ -1458,6 +1462,10 @@ const en: typeof ru = {
   unknownSetting: (key, known) => `There is no setting "${key}". Settings: ${known}`,
   serviceRoleKeepsAccount: 'The lesson review continues the agent\'s own conversation on its account: only its model can change.',
   decisionIsPersons: 'The decision on a task is a person\'s',
+  acceptPending: 'The task is already being accepted: undo that or wait for it to be carried out',
+  acceptNotPending: 'The acceptance of this task was already carried out or undone',
+  acceptTakenBack: (who) => `${who} took the acceptance back before it was carried out.`,
+  acceptDropped: (why) => `The held acceptance was not carried out: ${why}`,
   roleNames: { owner: 'Owner', member: 'Member', viewer: 'Viewer' },
   setup: {
     git: 'Git', models: 'Checking the rules of the code', browser: 'Browser for agents', languages: 'Code map for more languages', notFound: 'not found',
