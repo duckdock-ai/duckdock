@@ -4,8 +4,11 @@ The desktop app is an Electron shell around the DuckDock server. On start it run
 executable that ships inside the app on a loopback port, with its own data folder, waits
 until the server answers and opens a window on it. The port is kept in `desktop-port.json` in the
 data folder and used again on the next launch, so the window keeps one origin and what the interface
-keeps in the browser storage (panel widths and the like) survives a restart; when that port is taken
-the app picks a free one and keeps that instead (`src/app/serverPort.ts`). The server serves the built interface itself
+keeps in the browser storage (panel widths and the like) survives a restart. The server binds the port
+itself and writes the port it got to `listening.json` in the data folder; when the kept port is taken it
+ends with its own exit code, and the app starts it again on port 0, so the system picks a free port, which
+the app keeps instead (`src/app/serverPort.ts`, `src/app/serverProcess.ts`). The app never looks for a free
+port itself and hands it over later, so no other program can take it in between. The server serves the built interface itself
 (`DUCKDOCK_WEB_DIST`, `server/src/routes/interface.ts`), so the window, the API and the event
 stream share one origin. Closing the window leaves DuckDock running in the
 menu bar (macOS) or the tray (Windows, Linux); **Quit** in that menu stops the server. On macOS the

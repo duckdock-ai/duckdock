@@ -46,7 +46,7 @@ Without a terminal there are no questions: `--service` and `--no-service` decide
 
 | Setting | Default | What it is |
 |---|---|---|
-| `DUCKDOCK_PORT` | `4400` | The server. |
+| `DUCKDOCK_PORT` | `4400` | The server. `0` takes any free port; the server writes the port it got to `listening.json` in `DUCKDOCK_HOME`. If the port is taken, the server ends with exit code 3. |
 | `DUCKDOCK_WEB_PORT` | `4401` | The interface. |
 | `DUCKDOCK_HOME` | `~/.duckdock` | The database, working copies of tasks, backups. |
 

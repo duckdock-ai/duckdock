@@ -1,7 +1,7 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { ServerLaunch } from './config.js';
-import { LOOPBACK } from './serverPort.js';
+import { ANY_PORT, LOOPBACK, PORT_TAKEN_EXIT, keepPort, keptPort, listeningOn } from './serverPort.js';
 
 const READY_POLL_MS = 250;
 const READY_WAIT_MS = 60_000;
@@ -17,7 +17,6 @@ export interface ServerStart {
   launch: ServerLaunch;
   home: string;
   path: string | undefined;
-  port: number;
   log: ServerLog;
   exited: (code: number | null, signal: NodeJS.Signals | null) => void;
 }
@@ -38,13 +37,17 @@ async function answers(url: string): Promise<boolean> {
   try { return (await fetch(`${url}${READY_PATH}`)).ok; } catch { return false; }
 }
 
-function waitReady(child: ChildProcess, url: string): Promise<void> {
+class PortTaken extends Error {}
+
+function waitReady(child: ChildProcess, home: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const started = Date.now();
-    const exited = () => reject(new Error('exited'));
+    const exited = (code: number | null) => reject(code === PORT_TAKEN_EXIT ? new PortTaken() : new Error('exited'));
     child.once('exit', exited);
     const poll = async () => {
-      if (await answers(url)) { child.off('exit', exited); resolve(); return; }
+      const port = child.pid === undefined ? null : listeningOn(home, child.pid);
+      const url = `http://${LOOPBACK}:${port}`;
+      if (port !== null && (await answers(url))) { child.off('exit', exited); resolve(url); return; }
       if (child.exitCode !== null) return;
       if (Date.now() - started > READY_WAIT_MS) { child.off('exit', exited); reject(new Error('timeout')); return; }
       setTimeout(() => void poll(), READY_POLL_MS);
@@ -104,8 +107,7 @@ function stopper(child: ChildProcess, log: ServerLog) {
   return () => (stopping ??= stopTree(child, log));
 }
 
-export async function startServer({ launch, home, path, port, log, exited }: ServerStart): Promise<RunningServer> {
-  mkdirSync(home, { recursive: true });
+async function startOn({ launch, home, path, log, exited }: ServerStart, port: number): Promise<RunningServer> {
   const child = spawn(launch.command, launch.args, {
     cwd: launch.cwd,
     detached: !WINDOWS,
@@ -114,11 +116,25 @@ export async function startServer({ launch, home, path, port, log, exited }: Ser
   });
   child.once('exit', exited);
   const logTail = keepTail(child);
-  const url = `http://${LOOPBACK}:${port}`;
   const stop = stopper(child, log);
-  try { await waitReady(child, url); }
-  catch (e) { await stop(); throw new ServerStartFailed(logTail(), e); }
-  return { url, stop, logTail };
+  try { return { url: await waitReady(child, home), stop, logTail }; }
+  catch (e) {
+    await stop();
+    if (e instanceof PortTaken && port !== ANY_PORT) throw e;
+    throw new ServerStartFailed(logTail(), e);
+  }
+}
+
+export async function startServer(start: ServerStart): Promise<RunningServer> {
+  mkdirSync(start.home, { recursive: true });
+  const kept = keptPort(start.home);
+  const running = await startOn(start, kept).catch((e: unknown) => {
+    if (!(e instanceof PortTaken)) throw e;
+    start.log(`server start: port ${kept} is taken; the server takes any free port`);
+    return startOn(start, ANY_PORT);
+  });
+  keepPort(start.home, Number(new URL(running.url).port));
+  return running;
 }
 
 export class ServerStartFailed extends Error {

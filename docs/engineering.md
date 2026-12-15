@@ -204,7 +204,7 @@ Avoided:
 
 | What | Where it lives | Example |
 |---|---|---|
-| Ports and the data folder | Environment, read once | `DUCKDOCK_PORT` (`server/src/platform/http.ts`, default 4400), `DUCKDOCK_WEB_PORT` (`web/vite.config.ts`, default 4401), `DUCKDOCK_HOME` (`server/src/platform/home.ts`, default `~/.duckdock`) |
+| Ports and the data folder | Environment, read once | `DUCKDOCK_PORT` (`server/src/platform/http.ts`, default 4400; `0` takes a free port, and the server writes the port it got to `listening.json`, `server/src/platform/listening.ts`), `DUCKDOCK_WEB_PORT` (`web/vite.config.ts`, default 4401), `DUCKDOCK_HOME` (`server/src/platform/home.ts`, default `~/.duckdock`) |
 | Paths under the data folder | Built from the exported `DUCKDOCK_HOME` | `join(DUCKDOCK_HOME, 'chat-images')` in `server/src/chat/chatTurn.ts` |
 | Limits and timeouts | A named constant at the top of the module that owns it, unit in the name | `CHECK_RETRIES` in `server/src/flows/stepPolicy.ts`; `MAX_PROPOSED` in `server/src/tasks/taskTools.ts` |
 | What the operator may change | Database: project fields and the `settings` table (`getSetting` / `setSetting`) | `check_command`, `slots`, `chat_model` |
@@ -220,6 +220,9 @@ Rules:
 - An agent or a test that needs a running DuckDock uses its own `DUCKDOCK_PORT`, `DUCKDOCK_WEB_PORT` and
   `DUCKDOCK_HOME`. The engine gives every run a sandbox `DUCKDOCK_HOME` (`sandboxEnv` in
   `server/src/flows/agentLimits.ts`). Never start anything on 4400/4401 or write to `~/.duckdock`.
+- A test or a tool that starts DuckDock's server passes `DUCKDOCK_PORT=0` and reads the port from
+  `listening.json` (`startInstance` in `server/test/instance.ts`); it never takes a free port, lets it go
+  and binds it later, which another program can take in between.
 - Text for a person goes through the dictionary even when it is an error. Text addressed to an agent
   (tool descriptions and tool answers such as `'summary is required'`, what a step hands to the next
   agent such as `checkFailedInput` in `server/src/flows/stepPolicy.ts`, the note after a restart) is

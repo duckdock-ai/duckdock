@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LOOPBACK, PORT_FILE, serverPort } from '../../desktop/src/app/serverPort.js';
+import { LOOPBACK, PORT_FILE } from '../../desktop/src/app/serverPort.js';
 import { STOP_GRACE_MS, startServer } from '../../desktop/src/app/serverProcess.js';
 import { until } from './instance.js';
 
@@ -13,8 +13,7 @@ const HERMES_BUDGET_MS = 7_000;
 
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-async function treeServer(stubborn: boolean) {
-  const home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-server-'));
+async function treeServer(stubborn: boolean, home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-server-'))) {
   const helperFile = join(home, 'helper.pid');
   const lines: string[] = [];
   const env: Record<string, string> = { DUCKDOCK_FAKE_HELPER: helperFile, ...(stubborn ? { DUCKDOCK_FAKE_STUBBORN: '1' } : {}) };
@@ -22,7 +21,6 @@ async function treeServer(stubborn: boolean) {
     launch: { command: process.execPath, args: [join(import.meta.dir, 'desktopTreeServer.ts')], cwd: import.meta.dir, env },
     home,
     path: process.env.PATH,
-    port: await serverPort(home),
     log: (line) => lines.push(line),
     exited: () => undefined,
   });
@@ -52,15 +50,25 @@ test('a server that ignores SIGTERM gets SIGKILL after the grace time, within th
 
 test('the server gets the same port on every launch, and a new one is kept when that port is taken', async () => {
   const home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-port-'));
-  const first = await serverPort(home);
-  expect(await serverPort(home)).toBe(first);
-  const taker = createServer().listen(first, LOOPBACK);
+  const portOf = (url: string) => Number(new URL(url).port);
+  const first = await treeServer(false, home);
+  const port = portOf(first.running.url);
+  await first.running.stop();
+  expect(JSON.parse(readFileSync(join(home, PORT_FILE), 'utf8'))).toEqual({ port });
+  const again = await treeServer(false, home);
+  expect(portOf(again.running.url)).toBe(port);
+  await again.running.stop();
+  const taker = createServer().listen(port, LOOPBACK);
   await new Promise((resolve) => taker.once('listening', resolve));
-  const moved = await serverPort(home);
+  const moved = await treeServer(false, home);
   taker.close();
-  expect(moved).not.toBe(first);
-  expect(JSON.parse(readFileSync(join(home, PORT_FILE), 'utf8'))).toEqual({ port: moved });
-  expect(await serverPort(home)).toBe(moved);
+  const movedPort = portOf(moved.running.url);
+  expect(movedPort).not.toBe(port);
+  expect(moved.lines).toContain(`server start: port ${port} is taken; the server takes any free port`);
+  expect(JSON.parse(readFileSync(join(home, PORT_FILE), 'utf8'))).toEqual({ port: movedPort });
+  await moved.running.stop();
   writeFileSync(join(home, PORT_FILE), 'not json');
-  expect(await serverPort(home)).toBeGreaterThan(0);
-});
+  const fresh = await treeServer(false, home);
+  expect(portOf(fresh.running.url)).toBeGreaterThan(0);
+  await fresh.running.stop();
+}, STUBBORN_TEST_MS);
