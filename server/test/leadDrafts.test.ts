@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProject, getProject, listAgents } from '../src/db.js';
 import { agentCreate, agentUpdate } from '../src/agents/agentCommands.js';
-import { m } from '../src/platform/i18n.js';
 import '../src/knowledge/skillCommands.js';
+import { leadPrompt } from '../src/chat/chat.js';
 import { draftConfirmed, draftDiscard, draftSave, openDraft, propose } from '../src/chat/drafts.js';
 import { plainTool, type Desk } from '../src/chat/leadDesk.js';
 import { commandNamed, CommandError, run } from '../src/platform/command.js';
@@ -133,7 +133,7 @@ test('a draft of project settings shows the settings, not the id of the project'
 
 test('a drafted agent says whether it may reach the internet, and the person can keep it off', async () => {
   for (const command of [agentCreate, agentUpdate]) expect(command.description).toContain('internet (off');
-  expect(m().chatPrompt('Drafts', 'main')).toContain('internet "off"');
+  expect(leadPrompt('Drafts', 'main')).toContain('internet "off"');
   const { answer, draft } = proposed('Offline reviewer', { internet: 'off' });
   run(draftSave, { project_id: project.id, id: draft.id, items: [{ take: true, input: draft.items[0]?.input }] }, operator);
   await answer;
