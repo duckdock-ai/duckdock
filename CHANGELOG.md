@@ -235,8 +235,10 @@ Most of these changes come from security fixes. Each one asks something of you o
   sandbox. DuckDock's own runtime and Codex give each run its own temporary folder.
 - **Claude Code runs get no local ports.** This is the trade-off described under *Before you update*: a
   project whose agents need a local service should run them on DuckDock's own runtime or on Codex.
-- **`mktemp` with no arguments fails inside the macOS sandbox**, as it did before this version. Use
-  `mktemp -t <name>` or a path under `$TMPDIR`.
+- **On macOS, make temporary files with `mktemp -p "$TMPDIR"` inside the sandbox.** macOS `mktemp` with
+  no template, and with `-t`, ignores `$TMPDIR` and writes to the user's shared temporary folder, which a
+  run cannot write to, as in Claude Code's sandbox. `mktemp -p "$TMPDIR"`, `mktemp -d -p "$TMPDIR"` and
+  `mktemp "$TMPDIR/name.XXXXXX"` work. Sandboxed agents are told this when they start.
 
 
 ## 0.1.0 — 2026-12-13
