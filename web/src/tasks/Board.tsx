@@ -39,6 +39,7 @@ import { api, LOCAL_PLACE, personMoves, mainWay, projectFlow, type Stage, criter
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { WatchCardLine } from './WatchLine';
+import { columnOrder } from './columnOrder';
 import { PullChip } from '../platform/PullRow';
 
 interface Props {
@@ -274,7 +275,7 @@ function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd
   return (
     <main className={classesOf(className, { 'board-folds': folds })}>
       {cols.map((col) => {
-        const items = tasks.filter((x) => colOf(x) === col.id).sort((a, b) => a.updated - b.updated);
+        const items = tasks.filter((x) => colOf(x) === col.id).sort(columnOrder);
         const folded = folds && !items.length && !col.adds;
         const { hint } = col;
         if (col.hideEmpty && !items.length) return null;
