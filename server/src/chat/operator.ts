@@ -8,7 +8,8 @@ import {
   saveMemory, type MemoryKind, type Project, type Task,
 } from '../db.js';
 import { allows, run as execute, type Actor } from '../platform/command.js';
-import { mode, personByKey } from '../people/people.ee.js';
+import { identify, mode, personByKey } from '../people/people.ee.js';
+import { credentialHash } from '../platform/instanceKey.js';
 import { pageLink } from '../knowledge/links.shared.js';
 import { taskCreate, taskMessage, taskStop, taskUpdate } from '../tasks/taskCommands.js';
 import { taskDiff } from '../platform/git.js';
@@ -105,21 +106,29 @@ export const operatorTools: McpTool<Outside>[] = [
     run: ({ id, section, heading, body }, author) => { const e = getMemory(str(id)); if (!e) return m().memoryNotFound; return editSection({ projectId: e.project_id, taskId: null, author: author.name, origin: 'agent' }, e.id, str(section) || undefined, str(heading) || undefined, { body: String(body ?? '') }); } },
 ];
 
-const KEY = 'operator_key';
+const KEY_HASH = 'operator_key_hash';
 const OPERATOR_CALLER = 'operator';
-export function operatorKey(rotate = false): string {
-  let key = rotate ? undefined : getSetting(KEY);
-  if (!key) { key = randomBytes(OPERATOR_KEY_BYTES).toString('hex'); setSetting(KEY, key); }
+const LOCAL_HEADER = 'x-duckdock-local';
+export function newOperatorKey(): string {
+  const key = randomBytes(OPERATOR_KEY_BYTES).toString('hex');
+  setSetting(KEY_HASH, credentialHash(key));
   return key;
 }
+export const operatorKeyIssued = (): boolean => !!getSetting(KEY_HASH);
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+function holdsOperatorKey(given: string): boolean {
+  const stored = getSetting(KEY_HASH);
+  return !!given && !!stored && same(credentialHash(given), stored);
+}
+const machineOperator = (c: Context) => identify({ localKey: c.req.header(LOCAL_HEADER) }) !== null;
 
 export async function handleOperator(c: Context): Promise<Response> {
   const origin = c.req.header('origin');
   if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) return c.json({ error: 'forbidden origin' }, HTTP.forbidden);
   const given = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const person = mode() === 'shared' ? personByKey(given) : undefined;
-  if (mode() === 'shared' ? !person : !same(given, operatorKey())) return c.json({ jsonrpc: '2.0', id: null, error: { code: RPC_UNAUTHORIZED, message: 'missing or wrong access key' } }, HTTP.unauthorized, { 'www-authenticate': 'Bearer' });
+  const machine = machineOperator(c);
+  const person = mode() === 'shared' && !machine ? personByKey(given) : undefined;
+  if (!machine && (mode() === 'shared' ? !person : !holdsOperatorKey(given))) return c.json({ jsonrpc: '2.0', id: null, error: { code: RPC_UNAUTHORIZED, message: 'missing or wrong access key' } }, HTTP.unauthorized, { 'www-authenticate': 'Bearer' });
   const author = (c.req.header('x-duckdock-author') ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, MAX_AUTHOR_CHARS) || 'Claude Code';
   const outside: Outside = { kind: 'external', name: person?.name ?? author, ...(person ? { person } : {}) };
   return overRate(c, person?.id ?? OPERATOR_CALLER) ?? serveMcp(c, operatorTools.filter((tool) => allows(outside, tool.effect ?? 'destructive')), outside, 'duckdock-operator');
