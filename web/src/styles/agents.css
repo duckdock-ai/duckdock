@@ -17,3 +17,8 @@
   .agents > .agents-card, .agents-card .settings-main { overflow: visible; }
 }
 .agents-list > button { flex-direction: row; align-items: center; gap: var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); }
+.engines-missing { display: flex; flex-direction: column; gap: var(--spacing-2); margin-top: var(--spacing-4); }
+.engine-missing { display: flex; align-items: flex-start; gap: var(--spacing-3); padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-container); }
+.engine-missing .grow { display: flex; flex-direction: column; gap: var(--spacing-1); min-width: 0; }
+.engine-missing code { align-self: flex-start; padding: 2px var(--spacing-2); border-radius: var(--radius-element); background: var(--color-background-muted); font-size: 12px; }
+.engine-missing > button { flex-shrink: 0; }

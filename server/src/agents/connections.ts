@@ -76,6 +76,7 @@ const exec = (program: () => string, args: string[]) => new Promise<string>((res
 
 const PROGRAMS: Record<string, { program: Provider; name: string }> = { 'claude-code': { program: 'claude', name: 'Claude Code' }, codex: { program: 'codex', name: 'Codex' } };
 export const runtimeRuns = (runtime: string): Promise<boolean> => { const own = PROGRAMS[runtime]; return own ? programRuns(own.program) : Promise.resolve(true); };
+export const runtimeInstall = (runtime: string): string => { const own = PROGRAMS[runtime]; return own ? installHint(own.program) : ''; };
 const programMissing = (runtime: string): string => { const own = PROGRAMS[runtime]; return own ? m().programMissing(own.name, installHint(own.program)) : m().unknownRuntime(runtime); };
 
 async function cliInfo(c: Connection): Promise<{ version: string; account: string }> {
@@ -231,10 +232,14 @@ export async function requireConnection(agent: Placed): Promise<Connection> {
 }
 
 export interface Place { connection: Connection; runtime: string; model: string }
-export const TASK_RUNTIME_ORDER = (c: Connection): string[] => [c.runtime, DUCKDOCK_RUNTIME];
+export const TASK_RUNTIME_ORDER = (c: Connection): string[] => (directApiOf(c) ? [DUCKDOCK_RUNTIME, c.runtime] : [c.runtime, DUCKDOCK_RUNTIME]);
 async function runtimeFor(c: Connection, wanted: string, order: (c: Connection) => string[]): Promise<string | null> {
   for (const runtime of new Set([wanted, ...order(c)])) if (serves(c, runtime) && await runtimeRuns(runtime)) return runtime;
   return null;
+}
+export async function engineFor(connectionId: string, wanted: string): Promise<string | null> {
+  const connection = getConnection(connectionId);
+  return connection ? runtimeFor(connection, wanted, TASK_RUNTIME_ORDER) : null;
 }
 const workingElsewhere = (agent: Placed) => listConnections().find((c) => c.ok && !limitedUntil(c) && !serves(c, agent.runtime));
 
