@@ -13,7 +13,7 @@ interface Child {
 const held = new Map<Promise<void>, () => void>();
 const lastSteps: (() => void)[] = [];
 const firstSteps: (() => Promise<unknown> | void)[] = [];
-let stopping: Promise<void> | null = null;
+let stopping: Promise<never> | null = null;
 
 const running = (child: Child) => child.exitCode === null && child.signalCode === null;
 
@@ -47,16 +47,16 @@ async function endChildren(): Promise<void> {
   await within(Promise.all(waiting.map(([ended]) => ended)), STEP_WITHIN_MS);
 }
 
-async function stopAll(): Promise<void> {
+async function stopAll(exitCode: number): Promise<never> {
   await within(Promise.allSettled(firstSteps.map(async (step) => step())), STEP_WITHIN_MS);
   await endChildren();
   for (const step of lastSteps) {
     try { step(); } catch (e) { console.error('duckdock stop step failed:', said(e)); }
   }
-  process.exit(STOPPED_CLEANLY);
+  return process.exit(exitCode);
 }
 
-export const stopServer = (): Promise<void> => (stopping ??= stopAll());
+export const stopServer = (exitCode = STOPPED_CLEANLY): Promise<never> => (stopping ??= stopAll(exitCode));
 
 export function stopOnSignals(): void {
   for (const signal of STOP_SIGNALS) process.on(signal, () => void stopServer());

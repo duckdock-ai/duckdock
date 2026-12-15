@@ -61,7 +61,7 @@ import { interfaceRoutes } from './routes/interface.js';
 import { HTTP, LOOPBACK, OPERATOR_MCP_PATH, askedPort, body, command, listensOn, localUrl, ownFramesOnly, type Ctx, type Env } from './platform/http.js';
 import { PORT_TAKEN_EXIT, forgetListening, noteListening } from './platform/listening.js';
 import { DUCKDOCK_HOME } from './platform/home.js';
-import { stopOnSignals, whenServerStops } from './platform/serverStop.js';
+import { stopOnSignals, stopServer, whenServerStops } from './platform/serverStop.js';
 import { keepLog } from './admin/logfile.js';
 import { arrive, prepareLocalKey, settleOwner } from './people/people.ee.js';
 import { recoverDeliveries, watchChatDelivery } from './notify/deliveries.js';
@@ -305,16 +305,16 @@ void reconcilePlaces().catch(() => undefined);
 expireOldSnapshots();
 setInterval(expireOldSnapshots, ARCHIVE_SWEEP_MS).unref();
 forgetListening(DUCKDOCK_HOME);
-function listen(): Bun.Server<undefined> {
+async function listen(): Promise<Bun.Server<undefined>> {
   try {
     return Bun.serve({ fetch: app.fetch, port: askedPort(), hostname: LOOPBACK, idleTimeout: NO_IDLE_TIMEOUT, maxRequestBodySize: MAX_REQUEST_BYTES });
   } catch (e) {
     if (!(e instanceof Error && 'code' in e && typeof e.code === 'string' && PORT_UNAVAILABLE.has(e.code))) throw e;
     console.error(m().portTaken(askedPort()));
-    process.exit(PORT_TAKEN_EXIT);
+    return stopServer(PORT_TAKEN_EXIT);
   }
 }
-const listener = listen();
+const listener = await listen();
 whenServerStops(() => listener.stop(true));
 listensOn(listener.port ?? askedPort());
 noteListening(DUCKDOCK_HOME, listener.port ?? askedPort());
