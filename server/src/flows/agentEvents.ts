@@ -64,7 +64,7 @@ export const onAgentEvent: AgentEventHandlers<Live> = {
     if (ev.spend.done) subagentEnded(run, started.agent, ev.spend.id);
   },
   context: (ev, { run }) => { setRunContext(run.state.runId, JSON.stringify(ev.measured)); },
-  compacted: (ev, { run }) => { addEvent(run.task.id, 'system', 'dock', m().compacted(ev.before, ev.after), { runId: run.state.runId }); },
+  compacted: (ev, { run }) => { addEvent(run.task.id, 'system', 'dock', (ev.how === 'pruned' ? m().prunedOutputs(ev.before, ev.after) : m().compacted(ev.before, ev.after)), { runId: run.state.runId }); },
   thinking_lost: (ev, { run }) => {
     countRunDetail(run.state.runId, ev.fallback ? THINKING_FALLBACK : THINKING_LOST, ev.fallback ? 1 : ev.blocks);
     addEvent(run.task.id, 'system', 'dock', m().thinkingLost(ev.blocks, ev.reason, ev.fallback), { runId: run.state.runId });

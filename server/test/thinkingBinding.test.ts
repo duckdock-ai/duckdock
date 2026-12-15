@@ -8,7 +8,7 @@ import { anthropicApi } from '../src/agents/anthropicApi.js';
 import { anthropicTurn, THINKING_BINDING_BETA } from '../src/agents/anthropicTurn.js';
 import { modelPort } from '../src/agents/modelPort.js';
 import { captureFile } from '../src/agents/requestCapture.js';
-import { MIN_WINDOW_TOKENS, SUMMARY_PREFIX, SUMMARY_SYSTEM } from '../src/agents/adapters/duckdock/compaction.js';
+import { MIN_WINDOW_TOKENS, PRUNED_MARK, SUMMARY_PREFIX, SUMMARY_SYSTEM } from '../src/agents/adapters/duckdock/compaction.js';
 import { runLoop, type LoopTool } from '../src/agents/adapters/duckdock/loop.js';
 import { memoryStore, type SessionStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
@@ -24,6 +24,7 @@ const TURNS = 10;
 const WINDOW = MIN_WINDOW_TOKENS;
 const NEAR_CEILING = 17_000;
 const FILE_TEXT = 'x'.repeat(20_000);
+const NOTE = 'n'.repeat(4000);
 const BINDING_ERROR = 'messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to "drop_block".';
 const thought = (n: number) => ({ text: `Thought ${n}.`, signature: `sig-${n}` });
 const read = (id: string): FakeTurn['calls'] => [{ id, name: 'Read', args: JSON.stringify({ path: `${id}.ts` }) }];
@@ -84,8 +85,33 @@ test('compaction summarises without editing a turn: the task stays, the account 
   expect(JSON.stringify(after)).toContain('c.ts');
   expect(JSON.stringify(withoutMarkers(messagesOf(next).slice(0, after.length)))).toBe(JSON.stringify(withoutMarkers(after)));
   expect(thinkingCount(next)).toBe(1);
-  const entry = (store.read(sessionOf(events)) ?? []).find((e) => e.kind === 'compaction');
-  expect(entry?.kind === 'compaction' && entry.stripped).toBe(2);
+  const stripped = (store.read(sessionOf(events)) ?? []).reduce((n, e) => n + (e.kind === 'compaction' ? e.stripped : 0), 0);
+  expect(stripped).toBe(2);
+});
+
+test('the cheap stage edits no turn that thinking is bound to: turns after the first cut go without thinking, the cut is recorded with what it stripped, and the next request only appends', async () => {
+  server = scriptedModel([
+    { thinking: thought(1), calls: read('a'), input: 100 },
+    { thinking: thought(2), calls: read('b'), input: 100 },
+    { thinking: thought(3), text: NOTE, calls: read('c'), input: NEAR_CEILING },
+    { thinking: thought(4), calls: read('d'), input: 6000 },
+    { thinking: thought(5), text: 'All read.', input: 6500 },
+  ]);
+  const store = memoryStore();
+  const events = await run(firstParty(server.url, WINDOW), store);
+  expect(events.at(-1)).toEqual({ type: 'finished', ok: true });
+  expect(server.requests.filter((r) => JSON.stringify(r.body.system).includes(SUMMARY_SYSTEM))).toHaveLength(0);
+  expect(events.filter((e) => e.type === 'compacted').map((e) => (e.type === 'compacted' ? e.how : ''))).toEqual(['pruned']);
+  const [first, , before, cut, next] = mainRequests(server);
+  const after = messagesOf(cut);
+  const firstCut = after.findIndex((m) => JSON.stringify(m.content).includes(PRUNED_MARK));
+  expect(firstCut).toBeGreaterThan(0);
+  expect(withoutMarkers(after.slice(0, firstCut))).toEqual(withoutMarkers(messagesOf(before).slice(0, firstCut)));
+  expect(after.slice(firstCut + 1).flatMap((m) => m.content).filter((b) => b.type === 'thinking')).toHaveLength(0);
+  expect(withoutMarkers(after[0])).toEqual(withoutMarkers(messagesOf(first)[0]));
+  expect(JSON.stringify(withoutMarkers(messagesOf(next).slice(0, after.length)))).toBe(JSON.stringify(withoutMarkers(after)));
+  const entry = (store.read(sessionOf(events)) ?? []).findLast((e) => e.kind === 'compaction');
+  expect(entry?.kind === 'compaction' && entry.stripped).toBeGreaterThan(0);
 });
 
 test('the binding check goes out on every request to a first-party Claude model, without the setting that changes it', async () => {
