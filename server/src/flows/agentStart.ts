@@ -140,7 +140,7 @@ async function placedRun(run: AgentRun, performer: { runtime: AgentRuntime; conn
   const entered = await opened.enter({ taskId: run.task.id, worktree: copy.worktree, git: () => gitReach(run.at.project, copy.worktree, copy.branch), readOnly: readsOnly(run), check });
   try {
     if (!entered.at.here) addEvent(run.task.id, 'system', 'dock', entered.recreated ? m().placeRecreated(opened.place.name) : m().workingOn(opened.place.name), { runId: run.state.runId });
-    const refused = runtime.placeRefusal ? await runtime.placeRefusal(entered.at, copy.worktree, opened.place.name) : null;
+    const refused = !entered.at.here && runtime.placeRefusal ? await runtime.placeRefusal(entered.at, copy.worktree, opened.place.name) : null;
     if (refused) throw new Error(refused);
     const lent = !runtime.ownTools && opened.keepsKeysOut && proxiable(connection) ? lendModel(connection, runtime.id) : null;
     const keys = runtime.ownTools ? {} : lent ? lent.env : connectionEnv(connection);

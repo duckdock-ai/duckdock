@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { Hono } from 'hono';
 import { seal } from '../src/agents/connections.js';
-import { createConnection, setConnection } from '../src/db.js';
+import { createConnection, deleteConnection, setConnection, type Connection } from '../src/db.js';
 import { KeyStaysOut, lendModel, MODEL_PROXY_PATH, modelProxy } from '../src/places/modelProxy.js';
 import { serverPort } from '../src/platform/http.js';
 
@@ -14,11 +14,13 @@ const upstream = Bun.serve({
     return Response.json({ id: 'msg', type: 'message', content: [] });
   },
 });
-afterAll(() => { void upstream.stop(true); });
+const made: Connection[] = [];
+const connection = (fields: Parameters<typeof createConnection>[0]): Connection => { const one = createConnection(fields); made.push(one); return one; };
+afterAll(() => { void upstream.stop(true); for (const one of made) deleteConnection(one.id); });
 const app = new Hono();
 app.all(`${MODEL_PROXY_PATH}/:token/*`, modelProxy);
 
-const endpoint = createConnection({ name: 'Own endpoint', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: `http://127.0.0.1:${upstream.port}`, models: 'fake' });
+const endpoint = connection({ name: 'Own endpoint', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: `http://127.0.0.1:${upstream.port}`, models: 'fake' });
 setConnection(endpoint.id, { secret: seal(REAL_KEY) });
 const pathOf = (base: string) => new URL(base).pathname;
 
@@ -49,14 +51,14 @@ test('the token stops working when the run ends', async () => {
 });
 
 test('an API key connection gets the token as its key; a subscription sign-in cannot be lent', () => {
-  const keyed = createConnection({ name: 'Anthropic key', runtime: 'claude-code', provider: 'anthropic', auth: 'api_key' });
+  const keyed = connection({ name: 'Anthropic key', runtime: 'claude-code', provider: 'anthropic', auth: 'api_key' });
   const claude = lendModel({ ...keyed, secret: seal(REAL_KEY) }, 'claude-code');
   expect(claude.env.ANTHROPIC_API_KEY).toHaveLength(64);
   expect(JSON.stringify(claude.env)).not.toContain(REAL_KEY);
-  const codex = lendModel({ ...createConnection({ name: 'OpenAI key', runtime: 'codex', provider: 'openai', auth: 'api_key' }), secret: seal(REAL_KEY) }, 'codex');
+  const codex = lendModel({ ...connection({ name: 'OpenAI key', runtime: 'codex', provider: 'openai', auth: 'api_key' }), secret: seal(REAL_KEY) }, 'codex');
   expect(codex.env.OPENAI_BASE_URL).toEndWith('/v1');
   expect(codex.env.OPENAI_API_KEY).toHaveLength(64);
-  const subscription = createConnection({ name: 'Signed in', runtime: 'claude-code', provider: 'anthropic', auth: 'local' });
+  const subscription = connection({ name: 'Signed in', runtime: 'claude-code', provider: 'anthropic', auth: 'local' });
   expect(() => lendModel(subscription, 'claude-code')).toThrow(KeyStaysOut);
   claude.revoke();
   codex.revoke();
