@@ -1895,6 +1895,14 @@ const ru = {
     outcomes: { accepted: 'принята', unsigned: 'без подписи', bad_signature: 'подпись не сошлась', stale: 'устаревшая подпись', replayed: 'повтор', too_large: 'слишком большая', not_json: 'не JSON' },
     openTask: 'К задаче',
   },
+  apiTokens: {
+    title: 'Ключи API',
+    hint: 'Ключ для API, совместимого с OpenAI: POST /v1/chat/completions и GET /v1/models на этом сервере. Программа с ключом говорит с главным агентом проекта или с агентом через задачу — с вашими правами и только инструментами DuckDock.',
+    name: 'Для чего ключ', namePlaceholder: 'Редактор на ноутбуке', create: 'Создать ключ', none: 'Ключей пока нет.',
+    once: 'Скопируйте ключ сейчас: он показан один раз.', copy: 'Скопировать', copied: 'Ключ скопирован', done: 'Готово',
+    revoke: 'Отозвать', revokeConfirm: (name: string) => `Отозвать ключ «${name}»? Программы с ним сразу получат отказ.`,
+    made: (when: string) => `создан ${when}`, used: (when: string) => `использован ${when}`, unused: 'ещё не использовался',
+  },
   triggers: {
     title: 'Запуски',
     hint: 'Задача, которую DuckDock создаёт и запускает сам: в назначенное время (ночная проверка, утренняя сводка) или когда в подключённом сервисе появилось новое (новый issue, сообщение в канале). Время — по часам этой машины. Пока DuckDock был выключен, пропущенный запуск выполняется один раз при старте.',
@@ -4232,6 +4240,14 @@ const en: Dict = {
     deliveries: (n) => (n ? `Latest deliveries: ${n}` : 'No deliveries yet'), lastAt: (when) => `last ${when}`,
     outcomes: { accepted: 'accepted', unsigned: 'unsigned', bad_signature: 'signature did not match', stale: 'stale signature', replayed: 'replayed', too_large: 'too large', not_json: 'not JSON' },
     openTask: 'To the task',
+  },
+  apiTokens: {
+    title: 'API tokens',
+    hint: 'A token for the OpenAI-compatible API: POST /v1/chat/completions and GET /v1/models on this server. A program holding it talks to the lead agent of a project or to an agent through a task, with your rights and only DuckDock\'s tools.',
+    name: 'What it is for', namePlaceholder: 'Editor on my laptop', create: 'Create token', none: 'No tokens yet.',
+    once: 'Copy the token now: it is shown once.', copy: 'Copy', copied: 'Token copied', done: 'Done',
+    revoke: 'Revoke', revokeConfirm: (name) => `Revoke the token "${name}"? Programs holding it are refused at once.`,
+    made: (when) => `made ${when}`, used: (when) => `used ${when}`, unused: 'not used yet',
   },
   triggers: {
     title: 'Starts',

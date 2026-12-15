@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "14215696-ec74-4737-a83f-538ac906ad2a",
+  "id": "2d11e72d-ab41-463d-89b9-05a19faef0eb",
   "prevIds": [
-    "e78cde42-788b-4f8e-80bd-6f21039dd8a6"
+    "14215696-ec74-4737-a83f-538ac906ad2a"
   ],
   "ddl": [
     {
@@ -264,6 +264,10 @@
     },
     {
       "name": "webhooks",
+      "entityType": "tables"
+    },
+    {
+      "name": "api_tokens",
       "entityType": "tables"
     },
     {
@@ -8307,6 +8311,76 @@
       "entityType": "columns"
     },
     {
+      "table": "api_tokens",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "api_tokens",
+      "name": "person_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "api_tokens",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "api_tokens",
+      "name": "hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "api_tokens",
+      "name": "hint",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "api_tokens",
+      "name": "created",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "api_tokens",
+      "name": "last_used",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "chat",
       "name": "chat_project",
       "columns": [
@@ -9089,6 +9163,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "api_tokens",
+      "name": "api_tokens_hash",
+      "columns": [
+        {
+          "value": "hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "agent_session_entries",
       "name": "fk_agent_session_entries_session_id_agent_sessions_id_fk",
       "columns": [
@@ -9824,6 +9912,21 @@
       "entityType": "fks"
     },
     {
+      "table": "api_tokens",
+      "name": "fk_api_tokens_person_id_people_id_fk",
+      "columns": [
+        "person_id"
+      ],
+      "tableTo": "people",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "agent_session_entries",
       "name": "agent_session_entries_pk",
       "columns": [
@@ -10416,6 +10519,15 @@
     {
       "table": "webhooks",
       "name": "webhooks_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "api_tokens",
+      "name": "api_tokens_pk",
       "columns": [
         "id"
       ],

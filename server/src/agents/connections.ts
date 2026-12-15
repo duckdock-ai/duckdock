@@ -1,11 +1,11 @@
 import { agentEnv } from './adapters/hostEnv.js';
 import { execFile } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { query } from './claudeCode.js';
 import { getConnection, LIFTED_BY, liftProblemsOfConnection, listConnections, setConnection, spentToday, type Agent, type Connection } from '../db.js';
-import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
+import { join } from 'node:path';
+import { DUCKDOCK_HOME } from '../platform/home.js';
+import { instanceKey as key } from '../platform/instanceKey.js';
 import { accounts, claudeSignedIn, installHint, programOf, programRuns, settingsAt, type Provider } from '../people/auth.js';
 import { z } from 'zod';
 import { m } from '../platform/i18n.js';
@@ -15,18 +15,12 @@ import type { AgentEventOf } from './adapters/types.js';
 import { directApiOf, type DirectApi } from './directApi.js';
 import { present } from '../platform/present.shared.js';
 
-const KEY_BYTES = 32;
 const IV_BYTES = 12;
 const PROBE_TIMEOUT_MS = 90_000;
 const PROBE_ERROR_CHARS = 300;
 const DETAIL_CHARS = 400;
 export const NO_KEY = 'none';
 
-const keyFile = join(DUCKDOCK_HOME, 'secret.key');
-function key(): Buffer {
-  if (!existsSync(keyFile)) { writeFileSync(keyFile, randomBytes(KEY_BYTES), { mode: OWNER_ONLY }); chmodSync(keyFile, OWNER_ONLY); }
-  return readFileSync(keyFile);
-}
 export function seal(plain: string): string {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv('aes-256-gcm', key(), iv);

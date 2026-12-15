@@ -50,6 +50,7 @@ import { proposalAccept, proposalList, proposalReject } from './knowledge/propos
 import { gate, peopleRoutes } from './people/access.js';
 import { ownRequest } from './people/ownRequest.js';
 import { webhookRoutes } from './routes/webhooks.js';
+import { openaiRoutes } from './routes/openai.js';
 import { projectRoutes } from './routes/projects.js';
 import { setupRoutes } from './routes/setup.js';
 import { knowledgeRoutes } from './routes/knowledge.js';
@@ -122,6 +123,7 @@ app.use('/api/*', ownRequest);
 app.use('/mcp', ownRequest);
 app.use('/mcp/*', ownRequest);
 app.use('/hooks/*', ownRequest);
+app.use('/v1/*', ownRequest);
 app.use('/api/*', gate);
 app.use(`${MODEL_PROXY_PATH}/*`, ownRequest);
 app.all(`${MODEL_PROXY_PATH}/:token/*`, modelProxy);
@@ -132,6 +134,7 @@ knowledgeRoutes(app);
 chatRoutes(app);
 systemRoutes(app);
 webhookRoutes(app);
+openaiRoutes(app);
 const fail = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function answered(c: Ctx, status: ContentfulStatusCode, work: () => unknown): Promise<Response> {
   try { return c.json((await work()) as object); }
