@@ -1,7 +1,7 @@
 import { agentEnv } from './adapters/hostEnv.js';
 import { execFile } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { query } from './claudeCode.js';
+import { claudeCodeRefusal, query } from './claudeCode.js';
 import { getConnection, LIFTED_BY, liftProblemsOfConnection, listConnections, setConnection, spentToday, type Agent, type Connection } from '../db.js';
 import { join } from 'node:path';
 import { DUCKDOCK_HOME } from '../platform/home.js';
@@ -128,6 +128,8 @@ async function probe(c: Connection, runs: boolean): Promise<void> {
   else if (c.runtime === DUCKDOCK_RUNTIME) throw new Error(m().needsDirectApi);
   if (c.runtime === DUCKDOCK_RUNTIME || (api && !runs)) return;
   if (!runs) throw new Missing(programMissing(c.runtime));
+  const outdated = c.runtime === 'claude-code' ? await claudeCodeRefusal() : null;
+  if (outdated) throw new Missing(outdated);
   if (c.runtime === 'codex') {
     await new Promise<void>((resolve, reject) => execFile('codex', ['exec', '--json', PROBE_PROMPT],
       { timeout: PROBE_TIMEOUT_MS, env: codexProbeEnv(c) }, (err, _out, stderr) => (err ? reject(new Error(stderr.trim().slice(-PROBE_ERROR_CHARS) || err.message)) : resolve())));
