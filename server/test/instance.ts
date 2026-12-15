@@ -46,6 +46,7 @@ export interface Instance {
   upload: (projectId: string, name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<string>;
   stop: () => Promise<void>;
   restart: () => Promise<void>;
+  said: () => string;
 }
 
 export async function startInstance(env: Record<string, string> = {}): Promise<Instance> {
@@ -82,5 +83,6 @@ export async function startInstance(env: Record<string, string> = {}): Promise<I
     },
     stop: async () => { await end(server); rmSync(home, { recursive: true, force: true }); },
     restart: async () => { await end(server); stopping = false; ({ made: server, port } = await start(port)); },
+    said: () => said,
   };
 }

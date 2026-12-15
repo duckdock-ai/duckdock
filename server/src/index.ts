@@ -79,7 +79,6 @@ import { wireObservers } from './plugins/hooks.js';
 import { pluginSources } from './plugins/manage.js';
 import './plugins/settingCommands.js';
 import { projectProperties } from './fields/properties.js';
-import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { runtimeInfo } from './agents/adapters/index.js';
@@ -119,6 +118,8 @@ import { startEmbeddings } from './knowledge/embeddings.js';
 import { indexHistoryNow } from './knowledge/history.js';
 import { refreshAllDocuments } from './knowledge/documents.js';
 const STREAM_PING_MS = 20_000;
+const NO_IDLE_TIMEOUT = 0;
+const PORT_TAKEN = 'EADDRINUSE';
 const BACKUP_EVERY_MS = 21_600_000;
 
 keepLog();
@@ -251,7 +252,9 @@ app.get('/api/stream', (c) =>
     const leave = actor.kind === 'operator' && actor.person ? arrive(actor.person.id, cut) : undefined;
     const write = (event: object) => { void stream.writeSSE({ data: JSON.stringify(event) }); };
     const unwatch = onEvery((event) => write(event.type === 'task' ? { ...event, task: shown(event.task) } : event));
-    const ping = setInterval(() => void stream.writeSSE({ event: 'ping', data: '' }), STREAM_PING_MS);
+    const sendPing = () => { void stream.writeSSE({ event: 'ping', data: '' }); };
+    sendPing();
+    const ping = setInterval(sendPing, STREAM_PING_MS);
     await Promise.race([new Promise<void>((resolve) => stream.onAbort(resolve)), cutOff]);
     clearInterval(ping);
     unwatch();
@@ -296,13 +299,16 @@ void reconcilePlaces().catch(() => undefined);
 expireOldSnapshots();
 setInterval(expireOldSnapshots, ARCHIVE_SWEEP_MS).unref();
 forgetListening(DUCKDOCK_HOME);
-const listener = serve({ fetch: app.fetch, port: askedPort(), hostname: LOOPBACK }, ({ port }) => {
-  listensOn(port);
-  noteListening(DUCKDOCK_HOME, port);
-  console.log(`duckdock server: ${localUrl()}`);
-});
-listener.once('error', (e: NodeJS.ErrnoException) => {
-  if (e.code !== 'EADDRINUSE') throw e;
-  console.error(m().portTaken(askedPort()));
-  process.exit(PORT_TAKEN_EXIT);
-});
+function listen(): Bun.Server<undefined> {
+  try {
+    return Bun.serve({ fetch: app.fetch, port: askedPort(), hostname: LOOPBACK, idleTimeout: NO_IDLE_TIMEOUT });
+  } catch (e) {
+    if (!(e instanceof Error && 'code' in e && e.code === PORT_TAKEN)) throw e;
+    console.error(m().portTaken(askedPort()));
+    process.exit(PORT_TAKEN_EXIT);
+  }
+}
+const listener = listen();
+listensOn(listener.port ?? askedPort());
+noteListening(DUCKDOCK_HOME, listener.port ?? askedPort());
+console.log(`duckdock server: ${localUrl()}`);
