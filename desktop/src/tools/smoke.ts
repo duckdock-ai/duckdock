@@ -7,6 +7,7 @@ import { browserCredential } from '../app/credential.js';
 import { LOCAL_KEY_FILE } from '../app/quitGuard.js';
 
 const STAGE = join(DESKTOP, 'out');
+const APP_SMOKE = join(DESKTOP, 'src', 'tools', 'appSmoke.ts');
 const RELEASE = join(DESKTOP, 'release');
 const PRODUCT = 'DuckDock';
 const SERVER_EXECUTABLE = process.platform === 'win32' ? 'duckdock-server.exe' : 'duckdock-server';
@@ -132,4 +133,5 @@ if (installed) {
   const place = mkdtempSync(join(tmpdir(), 'duckdock-smoke-install-'));
   try { await checkServer(await install(place), 'installed'); }
   finally { rmSync(place, { recursive: true, force: true }); }
+  if (process.platform === 'win32') await run(process.execPath, [APP_SMOKE], DESKTOP);
 }

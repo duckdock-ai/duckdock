@@ -79,13 +79,11 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           CHANNEL: ${{ inputs.channel }}
         run: bun desktop/src/tools/build.ts ${CHANNEL:+--feed=$CHANNEL}
-      - name: The packages exist, install silently, the installed server starts on a throwaway data folder, and on Windows the installed app opens and quits cleanly
+      - name: The packages exist, install silently, and the installed server starts on a throwaway data folder
         if: format('{0}', inputs.smoke) != 'false'
         env:
           CHANNEL: ${{ inputs.channel }}
-        run: |
-          bun desktop/src/tools/smoke.ts --installed ${CHANNEL:+--feed=$CHANNEL}
-          if [ "$RUNNER_OS" = Windows ]; then bun desktop/src/tools/appSmoke.ts; fi
+        run: bun desktop/src/tools/smoke.ts --installed ${CHANNEL:+--feed=$CHANNEL}
       - name: Keep the packages and update descriptions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

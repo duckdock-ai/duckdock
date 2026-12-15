@@ -114,7 +114,7 @@ checks a finished build: the packages are there and the packaged server answers 
 the interface and signs a window in. With `--installed` it also installs the package the way a person does (the `.app` copied
 out of the `.dmg` on macOS, the NSIS installer run silently with `/S` on Windows, the AppImage
 extracted on Linux) and starts the installed server on a throwaway data folder; CI runs it this way on
-every platform. On Windows CI then runs `bun desktop/src/tools/appSmoke.ts`, which starts the installed
+every platform. On Windows it then runs `desktop/src/tools/appSmoke.ts`, which starts the installed
 app itself on a throwaway data folder: with its kept port taken by another listener, and with it in a
 range Windows excludes (`netsh int ipv4 show excludedportrange`, a range Windows set itself, not one an
 administrator added: those still bind), the window must open on a free port, and after
