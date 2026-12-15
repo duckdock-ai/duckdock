@@ -23,6 +23,7 @@ import { newerPrompt, refreshSeededPrompts } from './agents/seededPrompts.js';
 import { seedEvidenceKinds } from './flows/evidence.js';
 import './flows/evidenceCommands.js';
 import './flows/risk.js';
+import './places/placeCommands.js';
 import './flows/rules.js';
 import { seedRuleSets } from './flows/ruleCommands.js';
 import './flows/taskValues.js';

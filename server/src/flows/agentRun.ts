@@ -1,4 +1,5 @@
 import type { RunFailed } from '../db.js';
+import type { Opened } from '../places/place.js';
 import { z } from 'zod';
 import { type StepType } from './steps.js';
 import { type RunOutcome } from './runtools.js';
@@ -68,6 +69,7 @@ export interface AgentRun {
   turnsSummary?: string;
   outcome: RunOutcome;
   worktree: string;
+  place?: Opened;
   inPlace?: boolean;
   closeBridge: () => void;
   calls: Map<string, ToolCall>;

@@ -1,4 +1,5 @@
 import { type AnySQLiteColumn, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { places } from './places.js';
 import type { Way } from '../../shapes/ways.shared.js';
 import { checkState } from './columns.js';
 import { tasks } from './tasks.js';
@@ -15,6 +16,7 @@ export const agents = sqliteTable('agents', {
     max_turns: integer().notNull().default(MAX_TURNS),
     created: integer().notNull(),
     connection_id: text().references((): AnySQLiteColumn => connections.id, { onDelete: 'set null' }),
+    place_id: text().references((): AnySQLiteColumn => places.id, { onDelete: 'set null' }),
     browser: integer().notNull().default(0),
     skills: text().notNull().default('[]'),
     look: text().notNull().default(''),

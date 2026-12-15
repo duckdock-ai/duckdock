@@ -18,7 +18,7 @@ export interface ProjectArchive {
   exported: number;
   project: { id: string; name: string; base_branch: string; slots: number; check_command: string; prepare_command?: string; pipeline_id: string | null; remote: string; base_commit: string };
   pipelines: Pipeline[];
-  agents: Omit<Agent, 'connection_id'>[];
+  agents: Omit<Agent, 'connection_id' | 'place_id'>[];
   memory: Row[]; memory_versions: Row[]; tasks: Row[]; events: Row[]; runs: Row[]; chat: Row[]; conversations?: Row[];
 }
 type Row = Record<string, unknown>;
@@ -66,10 +66,10 @@ export async function exportProject(projectId: string, parts: Set<Part>): Promis
       base_commit: await quiet(git(project.repo_path, 'rev-parse', project.base_branch)),
     },
     pipelines,
-    agents: listAgents().filter((a) => agentIds.has(a.id)).map(({ connection_id: _account, ...a }) => a),
+    agents: listAgents().filter((a) => agentIds.has(a.id)).map(({ connection_id: _account, place_id: _place, ...a }) => a),
     memory,
     memory_versions: readRows('memory_versions', 'memory_id', memory.map((e) => String(e.id))),
-    tasks: tasks.map((t) => ({ ...t, worktree: null, session_id: null, sessions: '{}', run_started: null, heartbeat: null, activity: '' })),
+    tasks: tasks.map((t) => ({ ...t, worktree: null, place_id: null, placed_on: null, session_id: null, sessions: '{}', run_started: null, heartbeat: null, activity: '' })),
     events: readRows('events', 'task_id', taskIds),
     runs: readRows('runs', 'task_id', taskIds).map((r) => ({ ...r, connection_id: null })),
     conversations: parts.has('chat') ? readRows('conversations', 'project_id', [project.id]).map((c) => ({ ...c, session_id: null })) : [],

@@ -37,6 +37,7 @@ import { readsOnly } from './agentLimits.js';
 import { PlaceRefused } from './policy.js';
 import { learnsFrom } from './stepBrief.js';
 import { startAgent, workplace } from './agentStart.js';
+import { openPlaceFor } from '../places/places.js';
 import { present } from '../platform/present.shared.js';
 import { joinOpenProblem, runFailedOf } from './systemProblems.js';
 import { HOLDS_FORGOTTEN, noteHold } from './holdRepeats.js';
@@ -265,8 +266,9 @@ async function runDock(taskId: string, at: Place, fresh = false) {
     const timeoutMs = policyOf(stage).timeoutMs || CHECK_TIMEOUT_MS;
     const signal = state.abort.signal;
     const result = await withStop(signal, async () => {
-      if (step.inWorktree && !task.worktree) setTask(taskId, await workplace(project, task), false);
-      const made = await tried(taskId, at, state, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs, signal }));
+      const opened = step.inWorktree || task.worktree ? await openPlaceFor(task, stage, null, project) : null;
+      if (opened && step.inWorktree && !task.worktree) setTask(taskId, await workplace(project, task, opened), false);
+      const made = await tried(taskId, at, state, () => step.run({ task: getTask(taskId) ?? task, project, stage, timeoutMs, signal, ...(opened ? { prefix: opened.prefix } : {}) }));
       if (!state.detached && !stepType(stage.kind)?.readOnly) await stepSettled(taskId, project, stepCommitWriter({ projectId: project.id, taskId, title: task.title, step: stage.name, summary: noteOf(made) }));
       return made;
     });
