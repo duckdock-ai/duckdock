@@ -52,7 +52,9 @@ import { knowledgeRoutes } from './routes/knowledge.js';
 import { chatRoutes } from './routes/chat.js';
 import { systemRoutes } from './routes/system.js';
 import { interfaceRoutes } from './routes/interface.js';
-import { HTTP, LOOPBACK, OPERATOR_MCP_PATH, body, command, localUrl, serverPort, type Ctx, type Env } from './platform/http.js';
+import { HTTP, LOOPBACK, OPERATOR_MCP_PATH, askedPort, body, command, listensOn, localUrl, type Ctx, type Env } from './platform/http.js';
+import { PORT_TAKEN_EXIT, forgetListening, noteListening } from './platform/listening.js';
+import { DUCKDOCK_HOME } from './platform/home.js';
 import { keepLog } from './admin/logfile.js';
 import { arrive, localKey, settleOwner } from './people/people.ee.js';
 import { recoverDeliveries, watchChatDelivery } from './notify/deliveries.js';
@@ -267,5 +269,14 @@ watchReleases();
 resumeProcesses();
 expireOldSnapshots();
 setInterval(expireOldSnapshots, ARCHIVE_SWEEP_MS).unref();
-const port = serverPort();
-serve({ fetch: app.fetch, port, hostname: LOOPBACK }, () => console.log(`duckdock server: ${localUrl()}`));
+forgetListening(DUCKDOCK_HOME);
+const listener = serve({ fetch: app.fetch, port: askedPort(), hostname: LOOPBACK }, ({ port }) => {
+  listensOn(port);
+  noteListening(DUCKDOCK_HOME, port);
+  console.log(`duckdock server: ${localUrl()}`);
+});
+listener.once('error', (e: NodeJS.ErrnoException) => {
+  if (e.code !== 'EADDRINUSE') throw e;
+  console.error(m().portTaken(askedPort()));
+  process.exit(PORT_TAKEN_EXIT);
+});

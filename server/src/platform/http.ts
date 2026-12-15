@@ -11,7 +11,10 @@ const STATUS = { invalid: HTTP.invalid, not_found: HTTP.notFound, forbidden: HTT
 const DEFAULT_PORT = 4400;
 const DEFAULT_WEB_PORT = 4401;
 export const LOOPBACK = '127.0.0.1';
-export const serverPort = (): number => Number(process.env.DUCKDOCK_PORT ?? DEFAULT_PORT);
+export const askedPort = (): number => Number(process.env.DUCKDOCK_PORT ?? DEFAULT_PORT);
+let listening: number | null = null;
+export const listensOn = (port: number): void => { listening = port; };
+export const serverPort = (): number => listening ?? askedPort();
 const webPort = (): number => Number(process.env.DUCKDOCK_WEB_PORT ?? DEFAULT_WEB_PORT);
 export const ownPorts = (): number[] => [...new Set([serverPort(), webPort(), DEFAULT_PORT, DEFAULT_WEB_PORT])];
 export const localUrl = (path = ''): string => `http://${LOOPBACK}:${serverPort()}${path}`;

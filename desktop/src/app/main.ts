@@ -5,7 +5,6 @@ import { PROTOCOL, dataFolder, serverLaunch } from './config.js';
 import { LOGS_FOLDER, describeError, desktopLog } from './endings.js';
 import { t } from './i18n.js';
 import { QUIT_ANYWAY, activeWork, createQuitFlow, quitPromptFor } from './quitGuard.js';
-import { serverPort } from './serverPort.js';
 import { ServerStartFailed, startServer, type RunningServer } from './serverProcess.js';
 import { loginShellPath } from './shellPath.js';
 import { stoppedPage } from './stoppedPage.js';
@@ -66,7 +65,7 @@ function showStopped(tail: string) {
 function launch(): Promise<RunningServer> {
   const home = dataFolder();
   const started = (async () => {
-    const running = await startServer({ launch: serverLaunch(), home, path: await loginShellPath(), port: await serverPort(home), log, exited: serverExited });
+    const running = await startServer({ launch: serverLaunch(), home, path: await loginShellPath(), log, exited: serverExited });
     await signInWindows(running.url, home);
     return running;
   })();

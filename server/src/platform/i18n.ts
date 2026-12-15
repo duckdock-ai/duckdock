@@ -675,6 +675,7 @@ const ru = {
   modelRefused: (why: string) => (why ? `Модель отказалась отвечать: ${why}` : 'Модель отказалась отвечать'),
   answerCut: 'Ответ модели несколько раз подряд обрывался по длине',
   modelFailed: (what: string, detail: string) => (detail ? `${what} (${detail})` : what),
+  portTaken: (port: number) => `Порт ${port} уже занят другой программой. Освободите его или укажите другой в DUCKDOCK_PORT (0 — любой свободный).`,
   modelErrors: {
     auth: 'Провайдер не принял ключ или вход. Проверьте подключение',
     billing: 'Провайдер сообщает о балансе или лимите оплаты. Проверьте счёт у провайдера',
@@ -2004,6 +2005,7 @@ const en: typeof ru = {
   modelRefused: (why) => (why ? `The model refused to answer: ${why}` : 'The model refused to answer'),
   answerCut: 'The model answer was cut by length several times in a row',
   modelFailed: (what, detail) => (detail ? `${what} (${detail})` : what),
+  portTaken: (port) => `Port ${port} is already taken by another program. Free it or set another one in DUCKDOCK_PORT (0 takes any free port).`,
   modelErrors: {
     auth: 'The provider did not accept the key or the sign-in. Check the connection',
     billing: 'The provider reports a balance or billing limit. Check your account with the provider',

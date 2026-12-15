@@ -2,6 +2,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DESKTOP, run } from './steps.js';
+import { listeningIn } from '../../../server/src/platform/listening.js';
 
 const STAGE = join(DESKTOP, 'out');
 const RELEASE = join(DESKTOP, 'release');
@@ -19,6 +20,7 @@ const READY_WAIT_MS = 60_000;
 const READY_POLL_MS = 500;
 const LOOPBACK = '127.0.0.1';
 const EXECUTABLE_MODE = 0o755;
+const ANY_PORT = 0;
 const feedChannel = process.argv.find((one) => one.startsWith('--feed='))?.slice('--feed='.length);
 const installed = process.argv.includes('--installed');
 
@@ -27,14 +29,6 @@ interface Resources { server: string; web: string }
 function refuse(message: string): never {
   console.error(`desktop smoke: ${message}`);
   process.exit(1);
-}
-
-function freePort(): number {
-  const probe = Bun.serve({ hostname: LOOPBACK, port: 0, fetch: () => new Response() });
-  const { port } = probe;
-  void probe.stop(true);
-  if (port === undefined) refuse('the system gave no loopback port');
-  return port;
 }
 
 function packageMatching(pattern: RegExp): string {
@@ -100,19 +94,20 @@ async function checkServer(resources: Resources, label: string) {
   const executable = join(resources.server, SERVER_EXECUTABLE);
   if (!existsSync(executable)) refuse(`no server executable at ${executable}`);
   const home = mkdtempSync(join(tmpdir(), 'duckdock-smoke-home-'));
-  const port = freePort();
   const server = Bun.spawn([executable], {
     cwd: resources.server,
     stdin: 'pipe',
     stdout: 'inherit',
     stderr: 'inherit',
-    env: { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port), DUCKDOCK_WEB_DIST: resources.web, DUCKDOCK_SERVER_FILES: resources.server },
+    env: { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(ANY_PORT), DUCKDOCK_WEB_DIST: resources.web, DUCKDOCK_SERVER_FILES: resources.server },
   });
-  const base = `http://${LOOPBACK}:${port}`;
   const deadline = Date.now() + READY_WAIT_MS;
+  let base = '';
   let healthy = false;
   while (!healthy && server.exitCode === null && Date.now() < deadline) {
-    healthy = (await text(`${base}${HEALTH_PATH}`)) !== undefined;
+    const port = listeningIn(home, server.pid);
+    base = `http://${LOOPBACK}:${port}`;
+    healthy = port !== null && (await text(`${base}${HEALTH_PATH}`)) !== undefined;
     if (!healthy) await Bun.sleep(READY_POLL_MS);
   }
   const page = healthy ? await text(`${base}/`) : undefined;

@@ -11,7 +11,7 @@ The interface, the API and the event stream share that one address.
 
 ## The port
 
-The first start takes a free port on `127.0.0.1` and writes it to `desktop-port.json` in the data folder. Every
+The first start lets the server take any free port on `127.0.0.1` and writes the port it got to `desktop-port.json` in the data folder. Every
 later start uses the same port while it is free, so the address of the app's DuckDock stays the same between
 starts. If something else has taken it, the app takes a new free port and remembers that one instead.
 

@@ -1,23 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { listeningIn } from '../src/platform/listening.js';
 
-const LOOPBACK = '127.0.0.1';
+export const LOOPBACK = '127.0.0.1';
 const POLL_MS = 50;
 const READY_WITHIN_MS = 20_000;
+const ANY_PORT = 0;
 const ENTRY = join(import.meta.dir, '..', 'src', 'index.ts');
-
-const freePort = () => new Promise<number>((resolve, reject) => {
-  const probe = createServer();
-  probe.once('error', reject);
-  probe.listen(0, LOOPBACK, () => {
-    const address = probe.address();
-    probe.close(() => (address && typeof address === 'object' ? resolve(address.port) : reject(new Error('no port'))));
-  });
-});
 
 export async function until<T>(read: () => Promise<T | undefined>, withinMs: number, what: string): Promise<T> {
   const deadline = Date.now() + withinMs;
@@ -58,19 +50,19 @@ export interface Instance {
 
 export async function startInstance(env: Record<string, string> = {}): Promise<Instance> {
   const home = mkdtempSync(join(tmpdir(), 'duckdock-home-'));
-  const port = await freePort();
-  const base = `http://${LOOPBACK}:${port}`;
   let said = '';
   let stopping = false;
-  const start = async () => {
-    const made = spawn(process.execPath, [ENTRY], { env: { ...process.env, ...env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port), LANG: 'en_US.UTF-8' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  const start = async (asked: number) => {
+    const made = spawn(process.execPath, [ENTRY], { env: { ...process.env, ...env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(asked), LANG: 'en_US.UTF-8' }, stdio: ['ignore', 'ignore', 'pipe'] });
     made.stderr?.on('data', (chunk: Buffer) => { said = `${said}${chunk.toString()}`.slice(-SAID_CHARS); });
     made.once('exit', (code, signal) => { if (!stopping) console.error(`the test server left with ${code ?? signal}:\n${said}`); });
-    await until(() => fetch(`${base}/healthz`).then((r) => (r.ok ? true : undefined), () => undefined), READY_WITHIN_MS, 'the server to answer');
-    return made;
+    const port = await until(async () => listeningIn(home, made.pid ?? 0) ?? undefined, READY_WITHIN_MS, 'the server to say its port');
+    await until(() => fetch(`http://${LOOPBACK}:${port}/healthz`).then((r) => (r.ok ? true : undefined), () => undefined), READY_WITHIN_MS, 'the server to answer');
+    return { made, port };
   };
   const end = async (one: ReturnType<typeof spawn>) => { stopping = true; one.kill('SIGTERM'); await new Promise((resolve) => { one.once('exit', resolve); }); };
-  let server = await start();
+  let { made: server, port } = await start(ANY_PORT);
+  const base = `http://${LOOPBACK}:${port}`;
   const headers = { 'x-duckdock-local': readFileSync(join(home, 'local.key'), 'utf8').trim(), 'content-type': 'application/json' };
   const read = async <T>(response: Response, shape: z.ZodType<T>): Promise<T> => {
     const text = await response.text();
@@ -89,6 +81,6 @@ export async function startInstance(env: Record<string, string> = {}): Promise<I
       return (await read(await fetch(`${base}/api/projects/${projectId}/files`, { method: 'POST', headers: { 'x-duckdock-local': headers['x-duckdock-local'] }, body: form }), z.object({ id: z.string() }))).id;
     },
     stop: async () => { await end(server); rmSync(home, { recursive: true, force: true }); },
-    restart: async () => { await end(server); stopping = false; server = await start(); },
+    restart: async () => { await end(server); stopping = false; ({ made: server, port } = await start(port)); },
   };
 }

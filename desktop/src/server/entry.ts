@@ -3,7 +3,7 @@ import { BWRAP_MODE, runBwrap } from '../../../server/src/agents/adapters/duckdo
 import { runnerInBinary } from '../../../server/src/agents/adapters/duckdock/linuxSandbox.js';
 
 const Settings = z.object({
-  DUCKDOCK_PORT: z.coerce.number().int().positive(),
+  DUCKDOCK_PORT: z.coerce.number().int().nonnegative(),
   DUCKDOCK_WEB_DIST: z.string().min(1),
   DUCKDOCK_HOME: z.string().min(1),
 });

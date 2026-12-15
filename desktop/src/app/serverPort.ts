@@ -1,41 +1,32 @@
-import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { z } from 'zod';
 
 export const LOOPBACK = '127.0.0.1';
 export const PORT_FILE = 'desktop-port.json';
-const ANY_PORT = 0;
+export const LISTENING_FILE = 'listening.json';
+export const PORT_TAKEN_EXIT = 3;
+export const ANY_PORT = 0;
 const MAX_PORT = 65_535;
 
 const StoredPort = z.object({ port: z.number().int().min(1).max(MAX_PORT) });
+const Listening = z.object({ port: z.number().int().min(1).max(MAX_PORT), pid: z.number().int().positive() });
 
-async function listenOn(port: number): Promise<number | null> {
-  const probe = createServer();
+function readShaped<T>(file: string, shape: z.ZodType<T>): T | null {
   try {
-    probe.listen(port, LOOPBACK);
-    await once(probe, 'listening');
-  } catch { return null; }
-  const address = probe.address();
-  await new Promise((resolve) => probe.close(resolve));
-  return address === null || typeof address === 'string' ? null : address.port;
-}
-
-function storedPort(file: string): number | null {
-  try {
-    const parsed = StoredPort.safeParse(JSON.parse(readFileSync(file, 'utf8')));
-    return parsed.success ? parsed.data.port : null;
+    const parsed = shape.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+    return parsed.success ? parsed.data : null;
   } catch { return null; }
 }
 
-export async function serverPort(home: string): Promise<number> {
-  const file = join(home, PORT_FILE);
-  const kept = storedPort(file);
-  if (kept !== null && (await listenOn(kept)) === kept) return kept;
-  const port = await listenOn(ANY_PORT);
-  if (port === null) throw new Error('The system gave no loopback port.');
+export const keptPort = (home: string): number => readShaped(join(home, PORT_FILE), StoredPort)?.port ?? ANY_PORT;
+
+export function keepPort(home: string, port: number): void {
   mkdirSync(home, { recursive: true });
-  writeFileSync(file, JSON.stringify({ port }));
-  return port;
+  writeFileSync(join(home, PORT_FILE), JSON.stringify({ port }));
+}
+
+export function listeningOn(home: string, pid: number): number | null {
+  const said = readShaped(join(home, LISTENING_FILE), Listening);
+  return said?.pid === pid ? said.port : null;
 }
