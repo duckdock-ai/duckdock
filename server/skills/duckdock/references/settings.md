@@ -477,6 +477,10 @@ waited for a person. Other turns keep the usual five minutes.
 - ***Settings › Project settings › Spending*** shows today and the last seven days by kind of run:
   *Work*, *Review*, *Doubt*, *Lessons*,
   *Lead agent*, *Memory of the conversation*.
+- **Background work** is recorded too, each call as a run on the connection it went through: connection
+  checks, the writing help, search terms for knowledge, the daily digest, memory reviews, commit messages and
+  harness improvements. It counts in the connection's spend and against its budget, and the
+  Week view shows it as one line, *Background work*.
 - **The Week view** compares one week with the one before, by role and by pipeline step.
 - **The daily digest** compares the last day with the
   day before.

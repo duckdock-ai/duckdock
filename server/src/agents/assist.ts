@@ -1,5 +1,8 @@
 import { serviceRun } from '../settings/config.js';
-import { askModel } from './ask.js';
+import { askService } from './ask.js';
+import { RUN_KIND } from '../db.js';
+
+const WRITING_AGENT = 'Writing help';
 
 export const TEXT_SKILLS = {
   improve: 'Improve the writing: clearer, more direct, no filler. Keep the meaning, the facts and the length roughly the same.',
@@ -14,7 +17,7 @@ const MAX_CONTEXT = 1500;
 const MAX_TITLE = 200;
 const MAX_REQUEST = 2000;
 
-export async function rewriteFragment(input: { text: string; skill?: string; instruction?: string; title?: string; outline?: string; markdown: boolean }): Promise<string> {
+export async function rewriteFragment(input: { text: string; skill?: string; instruction?: string; title?: string; outline?: string; markdown: boolean; projectId?: string }): Promise<string> {
   const fragment = input.text.slice(0, MAX_FRAGMENT);
   const ask = (input.skill && TEXT_SKILLS[input.skill as TextSkill]) || input.instruction?.trim();
   if (!fragment.trim() || !ask) throw new Error('nothing to do');
@@ -31,6 +34,6 @@ export async function rewriteFragment(input: { text: string; skill?: string; ins
     `<fragment>\n${fragment}\n</fragment>`,
   ].filter(Boolean).join('\n\n');
   const role = serviceRun('writing');
-  const result = await askModel({ system, prompt, model: role.model || undefined, connectionId: role.connectionId });
+  const result = (await askService({ kind: RUN_KIND.writing, agent: WRITING_AGENT, projectId: input.projectId ?? '' }, { system, prompt, model: role.model || undefined, connectionId: role.connectionId })).text;
   return input.markdown ? result : result.replace(/\s*\n\s*/g, ' ');
 }
