@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
@@ -47,7 +47,7 @@ function fakeQuery({ prompt, options }: { prompt: string | AsyncIterable<SDKUser
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({ ...sdk, query: fakeQuery, getSessionMessages: async () => [] }));
 
 const { SUMMARY_SYSTEM } = await import('../src/agents/adapters/duckdock/compaction.js');
-const { addChat, createConnection, createProject, currentConversation, getConversation, listChat, listConnections, updateConversation } = await import('../src/db.js');
+const { addChat, createConnection, createProject, currentConversation, deleteConnection, deleteProject, getConversation, listChat, listConnections, updateConversation } = await import('../src/db.js');
 const { claudeLeadReady } = await import('./leadRun.js');
 claudeLeadReady();
 const { chatBusy, sendChat } = await import('../src/chat/chat.js');
@@ -57,10 +57,13 @@ const { modelFailure } = await import('../src/agents/providers.shared.js');
 const LONG_LINE_CHARS = 30_000;
 const EARLY_TURNS = 4;
 const idle = async (id: string) => { while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
+const made: { projects: string[]; connections: string[] } = { projects: [], connections: [] };
+afterAll(() => { made.projects.forEach(deleteProject); made.connections.forEach(deleteConnection); });
+const newProject = (name: string) => { const project = createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 }); made.projects.push(project.id); return project; };
 const leadConnection = () => listConnections().find((c) => c.runtime === 'claude-code')?.id ?? '';
 
 function earlierChat(name: string, turns: number, lineChars: number) {
-  const project = createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 });
+  const project = newProject(name);
   const conversation = currentConversation(project.id);
   addChat(project.id, 'user', 'Please fix the login page.', { conversationId: conversation.id });
   for (let i = 0; i < turns; i += 1) {
@@ -73,6 +76,7 @@ function earlierChat(name: string, turns: number, lineChars: number) {
 
 test('a conversation whose session another connection made goes on in a fresh session with a summary and the recent turns', async () => {
   const other = createConnection({ name: 'Other account', runtime: 'claude-code', provider: 'claude' });
+  made.connections.push(other.id);
   const { project, conversation } = earlierChat('Moved', EARLY_TURNS, LONG_LINE_CHARS);
   updateConversation(conversation.id, { session_id: DEAD_SESSION, session_runtime: 'claude-code', session_connection: other.id });
   seen.length = 0;
@@ -114,7 +118,7 @@ test('a session Claude Code no longer finds is not resumed again: the turn goes 
 });
 
 test('a failed chat turn says in plain words what Claude Code reported, with its own detail under it', async () => {
-  const project = createProject({ name: 'Broken', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
+  const project = newProject('Broken');
   sendChat(project.id, 'Break');
   await idle(project.id);
   const failure = listChat(project.id).find((line) => line.role === 'failure');
