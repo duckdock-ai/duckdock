@@ -8,12 +8,15 @@ import { join } from 'node:path';
 import { accountsDir, authModes, checkConnection, envKey, LIMIT_REASON, open, providerCatalog, seal, servedModels } from './connections.js';
 import { noteLimit } from './usage.js';
 import { modelIds, providerSpec, signInProvider } from './providers.shared.js';
-import { WAYS } from '../shapes/ways.shared.js';
+import { WAYS, type Way } from '../shapes/ways.shared.js';
+import { BUDGET_PERIODS } from '../shapes/budget.shared.js';
+import { connectionSpend, unitOf, weightedOfAmount } from './connectionSpend.js';
 import { planUsage } from './usage.js';
 import { createConnection, deleteConnection, getConnection, setConnection, type Connection } from '../db.js';
 import { m } from '../platform/i18n.js';
 
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const manage = (actor: Actor) => { if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage); };
 
 
@@ -24,20 +27,26 @@ const connectionForm = {
   provider: z.string().trim().optional(),
   base_url: z.string().trim().optional(),
   models: z.string().trim().optional(),
-  daily_budget_tokens: z.number().nullish(),
+  budget: z.object({ amount: z.number().min(0), period: z.enum(BUDGET_PERIODS).default('none'), since: z.string().regex(ISO_DAY).nullish() }).nullish(),
 };
 const givenForm = z.object(connectionForm);
 
-function connectionFields(given: z.infer<typeof givenForm>, runtime: string) {
-  const f: Partial<Pick<Connection, 'name' | 'auth' | 'secret' | 'daily_budget_tokens' | 'provider' | 'base_url' | 'models'>> = {};
+const dayOf = (iso: string): number => { const [year = 0, month = 1, day = 1] = iso.split('-').map(Number); return new Date(year, month - 1, day).getTime(); };
+function budgetFields(budget: z.infer<typeof givenForm>['budget'], auth: Way): Partial<Pick<Connection, 'budget' | 'budget_period' | 'budget_since'>> {
+  if (budget === undefined) return {};
+  if (!budget) return { budget: 0, budget_period: 'none', budget_since: null };
+  return { budget: weightedOfAmount(unitOf({ auth }), budget.amount), budget_period: budget.period, budget_since: budget.since ? dayOf(budget.since) : null };
+}
+
+function connectionFields(given: z.infer<typeof givenForm>, runtime: string, auth: Way) {
+  const f: Partial<Pick<Connection, 'name' | 'auth' | 'secret' | 'budget' | 'budget_period' | 'budget_since' | 'provider' | 'base_url' | 'models'>> = {};
   if (given.provider !== undefined && providerSpec(given.provider)) f.provider = given.provider;
   if (given.base_url !== undefined) f.base_url = given.base_url.replace(/\/+$/, '');
   if (given.models !== undefined) f.models = modelIds(given.models).join(', ');
   if (given.name) f.name = given.name;
   if (given.auth && authModes(runtime).includes(given.auth)) f.auth = given.auth;
   if (given.secret) f.secret = seal(given.secret);
-  if (given.daily_budget_tokens !== undefined) f.daily_budget_tokens = Math.max(0, given.daily_budget_tokens ?? 0);
-  return f;
+  return { ...f, ...budgetFields(given.budget, f.auth ?? auth) };
 }
 
 function requireWhole(c: Pick<Connection, 'auth' | 'secret' | 'base_url' | 'models'>) {
@@ -74,12 +83,12 @@ export const connectionCreate = define({
   name: 'connection.create',
   lead: 'never',
   effect: 'write',
-  description: 'Create a connection to a model provider: a name, the runtime it is for, the provider from provider.list, how it signs in (local: the CLI\'s own login on this machine; token or api_key: with a secret; endpoint: base_url and models, the model ids the server serves, with a secret only when the server asks for one) and a daily budget in dollars, 0 for none. from_env: true takes the API key from the server\'s own environment instead of secret. own_account: true (local way) gives the connection its own settings folder, so another account of the same provider can be signed in for it beside the machine\'s own login.',
+  description: 'Create a connection to a model provider: a name, the runtime it is for, the provider from provider.list, how it signs in (local: the CLI\'s own login on this machine; token or api_key: with a secret; endpoint: base_url and models, the model ids the server serves, with a secret only when the server asks for one) and an optional budget: amount (dollars for a connection billed per use, api_key or endpoint; weighted tokens for a subscription, local or token), period (none, day or month; a month renews on the day of the start date) and since (YYYY-MM-DD, the day spend starts to count); null removes it. from_env: true takes the API key from the server\'s own environment instead of secret. own_account: true (local way) gives the connection its own settings folder, so another account of the same provider can be signed in for it beside the machine\'s own login.',
   input: z.object({ ...connectionForm, name: z.string().trim().default(''), runtime: z.string().default(''), from_env: z.boolean().default(false), own_account: z.boolean().default(false) }),
   run: ({ name, runtime, from_env, own_account, ...given }, actor) => {
     manage(actor);
     if (!name || !Object.hasOwn(runtimes, runtime)) throw new CommandError('invalid', m().connectionNameRequired);
-    const f = connectionFields(from_env ? { ...given, auth: 'api_key', secret: envKey(runtime) } : given, runtime);
+    const f = connectionFields(from_env ? { ...given, auth: 'api_key', secret: envKey(runtime) } : given, runtime, 'local');
     requireWhole({ auth: f.auth ?? 'local', secret: f.secret ?? '', base_url: f.base_url ?? '', models: f.models ?? '' });
     const { id } = createConnection({ name, runtime, ...f, provider: f.provider ?? signInProvider(runtime, f.auth ?? 'local') });
     if (own_account && (f.auth ?? 'local') === 'local') {
@@ -95,13 +104,13 @@ export const connectionUpdate = define({
   name: 'connection.update',
   lead: 'never',
   effect: 'write',
-  description: 'Change a connection by id: its name, how it signs in, its secret (blank keeps the stored one), its base_url and models, and its daily budget. A changed sign-in or address has to be checked again.',
+  description: 'Change a connection by id: its name, how it signs in, its secret (blank keeps the stored one), its base_url and models, and its budget as in connection.create. A changed sign-in or address has to be checked again.',
   input: z.object({ id: z.string(), ...connectionForm }),
   run: ({ id, ...given }, actor) => {
     manage(actor);
     const current = getConnection(id);
     if (!current) throw new CommandError('not_found', m().connectionNotFound);
-    const f = connectionFields(given, current.runtime);
+    const f = connectionFields(given, current.runtime, current.auth);
     const auth = f.auth ?? current.auth;
     requireWhole({ auth, secret: f.secret ?? (auth === current.auth ? current.secret : ''), base_url: f.base_url ?? current.base_url, models: f.models ?? current.models });
     const changed = f.secret !== undefined || auth !== current.auth || (f.base_url !== undefined && f.base_url !== current.base_url) || (f.models !== undefined && f.models !== current.models);
@@ -140,6 +149,18 @@ export const connectionCheck = define({
     if (checked.reason === LIMIT_REASON) await noteLimit(id);
     queueChanged();
     return { ok: !!checked.ok, detail: checked.detail, reason: checked.reason };
+  },
+});
+
+export const connectionSpendOf = define({
+  name: 'connection.spend',
+  effect: 'read',
+  description: 'What DuckDock itself spent through a connection: today, this calendar month and in total, in dollars at the list prices of the model catalog for a connection billed per use (api_key, endpoint) and in weighted tokens for a subscription. unpriced names the models with no known price, counted at the price of the reference model. budget, when one is set, gives limit, spent, left, period, since and when it renews (resets, null for none). The provider does not report the remaining credit of an ordinary API key, so spend made outside DuckDock is not in these figures.',
+  input: z.object({ id: z.string() }),
+  run: ({ id }) => {
+    const c = getConnection(id);
+    if (!c) throw new CommandError('not_found', m().connectionNotFound);
+    return connectionSpend(c);
   },
 });
 

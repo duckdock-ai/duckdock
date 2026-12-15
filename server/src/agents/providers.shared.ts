@@ -52,7 +52,8 @@ const WHOLE = 100;
 const LOW_LEFT = 25;
 const NONE_LEFT = 10;
 export const leftOf = (w: UsageWindow): number => Math.round(WHOLE - Math.max(0, Math.min(WHOLE, w.used)));
-export const leftTone = (w: UsageWindow): 'warning' | 'error' | undefined => (leftOf(w) <= NONE_LEFT ? 'error' : leftOf(w) <= LOW_LEFT ? 'warning' : undefined);
+export const toneOfLeft = (percent: number): 'warning' | 'error' | undefined => (percent <= NONE_LEFT ? 'error' : percent <= LOW_LEFT ? 'warning' : undefined);
+export const leftShare = (left: number, limit: number): number => (limit > 0 ? Math.round((Math.max(0, Math.min(limit, left)) / limit) * WHOLE) : 0);
 
 export const FAILURES = ['missing', 'sign_in', 'rejected', 'billing', 'rate_limit', 'unreachable', 'timeout', 'model', 'unknown'] as const;
 export type Failure = (typeof FAILURES)[number];
