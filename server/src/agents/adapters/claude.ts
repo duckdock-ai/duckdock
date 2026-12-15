@@ -180,20 +180,26 @@ function toolResultEvents(msg: Extract<SDKMessage, { type: 'user' }>, took: Map<
   return events;
 }
 
-function resultEvents(msg: SDKResultMessage, ended: string | null): AgentEvent[] {
+const SESSION_GONE = /no conversation found with session id/i;
+function failedResult(msg: SDKResultMessage, resumed: boolean): AgentEvent {
+  if (msg.subtype === 'success') return { type: 'finished', ok: false, error: msg.result };
+  const said = (msg.errors ?? []).join('\n');
+  return { type: 'finished', ok: false, error: [m().claudeStoppedWith(msg.subtype), said].filter(Boolean).join('\n'), outOfTurns: msg.subtype === 'error_max_turns', ...(resumed && SESSION_GONE.test(said) ? { sessionGone: true } : {}) };
+}
+function resultEvents(msg: SDKResultMessage, ended: string | null, resumed: boolean): AgentEvent[] {
   if (ended) return [{ type: 'usage', turns: msg.num_turns }, { type: 'finished', ok: false, error: ended }];
-  const finished: AgentEvent = msg.subtype === 'success' && !msg.is_error ? { type: 'finished', ok: true } : { type: 'finished', ok: false, error: msg.subtype === 'success' ? msg.result : msg.subtype, outOfTurns: msg.subtype === 'error_max_turns' };
+  const finished: AgentEvent = msg.subtype === 'success' && !msg.is_error ? { type: 'finished', ok: true } : failedResult(msg, resumed);
   return [{ type: 'usage', turns: msg.num_turns }, finished];
 }
 
-function eventsOf(msg: SDKMessage, turns: Turns): AgentEvent[] {
+function eventsOf(msg: SDKMessage, turns: Turns, resumed: boolean): AgentEvent[] {
   if (msg.type === 'system' && msg.subtype === 'init') return [{ type: 'started', sessionId: msg.session_id, model: msg.model }];
   if (msg.type === 'system' && msg.subtype === 'compact_boundary') return [{ type: 'compacted', before: msg.compact_metadata.pre_tokens, after: msg.compact_metadata.post_tokens ?? 0 }];
   if (msg.type === 'system' && msg.subtype === 'api_retry') return [{ type: 'draft', draft: { kind: 'retry', attempt: msg.attempt, max: msg.max_retries, delayMs: msg.retry_delay_ms, error: String(msg.error) } }];
   if (msg.type === 'system' && msg.subtype === 'status') return [{ type: 'draft', draft: { kind: 'status', compacting: msg.status === 'compacting' } }];
   if (msg.type === 'assistant' && !msg.parent_tool_use_id && !msg.error) return assistantEvents(msg);
   if (msg.type === 'user' && !msg.parent_tool_use_id) return toolResultEvents(msg, turns.took);
-  if (msg.type === 'result') return resultEvents(msg, turns.ended);
+  if (msg.type === 'result') return resultEvents(msg, turns.ended, resumed);
   if (msg.type === 'rate_limit_event' && msg.rate_limit_info.status === 'rejected') return [{ type: 'limited', until: msg.rate_limit_info.resetsAt ? msg.rate_limit_info.resetsAt * MS_IN_SECOND : null }];
   return [];
 }
@@ -312,7 +318,7 @@ async function* claudeSession(spec: RunSpec): AsyncGenerator<AgentEvent> {
       if (msg.type === 'assistant' && !msg.parent_tool_use_id) turns.seen.add(msg.message.id);
       if (msg.type === 'result' && spec.streams) yield* await filled(session);
       yield* subagents.take(msg);
-      yield* eventsOf(msg, turns);
+      yield* eventsOf(msg, turns, !!spec.sessionId);
       if (msg.type === 'result') { finished = true; break; }
     }
   } finally {

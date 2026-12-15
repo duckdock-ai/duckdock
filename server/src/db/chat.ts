@@ -55,7 +55,7 @@ export function openConversation(projectId: string, id?: string): Conversation {
   announce({ type: 'chat_cleared', project_id: projectId });
   return next;
 }
-export function updateConversation(id: string, f: Partial<Pick<Conversation, 'title' | 'archived' | 'session_id' | 'session_runtime' | 'mode' | 'remembered' | 'rewound' | 'resume_at' | 'context' | 'ran_on'>>) {
+export function updateConversation(id: string, f: Partial<Pick<Conversation, 'title' | 'archived' | 'session_id' | 'session_runtime' | 'session_connection' | 'mode' | 'remembered' | 'rewound' | 'resume_at' | 'context' | 'ran_on'>>) {
   const c = getConversation(id);
   if (!c) return;
   setConversation(id, f);
@@ -111,7 +111,7 @@ export function branchConversation(from: Conversation, { title, session_id, sess
   const branch = createConversation(from.project_id);
   const lines = orm.select().from(chat).where(and(eq(chat.conversation_id, from.id), before === null ? undefined : lt(chat.id, before))).orderBy(asc(chat.id)).all();
   orm.transaction((tx) => {
-    tx.update(conversations).set({ title, session_id, session_runtime, mode: from.mode }).where(eq(conversations.id, branch.id)).run();
+    tx.update(conversations).set({ title, session_id, session_runtime, session_connection: session_id ? from.session_connection : '', mode: from.mode }).where(eq(conversations.id, branch.id)).run();
     for (const line of lines) tx.insert(chat).values({ project_id: line.project_id, ts: line.ts, role: line.role, text: line.text, images: line.images, outcome: line.outcome, conversation_id: branch.id, uuid: (line.uuid && uuids.get(line.uuid)) ?? null }).run();
   });
   announce({ type: 'conversations', project_id: from.project_id });

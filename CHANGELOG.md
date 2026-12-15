@@ -5,6 +5,15 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- A conversation with the lead agent keeps working after the model account changes. When the lead now runs on
+  another connection, or Claude Code no longer finds the conversation's session, the lead agent continues in a
+  new session with a summary of the chat so far and its latest turns, and says so in one line. Before, every
+  message failed and Retry failed the same way.
+- A failed answer of the lead agent says what went wrong in plain words with Claude Code's own message under
+  it, instead of the words of a connection test and a bare `error_during_execution`.
+
 ## 0.1.2 — 2026-12-15
 
 ### New

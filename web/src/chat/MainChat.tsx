@@ -379,7 +379,7 @@ function FailureLine({ line, onRetry }: { line: ChatLine; onRetry?: (() => void)
   const t = useT();
   const failure = modelFailure(line.text);
   if (!failure) return null;
-  const words = t.models.failures[failure.reason];
+  const words = { ...t.models.failures, ...t.chat.turnFailures }[failure.reason];
   return (
     <div className="ran-line failed">
       <Text weight="semibold">{t.chat.leadFailed(words.label)}</Text>
