@@ -1,8 +1,7 @@
 import { GIB } from './units.js';
-import type { SpendUnit } from '../shapes/budget.shared.js';
-const CENTS = 2;
-const amountIn = (locale: string, unit: SpendUnit, amount: number) => (unit === 'usd' ? `$${amount.toFixed(CENTS)}` : Math.round(amount).toLocaleString(locale));
+import { dollarsText, type SpendUnit } from '../shapes/budget.shared.js';
 import { ON_BY_DEFAULT } from '../shapes/ruleDefaults.shared.js';
+const amountIn = (locale: string, unit: SpendUnit, amount: number) => (unit === 'usd' ? dollarsText(amount) : Math.round(amount).toLocaleString(locale));
 export type Language = 'ru' | 'en';
 export const LANGUAGES: Language[] = ['ru', 'en'];
 export interface StepLimits { started: string; turns: number; minutes: number; budget: number; left: number }

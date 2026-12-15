@@ -125,3 +125,8 @@ test('a budget whose start is still ahead counts nothing yet', () => {
   expect(budgetWindow('month', ahead, new Date(2026, 4, 9).getTime()).from).toBe(ahead);
   expect(budgetWindow('day', ahead, new Date(2026, 4, 9).getTime()).from).toBe(ahead);
 });
+
+test('a budget under a cent is named with its digits when it stops a run', () => {
+  expect(m().budgetSpent('Tiny', 0.003, 'usd')).toContain('($0.0030)');
+  expect(m().budgetSpent('Gift', 200, 'usd')).toContain('($200.00)');
+});
