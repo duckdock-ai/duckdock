@@ -42,12 +42,14 @@ export const trustsRepoSettings = (project: { repo_settings: string }): boolean 
 const RUNTIME_SETTINGS = ['.claude', '.mcp.json'];
 const STATUS_PATH_AT = 3;
 export interface KeptFrom { folder: string; paths: string[] }
-const sameFile = (one: string, other: string): boolean => isFile(one) && isFile(other) && readFileSync(one).equals(readFileSync(other));
+const bytesOf = (path: string): Buffer | null => (existsSync(path) && statSync(path).isFile() ? readFileSync(path) : null);
+const sameFile = (one: string, other: string): boolean => { const mine = bytesOf(one); const theirs = bytesOf(other); return mine !== null && theirs !== null && mine.equals(theirs); };
+const keptUnder = (kept: KeptFrom, path: string) => kept.paths.some((one) => path === one || path.startsWith(`${one}/`));
 export async function repoSettingsChanged(cwd: string, base: string, kept: KeptFrom = { folder: cwd, paths: [] }): Promise<boolean> {
   try {
     const committed = await git(cwd, 'diff', '--name-only', `${base}...HEAD`, '--', ...RUNTIME_SETTINGS);
     const open = (await git(cwd, 'status', '--porcelain', '--untracked-files=all', '--ignored', '--', ...RUNTIME_SETTINGS)).split('\n').filter(Boolean).map((line) => line.slice(STATUS_PATH_AT));
-    const carried = (path: string) => kept.paths.includes(path) && sameFile(join(cwd, path), join(kept.folder, path));
+    const carried = (path: string) => keptUnder(kept, path) && sameFile(join(cwd, path), join(kept.folder, path));
     return Boolean(committed.trim()) || open.some((path) => !carried(path));
   } catch { return true; }
 }

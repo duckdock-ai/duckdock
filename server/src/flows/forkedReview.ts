@@ -7,6 +7,7 @@ import { emptyOutcome } from './runtools.js';
 import { type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
 import { trustsRepoSettings } from '../agents/adapters/projectRules.js';
+import { repoSettingsNow } from './repoSettings.js';
 import { handleAgentEvent, noAgentEvents, type AgentEventHandlers, type RunSpec } from '../agents/adapters/types.js';
 import { existsSync } from 'node:fs';
 import { getConnection, getProject, markRunReviewable, reviewableRun, getTask, listAgents } from '../db.js';
@@ -67,7 +68,9 @@ export async function forkedReview(taskId: string, prompt: string, allowed: (too
   try {
     const model = serviceRun(role, { model: kept.spec.model, connectionId: kept.connectionId }).model;
     told.model = model;
-    for await (const ev of kept.runtime.start({ ...kept.spec, model, prompt, images: [], sessionId: kept.sessionId, fork: true, abort: new AbortController(), tools: { ...kept.spec.tools, ...own.tools }, native: own.native, guard })) {
+    const project = getProject(kept.ctx.projectId);
+    const repoSettings = project ? await repoSettingsNow(project, kept.spec.cwd) : false;
+    for await (const ev of kept.runtime.start({ ...kept.spec, repoSettings, model, prompt, images: [], sessionId: kept.sessionId, fork: true, abort: new AbortController(), tools: { ...kept.spec.tools, ...own.tools }, native: own.native, guard })) {
       handleAgentEvent(onReviewEvent, ev, { told });
     }
   } finally { own.close(); }
