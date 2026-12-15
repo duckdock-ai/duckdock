@@ -3,10 +3,10 @@ import { m } from './platform/i18n.js';
 import { createAgent, listAgents } from './db/agents.js';
 import { createConnection, listConnections } from './db/connections.js';
 import { promptHash } from './agents/seeds.js';
-import { openStorage } from './db/open.js';
-import { loadLanguage } from './db/settings.js';
+import { whenOpened } from './db/open.js';
 
 export { newId } from './db/core.js';
+export { openDatabase } from './db/open.js';
 export * from './db/types.js';
 export * from './db/transfer.js';
 export * from './db/settings.js';
@@ -67,8 +67,4 @@ function seedStarters(): void {
   }
 }
 
-export function openDatabase(): void {
-  openStorage();
-  loadLanguage();
-  seedStarters();
-}
+whenOpened(seedStarters);
