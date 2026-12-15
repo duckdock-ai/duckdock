@@ -81,6 +81,7 @@ import './plugins/settingCommands.js';
 import { projectProperties } from './fields/properties.js';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import { MAX_REQUEST_BYTES } from './fields/uploads.shared.js';
 import { runtimeInfo } from './agents/adapters/index.js';
 import { handleBridge } from './flows/bridge.js';
 import { handleOperator } from './chat/operator.js';
@@ -304,7 +305,7 @@ setInterval(expireOldSnapshots, ARCHIVE_SWEEP_MS).unref();
 forgetListening(DUCKDOCK_HOME);
 function listen(): Bun.Server<undefined> {
   try {
-    return Bun.serve({ fetch: app.fetch, port: askedPort(), hostname: LOOPBACK, idleTimeout: NO_IDLE_TIMEOUT });
+    return Bun.serve({ fetch: app.fetch, port: askedPort(), hostname: LOOPBACK, idleTimeout: NO_IDLE_TIMEOUT, maxRequestBodySize: MAX_REQUEST_BYTES });
   } catch (e) {
     if (!(e instanceof Error && 'code' in e && e.code === PORT_TAKEN)) throw e;
     console.error(m().portTaken(askedPort()));

@@ -2,9 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DUCKDOCK_HOME } from './home.js';
+import { m } from './i18n.js';
 
 const TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
-const MAX_BYTES = 5_242_880;
+const MIB = 1_048_576;
+const MAX_PICTURE_MIB = 5;
+const MAX_BYTES = MAX_PICTURE_MIB * MIB;
 const MAX_SHOWN = 6;
 const NAME = /^[\w-]+\.(png|jpg|webp|gif)$/;
 const REFERENCE = /\/api\/files\/([\w-]+\.(?:png|jpg|webp|gif))/g;
@@ -16,8 +19,8 @@ export const isFileName = (name: string) => NAME.test(name);
 export function saveFile(type: unknown, data: unknown): string {
   const ext = TYPES[String(type)];
   const bytes = Buffer.from(typeof data === 'string' ? data : '', 'base64');
-  if (!ext) throw new Error('Only PNG, JPEG, WebP and GIF pictures can be attached.');
-  if (!bytes.length || bytes.length > MAX_BYTES) throw new Error('The picture is empty or larger than 5 MB.');
+  if (!ext) throw new Error(m().pictureType);
+  if (!bytes.length || bytes.length > MAX_BYTES) throw new Error(m().pictureSize(MAX_PICTURE_MIB));
   const name = `${randomUUID()}.${ext}`;
   writeFileSync(join(filesDir(), name), bytes);
   return `/api/files/${name}`;

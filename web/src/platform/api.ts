@@ -1,5 +1,6 @@
 import { takesTaskAgent } from '../../../server/src/shapes/steps.shared';
 import { REQUEST_HEADER } from '../../../server/src/platform/request.shared';
+import { MAX_REQUEST_MIB, TOO_LARGE_STATUS } from '../../../server/src/fields/uploads.shared';
 import type { PluginUi } from '../../../server/src/plugins/ui.shared';
 import type { ConnectionSpend } from '../../../server/src/shapes/budget.shared';
 import type { Performer } from '../../../server/src/shapes/performers.shared';
@@ -182,7 +183,7 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === SIGNED_OUT) window.dispatchEvent(new Event('duckdock-signin'));
-  if (!res.ok) throw new Error(data.error ?? currentDict().common.httpError(res.status));
+  if (!res.ok) throw new Error(data.error ?? (res.status === TOO_LARGE_STATUS ? currentDict().common.requestTooLarge(MAX_REQUEST_MIB) : currentDict().common.httpError(res.status)));
   return data;
 }
 

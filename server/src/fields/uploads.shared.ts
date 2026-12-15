@@ -1,0 +1,7 @@
+const MIB = 1_048_576;
+const FORM_ROOM_MIB = 1;
+export const MAX_INPUT_FILE_MIB = 200;
+export const MAX_INPUT_FILE_BYTES = MAX_INPUT_FILE_MIB * MIB;
+export const MAX_REQUEST_MIB = MAX_INPUT_FILE_MIB + FORM_ROOM_MIB;
+export const MAX_REQUEST_BYTES = MAX_REQUEST_MIB * MIB;
+export const TOO_LARGE_STATUS = 413;

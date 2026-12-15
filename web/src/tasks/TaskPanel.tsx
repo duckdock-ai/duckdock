@@ -307,7 +307,7 @@ function Overview({ task, state, editable, act, notify }: Pick<Props, 'task' | '
 function TaskDescription({ task, editable, notify }: Pick<Props, 'task' | 'notify'> & { editable: boolean }) {
   const [description, setDescription] = useState(task.description);
   const mentions = usePageMentions(task.project_id);
-  if (editable) return <KnowledgeEditor compact flat mentions={mentions} value={description} onChange={(next) => { setDescription(next); api(`/tasks/${task.id}`, 'PATCH', { description: next }).catch((e) => notify(e.message)); }} />;
+  if (editable) return <KnowledgeEditor compact flat mentions={mentions} notify={notify} value={description} onChange={(next) => { setDescription(next); api(`/tasks/${task.id}`, 'PATCH', { description: next }).catch((e) => notify(e.message)); }} />;
   return task.description ? <div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{task.description}</Markdown></div> : null;
 }
 
