@@ -1,5 +1,7 @@
 import { GIB } from './units.js';
+import { dollarsText, type SpendUnit } from '../shapes/budget.shared.js';
 import { ON_BY_DEFAULT } from '../shapes/ruleDefaults.shared.js';
+const amountIn = (locale: string, unit: SpendUnit, amount: number) => (unit === 'usd' ? dollarsText(amount) : Math.round(amount).toLocaleString(locale));
 export type Language = 'ru' | 'en';
 export const LANGUAGES: Language[] = ['ru', 'en'];
 export interface StepLimits { started: string; turns: number; minutes: number; budget: number; left: number }
@@ -1066,7 +1068,7 @@ const ru = {
   projectBudgetSpent: (name: string, budget: number) => `Дневной лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова завтра или после увеличения лимита.`,
   projectWeekBudgetSpent: (name: string, budget: number) => `Недельный лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова, когда за семь дней потратится меньше, или после увеличения лимита.`,
   leadWeekBudgetSpent: (name: string, budget: number) => `Недельный лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан, поэтому главный агент не отвечает. Он снова ответит, когда за семь дней потратится меньше, или после увеличения лимита в настройках проекта.`,
-  budgetSpent: (name: string, budget: number) => `Дневной лимит токенов подключения «${name}» (${budget.toLocaleString('ru')}) исчерпан. Задача продолжится завтра или после увеличения бюджета.`,
+  budgetSpent: (name: string, budget: number, unit: SpendUnit) => `Бюджет подключения «${name}» (${amountIn('ru', unit, budget)}) исчерпан. Запуски через него ждут, пока бюджет обновится или его увеличат.`,
 
   deniedByPolicy: 'Запрещено политикой DuckDock',
   mcpRateLimited: (seconds: number) => `Слишком много вызовов инструментов DuckDock подряд. Подожди ${seconds} с и повтори.`,
@@ -1285,6 +1287,9 @@ const ru = {
     reviewing: (name: string) => `${name} смотрит незакоммиченные изменения…`,
     reviewAsk: (diff: string) => `Проверь эти изменения в папке:\n\n${diff}`,
     busy: 'Агент ещё работает: дождитесь конца хода или остановите его.',
+    nothingToUndo: 'Прошлый ход ничего не изменил в папке — откатывать нечего.',
+    undone: (count: number) => `Изменения прошлого хода отменены, файлов: ${count}.`,
+    wasUndone: (paths: string[]) => `Человек отменил изменения твоего прошлого хода: эти файлы снова такие, какими были до него — ${paths.join(', ')}. Не возвращай их сам; делай то, что сказано ниже.`,
     taskMade: (id: string, title: string) => `Задача ${id} «${title}» создана и запущена в своей копии.`,
     digest: {
       untitled: 'Продолжение работы из терминала',
@@ -1383,11 +1388,15 @@ const ru = {
       modelHint: '  /model <id> — выбрать на следующий ход',
       modelSet: (model: string) => `Следующий ход — на ${model}.`,
       checking: 'Запускаю проверку проекта…',
+      undoTitle: (count: number) => `Прошлый ход изменил файлов: ${count}. Вернуть их, как было до него?`,
+      undoAsk: 'y — вернуть · любой другой ответ — оставить как есть',
+      undoKept: 'Оставлено как есть.',
+      undoNothing: 'Прошлый ход ничего не изменил в папке.',
       facts: { server: 'сервер', project: 'проект', folder: 'папка', agent: 'агент', runtime: 'среда', model: 'модель', mode: 'режим', tokens: 'токены' },
-      args: { help: '', model: '[id]', runtime: '[id]', mode: '[ask|edits|all]', task: '[что сделать]', check: '', review: '', new: '', copy: '', status: '', quit: '' },
+      args: { help: '', model: '[id]', runtime: '[id]', mode: '[ask|edits|all]', task: '[что сделать]', check: '', review: '', undo: '', new: '', copy: '', status: '', quit: '' },
       about: {
         help: 'эта справка', model: 'модель на следующий ход', runtime: 'Claude Code, Codex или DuckDock', mode: 'когда спрашивать разрешение',
-        task: 'отдать разговор задаче на доске, в своей копии', check: 'проверка проекта в этой папке', review: 'ревьюер смотрит незакоммиченное',
+        task: 'отдать разговор задаче на доске, в своей копии', check: 'проверка проекта в этой папке', review: 'ревьюер смотрит незакоммиченное', undo: 'отменить изменения прошлого хода',
         new: 'новая сессия в этой папке', copy: 'скопировать последний ответ', status: 'папка, проект, среда, модель', quit: 'выйти',
       },
       keys: [{ keys: 'Enter', what: 'отправить; пока агент работает — в очередь' }, { keys: 'Tab', what: 'дополнить команду; пока агент работает — отправить сразу' }, { keys: 'Esc', what: 'остановить; ожидавшее вернётся в поле' }, { keys: 'Shift+Tab', what: 'сменить режим разрешений' }, { keys: 'Ctrl+O', what: 'развернуть последний свёрнутый вывод' }, { keys: '↑ ↓', what: 'прежние сообщения' }, { keys: 'Ctrl+C', what: 'очистить поле, остановить, выйти' }],
@@ -2467,7 +2476,7 @@ const en: typeof ru = {
   projectBudgetSpent: (name, budget) => `The daily token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again tomorrow or after the limit is raised.`,
   projectWeekBudgetSpent: (name, budget) => `The weekly token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again once the last seven days spent less, or after the limit is raised.`,
   leadWeekBudgetSpent: (name, budget) => `The weekly token limit of project "${name}" (${budget.toLocaleString('en')}) is used up, so the lead agent does not answer. It answers again once the last seven days spent less, or after the limit is raised in the project settings.`,
-  budgetSpent: (name, budget) => `The daily token limit of connection "${name}" (${budget.toLocaleString('en')}) is used up. The task continues tomorrow or after the limit is raised.`,
+  budgetSpent: (name, budget, unit) => `The budget of connection "${name}" (${amountIn('en', unit, budget)}) is used up. Runs through it wait until the budget renews or is raised.`,
 
   deniedByPolicy: 'Denied by DuckDock policy',
   mcpRateLimited: (seconds) => `Too many DuckDock tool calls in a row. Wait ${seconds} s and try again.`,
@@ -2686,6 +2695,9 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     reviewing: (name) => `${name} is reviewing the uncommitted changes…`,
     reviewAsk: (diff) => `Review these changes in the folder:\n\n${diff}`,
     busy: 'The agent is still working: wait for the turn to end or stop it.',
+    nothingToUndo: 'The last turn changed nothing in the folder; there is nothing to undo.',
+    undone: (count) => `The changes of the last turn were undone, files: ${count}.`,
+    wasUndone: (paths) => `The person undid the changes of your last turn: these files are back as they were before it: ${paths.join(', ')}. Do not redo them on your own; do what is said below.`,
     taskMade: (id, title) => `Task ${id} "${title}" is created and started in its own copy.`,
     digest: {
       untitled: 'Continue the work from the terminal',
@@ -2784,11 +2796,15 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
       modelHint: '  /model <id> to choose for the next turn',
       modelSet: (model) => `The next turn runs on ${model}.`,
       checking: 'Running the project check…',
+      undoTitle: (count) => `The last turn changed ${count === 1 ? 'one file' : `${count} files`}. Put ${count === 1 ? 'it' : 'them'} back as before it?`,
+      undoAsk: 'y to put them back · any other answer keeps them',
+      undoKept: 'Kept as they are.',
+      undoNothing: 'The last turn changed nothing in the folder.',
       facts: { server: 'server', project: 'project', folder: 'folder', agent: 'agent', runtime: 'runtime', model: 'model', mode: 'mode', tokens: 'tokens' },
-      args: { help: '', model: '[id]', runtime: '[id]', mode: '[ask|edits|all]', task: '[what to do]', check: '', review: '', new: '', copy: '', status: '', quit: '' },
+      args: { help: '', model: '[id]', runtime: '[id]', mode: '[ask|edits|all]', task: '[what to do]', check: '', review: '', undo: '', new: '', copy: '', status: '', quit: '' },
       about: {
         help: 'this help', model: 'the model for the next turn', runtime: 'Claude Code, Codex or DuckDock', mode: 'when to ask for approval',
-        task: 'hand the conversation to a board task in its own copy', check: 'the project check in this folder', review: 'a reviewer reads the uncommitted change',
+        task: 'hand the conversation to a board task in its own copy', check: 'the project check in this folder', review: 'a reviewer reads the uncommitted change', undo: 'undo the file changes of the last turn',
         new: 'a new session in this folder', copy: 'copy the last answer', status: 'folder, project, runtime, model', quit: 'quit',
       },
       keys: [{ keys: 'Enter', what: 'send; while the agent works it waits' }, { keys: 'Tab', what: 'complete a command; while the agent works, send now' }, { keys: 'Esc', what: 'stop; waiting messages come back to the input' }, { keys: 'Shift+Tab', what: 'change the approval mode' }, { keys: 'Ctrl+O', what: 'show the last folded output whole' }, { keys: '↑ ↓', what: 'earlier messages' }, { keys: 'Ctrl+C', what: 'clear the input, stop, quit' }],

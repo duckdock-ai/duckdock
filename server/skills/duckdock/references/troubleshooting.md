@@ -101,8 +101,8 @@ Providers and local models.
 ### The interface on another machine
 
 The server listens on this machine only. To open the interface from another machine, start DuckDock with
-`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name with
-`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`, names separated by commas). Open DuckDock to people by invite
+`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and list the name or address you reach it by with
+`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`, separated by commas); only loopback addresses count without it. Open DuckDock to people by invite
 first: otherwise everyone who reaches it controls it. `duckdock server run` refuses to listen beyond this
 machine until then, and `duckdock doctor` warns about it.
 
@@ -252,7 +252,7 @@ Three other things stop a run. They look similar and are not the same.
 | What | Where it is set | What happens |
 |---|---|---|
 | The token limit of a task, or of a project per day or per week | Project settings | The run does not start, or a running one stops at its next tool call; the task stops with an explanation and waits for a person. Past the daily or weekly limit the lead agent doesn't answer either, until the window frees up or the limit is raised. The limits count tokens weighted by price; see Tokens and spend. |
-| *Daily token limit* of a connection | The connection | The connection is not given to an agent; the run moves to the next one that fits. |
+| *Budget* of a connection | The connection, until the budget renews or is raised | The connection is not given to an agent; the run moves to the next one that fits. |
 | The turn limit of an agent | The agent | The step goes on hold with the session kept; a repeated start continues from the same place. |
 
 ### Sign-in expiry

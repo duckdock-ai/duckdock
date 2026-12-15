@@ -75,7 +75,7 @@ Three other things stop a run. They look similar and are not the same.
 | What | Where it is set | What happens |
 |---|---|---|
 | The token limit of a task, or of a project per day or per week | [Project settings](../concepts/projects.md#spending-limits) | The run does not start, or a running one stops at its next tool call; the task stops with an explanation and waits for a person. Past the daily or weekly limit the lead agent doesn't answer either, until the window frees up or the limit is raised. The limits count tokens weighted by price; see [Tokens and spend](../concepts/tokens-and-spend.md). |
-| <Label>Daily token limit</Label> of a connection | The connection | The connection is not given to an agent; the run moves to the next one that fits. |
+| <Label>Budget</Label> of a connection | The connection, until the budget renews or is raised | The connection is not given to an agent; the run moves to the next one that fits. |
 | The turn limit of an agent | The agent | The step goes on hold with the session kept; a repeated start continues from the same place. |
 
 ## Sign-in expiry
