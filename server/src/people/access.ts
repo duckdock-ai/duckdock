@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { CommandError, allows, mayManage, run, type Effect } from '../platform/command.js';
 import { HTTP, OPERATOR_MCP_PATH, body, command, connectWith, refusal, type Ctx, type Env } from '../platform/http.js';
 import { getLanguage, m } from '../platform/i18n.js';
-import { SESSION_SECONDS, browserKeyFor, hasAccessKey, identify, openLink, joinByInvite, localKey, mode, ownerInvite, ACTIVITY, peopleAccessKey, peopleApprove, peopleInvite, peopleInviteRevoke, peopleList, peopleMode, peopleRemove, peopleRename, peopleRoles, peopleSignOutEverywhere, peopleUpdate, setActivity, setWhereabouts, signOut, waits } from './people.ee.js';
+import { SESSION_SECONDS, browserKeyFor, forgetBrowser, hasAccessKey, identify, openLink, joinByInvite, localKey, mode, ownerInvite, ACTIVITY, peopleAccessKey, peopleApprove, peopleInvite, peopleInviteRevoke, peopleList, peopleMode, peopleRemove, peopleRename, peopleRoles, peopleSignOutEverywhere, peopleUpdate, setActivity, setWhereabouts, signOut, waits } from './people.ee.js';
 const MAX_WHERE_CHARS = 64;
 const MAX_SECRET_CHARS = 256;
 const JOIN_PATH = '/join/';
@@ -42,8 +42,9 @@ export const gate: MiddlewareHandler<Env> = async (c, next) => {
   return next();
 };
 
+const behindHttps = (c: Ctx) => c.req.header('x-forwarded-proto') === 'https';
 function keep(c: Ctx, session: string) {
-  setCookie(c, SESSION_COOKIE, session, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_SECONDS, secure: c.req.header('x-forwarded-proto') === 'https' });
+  setCookie(c, SESSION_COOKIE, session, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_SECONDS, secure: behindHttps(c) });
 }
 
 const LocalSignIn = z.object({ code: z.string().max(MAX_SECRET_CHARS).optional(), key: z.string().max(MAX_SECRET_CHARS).optional() });
@@ -51,7 +52,7 @@ function signInBrowser(c: Ctx, given: unknown) {
   const parsed = LocalSignIn.safeParse(given);
   const key = parsed.success ? browserKeyFor(parsed.data) : null;
   if (!key) return c.json({ error: m().needLocalKey }, HTTP.unauthorized);
-  setCookie(c, LOCAL_COOKIE, key, { httpOnly: true, sameSite: 'Strict', path: '/', maxAge: SESSION_SECONDS });
+  setCookie(c, LOCAL_COOKIE, key, { httpOnly: true, sameSite: 'Strict', path: '/', maxAge: SESSION_SECONDS, secure: behindHttps(c) });
   return c.json({ ok: true });
 }
 
@@ -71,7 +72,13 @@ export function peopleRoutes(app: Hono<Env>) {
     try { const { person, session } = joinByInvite(await c.req.json()); keep(c, session); return c.json({ id: person.id, name: person.name }); }
     catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
   });
-  app.post('/api/logout', (c) => { signOut(getCookie(c, SESSION_COOKIE)); deleteCookie(c, SESSION_COOKIE, { path: '/' }); return c.json({ ok: true }); });
+  app.post('/api/logout', (c) => {
+    signOut(getCookie(c, SESSION_COOKIE));
+    forgetBrowser(getCookie(c, LOCAL_COOKIE));
+    deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    deleteCookie(c, LOCAL_COOKIE, { path: '/' });
+    return c.json({ ok: true });
+  });
 
   app.patch('/api/me', async (c) => command(c, peopleRename, await c.req.json()));
   app.post('/api/me/sign-out-everywhere', (c) => {
