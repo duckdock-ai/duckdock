@@ -12,6 +12,14 @@ const RUNTIME_ABOUT_RU: Record<string, string> = {
   codex: 'Программа Codex CLI: вход ChatGPT или ключ OpenAI',
   duckdock: 'Собственный цикл DuckDock: модели по ключу API (Anthropic, OpenAI) или со своим адресом, например Ollama. Подписка Claude здесь не работает.',
 };
+const RUNTIME_MISSING_RU: Record<string, string> = {
+  'claude-code': 'Даёт вход по подписке Claude. Модели Claude по ключу API и свои адреса моделей работают и без него, на собственном движке DuckDock. Установите одной командой:',
+  codex: 'Модели GPT по вашему ключу OpenAI работают на собственном движке DuckDock; программа Codex нужна, только если хотите вход ChatGPT или её собственный цикл. Установите одной командой:',
+};
+const RUNTIME_MISSING_EN: Record<string, string> = {
+  'claude-code': 'Adds signing in with a Claude subscription. Claude models by API key and own model addresses work without it, on DuckDock’s own engine. Install it with one command:',
+  codex: 'GPT models through your OpenAI key run on DuckDock’s own engine; the Codex program is optional. It adds a ChatGPT sign-in and its own loop. Install it with one command:',
+};
 const RUNTIME_ABOUT_EN: Record<string, string> = {
   'claude-code': 'The Claude Code program: a Claude subscription, an API key or an own model address',
   codex: 'The Codex CLI program: a ChatGPT sign-in or an OpenAI key',
@@ -1907,7 +1915,9 @@ const ru = {
     readOnly: 'Только чтение', readOnlyDescription: 'Агент читает проект и запускает команды, но файлы проекта не меняет — на любом шаге.',
     runtime: 'Рантайм',
     notInstalled: (label: string) => `${label} (не установлен)`,
-    runtimeMissing: 'Не найден на этой машине: задачи уйдут в «Остановлено»',
+    runtimeGone: 'Не найден на этой машине: задачи уйдут в «Остановлено». Выберите установленную среду или установите эту.',
+    runtimeMissing: RUNTIME_MISSING_RU,
+    missingTitle: 'Можно установить', installCopied: 'Команда скопирована',
     runtimeAbout: RUNTIME_ABOUT_RU,
     model: 'Модель',
     modelPlaceholder: 'По умолчанию рантайма',
@@ -4316,7 +4326,9 @@ const en: Dict = {
     readOnly: 'Read only', readOnlyDescription: 'The agent reads the project and runs commands, but never changes the project files — on any step.',
     runtime: 'Runtime',
     notInstalled: (label) => `${label} (not installed)`,
-    runtimeMissing: 'Not found on this machine: tasks will end up in “Stopped”',
+    runtimeGone: 'Not found on this machine: tasks will end up in “Stopped”. Pick an installed engine or install this one.',
+    runtimeMissing: RUNTIME_MISSING_EN,
+    missingTitle: 'Can be installed', installCopied: 'Command copied',
     runtimeAbout: RUNTIME_ABOUT_EN,
     model: 'Model',
     modelPlaceholder: 'Runtime default',
