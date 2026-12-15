@@ -15,6 +15,7 @@ import { ModelError, type ModelErrorKind } from './adapters/duckdock/transcript.
 import type { AgentEventOf } from './adapters/types.js';
 import { directApiOf, type DirectApi } from './directApi.js';
 import { present } from '../platform/present.shared.js';
+import { checkRun, claudeSpent, codexSpent, type Checked } from './checkRuns.js';
 
 const IV_BYTES = 12;
 const PROBE_TIMEOUT_MS = 90_000;
@@ -118,7 +119,7 @@ const servedModel = async (c: Connection, api: DirectApi): Promise<string> => mo
 async function probeDirect(c: Connection, api: DirectApi): Promise<void> {
   const model = await servedModel(c, api);
   if (!model) throw new Error(m().endpointModelRequired);
-  await api.ask(c, { system: 'Answer briefly.', prompt: PROBE_PROMPT }, model);
+  await checkRun(c, DUCKDOCK_RUNTIME, model, async () => ({ spent: (await api.ask(c, { system: 'Answer briefly.', prompt: PROBE_PROMPT }, model)).spent, model }));
 }
 
 export const codexProbeEnv = (c: Connection): Record<string, string> => agentEnv(connectionEnv(c));
@@ -133,20 +134,26 @@ async function probe(c: Connection, runs: boolean): Promise<void> {
   const outdated = c.runtime === 'claude-code' ? await claudeCodeRefusal() : null;
   if (outdated) throw new Missing(outdated);
   if (c.runtime === 'codex') {
-    await new Promise<void>((resolve, reject) => execFile('codex', ['exec', '--json', PROBE_PROMPT],
-      { timeout: PROBE_TIMEOUT_MS, env: codexProbeEnv(c) }, (err, _out, stderr) => (err ? reject(new Error(stderr.trim().slice(-PROBE_ERROR_CHARS) || err.message)) : resolve())));
+    await checkRun(c, c.runtime, '', () => new Promise<Checked>((resolve, reject) => execFile('codex', ['exec', '--json', PROBE_PROMPT],
+      { timeout: PROBE_TIMEOUT_MS, env: codexProbeEnv(c) }, (err, out, stderr) => (err ? reject(new Error(stderr.trim().slice(-PROBE_ERROR_CHARS) || err.message)) : resolve({ spent: codexSpent(out), model: '' })))));
     return;
   }
+  await checkRun(c, c.runtime, '', () => claudeProbe(c));
+}
+
+async function claudeProbe(c: Connection): Promise<Checked> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), PROBE_TIMEOUT_MS);
+  let model = '';
   try {
     for await (const msg of query({
       prompt: PROBE_PROMPT,
       options: { abortController: abort, maxTurns: 1, settingSources: [], allowedTools: [], env: agentEnv(connectionEnv(c)) },
     })) {
+      if (msg.type === 'system' && msg.subtype === 'init') model = msg.model;
       if (msg.type === 'result') {
         if (msg.subtype !== 'success' || msg.is_error) throw new Error(msg.subtype === 'success' ? msg.result : msg.subtype);
-        return;
+        return { spent: claudeSpent(msg.usage), model };
       }
     }
     throw new Error(m().sessionNoResult);
