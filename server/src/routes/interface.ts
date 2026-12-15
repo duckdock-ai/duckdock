@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Env } from '../platform/http.js';
 
 const Settings = z.object({ DUCKDOCK_WEB_DIST: z.string().min(1).optional() });
-const SERVER_PATHS = ['/api', '/mcp', '/hooks'];
+const SERVER_PATHS = ['/api', '/mcp', '/hooks', '/v1'];
 const PAGE = 'index.html';
 
 const toServer = (path: string) => SERVER_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));

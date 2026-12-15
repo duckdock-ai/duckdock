@@ -9,6 +9,7 @@ const MAX_WHERE_CHARS = 64;
 const MAX_SECRET_CHARS = 256;
 const JOIN_PATH = '/join/';
 import { z } from 'zod';
+import { apiTokenCreate, apiTokenList, apiTokenRevoke } from './apiTokens.js';
 import { LOCAL_HEADER, OPEN_LINK_PATH } from '../platform/request.shared.js';
 
 const SESSION_COOKIE = 'duckdock_session';
@@ -77,6 +78,9 @@ export function peopleRoutes(app: Hono<Env>) {
     try { keep(c, run(peopleSignOutEverywhere, {}, c.get('actor')).session); return c.json({ ok: true }); }
     catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
   });
+  app.get('/api/me/api-tokens', (c) => command(c, apiTokenList, {}));
+  app.post('/api/me/api-tokens', async (c) => command(c, apiTokenCreate, await c.req.json()));
+  app.delete('/api/me/api-tokens/:id', (c) => command(c, apiTokenRevoke, { id: c.req.param('id') }));
   app.get('/api/me/access-key', (c) => ownAccess(c, '', hasAccessKey(c.get('actor'))));
   app.post('/api/me/access-key', (c) => {
     try { return ownAccess(c, run(peopleAccessKey, {}, c.get('actor')).key, true); } catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }

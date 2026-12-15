@@ -6,6 +6,7 @@ version is cut is in `RELEASING.md`.
 ## Unreleased
 
 - **Signed inbound webhooks.** A project can take events its services push: each webhook has its own address and secret, checks GitHub's `X-Hub-Signature-256` or DuckDock's timed signature, refuses replays, stale and oversized deliveries, and starts a task that raises `service.event` for the project rules. Settings › Automation › Webhooks adds, copies, rotates and revokes them and shows recent deliveries.
+- **An OpenAI-compatible API.** `POST /v1/chat/completions` (whole or streamed) and `GET /v1/models` let an editor or a script talk to the lead agent of a project or start a named agent as a task, with the rights of the person whose API token it uses. Tokens are made and revoked in Settings › Accounts › API tokens; callers cannot bring their own tools.
 - **Cheaper, less forgetful compaction in DuckDock's own runtime.** Near the window the agent first loses only the text of old tool outputs, kept in files it can read again; a summary is written only when that is not enough. On the recall eval with a small local model it kept 94% of the planted facts against 39% for the summary.
 - **Agents search the whole project, not only its pages.** Knowledge search now also covers the
   documents of the repository (README and `docs/`, in place, from the main branch), past tasks and

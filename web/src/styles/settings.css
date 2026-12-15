@@ -485,3 +485,7 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .hook-task { display: flex; justify-content: flex-end; }
 .hook-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-family-code); font-size: 12px; }
 @container setpage (max-width: 560px) { .hook-row-head { flex-direction: column; align-items: flex-start; } .hook-deliveries li { grid-template-columns: minmax(0, 1fr) auto; } .hook-id, .hook-when { display: none; } }
+.token-new { grid-template-columns: minmax(0, 1fr) auto; }
+.token-new .pref-row-control > * { width: auto; }
+.token-made { display: flex; flex-direction: column; align-items: stretch; gap: var(--spacing-2); }
+.token-actions > * { width: auto; }

@@ -83,6 +83,7 @@ const admitted = (person: Person | undefined): PersonRef | undefined => {
   return person && who && (teamsOpen() || owner()?.id === person.id) ? who : undefined;
 };
 
+export const admittedPerson = (id: string): PersonRef | undefined => admitted(store.person(id));
 export function personByKey(key: string): PersonRef | undefined {
   const id = key ? store.keyOwner(hash(key)) : undefined;
   return id ? admitted(store.person(id)) : undefined;

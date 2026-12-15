@@ -166,4 +166,6 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 - **MCP for an outside agent.** `/mcp/operator` serves a set of tools over MCP, opened by a key sent as
   `Authorization: Bearer <key>`. <Label>Settings › Accounts</Label>, under <Label>External connection (MCP)</Label>,
   gives the command that connects Claude Code with the key.
+- **The OpenAI-compatible API.** `POST /v1/chat/completions` and `GET /v1/models`, opened by a person's API
+  token: see [OpenAI-compatible API](./openai-api.md).
 - **Health.** `GET /healthz` answers `{ "ok": true }` without a sign-in.
