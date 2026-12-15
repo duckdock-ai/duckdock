@@ -53,7 +53,7 @@ const readsOf = (isolation: Isolation): { denyRead: string[]; allowRead: string[
 function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   return {
     enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-    network: { allowedDomains: [], allowLocalBinding: isolation.local.any || isolation.local.ports.length > 0 },
+    network: { allowedDomains: [], allowLocalBinding: false },
     filesystem: { allowWrite: isolation.write, denyWrite: isolation.denyWrite, ...readsOf(isolation) },
   };
 }
