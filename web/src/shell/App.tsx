@@ -1,6 +1,7 @@
 import { StatusLine, WorkingDucks } from './StatusLine';
 import '../tasks/Release';
 import '../flows/Triggers';
+import '../flows/Webhooks';
 import '../flows/DecisionGate';
 import '../flows/Rules';
 import { showTheme } from '../platform/theme';
