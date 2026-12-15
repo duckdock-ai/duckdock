@@ -62,7 +62,7 @@ import { HTTP, LOOPBACK, OPERATOR_MCP_PATH, askedPort, body, command, listensOn,
 import { PORT_TAKEN_EXIT, forgetListening, noteListening } from './platform/listening.js';
 import { DUCKDOCK_HOME } from './platform/home.js';
 import { keepLog } from './admin/logfile.js';
-import { arrive, localKey, settleOwner } from './people/people.ee.js';
+import { arrive, prepareLocalKey, settleOwner } from './people/people.ee.js';
 import { recoverDeliveries, watchChatDelivery } from './notify/deliveries.js';
 import { watchDigests } from './notify/digest.js';
 import { PROJECT_CHANNELS, LEAD_RULES, rulesOf, watchAttention } from './people/attention.js';
@@ -268,7 +268,7 @@ upgradeTaskTypes();
 watchAttention();
 watchChatDelivery();
 void watchDigests();
-localKey();
+prepareLocalKey();
 settleOwner();
 recoverInterrupted();
 recoverDeliveries();
