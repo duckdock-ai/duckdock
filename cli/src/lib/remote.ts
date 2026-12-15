@@ -1,7 +1,7 @@
 import { Command } from 'commander';
 import { z } from 'zod';
 import { COMMAND, serverUrl } from './env.js';
-import { api } from './http.js';
+import { headers } from './http.js';
 import { Expected, printJson } from './output.js';
 
 const property = z.object({ type: z.string().optional(), description: z.string().optional(), enum: z.array(z.string()).optional() }).loose();
@@ -16,11 +16,11 @@ const reply = z.object({
 });
 const AUTHOR = 'duckdock cli';
 const MCP_ACCEPT = 'application/json, text/event-stream';
+const OPERATOR_PATH = '/mcp/operator';
 
 let calls = 0;
 async function rpc(method: string, params: Record<string, unknown>) {
-  const { url, key } = await api<{ url: string; key: string }>('/operator-access');
-  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: MCP_ACCEPT, authorization: `Bearer ${key}`, 'x-duckdock-author': AUTHOR }, body: JSON.stringify({ jsonrpc: '2.0', id: ++calls, method, params }) });
+  const res = await fetch(`${serverUrl()}${OPERATOR_PATH}`, { method: 'POST', headers: { ...headers(), 'content-type': 'application/json', accept: MCP_ACCEPT, 'x-duckdock-author': AUTHOR }, body: JSON.stringify({ jsonrpc: '2.0', id: ++calls, method, params }) });
   const answer = reply.parse(await res.json());
   if (answer.error) throw new Expected(answer.error.message, [], 'server_refusal');
   return answer.result ?? {};

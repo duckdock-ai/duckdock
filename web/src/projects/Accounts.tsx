@@ -12,7 +12,6 @@ interface Login { running: boolean; ok: boolean; url: string; code: string; line
 export interface Account { provider: Provider; installed: boolean; signedIn: boolean; detail: string; expires: number | null; login: Login | null }
 const SOON_MS = 259_200_000;
 const INSTALL: Record<Provider, string> = { claude: 'npm i -g @anthropic-ai/claude-code', github: 'brew install gh', codex: 'npm i -g @openai/codex' };
-const KEY_SHOWN_CHARS = 6;
 
 export function useSignIns<T>(path: string): [T[] | null, () => void] {
   const [list, setList] = useState<T[] | null>(null);
@@ -39,7 +38,7 @@ export function AccountsPanel({ notify }: { notify: (m: string) => void }) {
   );
 }
 
-interface Access { url: string; key: string; command: string; own?: boolean }
+interface Access { url: string; key: string; command: string; issued: boolean; own?: boolean }
 function ExternalAccess({ notify }: { notify: (m: string) => void }) {
   const t = useT();
   const [access, setAccess] = useState<Access | null>(null);
@@ -47,7 +46,7 @@ function ExternalAccess({ notify }: { notify: (m: string) => void }) {
   if (!access) return null;
   if (access.own) return <section className="account"><Text weight="semibold">{t.accounts.externalTitle}</Text><Text type="supporting" color="secondary">{t.accounts.externalOwn}</Text></section>;
   const copy = () => void navigator.clipboard?.writeText(access.command).then(() => notify(t.accounts.externalCopied)).catch(() => undefined);
-  const rotate = async () => { if (await ask(t.accounts.externalRotateConfirm, t.accounts.externalRotate)) api<Access>('/operator-access/rotate', 'POST').then(setAccess).catch((e) => notify(e.message)); };
+  const issue = async () => { if (!access.issued || await ask(t.accounts.externalRotateConfirm, t.accounts.externalRotate)) api<Access>('/operator-access/rotate', 'POST').then(setAccess).catch((e) => notify(e.message)); };
   return (
     <section className="account">
       <div className="row">
@@ -56,10 +55,11 @@ function ExternalAccess({ notify }: { notify: (m: string) => void }) {
           <Text type="supporting" color="secondary">{t.accounts.externalAbout}</Text>
         </div>
       </div>
-      <pre className="account-command">{access.command.replace(access.key, `${access.key.slice(0, KEY_SHOWN_CHARS)}…`)}</pre>
+      <Text type="supporting" color="secondary">{access.key ? t.accounts.externalOnce : access.issued ? t.accounts.externalIssued : t.accounts.externalNone}</Text>
+      {access.key && <pre className="account-command">{access.command}</pre>}
       <div className="row end wrap">
-        <Button variant="ghost" size="sm" label={t.accounts.externalRotate} onClick={rotate} />
-        <Button size="sm" label={t.accounts.externalCopy} onClick={copy} />
+        <Button variant={access.key ? 'ghost' : 'secondary'} size="sm" label={access.issued ? t.accounts.externalRotate : t.accounts.externalIssue} onClick={() => void issue()} />
+        {access.key && <Button size="sm" label={t.accounts.externalCopy} onClick={copy} />}
       </div>
     </section>
   );

@@ -314,8 +314,9 @@ What happens at a provider limit.
 ### An outside agent
 
 An agent that runs outside DuckDock, such as Claude Code in a terminal, connects to it over MCP at
-`/mcp/operator` on the server. *Settings › Accounts* shows the command and the key, under
-*External connection (MCP)*. It gets tools for projects, tasks, agents, pipelines and knowledge,
+`/mcp/operator` on the server. *Settings › Accounts*, under *External connection (MCP)*,
+issues a key and shows the command with it once; DuckDock keeps only a hash of the key, so a lost command means
+issuing a new key, which ends the earlier one. It gets tools for projects, tasks, agents, pipelines and knowledge,
 each limited by what its key allows. Accepting a task and merging it into the base branch is not possible over
 this connection.
 
