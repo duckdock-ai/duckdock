@@ -2,7 +2,8 @@ import { agentEnv } from './adapters/hostEnv.js';
 import { execFile } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { claudeCodeRefusal, query } from './claudeCode.js';
-import { getConnection, LIFTED_BY, liftProblemsOfConnection, listConnections, setConnection, spentToday, type Agent, type Connection } from '../db.js';
+import { budgetUsed, connectionSpend, inUnit, unitOf } from './connectionSpend.js';
+import { getConnection, LIFTED_BY, liftProblemsOfConnection, listConnections, setConnection, type Agent, type Connection } from '../db.js';
 import { join } from 'node:path';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import { instanceKey as key } from '../platform/instanceKey.js';
@@ -195,7 +196,11 @@ function refusalOf(c: Connection): string {
   if (until) return m().connectionLimited(c.name, until);
   return connectionBudgetSpent(c);
 }
-export const connectionBudgetSpent = (c: Connection): string => (c.daily_budget_tokens > 0 && spentToday(c.id) >= c.daily_budget_tokens ? m().budgetSpent(c.name, c.daily_budget_tokens) : '');
+export function connectionBudgetSpent(c: Connection): string {
+  const used = budgetUsed(c, Date.now());
+  const unit = unitOf(c);
+  return used && used.spent >= used.limit ? m().budgetSpent(c.name, inUnit(unit, used.limit), unit) : '';
+}
 
 export class ConnectionLimited extends Error {}
 export class ConnectionRefused extends Error {}
@@ -265,7 +270,7 @@ export function limitLiftsAt(agent: Placed): number | null {
 }
 
 export const accountsDir = join(DUCKDOCK_HOME, 'accounts');
-export const publicConnections = () => listConnections().map(({ secret, config_dir, ...c }) => ({ ...c, limited_until: limitedUntil({ ...c, secret, config_dir }), own_account: !!config_dir, has_secret: !!secret, spent_today: spentToday(c.id), auth_modes: authModes(c.runtime), runtimes: runtimesOf({ ...c, secret, config_dir }) }));
+export const publicConnections = () => listConnections().map(({ secret, config_dir, ...c }) => ({ ...c, limited_until: limitedUntil({ ...c, secret, config_dir }), own_account: !!config_dir, has_secret: !!secret, spend: connectionSpend({ ...c, secret, config_dir }), auth_modes: authModes(c.runtime), runtimes: runtimesOf({ ...c, secret, config_dir }) }));
 
 export async function providerCatalog() {
   const signedIn = await accounts();

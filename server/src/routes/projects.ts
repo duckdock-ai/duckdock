@@ -5,7 +5,7 @@ import { stopChat } from '../chat/chat.js';
 import { getProject } from '../db.js';
 import { listSnapshots, trackedFiles } from '../platform/git.js';
 import { readFile } from 'node:fs/promises';
-import { HTTP, body, command, type Ctx, type Env } from '../platform/http.js';
+import { HTTP, body, command, storedContent, type Ctx, type Env } from '../platform/http.js';
 import { filePath, fileUpload, storedFile } from '../fields/inputFiles.js';
 import { m } from '../platform/i18n.js';
 import { sourceHosts } from '../admin/versionControl.js';
@@ -17,6 +17,7 @@ import { snapshotRestore } from '../tasks/taskCommands.js';
 import { exportProject, parseParts } from '../admin/transfer.js';
 
 const FILES_FOUND = 8;
+const KEPT_AN_HOUR = 'private, max-age=3600';
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function uploaded(c: Ctx) {
@@ -30,7 +31,7 @@ async function sentFile(c: Ctx) {
   const projectId = c.req.param('id') ?? '';
   const file = storedFile(projectId, c.req.param('file') ?? '');
   if (!file) return c.notFound();
-  return c.body(await readFile(filePath(projectId, file.id)), HTTP.ok, { 'content-type': file.mime, 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`, 'cache-control': 'private, max-age=3600' });
+  return c.body(await readFile(filePath(projectId, file.id)), HTTP.ok, storedContent(file.mime, file.name, KEPT_AN_HOUR));
 }
 
 export function projectRoutes(app: Hono<Env>): void {

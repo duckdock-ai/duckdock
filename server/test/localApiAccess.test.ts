@@ -94,3 +94,42 @@ test('the page served to anyone carries no key', async () => {
   expect(session.text).not.toContain(key);
   expect(JSON.parse(session.text)).toMatchObject({ mode: 'local', signed_in: false });
 }, TEST_WITHIN_MS);
+
+const pageHeaders = () => ({ origin: `http://127.0.0.1:${new URL(instance.url).port}`, 'x-duckdock-request': '1', ...json });
+const signInByKey = (headers: Record<string, string> = {}) => send({ method: 'POST', path: '/api/session/local', headers: { ...pageHeaders(), ...headers }, body: JSON.stringify({ key }) });
+
+test('the browser cookie is its own credential, never the key of this machine', async () => {
+  const cookie = cookieOf(await signInByKey());
+  expect(cookie).toContain('duckdock_local=');
+  expect(cookie).not.toContain(key);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie } })).status).toBe(200);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { 'x-duckdock-local': cookie.split('=')[1] ?? '' } })).status).toBe(401);
+}, TEST_WITHIN_MS);
+
+test('signing out ends that browser credential', async () => {
+  const cookie = cookieOf(await signInByKey());
+  expect((await send({ method: 'POST', path: '/api/logout', headers: { ...pageHeaders(), cookie } })).status).toBe(200);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie } })).status).toBe(401);
+}, TEST_WITHIN_MS);
+
+test('the browser cookie is Secure behind https only', async () => {
+  const flags = (answer: Answer) => [answer.headers['set-cookie'] ?? []].flat().join(';').toLowerCase();
+  expect(flags(await signInByKey({ 'x-forwarded-proto': 'https' }))).toContain('secure');
+  expect(flags(await signInByKey())).not.toContain('secure');
+}, TEST_WITHIN_MS);
+
+test('only loopback addresses and configured names count as this machine', async () => {
+  const port = new URL(instance.url).port;
+  const read = (host: string) => send({ method: 'GET', path: '/api/state', headers: { host, 'x-duckdock-local': key } }).then((answer) => answer.status);
+  expect(await read(`10.0.0.5:${port}`)).toBe(403);
+  expect(await read(`192.168.1.20:${port}`)).toBe(403);
+  expect(await read(`127.0.0.1:${port}`)).toBe(200);
+  expect(await read(`[::1]:${port}`)).toBe(200);
+}, TEST_WITHIN_MS);
+
+test('the desktop window gets a browser credential of its own', async () => {
+  const { browserCredential } = await import('../../desktop/src/app/credential.js');
+  const value = await browserCredential(instance.url, key);
+  expect(value).not.toBe(key);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie: `duckdock_local=${value}` } })).status).toBe(200);
+}, TEST_WITHIN_MS);
