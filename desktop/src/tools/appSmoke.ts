@@ -12,6 +12,8 @@ const GONE_WAIT_MS = 20_000;
 const POLL_MS = 500;
 const READY_PATH = '/readyz';
 const RESERVED_RANGE_SIZE = '1';
+const REMOVE_TRIES = 20;
+const REMOVE_PAUSE_MS = 250;
 
 interface Scenario { name: string; keptPort: () => Promise<{ port: number; release: () => void }>; end: 'quit' | 'killed' }
 
@@ -43,6 +45,11 @@ async function output(command: string[]): Promise<string> {
 async function serversRunning(): Promise<number[]> {
   const listed = await output(['tasklist', '/FI', `IMAGENAME eq ${SERVER_IMAGE}`, '/FO', 'CSV', '/NH']);
   return listed.split('\n').filter((line) => line.includes(SERVER_IMAGE)).map((line) => Number(line.split('","')[1]));
+}
+
+async function processNames(): Promise<Set<string>> {
+  const listed = await output(['tasklist', '/FO', 'CSV', '/NH']);
+  return new Set(listed.split('\n').map((line) => line.split('","')[0]?.replace(/^"/, '') ?? '').filter(Boolean));
 }
 
 async function waitFor<T>(read: () => Promise<T | undefined>, withinMs: number): Promise<T | undefined> {
@@ -96,16 +103,19 @@ async function runScenario(app: string, scenario: Scenario) {
     const left = await waitFor(async () => ((await serversRunning()).length === 0 ? true : undefined), GONE_WAIT_MS);
     if (!left) refuse(`${scenario.name}: ${SERVER_IMAGE} still runs after the app ended: ${(await serversRunning()).join(', ')}`, home);
     console.log(readLog(home));
+    const running = await processNames();
+    console.log(`desktop app smoke: ${scenario.name}: programs running now that were not before: ${[...running].filter((name) => !startedWith.has(name)).join(', ') || 'none'}`);
     console.log(`desktop app smoke: ${scenario.name}: a free port was taken, the window opened, and no server is left after the app ended`);
   } finally {
     kept.release();
     if (shown.exitCode === null) shown.kill();
-    rmSync(home, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true, maxRetries: REMOVE_TRIES, retryDelay: REMOVE_PAUSE_MS });
   }
 }
 
 if (process.platform !== 'win32') refuse('the app smoke runs on Windows');
 const app = installedApp();
+const startedWith = await processNames();
 const before = await serversRunning();
 if (before.length) refuse(`${SERVER_IMAGE} already runs before the app smoke: ${before.join(', ')}`);
 await runScenario(app, { name: 'kept port taken, then Quit', keptPort: takenPort, end: 'quit' });
