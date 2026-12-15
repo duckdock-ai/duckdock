@@ -1,6 +1,6 @@
 import '../plugins/core/index.js';
 import { byDock, byHuman, canTurnOff } from '../shapes/performers.shared.js';
-import type { PipelineEdge, Stage } from '../db.js';
+import { openDatabase, type PipelineEdge, type Stage } from '../db.js';
 import { MAX_LOOPS, PASS, START } from '../shapes/pipeline.shared.js';
 import { END, stepType, stepTypes, type StepType } from '../flows/steps.js';
 import { entryOf, flowProblems, moveBy, pastIdle, type Flow } from '../flows/route.js';
@@ -11,6 +11,8 @@ import { STEP } from '../shapes/steps.shared.js';
 import { walkRuns } from './runWalk.js';
 import { outcomesOf } from '../shapes/outcomes.shared.js';
 import { BRANCH_STATE, JOIN_VERDICT, JOIN_WAITS, joinVerdict, type BranchEnd } from '../shapes/join.shared.js';
+
+openDatabase();
 
 const DEEP_STEPS = 3;
 const MAX_STEPS = Number(process.argv[2]) || DEEP_STEPS;
