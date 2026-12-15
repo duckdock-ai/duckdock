@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
@@ -7,7 +7,7 @@ import { handleAgentEvent, type AgentEvent } from '../src/agents/adapters/types.
 import { onAgentEvent } from '../src/flows/agentEvents.js';
 import type { AgentRun, Started } from '../src/flows/agentRun.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
-import { countRunDetail, createAgent, createProject, createTask, endRunRow, getProject, newId, promptText, RUN_KIND, setRunPrompt, startRunRow, type Stage } from '../src/db.js';
+import { countRunDetail, createAgent, listEvents, createProject, createTask, endRunRow, getProject, newId, promptText, RUN_KIND, setRunPrompt, startRunRow, type Stage } from '../src/db.js';
 import { run } from '../src/platform/command.js';
 import { spendOfProject, spendOfTask } from '../src/projects/budget.js';
 import { runSpend } from '../src/agents/runSpend.js';
@@ -49,6 +49,23 @@ test('a run record says which model ran, its tokens by kind, how long each tool 
   const spend = run(spendOfProject, { project_id: project.id }, operator);
   expect(spend.models.today.map((one) => one.model)).toEqual(['claude-sonnet-5-5']);
   expect(spend.weekly_budget_tokens).toBe(0);
+});
+
+test('a tool line names a file inside the worktree by its path in the worktree when the agent sees the worktree by its real path', () => {
+  const real = join(realpathSync(copy), 'real-worktree');
+  mkdirSync(join(real, 'docs'), { recursive: true });
+  const linked = join(copy, 'linked-worktree');
+  symlinkSync(real, linked);
+  const task = createTask({ project_id: project.id, title: 'Read a file' });
+  const runId = newId();
+  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId, token: '' };
+  const agentRun: AgentRun = { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId, detached: false, timedOut: false }, pulse: null, spend: runSpend('m'), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: linked, closeBridge: () => undefined, calls: new Map(), called: 0 };
+  const started: Started = { agent, sessionKey: agent.id, session: null, stream: (async function* () {})(), port: 0, connectionId: '', again: {} as never };
+  const file = join(real, 'docs', 'ghost.md');
+  handleAgentEvent(onAgentEvent, { type: 'tool_call', name: 'Read', summary: file, id: 'r', input: { file_path: file } }, { run: agentRun, started });
+  const line = listEvents(task.id).find((one) => one.kind === 'tool');
+  expect(line?.text).toBe('Read docs/ghost.md');
+  expect(JSON.parse(line?.detail ?? '{}').input).toEqual({ file_path: 'docs/ghost.md' });
 });
 
 test('each run keeps the hash of what the agent was given, the text is stored once, and a changed prompt shows on the run', () => {
