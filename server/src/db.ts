@@ -38,6 +38,7 @@ export * from './db/proposals.js';
 export * from './db/environments.js';
 export * from './db/triggers.js';
 export * from './db/webhooks.js';
+export * from './db/apiTokens.js';
 export * from './db/processes.js';
 export * from './db/improvements.js';
 export * from './db/problems.js';

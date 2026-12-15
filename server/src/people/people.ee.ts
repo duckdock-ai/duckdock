@@ -1,5 +1,5 @@
 import { FEATURES, QUOTAS, licensed, quotaOf, withinQuota } from '../settings/license.js';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import { announce } from '../platform/bus.js';
 import { CommandError, define, mayManage, onForbid, type Actor, type Effect, type PersonRef } from '../platform/command.js';
 import { getSetting, newId, peopleStore as store, setSetting, type Invite, type PeopleLogEntry, type Person } from '../db.js';
 import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
+import { credentialHash } from '../platform/instanceKey.js';
 import { m } from '../platform/i18n.js';
 import { DAY_MS, MINUTE_MS, SECOND_MS } from '../platform/units.js';
 import { readJson } from '../platform/stored.js';
@@ -49,7 +50,7 @@ export function roles(): Role[] {
 const roleOf = (id: string) => roles().find((r) => r.id === id);
 export const mode = (): Mode => (getSetting(MODE_KEY) === 'shared' ? 'shared' : 'local');
 
-const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+const hash = credentialHash;
 const token = () => randomBytes(TOKEN_BYTES).toString('base64url');
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -83,6 +84,7 @@ const admitted = (person: Person | undefined): PersonRef | undefined => {
   return person && who && (teamsOpen() || owner()?.id === person.id) ? who : undefined;
 };
 
+export const admittedPerson = (id: string): PersonRef | undefined => admitted(store.person(id));
 export function personByKey(key: string): PersonRef | undefined {
   const id = key ? store.keyOwner(hash(key)) : undefined;
   return id ? admitted(store.person(id)) : undefined;

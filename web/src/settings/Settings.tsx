@@ -44,6 +44,7 @@ import { SkillPage, SkillsPanel } from './Skills';
 import { ConnectionPage } from './ConnectionPage';
 import type { Section } from '../platform/route';
 import { AboutYou } from './AboutYou';
+import { ApiTokens } from './ApiTokens';
 import { NotificationSettings } from './Notifications';
 import { RepositoryFacts } from './RepositoryFacts';
 import { CarriedFiles } from '../projects/CarriedFiles';
@@ -95,7 +96,7 @@ export function SettingsPage({ state, project, section, item, language, session,
       {section === 'general' && <GeneralSettings language={language} theme={theme} updates={state.desktop_updates} places={state.places ?? []} onLanguage={onLanguage} notify={notify} />}
       {section === 'notifications' && <NotificationSettings state={state} notify={notify} />}
       {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
-      {section === 'accounts' && <AccountsPanel notify={notify} />}
+      {section === 'accounts' && <><AccountsPanel notify={notify} /><ApiTokens notify={notify} /></>}
       {section === 'models' && <ModelsPanel connections={state.connections} agents={state.agents} runtimes={state.runtimes} notify={notify} />}
       {section === 'permissions' && <PermissionsPanel project={project} notify={notify} />}
     </SettingsFrame>

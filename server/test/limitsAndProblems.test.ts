@@ -8,6 +8,7 @@ import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import type { RunSpec } from '../src/agents/adapters/types.js';
 import { runToolsOf } from '../src/flows/bridge.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
+import { leadPrompt } from '../src/chat/chat.js';
 import { limitsLine } from '../src/flows/stepBrief.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { problemList, problemResolve } from '../src/improve/problems.js';
@@ -80,9 +81,9 @@ test('report_problem is loaded for every role, answers the same every time, and 
 });
 
 test('the lead agent and the workers are told when delegating pays off, not a fixed number of files', () => {
+  expect(leadPrompt('Example', 'main')).not.toMatch(/1[ ,]500/);
   for (const language of ['en', 'ru'] as const) {
     const words = messagesIn(language);
-    expect(words.chatPrompt('Example', 'main')).not.toMatch(/1[ ,]500/);
     expect(words.workTools).not.toMatch(/one or two files|один-два файла/);
   }
   expect(messagesIn('en').workTools).toContain('only when it is a separate question');

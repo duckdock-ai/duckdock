@@ -68,6 +68,23 @@ test('a tool line names a file inside the worktree by its path in the worktree w
   expect(JSON.parse(line?.detail ?? '{}').input).toEqual({ file_path: 'docs/ghost.md' });
 });
 
+test('a call refused because the run reached its spend limit leaves no error line, since the run already says why it stopped', () => {
+  const task = createTask({ project_id: project.id, title: 'Spend it all' });
+  const runId = newId();
+  const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage, runId, token: '' };
+  const limit = 'The task has used its budget of 1000 tokens.';
+  const agentRun: AgentRun = { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId, detached: false, timedOut: false }, pulse: null, spend: runSpend('m'), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0, parked: limit };
+  const started: Started = { agent, sessionKey: agent.id, session: null, stream: (async function* () {})(), port: 0, connectionId: '', again: {} as never };
+  const events: AgentEvent[] = [
+    { type: 'tool_call', name: 'Bash', summary: 'ls', id: 'a', input: { command: 'ls' } },
+    { type: 'tool_result', ok: false, text: `PreToolUse:Bash hook error: ${limit}`, id: 'a' },
+    { type: 'tool_call', name: 'Bash', summary: 'false', id: 'b', input: { command: 'false' } },
+    { type: 'tool_result', ok: false, text: 'exit 1', id: 'b' },
+  ];
+  for (const ev of events) handleAgentEvent(onAgentEvent, ev, { run: agentRun, started });
+  expect(listEvents(task.id).filter((one) => one.kind === 'tool_error').map((one) => one.text)).toEqual(['exit 1']);
+});
+
 test('each run keeps the hash of what the agent was given, the text is stored once, and a changed prompt shows on the run', () => {
   const task = createTask({ project_id: project.id, title: 'Watch the prompt' });
   const runs = ['first', 'same', 'changed'].map(() => newId());

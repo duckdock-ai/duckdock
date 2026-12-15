@@ -291,6 +291,30 @@ taken. Preview builds reach only the desktop app; see [Updates](../using/updates
 `update` refuses when the checkout has changes of its own, or follows nothing to update from.
 `update status` exits with `2` when there is something to update to.
 
+## acp
+
+```sh
+duckdock acp [--runtime <id>] [--model <id>]
+```
+
+Speak the [Agent Client Protocol](https://agentclientprotocol.com) (version 1) over standard input and
+output, so an editor that supports it (Zed, for example) can use a DuckDock agent in a folder. Each session the
+editor opens is a `duckdock here` session in that folder: the same agent, the same approval modes, the same
+questions. Standard output carries only JSON-RPC.
+
+| Protocol | What DuckDock does |
+|---|---|
+| `initialize` | Version 1, no session loading, text and embedded context in prompts, no images. |
+| `session/new` | Opens a session in `cwd` (an absolute path). MCP servers the editor offers are not added: the agent keeps DuckDock's tools. |
+| `session/prompt` | Sends the text, links and embedded files of the prompt and answers with `end_turn`, or `cancelled` after a cancel. |
+| `session/cancel` | Stops the turn, as Esc does in `duckdock here`. |
+| `session/update` | Each message of the agent as `agent_message_chunk`; each tool as `tool_call`, then `tool_call_update` when it ends. |
+| `session/request_permission` | Each question of the session, with its options (once, this session, the project, always, no). The answer goes back through `ask.answer`; a cancelled request is a refusal. |
+
+`--runtime` and `--model` set the runtime and the model of every session, as in `duckdock here`.
+
+In the editor, add a custom agent server whose command is `duckdock` with the argument `acp`.
+
 ## link
 
 ```sh

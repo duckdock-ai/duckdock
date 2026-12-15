@@ -140,7 +140,8 @@ function toolAnswered(run: AgentRun, agent: Agent, ev: AgentEventOf<'tool_result
     setEventDetail(call.id, JSON.stringify({ ...call.detail, ok: ev.ok, ...(ev.ms === undefined ? {} : { ms: ev.ms }), output: ev.output ?? ev.text, images }));
     if (ev.id) run.calls.delete(ev.id);
   }
-  if (!ev.ok) addEvent(run.task.id, 'tool_error', agent.name, ev.text, { runId: run.state.runId });
+  const refusedForSpend = run.parked ? ev.text.includes(run.parked) : false;
+  if (!ev.ok && !refusedForSpend) addEvent(run.task.id, 'tool_error', agent.name, ev.text, { runId: run.state.runId });
 }
 
 function subagentEnded(run: AgentRun, agent: Agent, id: string) {

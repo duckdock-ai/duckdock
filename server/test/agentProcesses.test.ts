@@ -58,6 +58,13 @@ test('a task agent cannot start a process through the command, only through the 
   expect(existsSync(outside)).toBe(false);
 });
 
+test('the lead agent cannot start a process: it would run outside any sandbox, and the lead runs no commands', async () => {
+  const lead = { kind: 'lead', projectId: project.id, mode: 'auto' } as const;
+  const made = join(base, 'lead-made');
+  expect(() => run(processStart, { task_id: task.id, name: 'x', command: `touch ${made}` }, lead)).toThrow(CommandError);
+  expect(existsSync(made)).toBe(false);
+});
+
 test('a read-only run cannot start a process at all', async () => {
   const launch = runLaunch({ readOnly: true, guard: plainGuard, isolation: undefined, env: {}, ports: () => [], cwd: tmpdir() });
   const refused = await started(ctxOf({ launch, readOnly: true, role: 'review' }), `touch ${outside}`);
