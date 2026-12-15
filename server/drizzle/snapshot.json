@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9ec61345-d88f-49c5-9fa4-5bcc6ff31ee8",
+  "id": "fc96b261-009e-4717-8f42-3b28989cbcd0",
   "prevIds": [
-    "c26e90d3-b84a-48e8-9ada-32910bda9b9e"
+    "9ec61345-d88f-49c5-9fa4-5bcc6ff31ee8"
   ],
   "ddl": [
     {
@@ -212,6 +212,10 @@
     },
     {
       "name": "decisions",
+      "entityType": "tables"
+    },
+    {
+      "name": "pending_accepts",
       "entityType": "tables"
     },
     {
@@ -6565,6 +6569,56 @@
       "entityType": "columns"
     },
     {
+      "table": "pending_accepts",
+      "name": "task_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pending_accepts",
+      "name": "input",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pending_accepts",
+      "name": "actor",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pending_accepts",
+      "name": "due",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "pending_accepts",
+      "name": "ts",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "decision_holds",
       "name": "id",
       "type": "text",
@@ -9015,6 +9069,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "pending_accepts",
+      "name": "pending_accepts_due",
+      "columns": [
+        {
+          "value": "due",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "decision_holds",
       "name": "decision_holds_task",
       "columns": [
@@ -9796,6 +9864,21 @@
       "entityType": "fks"
     },
     {
+      "table": "pending_accepts",
+      "name": "fk_pending_accepts_task_id_tasks_id_fk",
+      "columns": [
+        "task_id"
+      ],
+      "tableTo": "tasks",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "decision_holds",
       "name": "fk_decision_holds_task_id_tasks_id_fk",
       "columns": [
@@ -10525,6 +10608,15 @@
       "name": "decisions_pk",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "pending_accepts",
+      "name": "pending_accepts_pk",
+      "columns": [
+        "task_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

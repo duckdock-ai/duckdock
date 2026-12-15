@@ -1,7 +1,7 @@
 import { KEPT_BRANCH_SETTING } from '../shapes/keptBranch.shared.js';
 import { pluginFieldsOf, taskBadges, type ShownBadge } from '../fields/taskExtensions.js';
 import { taskProps } from '../fields/properties.js';
-import { getProject, pullsOfTask, shownPull, shownWatch, type Task } from '../db.js';
+import { getProject, pendingAccept, pullsOfTask, shownPull, shownWatch, type Task } from '../db.js';
 import type { WatchShown } from '../shapes/pullWatch.shared.js';
 import { flowOf } from '../flows/flow.js';
 import { awaitsDecision, skipsDelivery, stepsAhead } from '../flows/dispatcher.js';
@@ -35,7 +35,10 @@ export interface TaskView extends Task {
   evidence: EvidenceShown[];
   gate: Gate;
   skips_delivery: boolean;
+  accepting: number | null;
 }
+
+const acceptDue = (taskId: string): number | null => pendingAccept(taskId)?.due ?? null;
 
 export function shown(task: Task): TaskView {
   const project = getProject(task.project_id);
@@ -44,5 +47,5 @@ export function shown(task: Task): TaskView {
   const asked = task.status === 'review' ? flow?.stages.find((s) => s.id === task.stage_id)?.settings : undefined;
   const fields = pluginFieldsOf(task);
   const decides = awaitsDecision(task);
-  return { ...task, props: JSON.stringify({ ...taskProps(task), ...fields.values }), fields_damaged: fields.damaged, fields_off: fields.off, status_id, pulls: livesFirst(pullsOfTask(task.id).map(shownPull)), watch: shownWatch(task.id), accept_label: asked?.accept?.trim() ?? '', return_label: asked?.back?.trim() ?? '', kept_branch: asked?.[KEPT_BRANCH_SETTING] ?? '', ahead: project && task.status === 'review' ? stepsAhead(task, project).map((s) => ({ name: s.name, kind: s.kind })) : [], author_name: authorName(task), waiting: waitingOf(task), decides, evidence: task.status === 'review' ? taskEvidence(task) : [], gate: decides ? gateOf(task) : NO_GATE, skips_delivery: task.status !== 'done' && skipsDelivery(task), pulse: taskPulse(task.id), steers: steerable(task.id), steered: steeredNow(task.id), badges: taskBadges(task) };
+  return { ...task, props: JSON.stringify({ ...taskProps(task), ...fields.values }), fields_damaged: fields.damaged, fields_off: fields.off, status_id, pulls: livesFirst(pullsOfTask(task.id).map(shownPull)), watch: shownWatch(task.id), accept_label: asked?.accept?.trim() ?? '', return_label: asked?.back?.trim() ?? '', kept_branch: asked?.[KEPT_BRANCH_SETTING] ?? '', ahead: project && task.status === 'review' ? stepsAhead(task, project).map((s) => ({ name: s.name, kind: s.kind })) : [], author_name: authorName(task), waiting: waitingOf(task), decides, evidence: task.status === 'review' ? taskEvidence(task) : [], gate: decides ? gateOf(task) : NO_GATE, skips_delivery: task.status !== 'done' && skipsDelivery(task), pulse: taskPulse(task.id), steers: steerable(task.id), steered: steeredNow(task.id), badges: taskBadges(task), accepting: acceptDue(task.id) };
 }

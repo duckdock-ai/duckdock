@@ -16,7 +16,7 @@ import { TaskComments } from './TaskComments';
 import { formOf } from '../flows/StartFormEditor';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { TaskMenu, type Act } from './taskActions';
-import { hold, useSending } from '../platform/held';
+import { sendingAccept } from '../platform/held';
 import { moverName, Said } from '../platform/Said';
 import { PlanList } from '../platform/PlanList';
 import { PLAN_EVENT } from '../../../server/src/agents/plan.shared';
@@ -332,15 +332,15 @@ function StartBar({ task, busy, act }: Pick<Props, 'task'> & { busy: boolean; ac
 function ReviewBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { busy: boolean; act: Act; onReview: () => void }) {
   const t = useT();
   const merge = useMergeState(task);
-  const sending = useSending(busy);
+  const sending = sendingAccept(busy, task);
   const label = useAcceptLabel(task, sending, merge);
   const form = decisionFormOf(task, state);
   const [values, setValues] = useState<FieldValues | null>(null);
   const answers = values ?? startingValues(fieldsOf(form, t.lang));
   const missing = form ? missingOf(fieldsOf(form, t.lang), answers) : undefined;
-  const approve = (reason?: string) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', { ...(form ? { values: answers } : {}), ...(reason ? reasonOf(task.gate, reason) : {}) })));
+  const approve = (reason?: string) => act(api(`/tasks/${task.id}/approve`, 'POST', { undoable: true, ...(form ? { values: answers } : {}), ...(reason ? reasonOf(task.gate, reason) : {}) }));
   return (
-    <DecisionBar task={task} merge={merge} label={label} busy={busy} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
+    <DecisionBar task={task} merge={merge} label={label} busy={sending} isBlocked={!!missing} onAccept={approve} onReview={onReview} onReturn={(text) => act(tellTask(task, text))} notify={notify}>
       {form && <div className="decision-form"><SchemaForm schema={form} values={answers} onChange={setValues} projectId={task.project_id} notify={() => undefined} />{missing && <Text type="supporting" color="secondary">{t.form.fillRequired(missing.title)}</Text>}</div>}
     </DecisionBar>
   );
