@@ -218,8 +218,9 @@ Loaded at once for every step: `report_result`, `submit_review`, `ask_operator`,
 - What a step asks for does not change the list. The knowledge step's knowledge writers, `ask_doubter` for a
   step with the doubter turned on, `attach_file` for a step that must return data and `skill_read` for attached
   skills are named in the brief, and the agent loads them with one tool search.
-- The DuckDock runtime has no tool search, so its agents get every tool at once, the same list for every
-  role of the project.
+- The DuckDock runtime defers the same tools, and every tool of a connected tool server or a plugin's
+  server: the agent sees their names in `ToolSearch`, loads the definitions it needs and calls them through
+  `ToolCall`. The tool list stays the same for the whole run, so the prompt cache keeps working.
 
 #### Reporting a broken task or environment
 

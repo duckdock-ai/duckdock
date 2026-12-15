@@ -25,6 +25,7 @@ export interface NativeTool {
   name: string;
   description: string;
   effect?: 'read' | 'write' | 'destructive';
+  loaded?: boolean;
   inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] };
   run(args: Record<string, unknown>): string | Promise<string>;
 }

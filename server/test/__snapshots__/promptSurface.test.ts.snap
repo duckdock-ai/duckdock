@@ -4644,3 +4644,47 @@ Make a plan when the work has three or more steps. Mark an item in_progress befo
   ],
 }
 `;
+
+exports[`the deferred tools of DuckDock's own runtime are offered through a search and a call that change only with their snapshot 1`] = `
+[
+  {
+    "description": 
+"Some tools are deferred: only their names are listed here, and their definitions are loaded on demand.
+Search them by words, or load them by name with "select:name1,name2". The answer gives each tool's description and input schema; call the tool with ToolCall then.
+Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, memory_table, memory_move, diagram_create, diagram_edit, skill_read, skill_list, skill_create, skill_patch, skill_edit, skill_write_file, skill_remove_file, attach_file, start_process, list_processes, process_poll, process_log, stop_process, model_check, model_confirm, ask_doubter, code_graph, plan_change, list_services, service_request"
+,
+    "inputSchema": {
+      "properties": {
+        "query": {
+          "description": "Words to search for, or "select:" and tool names separated by commas",
+          "type": "string",
+        },
+      },
+      "required": [
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "ToolSearch",
+  },
+  {
+    "description": "Call a deferred tool after ToolSearch has shown its definition: name is the tool's name, input holds its arguments by its input schema.",
+    "inputSchema": {
+      "properties": {
+        "input": {
+          "type": "object",
+        },
+        "name": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "name",
+        "input",
+      ],
+      "type": "object",
+    },
+    "name": "ToolCall",
+  },
+]
+`;

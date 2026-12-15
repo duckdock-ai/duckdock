@@ -16,6 +16,7 @@ import '../src/tasks/taskTools.js';
 import '../src/improve/problems.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { builtinTools } from '../src/agents/adapters/duckdock/toolSet.js';
+import { offerOf } from '../src/agents/adapters/duckdock/deferral.js';
 
 const before = getLanguage();
 beforeAll(() => setLanguage('en'));
@@ -57,4 +58,9 @@ const ownSurface = (model: string) => builtinTools(ownPlace, model).tools.map((o
 
 test('the tool list of DuckDock\'s own runtime changes only with its snapshot', () => {
   expect({ claude: ownSurface('claude-sonnet-4-5'), gpt: ownSurface('gpt-5.1-codex') }).toMatchSnapshot();
+});
+
+test('the deferred tools of DuckDock\'s own runtime are offered through a search and a call that change only with their snapshot', () => {
+  const deferred = runToolsOf(work).filter((one) => one.loaded === false).map((one) => ({ name: one.name, description: one.description, inputSchema: one.inputSchema, input: z.record(z.string(), z.unknown()), parallel: false, deferred: true, run: () => ({ text: '' }) }));
+  expect(offerOf(deferred).decls).toMatchSnapshot();
 });
