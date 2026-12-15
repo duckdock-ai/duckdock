@@ -18,12 +18,14 @@ import { COMMAND, say, useProfile } from './lib/env.js';
 import { version } from './lib/version.js';
 import { registerChat, chatHere } from './commands/chat.js';
 import { registerHere } from './commands/here.js';
+import { registerAcp } from './commands/acp.js';
 import { EXIT, fail, theme } from './lib/output.js';
 import { registerRemote, remoteNote } from './lib/remote.js';
 
 const EXAMPLES: [string, string][] = [
   ['', 'Talk to the lead agent of this project, here in the terminal'],
   ['here', 'Work with one agent directly in this folder'],
+  ['acp', 'Let an editor that speaks the Agent Client Protocol use an agent in a folder'],
   ['setup', 'First time here: check the machine, start DuckDock, verify the agent connection'],
   ['server install', 'Run DuckDock in the background, from login on'],
   ['status', 'What every project is doing'],
@@ -34,7 +36,7 @@ const EXAMPLES: [string, string][] = [
   ['users invite --role member', 'Let a colleague in'],
   ['backup create --verify', 'An archive of the database and files'],
 ];
-const LOCAL = [registerChat, registerHere, registerSetup, registerServer, registerStatus, registerLogs, registerDoctor, registerConfig, registerBackup, registerUsers, registerPlugins, registerCommands, registerDashboard, registerUpdate, registerLink, registerCompletion];
+const LOCAL = [registerChat, registerHere, registerAcp, registerSetup, registerServer, registerStatus, registerLogs, registerDoctor, registerConfig, registerBackup, registerUsers, registerPlugins, registerCommands, registerDashboard, registerUpdate, registerLink, registerCompletion];
 
 
 const BANNER_ON = ['', 'setup', 'help'];

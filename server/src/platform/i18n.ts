@@ -1297,6 +1297,7 @@ const ru = {
     noSuchProject: (name: string, known: string) => `Проекта «${name}» нет. Есть: ${known}`,
     needProject: (known: string) => `Укажите проект: --project <имя>. Есть: ${known}`,
     plainQuestion: 'Без терминала на вопрос ответить нельзя: вопрос отложен, агент решит сам.',
+    acp: { noSession: (id: string) => `Нет сессии ${id}.`, busy: 'В этой сессии уже идёт запрос.', unknownMethod: (method: string) => `Нет метода ${method}.`, notJson: 'Это не JSON.', notRpc: 'Это не сообщение JSON-RPC 2.0.' },
     here: {
       bannerHint: 'Enter — отправить · Tab — сразу · Esc — остановить · Shift+Tab — режим · /help',
       modes: { ask: 'спрашивать каждый раз', edits: 'правки без вопроса', all: 'всё в этой папке' },
@@ -2645,6 +2646,7 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     noSuchProject: (name, known) => `There is no project "${name}". There are: ${known}`,
     needProject: (known) => `Name the project: --project <name>. There are: ${known}`,
     plainQuestion: 'Without a terminal the question cannot be answered: it is put aside and the agent decides by itself.',
+    acp: { noSession: (id) => `No session ${id}.`, busy: 'A prompt is already running in this session.', unknownMethod: (method) => `No method ${method}.`, notJson: 'This is not JSON.', notRpc: 'This is not a JSON-RPC 2.0 message.' },
     here: {
       bannerHint: 'Enter to send · Tab now · Esc to stop · Shift+Tab mode · /help',
       modes: { ask: 'ask each time', edits: 'allow edits', all: 'allow all in this folder' },
