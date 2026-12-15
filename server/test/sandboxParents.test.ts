@@ -14,6 +14,7 @@ const duckdock = join(base, 'duckdock');
 const scratch = join(base, 'scratch');
 const PLACES = ['.ssh', join('.config', 'gh')];
 const holds = (folder: string, path: string) => path.startsWith(folder + sep);
+const MOUNTS_AT_THIRD = new Set(['--bind', '--ro-bind', '--symlink']);
 
 function placed(hiddenParent: string) {
   const parent = join(user, hiddenParent);
@@ -33,12 +34,15 @@ describe.each(PLACES)('a working folder inside the hidden place %s', (hiddenPare
     expect(isolation.denyRead).toContain(join(user, '.aws'));
   });
 
-  test('bubblewrap masks no folder above a writable one', () => {
+  test('bubblewrap mounts nothing over a writable folder after binding it writable', () => {
     const args = bwrapArgs(isolation, 'local', false);
-    const masked = args.flatMap((arg, i) => (arg === '--tmpfs' ? [args[i + 1] ?? ''] : []));
-    const writable = args.flatMap((arg, i) => (arg === '--bind' ? [args[i + 1] ?? ''] : []));
+    const mounts = args.flatMap((arg, i) => (arg === '--tmpfs' ? [{ flag: arg, at: args[i + 1] ?? '' }] : MOUNTS_AT_THIRD.has(arg) ? [{ flag: arg, at: args[i + 2] ?? '' }] : []));
+    const writable = mounts.filter((mount) => mount.flag === '--bind').map((mount) => mount.at);
     expect(writable).toContain(work);
-    expect(masked.filter((one) => writable.some((path) => holds(one, path)))).toEqual([]);
+    for (const path of writable) expect(mounts.filter((mount) => mount.at === path || holds(mount.at, path)).at(-1)).toEqual({ flag: '--bind', at: path });
+    const boundAt = (path: string) => args.findIndex((arg, i) => arg === '--bind' && args[i + 2] === path);
+    const sealedAbove = (path: string) => args.flatMap((arg, i) => (arg === '--remount-ro' && holds(args[i + 1] ?? '', path) ? [i] : []));
+    for (const path of writable) expect(sealedAbove(path).filter((i) => i < boundAt(path))).toEqual([]);
   });
 
   test.if(platform() === 'darwin' || (platform() === 'linux' && bwrapReady()))('the sandboxed shell writes and makes folders in it, and still cannot read beside it', () => {

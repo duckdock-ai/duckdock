@@ -1,14 +1,15 @@
 import { afterAll, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { platform, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { confined, seatbeltProfile } from '../src/agents/adapters/duckdock/sandbox.js';
+import { bwrapArgs } from '../src/agents/adapters/duckdock/linuxSandbox.js';
+import { confined, sandboxReady, seatbeltProfile } from '../src/agents/adapters/duckdock/sandbox.js';
 import { isolationOf } from '../src/flows/policy.js';
 
-const MAC = platform() === 'darwin';
 const HIDDEN_FOLDERS = 1200;
 const MOST_PROFILE_ENTRIES = 64;
+const MOST_BWRAP_ARGUMENTS = 256;
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-size-')));
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 const user = join(base, 'user');
@@ -37,12 +38,13 @@ const inSandbox = (command: string) => {
   return spawnSync(how.file, how.args, { cwd: worktree, encoding: 'utf8' });
 };
 
-test('the profile stays small however many folders the home holds', () => {
+test('the seatbelt profile and the bubblewrap arguments stay small however many folders the home holds', () => {
   expect(isolation.denyRead.length).toBeGreaterThan(HIDDEN_FOLDERS);
   expect(seatbeltProfile(isolation, 'local').values.length).toBeLessThan(MOST_PROFILE_ENTRIES);
+  expect(bwrapArgs(isolation, 'local').length).toBeLessThan(MOST_BWRAP_ARGUMENTS);
 });
 
-test.if(MAC)('every hidden folder stays unreadable with the small profile', () => {
+test.if(sandboxReady())('every hidden folder stays unreadable with the small profile', () => {
   expect(inSandbox(`cat ${join(user, '.hidden-0', 'secret.txt')}`).status).not.toBe(0);
   expect(inSandbox(`cat ${join(user, `.hidden-${HIDDEN_FOLDERS - 1}`, 'secret.txt')}`).status).not.toBe(0);
   expect(inSandbox(`cat '${join(user, 'Library', 'Part 7', 'secret.txt')}'`).status).not.toBe(0);
@@ -52,13 +54,13 @@ test.if(MAC)('every hidden folder stays unreadable with the small profile', () =
   expect(inSandbox(`cat ${join(repo, 'README.md')}`).status).not.toBe(0);
 });
 
-test.if(MAC)('a folder made in the home after the run started is hidden too', () => {
+test.if(sandboxReady())('a folder made in the home after the run started is hidden too', () => {
   mkdirSync(join(user, '.later'));
   writeFileSync(join(user, '.later', 'secret.txt'), 'secret');
   expect(inSandbox(`cat ${join(user, '.later', 'secret.txt')}`).status).not.toBe(0);
 });
 
-test.if(MAC)('the working copy, the folders above it and the kept tool places stay reachable', () => {
+test.if(sandboxReady())('the working copy, the folders above it and the kept tool places stay reachable', () => {
   const counted = inSandbox('wc -l file.txt');
   expect(counted.status).toBe(0);
   expect(counted.stdout).toContain('2');
