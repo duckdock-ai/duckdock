@@ -31,7 +31,7 @@ function Beats({ beat, done, onBeat }: { beat: Beat; done: Record<Beat, boolean>
     <ol className="intro-beats" aria-label={t.firstRun.beatsAria}>
       {BEATS.map((one, n) => (
         <li key={one}>
-          <button type="button" className={`intro-beat${one === beat ? ' on' : ''}${done[one] ? ' done' : ''}`} aria-current={one === beat ? 'step' : undefined} onClick={() => onBeat(one)}>
+          <button type="button" className={`intro-beat${one === beat ? ' on' : ''}${done[one] ? ' done' : ''}`} aria-current={one === beat ? 'step' : undefined} aria-label={t.firstRun.beats[one]} onClick={() => onBeat(one)}>
             <span className="intro-beat-mark" aria-hidden="true">{done[one] && one !== beat ? <NavIcon name="check" /> : n + 1}</span>
             <span className="intro-beat-name">{t.firstRun.beats[one]}</span>
           </button>
@@ -124,7 +124,7 @@ export function FirstRun({ state, project, onLight, onCreated, onLeave, notify }
     model: <><StepHead title={t.firstRun.modelTitle} line={t.firstRun.modelLine} /><ModelStep connections={state.connections} onNext={() => next('model')} notify={notify} />{!modelDone && <Later label={t.firstRun.connectLater} onClick={() => next('model')} />}</>,
     project: <><StepHead title={t.firstRun.projectTitle} line={t.firstRun.projectLine} /><ProjectStep project={project} connections={state.service_connections} notify={notify} onCreated={(id) => { onCreated(id); show('knowledge'); }} onNext={() => next('project')} />{!project && !emptyOnly && <Later label={t.firstRun.projectLater} onClick={() => show('start')} />}</>,
     knowledge: <><StepHead title={t.firstRun.knowledgeTitle} line={t.firstRun.knowledgeLine} /><KnowledgeStep project={project} onNext={() => show('start')} notify={notify} /><Later label={t.firstRun.knowledgeLater} onClick={() => show('start')} /></>,
-    start: <FinishStep state={state} project={project} modelDone={modelDone} onModel={() => show('model')} onLeave={leave} notify={notify} />,
+    start: <FinishStep state={state} project={project} done={done} onModel={() => show('model')} onLeave={leave} notify={notify} />,
   };
   return (
     <main className={`intro${leaving ? ' leaving' : ''}`} aria-label={t.firstRun.aria} onAnimationEnd={ended}>
