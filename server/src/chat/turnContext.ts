@@ -12,3 +12,5 @@ export function changedContext(conversation: Pick<Conversation, 'id' | 'session_
     return text ? [text] : [];
   });
 }
+
+export const forgetTold = (conversationId: string): void => { told.delete(conversationId); };

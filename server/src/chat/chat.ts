@@ -27,7 +27,8 @@ import { ConnectionRefused, connectionEnv } from '../agents/connections.js';
 import { m } from '../platform/i18n.js';
 import { measureContext } from './context.js';
 import { CommandError, type PersonRef } from '../platform/command.js';
-import { changedContext } from './turnContext.js';
+import { changedContext, forgetTold } from './turnContext.js';
+import { carriedHistory, SessionGone, sessionMovedAway } from './leadCarry.js';
 import { leadOverBudget } from '../projects/budget.js';
 import { toolAllowed } from '../plugins/hooks.js';
 import { admitInput, changeInputs, inputByRequest, putInputsFirst, queuedInputs, startedInputs, unknownInputs } from '../db.js';
@@ -93,7 +94,7 @@ export const leadGuard = (project: Project): RunSpec['guard'] => async (name, in
 };
 
 const sessionOf = (conversation: Conversation, place: LeadPlace): Pick<RunSpec, 'sessionId' | 'resumeAt'> =>
-  (conversation.session_id && conversation.session_runtime === place.runtime.id ? { sessionId: conversation.session_id, resumeAt: conversation.resume_at } : { sessionId: null });
+  (conversation.session_id && !sessionMovedAway(conversation, place) ? { sessionId: conversation.session_id, resumeAt: conversation.resume_at } : { sessionId: null });
 
 interface Leading { project: Project; turn: Turn; abort: AbortController; conversation: Conversation; place: LeadPlace; tools: RunToolParts }
 const MAX_LEAD_SESSIONS = 100;
@@ -166,23 +167,42 @@ function inboxOf(project: Project, turn: Turn): Pick<RunSpec, 'inbox'> {
 
 type Answering = Omit<Leading, 'tools'>;
 async function answered(at: Answering, spend: Spend): Promise<Worked> {
-  const { project, turn, abort, conversation, place } = at;
+  const carry = () => carriedHistory({ ...at, person: signedBy(at.turn.sender) });
+  const moved = sessionMovedAway(at.conversation, at.place);
+  try {
+    return await answeredIn(at, spend, moved ? await carry() : null);
+  } catch (e) {
+    if (moved || !(e instanceof SessionGone)) throw e;
+    return answeredIn(at, spend, await carry());
+  }
+}
+
+async function answeredIn(at: Answering, spend: Spend, carried: string | null): Promise<Worked> {
+  const { project, turn, abort, place } = at;
+  const conversation: Conversation = carried === null ? at.conversation : { ...at.conversation, session_id: null, resume_at: null };
+  if (carried !== null) forgetTold(conversation.id);
   const say = (role: 'agent' | 'thinking' | 'tool', text: string) => addChat(project.id, role, text, { conversationId: conversation.id });
   const ran = turn.bare ? [] : ranSinceAnswer(project.id);
   const tools = toolParts(dockTools(project, turn, abort.signal, conversation), place.runtime.ownTools === true);
   const earlier = turn.bare || conversation.session_id ? '' : await earlierHint(project.id, turn.text, conversation.id);
-  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, turn, ran, earlier) };
+  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, turn, ran, [carried ?? '', earlier].filter(Boolean).join('\n\n')) };
   const halt = new AbortController();
-  const spec: RunSpec = { ...leadSpec({ ...at, turn: prompt, tools }), ...inboxOf(project, turn), streams: true, halt: halt.signal };
-  try { return await listened(at, { spec, say, spend, halt, bare: turn.bare }); } finally { tools.close(); cutting.delete(project.id); }
+  const spec: RunSpec = { ...leadSpec({ ...at, conversation, turn: prompt, tools }), ...inboxOf(project, turn), streams: true, halt: halt.signal };
+  try { return await listened({ ...at, conversation }, { spec, say, spend, halt, bare: turn.bare, moved: carried !== null }); } finally { tools.close(); cutting.delete(project.id); }
 }
 
-interface Listening { bare?: boolean | undefined; spec: RunSpec; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number }; spend: Spend; halt: AbortController }
+interface Listening { bare?: boolean | undefined; moved: boolean; spec: RunSpec; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number }; spend: Spend; halt: AbortController }
 export interface Worked { ms: number; steps: number; tokens: number }
 type Steps = ReturnType<typeof turnSteps>;
-interface Heard { draft: LiveDraft; steps: Steps; say: Listening['say']; ranOn: (model: string) => void; spend: Spend; conversation: Conversation; place: LeadPlace; count: number; fill: ContextFilled | null; finished: AgentEventOf<'finished'> | null }
+interface Heard { draft: LiveDraft; steps: Steps; say: Listening['say']; ranOn: (model: string) => void; spend: Spend; conversation: Conversation; place: LeadPlace; moved: boolean; count: number; fill: ContextFilled | null; finished: AgentEventOf<'finished'> | null }
 const onLeadEvent: AgentEventHandlers<Heard> = {
-  started: (ev, heard) => { updateConversation(heard.conversation.id, { session_id: ev.sessionId, session_runtime: heard.place.runtime.id, resume_at: null }); heard.spend.ranOn(ev.model ?? ''); if (ev.model) heard.ranOn(ev.model); },
+  started: (ev, heard) => {
+    updateConversation(heard.conversation.id, { session_id: ev.sessionId, session_runtime: heard.place.runtime.id, session_connection: heard.place.connection.id, resume_at: null });
+    if (heard.moved) addChat(heard.conversation.project_id, 'system', m().leadSessionMoved, { conversationId: heard.conversation.id });
+    heard.moved = false;
+    heard.spend.ranOn(ev.model ?? '');
+    if (ev.model) heard.ranOn(ev.model);
+  },
   message: (ev, { draft, say }) => { draft.settle('text'); say('agent', ev.text); },
   thinking: (ev, { draft, say }) => { draft.settle('thinking'); say('thinking', ev.text); },
   draft: (ev, { draft }) => { draft.drafted(ev.draft); },
@@ -213,10 +233,10 @@ function ranOnFor(conversation: Conversation, place: LeadPlace) {
     was = now;
   };
 }
-async function listened({ project, conversation, place }: Answering, { spec, say, spend, halt, bare }: Listening): Promise<Worked> {
+async function listened({ project, conversation, place }: Answering, { spec, say, spend, halt, bare, moved }: Listening): Promise<Worked> {
   const started = Date.now();
   const draft = liveDraft(project.id);
-  const heard: Heard = { draft, steps: turnSteps(project.id, conversation.id, say), say, ranOn: ranOnFor(conversation, place), spend, conversation, place, count: 0, fill: null, finished: null };
+  const heard: Heard = { draft, steps: turnSteps(project.id, conversation.id, say), say, ranOn: ranOnFor(conversation, place), spend, conversation, place, moved, count: 0, fill: null, finished: null };
   let cut: Cut | null = null;
   cutting.set(project.id, (why) => { cut = why; halt.abort(); });
   try {
@@ -225,7 +245,7 @@ async function listened({ project, conversation, place }: Answering, { spec, say
   const finished = heard.finished;
   if (cut) keepCut(cut, { projectId: project.id, conversationId: conversation.id }, draft.said(), say);
   else if (!finished) throw new Error(m().chatEndedEarly);
-  else if (!finished.ok) throw new Error(finished.error ?? m().chatEndedEarly);
+  else if (!finished.ok) throw finished.sessionGone ? new SessionGone(finished.error) : new Error(finished.error ?? m().chatEndedEarly);
   if (heard.fill) measureContext(conversation, heard.fill, bare ? 'kept' : 'reported');
   return { ms: Date.now() - started, steps: heard.count, tokens: spend.tokens() };
 }

@@ -117,7 +117,7 @@ export type AgentEvent =
   | { type: 'compacted'; before: number; after: number; how?: 'pruned' | 'summary' }
   | { type: 'thinking_lost'; blocks: number; reason: string; fallback: boolean }
   | { type: 'context'; measured: Measured; fill?: ContextFilled }
-  | { type: 'finished'; ok: boolean; error?: string; kind?: ModelErrorKind; outOfTurns?: boolean; summary?: string };
+  | { type: 'finished'; ok: boolean; error?: string; kind?: ModelErrorKind; outOfTurns?: boolean; sessionGone?: boolean; summary?: string };
 
 export interface ContextFilled { total: number; max: number; model: string; parts: { id: string; name: string; tokens: number; kind: string }[] }
 
