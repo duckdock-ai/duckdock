@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { useNewTaskAsk } from '../platform/newTask';
 import { BulkBar, TaskContext, TaskQuick, type Act } from './taskActions';
 import { ReleaseButton, ReleaseSelected } from './Release';
+import { BoardEmpty } from './BoardEmpty';
 import { Blob, lookOf } from '../agents/Blob';
 import { ViewTabs, saveView } from './ViewTabs';
 import type { SavedView, ViewSettings } from '../platform/api';
@@ -42,7 +43,7 @@ import { PullChip } from '../platform/PullRow';
 
 interface Props {
   project: Project; tasks: Task[]; state: State;
-  openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void;
+  openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void; onAsk?: (text: string) => void;
 }
 
 interface Shown { views: SavedView[]; saved: SavedView | null; builtIn: string | null; view: BoardView; pick: (id: string | null) => void; change: (f: Partial<BoardView>) => void }
@@ -106,7 +107,10 @@ async function finishing(task: Task, body: Record<string, unknown>, t: Dict): Pr
   return ask(t.moves.doneSkips(task.branch ?? ''), t.moves.doneSkipsConfirm);
 }
 
-export function Board({ project, tasks, state, openTask, onOpen, notify }: Props) {
+const bare = (builtIn: string | null, count: number, adding: boolean) => !builtIn && !count && !adding;
+const asTable = (layout: string, builtIn: string | null, archive: boolean) => (layout === 'table' && !builtIn) || archive;
+
+export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }: Props) {
   const [adding, setAdding] = useState(false);
   const [given, setGiven] = useState<string | undefined>(undefined);
   useNewTaskAsk(useCallback((route: string) => { setGiven(route); setAdding(true); }, []));
@@ -124,7 +128,8 @@ export function Board({ project, tasks, state, openTask, onOpen, notify }: Props
   const cards = tasks.filter((task) => !isEpic(task));
   const rows = epic ? [...all.filter((task) => task.id === epic), ...tasks] : tasks;
   const plan = planOf(t, project, state, view);
-  const onBoard = plan.layout === 'board' && !builtIn;
+  const none = bare(builtIn, all.length, adding);
+  const onBoard = plan.layout === 'board' && !builtIn && !none;
   const lanes = view.lanes && epics.length > 0 && !epic;
   const [dragging, setDragging] = useState<Task | null>(null);
   const dropInto = (col: string, id: string, epic?: string | null) => {
@@ -144,7 +149,7 @@ export function Board({ project, tasks, state, openTask, onOpen, notify }: Props
       {adding && <NewTask project={project} state={state} epics={epics} epic={epic} shows={saved} route={given} onDone={() => { setAdding(false); setGiven(undefined); }} notify={notify} />}
       <AllHidden count={all.length} shown={tasks.length} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
       {builtIn === EPICS && <Epics project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
-      {((plan.layout === 'table' && !builtIn) || archive) && (
+      {none ? <BoardEmpty onAsk={onAsk} onAdd={() => setAdding(true)} /> : asTable(plan.layout, builtIn, archive) && (
         <>
           {archive && !all.length && <Text type="supporting" color="secondary">{t.board.archiveEmpty(project.archive_days ?? 0)}</Text>}
           <TaskList act={act} notify={notify} groups={archive ? undefined : { list: plan.cols.map((c) => ({ id: c.id, name: c.name, hideEmpty: c.hideEmpty, mark: <span className={`pip pip-${c.color}`} /> })), of: plan.colOf }} tasks={rows} schema={schemaOf(project)} statuses={plan.statuses} state={state} view={view.table} onView={(table) => change({ table })} openTask={openTask} onOpen={onOpen} />
