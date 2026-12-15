@@ -84,6 +84,9 @@ jobs:
         env:
           CHANNEL: ${{ inputs.channel }}
         run: bun desktop/src/tools/smoke.ts --installed ${CHANNEL:+--feed=$CHANNEL}
+      - name: The installed app opens its window when its kept port is taken or reserved, and leaves no server when it quits or is killed
+        if: format('{0}', inputs.smoke) != 'false' && matrix.platform == 'windows'
+        run: bun desktop/src/tools/appSmoke.ts
       - name: Keep the packages and update descriptions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

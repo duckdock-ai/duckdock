@@ -15,3 +15,4 @@ const serve = () => Bun.serve({ hostname: '127.0.0.1', port: asked, fetch: () =>
 const served = (() => { try { return serve(); } catch { helper.kill(); return process.exit(PORT_TAKEN_EXIT); } })();
 noteListening(home, served.port ?? asked);
 console.log(`tree server listening on ${served.port}`);
+console.error('tree server error line');

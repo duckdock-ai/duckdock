@@ -5,7 +5,7 @@ import { z } from 'zod';
 export const LOOPBACK = '127.0.0.1';
 export const PORT_FILE = 'desktop-port.json';
 export const LISTENING_FILE = 'listening.json';
-export const PORT_TAKEN_EXIT = 3;
+export const PORT_TAKEN_EXIT = 75;
 export const ANY_PORT = 0;
 const MAX_PORT = 65_535;
 

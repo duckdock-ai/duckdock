@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const DESKTOP = resolve(import.meta.dir, '..', '..');
@@ -24,4 +25,11 @@ export async function bundleApp() {
     naming: '[name].cjs',
   });
   if (!result.success) throw new AggregateError(result.logs, 'The desktop app did not bundle');
+}
+
+export function installedForUser(inside: string): { programs: string; folders: string[]; found: string | null } {
+  const programs = join(process.env.LOCALAPPDATA ?? '', 'Programs');
+  const folders = existsSync(programs) ? readdirSync(programs) : [];
+  const folder = folders.find((name) => existsSync(join(programs, name, inside)));
+  return { programs, folders, found: folder === undefined ? null : join(programs, folder) };
 }

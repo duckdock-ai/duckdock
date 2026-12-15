@@ -1,8 +1,10 @@
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DESKTOP, run } from './steps.js';
+import { DESKTOP, installedForUser, run } from './steps.js';
 import { listeningIn } from '../../../server/src/platform/listening.js';
+import { browserCredential } from '../app/credential.js';
+import { LOCAL_KEY_FILE } from '../app/quitGuard.js';
 
 const STAGE = join(DESKTOP, 'out');
 const RELEASE = join(DESKTOP, 'release');
@@ -63,11 +65,9 @@ async function installMac(place: string): Promise<Resources> {
 
 async function installWindows(): Promise<Resources> {
   await run(packageMatching(/-Setup\.exe$/), ['/S'], RELEASE);
-  const programs = join(process.env.LOCALAPPDATA ?? '', 'Programs');
-  const folders = existsSync(programs) ? readdirSync(programs) : [];
-  const folder = folders.find((name) => existsSync(join(programs, name, 'resources', 'server', SERVER_EXECUTABLE)));
-  if (!folder) refuse(`the installer left no ${SERVER_EXECUTABLE} under ${programs}: ${folders.join(', ')}`);
-  return resourcesIn(join(programs, folder, 'resources'));
+  const { programs, folders, found } = installedForUser(join('resources', 'server', SERVER_EXECUTABLE));
+  if (!found) refuse(`the installer left no ${SERVER_EXECUTABLE} under ${programs}: ${folders.join(', ')}`);
+  return resourcesIn(join(found, 'resources'));
 }
 
 async function installLinux(place: string): Promise<Resources> {
@@ -113,15 +113,17 @@ async function checkServer(resources: Resources, label: string) {
     if (!healthy) await Bun.sleep(READY_POLL_MS);
   }
   const page = healthy ? await text(`${base}/`) : undefined;
+  const signedIn = healthy ? await browserCredential(base, readFileSync(join(home, LOCAL_KEY_FILE), 'utf8').trim()).then(() => true, (error: unknown) => { console.error(error); return false; }) : false;
   if (server.exitCode === null) await server.stdin.end();
   const ended = await Promise.race([server.exited, Bun.sleep(STOP_WAIT_MS).then(() => null)]);
   if (ended === null) server.kill();
   await server.exited;
   rmSync(home, { recursive: true, force: true });
   if (!healthy) refuse(`the ${label} server did not answer ${HEALTH_PATH} within ${READY_WAIT_MS} ms`);
+  if (!signedIn) refuse(`the ${label} server did not sign a window in with the key of its data folder`);
   if (ended !== STOPPED_CLEANLY) refuse(`the ${label} server did not stop cleanly within ${STOP_WAIT_MS} ms of its input closing: ${ended ?? 'still running'}`);
   if (!page?.includes(PAGE_MARK)) refuse(`the ${label} server answered ${HEALTH_PATH} but did not serve the interface page`);
-  console.log(`desktop smoke: the ${label} server answers ${HEALTH_PATH} and serves the interface`);
+  console.log(`desktop smoke: the ${label} server answers ${HEALTH_PATH}, serves the interface and signs a window in`);
 }
 
 checkPackages();

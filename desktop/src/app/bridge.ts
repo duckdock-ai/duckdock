@@ -42,6 +42,8 @@ export const titleBarOf = (platform: DesktopPlatform, fullScreen = false): Title
   const strip = fullScreen ? NO_ROOM : TITLE_STRIP_HEIGHT;
   return { side, inset, strip, fullScreen };
 };
+export const TRAY_ICONS: Record<DesktopPlatform, string> = { mac: 'trayTemplate.png', win: 'tray.ico', linux: 'tray.png' };
+
 export const desktopPlatform = (platform: string): DesktopPlatform => (platform === 'darwin' ? 'mac' : platform === 'win32' ? 'win' : 'linux');
 
 export interface DesktopBridge {

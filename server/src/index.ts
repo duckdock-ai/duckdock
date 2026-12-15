@@ -121,7 +121,7 @@ import { indexHistoryNow } from './knowledge/history.js';
 import { refreshAllDocuments } from './knowledge/documents.js';
 const STREAM_PING_MS = 20_000;
 const NO_IDLE_TIMEOUT = 0;
-const PORT_TAKEN = 'EADDRINUSE';
+const PORT_UNAVAILABLE = new Set(['EADDRINUSE', 'EACCES']);
 const BACKUP_EVERY_MS = 21_600_000;
 
 keepLog();
@@ -309,7 +309,7 @@ function listen(): Bun.Server<undefined> {
   try {
     return Bun.serve({ fetch: app.fetch, port: askedPort(), hostname: LOOPBACK, idleTimeout: NO_IDLE_TIMEOUT, maxRequestBodySize: MAX_REQUEST_BYTES });
   } catch (e) {
-    if (!(e instanceof Error && 'code' in e && e.code === PORT_TAKEN)) throw e;
+    if (!(e instanceof Error && 'code' in e && typeof e.code === 'string' && PORT_UNAVAILABLE.has(e.code))) throw e;
     console.error(m().portTaken(askedPort()));
     process.exit(PORT_TAKEN_EXIT);
   }

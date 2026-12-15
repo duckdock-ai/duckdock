@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 export const LOGS_FOLDER = 'logs';
 export const DESKTOP_LOG = 'desktop.log';
+export const WINDOW_OPENED = 'window opened';
+export const QUIT_ARGUMENT = '--quit';
 
 export type DesktopLog = (line: string) => void;
 

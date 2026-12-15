@@ -17,18 +17,21 @@ export interface ServerStart {
   home: string;
   path: string | undefined;
   log: ServerLog;
+  admit: (url: string) => Promise<void>;
   exited: (code: number | null, signal: NodeJS.Signals | null) => void;
 }
 
-function keepTail(child: ChildProcess) {
+function keepTail(child: ChildProcess, log: ServerLog) {
   const lines: string[] = [];
   const take = (chunk: Buffer) => {
     process.stdout.write(chunk);
-    lines.push(...chunk.toString('utf8').split('\n').filter(Boolean));
+    const said = chunk.toString('utf8').split('\n').filter(Boolean);
+    lines.push(...said);
     lines.splice(0, Math.max(0, lines.length - LOG_TAIL_LINES));
+    return said;
   };
   child.stdout?.on('data', take);
-  child.stderr?.on('data', take);
+  child.stderr?.on('data', (chunk: Buffer) => { for (const line of take(chunk)) log(`server error output: ${line}`); });
   return () => lines.join('\n');
 }
 
@@ -41,14 +44,14 @@ class PortTaken extends Error {}
 function waitReady(child: ChildProcess, home: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const started = Date.now();
-    const exited = (code: number | null) => reject(code === PORT_TAKEN_EXIT ? new PortTaken() : new Error('exited'));
+    const exited = (code: number | null, signal: NodeJS.Signals | null) => reject(code === PORT_TAKEN_EXIT ? new PortTaken() : new Error(`the server exited before it answered: code ${code}, signal ${signal}`));
     child.once('exit', exited);
     const poll = async () => {
       const port = child.pid === undefined ? null : listeningOn(home, child.pid);
       const url = `http://${LOOPBACK}:${port}`;
       if (port !== null && (await answers(url))) { child.off('exit', exited); resolve(url); return; }
       if (child.exitCode !== null) return;
-      if (Date.now() - started > READY_WAIT_MS) { child.off('exit', exited); reject(new Error('timeout')); return; }
+      if (Date.now() - started > READY_WAIT_MS) { child.off('exit', exited); reject(new Error(`the server did not answer within ${READY_WAIT_MS} ms`)); return; }
       setTimeout(() => void poll(), READY_POLL_MS);
     };
     void poll();
@@ -67,7 +70,10 @@ function exitWithin(child: ChildProcess, ms: number): Promise<boolean> {
   });
 }
 
-const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const reason = (error: unknown): string => {
+  if (!(error instanceof Error)) return String(error);
+  return error.cause === undefined ? error.message : `${error.message}: ${reason(error.cause)}`;
+};
 
 function signalTree(child: ChildProcess, signal: NodeJS.Signals, log: ServerLog) {
   const pid = child.pid;
@@ -106,7 +112,7 @@ function stopper(child: ChildProcess, log: ServerLog) {
   return () => (stopping ??= stopTree(child, log));
 }
 
-async function startOn({ launch, home, path, log, exited }: ServerStart, port: number): Promise<RunningServer> {
+async function startOn({ launch, home, path, log, admit, exited }: ServerStart, port: number): Promise<RunningServer> {
   const child = spawn(launch.command, launch.args, {
     cwd: launch.cwd,
     detached: !WINDOWS,
@@ -114,10 +120,13 @@ async function startOn({ launch, home, path, log, exited }: ServerStart, port: n
     env: { ...process.env, ...launch.env, PATH: path, DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port) },
   });
   child.once('exit', exited);
-  const logTail = keepTail(child);
+  const logTail = keepTail(child, log);
   const stop = stopper(child, log);
-  try { return { url: await waitReady(child, home), stop, logTail }; }
-  catch (e) {
+  try {
+    const url = await waitReady(child, home);
+    await admit(url);
+    return { url, stop, logTail };
+  } catch (e) {
     await stop();
     if (e instanceof PortTaken && port !== ANY_PORT) throw e;
     throw new ServerStartFailed(logTail(), e);
@@ -137,5 +146,9 @@ export async function startServer(start: ServerStart): Promise<RunningServer> {
 }
 
 export class ServerStartFailed extends Error {
-  constructor(readonly log: string, cause: unknown) { super('The DuckDock server did not start', { cause }); }
+  readonly log: string;
+  constructor(tail: string, cause: unknown) {
+    super('The DuckDock server did not start', { cause });
+    this.log = [reason(cause), tail].filter(Boolean).join('\n');
+  }
 }

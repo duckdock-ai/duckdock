@@ -1,11 +1,11 @@
 import { Menu, Tray, app, nativeImage, type MenuItemConstructorOptions } from 'electron';
 import { join } from 'node:path';
-import type { UpdateState } from './bridge.js';
+import { TRAY_ICONS, desktopPlatform, type UpdateState } from './bridge.js';
 import { t } from './i18n.js';
 
 export interface TrayActions { open: () => void; check: () => void; apply: () => void; quit: () => void }
 
-const ICON = process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png';
+const ICON = TRAY_ICONS[desktopPlatform(process.platform)];
 const assets = () => (app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'assets'));
 
 function updateItem(state: UpdateState, actions: TrayActions): MenuItemConstructorOptions | null {
