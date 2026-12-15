@@ -1,7 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
 import type { ServerLaunch } from './config.js';
-import { ANY_PORT, LOOPBACK, PORT_TAKEN_EXIT, keepPort, keptPort, listeningOn } from './serverPort.js';
+import { ANY_PORT, LOOPBACK, PORT_TAKEN_EXIT, keepPort, keptPort, listeningOn, makeDataFolder } from './serverPort.js';
 
 const READY_POLL_MS = 250;
 const READY_WAIT_MS = 60_000;
@@ -126,7 +125,7 @@ async function startOn({ launch, home, path, log, exited }: ServerStart, port: n
 }
 
 export async function startServer(start: ServerStart): Promise<RunningServer> {
-  mkdirSync(start.home, { recursive: true });
+  makeDataFolder(start.home);
   const kept = keptPort(start.home);
   const running = await startOn(start, kept).catch((e: unknown) => {
     if (!(e instanceof PortTaken)) throw e;
