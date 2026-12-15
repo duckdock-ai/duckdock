@@ -3,7 +3,7 @@ import { CommandError, define, mayManage, run, type Actor } from '../platform/co
 import { configSet } from '../settings/config.js';
 import { backupDatabase } from '../db.js';
 import { m } from '../platform/i18n.js';
-import { operatorKey } from '../chat/operator.js';
+import { newOperatorKey, operatorKeyIssued } from '../chat/operator.js';
 
 
 function manager(actor: Actor) {
@@ -28,13 +28,13 @@ export const backupCreate = define({
 });
 
 export const operatorAccessGet = define({
-  name: 'operatorAccess.get', lead: 'never', effect: 'read', description: 'The key an outside agent connects to DuckDock with on behalf of the operator.',
+  name: 'operatorAccess.get', lead: 'never', effect: 'read', description: 'Whether a key for an outside agent to connect to DuckDock on behalf of the operator has been issued. The key itself is shown only once, when it is issued.',
   input: z.object({}),
-  run: (_, actor) => { manager(actor); return { key: operatorKey() }; },
+  run: (_, actor) => { manager(actor); return { key: '', issued: operatorKeyIssued() }; },
 });
 
 export const operatorAccessRotate = define({
-  name: 'operatorAccess.rotate', lead: 'never', effect: 'destructive', description: 'Replace the key an outside agent connects with. The earlier key stops working.',
+  name: 'operatorAccess.rotate', lead: 'never', effect: 'destructive', description: 'Issue the key an outside agent connects with. It is shown once; the earlier key stops working.',
   input: z.object({}),
-  run: (_, actor) => { manager(actor); return { key: operatorKey(true) }; },
+  run: (_, actor) => { manager(actor); return { key: newOperatorKey(), issued: true }; },
 });

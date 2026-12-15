@@ -38,6 +38,68 @@ duckdock <command> --help
 With `--json`, a failure is printed as `{ "ok": false, "error": { "type", "message" } }`. Set `DUCKDOCK_DEBUG=1` to
 print the stack of an unexpected failure.
 
+## chat
+
+```sh
+duckdock
+duckdock chat [--project <name>]
+```
+
+`duckdock` with no command, in a terminal, opens the conversation with the lead agent of the project whose
+folder holds the current folder (`duckdock chat --project <name>` opens another): the same conversation as in the app. The answer
+is printed as it is written, each step with ✓ or ✗, and questions, confirmations and drafts are answered in place,
+by option number or in your own words. It talks to the server only over HTTP, so a remote DuckDock works the same.
+Lines read from a pipe are sent one by one.
+
+| Key | What it does |
+|---|---|
+| Enter | Send; while the agent works, the message waits in the queue. |
+| Tab | Complete a command; while the agent works, send at once. |
+| Esc | Stop the agent; waiting messages come back to the input. |
+| Ctrl+J, Alt+Enter | A new line. |
+| Ctrl+C | Clear the input, stop, leave. |
+
+| Command | What it does |
+|---|---|
+| `/tasks` | Open tasks of the project. |
+| `/task <id>` | A task and what is known about it. |
+| `/board` | The board by state. |
+| `/approve [id]` | Accept a task that waits for you. |
+| `/return [id] <what to change>` | Send a task back for rework. |
+| `/new` | Start a new conversation. |
+| `/model [id]` | The model of the lead agent. |
+| `/settings [key [value]]` | Read or change a setting. |
+| `/status`, `/copy`, `/help`, `/quit` | Server, project and context; copy the last answer; help; leave. |
+
+Any other `/command` goes to the lead agent as it is (for example `/compact`).
+
+## here
+
+```sh
+duckdock here [--continue] [--runtime <id>] [--model <id>]
+```
+
+Work with one agent directly in the current folder, turn by turn, with approvals and diffs. The folder is your
+own: no working copy is made, and the agent may commit there. Its hooks and git config stay closed to it.
+`--continue` goes on with the last session in this folder; `--runtime` (`claude-code`, `codex` or `duckdock`) and
+`--model` choose what the session runs on.
+
+Each question the agent asks shows why DuckDock asked and a link to the rule, and takes an answer by number or by
+letter: `y` once, `s` for this session, `p` for the project, `a` always for you, `n` to refuse. The approval mode
+(Shift+Tab or `/mode`) is `ask` (ask each time), `edits` (allow edits) or `all` (allow all in this folder).
+
+| Command | What it does |
+|---|---|
+| `/undo` | Take back the file changes of the agent's last turn. It lists what changed (`+` added, `~` changed, `-` removed) and asks; `y` puts the files back as they were before the turn and removes the files it added. Your own changes from before the turn stay, and files git ignores are left alone. The next turn is told which files were put back. Only the last turn, and not while the agent works. |
+| `/task [what to do]` | Hand the conversation to a task on the board, in its own working copy. |
+| `/check` | Run the project check in this folder. |
+| `/review` | A reviewer reads the uncommitted change. |
+| `/mode [ask\|edits\|all]` | When to ask for approval. |
+| `/model [id]`, `/runtime [id]` | The model or the runtime of the next turn. |
+| `/new`, `/copy`, `/status`, `/help`, `/quit` | A new session in this folder; copy the last answer; folder, project, runtime and model; help; quit. |
+
+Any other `/command` goes to the agent as it is. Editors reach the same sessions with [`duckdock acp`](#acp).
+
 ## setup
 
 ```sh
@@ -239,7 +301,10 @@ duckdock dashboard [--no-open] [--json]
 
 Open the interface in a browser, signed in as the owner of this machine. `--no-open` only prints the
 address. The link signs you in once: on this machine only it is valid for fifteen minutes, and when DuckDock is
-open to people for seven days. A browser opened at the address without the link asks for the key of this machine.
+open to people for seven days. The link is written to a page in the data folder that only you can read, and that
+page is opened, so the link never shows on a command line. The browser then holds a credential of its own, never
+the key of this machine. A browser opened at the address without the link shows <Label>Open DuckDock</Label>,
+which does the same from the sign-in screen.
 
 ## commands and run
 

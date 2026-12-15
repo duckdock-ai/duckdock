@@ -13,9 +13,9 @@ const LOG_LINES = 200;
 function operatorAccess(c: Ctx, cmd: typeof operatorAccessGet) {
   try {
     if (mode() === 'shared') return c.json({ own: true });
-    const { key } = run(cmd, {}, c.get('actor'));
+    const { key, issued } = run(cmd, {}, c.get('actor'));
     const url = localUrl(OPERATOR_MCP_PATH);
-    return c.json({ url, key, command: connectWith(url, key) });
+    return c.json({ url, key, issued, command: key ? connectWith(url, key) : '' });
   } catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
 }
 
