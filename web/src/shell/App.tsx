@@ -38,7 +38,7 @@ import { flowEdited } from '../flows/agentEdits';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, setStepTypes, type Notice, type Pipeline, type PluginShown, type Project, type State, type StreamedEntities, type Task, type TaskAction } from '../platform/api';
 import { Board } from '../tasks/Board';
-import { newRequestId } from '../chat/requestId';
+import { newRequestId } from '../platform/requestId';
 import { ChatColumn } from '../chat/ChatColumn';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
@@ -76,7 +76,7 @@ function pointAtFlow(flow: Pipeline) {
   if (first) window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail: { project_id: '', person: null, kind: 'step', id: first.id, act: 'changes', item: flow.id } }));
 }
 const HOME: Partial<Record<PointKind, Pick<Shown, 'view' | 'section'>>> = { task: { view: 'board' }, agent: { view: 'agents' }, step: { view: 'pipelines' }, setting: { view: 'settings', section: 'project' } };
-const REPLAYED: Partial<Record<PointKind, (at: Pointed) => DraftPlace>> = { task: (at) => (at.act === 'creates' ? { view: 'board', item: NEW_ITEM } : { view: 'board', task: at.id }) };
+const REPLAYED: Partial<Record<PointKind, (at: Pointed) => DraftPlace>> = { task: (at) => (at.act === 'creates' ? { view: 'board', item: NEW_ITEM } : { view: 'board', task: at.id }), page: (at) => ({ view: 'memory', item: at.id }) };
 const filled = (input: Record<string, unknown>) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && !value.length)));
 const replayOf = (at: Pointed) => {
   const place = REPLAYED[at.kind]?.(at);

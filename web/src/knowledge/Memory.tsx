@@ -20,6 +20,10 @@ import { useKnowledge, type Draft, type Entry, type Kind, type Knowledge } from 
 import { NavIcon } from '../platform/icons';
 import { SourceLine, sourceText } from './PageSource';
 import type { ShownSource } from '../../../server/src/knowledge/pageSource.shared';
+import { pointMark } from '../platform/AgentPointer';
+import { fieldMark, ReplayNote, saveMark, typedOf, typedText } from '../platform/drafts';
+import { usePageReplay, type PageReplay } from './pageReplay';
+import { ReturnPage } from './ReturnPage';
 
 const PAGE_MENU_HEIGHT = 480;
 const MENTIONS_SHOWN = 8;
@@ -145,7 +149,7 @@ function PageTree({ k, actions, graph, onGraph }: { k: Knowledge; actions: PageA
         {inTree && (kids.length
           ? <button className="tree-fold" aria-label={folded.has(e.id) ? t.memory.unfold : t.memory.fold} aria-expanded={!folded.has(e.id)} onClick={() => toggle(e.id)}>{folded.has(e.id) ? '▸' : '▾'}</button>
           : <span className="tree-fold" aria-hidden="true">·</span>)}
-        <button className="tree-open" aria-current={draft?.id === e.id ? 'page' : undefined} onClick={() => open(e)} title={e.title}>
+        <button {...pointMark('page', e.id)} className="tree-open" aria-current={draft?.id === e.id ? 'page' : undefined} onClick={() => open(e)} title={e.title}>
           {e.icon ? <span className="tree-icon" aria-hidden="true">{e.icon}</span> : <span className={`tree-kind kind-${e.kind}`} title={t.memory.groups[e.kind]} />}
           <Text weight="medium" maxLines={1} color={e.status === 'obsolete' ? 'secondary' : undefined}>{e.title}</Text>
         </button>
@@ -242,15 +246,15 @@ function PageBar({ k, actions, mode, onMode }: { k: Knowledge; actions: PageActi
       <nav className="crumbs" aria-label={t.memory.path}>
         {trailOf(all, current).map((e) => <Fragment key={e.id}><button onClick={() => k.open(e)}>{e.title}</button><span aria-hidden="true">/</span></Fragment>)}
       </nav>
-      <Text type="supporting" color="secondary">{conflict ? '' : saving || typing ? t.memory.saving : t.memory.savedState}</Text>
+      <span {...saveMark()}><Text type="supporting" color="secondary">{conflict ? '' : saving || typing ? t.memory.saving : t.memory.savedState}</Text></span>
       {current && <Button variant="ghost" size="sm" label={mode === 'history' ? t.memory.backToText : t.memory.history(current.version)} onClick={() => onMode(mode === 'history' ? 'read' : 'history')} />}
       {current && <More label={t.memory.actions} alignment="end" menuWidth={250} menuMaxHeight={PAGE_MENU_HEIGHT} items={pageMenu(current, all, actions, t)} />}
     </div>
   );
 }
 
-interface PageHeadProps { k: Knowledge; draft: Draft; actions: PageActions; projectId: string; onOpenTask: (id: string) => void; notify: (m: string) => void }
-function PageHead({ k, draft, actions, projectId, onOpenTask, notify }: PageHeadProps) {
+interface PageHeadProps { k: Knowledge; draft: Draft; actions: PageActions; projectId: string; replay: PageReplay | null; onOpenTask: (id: string) => void; notify: (m: string) => void }
+function PageHead({ k, draft, actions, projectId, replay, onOpenTask, notify }: PageHeadProps) {
   const t = useT();
   const { current } = k;
   const source = current?.source;
@@ -258,7 +262,7 @@ function PageHead({ k, draft, actions, projectId, onOpenTask, notify }: PageHead
   return (
     <header className="page-head">
       {current && <PageIcon icon={current.icon} onPick={(icon) => { void actions.place(current.id, { icon }); }} />}
-      <PageTitle value={draft.title} placeholder={t.memory.untitled} label={t.memory.titleLabel} onChange={(title) => k.edit({ title })} focus={actions.focusTitle === draft.id} onFocused={actions.clearFocus} />
+      <PageTitle mark={fieldMark('title')} value={typedText(typedOf(replay), 'title') ?? draft.title} placeholder={t.memory.untitled} label={t.memory.titleLabel} onChange={(title) => { if (!replay) k.edit({ title }); }} focus={actions.focusTitle === draft.id} onFocused={actions.clearFocus} />
       {current && (
         <div className="row page-meta">
           <Text type="supporting" color="secondary">
@@ -270,6 +274,7 @@ function PageHead({ k, draft, actions, projectId, onOpenTask, notify }: PageHead
             <span className="unconfirmed" title={t.memory.unconfirmedHint}>
               <Badge label={t.memory.unconfirmed} />
               <Button variant="secondary" size="sm" label={t.memory.confirm} onClick={() => { void actions.confirm(current); }} />
+              <ReturnPage projectId={projectId} page={current} notify={notify} />
               <Button variant="ghost" size="sm" label={t.memory.discard} tooltip={t.memory.discardHint} onClick={() => { void actions.discard(current); }} />
             </span>
           )}
@@ -280,7 +285,7 @@ function PageHead({ k, draft, actions, projectId, onOpenTask, notify }: PageHead
   );
 }
 
-function PageText({ k, draft, project, notify }: { k: Knowledge; draft: Draft; project: Project; notify: (m: string) => void }) {
+function PageText({ k, draft, project, typed, notify }: { k: Knowledge; draft: Draft; project: Project; typed: string | undefined; notify: (m: string) => void }) {
   const t = useT();
   const { all, current } = k;
   const mentions: Mentions = {
@@ -296,8 +301,8 @@ function PageText({ k, draft, project, notify }: { k: Knowledge; draft: Draft; p
     if (ev.type === 'mousedown' && ev.button === 0) k.open(entry);
   };
   return (
-    <div className="page-body" onMouseDownCapture={followLink} onClickCapture={followLink}>
-      <KnowledgeEditor key={draft.id} mentions={mentions} notify={notify} value={draft.body} onChange={(body) => k.edit({ body })} onDirty={k.setTyping} />
+    <div className="page-body" {...fieldMark('body')} onMouseDownCapture={followLink} onClickCapture={followLink}>
+      <KnowledgeEditor key={draft.id} mentions={mentions} notify={notify} value={typed ?? draft.body} onChange={(body) => { if (typed === undefined) k.edit({ body }); }} onDirty={k.setTyping} />
     </div>
   );
 }
@@ -327,11 +332,13 @@ function OpenPage({ k, draft, project, actions, view, setView, versions, onOpenT
   const drawn = draft.kind === 'diagram';
   const parentOf = current ? all.find((e) => e.id === current.parent_id) : undefined;
   const recordOf = parentOf?.kind === 'area' && schemaOfArea(parentOf).length ? parentOf : undefined;
+  const replay = usePageReplay(current?.id);
   return (
     <>
+      <ReplayNote replay={replay} notify={notify} />
       <div className="page-top" data-kind={draft.kind}>
         <PageBar k={k} actions={actions} mode={view.mode} onMode={(mode) => setView((v) => ({ ...v, mode }))} />
-        <PageHead k={k} draft={draft} actions={actions} projectId={project.id} onOpenTask={onOpenTask} notify={notify} />
+        <PageHead k={k} draft={draft} actions={actions} projectId={project.id} replay={replay} onOpenTask={onOpenTask} notify={notify} />
       </div>
       {current && recordOf && <PageProps page={current} schema={schemaOfArea(recordOf)} onChanged={() => { void k.load(); }} notify={notify} />}
       {flash && current && flash.id === current.id && <div className="memory-note live">{t.memory.changedBy(flash.author)}</div>}
@@ -346,7 +353,7 @@ function OpenPage({ k, draft, project, actions, view, setView, versions, onOpenT
       )}
       {history && <PageHistory k={k} projectId={project.id} versions={versions} onPick={(picked) => setView((v) => ({ ...v, picked }))} notify={notify} />}
       {!history && current && drawn && <DiagramView page={current} notify={notify} onChanged={async () => { const list = await api<Entry[]>(`/projects/${project.id}/memory`); await k.load(); const fresh = list.find((e) => e.id === current.id); if (fresh) k.open(fresh); }} />}
-      {!history && !drawn && draft.id && <PageText k={k} draft={draft} project={project} notify={notify} />}
+      {!history && !drawn && draft.id && <PageText k={k} draft={draft} project={project} typed={typedText(typedOf(replay), 'body')} notify={notify} />}
       {!history && <PageFoot k={k} notify={notify} />}
     </>
   );

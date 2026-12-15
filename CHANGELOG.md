@@ -10,6 +10,9 @@ version is cut is in `RELEASING.md`.
 - When you follow the lead agent, a task it creates is shown being filled into the new-task form, and a
   change or a message it writes into a task is typed into the task panel, then saved. Everything is already
   saved; "Skip the replay" ends the show.
+- A knowledge page the lead agent writes opens beside the chat with its title and text typed in. A page an
+  agent wrote now offers Accept and "Return with a remark", on the page and in For me; the remark goes to the
+  lead agent in the chat.
 
 ### Fixed
 

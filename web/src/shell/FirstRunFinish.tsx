@@ -3,7 +3,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { MiniRoute } from '../flows/MiniRoute';
 import { Blob, lookOf } from '../agents/Blob';
-import { newRequestId } from '../chat/requestId';
+import { newRequestId } from '../platform/requestId';
 import { api, type Project, type State, type Task } from '../platform/api';
 import { NavIcon, type IconName } from '../platform/icons';
 import { useT } from '../platform/i18n';

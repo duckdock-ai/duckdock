@@ -199,6 +199,27 @@ export function useDraftFill(fill: Fill | null, apply: (key: string, value: unkn
   }, [id]);
 }
 
+const blankOf = (input: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(keys.filter((key) => typeof input[key] === 'string').map((key) => [key, '']));
+const UNMARKED = 'unmarked.';
+export function useReplayTyped(replayed: Owned | null, typedKeys: readonly string[], order: readonly string[], marked?: readonly string[]): Record<string, unknown> {
+  const id = replayed?.draft.id ?? '';
+  const input = replayed?.item.input ?? {};
+  const [typed, setTyped] = useState<{ id: string; values: Record<string, unknown> }>({ id: '', values: {} });
+  const mark = marked ? (key: string) => (marked.includes(key) ? key : `${UNMARKED}${key}`) : undefined;
+  useDraftFill(replayed ? { fill: replayed.fill, input, order, ...(mark ? { mark } : {}) } : null, (key, value) => setTyped((was) => ({ id, values: { ...(was.id === id ? was.values : blankOf(input, typedKeys)), [key]: value } })));
+  return typed.id === id ? typed.values : blankOf(input, typedKeys);
+}
+export const typedText = (typed: Record<string, unknown> | null, key: string): string | undefined => {
+  const value = typed?.[key];
+  return typeof value === 'string' ? value : undefined;
+};
+
+export const typedOf = (replay: { typed: Record<string, unknown> } | null): Record<string, unknown> | null => replay?.typed ?? null;
+export function ReplayNote({ replay, saves = false, notify }: { replay: { draft: Draft } | null; saves?: boolean; notify: (m: string) => void }) {
+  if (!replay) return null;
+  return <div {...(saves ? saveMark() : {})}><DraftNote draft={replay.draft} notify={notify} /></div>;
+}
+
 export const stepDwell = (): number => fieldPlay(null, draftPace(), playing.speed).totalMs;
 
 export function DraftNote({ draft, notify, children }: { draft: Draft; notify: (m: string) => void; children?: ReactNode }) {

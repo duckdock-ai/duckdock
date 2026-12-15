@@ -75,6 +75,7 @@ export const diagramCreate = define({
     if (task_id && getTask(task_id)?.project_id !== project_id) throw new CommandError('not_found', m().taskNotFound);
     return makeDiagram({ project_id, task_id }, heading, ops, signed(actor));
   },
+  touches: (_, made) => [{ kind: 'page', id: made.id, act: 'creates' }],
 });
 
 export const diagramsOfTask = define({
@@ -99,6 +100,7 @@ export const diagramEdit = define({
   description: 'Change a diagram (a knowledge page of kind diagram) by operations over its items and links; the diagram is never rewritten whole. Operations apply in order and all or none. add: kind block (a state or a thing), note (a remark), group (a frame that holds items and other groups, up to four deep; use it for a parent state or for one of several things going on at the same time) or entry (the dot a path starts from; needs no title); title; optional id, tone, group, and for a block a shape. change: id; title, tone, shape, group (null clears the tone or the shape, or takes the item out of its group). Shapes of a block: ' + SHAPES.join(', ') + '; box is the plain one, diamond is a choice, cylinder is a store of data, slant is what comes in or goes out, text is words with no outline. remove: id; its links go with it and what was inside moves up. link: from, to; label, tone; a second link between the same two items replaces the first; an arrow that every item of a group shares is drawn once from the group. unlink: from, to. mark: n, text, items; a numbered finding told in one sentence, shown as a badge on its items and as a line of the legend. unmark: n. key: tone, text; says in the legend what a tone means on this diagram (null removes it). Tones: ' + TONES.join(', ') + '; keep bad for what breaks a rule and warn for what may. Label an arrow with what happens in the words of the person reading; put a condition in square brackets. Read the diagram first: its text lists every id.',
   input: z.object(diagramEditShape),
   run: ({ id: pageId, ops }, actor): MemoryEntry & { before: string } => { const page = diagramPage(pageId); return { ...changeDiagram(page, ops, signed(actor)), before: page.body }; },
+  touches: ({ id }) => [{ kind: 'page', id, act: 'changes' }],
 });
 
 const MAX_COORDINATE = 100_000;

@@ -42,7 +42,7 @@ import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { WatchCardLine } from './WatchLine';
 import { columnOrder } from './columnOrder';
 import { PullChip } from '../platform/PullRow';
-import { DraftNote, draftAt, fieldMark, saveMark, skipReplay, useDraft, useDraftFill, type Owned } from '../platform/drafts';
+import { ReplayNote, draftAt, fieldMark, saveMark, skipReplay, useDraft, useDraftFill, type Owned } from '../platform/drafts';
 import { NEW_ITEM } from '../../../server/src/platform/draft.shared';
 
 interface Props {
@@ -637,9 +637,6 @@ function useNewTaskReplay(replayed: Owned | null, to: Typed, onDone: () => void)
   const done = replayed ? () => skipReplay(replayed.draft) : onDone;
   return { done, started: replayed?.item.input.start === true, saving: (create: (status?: Status) => void) => (replayed ? done : create) };
 }
-function ReplayNote({ replayed, notify }: { replayed: Owned | null; notify: (m: string) => void }) {
-  return replayed && <DraftNote draft={replayed.draft} notify={notify} />;
-}
 function SaveButtons({ blocked, started, onSave }: { blocked: boolean; started: boolean; onSave: (status?: Status) => void }) {
   const t = useT();
   return (
@@ -683,7 +680,7 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, repl
     <Dialog isOpen onOpenChange={(open) => !open && done()} purpose="form" width={640} maxHeight="88dvh" padding={4}>
       <DialogHeader title={t.board.newTask} subtitle={project.name} onOpenChange={done} />
       <div className="form-body">
-        <ReplayNote replayed={replayed} notify={notify} />
+        <ReplayNote replay={replayed} notify={notify} />
         <div {...fieldMark('title')}><TextInput label={t.common.name} value={title} onChange={setTitle} hasAutoFocus={!replayed} placeholder={t.board.titlePlaceholder} /></div>
         <div className="doc-field" {...fieldMark('description')}>
           <Text type="label">{t.board.description}</Text>
