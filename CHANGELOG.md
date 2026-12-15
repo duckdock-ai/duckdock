@@ -5,6 +5,8 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+## 0.1.3 — 2026-12-15
+
 ### Fixed
 
 - A conversation with the lead agent keeps working after the model account changes. When the lead now runs on
