@@ -212,6 +212,15 @@ Most of these changes come from security fixes. Each one asks something of you o
 - **Codex runs under DuckDock's guard**, limits and sandbox like the other runtimes.
 - **The desktop app opens only web links outside its window.** A link of any other kind, such as a file or
   a program's own address, is not handed to the system.
+
+### Known limits
+
+- **Claude Code shares one temporary folder between runs.** Claude Code's own Bash sandbox keeps its
+  temporary files in `/tmp/claude-<uid>`, one folder for all its runs. This is a limit of Claude Code's
+  sandbox. DuckDock's own runtime and Codex give each run its own temporary folder.
+- **Claude Code runs get no local ports.** This is the trade-off described under *Before you update*: a
+  project whose agents need a local service should run them on DuckDock's own runtime or on Codex.
+
 <!-- PENDING: security temp folder. Add one line under Security when it lands. -->
 <!-- PENDING: medium security fixes (data folder kept to its owner). Add their lines under Security when they land. -->
 <!-- PENDING: here /undo follow-up. Update the duckdock here line under New when it lands. -->

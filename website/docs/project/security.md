@@ -101,6 +101,18 @@ in [Sandbox and isolation](../concepts/isolation.md).
   every variable whose name holds `KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PASSWD` or `CREDENTIAL`, and every
   `AWS_*`, is left out. What a step passes on purpose and a tool server's own keys are added after that.
 
+## Known limits
+
+- **Claude Code shares one temporary folder between runs.** Claude Code's own Bash sandbox keeps its
+  temporary files in `/tmp/claude-<uid>`, one folder for every Claude Code run of the same user. This is a
+  limit of Claude Code's sandbox, and DuckDock cannot change it. So one Claude Code run can see what another
+  left there. DuckDock's own runtime and Codex give each run its own temporary folder.
+- **Claude Code runs get no local ports.** Claude Code's sandbox cannot open one port of this machine
+  without opening all of them, DuckDock's own included. So a Claude Code run reaches no local port,
+  whatever <Label>Allowed hosts</Label> says. A project whose agents need a local service, such as a
+  database on `localhost:5432`, should run them on DuckDock's own runtime or on Codex. Both open this
+  machine port by port. See [Allowed hosts](../concepts/isolation.md#allowed-hosts).
+
 ## Keeping secrets out of the repository
 
 For work on DuckDock itself, the commit hook (`bun run hooks:install`) refuses private keys, common tokens and
