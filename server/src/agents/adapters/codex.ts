@@ -175,7 +175,7 @@ export const hookCommand = (url: string, token: string, timeout: number): string
 function codexIsolation(isolation: Isolation, home: string, scratch: string): Isolation {
   return {
     ...isolation,
-    read: [...isolation.read, home],
+    read: [...isolation.read, home, scratch],
     write: [...isolation.write, home, scratch],
     denyWrite: [...isolation.denyWrite, ...CODEX_SETTINGS.map((name) => join(home, name))],
   };

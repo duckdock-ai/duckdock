@@ -23,7 +23,7 @@ async function sessionIn(mode: HereMode) {
   run(hereSet, { id: opened.session.id, mode }, operator);
   const session = getHereSession(opened.session.id);
   if (!session) throw new Error('no session');
-  const guard = hereGuard({ session, readOnly: false, unreadable: [], signal: new AbortController().signal, actor: operator, agent: 'Coder' });
+  const guard = hereGuard({ session, readOnly: false, isolation: undefined, signal: new AbortController().signal, actor: operator, agent: 'Coder' });
   return { repo, session, guard };
 }
 const shown = (sessionId: string) => until(async () => askOf(sessionId) ?? undefined, ASK_WITHIN_MS, 'a question');
@@ -120,7 +120,7 @@ describe('the guard of a folder session', () => {
     const session = getHereSession(opened.session.id);
     if (!session) throw new Error('no session');
     const abort = new AbortController();
-    const guard = hereGuard({ session, readOnly: false, unreadable: [], signal: abort.signal, actor: operator, agent: 'Coder' });
+    const guard = hereGuard({ session, readOnly: false, isolation: undefined, signal: abort.signal, actor: operator, agent: 'Coder' });
     expect(await guard('Write', { file_path: '/etc/passwd' }, true)).toMatchObject({ allow: false });
     const pending = guard('Edit', { file_path: join(repo, 'a.ts') }, true);
     const asked = await until(async () => askOf(session.id) ?? undefined, ASK_WITHIN_MS, 'the edit question');
@@ -140,7 +140,7 @@ describe('the guard of a folder session', () => {
     const opened = await run(hereOpen, { folder: repo }, operator);
     const session = getHereSession(opened.session.id);
     if (!session) throw new Error('no session');
-    const guard = hereGuard({ session, readOnly: false, unreadable: [], signal: new AbortController().signal, actor: operator, agent: 'Coder' });
+    const guard = hereGuard({ session, readOnly: false, isolation: undefined, signal: new AbortController().signal, actor: operator, agent: 'Coder' });
     const first = guard('Bash', { command: 'touch one' }, true);
     const second = guard('Bash', { command: 'touch two' }, true);
     const shownFirst = await until(async () => askOf(session.id) ?? undefined, ASK_WITHIN_MS, 'the first question');

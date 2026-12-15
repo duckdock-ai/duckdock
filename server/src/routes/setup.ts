@@ -5,7 +5,7 @@ import { serviceAuthorize, serviceAuthorized, serviceCheck, serviceConnect, serv
 import { agentCreate, agentDelete, agentTakeDefaultPrompt, agentUpdate } from '../agents/agentCommands.js';
 import { accountAt, accounts } from '../people/auth.js';
 import { getConnection, getProject } from '../db.js';
-import { connectionCheck, connectionCreate, connectionUsage, endpointModels, providerList, connectionDelete, connectionUpdate, signInCancel, signInInput, signInStart } from '../agents/connectionCommands.js';
+import { connectionCheck, connectionCosts, connectionCreate, connectionUsage, endpointModels, providerList, connectionDelete, connectionUpdate, signInCancel, signInInput, signInStart } from '../agents/connectionCommands.js';
 import { CommandError, run } from '../platform/command.js';
 import { HTTP, body, command, type Env } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
@@ -73,6 +73,7 @@ export function setupRoutes(app: Hono<Env>): void {
   app.patch('/api/connections/:id', async (c) => command(c, connectionUpdate, { ...(await body(c)), id: c.req.param('id') }));
   app.delete('/api/connections/:id', (c) => command(c, connectionDelete, { id: c.req.param('id') }));
   app.get('/api/connections/:id/usage', (c) => command(c, connectionUsage, { id: c.req.param('id') }));
+  app.get('/api/connections/:id/costs', (c) => command(c, connectionCosts, { id: c.req.param('id') }));
   app.post('/api/connections/:id/check', (c) => command(c, connectionCheck, { id: c.req.param('id') }));
 
   app.post('/api/tool-servers', async (c) => command(c, toolServerCreate, await c.req.json()));

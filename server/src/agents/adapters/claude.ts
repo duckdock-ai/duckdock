@@ -55,7 +55,7 @@ const socketsOf = (sockets: string[]) => (platform() === SOCKETS_BY_PATH ? { all
 function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   return {
     enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-    network: { allowedDomains: [], allowLocalBinding: isolation.local.any || isolation.local.ports.length > 0, ...socketsOf(isolation.local.sockets) },
+    network: { allowedDomains: [], allowLocalBinding: false, ...socketsOf(isolation.local.sockets) },
     filesystem: { allowWrite: isolation.write, denyWrite: isolation.denyWrite, ...readsOf(isolation) },
   };
 }

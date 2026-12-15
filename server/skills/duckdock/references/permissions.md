@@ -93,8 +93,14 @@ With isolation on, the shell of a task agent runs in a sandbox.
 
 An agent sees its own working copy, not your machine. Everything in your home folder is hidden from an
 isolated agent except the places its tools need: package caches and toolchains, your git settings, and the
-files of the agent program itself. Keys (`.ssh`, `.aws`, `.gnupg`, `.netrc`, `.npmrc`, `.config/gh`) are
-always hidden.
+files of the agent program itself. Keys (`.ssh`, `.aws`, `.gnupg`, `.netrc`, `.npmrc`, `.config/gh`, the cargo token
+`.cargo/credentials.toml`) are always hidden.
+
+#### The temporary folder is closed too
+
+Every run gets a temporary folder of its own, readable only by your user, and `TMPDIR` points there. The
+shared temporary folder of your user, where other tasks, checks and programs keep their files, is hidden from
+an isolated agent like the home folder is. One task cannot read what another task left there.
 
 #### Allowed hosts
 
@@ -107,9 +113,10 @@ An isolated project with an empty list reaches no local port at all, except the 
 started. The ports of DuckDock itself stay closed whatever the list says: an agent works with DuckDock only
 through its own tools.
 
-With the Claude Code runtime, the sandbox cannot tell local ports apart, so a run gets local networking only
-when the list opens a local port, and then it reaches every local port. DuckDock's API still answers only to a
-caller with the key of the machine, which an agent cannot read.
+With the Claude Code runtime, the sandbox cannot tell local ports apart: opening one would open every port of
+this machine, DuckDock's own among them. So a Claude Code agent reaches no port of this machine, whatever the
+list says. When agents must reach a local service, such as a database on `localhost:5432`, run them on
+DuckDock's own runtime or on Codex, which open this machine port by port.
 
 The list holds for DuckDock's own commands on the task's code as well (see
 Processes and checks), and nobody is asked about them. A prepare command that runs

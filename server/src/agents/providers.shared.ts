@@ -13,6 +13,7 @@ export interface ProviderSpec {
   baseUrl?: string;
   onThisMachine?: boolean;
   site?: string;
+  adminKeys?: string;
 }
 
 export const CUSTOM_PROVIDER = 'custom';
@@ -20,7 +21,7 @@ export const DUCKDOCK_RUNTIME = 'duckdock';
 
 export const MODEL_PROVIDERS: ProviderSpec[] = [
   { id: 'claude', icon: 'claude', name: 'Claude', runtime: 'claude-code', ways: ['local', 'token', 'api_key'], popular: true, signIn: 'claude', site: 'https://claude.ai' },
-  { id: 'chatgpt', icon: 'openai', name: 'ChatGPT · OpenAI', runtime: 'codex', ways: ['local', 'api_key'], popular: true, signIn: 'codex', site: 'https://chatgpt.com' },
+  { id: 'chatgpt', icon: 'openai', name: 'ChatGPT · OpenAI', runtime: 'codex', ways: ['local', 'api_key'], popular: true, signIn: 'codex', site: 'https://chatgpt.com', adminKeys: 'https://platform.openai.com/settings/organization/admin-keys' },
   { id: 'openrouter', icon: 'openrouter', name: 'OpenRouter', runtime: 'claude-code', ways: ['endpoint'], popular: true, baseUrl: 'https://openrouter.ai/api', site: 'https://openrouter.ai/keys' },
   { id: 'ollama', icon: 'ollama', name: 'Ollama', runtime: 'claude-code', ways: ['endpoint'], popular: true, baseUrl: 'http://localhost:11434', onThisMachine: true, site: 'https://ollama.com' },
   { id: 'lmstudio', icon: 'lmstudio', name: 'LM Studio', runtime: 'claude-code', ways: ['endpoint'], popular: false, baseUrl: 'http://localhost:1234', onThisMachine: true, site: 'https://lmstudio.ai' },
@@ -39,6 +40,7 @@ export const MODEL_PROVIDERS: ProviderSpec[] = [
 ];
 
 export const providerSpec = (id: string): ProviderSpec | undefined => MODEL_PROVIDERS.find((p) => p.id === id);
+export const readsOrganizationCosts = (c: { provider: string; auth: Way }): boolean => c.auth === 'api_key' && !!providerSpec(c.provider)?.adminKeys;
 export const signInProvider = (runtime: string, way: string): string => MODEL_PROVIDERS.find((p) => p.runtime === runtime && p.signIn && p.ways.some((one) => one === way))?.id ?? '';
 export const modelIds = (text: string): string[] => text.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean);
 

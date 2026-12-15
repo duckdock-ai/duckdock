@@ -501,5 +501,6 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .process-plan-alert { background: var(--color-background-card); }
 .model-spend { align-items: flex-start; }
 .model-spent { display: grid; gap: 2px; }
-.model-spend-note { flex-basis: 100%; max-width: 72ch; }
+.model-spend-note { flex-basis: 100%; max-width: 72ch; display: grid; gap: 2px; }
 .model-budget { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--spacing-4); align-items: end; }
+.model-admin-key { display: grid; gap: var(--spacing-2); }

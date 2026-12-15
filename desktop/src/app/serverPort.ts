@@ -21,8 +21,12 @@ function readShaped<T>(file: string, shape: z.ZodType<T>): T | null {
 
 export const keptPort = (home: string): number => readShaped(join(home, PORT_FILE), StoredPort)?.port ?? ANY_PORT;
 
+const OWNER_ONLY_FOLDER = 0o700;
+
+export const makeDataFolder = (home: string): void => { mkdirSync(home, { recursive: true, mode: OWNER_ONLY_FOLDER }); };
+
 export function keepPort(home: string, port: number): void {
-  mkdirSync(home, { recursive: true });
+  makeDataFolder(home);
   writeFileSync(join(home, PORT_FILE), JSON.stringify({ port }));
 }
 
