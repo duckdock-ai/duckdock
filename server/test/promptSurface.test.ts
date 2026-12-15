@@ -4,14 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { createProject } from '../src/db.js';
-import { leadSystemPrompt } from '../src/chat/chat.js';
+import { asidePrompt, leadSystemPrompt } from '../src/chat/chat.js';
 import { leadToolList, sharedLeadTool } from '../src/chat/leadTools.js';
 import { plainTool, type Desk } from '../src/chat/leadDesk.js';
 import { runSystemPrompt } from '../src/flows/agentStart.js';
 import { runToolsOf } from '../src/flows/bridge.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
-import { getLanguage, setLanguage } from '../src/platform/i18n.js';
+import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
+import { proseRulesText } from '../src/platform/prose.js';
 import '../src/tasks/taskTools.js';
 import '../src/improve/problems.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
@@ -39,6 +40,19 @@ const runSurface = (ctx: ToolContext) => runToolsOf(ctx).map((one) => ({ name: o
 
 test('the lead agent system prompt changes only with its snapshot', () => {
   expect(leadSystemPrompt({ name: project.name, base_branch: project.base_branch })).toMatchSnapshot();
+});
+
+test('the lead agent reads its own instructions in English whatever the language of the person', () => {
+  const own = () => leadSystemPrompt({ name: project.name, base_branch: project.base_branch }).replace(proseRulesText(), '').replace(m().replyIn, '').trim();
+  const english = own();
+  setLanguage('ru');
+  const russian = own();
+  setLanguage('en');
+  expect(russian).toBe(english);
+});
+
+test('the side question prompt changes only with its snapshot', () => {
+  expect(asidePrompt('<the question of the person>')).toMatchSnapshot();
 });
 
 test('the lead agent tool list changes only with its snapshot', () => {

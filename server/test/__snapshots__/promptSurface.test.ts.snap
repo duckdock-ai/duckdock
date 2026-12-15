@@ -4688,3 +4688,9 @@ Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, 
   },
 ]
 `;
+
+exports[`the side question prompt changes only with its snapshot 1`] = `
+"This is a side question from the person during the conversation. Answer it briefly from what the conversation already holds. Do not call tools, do not continue the work and do not change anything.
+
+Question: <the question of the person>"
+`;
