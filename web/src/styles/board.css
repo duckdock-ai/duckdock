@@ -3,6 +3,11 @@
 .column { background: var(--color-background-surface); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); padding: var(--spacing-3); display: flex; flex-direction: column; gap: var(--spacing-2); min-height: 160px; }
 .column.over { border-color: var(--color-accent); background: var(--color-accent-muted); }
 .column-head { display: flex; gap: var(--spacing-2); align-items: center; min-height: 28px; }
+.board.board-folds { display: flex; }
+.board-folds > .column { flex: 1 0 230px; min-width: 0; }
+.board-folds > .column.folded:not(:hover, :focus-within, .over) { flex: 0 0 auto; padding-inline: var(--spacing-2); }
+.board-folds > .column.folded:not(:hover, :focus-within, .over) > :not(.column-head) { display: none; }
+.board-folds > .column.folded:not(:hover, :focus-within, .over) > .column-head { writing-mode: vertical-rl; min-height: 0; min-width: 28px; }
 .pip { width: 8px; height: 8px; border-radius: 2px; background: var(--color-text-secondary); flex: none; }
 .pip.ready { background: var(--color-info); } .pip.running { background: var(--color-warning); } .pip.review { background: var(--color-text-purple); }
 .pip.done { background: var(--color-success); } .pip.blocked { background: var(--color-error); }
