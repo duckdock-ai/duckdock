@@ -1,3 +1,5 @@
+import type { Socket } from 'node:net';
+
 export const FRAME = { open: 1, data: 2, close: 3, listen: 4 } as const;
 export type FrameKind = (typeof FRAME)[keyof typeof FRAME];
 export const RELAY_LISTEN = 'listen';
@@ -35,4 +37,19 @@ export function frameReader(take: (one: Frame) => void): (chunk: Buffer) => void
       pending = pending.subarray(HEADER_BYTES + size);
     }
   };
+}
+
+export type Send = (bytes: Buffer) => void;
+export function carried(socket: Socket, id: number, live: Map<number, Socket>, send: Send): void {
+  live.set(id, socket);
+  socket.on('data', (data: Buffer) => send(frame(FRAME.data, id, data)));
+  socket.on('close', () => { if (live.delete(id)) send(frame(FRAME.close, id)); });
+  socket.on('error', () => socket.destroy());
+}
+
+export function delivered(live: Map<number, Socket>, { kind, id, body }: Frame): void {
+  const socket = live.get(id);
+  if (!socket) return;
+  if (kind === FRAME.data) socket.write(body);
+  else if (kind === FRAME.close) { live.delete(id); socket.end(); }
 }

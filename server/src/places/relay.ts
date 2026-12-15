@@ -7,7 +7,7 @@ import type { Program } from '../agents/adapters/types.js';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import { LOOPBACK } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
-import { FRAME, frame, frameReader, portBody } from './relayFrames.js';
+import { FRAME, carried, delivered, frame, frameReader, portBody } from './relayFrames.js';
 
 export type RelayArch = 'x64' | 'arm64';
 export type RelayLibc = 'glibc' | 'musl';
@@ -61,22 +61,12 @@ export function startRelay(program: Program): RelaySession {
   child.stdin.on('error', () => undefined);
   const closeAll = () => { for (const socket of live.values()) socket.destroy(); live.clear(); };
   child.on('exit', closeAll);
-  child.stdout.on('data', frameReader(({ kind, id, body }) => {
-    if (kind === FRAME.listen) { const port = body.readUInt16BE(0); heard.get(port)?.(); heard.delete(port); return; }
-    if (kind === FRAME.open) {
-      const port = body.readUInt16BE(0);
-      if (!allowed.has(port)) { send(frame(FRAME.close, id)); return; }
-      const socket = connect(port, LOOPBACK);
-      live.set(id, socket);
-      socket.on('data', (data: Buffer) => send(frame(FRAME.data, id, data)));
-      socket.on('close', () => { if (live.delete(id)) send(frame(FRAME.close, id)); });
-      socket.on('error', () => socket.destroy());
-      return;
-    }
-    const socket = live.get(id);
-    if (!socket) return;
-    if (kind === FRAME.data) socket.write(body);
-    else { live.delete(id); socket.end(); }
+  child.stdout.on('data', frameReader((one) => {
+    const port = one.kind === FRAME.data || one.kind === FRAME.close ? 0 : one.body.readUInt16BE(0);
+    if (one.kind === FRAME.listen) { heard.get(port)?.(); heard.delete(port); return; }
+    if (one.kind !== FRAME.open) { delivered(live, one); return; }
+    if (allowed.has(port)) carried(connect(port, LOOPBACK), one.id, live, send);
+    else send(frame(FRAME.close, one.id));
   }));
   return {
     reverse: (port) => new Promise<void>((resolve, reject) => {
