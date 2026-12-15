@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "bddeecec-3d62-4517-a03d-423ae59bb165",
+  "id": "5156b6d6-3a0d-4b1d-8613-6bce7bb72cf2",
   "prevIds": [
-    "67b132fb-4b6a-4dde-8dd3-5da29540a530"
+    "bddeecec-3d62-4517-a03d-423ae59bb165"
   ],
   "ddl": [
     {
@@ -2721,6 +2721,26 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "browser_keys",
+      "name": "id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "browser_keys",
+      "name": "last_used",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },

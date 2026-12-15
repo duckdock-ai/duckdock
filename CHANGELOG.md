@@ -5,6 +5,7 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **Open DuckDock in one click.** The sign-in screen of a local DuckDock has one button that opens DuckDock in your default browser at a one-time link; the command and the pasted key are under Another way, and a pasted model key is refused on the spot instead of being sent. Settings › People lists the browsers signed in on this machine, with Sign out for each and everywhere, and shows where the key of this machine is.
 - **A browser never holds the key of this machine.** Signing in a browser (by `duckdock dashboard`, the desktop app or the pasted key) now gives it a credential of its own, kept on the server only as a hash, ended by signing out or by `people.forgetBrowsers`; browsers signed in before must sign in once more. The cookie is Secure behind https, `duckdock dashboard` opens a private redirect page instead of putting the one-time link on a command line, and only loopback addresses and listed names count as this machine.
 - **A decision before any agent ran opens cleanly.** A task that waits for a person before it has a working copy no longer asks for that copy's changes, so opening it on the board gives no error.
 - **Editors over ACP.** `duckdock acp` speaks the Agent Client Protocol over stdio, so an editor such as Zed can use a DuckDock agent in a folder: answers and tool calls stream in, and each approval the agent needs is asked in the editor.
