@@ -163,7 +163,7 @@
 .shell > .chat-col { border: none; background: none; }
 @media (max-width: 900px) { .rail { border: var(--border-width) solid var(--color-border); } .shell > .chat-col { border: none; } }
 
-.agent-pointer { position: fixed; inset: 0; z-index: 900; pointer-events: none; opacity: 0; transition: opacity 0.25s ease; }
+.agent-pointer { position: fixed; inset: 0; z-index: 900; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; opacity: 0; transition: opacity 0.25s ease; }
 .agent-pointer.on { opacity: 1; }
 .agent-pointer:not(.landed) .agent-ring { opacity: 0; }
 .agent-ring { position: absolute; top: 0; left: 0; opacity: 1; border: 2px solid var(--color-accent); border-radius: var(--radius-container); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.5s ease, height 0.5s ease, opacity 0.2s ease; }

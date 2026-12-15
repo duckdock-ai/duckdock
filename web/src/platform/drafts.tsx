@@ -52,22 +52,54 @@ export function showAllNow() {
   tell();
 }
 
+function hold(draft: Draft, shown: boolean) { held = { draft, ended: null, shown }; playing = { draftId: draft.id, speed: 1, open: 0 }; }
+
+interface Replay { draft: Draft; open: () => void }
+const REPLAY_PREFIX = 'replay-';
+let replays: Replay[] = [];
+let replayCount = 0;
+function nextReplay() {
+  const [first, ...rest] = replays;
+  if (!first || held.draft) return;
+  replays = rest;
+  hold(first.draft, true);
+  tell();
+  first.open();
+}
+export function replay(projectId: string, item: DraftItem, open: () => void) {
+  replayCount += 1;
+  replays = [...replays, { draft: { id: `${REPLAY_PREFIX}${replayCount}`, project_id: projectId, summary: '', items: [item], done: true }, open }];
+  nextReplay();
+}
+export function replayDone(id: string) {
+  if (held.draft?.id !== id || !held.draft.done) return;
+  held = { ...held, draft: null, shown: false };
+  tell();
+  nextReplay();
+}
+export const replaying = () => !!held.draft?.done || replays.length > 0;
+export function skipReplay(draft: Draft) { showAllNow(); replayDone(draft.id); }
+
 export function draftArrived(event: DraftShown, shown: boolean) {
-  if (event.draft) { held = { draft: event.draft, ended: null, shown }; playing = { draftId: event.draft.id, speed: 1, open: 0 }; }
-  else if (event.ended && held.draft?.id === event.ended.id) held = { draft: null, ended: { ...event.ended, place: ownForm(held.draft)?.place ?? null }, shown: false };
+  if (event.draft) {
+    if (held.draft?.done) showAllNow();
+    hold(event.draft, shown);
+  } else if (event.ended && held.draft?.id === event.ended.id) held = { draft: null, ended: { ...event.ended, place: ownForm(held.draft)?.place ?? null }, shown: false };
   else return;
   tell();
+  nextReplay();
 }
 export const useDraft = () => useSyncExternalStore(subscribe, () => held.draft);
 export const useDraftEnd = () => useSyncExternalStore(subscribe, () => held.ended);
 export const fieldMark = (key: string) => pointMark('field', key);
 export const saveMark = () => pointMark('field', SAVE_FIELD);
 export interface Owned { draft: Draft; item: DraftItem; fill: string }
-export function draftAt(draft: Draft | null, view: DraftPlace['view'], at: string | null | undefined): Owned | null {
+const ownedWhere = (draft: Draft | null, mine: (place: DraftPlace) => boolean): Owned | null => {
   const item = draft ? ownForm(draft) : null;
-  if (!draft || !item?.place || item.place.view !== view || (item.place.item ?? null) !== (at ?? null)) return null;
-  return { draft, item, fill: `${draft.id}:0` };
-}
+  return draft && item?.place && mine(item.place) ? { draft, item, fill: `${draft.id}:0` } : null;
+};
+export const draftAt = (draft: Draft | null, view: DraftPlace['view'], at: string | null | undefined): Owned | null => ownedWhere(draft, (place) => !place.task && place.view === view && (place.item ?? null) === (at ?? null));
+export const draftOfTask = (draft: Draft | null, task: string): Owned | null => ownedWhere(draft, (place) => place.task === task);
 
 interface Chosen { take: boolean; input?: Record<string, unknown> }
 export const saveDraft = (draft: Draft, items?: Chosen[]) => api(`/projects/${draft.project_id}/drafts/${draft.id}/save`, 'POST', items ? { items } : {});
@@ -160,7 +192,10 @@ export function useDraftFill(fill: Fill | null, apply: (key: string, value: unkn
       const play = () => fieldPlay(value, draftPace(), playing.speed);
       pointAt({ kind: 'field', id: markOf(key), act: 'writes', text: words.pointer.fills(who), dwell: () => play().totalMs, after: () => typeInto(at.fill, key, value, play(), (shown) => now.current.apply(key, shown)) });
     }
-    if (at.last !== false) pointAt({ kind: 'field', id: SAVE_FIELD, act: 'writes', text: words.pointer.waits(who), dwell: WAIT_MS });
+    if (at.last === false) return;
+    const ended = held.draft?.done ? held.draft.id : null;
+    if (ended) pointAt({ kind: 'field', id: SAVE_FIELD, act: 'writes', text: words.pointer.saves(who), dwell: stepDwell, after: () => replayDone(ended) });
+    else pointAt({ kind: 'field', id: SAVE_FIELD, act: 'writes', text: words.pointer.waits(who), dwell: WAIT_MS });
   }, [id]);
 }
 
@@ -173,10 +208,12 @@ export function DraftNote({ draft, notify, children }: { draft: Draft; notify: (
   return (
     <div className="draft-note" role="status">
       <span className="agent-dot" />
-      <Text type="supporting">{t.drafts.note(t.chat.agent)}</Text>
+      <Text type="supporting">{draft.done ? t.drafts.replayed(t.chat.agent) : t.drafts.note(t.chat.agent)}</Text>
       {moving && <Button variant="ghost" size="sm" label={t.drafts.faster} onClick={playFaster} />}
-      {moving && <Button variant="ghost" size="sm" label={t.drafts.showAll} onClick={showAllNow} />}
-      <Button variant="ghost" size="sm" label={t.drafts.discard} onClick={() => { discardDraft(draft).catch((e: Error) => notify(e.message)); }} />
+      {moving && !draft.done && <Button variant="ghost" size="sm" label={t.drafts.showAll} onClick={showAllNow} />}
+      {draft.done
+        ? <Button variant="ghost" size="sm" label={t.drafts.skip} onClick={() => skipReplay(draft)} />
+        : <Button variant="ghost" size="sm" label={t.drafts.discard} onClick={() => { discardDraft(draft).catch((e: Error) => notify(e.message)); }} />}
       {children}
     </div>
   );

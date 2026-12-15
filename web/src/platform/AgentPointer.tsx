@@ -76,6 +76,12 @@ function place({ cursor, ring }: Parts, el: Element) {
   ring.style.height = `${r.height + RING_PAD * 2}px`;
 }
 
+function raise(layer: HTMLDivElement | null) {
+  if (!layer?.isConnected) return;
+  if (layer.matches(':popover-open')) layer.hidePopover();
+  layer.showPopover();
+}
+
 function startFromHome(cursor: HTMLDivElement | null) {
   const home = document.querySelector(HOME)?.getBoundingClientRect();
   if (!cursor || !home) return;
@@ -93,6 +99,7 @@ export function AgentPointer() {
   const [landed, setLanded] = useState(false);
   const cursor = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onPoint = (e: Event) => setWaiting((w) => queued(w, (e as CustomEvent<Aim>).detail));
     const onClear = () => setWaiting([]);
@@ -107,6 +114,7 @@ export function AgentPointer() {
   }, [aim, out]);
   useEffect(() => {
     if (!aim) return undefined;
+    raise(layer.current);
     const wanted = aim;
     let frame = 0;
     let rest: ReturnType<typeof setTimeout> | undefined;
@@ -151,7 +159,7 @@ export function AgentPointer() {
     return () => { watcher.disconnect(); unscroll(); cancelAnimationFrame(frame); clearTimeout(rest); clearTimeout(arrive); clearTimeout(reached); clearTimeout(missing); };
   }, [aim]);
   return (
-    <div className={`agent-pointer${out ? ' on' : ''}${landed ? ' landed' : ''}`} aria-hidden>
+    <div ref={layer} popover="manual" className={`agent-pointer${out ? ' on' : ''}${landed ? ' landed' : ''}`} aria-hidden>
       <div className="agent-ring" ref={ring} />
       <div className="agent-cursor" ref={cursor}>
         <svg viewBox="0 0 20 20" width="20" height="20"><path d="M3 2l13 6.5-5.6 1.7L8.6 16z" /></svg>
