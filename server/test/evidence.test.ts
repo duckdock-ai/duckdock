@@ -41,12 +41,13 @@ const writeAgain = (messages: z.infer<typeof askedShape>['messages']): Response 
   if (!JSON.stringify(messages.at(-1)?.content ?? '').includes('tool_result')) return calls('Write', { file_path: 'r2.txt', content: `round ${messages.length}\n` });
   return lastSaid.includes('report_result') ? said('Done.') : calls('report_result', { summary: 'Wrote r2.txt.' });
 };
+const EARLIER_SHOWN = '1. [open] major `r2.txt:1` — Name the output file after what it holds';
 const reviewTwice = (messages: z.infer<typeof askedShape>['messages']): Response => {
   if (JSON.stringify(messages.at(-1)?.content ?? '').includes('tool_result')) return said('Done.');
   const rounds = messages.filter((one) => one.role === 'assistant' && JSON.stringify(one.content).includes('submit_review')).length;
   return rounds === 0
     ? calls('submit_review', { verdict: 'changes', summary: 'The file name is unclear.', findings: [{ file: 'r2.txt', line: 1, severity: 'major', text: 'Name the output file after what it holds' }] })
-    : calls('submit_review', { verdict: 'pass', summary: 'Fixed.' });
+    : calls('submit_review', { verdict: 'pass', summary: 'Fixed.', ...(JSON.stringify(messages).includes(EARLIER_SHOWN) ? { earlier: [{ number: 1, state: 'declined' }] } : {}) });
 };
 const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
 const model = Bun.serve({
@@ -253,11 +254,13 @@ test('a task without a pipeline is held by the project gate', async () => {
 
 const proposalShape = z.array(z.object({ kind: z.string(), title: z.string(), body: z.string(), status: z.string() }));
 
-test.if(sandboxReady())('review findings settled in a later round are proposed as a gotcha page of the task', async () => {
+test.if(sandboxReady())('review findings settled in a later round are proposed as a gotcha page of the task, and the later round is told them and keeps how it settled each', async () => {
   const task = await started(REVIEW_TWICE, [{ name: 'Write', type: 'work', agent: coder }, { name: 'Check', type: 'check' }, { name: 'Look', type: 'review', agent: reviewer }, { name: 'Agree', type: 'human' }]);
   const proposals = await dock.get(`/api/tasks/${task.id}/proposals`, proposalShape);
   expect(proposals).toEqual([expect.objectContaining({ kind: 'gotcha', status: 'open', title: 'Gotcha: Name the output file after what it holds' })]);
   expect(proposals[0]?.body).toContain('`r2.txt:1`');
+  const review = (await evidenceOf(task.id)).records.find((one) => one.kind === 'review');
+  expect(review?.data).toMatchObject({ open: 0, findings: [expect.objectContaining({ file: 'r2.txt', state: 'declined' })] });
 }, TEST_WITHIN_MS);
 
 test('a confirmed standard reaches the worker before it starts, in the system prompt that every task of the project shares, not in the first message of the task', async () => {

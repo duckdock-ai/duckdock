@@ -12,6 +12,7 @@ import { checkedValues } from '../platform/fieldCheck.js';
 import type { StoredFile } from '../platform/fields.shared.js';
 import { modelCheck, modelConfirm, projectCodeAbout, taskPlan } from '../models/modelCommands.js';
 import type { DockTool, RunRole, ToolContext } from '../knowledge/memory.js';
+import { FINDING_STATES, type EarlierAnswer } from './reviewRounds.js';
 
 export const VERDICTS = ['pass', 'changes'] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -19,7 +20,7 @@ export type Verdict = (typeof VERDICTS)[number];
 export type Severity = 'blocker' | 'major' | 'minor';
 export interface Finding { file: string; line: number | null; severity: Severity; text: string }
 export interface RunOutcome {
-  review: { verdict: Verdict; summary: string; findings: Finding[] } | null;
+  review: { verdict: Verdict; summary: string; findings: Finding[]; earlier?: EarlierAnswer[] } | null;
   result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown> } | null;
   files: StoredFile[];
   question: string;
@@ -51,6 +52,9 @@ function capped(value: unknown): unknown {
 export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const earlierAnswer = z.object({ number: z.number().int().min(1), state: z.enum(FINDING_STATES) });
+const earlierAnswers = (given: unknown): EarlierAnswer[] => (Array.isArray(given) ? given : []).flatMap((one) => { const read = earlierAnswer.safeParse(one); return read.success ? [read.data] : []; });
+
 const submitReview: DockTool = {
   name: 'submit_review',
   roles: ['review'],
@@ -68,6 +72,15 @@ const submitReview: DockTool = {
           required: ['file', 'severity', 'text'],
         },
       },
+      earlier: {
+        type: 'array',
+        description: 'The findings of the earlier review rounds you checked, by their number in the brief, each with its new state',
+        items: {
+          type: 'object',
+          properties: { number: { type: 'number' }, state: { type: 'string', enum: [...FINDING_STATES] } },
+          required: ['number', 'state'],
+        },
+      },
     },
     required: ['verdict', 'summary'],
   },
@@ -82,7 +95,7 @@ const submitReview: DockTool = {
       return [{ file: str(item.file), line: typeof item.line === 'number' ? item.line : null, severity, text: str(item.text) }];
     });
     if (verdict === 'changes' && !findings.length) return 'A "changes" verdict needs at least one finding that says what to fix.';
-    ctx.outcome.review = { verdict, summary: str(args.summary), findings };
+    ctx.outcome.review = { verdict, summary: str(args.summary), findings, earlier: earlierAnswers(args.earlier) };
     return verdict === 'pass' ? 'Recorded: pass. Finish your answer.' : `Recorded: changes, ${findings.length} finding(s). Finish your answer.`;
   },
 };

@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import { evidenceOfTask } from '../db.js';
+import { readJson } from '../platform/stored.js';
+import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
+import type { Finding } from './runtools.js';
+
+export const FINDING_STATES = ['open', 'fixed', 'declined'] as const;
+export type FindingState = (typeof FINDING_STATES)[number];
+export interface RoundFinding extends Finding { state: FindingState }
+export interface EarlierAnswer { number: number; state: FindingState }
+
+const SEVERITIES = ['blocker', 'major', 'minor'] as const;
+const stored = z.object({ findings: z.array(z.object({ file: z.string(), line: z.number().nullable(), severity: z.enum(SEVERITIES).catch('major'), text: z.string(), state: z.enum(FINDING_STATES).catch('open') })).catch([]) });
+
+export function earlierFindings(taskId: string, step: string): RoundFinding[] {
+  const last = evidenceOfTask(taskId).find((row) => row.kind === EVIDENCE_KIND.review && row.step === step);
+  return last ? readJson(last.data, stored, { findings: [] }).findings : [];
+}
+
+export function nextRound(earlier: RoundFinding[], answers: EarlierAnswer[], fresh: Finding[], passed: boolean): RoundFinding[] {
+  const said = new Map(answers.map((one) => [one.number, one.state]));
+  const kept = earlier.map((one, i): RoundFinding => ({ ...one, state: said.get(i + 1) ?? (passed && one.state === 'open' ? 'fixed' : one.state) }));
+  return [...kept, ...fresh.map((one): RoundFinding => ({ ...one, state: 'open' }))];
+}
+
+const placeOf = (one: Finding) => (one.file ? ` \`${one.file}${one.line ? `:${one.line}` : ''}\`` : '');
+
+export function earlierBrief(findings: RoundFinding[]): string {
+  if (!findings.length) return '';
+  return [
+    '## Findings of the earlier review rounds',
+    'Each finding has a number and the state it was left in. Check the open ones against the change. In submit_review, give `earlier` with the number and the new state of every finding you checked: fixed when the change now deals with it, declined when it no longer needs fixing (the author gave a reason you accept, or it was wrong), open when it still needs fixing. A fixed or declined finding is settled: do not raise it again as a new finding.',
+    ...findings.map((one, i) => `${i + 1}. [${one.state}] ${one.severity}${placeOf(one)} — ${one.text}`),
+  ].join('\n');
+}

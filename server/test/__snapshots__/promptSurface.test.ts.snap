@@ -2160,6 +2160,30 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "effect": null,
       "input": {
         "properties": {
+          "earlier": {
+            "description": "The findings of the earlier review rounds you checked, by their number in the brief, each with its new state",
+            "items": {
+              "properties": {
+                "number": {
+                  "type": "number",
+                },
+                "state": {
+                  "enum": [
+                    "open",
+                    "fixed",
+                    "declined",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "number",
+                "state",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
           "findings": {
             "items": {
               "properties": {
@@ -3203,6 +3227,30 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "effect": null,
       "input": {
         "properties": {
+          "earlier": {
+            "description": "The findings of the earlier review rounds you checked, by their number in the brief, each with its new state",
+            "items": {
+              "properties": {
+                "number": {
+                  "type": "number",
+                },
+                "state": {
+                  "enum": [
+                    "open",
+                    "fixed",
+                    "declined",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "number",
+                "state",
+              ],
+              "type": "object",
+            },
+            "type": "array",
+          },
           "findings": {
             "items": {
               "properties": {
