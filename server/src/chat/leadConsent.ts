@@ -5,6 +5,7 @@ import { when } from '../platform/lifecycle.js';
 import { members } from '../people/people.ee.js';
 import { answerAsk, openAsk, optionsOf, parkAsk, patternsOf, personKey, toldOf } from '../flows/asks.js';
 import { decide, type Asking } from '../flows/permissions.js';
+import { reasonOf } from '../flows/askReason.js';
 import { asking, settleQuestion } from './chatQuestions.js';
 import { sendChat } from './chat.js';
 
@@ -32,7 +33,7 @@ async function onScreen(place: ConsentPlace, ask: Ask, consent: Consent): Promis
   const labels = optionsOf(ask).map((choice) => ({ label: labelOf(ask, choice), choice }));
   const question = m().leadAsks(consent.command, consent.shown);
   shownOnScreen.set(ask.id, place.project.id);
-  const reply = await asking(place.project.id, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options: labels.map(({ label }) => ({ label, description: '' })) }] }, place.signal)
+  const reply = await asking(place.project.id, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options: labels.map(({ label }) => ({ label, description: '' })) }] }, place.signal, { ...reasonOf(ask), project_id: ask.project_id })
     .finally(() => shownOnScreen.delete(ask.id));
   const now = getAsk(ask.id);
   if (now?.status === 'answered') return refusalOf(now);
@@ -50,7 +51,7 @@ export async function leadConsent(place: ConsentPlace, consent: Consent): Promis
   const ask = openAsk({
     kind: APP, asker: 'lead', subject: consent.command, input: { shown: consent.shown }, risk: consent.about, why: consent.shown, place: place.project.repo_path,
     project_id: place.project.id, conversation_id: place.conversationId, agent: '', person: place.sender?.id ?? null,
-    patterns: consent.lasting ? [consent.command] : null, ...(consent.lasting ? {} : { options: ONLY_ONCE }),
+    patterns: consent.lasting ? [consent.command] : null, cause_rule_id: decision.rule, ...(consent.lasting ? {} : { options: ONLY_ONCE }),
   });
   if (!place.asked) { parkAsk(ask); return m().ask.nobodyHere; }
   const refusal = await onScreen(place, ask, consent);

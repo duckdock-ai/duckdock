@@ -26,13 +26,13 @@ function ruleHint(t: Dict, rule: PermissionRule, now: number): string {
   return [word(t.permissions.kinds, rule.kind), word(t.permissions.places, rule.place), word(t.permissions.scopes, rule.scope), origin, used, rule.risk].filter(Boolean).join(' · ');
 }
 
-function RuleRow({ rule, notify }: { rule: PermissionRule; notify: (m: string) => void }) {
+function RuleRow({ rule, focus, notify }: { rule: PermissionRule; focus: string | null; notify: (m: string) => void }) {
   const t = useT();
   const now = useAgo();
   const [busy, setBusy] = useState(false);
   const revoke = () => { setBusy(true); command('permission.rule_revoke', { id: rule.id }).then(() => notify(t.permissions.revoked), (e: Error) => notify(e.message)).finally(() => setBusy(false)); };
   return (
-    <SettingRow label={rule.pattern} hint={ruleHint(t, rule, now)}>
+    <SettingRow label={rule.pattern} hint={ruleHint(t, rule, now)} isFocused={rule.id === focus}>
       <span className="perm-rule-end">
         <Badge variant={TONES[rule.effect]} label={word(t.permissions.effects, rule.effect)} />
         <Button size="sm" variant="ghost" label={t.permissions.revoke} isLoading={busy} onClick={revoke} />
@@ -92,7 +92,7 @@ function NewRule({ project, notify }: { project: Project; notify: (m: string) =>
   );
 }
 
-export function PermissionsPanel({ project, notify }: { project: Project | undefined; notify: (m: string) => void }) {
+export function PermissionsPanel({ project, focus, notify }: { project: Project | undefined; focus: string | null; notify: (m: string) => void }) {
   const t = useT();
   const list = usePermissions(project?.id ?? null);
   if (!list) return null;
@@ -106,12 +106,12 @@ export function PermissionsPanel({ project, notify }: { project: Project | undef
       </SettingGroup>
       <SettingGroup title={t.permissions.rules}>
         {project && <TemplateChoice key={list.template} project={project} current={list.template} notify={notify} />}
-        {own.map((rule) => <RuleRow key={rule.id} rule={rule} notify={notify} />)}
+        {own.map((rule) => <RuleRow key={rule.id} rule={rule} focus={focus} notify={notify} />)}
         {!own.length && !fromTemplate.length && <div className="perm-empty"><Text color="secondary">{t.permissions.rulesEmpty}</Text></div>}
       </SettingGroup>
       {fromTemplate.length > 0 && (
-        <SettingDisclosure title={t.permissions.fromTemplate(word(t.permissions.templates, list.template), fromTemplate.length)}>
-          {fromTemplate.map((rule) => <RuleRow key={rule.id} rule={rule} notify={notify} />)}
+        <SettingDisclosure title={t.permissions.fromTemplate(word(t.permissions.templates, list.template), fromTemplate.length)} isOpen={fromTemplate.some((rule) => rule.id === focus)}>
+          {fromTemplate.map((rule) => <RuleRow key={rule.id} rule={rule} focus={focus} notify={notify} />)}
         </SettingDisclosure>
       )}
       {project && <NewRule project={project} notify={notify} />}

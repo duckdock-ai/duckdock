@@ -2,6 +2,7 @@ import { isPluginView, type PluginView } from './pluginViews';
 import { useCallback, useEffect, useState } from 'react';
 import { onShowFile } from './FileRef';
 import { SECTIONS, extensionOf, sectionView, type PanelView, type Section } from '../../../server/src/platform/screens.shared';
+import { PERMISSIONS_PLACE } from '../../../server/src/flows/askReason.shared';
 
 export type { Section };
 export const SETTINGS_HOME = 'home';
@@ -90,6 +91,7 @@ export const showTask = (project: string, task: string) => showPlace({ project, 
 export const showSection = (section: Section) => showPlace({ view: sectionView(section), section, item: null });
 export const showSettingsHome = () => showPlace({ view: 'settings', section: SETTINGS_HOME, item: null });
 export const showSettingsPlace = (section: Section, part: string | null) => showPlace({ view: sectionView(section), section, item: part });
+export const showRule = (project: string, rule: string | null) => showPlace({ view: sectionView(PERMISSIONS_PLACE), section: PERMISSIONS_PLACE, project, item: rule });
 export const showProjectSettings = (project: string) => showPlace({ view: 'settings', section: 'project', project, item: null });
 export const showPage = (project: string, page: string) => showPlace({ project, view: PAGE_VIEW, item: page, task: null });
 export const showView = (view: View, item?: string) => showPlace({ view, ...(item ? { item } : {}), ...(parse().project ? { project: parse().project } : {}) });

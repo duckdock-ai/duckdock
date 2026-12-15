@@ -3,6 +3,7 @@ import { announce } from '../platform/bus.js';
 import { readJson } from '../platform/stored.js';
 import { z } from 'zod';
 import { optionsOf, parkAsk, patternsOf } from '../flows/asks.js';
+import { reasonOf } from '../flows/askReason.js';
 import type { HereAsk, HereLive } from './here.shared.js';
 
 export type Settled = 'answered' | 'parked';
@@ -65,7 +66,8 @@ export function returnQueue(id: string): string[] {
 }
 
 export const hereAskOf = (ask: Ask): HereAsk => ({
-  id: ask.id, kind: ask.kind, tool: ask.tool, subject: ask.subject, input: readJson(ask.input, inputShape, {}), options: optionsOf(ask), patterns: patternsOf(ask), risk: ask.risk,
+  id: ask.id, project_id: ask.project_id, kind: ask.kind, tool: ask.tool, subject: ask.subject, input: readJson(ask.input, inputShape, {}), options: optionsOf(ask), patterns: patternsOf(ask), risk: ask.risk,
+  reason: reasonOf(ask),
 });
 export const askOf = (id: string): HereAsk | null => { const first = openAsksOfSession(id)[0]; return first ? hereAskOf(first) : null; };
 export const showAsk = (id: string): void => announce({ type: 'here_ask', session_id: id, ask: askOf(id) });
