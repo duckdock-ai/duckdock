@@ -119,9 +119,11 @@ in [Sandbox and isolation](../concepts/isolation.md).
   write there, so that other runs' files stay closed to it; Claude Code's sandbox behaves the same way.
   `mktemp -p "$TMPDIR"`, `mktemp -d -p "$TMPDIR"` and `mktemp "$TMPDIR/name.XXXXXX"` make the file in the
   run's own temporary folder. Agents in a sandbox are told this in their first message.
-- **Global npm settings inside a Node version manager are not closed one by one.** An `.npmrc` kept in
-  the folder of a Node version manager stays readable to sandboxed runs with the rest of that folder. Keep
-  registry tokens out of it.
+- **Registry tokens are closed where DuckDock knows to look.** The npm, pnpm and yarn credential files of
+  nvm, fnm, Volta, asdf, mise and the Homebrew prefixes are hidden from sandboxed runs, and so are `.npmrc`,
+  `npmrc`, `.yarnrc.yml` and `auth.json` at the top of every tool folder an agent can read. A token kept
+  under another name inside a tool folder, such as `.bunfig.toml` or Yarn 1's `.yarnrc`, stays readable:
+  keep registry tokens in `~/.npmrc`, which is always hidden.
 
 ## Keeping secrets out of the repository
 
