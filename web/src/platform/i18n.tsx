@@ -828,7 +828,7 @@ const ru = {
     turnsTitle: 'Агент израсходовал все ходы', runAgain: 'Запустить снова', raiseLimit: 'Поднять лимит ходов', toBacklog: 'В бэклог',
     heldTitle: 'DuckDock не может продолжить без вас', accessTitle: 'Агент просит доступ',
     returnLabel: 'Вернуть',
-    stoppedTitle: (time: string, who: string) => `Остановлено в ${time} · ${who}`, stoppedNow: 'Остановлено', stoppedHow: 'Запустите снова, и агент продолжит с того же места, или отложите задачу в бэклог.',
+    stoppedTitle: (time: string, who: string) => `Остановлено в ${time} · ${who}`, stoppedNow: 'Остановлено', notStartedTitle: (time: string) => `Не начато · ${time}`, notStartedHow: 'Исправьте причину и запустите снова, или отложите задачу в бэклог.', stoppedHow: 'Запустите снова, и агент продолжит с того же места, или отложите задачу в бэклог.',
     reopenText: 'Задача готова. Открыть её снова? Сообщение снова запустит над ней агента.', reopen: 'Открыть и отправить',
   },
   board: {
@@ -3269,7 +3269,7 @@ const en: Dict = {
     turnsTitle: 'The agent used all its turns', runAgain: 'Run again', raiseLimit: 'Raise the turn limit', toBacklog: 'Move to backlog',
     heldTitle: 'DuckDock cannot go on without you', accessTitle: 'The agent asks for access',
     returnLabel: 'Return',
-    stoppedTitle: (time, who) => `Stopped at ${time} · ${who}`, stoppedNow: 'Stopped', stoppedHow: 'Run it again and the agent goes on from the same point, or park the task in the backlog.',
+    stoppedTitle: (time, who) => `Stopped at ${time} · ${who}`, stoppedNow: 'Stopped', notStartedTitle: (time) => `Did not start · ${time}`, notStartedHow: 'Fix the cause and start it again, or park the task in the backlog.', stoppedHow: 'Run it again and the agent goes on from the same point, or park the task in the backlog.',
     reopenText: 'The task is done. Re-open it? Your message starts the agent on it again.', reopen: 'Re-open and send',
   },
   board: {

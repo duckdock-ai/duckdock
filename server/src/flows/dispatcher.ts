@@ -219,18 +219,19 @@ function enter(task: Task, pipeline: Pipeline): Stage {
 }
 
 const late = (taskId: string, at: Pick<Place, 'stage' | 'runId'>) => say(taskId, at.runId, m().lateResult(at.stage.name));
-const blocked = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, e: unknown) => {
+interface Stop { text: string; step: 'failed' | 'stopped'; why: string; unstarted?: boolean }
+const stopped = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, stop: Stop) => {
   if (!stillHeld(taskId, holdOf(at))) { late(taskId, at); return; }
   releaseRun(taskId, at.token);
-  const runId = at.runId;
-  const text = m().runFailed(e instanceof Error ? e.message : String(e));
-  addEvent(taskId, 'system', 'dock', text, { runId });
-  noteReport(taskId, { held: { ts: Date.now(), text } });
-  stepEnds(taskId, { status: 'failed', note: text });
-  noteHold(taskId, at.stage.id, text);
-  moveTask(taskId, m().whyFailed, { status: 'blocked', activity: '' });
-  announce('taskFailed', { taskId, reason: text });
+  addEvent(taskId, 'system', 'dock', stop.text, { runId: at.runId });
+  noteReport(taskId, { held: { ts: Date.now(), text: stop.text, ...(stop.unstarted ? { unstarted: true } : {}) } });
+  stepEnds(taskId, { status: stop.step, note: stop.text });
+  noteHold(taskId, at.stage.id, stop.text);
+  moveTask(taskId, stop.why, { status: 'blocked', activity: '' });
+  announce('taskFailed', { taskId, reason: stop.text });
 };
+const blocked = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, e: unknown) => stopped(taskId, at, { text: m().runFailed(e instanceof Error ? e.message : String(e)), step: 'failed', why: m().whyFailed });
+const notStarted = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, reason: string) => stopped(taskId, at, { text: m().didNotStart(reason), step: 'stopped', why: m().whyNotStarted, unstarted: true });
 
 type Outcome = Ended;
 
@@ -537,7 +538,7 @@ async function afterRun(run: AgentRun) {
   if (run.ok && run.connectionId) liftProblemsOfConnection(run.connectionId, LIFTED_BY.run);
   if (run.failed && joinedProblem(now, at, run.failed)) return;
   announceFailed(task.id, run.failed);
-  if (!run.ok && run.refused) { settle(now, at, holds(run.refused)); return; }
+  if (!run.ok && run.refused) { notStarted(task.id, at, run.refused); return; }
   if (!run.ok) {
     const lifts = await limitLifts(run);
     if (lifts) {
