@@ -32,7 +32,7 @@ test('the next review round is told the earlier findings by number, with the sta
 test('the reviewer settles earlier findings by number in submit_review, and a later round keeps what was settled', async () => {
   const ctx: ToolContext = { projectId: project.id, taskId: task.id, author: STEP, readOnly: true, role: 'review', outcome: emptyOutcome() };
   const submit = runTools().find((one) => one.name === 'submit_review');
-  await submit?.run({ verdict: 'changes', summary: 'One still open, one new.', earlier: [{ number: 1, state: 'fixed' }, { number: 2, state: 'declined' }, { number: 7, state: 'fixed' }, { number: 3, state: 'maybe' }], findings: [{ file: 'src/d.ts', severity: 'major', text: 'No test for the empty input' }] }, ctx);
+  await submit?.run({ verdict: 'changes', summary: 'One still open, one new.', earlier: { 1: 'fixed', 2: 'declined', 7: 'fixed', 3: 'maybe', first: 'open' }, findings: [{ file: 'src/d.ts', severity: 'major', text: 'No test for the empty input' }] }, ctx);
   const review = ctx.outcome.review;
   expect(review?.earlier).toEqual([{ number: 1, state: 'fixed' }, { number: 2, state: 'declined' }, { number: 7, state: 'fixed' }]);
   const round = nextRound(earlierFindings(task.id, STEP), review?.earlier ?? [], review?.findings ?? [], false);

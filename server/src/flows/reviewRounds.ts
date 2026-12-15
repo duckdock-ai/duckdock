@@ -29,7 +29,7 @@ export function earlierBrief(findings: RoundFinding[]): string {
   if (!findings.length) return '';
   return [
     '## Findings of the earlier review rounds',
-    'Each finding has a number and the state it was left in. Check the open ones against the change. In submit_review, give `earlier` with the number and the new state of every finding you checked: fixed when the change now deals with it, declined when it no longer needs fixing (the author gave a reason you accept, or it was wrong), open when it still needs fixing. A fixed or declined finding is settled: do not raise it again as a new finding.',
+    'Each finding has a number and the state it was left in. Check the open ones against the change. In submit_review, give `earlier` as an object from the number of every finding you checked to its new state, like {"1": "fixed"}: fixed when the change now deals with it, declined when it no longer needs fixing (the author gave a reason you accept, or it was wrong), open when it still needs fixing. A fixed or declined finding is settled: do not raise it again as a new finding.',
     ...findings.map((one, i) => `${i + 1}. [${one.state}] ${one.severity}${placeOf(one)} — ${one.text}`),
   ].join('\n');
 }

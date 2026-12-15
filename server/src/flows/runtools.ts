@@ -53,17 +53,17 @@ export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const earlierAnswer = z.object({ number: z.number().int().min(1), state: z.enum(FINDING_STATES) });
-const earlierAnswers = (given: unknown): EarlierAnswer[] => (Array.isArray(given) ? given : []).flatMap((one) => { const read = earlierAnswer.safeParse(one); return read.success ? [read.data] : []; });
+const earlierAnswers = (given: unknown): EarlierAnswer[] => Object.entries(given !== null && typeof given === 'object' && !Array.isArray(given) ? given : {}).flatMap(([number, state]) => { const read = earlierAnswer.safeParse({ number: Number(number), state }); return read.success ? [read.data] : []; });
 
 const submitReview: DockTool = {
   name: 'submit_review',
   roles: ['review'],
-  description: 'Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.',
+  description: 'Your verdict, once, at the end: this call moves the pipeline on, not your text. "pass": nothing to fix. "changes": findings to fix, each naming the file, the fault and the fix.',
   inputSchema: {
     type: 'object',
     properties: {
       verdict: { type: 'string', enum: [...VERDICTS] },
-      summary: { type: 'string', description: 'Two or three sentences: what was checked and the overall state' },
+      summary: { type: 'string', description: 'Two or three sentences: what you checked and the state' },
       findings: {
         type: 'array',
         items: {
@@ -72,15 +72,7 @@ const submitReview: DockTool = {
           required: ['file', 'severity', 'text'],
         },
       },
-      earlier: {
-        type: 'array',
-        description: 'The findings of the earlier review rounds you checked, by their number in the brief, each with its new state',
-        items: {
-          type: 'object',
-          properties: { number: { type: 'number' }, state: { type: 'string', enum: [...FINDING_STATES] } },
-          required: ['number', 'state'],
-        },
-      },
+      earlier: { type: 'object', additionalProperties: { enum: [...FINDING_STATES] } },
     },
     required: ['verdict', 'summary'],
   },

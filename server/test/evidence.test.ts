@@ -47,7 +47,7 @@ const reviewTwice = (messages: z.infer<typeof askedShape>['messages']): Response
   const rounds = messages.filter((one) => one.role === 'assistant' && JSON.stringify(one.content).includes('submit_review')).length;
   return rounds === 0
     ? calls('submit_review', { verdict: 'changes', summary: 'The file name is unclear.', findings: [{ file: 'r2.txt', line: 1, severity: 'major', text: 'Name the output file after what it holds' }] })
-    : calls('submit_review', { verdict: 'pass', summary: 'Fixed.', ...(JSON.stringify(messages).includes(EARLIER_SHOWN) ? { earlier: [{ number: 1, state: 'declined' }] } : {}) });
+    : calls('submit_review', { verdict: 'pass', summary: 'Fixed.', ...(JSON.stringify(messages).includes(EARLIER_SHOWN) ? { earlier: { 1: 'declined' } } : {}) });
 };
 const answered = (messages: z.infer<typeof askedShape>['messages']) => messages.filter((one) => one.role === 'user' && JSON.stringify(one.content).includes('tool_result')).length;
 const model = Bun.serve({

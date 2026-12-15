@@ -2156,33 +2156,19 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "diagram_edit",
     },
     {
-      "description": "Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.",
+      "description": "Your verdict, once, at the end: this call moves the pipeline on, not your text. "pass": nothing to fix. "changes": findings to fix, each naming the file, the fault and the fix.",
       "effect": null,
       "input": {
         "properties": {
           "earlier": {
-            "description": "The findings of the earlier review rounds you checked, by their number in the brief, each with its new state",
-            "items": {
-              "properties": {
-                "number": {
-                  "type": "number",
-                },
-                "state": {
-                  "enum": [
-                    "open",
-                    "fixed",
-                    "declined",
-                  ],
-                  "type": "string",
-                },
-              },
-              "required": [
-                "number",
-                "state",
+            "additionalProperties": {
+              "enum": [
+                "open",
+                "fixed",
+                "declined",
               ],
-              "type": "object",
             },
-            "type": "array",
+            "type": "object",
           },
           "findings": {
             "items": {
@@ -2215,7 +2201,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "array",
           },
           "summary": {
-            "description": "Two or three sentences: what was checked and the overall state",
+            "description": "Two or three sentences: what you checked and the state",
             "type": "string",
           },
           "verdict": {
@@ -3223,33 +3209,19 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "diagram_edit",
     },
     {
-      "description": "Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.",
+      "description": "Your verdict, once, at the end: this call moves the pipeline on, not your text. "pass": nothing to fix. "changes": findings to fix, each naming the file, the fault and the fix.",
       "effect": null,
       "input": {
         "properties": {
           "earlier": {
-            "description": "The findings of the earlier review rounds you checked, by their number in the brief, each with its new state",
-            "items": {
-              "properties": {
-                "number": {
-                  "type": "number",
-                },
-                "state": {
-                  "enum": [
-                    "open",
-                    "fixed",
-                    "declined",
-                  ],
-                  "type": "string",
-                },
-              },
-              "required": [
-                "number",
-                "state",
+            "additionalProperties": {
+              "enum": [
+                "open",
+                "fixed",
+                "declined",
               ],
-              "type": "object",
             },
-            "type": "array",
+            "type": "object",
           },
           "findings": {
             "items": {
@@ -3282,7 +3254,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "array",
           },
           "summary": {
-            "description": "Two or three sentences: what was checked and the overall state",
+            "description": "Two or three sentences: what you checked and the state",
             "type": "string",
           },
           "verdict": {
