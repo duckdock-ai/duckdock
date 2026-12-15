@@ -5,6 +5,8 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+## 0.1.1 — 2026-12-15
+
 The second version. Tasks now go to agents first, and pipelines come in when a task needs more steps.
 DuckDock can be reached from more places: editors, scripts, webhooks and the terminal. It also shows what
 work costs and how it ended. Every runtime is sandboxed more tightly.
@@ -248,7 +250,6 @@ Most of these changes come from security fixes. Each one asks something of you o
   no template, and with `-t`, ignores `$TMPDIR` and writes to the user's shared temporary folder, which a
   run cannot write to, as in Claude Code's sandbox. `mktemp -p "$TMPDIR"`, `mktemp -d -p "$TMPDIR"` and
   `mktemp "$TMPDIR/name.XXXXXX"` work. Sandboxed agents are told this when they start.
-
 
 ## 0.1.0 — 2026-12-13
 
