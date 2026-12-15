@@ -9,7 +9,7 @@ import { m } from '../src/platform/i18n.js';
 
 const operator: Actor = { kind: 'operator' };
 const CENT = 0.01;
-const project = createProject({ name: 'Spend through connections', repo_path: '/tmp', base_branch: 'main', slots: 1 });
+const project = createProject({ name: 'Spend through connections', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 
 function spent(connectionId: string, model: string, tokens_in: number, tokens_out: number) {
   const id = newId();
