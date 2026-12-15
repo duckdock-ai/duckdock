@@ -260,14 +260,17 @@ interface ColumnsProps {
    headsOnly?: boolean;
    bare?: boolean;
 }
+const classesOf = (base: string, flags: Record<string, boolean>) => [base, ...Object.keys(flags).filter((name) => flags[name])].join(' ');
 function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd, onArchiveDone, onDrop, headsOnly, bare, act, notify, dragging, onDrag }: ColumnsProps) {
   const t = useT();
   const [over, setOver] = useState<string | null>(null);
   const from = dragging ? colOf(dragging) : '';
+  const folds = !headsOnly && !bare;
   return (
-    <main className={className}>
+    <main className={classesOf(className, { 'board-folds': folds })}>
       {cols.map((col) => {
         const items = tasks.filter((x) => colOf(x) === col.id).sort((a, b) => a.updated - b.updated);
+        const folded = folds && !items.length && !col.adds;
         const { hint } = col;
         if (col.hideEmpty && !items.length) return null;
         const head = (
@@ -287,7 +290,7 @@ function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd
         return (
           <section
             key={col.id}
-            className={`column${over === col.id ? ' over' : ''}${bare ? ' bare' : ''}${shut ? ' shut' : ''}`}
+            className={classesOf('column', { over: over === col.id, bare: bare === true, shut, folded })}
             onDragOver={droppable ? (e) => { e.preventDefault(); setOver(col.id); } : undefined}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
             onDrop={droppable ? (e) => { setOver(null); onDrop(col.id, e.dataTransfer.getData('text/plain')); } : undefined}
