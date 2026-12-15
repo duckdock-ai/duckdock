@@ -10,7 +10,7 @@ import { elapsedNotes, noticeDue } from './turnsNotice.js';
 import { failsClosed } from './guarded.js';
 import { prefixKey, prefixTurn } from './prefixKey.js';
 import { forkSession, getSessionMessages, type Options, type Query, type SDKAssistantMessage, type SDKMessage, type SDKPartialAssistantMessage, type SDKResultMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import { query } from '../claudeCode.js';
+import { claudeCodeRefusal, query } from '../claudeCode.js';
 import { withIdleSession } from './idleSession.js';
 import { pulseMeter } from '../pulse.js';
 import { m } from '../../platform/i18n.js';
@@ -281,6 +281,45 @@ export async function claudeOnPlace(at: RunsAt, cwd: string, place: string): Pro
   return versionAtLeast(found, CLAUDE_CODE_ON_PLACE) ? null : m().claudeTooOldOnPlace(place, found, CLAUDE_CODE_ON_PLACE);
 }
 
+async function* claudeSession(spec: RunSpec): AsyncGenerator<AgentEvent> {
+  const turns: Turns = { ...turnsOf(), elapsed: elapsedNotes(spec.clock) };
+  const subagents = subagentMeter();
+  const options = optionsFor(spec, turns);
+  let finished = false;
+  const meter = pulseMeter(Date.now(), taskCacheTtl(spec) === '1h');
+  yield { type: 'pulse', pulse: meter.pulse() };
+  const opening = await prefixTurn(prefixKey(options), spec.abort.signal);
+  const opened = openedFor(spec, turns);
+  try {
+    const session = query({ prompt: opened.prompt, options: { ...options, includePartialMessages: true } });
+    spec.halt?.addEventListener('abort', () => { session.interrupt().catch(() => spec.abort.abort()); }, { once: true });
+    let measured = false;
+    for await (const msg of session) {
+      if (msg.type === 'system' && msg.subtype === 'init' && !measured && spec.base !== 'none') {
+        measured = true;
+        yield* measuredAtStart(session);
+      }
+      if (msg.type === 'stream_event') {
+        if (msg.event.type === 'message_start') opening.answered();
+        if (msg.parent_tool_use_id) continue;
+        if (meter.take(msg.event)) yield { type: 'pulse', pulse: meter.pulse() };
+        const draft = spec.streams ? drafted(msg.event) : null;
+        if (draft) yield { type: 'draft', draft };
+        continue;
+      }
+      if (msg.type === 'assistant' && !msg.parent_tool_use_id) turns.seen.add(msg.message.id);
+      if (msg.type === 'result' && spec.streams) yield* await filled(session);
+      yield* subagents.take(msg);
+      yield* eventsOf(msg, turns);
+      if (msg.type === 'result') { finished = true; break; }
+    }
+  } finally {
+    opened.close();
+    opening.answered();
+  }
+  if (!finished) yield { type: 'finished', ok: false, error: turns.ended ?? m().sessionNoResult };
+}
+
 export const claudeCode: AgentRuntime = {
   id: 'claude-code',
   label: 'Claude Code',
@@ -291,6 +330,7 @@ export const claudeCode: AgentRuntime = {
   sessionFiles: claudeSessionFiles,
   sandboxShuts: (env) => [configDirOf(env)],
   placeRefusal: claudeOnPlace,
+  refusal: () => claudeCodeRefusal(),
   history: {
     chain: async (sessionId, cwd) => (await getSessionMessages(sessionId, { dir: cwd })).map((entry) => entry.uuid),
     fork: async (sessionId, cwd, title, upTo) => (await forkSession(sessionId, { dir: cwd, title, ...(upTo ? { upToMessageId: upTo } : {}) })).sessionId,
@@ -299,41 +339,8 @@ export const claudeCode: AgentRuntime = {
   measure: (spec) => withIdleSession(idleOptions(spec), IDLE_WITHIN_MS, async (session) => { await session.mcpServerStatus(); return measuredOf(await session.getContextUsage({ detail: 'full' })); }),
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
-    const turns: Turns = { ...turnsOf(), elapsed: elapsedNotes(spec.clock) };
-    const subagents = subagentMeter();
-    const options = optionsFor(spec, turns);
-    let finished = false;
-    const meter = pulseMeter(Date.now(), taskCacheTtl(spec) === '1h');
-    yield { type: 'pulse', pulse: meter.pulse() };
-    const opening = await prefixTurn(prefixKey(options), spec.abort.signal);
-    const opened = openedFor(spec, turns);
-    try {
-      const session = query({ prompt: opened.prompt, options: { ...options, includePartialMessages: true } });
-      spec.halt?.addEventListener('abort', () => { session.interrupt().catch(() => spec.abort.abort()); }, { once: true });
-      let measured = false;
-      for await (const msg of session) {
-        if (msg.type === 'system' && msg.subtype === 'init' && !measured && spec.base !== 'none') {
-          measured = true;
-          yield* measuredAtStart(session);
-        }
-        if (msg.type === 'stream_event') {
-          if (msg.event.type === 'message_start') opening.answered();
-          if (msg.parent_tool_use_id) continue;
-          if (meter.take(msg.event)) yield { type: 'pulse', pulse: meter.pulse() };
-          const draft = spec.streams ? drafted(msg.event) : null;
-          if (draft) yield { type: 'draft', draft };
-          continue;
-        }
-        if (msg.type === 'assistant' && !msg.parent_tool_use_id) turns.seen.add(msg.message.id);
-        if (msg.type === 'result' && spec.streams) yield* await filled(session);
-        yield* subagents.take(msg);
-        yield* eventsOf(msg, turns);
-        if (msg.type === 'result') { finished = true; break; }
-      }
-    } finally {
-      opened.close();
-      opening.answered();
-    }
-    if (!finished) yield { type: 'finished', ok: false, error: turns.ended ?? m().sessionNoResult };
+    const outdated = await claudeCodeRefusal();
+    if (outdated) { yield { type: 'finished', ok: false, error: outdated }; return; }
+    yield* claudeSession(spec);
   },
 };
