@@ -4,6 +4,7 @@ import { join, relative, resolve } from 'node:path';
 import { referenceMentions, scannedFile } from './reference-names.js';
 import { CORE_STEP_TYPES } from '../server/src/plugins/core/coreStepTypes.js';
 import { skillDrift } from './duckdock-skill.js';
+import { processSpecDrift } from './process-spec.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const STANDARD = 'docs/engineering.md';
@@ -214,7 +215,7 @@ function referenceNames(): string[] {
   return tracked.flatMap((path) => referenceMentions(readFileSync(join(ROOT, path), 'utf8')).map(({ line, name }) => `${path}:${line} names "${name}"; say what DuckDock does in its own words`));
 }
 
-const found = [...GUIDES.flatMap(missingPaths), ...areaDrift(), ...layerDrift(), ...referenceNames(), ...siteDrift(), ...stepTypesDrift(), ...skillDrift()];
+const found = [...GUIDES.flatMap(missingPaths), ...areaDrift(), ...layerDrift(), ...referenceNames(), ...siteDrift(), ...stepTypesDrift(), ...skillDrift(), ...processSpecDrift()];
 for (const line of found) console.error(`  ${line}`);
-if (found.length) { console.error(`\ndocs: ${found.length} findings. Change the guides, the docs site, the step types or the lint layers in the same change as the code, then run bun run skill.`); process.exit(1); }
+if (found.length) { console.error(`\ndocs: ${found.length} findings. Change the guides, the docs site, the step types or the lint layers in the same change as the code, then run bun run skill and bun run spec.`); process.exit(1); }
 console.log('docs: ok');

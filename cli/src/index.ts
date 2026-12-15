@@ -8,6 +8,7 @@ import { registerDashboard } from './commands/dashboard.js';
 import { registerDoctor } from './commands/doctor.js';
 import { registerLink } from './commands/link.js';
 import { registerPlugins } from './commands/plugins.js';
+import { registerProcess } from './commands/process.js';
 import { registerLogs } from './commands/logs.js';
 import { registerServer } from './commands/server.js';
 import { registerSetup } from './commands/setup.js';
@@ -35,8 +36,9 @@ const EXAMPLES: [string, string][] = [
   ['commands task', 'Every command about tasks; run one with `run`'],
   ['users invite --role member', 'Let a colleague in'],
   ['backup create --verify', 'An archive of the database and files'],
+  ['process check', 'Check the process files of this repository, as CI does'],
 ];
-const LOCAL = [registerChat, registerHere, registerAcp, registerSetup, registerServer, registerStatus, registerLogs, registerDoctor, registerConfig, registerBackup, registerUsers, registerPlugins, registerCommands, registerDashboard, registerUpdate, registerLink, registerCompletion];
+const LOCAL = [registerChat, registerHere, registerAcp, registerSetup, registerServer, registerStatus, registerLogs, registerDoctor, registerConfig, registerBackup, registerUsers, registerPlugins, registerCommands, registerDashboard, registerUpdate, registerLink, registerCompletion, registerProcess];
 
 
 const BANNER_ON = ['', 'setup', 'help'];

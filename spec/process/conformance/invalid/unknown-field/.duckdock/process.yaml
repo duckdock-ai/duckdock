@@ -1,0 +1,3 @@
+version: duckdock.process/v1
+project:
+  slot: 2

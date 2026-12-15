@@ -65,7 +65,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Reference',
       collapsible: false,
-      items: ['concepts/step-types', 'concepts/expressions', 'reference/cli', 'reference/command-api', 'reference/openai-api', 'reference/configuration'],
+      items: ['concepts/step-types', 'concepts/expressions', 'reference/cli', 'reference/command-api', 'reference/openai-api', 'reference/process-file', 'reference/configuration'],
     },
     {
       type: 'category',

@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { extOfField, extOfTask, rewriteField, writeExt, type ExtValue, type Task } from '../db.js';
 import { getLanguage } from '../platform/i18n.js';
 import { wordsIn, type Worded } from '../services/services.shared.js';
-import { taskProps, valueFor, type Property, type PropertyType, type PropertyValue, type TaskProps } from './properties.js';
+import { taskProps, valueFor, type Property, type PropertyValue, type TaskProps } from './properties.js';
+import type { PropertyType } from './propertyTypes.shared.js';
 import { parseJson } from '../platform/stored.js';
 
 export const BADGE_TONES = ['gray', 'blue', 'green', 'yellow', 'red', 'purple'] as const;

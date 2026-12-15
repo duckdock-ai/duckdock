@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://duckdock.ai/spec/process/v1/agent.schema.json",
+  "title": ".duckdock/agents/<name>.md front matter (duckdock.process/v1)",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "The name of the agent; left out, it is the file name. Given, the file name must be made from it",
+      "type": "string",
+      "minLength": 1
+    },
+    "about": {
+      "type": "string",
+      "description": "When to give it work; the lead agent picks an agent by this"
+    },
+    "role": {
+      "type": "string",
+      "description": "A free label"
+    },
+    "runtime": {
+      "type": "string",
+      "description": "The runtime the agent runs on"
+    },
+    "model": {
+      "type": "string",
+      "description": "The model"
+    },
+    "effort": {
+      "type": "string",
+      "enum": [
+        "",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "description": "How hard it thinks; empty leaves it to the model"
+    },
+    "read_only": {
+      "type": "boolean",
+      "description": "It may read and run but never change the project files"
+    },
+    "browser": {
+      "type": "boolean",
+      "description": "Whether it gets a browser"
+    },
+    "internet": {
+      "type": "string",
+      "enum": [
+        "open",
+        "off"
+      ],
+      "description": "open: it may reach the internet; off: only this machine"
+    },
+    "subagents": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "description": "How many sub-agents one run may start"
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The skills it always has, by name"
+    },
+    "max_turns": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "How many turns one run may take"
+    },
+    "look": {
+      "type": "string",
+      "description": "How its duck looks"
+    },
+    "connection": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "The model connection it runs through, by name; null for the first connection of its runtime"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "place": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where it works, by place name; null for this machine"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  }
+}

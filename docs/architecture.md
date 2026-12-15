@@ -461,6 +461,23 @@ A template is a ready set of the four things above, not a special mode.
 The rule: the simple case stays simple. A project from a folder with one person sees a board of three columns and
 a flow of two steps; the words "release", "environment", "CI" appear only where they have been set up.
 
+### The process as files
+
+A project's process can also be kept as files in its repository (`.duckdock/process.yaml` and one `.duckdock/agents/<name>.md` per agent). The format is the open specification in `spec/process/` (`duckdock.process/v1`, Apache 2.0): its JSON Schemas are generated from the zod shapes the importer reads with (`bun run spec`), and `bun run docs` fails when they differ or when the reference text misses a field. The code keeps the format apart from the engine so a second format can be added without touching the engine:
+
+- `server/src/admin/processModel.ts` is the format-neutral model;
+- `server/src/admin/processYaml.ts` is the one format that reads and writes it;
+- `server/src/admin/processFormat.ts` is the interface between the two;
+- `server/src/admin/processOf.ts` renders a project into the model;
+- `server/src/admin/processPlan.ts` compares the model with the project, by name, and turns every difference into one call of an existing command: `place.save`, `agent.create`/`agent.update`, `project.statuses`, `pipeline.save` (which publishes, so the flow check and the proofs apply), `project.update`, `project.pipeline`, `permission.template_apply`, `rule_set.apply`, `rule.save`/`rule.remove` and `permission.rule_set`/`rule_update`/`rule_revoke`. All of them run in one `transaction`, and the first refusal rolls everything back; a dry run throws at the end, which also drops the held events. Those commands are synchronous for this reason: `project.update` checks the base branch with a synchronous `git rev-parse`.
+
+The direction is one way and explicit. DuckDock never applies the files by itself:
+
+- `process_file.import` needs a person who may manage, carries `grants` and is a draft for the lead agent, and rules may never run it. The file on main is never applied on its own, because an agent's task could change it and widen its own rights through a merge.
+- The plan puts removals and changes that widen rights first. A pipeline or agent that other projects use changes only with their ids in `also`.
+- After a merge step passes, `processDrift` compares the files on the base branch with the project and raises an `improvement` notice while they differ. The notice closes when they match again or after an import.
+- `duckdock process check` (`scripts/process-check.ts`) starts a throwaway DuckDock with a fresh `DUCKDOCK_HOME`, makes an empty project and runs a dry import of a folder. CI uses the same path as the interface, and missing connections are listed, not refused.
+
 ### Hidden keys
 
 A key that shows up in what an agent or a command prints is hidden before DuckDock stores or shows it: every line of the task feed (tool calls and their output, failures), every chat line and the live draft of the lead agent, notices, the refusal text of a command, the output of a process as people read it, and the log. One module does it (`server/src/platform/redact.ts`) from rules kept as data in `server/src/platform/secretShapes.shared.ts`: the shapes of provider keys and tokens (also used by the secrets step of the gate), a private key block, a signed token, and a value after a name such as token, secret, password or key when it looks random. A hash, a commit id, a UUID, a path and a plain word stay. The key is replaced by `[hidden key]`. What an agent itself reads from a tool is left whole: an agent that reads a file and writes it back would otherwise write the placeholder over the real value.
