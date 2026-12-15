@@ -20,6 +20,7 @@ import { taskFamilyRefs } from '../knowledge/history.js';
 import { attachedPages, memoryBriefFor, rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
+import { repoSettingsNow } from './repoSettings.js';
 import { NETWORK_ASK, type AgentRuntime, type Isolation, type RunSpec } from '../agents/adapters/types.js';
 import type { HostCheck } from '../agents/adapters/duckdock/proxy.js';
 import { contractRefusal } from '../agents/adapters/contract.js';
@@ -176,6 +177,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const linked = linkedProjects(project);
   const skills = runSkills(project, [...skillNames(agent.skills), ...skillNames(stage.skills), ...skillNames(fresh.skills)], runtime.id === 'claude-code');
   if (skills.length && !sessionId) addEvent(task.id, 'system', 'dock', m().skillsAttached(skills.map((s) => s.name).join(', ')), { runId });
+  const repoSettings = await repoSettingsNow(project, worktree);
+  if (trustsRepoSettings(project) && !repoSettings) addEvent(task.id, 'system', 'dock', m().repoSettingsHeld(project.base_branch), { runId });
   if (!sessionId) for (const cut of cutRules(worktree)) addEvent(task.id, 'system', 'dock', m().rulesCut(cut.file, cut.kb, cut.read_kb), { runId });
   const ctx: ToolContext = { projectId: project.id, taskId: task.id, author: agent.name, readOnly: isReview, role: isReview ? 'review' : 'work', outcome: run.outcome, skills, linked, output: askedOutput(stage), worktree, contract: contractOf(stage), stepTools: run.type.tools };
   const own = runToolParts(ctx, runtime.ownTools === true);
@@ -217,7 +220,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     waitsOnPerson: personWaits(run, afterPerson),
     resumedAfterPerson: afterPerson,
     ...withoutToolsOf(run),
-    repoSettings: trustsRepoSettings(project),
+    repoSettings,
     ...extensionRunParts(project.id),
     ...limits,
     ...runtimeIsolation(placed, isolation),
