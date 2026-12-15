@@ -26,7 +26,7 @@ import { backMark, ChangeShown, DraftNote, doorMark, draftSavedBy, fieldMark, fi
 import { Crumbs, SettingsFrame, type Crumb } from '../platform/SettingsFrame';
 import { More } from '../platform/More';
 import { showSection } from '../platform/route';
-import { spentOf, tokensCount } from '../platform/PulseNote';
+import { tokensOf, tokensCount } from '../platform/PulseNote';
 
 type Form = Omit<Agent, 'id'>;
 const NEW_LOOK = 'new';
@@ -150,7 +150,7 @@ function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) =>
   const skills = useOfferedSkills(chosen);
   const runtime = state.runtimes.find((r) => r.id === form.runtime);
   const servers = state.tool_servers.filter((s) => s.enabled).length;
-  const spent = (state.spend_today ?? []).filter((one) => agent && one.agent_name === agent.name).reduce((sum, one) => sum + spentOf(one), 0);
+  const spent = (state.spend_today ?? []).filter((one) => agent && one.agent_name === agent.name).reduce((sum, one) => sum + tokensOf(one), 0);
   const row = (part: Part, value: ReactNode, label = partTitle(t, part)): LinkRow => ({ label, hint: t.agents.parts[part].hint, value, point: doorMark(part), onOpen: () => open(part) });
   const link = (part: Part, value: ReactNode) => <SettingLink key={part} {...row(part, value)} />;
   const model = [form.model ? names[form.model] ?? form.model : t.agents.modelDefault, several ? accountName(t, state.connections, form.connection_id) : ''].filter(Boolean).join(' · ');

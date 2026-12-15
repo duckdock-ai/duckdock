@@ -10,12 +10,12 @@ import { leftShare, toneOfLeft } from '../../../server/src/agents/providers.shar
 import { BUDGET_PERIODS, dollarsText, unitOfWay, type BudgetPeriod, type ConnectionSpend, type OrganizationCosts, type SpendUnit } from '../../../server/src/shapes/budget.shared';
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import { useT, type Dict } from '../platform/i18n';
-import { compact, tokensCount } from '../platform/PulseNote';
+import { compact, weightedCount } from '../platform/PulseNote';
 import { isIsoDate } from '../platform/SchemaForm';
 import { PERCENT } from '../platform/units';
 
 const dollars = dollarsText;
-const amountOf = (t: Dict, unit: SpendUnit, n: number) => (unit === 'usd' ? dollars(n) : tokensCount(t, n));
+const amountOf = (t: Dict, unit: SpendUnit, n: number) => (unit === 'usd' ? dollars(n) : weightedCount(t, n));
 const leftOfAmount = (t: Dict, unit: SpendUnit, n: number) => (unit === 'usd' ? dollars(n) : compact(t, n));
 const dayText = (t: Dict, at: number) => new Date(at).toLocaleDateString(t.time.locale, { month: 'short', day: 'numeric' });
 

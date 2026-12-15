@@ -454,10 +454,15 @@ DuckDock to see all four kinds.
 
 ### The weights
 
-A number of tokens is useful only when one token means about the same everywhere. A cache read costs a small
-part of fresh input, output costs several times more, and a small model costs less than a large one. So the
-totals DuckDock shows and the limits it checks weigh every run by the price of the model it ran on. The unit is
-one fresh input token of Claude Opus 5.5, the reference model. On that model:
+DuckDock shows two numbers, and each is labelled.
+
+- **Tokens** are new input and output: what the model read for the first time or wrote to the cache, plus
+  what it wrote. Cache reads are left out and shown beside it where the detail is shown. A task, its summary,
+  a run and its steps, the board, the live view and the status line show this number, so they always agree.
+- **Weighted tokens** are for comparing cost. A cache read costs a small part of fresh input, output costs
+  several times more, and a small model costs less than a large one. So the limits, a connection's budget in
+  tokens, the project spending and the score of a task weigh every run by the price of the model it ran on.
+  The unit is one fresh input token of Claude Opus 5.5, the reference model. On that model:
 
 | Kind | Weight |
 |---|---|
@@ -480,14 +485,14 @@ waited for a person. Other turns keep the usual five minutes.
 
 - **While an agent works**, its run shows a pulse: when it began, output tokens so far (*↓ 120 tokens*),
   and whether it is thinking. The number grows at the end of each model message, not letter by letter.
-- **The status line** at the bottom shows today's weighted total and, apart, what was read from the cache,
+- **The status line** at the bottom shows today's tokens and, apart, what was read from the cache,
   as in *Today 1.2M tokens · 3.4M cached*. Click it for *Tokens today*: the total by
   agent and the four kinds.
 - **A task** shows what it spent under *Spent*, split by kind of run when there is more than one.
   Every run of it keeps a record: the model it ran on, its tokens by kind, how long each tool call took,
   which calls failed, and what each sub-agent cost. The task feed shows how long each tool call took. Ask the
   lead agent for the spending of a task, or read it with `spend.task` and `task.report`.
-- ***Settings › Project settings › Spending*** shows today and the last seven days by kind of run:
+- ***Settings › Project settings › Spending*** shows today and the last seven days in weighted tokens, by kind of run:
   *Work*, *Review*, *Doubt*, *Lessons*,
   *Lead agent*, *Memory of the conversation*.
 - **Background work** is recorded too, each call as a run on the connection it went through: connection
@@ -531,9 +536,9 @@ A project has three limits, in *Settings › Project settings › Spending*, all
 
 | Limit | What happens past it |
 |---|---|
-| *Token limit for a task* (`task_budget_tokens`) | The task's run stops and the task waits for you. |
-| *Token limit for a day* (`daily_budget_tokens`) | Every task's run in the project stops, and the lead agent does not answer until tomorrow or until the limit is raised. |
-| *Token limit for a week* (`weekly_budget_tokens`) | The same, over the last seven days. |
+| *Weighted token limit for a task* (`task_budget_tokens`) | The task's run stops and the task waits for you. |
+| *Weighted token limit for a day* (`daily_budget_tokens`) | Every task's run in the project stops, and the lead agent does not answer until tomorrow or until the limit is raised. |
+| *Weighted token limit for a week* (`weekly_budget_tokens`) | The same, over the last seven days. |
 
 `0` means no limit. The limits count weighted tokens, with cache reads included at their small weight, and the
 tokens of sub-agents an agent starts count toward them too. DuckDock checks them before a run starts and

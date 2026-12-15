@@ -2,7 +2,7 @@ import { Text } from '@astryxdesign/core/Text';
 import type { ScoreGroup, ScoreSum, TaskScore } from '../../../server/src/shapes/score.shared';
 import { SettingGroup, SettingRow } from './SettingRows';
 import { useT, type Dict } from './i18n';
-import { tokensCount } from './PulseNote';
+import { weightedCount } from './PulseNote';
 import { durationOf } from './duration';
 
 const NONE = '—';
@@ -13,7 +13,7 @@ export const hoursOf = (t: Dict, hours: number | null): string => {
   return t.week[unit](value);
 };
 
-const costOf = (t: Dict, tokens: number | null): string => (tokens === null ? NONE : tokensCount(t, tokens));
+const costOf = (t: Dict, tokens: number | null): string => (tokens === null ? NONE : weightedCount(t, tokens));
 const shareOf = (sum: ScoreSum): string => (sum.first_time_share === null ? NONE : `${sum.first_time_share}%`);
 
 export function outcomeText(t: Dict, score: TaskScore): string {

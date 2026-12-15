@@ -9,7 +9,7 @@ import { api, elapsed, taskRoute, type AgentSpend, type Project, type State, typ
 import { EnvironmentMarks } from '../projects/Environments';
 import { ProjectCommands } from './Commands';
 import { useT } from '../platform/i18n';
-import { compact, spentOf, tokensCount, tokensDetail } from '../platform/PulseNote';
+import { compact, tokensOf, tokensCount, tokensDetail } from '../platform/PulseNote';
 import { addSpent } from '../../../server/src/shapes/tokens.shared';
 
 const WORKING_BLOB = 36;
@@ -98,22 +98,22 @@ function TodaySpend({ spend }: { spend: AgentSpend[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const all = spend.reduce(addSpent, { tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0, cache_write_hour: 0, weighted: 0 });
-  const total = spentOf(all);
-  const rows = [...spend].sort((a, b) => spentOf(b) - spentOf(a));
+  const total = tokensOf(all);
+  const rows = [...spend].sort((a, b) => tokensOf(b) - tokensOf(a));
   const card = (
     <div className="breakdown-card">
       <div className="breakdown-head"><b>{t.statusLine.todayTitle}</b><span>{compact(t, total)}</span></div>
       {rows.length ? (
         <>
           <Text type="supporting" color="secondary" hasTabularNumbers>{tokensDetail(t, all)}</Text>
-          <div className="breakdown-bar">{rows.map((a, i) => <span key={a.agent_name} className={i === 0 ? 'talk' : ''} style={{ flexGrow: spentOf(a) }} />)}</div>
+          <div className="breakdown-bar">{rows.map((a, i) => <span key={a.agent_name} className={i === 0 ? 'talk' : ''} style={{ flexGrow: tokensOf(a) }} />)}</div>
           <ul className="breakdown-parts">
             {rows.map((a, i) => (
               <li key={a.agent_name}>
                 <i className={i === 0 ? 'talk' : ''} />
                 <span>{a.agent_name}</span>
                 <small>{t.statusLine.todayRuns(a.runs)}</small>
-                <b>{compact(t, spentOf(a))}</b>
+                <b>{compact(t, tokensOf(a))}</b>
               </li>
             ))}
           </ul>

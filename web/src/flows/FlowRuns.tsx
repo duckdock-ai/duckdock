@@ -1,4 +1,4 @@
-import { spentOf, tokensCount } from '../platform/PulseNote';
+import { tokensOf, tokensCount } from '../platform/PulseNote';
 import { canvasOptions } from '../platform/canvas';
 import { useEffect, useMemo, useState } from 'react';
 import { Background, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
@@ -78,7 +78,7 @@ function RunStepPanel({ run, nodeId, onClose }: { run: RunShown; nodeId: string;
               <span className="spacer" />
               <Badge variant={pass.status === 'failed' ? 'red' : pass.status === 'done' ? 'green' : 'neutral'} label={pass.status === 'done' && pass.outcome ? t.steps.outcomes[pass.outcome] ?? pass.outcome : t.task.stepStates[pass.status] ?? pass.status} />
             </header>
-            <Text type="supporting" color="secondary">{whenShort(t, pass.started)}{pass.ended ? ` · ${elapsed(pass.started, pass.ended, t)}` : ''}{spentOf(pass) > 0 ? ` · ${tokensCount(t, spentOf(pass))}` : ''}</Text>
+            <Text type="supporting" color="secondary">{whenShort(t, pass.started)}{pass.ended ? ` · ${elapsed(pass.started, pass.ended, t)}` : ''}{tokensOf(pass) > 0 ? ` · ${tokensCount(t, tokensOf(pass))}` : ''}</Text>
             {pass.note && <><Text type="label" color="secondary">{t.task.stepNote}</Text><pre>{pass.note}</pre></>}
             {pass.output && <><Text type="label" color="secondary">{t.task.stepOut}</Text><pre>{pass.output}</pre></>}
           </section>

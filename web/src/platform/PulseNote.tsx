@@ -1,5 +1,5 @@
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
-import { anySpent, newOf, splitOf, weightedOf, type Billed } from '../../../server/src/shapes/tokens.shared';
+import { anySpent, newOf, plainOf, splitOf, weightedOf, type Billed } from '../../../server/src/shapes/tokens.shared';
 import { useNow } from './clock';
 import { useT, type Dict } from './i18n';
 import { HOUR_MS, MINUTE_MS, SECOND_MS } from './units';
@@ -19,7 +19,9 @@ export function tookText(t: Dict, ms: number): string {
 
 export const compact = (t: Dict, n: number) => new Intl.NumberFormat(t.time.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 export const tokensCount = (t: Dict, n: number) => t.pulse.total(compact(t, n));
-export const spentOf = (spent: Billed) => weightedOf(spent);
+export const weightedCount = (t: Dict, n: number) => t.pulse.weighted(compact(t, n));
+export const tokensOf = (spent: Billed) => plainOf(spent);
+export const weightedSpent = (spent: Billed) => weightedOf(spent);
 export const tokensText = (t: Dict, spent: Billed) => (anySpent(spent) ? t.pulse.spent(compact(t, newOf(spent)), compact(t, spent.cache_read ?? 0), compact(t, spent.tokens_out)) : '');
 export function tokensDetail(t: Dict, spent: Billed): string {
   if (!anySpent(spent)) return '';
