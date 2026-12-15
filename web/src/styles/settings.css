@@ -418,6 +418,7 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .pref-rows, .set-home-rows { display: flex; flex-direction: column; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: color-mix(in srgb, var(--color-text-primary) 2.5%, transparent); }
 .pref-rows { padding: 0 var(--spacing-4); }
 .set-home { display: flex; flex-direction: column; gap: var(--spacing-6); }
+.set-kept { display: flex; flex-direction: column; gap: var(--spacing-1); margin: 0; padding-inline-start: var(--spacing-4); }
 .set-home-rows { overflow: hidden; }
 .set-home-row { display: flex; align-items: center; gap: var(--spacing-3); min-height: 60px; padding: var(--spacing-3) var(--spacing-4); border: 0; background: none; color: var(--color-text-primary); font: inherit; text-align: start; cursor: pointer; }
 .set-home-row + .set-home-row { border-top: var(--border-width) solid var(--color-border); }

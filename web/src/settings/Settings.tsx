@@ -1,5 +1,6 @@
 import { spentOf, tokensCount } from '../platform/PulseNote';
 import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
 import { ISOLATION_OFF } from '../projects/Isolation';
 import { AGENTS_START_ON } from '../projects/AgentsStart';
 import { AgentsStartSettings } from '../projects/AgentsStart';
@@ -32,7 +33,7 @@ import { NamedCommandSettings } from '../projects/NamedCommands';
 import { settingsParts } from '../platform/settingsParts';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { api, services, noticeRules, type DesktopUpdatePreferences, type NoticeRules, type PlaceShown, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
+import { api, services, noticeRules, type DesktopUpdatePreferences, type KeptSetting, type NoticeRules, type PlaceShown, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
 import { LANGUAGES, useT, type Dict, type Language } from '../platform/i18n';
 import { chooseDraftPace, DRAFT_PACES, usePaceChoice } from '../platform/drafts';
 import { AccountsPanel } from '../projects/Accounts';
@@ -130,7 +131,17 @@ function AppHome({ state, language, open, onProject }: { state: State; language:
       ? state.projects.map((one) => ({ key: one.id, icon: SECTION_ICONS.project, title: one.name, hint: one.repo_path, meta: one.base_branch, open: () => onProject(one.id) }))
       : group.sections.map((section) => ({ key: section, icon: SECTION_ICONS[section], title: sectionTitle(t, section), hint: t.settings.sectionHints[section] ?? '', meta: meta[section], open: () => open(section, null) })),
   }));
-  return <SettingsHome groups={groups} footer={<VersionNote open={open} />} />;
+  return <SettingsHome groups={groups} lead={<KeptSettings kept={state.kept_settings ?? []} />} footer={<VersionNote open={open} />} />;
+}
+
+function KeptSettings({ kept }: { kept: KeptSetting[] }) {
+  const t = useT();
+  if (!kept.length) return null;
+  return (
+    <Banner status="warning" title={t.settings.keptTitle(kept.length)} description={t.settings.keptLead} collapsible={false}>
+      <ul className="set-kept">{kept.map((one) => <li key={one.key}><Text type="supporting">{t.settings.keptLine(one.key, one.kept, one.value)}</Text></li>)}</ul>
+    </Banner>
+  );
 }
 
 function DraftPaceChoice() {
