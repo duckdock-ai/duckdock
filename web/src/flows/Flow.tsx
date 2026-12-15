@@ -39,7 +39,7 @@ export const performerText = (t: Dict, stage: { kind: string; agent_id: string }
 };
 
 export type StepAgent = Pick<Agent, 'id' | 'name' | 'prompt'> & Partial<Pick<Agent, 'look'>> & ReachAgent;
-export type StageData = { name: string; agent_id: string; kind: StageKind; note?: string; note_shown?: boolean; skills?: string[]; status?: string; settings?: Record<string, string>; policy?: StepPolicy; limits?: StepLimits };
+export type StageData = { name: string; agent_id: string; kind: StageKind; note?: string; note_shown?: boolean; skills?: string[]; status?: string; settings?: Record<string, string>; policy?: StepPolicy; limits?: StepLimits; place?: string };
 export type StageNode = Node<StageData, 'stage'>;
 export type TerminalNode = Node<Record<string, never>, 'terminal'>;
 export type FlowNode = StageNode | TerminalNode | StickyNode | GroupNode;
@@ -141,7 +141,7 @@ export function toFlow(g: PipelineGraph): { nodes: FlowNode[]; edges: RouteEdge[
   const at = (id: string) => g.layout.steps[id] ?? auto[id] ?? { x: 0, y: 0 };
   const nodes: FlowNode[] = [
     { id: START, type: 'terminal', deletable: false, position: at(START), data: {} },
-    ...g.stages.map((s): StageNode => ({ id: s.id, type: 'stage', position: at(s.id), data: { name: s.name, agent_id: s.agent_id, kind: s.kind, skills: s.skills ?? [], ...(s.note ? { note: s.note, ...(s.note_shown ? { note_shown: true } : {}) } : {}), ...(s.status ? { status: s.status } : {}), ...(s.policy ? { policy: s.policy } : {}), ...(s.limits ? { limits: s.limits } : {}), ...(s.settings ? { settings: s.settings } : {}) } })),
+    ...g.stages.map((s): StageNode => ({ id: s.id, type: 'stage', position: at(s.id), data: { name: s.name, agent_id: s.agent_id, kind: s.kind, skills: s.skills ?? [], ...(s.note ? { note: s.note, ...(s.note_shown ? { note_shown: true } : {}) } : {}), ...(s.status ? { status: s.status } : {}), ...(s.policy ? { policy: s.policy } : {}), ...(s.limits ? { limits: s.limits } : {}), ...(s.place ? { place: s.place } : {}), ...(s.settings ? { settings: s.settings } : {}) } })),
     { id: END, type: 'terminal', deletable: false, position: at(END), data: {} },
     ...Object.entries(g.layout.notes ?? {}).map(([id, note]) => stickyOf(id, note)),
     ...Object.entries(g.layout.groups ?? {}).map(([id, group]) => groupOf(id, group)),

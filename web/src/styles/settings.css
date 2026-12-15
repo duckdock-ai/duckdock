@@ -470,3 +470,7 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .perm-template > :first-child { flex: 1; min-width: 0; }
 .perm-add { display: flex; justify-content: flex-end; padding: var(--spacing-3) 0; }
 .perm-empty { padding: var(--spacing-3) 0; }
+
+.place-row-state { display: flex; align-items: center; gap: var(--spacing-1); white-space: nowrap; }
+.place-row-actions { display: flex; align-items: center; gap: var(--spacing-2); flex-shrink: 0; }
+.place-new-limits { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-2); }

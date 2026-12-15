@@ -34,7 +34,7 @@ import { HowStatuses, agentSteps, routeText } from '../platform/StatusRules';
 import { shownStatusOf } from './StatusLine';
 import { Popover } from '@astryxdesign/core/Popover';
 import { ask } from '../platform/confirm';
-import { api, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isEpic, statusesOf, epicProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
+import { api, LOCAL_PLACE, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isEpic, statusesOf, epicProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { WatchCardLine } from './WatchLine';
@@ -386,6 +386,14 @@ function TaskList({ tasks, act, notify, ...table }: Omit<Parameters<typeof TaskT
   );
 }
 
+function CardPlace({ task, state }: { task: Task; state: State }) {
+  const t = useT();
+  const id = task.placed_on ?? task.place_id;
+  if (!id || id === LOCAL_PLACE) return null;
+  const name = state.places?.find((one) => one.id === id)?.name ?? id;
+  return <div className="card-meta"><Text type="supporting" color="secondary" maxLines={1}>{t.places.on(name)}</Text></div>;
+}
+
 function CardMarks({ task }: { task: Task }) {
   const t = useT();
   const unmerged = task.status === 'done' && reportOf(task).decided?.kind === 'closed';
@@ -430,6 +438,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: 
       <CardActivity task={task} stalled={stalled} now={now} />
       {parent && <div className="card-meta"><button className="link" onClick={(e) => { e.stopPropagation(); onOpen(parent.id); }}><EpicChip epic={parent} /></button></div>}
       <CardMarks task={task} />
+      <CardPlace task={task} state={state} />
       {asker && <div className="card-meta"><Text type="supporting" color="secondary" maxLines={1}>{t.board.answerFor(asker.title)}</Text></div>}
       {waits.length > 0 && <div className="card-meta card-waits" title={waits.map((x) => x.title).join('\n')}><Text type="supporting" color="secondary" maxLines={2}>{stoppedNeed ? t.board.waitsStopped(stoppedNeed.title, reportOf(stoppedNeed).held?.text ?? '') : t.board.waitsFor(waits.length, waits[0]?.title ?? '')}</Text></div>}
       {chips.length > 0 && <div className="card-meta">{chips.map((p) => <OptionChip key={p.id} prop={p} value={values[p.id]} />)}</div>}

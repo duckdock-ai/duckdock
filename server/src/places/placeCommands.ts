@@ -12,14 +12,16 @@ const MAX_IDLE_MINUTES = 1440;
 const manage = (actor: Actor) => { if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage); };
 const shown = ({ id, name, kind, settings, lifetime, idle_minutes, state, checked, detail }: NonNullable<ReturnType<typeof getPlace>>) => ({ id, name, kind, settings: readJson(settings, z.unknown(), {}), lifetime, idle_minutes, state, checked, detail });
 
+export const shownPlaces = () => [
+  { id: LOCAL_PLACE, name: m().thisMachine, kind: LOCAL_PLACE, settings: {}, lifetime: 'task', idle_minutes: 0, state: 'ok', checked: null, detail: null },
+  ...listPlaces().map(shown),
+];
+
 export const placeList = define({
   name: 'place.list', effect: 'read',
   description: 'The places where agents and DuckDock\'s own steps of a task run: this machine and the places a person added (a Docker container), each with its kind, its settings and its state from the last check. Secrets of a place are never shown.',
   input: z.object({}),
-  run: () => [
-    { id: LOCAL_PLACE, name: m().thisMachine, kind: LOCAL_PLACE, settings: {}, lifetime: 'task', idle_minutes: 0, state: 'ok', checked: null, detail: null },
-    ...listPlaces().map(shown),
-  ],
+  run: () => shownPlaces(),
 });
 
 export const placeSave = define({
@@ -56,6 +58,7 @@ export const placeCheck = define({
   description: 'Check an execution place now: for Docker, that Docker answers, the image is there (pulled when missing), DuckDock\'s relay for the container is ready, and which of claude, codex, git and curl the image has. The result is kept as the place\'s state.',
   input: z.object({ id: z.string() }),
   run: async ({ id }) => {
+    if (id !== LOCAL_PLACE && !getPlace(id)) throw new CommandError('not_found', m().placeMissing(id));
     const place = placeFor({ place_id: id, placed_on: null }, null, null, { place_id: null });
     const probe = placeKindOf(place.kind)?.probe;
     if (!probe) return { ok: true, lines: [] };

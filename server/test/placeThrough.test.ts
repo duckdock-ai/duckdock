@@ -49,6 +49,7 @@ test('Claude Code is spawned through a place that is not this machine, with its 
   expect(optionsFor({ ...spec, at: HERE }, turnsOf()).spawnClaudeCodeProcess).toBeUndefined();
   const options = optionsFor({ ...spec, at: through }, turnsOf());
   expect(options.settingsDelivery).toBe('initialize');
+  expect(options.env?.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC).toBe('1');
   const spawn = options.spawnClaudeCodeProcess;
   if (!spawn) throw new Error('Claude Code is not spawned through the place');
   writeFileSync(log, '');

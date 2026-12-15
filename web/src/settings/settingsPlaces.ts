@@ -41,6 +41,7 @@ export const SETTING_MARKS: SettingMark[] = [
   { mark: 'check_command', section: 'project', part: SETTING_PARTS.check_command, label: (t) => t.settings.projectCheck },
   { mark: 'commands', section: 'project', part: SETTING_PARTS.commands, label: (t) => t.commands.title },
   { mark: 'carried', section: 'project', part: SETTING_PARTS.carried, label: (t) => t.carried.title },
+  { mark: 'place_id', section: 'project', part: SETTING_PARTS.place_id, label: (t) => t.places.whereAgentsWork },
   { mark: 'isolation', section: 'project', part: SETTING_PARTS.isolation, label: (t) => t.isolation.title },
   { mark: 'repo_settings', section: 'project', part: SETTING_PARTS.repo_settings, label: (t) => t.repoSettings.title },
   { mark: 'environments', section: 'project', part: SETTING_PARTS.environments, label: (t) => t.env.title },

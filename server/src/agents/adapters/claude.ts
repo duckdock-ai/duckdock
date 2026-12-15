@@ -56,6 +56,9 @@ function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
 }
 
 const definedEnv = (env: Record<string, string | undefined>): Record<string, string> => Object.fromEntries(Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
+const AWAY_QUIET = { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+const quietAt = (at: RunsAt | undefined): Record<string, string> => (at && !at.here ? AWAY_QUIET : {});
+
 function spawnedAt(at: RunsAt | undefined, cwd: string): Pick<Options, 'spawnClaudeCodeProcess' | 'settingsDelivery'> {
   if (!at || at.here) return {};
   return {
@@ -83,7 +86,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     systemPrompt: spec.base === 'none' ? spec.systemPrompt : { type: 'preset', preset: 'claude_code', append: [spec.systemPrompt, rulesChain(spec.cwd, claudeReads(spec.repoSettings === true))].filter(Boolean).join('\n\n') },
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
-    env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}) }),
+    env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}), ...quietAt(spec.at) }),
     ...spawnedAt(spec.at, spec.cwd),
     forwardSubagentText: true,
     canUseTool: async (name, input) => {
