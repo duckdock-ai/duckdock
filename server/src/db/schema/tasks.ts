@@ -1,4 +1,5 @@
 import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { places } from './places.js';
 import { spentTokens } from './columns.js';
 import { projectId } from './projects.js';
 
@@ -62,6 +63,8 @@ export const tasks = sqliteTable('tasks', {
     follow_up: text().notNull().default(''),
     origin: text().notNull().default(''),
     lane: text().notNull().default(''),
+    place_id: text().references((): AnySQLiteColumn => places.id, { onDelete: 'set null' }),
+    placed_on: text(),
 });
 
 export const taskExt = sqliteTable('task_ext', {

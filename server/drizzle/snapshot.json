@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "96e44a21-6012-4cb2-b3d4-0af4498a267b",
+  "id": "e78cde42-788b-4f8e-80bd-6f21039dd8a6",
   "prevIds": [
-    "f011c812-b294-47c2-aa2e-d2a46818c42a"
+    "96e44a21-6012-4cb2-b3d4-0af4498a267b"
   ],
   "ddl": [
     {
@@ -255,6 +255,10 @@
       "entityType": "tables"
     },
     {
+      "name": "places",
+      "entityType": "tables"
+    },
+    {
       "table": "agent_session_entries",
       "name": "session_id",
       "type": "text",
@@ -427,6 +431,16 @@
     {
       "table": "agents",
       "name": "connection_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "agents",
+      "name": "place_id",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -4036,6 +4050,16 @@
     },
     {
       "table": "projects",
+      "name": "place_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
       "name": "permission_template",
       "type": "text",
       "notNull": true,
@@ -5601,6 +5625,26 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "place_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "placed_on",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -7965,6 +8009,126 @@
       "entityType": "columns"
     },
     {
+      "table": "places",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "settings",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "secret",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "lifetime",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'task'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "idle_minutes",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "30",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "state",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'unknown'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "checked",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "detail",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "created",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "places",
+      "name": "updated",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "chat",
       "name": "chat_project",
       "columns": [
@@ -8697,6 +8861,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "places",
+      "name": "places_name",
+      "columns": [
+        {
+          "value": "name",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "agent_session_entries",
       "name": "fk_agent_session_entries_session_id_agent_sessions_id_fk",
       "columns": [
@@ -8733,6 +8911,21 @@
         "connection_id"
       ],
       "tableTo": "connections",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "agents",
+      "name": "fk_agents_place_id_places_id_fk",
+      "columns": [
+        "place_id"
+      ],
+      "tableTo": "places",
       "columnsTo": [
         "id"
       ],
@@ -8982,6 +9175,21 @@
       "entityType": "fks"
     },
     {
+      "table": "projects",
+      "name": "fk_projects_place_id_places_id_fk",
+      "columns": [
+        "place_id"
+      ],
+      "tableTo": "places",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "triggers",
       "name": "fk_triggers_project_id_projects_id_fk",
       "columns": [
@@ -9093,6 +9301,21 @@
         "release_id"
       ],
       "tableTo": "tasks",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "tasks",
+      "name": "fk_tasks_place_id_places_id_fk",
+      "columns": [
+        "place_id"
+      ],
+      "tableTo": "places",
       "columnsTo": [
         "id"
       ],
@@ -9924,6 +10147,15 @@
       "name": "pull_watches_pk",
       "columns": [
         "task_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "places",
+      "name": "places_pk",
+      "columns": [
+        "id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

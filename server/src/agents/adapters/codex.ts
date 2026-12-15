@@ -19,7 +19,7 @@ import { startProxy, type Proxy } from './duckdock/proxy.js';
 import { confined, sandboxReady, shellLine } from './duckdock/sandbox.js';
 import { portOf, proxyEnv } from './duckdock/shellTool.js';
 import type { Pulse } from '../pulse.shared.js';
-import { NETWORK_ASK, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type Isolation, type RunSpec, SANDBOXED_NEEDS, type RuntimeNeed } from './types.js';
+import { NETWORK_ASK, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type Isolation, type RunSpec, SANDBOXED_NEEDS, type RuntimeNeed, prefixed } from './types.js';
 import { programRuns } from '../../people/auth.js';
 
 const STDERR_TAIL_CHARS = 2000;
@@ -182,11 +182,16 @@ function codexIsolation(isolation: Isolation, home: string, scratch: string): Is
 }
 
 interface Launch { file: string; args: string[]; env: Record<string, string> }
-function launchOf(spec: RunSpec, args: string[], env: Record<string, string>, place: { proxy: string; scratch: string }): Launch {
+function sandboxedLaunch(spec: RunSpec, args: string[], env: Record<string, string>, place: { proxy: string; scratch: string }): Launch {
   const file = Bun.which('codex', { PATH: env.PATH ?? '' }) ?? 'codex';
   if (!spec.isolation) return { file, args, env };
   const how = confined(shellLine([file, ...args]), codexIsolation(spec.isolation, codexHome(env), place.scratch), 'local', [...portOf(place.proxy), ...(spec.localPorts?.() ?? [])]);
   return { file: how.file, args: how.args, env: { ...env, ...proxyEnv(place.proxy), TMPDIR: place.scratch } };
+}
+
+function launchOf(spec: RunSpec, args: string[], env: Record<string, string>, place: { proxy: string; scratch: string }): Launch {
+  const launch = sandboxedLaunch(spec, args, env, place);
+  return { ...launch, ...prefixed(spec.prefix, { interactive: false, env: Object.keys(launch.env), cwd: spec.cwd }, launch) };
 }
 
 const codexMeets = (need: RuntimeNeed): boolean => (need === 'guard' ? Bun.which('curl') !== null : !SANDBOXED_NEEDS.has(need) || sandboxReady());

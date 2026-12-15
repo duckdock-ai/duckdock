@@ -693,6 +693,10 @@ const ru = {
   },
   modelSilent: (seconds: number) => `нет данных ${seconds} с`,
   runStopped: 'Работа агента остановлена',
+  thisMachine: 'Эта машина',
+  placeMissing: (id: string) => `Место исполнения ${id} не найдено: его удалили. Выберите другое место у задачи, шага, агента или проекта.`,
+  placeKindUnknown: (place: string, kind: string) => `Место ${place} вида «${kind}» не открыть: этот вид мест не установлен. Включите плагин, который его даёт, или выберите другое место.`,
+  placeCannot: (place: string, needs: string[]) => `Шаг не запущен: место ${place} не умеет ${needs.join(', ')}. Выберите другое место или измените ограничения шага и проекта.`,
   runtimeCannot: (runtime: string, needs: string[]) => `Шаг не запущен: среде ${runtime} нужно ${needs.join(', ')}, а она этого не умеет. Выберите для шага агента на другой среде или измените ограничения шага и проекта.`,
   runtimeNeed: {
     guard: 'проверять каждый вызов инструмента до его выполнения', turnLimit: 'останавливаться на лимите ходов', subagentLimit: 'ограничивать число вложенных агентов',
@@ -2023,6 +2027,10 @@ const en: typeof ru = {
   },
   modelSilent: (seconds) => `no data for ${seconds} s`,
   runStopped: 'The agent run was stopped',
+  thisMachine: 'This machine',
+  placeMissing: (id) => `The execution place ${id} is gone: it was removed. Pick another place for the task, step, agent or project.`,
+  placeKindUnknown: (place, kind) => `The place ${place} of the kind "${kind}" cannot be opened: no such kind of place is installed. Turn on the plugin that brings it, or pick another place.`,
+  placeCannot: (place, needs) => `The step was not started: the place ${place} cannot ${needs.join(', ')}. Pick another place, or change the limits of the step and the project.`,
   runtimeCannot: (runtime, needs) => `The step was not started: it needs ${runtime} to ${needs.join(', ')}, and that runtime cannot. Pick an agent on another runtime for this step, or change the limits of the step and the project.`,
   runtimeNeed: {
     guard: 'check every tool call before it runs', turnLimit: 'stop at the turn limit', subagentLimit: 'limit the number of nested agents',

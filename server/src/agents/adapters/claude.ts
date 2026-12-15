@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { real } from './duckdock/scope.js';
@@ -12,7 +13,7 @@ import { query } from '../claudeCode.js';
 import { withIdleSession } from './idleSession.js';
 import { pulseMeter } from '../pulse.js';
 import { m } from '../../platform/i18n.js';
-import { RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AfterVerdict, type AgentEvent, type AgentRuntime, type ContextFilled, type Drafted, type Isolation, type Picture, type RunSpec, type Steered } from './types.js';
+import { prefixed, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type Prefix, type PrefixAsk, type AfterVerdict, type AgentEvent, type AgentRuntime, type ContextFilled, type Drafted, type Isolation, type Picture, type RunSpec, type Steered } from './types.js';
 import { subagentMeter } from './claudeSubagents.js';
 
 function resultText(content: unknown): string {
@@ -53,6 +54,19 @@ function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   };
 }
 
+const definedEnv = (env: Record<string, string | undefined>): Record<string, string> => Object.fromEntries(Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
+function spawnedThrough(prefix: Prefix | undefined, ask: PrefixAsk): Pick<Options, 'spawnClaudeCodeProcess'> {
+  if (!prefix?.(ask)) return {};
+  return {
+    spawnClaudeCodeProcess: (o) => {
+      const env = definedEnv(o.env);
+      const cwd = o.cwd ?? ask.cwd;
+      const run = prefixed(prefix, { interactive: true, env: Object.keys(env), cwd }, { file: o.command, args: o.args });
+      return spawn(run.file, run.args, { cwd, env, signal: o.signal, stdio: ['pipe', 'pipe', 'ignore'] });
+    },
+  };
+}
+
 export const addedContext = (added: string) => (added ? { hookSpecificOutput: { hookEventName: 'PostToolUse' as const, additionalContext: added } } : {});
 
 export function optionsFor(spec: RunSpec, turns: Turns): Options {
@@ -68,6 +82,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
     env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}) }),
+    ...spawnedThrough(spec.prefix, { interactive: true, env: Object.keys(spec.env), cwd: spec.cwd }),
     forwardSubagentText: true,
     canUseTool: async (name, input) => {
       const v = await guard(name, input, false);

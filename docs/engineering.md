@@ -139,6 +139,7 @@ another direct write.
 | `chat` | The lead agent and the outside connection |
 | `projects` | Projects, linked projects, named commands |
 | `processes` | Long-running processes agents start |
+| `places` | Where a task's agents and DuckDock's own steps run: the kinds of execution places, the choice of the place for a task, and the prefix every launch goes through |
 | `models` | Model checking and the code graph |
 | `agents` | Agents, connections, runtimes and their adapters |
 | `improve` | Proposals to improve the harness itself from run signals, with their review |

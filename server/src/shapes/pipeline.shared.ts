@@ -8,7 +8,7 @@ export const MAX_CANVAS_NOTE_CHARS = 4000;
 export interface CanvasNote { x: number; y: number; w: number; h: number; text: string; color: NoteColor }
 export interface StepGroup { name: string; description?: string; steps: string[] }
 export interface PipelineLayout { steps: Record<string, LayoutPoint>; bends: Record<string, number[]>; notes?: Record<string, CanvasNote>; groups?: Record<string, StepGroup> }
-export interface Stage { id: string; name: string; agent_id: string; kind: StageKind; note?: string; note_shown?: boolean; skills?: string[]; status?: string; settings?: Record<string, string>; policy?: StepPolicy; limits?: StepLimits; members?: Stage[] }
+export interface Stage { id: string; name: string; agent_id: string; kind: StageKind; note?: string; note_shown?: boolean; skills?: string[]; status?: string; settings?: Record<string, string>; policy?: StepPolicy; limits?: StepLimits; place?: string; members?: Stage[] }
 export const MAX_STEP_NAME_CHARS = 60;
 export const MAX_STEP_NOTE_CHARS = 200;
 export const MAX_TRIES = 5;

@@ -16,6 +16,7 @@ import { ChildrenRefused, createChildren } from './childTasks.js';
 import { withTask } from './stepText.js';
 import { stopRun } from './agentRun.js';
 import { workplace } from './agentStart.js';
+import { openPlaceFor } from '../places/places.js';
 import { announce } from '../platform/lifecycle.js';
 import { performedFor } from './stepPerformer.js';
 
@@ -113,7 +114,7 @@ function labelled(task: Task, stage: Stage, branches: Branch[]): Branch[] {
 async function brought(task: Task, project: Project, branches: Branch[]): Promise<{ label: string; files: string[] } | null> {
   const writing = branches.filter((one) => one.state === BRANCH_STATE.arrived && one.own && one.branch);
   if (!writing.length) return null;
-  const place = await workplace(project, task);
+  const place = await workplace(project, task, await openPlaceFor(task, null, null, project));
   setTask(task.id, place, false);
   for (const one of writing) {
     const files = await mergeBranchIn(place.worktree, one.branch ?? '');

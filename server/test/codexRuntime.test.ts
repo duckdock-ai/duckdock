@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
@@ -113,4 +113,15 @@ test('a step whose needs the runtime cannot meet is refused with what is missing
   const partial = { label: 'Partial', meets: (need: string) => need !== 'hosts' };
   expect(contractRefusal(partial, ['guard', 'hosts'])).toContain('Partial');
   expect(contractRefusal(partial, ['guard', 'turnLimit'])).toBeNull();
+});
+
+test('Codex starts through the prefix of the place and still finishes', async () => {
+  const wrapper = join(scratch, 'through');
+  const log = join(scratch, 'through.log');
+  writeFileSync(wrapper, `#!/bin/sh\necho "$1" >> '${log}'\nexec "$@"\n`);
+  chmodSync(wrapper, EXECUTABLE);
+  const { spec } = specOf([]);
+  const events = await eventsOf({ ...spec, prefix: () => ({ file: wrapper, args: [] }) });
+  expect(finishedOf(events)).toMatchObject({ ok: true });
+  expect(readFileSync(log, 'utf8').trim()).toBe(join(bin, 'codex'));
 });

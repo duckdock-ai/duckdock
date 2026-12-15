@@ -34,8 +34,17 @@ export interface Inbox { take(): Steered[] }
 
 export type NearKnowledge = (paths: string[], given: (key: string, text: string) => boolean) => { key: string; text: string }[];
 export interface KnowledgeGiven { touched(input: Record<string, unknown>): string; forget(): void }
+export interface Program { file: string; args: string[] }
+export interface PrefixAsk { interactive: boolean; env: string[]; cwd: string }
+export type Prefix = (ask: PrefixAsk) => Program | null;
+export function prefixed(prefix: Prefix | undefined, ask: PrefixAsk, program: Program): Program {
+  const before = prefix?.(ask);
+  return before ? { file: before.file, args: [...before.args, program.file, ...program.args] } : program;
+}
+
 export interface RunSpec {
   cwd: string;
+  prefix?: Prefix;
   taskId?: string | null;
   connectionId?: string;
   native?: NativeTool[];

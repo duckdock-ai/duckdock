@@ -16,6 +16,7 @@ export * from './db/projects.js';
 export * from './db/memory.js';
 export * from './db/chunks.js';
 export * from './db/connections.js';
+export * from './db/places.js';
 export * from './db/services.js';
 export * from './db/agents.js';
 export * from './db/pipelines.js';

@@ -13,6 +13,7 @@ const KNOWN: Record<string, string> = {
   'agents/adapters/duckdock/ripgrep.ts': 'search for the file tools: a fixed program with arguments, no shell, no config',
   'agents/adapters/duckdock/shellReaper.ts': 'reads the start time of a process with ps',
   'agents/adapters/codex.ts': 'starts the agent runtime itself',
+  'agents/adapters/claude.ts': 'starts Claude Code through the prefix of a place other than this machine',
   'processes/processes.ts': AGENT_CODE,
   'processes/processIdentity.ts': 'reads the start time of a process with ps',
   'models/lsp.ts': AGENT_CODE,

@@ -25,7 +25,8 @@ import { CHECKS_WITHIN_MS, DEFAULT_REMOTE, accessOf, pullStep } from '../../flow
 import { checksStep } from '../../hosting/checksStep.js';
 import { gitWith } from '../../platform/gitRun.js';
 import { NO_ACCESS } from '../../services/hostAccess.js';
-import { checkFailedInput, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import { CHECK_TIMEOUT_MS, checkFailedInput, policyOf, runCheck } from '../../flows/stepPolicy.js';
+import type { Prefix } from '../../agents/adapters/types.js';
 import { folderConfinement } from '../../flows/confinement.js';
 import { watchStep } from '../../hosting/watch.js';
 import { EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
@@ -35,8 +36,9 @@ export const mergeConflictInput = (base: string) => `While you worked, branch ${
 
 const MAX_WAIT_MINUTES = 10_080;
 const CHECK_TAIL_CHARS = 2000;
-async function checked(project: Project, task: Task, worktree: string, step: string, timeoutMs?: number) {
-  const check = await runCheck(project.check_command, worktree, folderConfinement(project, worktree, task), timeoutMs);
+interface CheckAt { worktree: string; step: string; timeoutMs: number; prefix: Prefix | undefined }
+async function checked(project: Project, task: Task, { worktree, step, timeoutMs, prefix }: CheckAt) {
+  const check = await runCheck(project.check_command, worktree, folderConfinement(project, worktree, task), timeoutMs, prefix);
   const data = { command: project.check_command, output: check.output.slice(-CHECK_TAIL_CHARS) };
   await recordEvidence({ task, project, kind: EVIDENCE_KIND.check, step, source: EVIDENCE_SOURCE.check, status: check.ok ? 'passed' : 'failed', data });
   return check;
@@ -61,11 +63,11 @@ export function mergePlanOf(project: Project, task: Task, stage: Stage): MergePl
   };
 }
 
-async function deliver(project: Project, task: Task, stage: Stage): Promise<Exclude<StepResult, Waiting>> {
+async function deliver(project: Project, task: Task, stage: Stage, prefix: Prefix | undefined): Promise<Exclude<StepResult, Waiting>> {
   const plan = mergePlanOf(project, task, stage);
   const moved = plan.sync ? await syncWithBase(project, task, plan.into) : false;
   if (moved && project.check_command && task.worktree) {
-    const check = await checked(project, getTask(task.id) ?? task, task.worktree, stage.name);
+    const check = await checked(project, getTask(task.id) ?? task, { worktree: task.worktree, step: stage.name, timeoutMs: CHECK_TIMEOUT_MS, prefix });
     if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: checkFailedInput(project.check_command, check.output) });
   }
   const delivered = await mergeInto(project, getTask(task.id) ?? task, plan);
@@ -84,12 +86,12 @@ export async function mergeOutlook(project: Project, task: Task) {
   return { ...(await mergeState(project, task, plan.into)), into: plan.into, method: plan.method, sync: plan.sync, branch: task.branch ?? '' };
 }
 
-export function mergeIntoTarget(project: Project, task: Task, stage: Stage): Promise<Exclude<StepResult, Waiting>> {
+export function mergeIntoTarget(project: Project, task: Task, stage: Stage, prefix?: Prefix): Promise<Exclude<StepResult, Waiting>> {
   return inTurn(project.id, async () => {
     const now = getTask(task.id) ?? task;
     setTask(now.id, { activity: m().mergingInto(stage.settings?.into?.trim() || project.base_branch), heartbeat: Date.now() }, false);
     try {
-      return await deliver(project, now, stage);
+      return await deliver(project, now, stage, prefix);
     } catch (e) {
       if (e instanceof MergeConflict) return ends('conflict', { note: e.message, input: mergeConflictInput(stage.settings?.into?.trim() || project.base_branch) });
       return holds(e instanceof Error ? e.message : String(e));
@@ -116,11 +118,11 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
     inWorktree: true,
     trial: true,
     idle: (project) => !project.check_command.trim(),
-    run: async ({ task, project, stage, timeoutMs }) => {
+    run: async ({ task, project, stage, timeoutMs, prefix }) => {
       if (!project.check_command.trim()) return ends(PASS, { note: m().checkNotSet(stage.name, project.name) });
       if (!task.worktree) return holds(m().noWorktree);
       setTask(task.id, { activity: m().checkRunning(project.check_command), heartbeat: Date.now() }, false);
-      const check = await checked(project, task, task.worktree, stage.name, timeoutMs);
+      const check = await checked(project, task, { worktree: task.worktree, step: stage.name, timeoutMs, prefix });
       const output = { command: project.check_command, passed: check.ok, output: check.output };
       if (check.ok) return ends(PASS, { note: m().checkPassed(project.check_command), output });
       return ends('fail', { note: m().checkFailed(project.check_command), input: checkFailedInput(project.check_command, check.output), output });
@@ -129,12 +131,12 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
   [STEP.command]: {
     inWorktree: true,
     trial: true,
-    run: async ({ project, task, stage, timeoutMs }) => {
+    run: async ({ project, task, stage, timeoutMs, prefix }) => {
       const command = stage.settings?.command?.trim();
       if (!command) return holds(m().stepNotSet(stage.name));
       if (!task.worktree) return holds(m().noWorktree);
       setTask(task.id, { activity: m().checkRunning(command), heartbeat: Date.now() }, false);
-      const result = await runCheck(command, task.worktree, folderConfinement(project, task.worktree, task), timeoutMs);
+      const result = await runCheck(command, task.worktree, folderConfinement(project, task.worktree, task), timeoutMs, prefix);
       const output = { command, passed: result.ok, output: result.output };
       return result.ok ? ends(PASS, { note: m().commandPassed(stage.name, command), output }) : ends('fail', { note: m().commandFailed(stage.name, command), input: checkFailedInput(command, result.output), output });
     },
@@ -146,7 +148,7 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
       return modelStep(task, stage, timeoutMs);
     },
   },
-  [STEP.merge]: { run: ({ task, project, stage }) => mergeIntoTarget(project, task, stage) },
+  [STEP.merge]: { run: ({ task, project, stage, prefix }) => mergeIntoTarget(project, task, stage, prefix) },
   [STEP.environment]: {
     idle: (project) => !environmentsOf(project.id).length,
     run: async ({ task, project, stage }) => {

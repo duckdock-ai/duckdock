@@ -16,3 +16,4 @@ export * from './pulls.js';
 export * from './permissions.js';
 export * from './problems.js';
 export * from './pullWatches.js';
+export * from './places.js';

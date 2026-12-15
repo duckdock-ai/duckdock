@@ -59,21 +59,21 @@ test('a task agent cannot start a process through the command, only through the 
 });
 
 test('a read-only run cannot start a process at all', async () => {
-  const launch = runLaunch({ readOnly: true, guard: plainGuard, isolation: undefined, env: {}, ports: () => [] });
+  const launch = runLaunch({ readOnly: true, guard: plainGuard, isolation: undefined, env: {}, ports: () => [], cwd: tmpdir() });
   const refused = await started(ctxOf({ launch, readOnly: true, role: 'review' }), `touch ${outside}`);
   expect(refused.id).toBeUndefined();
   expect(existsSync(outside)).toBe(false);
 });
 
 test('the shell rules refuse a process the same way they refuse a shell command', async () => {
-  const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [] });
+  const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [], cwd: tmpdir() });
   const refused = await started(ctxOf({ launch }), 'git push --force origin HEAD:main');
   expect(refused.id).toBeUndefined();
   expect(refused.text).toBe(guard(at, 'Bash', { command: 'git push --force origin HEAD:main' }).reason ?? 'refused');
 });
 
 test('a process gets the environment of an agent, and what it prints comes back with secrets hidden', async () => {
-  const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [] });
+  const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [], cwd: tmpdir() });
   const ctx = ctxOf({ launch });
   const { id } = await started(ctx, `echo "env=$FAKE_SERVICE_TOKEN"; echo "said=${key}"`);
   expect(id).toBeDefined();
@@ -85,7 +85,7 @@ test('a process gets the environment of an agent, and what it prints comes back 
 
 describe.skipIf(!sandboxReady())('in an isolated project', () => {
   test('a process runs in the same sandbox as the shell', async () => {
-    const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation, env: { DUCKDOCK_HOME: scratch }, ports: () => [] });
+    const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation, env: { DUCKDOCK_HOME: scratch }, ports: () => [], cwd: tmpdir() });
     const ctx = ctxOf({ launch });
     const { id } = await started(ctx, `touch ${outside}; echo inside > made.txt; echo done`);
     expect(id).toBeDefined();
@@ -96,7 +96,7 @@ describe.skipIf(!sandboxReady())('in an isolated project', () => {
 });
 
 test('anyone else reading the output sees it hidden too', async () => {
-  const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [] });
+  const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [], cwd: tmpdir() });
   const { id } = await started(ctxOf({ launch }), `echo "${key}"`);
   await Bun.sleep(WAIT_MS / 5);
   const answer = await run(processPoll, { id: id ?? '', wait_ms: 0 }, { kind: 'operator' });

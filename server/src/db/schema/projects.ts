@@ -1,4 +1,5 @@
 import { type AnySQLiteColumn, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { places } from './places.js';
 
 export type EnvironmentState = 'unknown' | 'up' | 'down' | 'updating' | 'failed';
 
@@ -21,6 +22,7 @@ export const projects = sqliteTable('projects', {
     prepare_command: text().notNull().default(''),
     icon: text().notNull().default(''),
     isolation: text().notNull().default('on'),
+    place_id: text().references((): AnySQLiteColumn => places.id, { onDelete: 'set null' }),
     permission_template: text().notNull().default(''),
     hosts: text().notNull().default('[]'),
     carried: text().notNull().default('[]'),
