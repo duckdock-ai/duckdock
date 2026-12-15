@@ -1,4 +1,3 @@
-import './schema.js';
 import { randomUUID } from 'node:crypto';
 
 const ID_CHARS = 8;

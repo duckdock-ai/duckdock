@@ -35,7 +35,7 @@ function placeOf(isolated: boolean, proxy: string | null = null): ShellPlace {
   const work = mkdtempSync(join(tmpdir(), 'duckdock-shell-'));
   const outside = mkdtempSync(join(tmpdir(), 'duckdock-outside-'));
   const scope = scopeOf(work, [], mkdtempSync(join(tmpdir(), 'duckdock-scratch-')));
-  return { scope, env: { PATH: process.env.PATH ?? '', HOME: outside, ANTHROPIC_API_KEY: 'sk-secret', OPENAI_API_KEY: 'sk-other' }, isolation: isolated ? { write: [work], denyWrite: [join(work, '.git', 'hooks')], denyRead: [outside], read: [work], local: { any: false, ports: [], never: [] } } : null, proxy };
+  return { scope, env: { PATH: process.env.PATH ?? '', HOME: outside, ANTHROPIC_API_KEY: 'sk-secret', OPENAI_API_KEY: 'sk-other' }, isolation: isolated ? { write: [work], denyWrite: [join(work, '.git', 'hooks')], denyRead: [outside], read: [work], local: { any: false, ports: [], never: [], sockets: [] } } : null, proxy };
 }
 const bashTool = (place: ShellPlace): LoopTool => shellTools(place).tools[0] ?? fail('Bash');
 const fail = (name: string): never => { throw new Error(name); };

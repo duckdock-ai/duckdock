@@ -163,7 +163,7 @@ export function indexStatus(projectId: string): IndexStatus {
 
 const refill = () => { void fillEmbeddings(); };
 onAnnounced({ memory: refill, state: refill, knowledge_index: () => { if (!state.error) refill(); } });
-void fillEmbeddings();
+export const startEmbeddings = refill;
 
 const LOOK_MS = 4000;
 const SUGGESTED = 'bge-m3';

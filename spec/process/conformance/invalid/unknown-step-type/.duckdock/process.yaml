@@ -1,0 +1,6 @@
+version: duckdock.process/v1
+pipelines:
+  - name: Odd
+    steps:
+      - name: Dance
+        type: dance

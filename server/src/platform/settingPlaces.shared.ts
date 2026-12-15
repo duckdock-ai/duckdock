@@ -11,7 +11,7 @@ export const SETTING_PARTS = {
   daily_budget_tokens: 'spending', weekly_budget_tokens: 'spending', task_budget_tokens: 'spending',
   notify: 'notices',
   statuses: 'fields', properties: 'fields', links: 'fields',
-  snapshots: 'data', export: 'data', remove: 'data',
+  snapshots: 'data', process_file: 'data', export: 'data', remove: 'data',
 } as const satisfies Record<string, ProjectPart>;
 
 export const projectPartOf = (mark: string): ProjectPart | undefined => Object.entries(SETTING_PARTS).find(([key]) => key === mark)?.[1];

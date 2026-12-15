@@ -122,7 +122,8 @@ export function searchChunks(projectId: string, stems: string[], limit: number, 
   return [...every, ...some].slice(0, limit);
 }
 
-if (getSetting(CHUNKER_KEY) !== CHUNKER) {
+export function rechunkIfChanged(): void {
+  if (getSetting(CHUNKER_KEY) === CHUNKER) return;
   for (const e of everyMemory()) indexEntry(e);
   setSetting(CHUNKER_KEY, CHUNKER);
 }

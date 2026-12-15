@@ -54,14 +54,14 @@ test('Codex gets a blocking guard hook and no approval prompts; inside DuckDock\
   expect(open).toContain('sandbox_mode="workspace-write"');
   expect(open).toContain('approval_policy="never"');
   expect(open).toContain('hooks={ hook }');
-  const boxed = argsFor({ ...spec, isolation: { write: [scratch], denyWrite: [copy], denyRead: [], read: [copy], local: { any: false, ports: [], never: [] } } }, [], '{ hook }').join(' ');
+  const boxed = argsFor({ ...spec, isolation: { write: [scratch], denyWrite: [copy], denyRead: [], read: [copy], local: { any: false, ports: [], never: [], sockets: [] } } }, [], '{ hook }').join(' ');
   expect(boxed).toContain('sandbox_mode="danger-full-access"');
   expect(boxed).toContain('web_search="disabled"');
 });
 
 test('a resumed Codex session is started with the same sandbox, approvals and hook as a new one', () => {
   const { spec } = specOf([]);
-  const box = { write: [scratch], denyWrite: [copy], denyRead: [], read: [copy], local: { any: false, ports: [], never: [] } };
+  const box = { write: [scratch], denyWrite: [copy], denyRead: [], read: [copy], local: { any: false, ports: [], never: [], sockets: [] } };
   const settingsOf = (args: string[]) => args.filter((_, i) => args[i - 1] === '-c');
   for (const shape of [spec, { ...spec, readsOnly: true }, { ...spec, isolation: box }]) {
     const fresh = argsFor(shape, [], '{ hook }');
@@ -99,7 +99,7 @@ test('the turn limit stops Codex as out of turns', async () => {
 });
 
 test.if(sandboxReady())('a read-only Codex run works inside DuckDock\'s sandbox and cannot write the working copy', async () => {
-  const isolation = isolationOf({ worktree: copy, repo: copy, home: join(scratch, 'data'), scratch, readOnly: true, user: join(scratch, 'person'), runtime: [home], branch: null, local: { any: false, ports: [], never: [] } });
+  const isolation = isolationOf({ worktree: copy, repo: copy, home: join(scratch, 'data'), scratch, readOnly: true, user: join(scratch, 'person'), runtime: [home], branch: null, local: { any: false, ports: [], never: [], sockets: [] } });
   const { spec, asked } = specOf([{ ...PLAIN_CALL, touch: 'note.txt' }], { isolation });
   const events = await eventsOf(spec);
   expect(finishedOf(events)).toEqual({ type: 'finished', ok: true });

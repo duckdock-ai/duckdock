@@ -1,5 +1,5 @@
 import { isHeld } from '../shapes/stepResult.shared.js';
-import { MAX_ANSWER_HOURS, ON_FAIL, outcomesOf } from '../shapes/outcomes.shared.js';
+import { outcomesOf } from '../shapes/outcomes.shared.js';
 import { byAgent, byHuman, canTurnOff } from '../shapes/performers.shared.js';
 import { z } from 'zod';
 import { fieldsOf } from '../platform/fields.shared.js';
@@ -10,7 +10,6 @@ import { flowOf, publishFlow, restoreFlow } from './flow.js';
 import { withTask } from './stepText.js';
 import { createPipeline, flowStore, deletePipeline, getPipeline, getProject, getTask, listAgents, listPipelines, listTasks, updatePipeline, updateProject, noLayout, storedLayout, placeChoice, END, START, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage } from '../db.js';
 import { skillNames } from '../db/skillNames.js';
-import { MAX_SUBAGENTS } from '../agents/subagents.shared.js';
 import { m } from '../platform/i18n.js';
 import { projectStatuses } from '../fields/statuses.js';
 import { flowProblems, type FlowProblem } from './route.js';
@@ -30,9 +29,10 @@ import type { StepPins } from '../shapes/trial.shared.js';
 import { storedFields } from './stepField.js';
 import type { StepAnswer } from '../shapes/stepValues.shared.js';
 import { MAX_VERSION_ABOUT_CHARS, MAX_VERSION_NAME_CHARS } from '../shapes/versionNote.shared.js';
-import { MAX_LOOPS, MAX_STEP_MINUTES, MAX_STEP_NAME_CHARS, MAX_STEP_NOTE_CHARS, MAX_TRIES, MAX_WAIT_SECONDS, type StepLimits, type StepPolicy } from '../shapes/pipeline.shared.js';
+import { stepLimits, stepPolicy } from './stepRules.js';
+import { MAX_LOOPS, MAX_STEP_NAME_CHARS, MAX_STEP_NOTE_CHARS, type StepLimits, type StepPolicy } from '../shapes/pipeline.shared.js';
 
-const DONE = 'done';
+export const DONE = 'done';
 export const MAX_STEPS = 24;
 const MAX_SETTING = 500;
 const MAX_INPUTS = 20;
@@ -45,24 +45,6 @@ const ID_RADIX = 36;
 const STEP_ID_END = 10;
 const newStepId = () => `s-${Math.random().toString(ID_RADIX).slice(2, STEP_ID_END)}`;
 
-const stepPolicy = z.object({
-  tries: z.number().int().min(1).max(MAX_TRIES).optional().describe('How many times the step is performed before its failure counts'),
-  wait_seconds: z.number().int().min(0).max(MAX_WAIT_SECONDS).optional().describe('Pause before the next try'),
-  timeout_minutes: z.number().int().min(1).max(MAX_STEP_MINUTES).optional().describe('How long one try may take; only for step types that can be stopped'),
-  off: z.boolean().optional().describe('Turn the step off without deleting it: tasks pass it by its line "pass"; only for steps DuckDock performs that can end with pass'),
-  alone: z.boolean().optional().describe('Only one task of the project on this step at a time, for steps such as a deploy; the next waits in the queue'),
-  answer_hours: z.number().int().min(1).max(MAX_ANSWER_HOURS).optional().describe('For a person\'s step: how many hours to wait for a decision before the task leaves by the outcome no_answer'),
-  on_fail: z.enum(ON_FAIL).optional().describe('After the last failed try: stop for a person, go on as if the step had passed, or leave by the error outcome to a step that handles it'),
-});
-const MAX_TOOL_SLUG_CHARS = 80;
-const MAX_STEP_TOOLS = 50;
-const stepLimits = z.object({
-  files: z.enum(['read']).optional().describe('The step may only read the files of the task, whatever its type allows'),
-  network: z.enum(['local']).optional().describe('The step reaches only this machine; it runs isolated even when the project is not'),
-  browser: z.enum(['off']).optional().describe('The step gets no browser even when its agent has one'),
-  tools: z.array(z.string().max(MAX_TOOL_SLUG_CHARS)).max(MAX_STEP_TOOLS).optional().describe('Slugs of the tool servers the step may use; an empty list means none, leaving it out means all'),
-  subagents: z.number().int().min(0).max(MAX_SUBAGENTS).optional().describe(`How many sub-agents one run of the step may start (the Agent tool), 0 to ${MAX_SUBAGENTS}; leaving it out takes the agent's own setting, which is 0, off, unless changed`),
-});
 function readLimits(type: StepType, given: z.infer<typeof stepLimits> | undefined): { limits?: StepLimits } {
   if (!given || !hasAgent(type)) return {};
   const limits: StepLimits = { ...(given.files ? { files: given.files } : {}), ...(given.network ? { network: given.network } : {}), ...(given.browser ? { browser: given.browser } : {}), ...(given.tools ? { tools: given.tools } : {}), ...(given.subagents !== undefined ? { subagents: given.subagents } : {}) };

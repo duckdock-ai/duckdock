@@ -12,11 +12,14 @@ import { Decoded } from './Decoded';
 import { Duck } from '../platform/Duck';
 import { HERO_MARK } from './FirstRun';
 import { SetupChecklist, useSetup } from '../platform/SetupChecklist';
+import { ModelChips } from './ModelChips';
 
 const AGENT_BLOB = 36;
 
 export interface Leave { view: View; task?: string; chat?: boolean }
-interface Props { state: State; project: Project | undefined; modelDone: boolean; onModel: () => void; onLeave: (leave: Leave) => void; notify: (m: string) => void }
+export const NEEDED = ['model', 'project', 'knowledge'] as const;
+export type Needed = (typeof NEEDED)[number];
+interface Props { state: State; project: Project | undefined; done: Record<Needed, boolean>; onModel: () => void; onLeave: (leave: Leave) => void; notify: (m: string) => void }
 
 function StartCard({ icon, name, line, n, children }: { icon: IconName; name: string; line: string; n: number; children: ReactNode }) {
   return (
@@ -42,20 +45,23 @@ function Extras() {
   );
 }
 
-type FinishState = 'ready' | 'noModel' | 'noProject' | 'neither';
-
-function finishState(hasModel: boolean, hasProject: boolean): FinishState {
-  if (hasModel) return hasProject ? 'ready' : 'noProject';
-  return hasProject ? 'noModel' : 'neither';
+function useHeadline(done: Record<Needed, boolean>) {
+  const t = useT();
+  const words = t.firstRun.finish;
+  const left = NEEDED.filter((one) => !done[one]);
+  if (!left.length) return words.ready;
+  const label = done.model || done.project ? words.almost : words.notYet;
+  return { label, title: words.left(left.map((one) => words.steps[one])), line: left.map((one) => words.lines[one]).join(' ') };
 }
 
-export function FinishStep({ state, project, modelDone, onModel, onLeave, notify }: Props) {
+export function FinishStep({ state, project, done, onModel, onLeave, notify }: Props) {
   const t = useT();
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const flow = state.pipelines.find((p) => p.id === project?.pipeline_id);
-  const model = state.connections.find((c) => c.ok);
-  const finish = t.firstRun.finish[finishState(Boolean(model), Boolean(project))];
+  const working = state.connections.filter((c) => c.ok);
+  const modelDone = done.model;
+  const finish = useHeadline(done);
   const ask = (text: string) => {
     if (!project) return;
     api(`/projects/${project.id}/chat`, 'POST', { text, request_id: newRequestId() }).catch((e: Error) => notify(e.message));
@@ -76,7 +82,7 @@ export function FinishStep({ state, project, modelDone, onModel, onLeave, notify
         <h1 className="intro-title">{finish.title}</h1>
         <p className="intro-line">{finish.line}</p>
         <div className="intro-chips">
-          {model ? <span className="intro-chip ok"><NavIcon name="model" />{model.name}</span> : <button type="button" className="intro-chip warn" onClick={onModel}><NavIcon name="model" />{t.firstRun.noModel} · {t.firstRun.connectNow}</button>}
+          {working.length ? <ModelChips connections={working} /> : <button type="button" className="intro-chip warn" onClick={onModel}><NavIcon name="model" />{t.firstRun.noModel} · {t.firstRun.connectNow}</button>}
           {project && <span className="intro-chip ok"><NavIcon name="folder" />{project.name}</span>}
         </div>
       </header>

@@ -9,6 +9,7 @@ import { NavIcon } from '../platform/icons';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
 import { complete, draftFor, isFailure, nameOf, saveAndCheck, useOffered, WayChoice, WayFields, type Done, type Draft, type Offered } from '../settings/Models';
+import { ModelChips } from './ModelChips';
 import { Decoded } from './Decoded';
 
 type Notify = (m: string) => void;
@@ -116,7 +117,7 @@ function Working({ connections, onNext, onAnother }: { connections: Connection[]
   return (
     <div className="intro-card intro-working">
       <span className="intro-overline">{t.firstRun.working}</span>
-      {connections.map((c) => <span key={c.id} className="intro-chip ok"><NavIcon name="check" />{c.name}</span>)}
+      <div className="intro-chips"><ModelChips connections={connections} /></div>
       <div className="intro-actions">
         <Button variant="ghost" label={t.firstRun.another} onClick={onAnother} />
         <Button variant="primary" label={t.firstRun.continue} onClick={onNext} />

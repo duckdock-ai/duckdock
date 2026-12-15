@@ -55,8 +55,9 @@ export const leftOf = (w: UsageWindow): number => Math.round(WHOLE - Math.max(0,
 export const toneOfLeft = (percent: number): 'warning' | 'error' | undefined => (percent <= NONE_LEFT ? 'error' : percent <= LOW_LEFT ? 'warning' : undefined);
 export const leftShare = (left: number, limit: number): number => (limit > 0 ? Math.round((Math.max(0, Math.min(limit, left)) / limit) * WHOLE) : 0);
 
-export const FAILURES = ['missing', 'sign_in', 'rejected', 'billing', 'rate_limit', 'unreachable', 'timeout', 'model', 'unknown'] as const;
+export const FAILURES = ['missing', 'sign_in', 'rejected', 'billing', 'rate_limit', 'unreachable', 'timeout', 'model', 'budget', 'unknown'] as const;
 export type Failure = (typeof FAILURES)[number];
+export const isFailure = (reason: string): reason is Failure => FAILURES.some((one) => one === reason);
 const SIGNS: [Failure, RegExp][] = [
   ['sign_in', /not logged in|please run \/login|auth login|oauth token (has )?(expired|revoked)|sign.?in (expired|required)/i],
   ['rejected', /\b401\b|\b403\b|invalid (x-)?api.?key|authentication|unauthori[sz]ed|permission/i],

@@ -10,8 +10,11 @@ export interface ConnectionSpend { unit: SpendUnit; today: number; month: number
 
 const CENTS = 2;
 const SMALL_DIGITS = 4;
+const MAX_DIGITS = 8;
+const SHOWN_FIGURES = 2;
 const CENT = 0.01;
-export const dollarsText = (n: number): string => `$${n.toFixed(n > 0 && n < CENT ? SMALL_DIGITS : CENTS)}`;
+const digitsOf = (n: number): number => Math.min(MAX_DIGITS, Math.max(SMALL_DIGITS, SHOWN_FIGURES - 1 - Math.floor(Math.log10(n))));
+export const dollarsText = (n: number): string => `$${n.toFixed(n > 0 && n < CENT ? digitsOf(n) : CENTS)}`;
 
 const BILLED_PER_USE: readonly Way[] = ['api_key', 'endpoint'];
 export const unitOfWay = (way: Way): SpendUnit => (BILLED_PER_USE.includes(way) ? 'usd' : 'tokens');

@@ -1,7 +1,38 @@
 import { join } from 'node:path';
 import { Database } from 'bun:sqlite';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
-import { DUCKDOCK_HOME } from '../platform/home.js';
+import { DUCKDOCK_HOME, ensureHome } from '../platform/home.js';
 
-export const db = new Database(join(DUCKDOCK_HOME, 'duckdock.db'));
-export const orm = drizzle({ client: db });
+const DATABASE_FILE = 'duckdock.db';
+const NOT_OPEN = 'The database is not open: the entry point opens it with openDatabase before anything reads or writes data';
+
+const ormOf = (client: Database) => drizzle({ client });
+type Orm = ReturnType<typeof ormOf>;
+interface Opened { client: Database; orm: Orm }
+let opened: Opened | null = null;
+
+function current(): Opened {
+  if (!opened) throw new Error(NOT_OPEN);
+  return opened;
+}
+
+function forwardedTo<T extends object>(blank: T, pick: (one: Opened) => T): T {
+  return new Proxy(blank, {
+    get: (_, key) => {
+      const target = pick(current());
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+export const db: Database = forwardedTo(Object.create(Database.prototype), (one) => one.client);
+export const orm: Orm = forwardedTo(Object.create(null), (one) => one.orm);
+
+export function openConnection(): Database {
+  if (opened) return opened.client;
+  ensureHome();
+  const client = new Database(join(DUCKDOCK_HOME, DATABASE_FILE));
+  opened = { client, orm: ormOf(client) };
+  return client;
+}

@@ -7,6 +7,7 @@ DuckDock is source-available. Its parts are licensed as follows:
 
 - Files with `.ee.` in their name, or inside a directory whose name ends in `.ee`, are not under the
   Sustainable Use License. They are under the DuckDock Enterprise Licence in `LICENSE_EE.md`.
+- Everything inside `spec/` is under the Apache License 2.0 in `spec/process/LICENSE`.
 - Components of other authors included in DuckDock keep the licence their owners gave them; see
   `THIRD_PARTY.md` and `web/public/service-icons/ATTRIBUTION.md`.
 - The name DuckDock, the logo, the duck mascots and the artwork of the website are not licensed by

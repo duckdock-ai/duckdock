@@ -9,7 +9,8 @@ import { m } from '../platform/i18n.js';
 import { askKindIds, ruleMatchShape } from './askKinds.js';
 import { answerAsk, optionsOf, patternsOf, personKey } from './asks.js';
 import { reasonOf, type AskReason } from './askReason.js';
-import { applyTemplate, PERMISSION_TEMPLATES, templateRules } from './permissionTemplates.js';
+import { applyTemplate, templateRules } from './permissionTemplates.js';
+import { PERMISSION_TEMPLATES } from '../shapes/permissionTemplates.shared.js';
 
 const MAX_NOTE_CHARS = 4_000;
 const MAX_PATTERN_CHARS = 1_000;

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { runBounded } from '../../platform/shell.js';
-import { homedir } from 'node:os';
+import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { real } from './duckdock/scope.js';
 import { measuredOf } from './contextUsage.js';
@@ -50,10 +50,12 @@ export function claudeSessionFiles(cwd: string, env: Record<string, string>): st
 const readsOf = (isolation: Isolation): { denyRead: string[]; allowRead: string[] } => (isolation.shut
   ? { denyRead: [...isolation.shut.folders, ...isolation.shut.loose], allowRead: [...isolation.read, ...isolation.shut.kept] }
   : { denyRead: isolation.denyRead, allowRead: isolation.read });
+const SOCKETS_BY_PATH = 'darwin';
+const socketsOf = (sockets: string[]) => (platform() === SOCKETS_BY_PATH ? { allowUnixSockets: sockets } : { allowAllUnixSockets: sockets.length > 0 });
 function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   return {
     enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-    network: { allowedDomains: [], allowLocalBinding: false },
+    network: { allowedDomains: [], allowLocalBinding: false, ...socketsOf(isolation.local.sockets) },
     filesystem: { allowWrite: isolation.write, denyWrite: isolation.denyWrite, ...readsOf(isolation) },
   };
 }

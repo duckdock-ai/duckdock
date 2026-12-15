@@ -24,6 +24,7 @@
     "docs": "bun scripts/docs-drift.ts",
     "skill": "bun scripts/duckdock-skill.ts",
     "prove": "bun scripts/prove.mjs",
+    "spec": "bun scripts/process-spec.ts",
     "prove:quick": "bun scripts/prove.mjs 2",
     "eval:search": "bun scripts/search-eval.mjs",
     "eval:battery": "bun evals/src/orchestrator.ts",

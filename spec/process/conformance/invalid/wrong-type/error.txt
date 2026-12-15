@@ -1,0 +1,1 @@
+The process file .duckdock/process.yaml cannot be read: project.slots: Invalid input: expected number, received string; project.isolation: Invalid option: expected one of "on"|"off"

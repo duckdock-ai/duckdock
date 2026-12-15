@@ -32,7 +32,7 @@ const tool = (name: string) => { const found = processTools.find((one) => one.na
 const ctxOf = (more: Partial<ToolContext> = {}): ToolContext => ({ projectId: project.id, taskId: task.id, author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome(), ...more });
 const at = { cwd: repo, readOnly: false, hosts: [] };
 const plainGuard = async (name: string, input: Record<string, unknown>) => guard(at, name, input);
-const local = { any: false, ports: [], never: [] };
+const local = { any: false, ports: [], never: [], sockets: [] };
 const isolation = isolationOf({ worktree: repo, repo, home: join(base, 'home'), scratch, readOnly: false, user: homedir(), runtime: [], branch: null, local });
 
 async function started(ctx: ToolContext, command: string): Promise<{ id?: string; text: string }> {

@@ -1,0 +1,5 @@
+version: duckdock.process/v1
+x-owner: platform team
+project:
+  slots: 1
+  x-reviewed: 2026-12-15
