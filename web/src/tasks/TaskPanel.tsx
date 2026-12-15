@@ -59,7 +59,7 @@ import { Blob, lookOf } from '../agents/Blob';
 import { showTask } from '../platform/route';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { Resizer } from '../platform/Resizer';
-import { reasonOf } from './decision';
+import { copySourceOf, reasonOf } from './decision';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
 
@@ -448,8 +448,8 @@ function ShotsTab({ task, shots }: { task: Task; shots: Artifact[] }) {
 
 function DiffTab({ task, project, notify }: { task: Task; project: Project; notify: (m: string) => void }) {
   const t = useT();
-  const source = useMemo(() => ({ projectId: task.project_id, copy: task.id }), [task.project_id, task.id]);
-  if (!task.worktree) return <div className="diff"><Text color="secondary">{t.code.noCopy}</Text></div>;
+  const source = useMemo(() => copySourceOf({ id: task.id, project_id: task.project_id, worktree: task.worktree }), [task.id, task.project_id, task.worktree]);
+  if (!source) return <div className="diff"><Text color="secondary">{t.code.noCopy}</Text></div>;
   return <Review source={source} base={project.base_branch} stamp={`${task.updated}`} owner={task} notify={notify} />;
 }
 
