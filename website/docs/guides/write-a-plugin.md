@@ -448,6 +448,7 @@ or its promise fails, the reason goes to the plugin's log (shown in <Label>Setti
 | `evidence.recorded` | `{ task_id, kind, status, source }` |
 | `evidence.outdated` | `{ task_id, records }` |
 | `decision.made` | `{ task_id, kind, decider, by }` |
+| `task.scored` | `{ task_id, outcome, returns, cost, agent, agent_first_time }`: the task got its outcome (`first_time`, `after_returns`, `returned`, `failed`, `undone`); `agent_first_time` is the per cent of that agent's tasks in the project accepted the first time over 30 days |
 | `schedule.fired` | `{ task_id, trigger }`: a schedule created the task |
 | `service.event` | `{ task_id, trigger, key }`: a service event or a signed webhook delivery created the task |
 | `pull_request.changed` | `{ task_id, number, state, review, checks }`: the task's pull request changed |

@@ -5,6 +5,7 @@ import { PluginGuard, useSlot } from '../platform/slots';
 import { BranchFact } from './BranchFact';
 import { AddLine } from './AddLine';
 import { TaskSpend } from '../projects/Spend';
+import { TaskOutcome } from './TaskOutcome';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
 import { Review } from '../projects/Review';
@@ -281,6 +282,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
       {(task.pulls ?? []).length > 0 && <div className="prop"><dt>{t.task.propPull}</dt><dd className="pull-rows">{(task.pulls ?? []).map((pull) => <PullRow key={pull.id} pull={pull} />)}</dd></div>}
       {task.watch && <div className="prop"><dt>{t.task.propWatch}</dt><dd><WatchFact task={task} watch={task.watch} act={act} /></dd></div>}
       {inRelease && <div className="prop"><dt>{t.release.prop}</dt><dd><button type="button" className="link" onClick={() => showTask(inRelease.project_id, inRelease.id)}>{inRelease.title}</button></dd></div>}
+      <TaskOutcome task={task} />
       {(spentOf(task) > 0 || task.loops > 0) && (
         <div className="prop"><dt>{t.task.propCost}</dt><dd className="prop-spent"><span title={tokensDetail(t, task)}><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text></span><TaskSpend task={task} /></dd></div>
       )}

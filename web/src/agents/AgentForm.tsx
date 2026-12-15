@@ -6,6 +6,7 @@ import { accountName, ModelPickFields } from '../platform/ModelPick';
 import { SaveBar, SettingGroup, SettingLink, SettingRow, type LinkRow } from '../platform/SettingRows';
 import { useState, type ReactNode } from 'react';
 import { Blob, BlobPicker, LeadRow, lookOf } from './Blob';
+import { AgentScore } from './AgentScore';
 import { KnowledgeEditor, type Mentions } from '../knowledge/KnowledgeEditor';
 import { parseSkills, useOfferedSkills } from '../platform/SkillPicker';
 import { ask } from '../platform/confirm';
@@ -182,6 +183,7 @@ function AgentHome({ shared, open }: { shared: Shared; open: (part: Part) => voi
       <SettingGroup title={t.agents.groups.how}>{rows.how}</SettingGroup>
       <SettingGroup title={t.agents.groups.what}>{rows.what}</SettingGroup>
       {work.length > 0 && <SettingGroup title={t.agents.groups.where}>{work.map((one) => <SettingLink key={one.label} {...one} />)}</SettingGroup>}
+      {shared.agent && <AgentScore agentId={shared.agent.id} />}
     </>
   );
 }
