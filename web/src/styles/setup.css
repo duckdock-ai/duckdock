@@ -128,6 +128,8 @@
 .intro-chip svg { flex: none; width: 14px; height: 14px; }
 .intro-chip.ok svg { color: var(--color-success); }
 .intro-chip.warn { border-color: var(--color-border-warning); color: var(--color-text-warning); cursor: pointer; }
+.intro-chip-note { color: var(--color-text-secondary); font-weight: 400; }
+.intro-chip-note::before { content: '·'; margin-right: 6px; }
 .intro-sources { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--spacing-3); }
 .intro-source { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 128px; padding: var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); color: inherit; font: inherit; text-align: start; cursor: pointer; animation: intro-in 380ms var(--intro-ease) both; transition: translate 160ms ease, box-shadow 160ms ease, border-color 160ms ease; }
 .intro-source:hover { translate: 0 -2px; box-shadow: var(--shadow-med); }
@@ -205,3 +207,4 @@
   .intro-knowledge-row { grid-template-columns: auto 1fr; }
   .intro-knowledge-control { grid-column: 2; justify-content: flex-start; }
 }
+.intro-working .intro-chips { justify-content: flex-start; }
