@@ -5,22 +5,16 @@ import { m } from '../platform/i18n.js';
 import { HOUR_MS } from '../platform/units.js';
 import { correctionOf, finishedWithin, isAccept, stuckWithin } from './facts.js';
 import type { Finished, Named, Reason, Stuck, Week, WeekDay } from './report.shared.js';
+import { scoreBy, scoresWithin } from '../projects/score.js';
+import { median, sumOf } from '../shapes/score.shared.js';
 
 const WEEK_DAYS = 7;
 const MAX_WEEKS_BACK = 12;
 const TOP_REASONS = 5;
 const REASON_KEY_CHARS = 80;
 const LISTED = 30;
-const HALF = 2;
 const PERSON_KINDS = ['user', 'comment', 'review'];
 
-
-function median(values: number[]): number | null {
-  const sorted = [...values].sort((a, b) => a - b);
-  if (!sorted.length) return null;
-  const mid = Math.floor(sorted.length / HALF);
-  return sorted.length % HALF ? sorted[mid] ?? null : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / HALF;
-}
 
 function handsFree(finished: Finished[]): number {
   const touched = new Set<string>();
@@ -96,6 +90,7 @@ export function weekOf(projectId: string, weeksAgo = 0, now = Date.now()): Week 
   const byRole = namedAgainst(role(w), role(before));
   const cached = (win: Window) => tokensWithin(win, projectId).reduce((sum, r) => sum + r.cached, 0);
   const touched = improvementsTouchedWithin(w, projectId);
+  const scores = scoresWithin(w, { projectId });
   const inWeek = (at: number | null) => at !== null && at >= w.since && at < w.until;
   return {
     project_id: projectId, project: project.name, since: w.since, until: w.until, days: daysOf(w, finished, held(stuck), projectId),
@@ -107,13 +102,14 @@ export function weekOf(projectId: string, weeksAgo = 0, now = Date.now()): Week 
     lessons: lessonsWithin(w, projectId), decisions: decisionsWithin(w, projectId),
     improvements: touched, proposed: touched.filter((i) => inWeek(i.created)).length, accepted: touched.filter((i) => i.status === 'accepted' && inWeek(i.decided)).length,
     finished: finished.slice(0, LISTED), stuck_tasks: onePerTask(held(stuck)).slice(0, LISTED),
+    score: sumOf(scores), score_before: sumOf(scoresWithin(before, { projectId })), score_by: scoreBy(scores),
   };
 }
 
 export const reportWeek = define({
   name: 'report.week',
   effect: 'read',
-  description: `How a week of a project went, counted from what DuckDock recorded, against the week before: tasks done and stuck by day; the median hours from a request to its acceptance; how many finished tasks went from the ask to the accept without a person stepping in (no message, comment or return from a person); how many tasks were returned and the top reasons with the tasks; tokens by kind of run (role) and by pipeline step (new input and output; cache reads, billed at about a twentieth, are given apart as cached); lessons (skill changes) and decision pages written; improvements proposed and accepted. weeks_ago 0 is the last ${WEEK_DAYS} days up to now, 1 the ${WEEK_DAYS} days before, up to ${MAX_WEEKS_BACK}. Use it to answer "how did the week go".`,
+  description: `How a week of a project went, counted from what DuckDock recorded, against the week before: tasks done and stuck by day; the median hours from a request to its acceptance; how many finished tasks went from the ask to the accept without a person stepping in (no message, comment or return from a person); how many tasks were returned and the top reasons with the tasks; tokens by kind of run (role) and by pipeline step (new input and output; cache reads, billed at about a twentieth, are given apart as cached); lessons (skill changes) and decision pages written; improvements proposed and accepted; the score of the tasks that ended in the week (score, against score_before, and score_by agent, pipeline and model): how many were accepted the first time, accepted after returns, returned, failed or undone, the share accepted the first time in per cent, the average returns, the weighted tokens per accepted task and the median hours. weeks_ago 0 is the last ${WEEK_DAYS} days up to now, 1 the ${WEEK_DAYS} days before, up to ${MAX_WEEKS_BACK}. Use it to answer "how did the week go".`,
   input: z.object({ project_id: z.string(), weeks_ago: z.coerce.number().int().min(0).max(MAX_WEEKS_BACK).default(0) }),
   run: ({ project_id, weeks_ago }) => weekOf(project_id, weeks_ago),
 });

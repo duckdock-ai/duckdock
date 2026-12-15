@@ -44,10 +44,10 @@ function useRowCount() {
   return { body, count };
 }
 
-export function SettingDisclosure({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function SettingDisclosure({ title, hint, isOpen, children }: { title: string; hint?: string; isOpen?: boolean; children: ReactNode }) {
   const { body, count } = useRowCount();
   return (
-    <details className="set-disclosure">
+    <details className="set-disclosure" open={isOpen}>
       <summary>
         <span className="set-disclosure-text"><Text weight="semibold">{title}</Text>{hint && <Text type="supporting" color="secondary">{hint}</Text>}</span>
         {count > 0 && <span className="set-disclosure-count">{count}</span>}
@@ -58,9 +58,11 @@ export function SettingDisclosure({ title, hint, children }: { title: string; hi
   );
 }
 
-export function SettingRow({ label, hint, wide, mark, children }: { label: string; hint?: string; wide?: boolean; mark?: string; children: ReactNode }) {
+export function SettingRow({ label, hint, wide, mark, isFocused, children }: { label: string; hint?: string; wide?: boolean; mark?: string; isFocused?: boolean; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (isFocused) row.current?.scrollIntoView({ block: 'center' }); }, [isFocused]);
   return (
-    <div className={`pref-row${wide ? ' wide' : ''}`} {...marked(mark)}>
+    <div ref={row} className={`pref-row${wide ? ' wide' : ''}${isFocused ? ' focused' : ''}`} {...marked(mark)}>
       <div className="pref-row-text"><Text weight="medium">{label}</Text>{hint && <Text type="supporting" color="secondary">{hint}</Text>}</div>
       <div className="pref-row-control">{children}</div>
     </div>

@@ -24,6 +24,7 @@ export interface AskFor {
   kind: string; asker: Asker; subject: string; tool?: string; input?: Record<string, unknown>; risk: string; why?: string; place: string;
   project_id: string; task_id?: string | null; run_id?: string | null; session_id?: string | null; conversation_id?: string | null; agent: string; person?: string | null;
   patterns: string[] | null;
+  cause_rule_id?: string | null;
   options?: AskChoice[];
 }
 
@@ -47,7 +48,7 @@ export function openAsk(f: AskFor): Ask {
   const ask = createAsk({
     kind: f.kind, asker: f.asker, subject: f.subject, tool: f.tool ?? '', input: JSON.stringify(f.input ?? {}), patterns: JSON.stringify(f.patterns ?? []),
     options: JSON.stringify(f.options ?? optionsFor(f.asker, f.kind, f.patterns)), risk: f.risk, why: f.why ?? '', place: f.place, project_id: f.project_id,
-    task_id: f.task_id ?? null, run_id: f.run_id ?? null, session_id: f.session_id ?? null, conversation_id: f.conversation_id ?? null, agent: f.agent, person: f.person ?? null,
+    task_id: f.task_id ?? null, run_id: f.run_id ?? null, session_id: f.session_id ?? null, conversation_id: f.conversation_id ?? null, agent: f.agent, person: f.person ?? null, cause_rule_id: f.cause_rule_id ?? null,
   });
   announce({ type: 'asks', project_id: ask.project_id });
   return ask;

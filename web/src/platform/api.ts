@@ -13,6 +13,7 @@ export type { StepPin, StepPins, Trial, TrialStep, Outdated } from '../../../ser
 import { authorService, refOf, wordsIn, type ProductSpec, type ServiceAction, type ServiceEvent, type ServiceSpec, type Surface } from '../../../server/src/services/services.shared';
 import type { Pulse } from '../../../server/src/agents/pulse.shared';
 import type { ChatQuestion } from '../../../server/src/chat/question.shared';
+import type { AskReason } from '../../../server/src/flows/askReason.shared';
 import type { StreamEvent } from '../../../server/src/platform/stream.shared';
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import type { Filter } from '../../../server/src/shapes/viewFilter.shared';
@@ -267,7 +268,7 @@ export interface AskShown {
   id: string; kind: string; asker: 'task' | 'here' | 'lead'; subject: string; tool: string; risk: string; why: string; place: string; project_id: string;
   task_id: string | null; run_id: string | null; session_id: string | null; conversation_id: string | null; agent: string; person: string | null;
   status: 'open' | 'answered' | 'withdrawn'; choice: string | null; note: string; answered_by: string; answered_at: number | null; rule_id: string | null; asked_at: number;
-  options: string[]; patterns: string[];
+  options: string[]; patterns: string[]; reason: AskReason;
 }
 export interface PermissionRule {
   id: string; kind: string; pattern: string; match: string; effect: 'allow' | 'ask' | 'deny'; place: 'any' | 'inside' | 'outside'; scope: string; scope_id: string;

@@ -11,6 +11,7 @@ export const readOnlyRules = (): TemplateRule[] => READ_ONLY_COMMANDS.map(allowC
 export const DEFAULT_TEMPLATE: PermissionTemplate = 'normal';
 export const PLAIN_FOLDER_TEMPLATE: PermissionTemplate = 'strict';
 const REPLACED = 'template';
+export const SESSION_MODE_TEMPLATE = 'here-';
 
 export interface TemplateRule { kind: string; pattern: string; match?: RuleMatch; effect: RuleEffect; place: RulePlace; category: string; risk: TextKey | ''; remember: boolean }
 

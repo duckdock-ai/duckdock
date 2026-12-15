@@ -3,6 +3,8 @@ import { theme } from '../lib/output.js';
 import { cut } from '../chat/status.js';
 import { MARKS, stepLine, type StepMark } from '../chat/view.js';
 import { w } from '../chat/words.js';
+import { interfaceUrl } from '../lib/env.js';
+import { ruleLink } from '../../../server/src/flows/askReason.shared.js';
 import { editsOf, fold, type DiffRow, type FileEdit } from './diff.js';
 
 export const FOLD_ROWS = 12;
@@ -61,6 +63,8 @@ export function askLines(ask: HereAsk, root: string, width: number): string[] {
     '',
     `${theme.bill('?')} ${theme.heading(heading)} ${theme.command(cut(subject, Math.max(1, width - Bun.stringWidth(heading) - ASK_ROOM)))}`,
     ...(ask.risk ? [`${INDENT}${theme.muted(cut(words.risk(ask.risk), width - INDENT.length))}`] : []),
+    `${INDENT}${theme.muted(cut(words.why(ask.reason.text), width - INDENT.length))}`,
+    `${INDENT}${theme.muted(words.rule(ruleLink(interfaceUrl(), ask.project_id, ask.reason.rule_id)))}`,
     ...preview,
     ...[...ask.options.map((choice) => optionLabel(ask, choice)), words.withNote].map((label, at) => `${INDENT}${theme.command(`${at + 1}.`)} ${label}`),
     theme.muted(words.askHint(ask.options.length + 1)),

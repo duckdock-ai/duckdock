@@ -1,7 +1,8 @@
+import type { AskReason } from '../flows/askReason.shared.js';
 import type { Pulse } from '../agents/pulse.shared.js';
 
 export const HERE_REFUSE = 'refuse';
-export interface HereAsk { id: string; kind: string; tool: string; subject: string; input: Record<string, unknown>; options: string[]; patterns: string[]; risk: string }
+export interface HereAsk { id: string; project_id: string; kind: string; tool: string; subject: string; input: Record<string, unknown>; options: string[]; patterns: string[]; risk: string; reason: AskReason }
 export interface HereLineShown { id: number; ts: number; role: string; text: string; detail: string }
 export interface HereStep { name: string; input: Record<string, unknown>; ok: boolean | null; output: string }
 export interface HereLive { tool: string; pulse: Pulse | null; context: number | null }

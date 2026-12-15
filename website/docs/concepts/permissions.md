@@ -21,6 +21,11 @@ Commands are read the way the shell reads them, so quoting or escaping a name do
 ## When an agent asks
 
 A question shows what the agent wants to do, the risk in plain words, the agent's reason, and where it runs.
+It also says why DuckDock asked: the rule that matched (from a rule set, a person, or the session's mode), the
+default for that kind of action, or a run of refused actions. **Open the rule** takes you to that rule in
+**Settings › Permissions**, where you can change or revoke it. The same line shows on the chat card and in
+`duckdock here`, where it is a link to the rule.
+
 You answer with one of:
 
 | Answer | What it does |

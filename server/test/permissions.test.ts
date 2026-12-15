@@ -147,3 +147,35 @@ test('an automation rule can neither answer a question nor change a permission r
   expect(getAsk(id)?.status).toBe('open');
   expect(decide({ kind: 'command', subject: 'touch other', where, scoped: scoped(project.id) })).toMatchObject({ effect: 'ask' });
 });
+
+test('a question says which rule asked it and links to that rule only when Settings shows it', async () => {
+  const normal = projectWith('normal');
+  const release = createTask({ project_id: normal.id, title: 'Publish' });
+  await bash(runOf(release), 'npm publish');
+  const publish = run(permissionList, { project_id: normal.id }, operator).open.find((one) => one.task_id === release.id);
+  const rule = livePermissionRules().find((one) => one.id === publish?.reason.rule_id);
+  expect(rule).toMatchObject({ scope: 'project', scope_id: normal.id, category: 'publish', effect: 'ask' });
+  expect(publish?.reason.text).toBe(m().ask.because.fromSet(rule?.pattern ?? '', m().ask.because.sets.normal ?? '', ''));
+
+  const strict = projectWith('strict');
+  const touch = createTask({ project_id: strict.id, title: 'Touch' });
+  await bash(runOf(touch), 'touch notes.md');
+  const fallback = run(permissionList, { project_id: strict.id }, operator).open.find((one) => one.task_id === touch.id);
+  expect(fallback?.reason.text).toBe(m().ask.because.setDefault(m().ask.because.sets.strict ?? '', ''));
+  expect(fallback?.reason.rule_id).toBeTruthy();
+
+  const own = run(permissionRuleSet, { kind: 'command', pattern: 'make deploy *', effect: 'ask', scope: 'project', scope_id: normal.id }, operator);
+  const deploy = createTask({ project_id: normal.id, title: 'Deploy' });
+  await bash(runOf(deploy), 'make deploy prod');
+  const set = run(permissionList, { project_id: normal.id }, operator).open.find((one) => one.task_id === deploy.id);
+  expect(set?.reason).toEqual({ text: m().ask.because.setBy('make deploy *', own.by, ''), rule_id: own.id });
+});
+
+test('the lead agent question on screen carries the reason it was asked', async () => {
+  const project = projectWith('normal');
+  const place = { project, asked: false, signal: new AbortController().signal, conversationId: 'c-why' };
+  await leadConsent(place, { command: 'task.delete', shown: '', about: '', lasting: true });
+  const [ask] = openAsksOfConversation('c-why');
+  const shown = run(permissionList, { project_id: project.id }, operator).open.find((one) => one.id === ask?.id);
+  expect(shown?.reason).toEqual({ text: m().ask.because.noRule, rule_id: null });
+});
