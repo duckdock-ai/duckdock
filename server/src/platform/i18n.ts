@@ -1031,6 +1031,7 @@ const ru = {
   projectBudgetSpent: (name: string, budget: number) => `Дневной лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова завтра или после увеличения лимита.`,
   projectWeekBudgetSpent: (name: string, budget: number) => `Недельный лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова, когда за семь дней потратится меньше, или после увеличения лимита.`,
   leadWeekBudgetSpent: (name: string, budget: number) => `Недельный лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан, поэтому главный агент не отвечает. Он снова ответит, когда за семь дней потратится меньше, или после увеличения лимита в настройках проекта.`,
+  adminKeyNotHere: 'Ключ администратора принимает только подключение к OpenAI по API-ключу: другие провайдеры не отдают отчёт о расходах организации.',
   budgetSpent: (name: string, budget: number, unit: SpendUnit) => `Бюджет подключения «${name}» (${amountIn('ru', unit, budget)}) исчерпан. Запуски через него ждут, пока бюджет обновится или его увеличат.`,
 
   deniedByPolicy: 'Запрещено политикой DuckDock',
@@ -2395,6 +2396,7 @@ const en: typeof ru = {
   projectBudgetSpent: (name, budget) => `The daily token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again tomorrow or after the limit is raised.`,
   projectWeekBudgetSpent: (name, budget) => `The weekly token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again once the last seven days spent less, or after the limit is raised.`,
   leadWeekBudgetSpent: (name, budget) => `The weekly token limit of project "${name}" (${budget.toLocaleString('en')}) is used up, so the lead agent does not answer. It answers again once the last seven days spent less, or after the limit is raised in the project settings.`,
+  adminKeyNotHere: 'Only an OpenAI connection with an API key takes an Admin key: other providers give no report of the organization\'s costs.',
   budgetSpent: (name, budget, unit) => `The budget of connection "${name}" (${amountIn('en', unit, budget)}) is used up. Runs through it wait until the budget renews or is raised.`,
 
   deniedByPolicy: 'Denied by DuckDock policy',

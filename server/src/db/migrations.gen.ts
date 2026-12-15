@@ -51,5 +51,6 @@ import { migration as m48 } from './migrations/20261215041550_api_tokens.js';
 import { migration as m49 } from './migrations/20261215052241_ask_cause.js';
 import { migration as m50 } from './migrations/20261215062154_drop_connection_daily_budget.js';
 import { migration as m51 } from './migrations/20261215062156_connection_budget.js';
+import { migration as m52 } from './migrations/20261215062430_connection_admin_key.js';
 
-export const MIGRATIONS: Migration[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51];
+export const MIGRATIONS: Migration[] = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52];

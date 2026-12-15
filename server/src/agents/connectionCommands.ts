@@ -7,7 +7,8 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { accountsDir, authModes, checkConnection, envKey, LIMIT_REASON, open, providerCatalog, seal, servedModels } from './connections.js';
 import { noteLimit } from './usage.js';
-import { modelIds, providerSpec, signInProvider } from './providers.shared.js';
+import { modelIds, providerSpec, readsOrganizationCosts, signInProvider } from './providers.shared.js';
+import { organizationCosts } from './organizationCosts.js';
 import { WAYS, type Way } from '../shapes/ways.shared.js';
 import { BUDGET_PERIODS } from '../shapes/budget.shared.js';
 import { connectionSpend, unitOf, weightedOfAmount } from './connectionSpend.js';
@@ -28,6 +29,7 @@ const connectionForm = {
   base_url: z.string().trim().optional(),
   models: z.string().trim().optional(),
   budget: z.object({ amount: z.number().min(0), period: z.enum(BUDGET_PERIODS).default('none'), since: z.string().regex(ISO_DAY).nullish() }).nullish(),
+  admin_secret: z.string().trim().nullish(),
 };
 const givenForm = z.object(connectionForm);
 
@@ -36,6 +38,13 @@ function budgetFields(budget: z.infer<typeof givenForm>['budget'], auth: Way): P
   if (budget === undefined) return {};
   if (!budget) return { budget: 0, budget_period: 'none', budget_since: null };
   return { budget: weightedOfAmount(unitOf({ auth }), budget.amount), budget_period: budget.period, budget_since: budget.since ? dayOf(budget.since) : null };
+}
+
+function adminFields(admin: string | null | undefined, c: Pick<Connection, 'provider' | 'auth'>): Partial<Pick<Connection, 'admin_secret'>> {
+  if (admin === undefined || admin === '') return {};
+  if (admin === null) return { admin_secret: '' };
+  if (!readsOrganizationCosts(c)) throw new CommandError('invalid', m().adminKeyNotHere);
+  return { admin_secret: seal(admin) };
 }
 
 function connectionFields(given: z.infer<typeof givenForm>, runtime: string, auth: Way) {
@@ -104,13 +113,13 @@ export const connectionUpdate = define({
   name: 'connection.update',
   lead: 'never',
   effect: 'write',
-  description: 'Change a connection by id: its name, how it signs in, its secret (blank keeps the stored one), its base_url and models, and its budget as in connection.create. A changed sign-in or address has to be checked again.',
+  description: 'Change a connection by id: its name, how it signs in, its secret (blank keeps the stored one), its base_url and models, its budget as in connection.create, and admin_secret: an OpenAI Admin key that only reads the organization costs (connection.costs) and is never used for model calls; blank keeps the stored one, null removes it. Only a connection whose provider reports organization costs (OpenAI with an API key) takes one. A changed sign-in or address has to be checked again.',
   input: z.object({ id: z.string(), ...connectionForm }),
   run: ({ id, ...given }, actor) => {
     manage(actor);
     const current = getConnection(id);
     if (!current) throw new CommandError('not_found', m().connectionNotFound);
-    const f = connectionFields(given, current.runtime, current.auth);
+    const f = { ...connectionFields(given, current.runtime, current.auth), ...adminFields(given.admin_secret, { provider: given.provider ?? current.provider, auth: given.auth ?? current.auth }) };
     const auth = f.auth ?? current.auth;
     requireWhole({ auth, secret: f.secret ?? (auth === current.auth ? current.secret : ''), base_url: f.base_url ?? current.base_url, models: f.models ?? current.models });
     const changed = f.secret !== undefined || auth !== current.auth || (f.base_url !== undefined && f.base_url !== current.base_url) || (f.models !== undefined && f.models !== current.models);
@@ -161,6 +170,19 @@ export const connectionSpendOf = define({
     const c = getConnection(id);
     if (!c) throw new CommandError('not_found', m().connectionNotFound);
     return connectionSpend(c);
+  },
+});
+
+export const connectionCosts = define({
+  name: 'connection.costs',
+  effect: 'read',
+  description: 'What the whole organization spent at the provider this calendar month, read with the connection\'s Admin key from the provider\'s costs report (OpenAI with an API key only). total is in dollars, since is the start of the month; both are null when the connection has no Admin key. failed: true with detail when the provider refused or could not be reached. The figure includes spend made outside DuckDock. Only for those who manage DuckDock.',
+  input: z.object({ id: z.string() }),
+  run: ({ id }, actor) => {
+    manage(actor);
+    const c = getConnection(id);
+    if (!c) throw new CommandError('not_found', m().connectionNotFound);
+    return organizationCosts(c);
   },
 });
 

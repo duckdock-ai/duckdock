@@ -265,7 +265,7 @@ export function limitLiftsAt(agent: Placed): number | null {
 }
 
 export const accountsDir = join(DUCKDOCK_HOME, 'accounts');
-export const publicConnections = () => listConnections().map(({ secret, config_dir, ...c }) => ({ ...c, limited_until: limitedUntil({ ...c, secret, config_dir }), own_account: !!config_dir, has_secret: !!secret, spend: connectionSpend({ ...c, secret, config_dir }), auth_modes: authModes(c.runtime), runtimes: runtimesOf({ ...c, secret, config_dir }) }));
+export const publicConnections = () => listConnections().map(({ secret, config_dir, admin_secret, ...c }) => ({ ...c, limited_until: limitedUntil({ ...c, secret, config_dir, admin_secret }), own_account: !!config_dir, has_secret: !!secret, has_admin_secret: !!admin_secret, spend: connectionSpend({ ...c, secret, config_dir, admin_secret }), auth_modes: authModes(c.runtime), runtimes: runtimesOf({ ...c, secret, config_dir, admin_secret }) }));
 
 export async function providerCatalog() {
   const signedIn = await accounts();
