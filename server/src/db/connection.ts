@@ -1,7 +1,8 @@
+import { closeSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { Database } from 'bun:sqlite';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
-import { DUCKDOCK_HOME, ensureHome } from '../platform/home.js';
+import { DUCKDOCK_HOME, OWNER_ONLY, ensureHome } from '../platform/home.js';
 
 const DATABASE_FILE = 'duckdock.db';
 const NOT_OPEN = 'The database is not open: the entry point opens it with openDatabase before anything reads or writes data';
@@ -32,7 +33,9 @@ export const orm: Orm = forwardedTo(Object.create(null), (one) => one.orm);
 export function openConnection(): Database {
   if (opened) return opened.client;
   ensureHome();
-  const client = new Database(join(DUCKDOCK_HOME, DATABASE_FILE));
+  const file = join(DUCKDOCK_HOME, DATABASE_FILE);
+  closeSync(openSync(file, 'a', OWNER_ONLY));
+  const client = new Database(file);
   opened = { client, orm: ormOf(client) };
   return client;
 }
