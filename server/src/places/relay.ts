@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Program } from '../agents/adapters/types.js';
 import { DUCKDOCK_HOME } from '../platform/home.js';
 import { LOOPBACK } from '../platform/http.js';
+import { holdChild } from '../platform/serverStop.js';
 import { m } from '../platform/i18n.js';
 import { FRAME, carried, delivered, frame, frameReader, portBody } from './relayFrames.js';
 
@@ -54,6 +55,7 @@ export interface RelaySession { reverse(port: number): Promise<void>; close(): v
 
 export function startRelay(program: Program): RelaySession {
   const child = spawn(program.file, program.args, { stdio: ['pipe', 'pipe', 'ignore'] });
+  holdChild(child);
   const allowed = new Set<number>();
   const heard = new Map<number, () => void>();
   const live = new Map<number, Socket>();
