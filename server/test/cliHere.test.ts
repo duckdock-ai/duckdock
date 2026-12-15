@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { completeName, parseNamed } from '../../cli/src/chat/slash.js';
 import { editsOf, fold, lineDiff, patchEdits } from '../../cli/src/here/diff.js';
 import { HERE_ALIASES, HERE_SLASH } from '../../cli/src/here/slash.js';
-import { FOLD_ROWS, TAIL_LINES, optionLabel, replyOf, stepLines, tailLines } from '../../cli/src/here/view.js';
+import { FOLD_ROWS, TAIL_LINES, askLines, optionLabel, replyOf, stepLines, tailLines } from '../../cli/src/here/view.js';
+import { m } from '../src/platform/i18n.js';
 
 const plain = (lines: string[]) => lines.map((line) => line.replace(/\u001b\[[0-9;]*m/g, ''));
 
@@ -62,7 +63,7 @@ describe('command output and answers to a question', () => {
   });
 
   test('an approval is answered only by one of its own options; other words are a message to queue, never a refusal', () => {
-    const asked = (options: string[]) => ({ id: 'a', kind: 'command', tool: 'Bash', subject: 'bun test', input: {}, options, patterns: ['bun test *'], risk: '' });
+    const asked = (options: string[]) => ({ id: 'a', project_id: 'p', kind: 'command', tool: 'Bash', subject: 'bun test', input: {}, options, patterns: ['bun test *'], risk: '', reason: { text: 'Rule', rule_id: null } });
     const full = asked(['once', 'session', 'project', 'always', 'refuse']);
     expect(replyOf(full, '4')).toEqual({ kind: 'answer', answer: 'always' });
     expect(replyOf(full, 'y')).toEqual({ kind: 'answer', answer: 'once' });
@@ -76,5 +77,12 @@ describe('command output and answers to a question', () => {
     expect(replyOf(unremembered, '3')).toEqual({ kind: 'answer', answer: 'refuse' });
     expect(replyOf(unremembered, '4')).toEqual({ kind: 'note' });
     expect(optionLabel(full, 'project')).toContain('bun test *');
+  });
+
+  test('an approval says why it was asked and where the rule lives', () => {
+    const ask = { id: 'a', project_id: 'p1', kind: 'command', tool: 'Bash', subject: 'npm publish', input: {}, options: ['once', 'refuse'], patterns: [], risk: '', reason: { text: 'Rule "npm publish" from the Normal rule set.', rule_id: 'r9' } };
+    const lines = plain(askLines(ask, '/w', 200)).join('\n');
+    expect(lines).toContain(m().cli.here.why(ask.reason.text));
+    expect(lines).toContain('/settings/permissions?project=p1&id=r9');
   });
 });

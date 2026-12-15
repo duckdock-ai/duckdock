@@ -16,16 +16,19 @@ type DiffStyle = 'unified' | 'split';
 const LETTERS: Record<ChangedFile['status'], string> = { added: 'A', modified: 'M', deleted: 'D' };
 
 interface Loaded { key: string; changes: Changes | null; problem: string }
-export function useChanges(source: Source, mode: ChangeMode, stamp: number | string) {
-  const key = `${source.projectId}\n${source.copy}\n${mode}`;
+export function useChanges(source: Source | null, mode: ChangeMode, stamp: number | string) {
+  const projectId = source?.projectId ?? '';
+  const copy = source?.copy ?? '';
+  const key = source ? `${projectId}\n${copy}\n${mode}` : '';
   const [loaded, setLoaded] = useState<Loaded>({ key: '', changes: null, problem: '' });
   useEffect(() => {
+    if (!key) return undefined;
     let alive = true;
-    run<Changes>('project.changes', { ...sourceInput({ projectId: source.projectId, copy: source.copy }), mode })
+    run<Changes>('project.changes', { ...sourceInput({ projectId, copy }), mode })
       .then((changes) => { if (alive) setLoaded({ key, changes, problem: '' }); })
       .catch((e: Error) => { if (alive) setLoaded({ key, changes: null, problem: e.message }); });
     return () => { alive = false; };
-  }, [source.projectId, source.copy, mode, key, stamp]);
+  }, [projectId, copy, mode, key, stamp]);
   return loaded.key === key ? loaded : { changes: null, problem: '' };
 }
 

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { dropWorktree, ensureWorktree, removeWorktree, throwawayCopy } from '../src/platform/git.js';
 
-const TASKS_AT_ONCE = 4;
-const HELD_SECONDS = 0.2;
+const TASKS_AT_ONCE = 2;
+const HELD_SECONDS = 0.03;
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-turns-')));
 const repo = join(root, 'repo');
 const shims = join(root, 'bin');

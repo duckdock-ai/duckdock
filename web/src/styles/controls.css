@@ -257,6 +257,7 @@ button.run-row:hover b { color: var(--color-accent); }
 .ask-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--spacing-1) var(--spacing-3); }
 .ask-fact { display: contents; }
 .ask-fact > :last-child { overflow-wrap: anywhere; }
+.ask-reason { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--spacing-1) var(--spacing-2); min-width: 0; }
 .ask-item-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
 .plan { display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-2) var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); font-size: 13px; }
 .plan-head { display: flex; align-items: baseline; gap: var(--spacing-2); }

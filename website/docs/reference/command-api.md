@@ -156,7 +156,7 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 | Knowledge and skills | `memory.save`, `proposal.accept`, `skill.inspect`, `skill.install` |
 | Plugins | `plugin.list`, `plugin.install`, `plugin.enable`, `plugin.disable`, `plugin.reload`, `plugin.update`, `plugin.remove`, `plugin.forget_data`, `plugin.check` |
 | People | `people.invite`, `people.approve`, `people.roles` |
-| Spend | `spend.task`, `spend.project`, `spend.people` |
+| Spend | `spend.task`, `spend.project`, `spend.people`, `spend.agent` |
 | Releases and processes | `release.create`, `process.run`, `process.stop` |
 | DuckDock itself | `config.get`, `config.set`, `backup.create`, `setup.status`, `license.show`, `harness.measure`, `harness.caches` |
 

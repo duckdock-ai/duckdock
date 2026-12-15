@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { runFacts } from '../projects/score.js';
+import type { RunFacts } from '../shapes/score.shared.js';
 import { noLayout, storedEdges, storedForm, storedLayout, storedStages, flowStore, getPipeline, getTask, listPipelines, newId, setTask, updatePipeline, type FlowRun, type FlowStep, type FlowVersion, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage, type StartForm, type Task } from '../db.js';
 import { stepType } from './steps.js';
 import type { Billed as Spent } from '../shapes/tokens.shared.js';
@@ -154,4 +156,4 @@ export function runEnds(taskId: string, status: Exclude<FlowRun['status'], 'runn
   flowStore.endRun(run.id, status, Date.now());
 }
 
-export const taskRuns = (taskId: string): (FlowRun & { steps: FlowStep[] })[] => flowStore.runsOf(taskId).map((run) => ({ ...run, steps: flowStore.steps(run.id) }));
+export const taskRuns = (taskId: string): (FlowRun & { steps: FlowStep[]; facts: RunFacts })[] => flowStore.runsOf(taskId).map((run) => { const steps = flowStore.steps(run.id); return { ...run, steps, facts: runFacts(steps, run) }; });

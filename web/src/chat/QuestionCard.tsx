@@ -3,6 +3,7 @@ import { Button } from '@astryxdesign/core/Button';
 import type { ChatQuestion } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
+import { AskReasonLine } from '../platform/AskCard';
 
 type Asked = ChatQuestion['questions'][number];
 interface StepProps { q: Asked; picked: string[]; own: string; onToggle: (label: string) => void; onOwn: (text: string) => void; children: ReactNode }
@@ -77,6 +78,7 @@ export function QuestionCard({ question, onAnswer, onDismiss }: CardProps) {
         {!answers.answerOf(q) && !last && <Button size="sm" variant="ghost" label={t.chat.askSkip} onClick={() => setAt(at + 1)} />}
         <Button type="submit" variant="primary" size="sm" label={last ? t.chat.askSend : t.chat.askNext} isDisabled={last ? !anyGiven : !answers.answerOf(q)} />
       </QuestionStep>
+      {question.reason && <div className="ask-facts"><AskReasonLine reason={question.reason} projectId={question.reason.project_id} /></div>}
     </form>
   );
 }

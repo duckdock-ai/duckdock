@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "0e3bb02d-8e48-4985-9a8e-4dbcca19ab13",
+  "id": "bddeecec-3d62-4517-a03d-423ae59bb165",
   "prevIds": [
-    "2d11e72d-ab41-463d-89b9-05a19faef0eb"
+    "67b132fb-4b6a-4dde-8dd3-5da29540a530"
   ],
   "ddl": [
     {
@@ -7507,6 +7507,16 @@
     {
       "table": "asks",
       "name": "rule_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "asks",
+      "name": "cause_rule_id",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

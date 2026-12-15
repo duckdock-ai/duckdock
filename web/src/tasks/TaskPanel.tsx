@@ -5,6 +5,7 @@ import { PluginGuard, useSlot } from '../platform/slots';
 import { BranchFact } from './BranchFact';
 import { AddLine } from './AddLine';
 import { TaskSpend } from '../projects/Spend';
+import { TaskOutcome } from './TaskOutcome';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { FileScopeProvider } from '../platform/FileRef';
 import { Review } from '../projects/Review';
@@ -59,11 +60,10 @@ import { Blob, lookOf } from '../agents/Blob';
 import { showTask } from '../platform/route';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { Resizer } from '../platform/Resizer';
-import { reasonOf } from './decision';
+import { copySourceOf, reasonOf } from './decision';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
 
-const ACCOUNT_AT: readonly string[] = ['review', 'blocked', 'done'];
 function TaskAsks({ task, notify }: { task: Task; notify: (m: string) => void }) {
   const list = usePermissions(task.project_id);
   return <AskList asks={(list?.open ?? []).filter((ask) => ask.task_id === task.id)} notify={notify} />;
@@ -76,14 +76,14 @@ export function Account({ task, notify }: { task: Task; notify: (m: string) => v
   const t = useT();
   const { work, review } = reportOf(task);
   const waits = accessAsked(task);
-  if (!ACCOUNT_AT.includes(task.status) || (!work && !review && !waits)) return null;
+  if (!work && !review && !waits) return null;
   return (
     <section className="account" aria-label={t.task.account}>
       {waits && <div className="account-part"><Text type="label">{t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown><TaskAsks task={task} notify={notify} /></div>}
       {work && (
-        <div className="account-part">
+        <div className="account-part account-latest">
           <Text type="label">{t.task.accountWork(work.by)}</Text>
-          <Markdown density="compact" components={MARKDOWN_PARTS}>{work.summary}</Markdown>
+          <Markdown components={MARKDOWN_PARTS}>{work.summary}</Markdown>
           {work.unfinished && <div className="account-left"><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{work.unfinished}</Markdown></div>}
           {work.checks.length > 0 && <ul className="account-list">{work.checks.map((c, i) => <li key={i} className={c.passed ? 'ok' : 'bad'}><span aria-hidden="true">{c.passed ? '✓' : '✗'}</span><code>{c.command}</code></li>)}</ul>}
         </div>
@@ -281,6 +281,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
       {(task.pulls ?? []).length > 0 && <div className="prop"><dt>{t.task.propPull}</dt><dd className="pull-rows">{(task.pulls ?? []).map((pull) => <PullRow key={pull.id} pull={pull} />)}</dd></div>}
       {task.watch && <div className="prop"><dt>{t.task.propWatch}</dt><dd><WatchFact task={task} watch={task.watch} act={act} /></dd></div>}
       {inRelease && <div className="prop"><dt>{t.release.prop}</dt><dd><button type="button" className="link" onClick={() => showTask(inRelease.project_id, inRelease.id)}>{inRelease.title}</button></dd></div>}
+      <TaskOutcome task={task} />
       {(spentOf(task) > 0 || task.loops > 0) && (
         <div className="prop"><dt>{t.task.propCost}</dt><dd className="prop-spent"><span title={tokensDetail(t, task)}><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text></span><TaskSpend task={task} /></dd></div>
       )}
@@ -448,8 +449,8 @@ function ShotsTab({ task, shots }: { task: Task; shots: Artifact[] }) {
 
 function DiffTab({ task, project, notify }: { task: Task; project: Project; notify: (m: string) => void }) {
   const t = useT();
-  const source = useMemo(() => ({ projectId: task.project_id, copy: task.id }), [task.project_id, task.id]);
-  if (!task.worktree) return <div className="diff"><Text color="secondary">{t.code.noCopy}</Text></div>;
+  const source = useMemo(() => copySourceOf({ id: task.id, project_id: task.project_id, worktree: task.worktree }), [task.id, task.project_id, task.worktree]);
+  if (!source) return <div className="diff"><Text color="secondary">{t.code.noCopy}</Text></div>;
   return <Review source={source} base={project.base_branch} stamp={`${task.updated}`} owner={task} notify={notify} />;
 }
 

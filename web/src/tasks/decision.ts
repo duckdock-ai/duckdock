@@ -11,6 +11,9 @@ export interface DecisionWords {
   decisionMerges: (label: string, into: string) => string; decisionThen: (steps: string) => string;
 }
 
+interface Copied { id: string; project_id: string; worktree?: string | null | undefined }
+export const copySourceOf = (task: Copied): { projectId: string; copy: string } | null => (task.worktree ? { projectId: task.project_id, copy: task.id } : null);
+
 export const mergesNext = (task: Pick<Decided, 'ahead'>): boolean => (task.ahead ?? []).some((s) => s.kind === MERGE);
 export const appliesChanges = (task: Decided, merge: Pick<Outlook, 'files'> & { uncommitted?: boolean | undefined } | null): boolean => mergesNext(task) && !!task.branch && (merge === null || merge.files > 0 || merge.uncommitted === true);
 

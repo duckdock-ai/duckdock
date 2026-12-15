@@ -3,6 +3,7 @@ import { routeIfAny, stepsAhead } from './dispatcher.js';
 import { stageAt } from './route.js';
 import { skipped, stageHas, stepType } from './steps.js';
 import { lendHas, lendValue } from './stepText.js';
+import { taskScore } from '../projects/score.js';
 
 const YES = 'yes';
 const NO = 'no';
@@ -22,4 +23,7 @@ function hasStep(task: Task, kind: string): boolean {
 
 lendValue('task.delivers', (task) => said(delivers(task)));
 lendValue('task.step', (task) => { const route = routeIfAny(task); return (route && stageAt(route, task.stage_id)?.name) ?? ''; });
+lendValue('task.score', (task) => taskScore(task)?.outcome ?? '');
+lendValue('task.score.returns', (task) => { const score = taskScore(task); return score ? String(score.returns) : ''; });
+lendValue('task.score.cost', (task) => { const score = taskScore(task); return score ? String(score.weighted) : ''; });
 lendHas((task, kind) => said(hasStep(task, kind)));

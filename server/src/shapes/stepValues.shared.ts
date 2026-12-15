@@ -1,5 +1,5 @@
 export const TASK_PROJECT = 'task.project';
-export const LENT_VALUES = ['task.step', 'task.delivers', 'gate.state'] as const;
+export const LENT_VALUES = ['task.step', 'task.delivers', 'gate.state', 'task.score', 'task.score.returns', 'task.score.cost'] as const;
 export type LentValue = (typeof LENT_VALUES)[number];
 export const TASK_VALUES = ['task.id', 'task.title', 'task.description', 'task.branch', TASK_PROJECT, 'task.status', 'task.criteria', ...LENT_VALUES, 'report', 'previous'] as const;
 export const HAS_VALUE = 'task.has';

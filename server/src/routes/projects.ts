@@ -1,5 +1,5 @@
 import { leftoversList, leftoversRemove } from '../projects/leftovers.js';
-import { spendOfProject, spendOfTask, spendOfPeople } from '../projects/budget.js';
+import { spendOfAgent, spendOfProject, spendOfTask, spendOfPeople } from '../projects/budget.js';
 import type { Hono } from 'hono';
 import { stopChat } from '../chat/chat.js';
 import { getProject } from '../db.js';
@@ -58,6 +58,7 @@ export function projectRoutes(app: Hono<Env>): void {
   app.get('/api/projects/:id/spend', (c) => command(c, spendOfProject, { project_id: c.req.param('id') }));
   app.get('/api/people/spend', (c) => command(c, spendOfPeople, {}));
   app.get('/api/tasks/:id/spend', (c) => command(c, spendOfTask, { task_id: c.req.param('id') }));
+  app.get('/api/agents/:id/spend', (c) => command(c, spendOfAgent, { agent_id: c.req.param('id'), days: c.req.query('days') }));
   app.get('/api/projects/:id/repository', (c) => command(c, projectRepository, { id: c.req.param('id') }));
   app.get('/api/projects/:id/branches', (c) => command(c, projectBranches, { id: c.req.param('id') }));
   app.patch('/api/projects/:id', async (c) => command(c, projectUpdate, { ...(await body(c)), id: c.req.param('id') }));
