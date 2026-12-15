@@ -114,8 +114,11 @@ in [Sandbox and isolation](../concepts/isolation.md).
   whatever <Label>Allowed hosts</Label> says. A project whose agents need a local service, such as a
   database on `localhost:5432`, should run them on DuckDock's own runtime or on Codex. Both open this
   machine port by port. See [Allowed hosts](../concepts/isolation.md#allowed-hosts).
-- **`mktemp` with no arguments fails inside the macOS sandbox.** Use `mktemp -t <name>` or a path under
-  `$TMPDIR`, which is the run's own temporary folder.
+- **On macOS, make temporary files with `mktemp -p "$TMPDIR"` inside the sandbox.** macOS `mktemp` with no
+  template, and with `-t`, ignores `$TMPDIR` and writes to the user's shared temporary folder. A run cannot
+  write there, so that other runs' files stay closed to it; Claude Code's sandbox behaves the same way.
+  `mktemp -p "$TMPDIR"`, `mktemp -d -p "$TMPDIR"` and `mktemp "$TMPDIR/name.XXXXXX"` make the file in the
+  run's own temporary folder. Agents in a sandbox are told this in their first message.
 - **Global npm settings inside a Node version manager are not closed one by one.** An `.npmrc` kept in
   the folder of a Node version manager stays readable to sandboxed runs with the rest of that folder. Keep
   registry tokens out of it.
