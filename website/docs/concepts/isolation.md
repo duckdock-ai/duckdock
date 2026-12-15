@@ -51,9 +51,10 @@ An isolated project with an empty list reaches no local port at all, except the 
 started. The ports of DuckDock itself stay closed whatever the list says: an agent works with DuckDock only
 through its own tools.
 
-With the Claude Code runtime, the sandbox cannot tell local ports apart, so a run gets local networking only
-when the list opens a local port, and then it reaches every local port. DuckDock's API still answers only to a
-caller with the key of the machine, which an agent cannot read.
+With the Claude Code runtime, the sandbox cannot tell local ports apart: opening one would open every port of
+this machine, DuckDock's own among them. So a Claude Code agent reaches no port of this machine, whatever the
+list says. When agents must reach a local service, such as a database on `localhost:5432`, run them on
+DuckDock's own runtime or on Codex, which open this machine port by port.
 
 The list holds for DuckDock's own commands on the task's code as well (see
 [Processes and checks](#processes-and-checks)), and nobody is asked about them. A prepare command that runs

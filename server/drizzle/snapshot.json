@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "c26e90d3-b84a-48e8-9ada-32910bda9b9e",
+  "id": "9ec61345-d88f-49c5-9fa4-5bcc6ff31ee8",
   "prevIds": [
-    "887a6d1f-ef80-45d1-a472-727964a41fed"
+    "c26e90d3-b84a-48e8-9ada-32910bda9b9e"
   ],
   "ddl": [
     {
@@ -761,6 +761,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connections",
+      "name": "admin_secret",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
