@@ -121,4 +121,6 @@ registerSource({
 });
 
 when('taskMoved', ({ taskId, to }) => { const task = to === 'done' ? getTask(taskId) : undefined; if (task) void refreshDocuments(task.project_id); });
-for (const project of listProjects()) void refreshDocuments(project.id);
+export function refreshAllDocuments(): void {
+  for (const project of listProjects()) void refreshDocuments(project.id);
+}

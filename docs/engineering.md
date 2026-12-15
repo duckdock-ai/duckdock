@@ -506,6 +506,13 @@ one that changes on every run.
 - **No backward compatibility before the first release.** DuckDock has not been released: a format is
   changed outright, with no reader for the old shape and no shim. After the first release every
   stored format change comes with a migration that moves the existing data.
+- **Importing a module opens no data.** The database, its migrations, the starter agents and the data
+  folder itself are opened only by an entry point that calls `openDatabase()` from `server/src/db.ts`:
+  the server (`server/src/index.ts`), the proofs, the search evaluation and the test preload
+  (`server/test/home.ts`). A module never reads or writes data, starts a fill or creates a folder at
+  import; a start belongs to a function the entry point calls. Before `openDatabase()` every read
+  fails with that reason, and `server/test/importOpensNothing.test.ts` imports every server module
+  with an empty `HOME` and fails when anything is opened or created.
 - **Stored JSON** is read through one parser per column with a schema (§6), so a broken value becomes a
   default or a clear error, never a crash in the interface.
 - A change to stored data, or to who may do what, is asked before it is made (§10).

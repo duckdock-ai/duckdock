@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { addChat, addDecision, addEvent, createConnection, createConversation, createProject, createTask, DECISION_KINDS, saveMemory, setSetting, setTask, updateConversation } from '../db.js';
+import { openDatabase, addChat, addDecision, addEvent, createConnection, createConversation, createProject, createTask, DECISION_KINDS, saveMemory, setSetting, setTask, updateConversation } from '../db.js';
 import { setEmbedder } from '../settings/config.js';
 import './chunks.js';
 import { fillEmbeddings, indexStatus } from './embeddings.js';
@@ -15,6 +15,8 @@ import { run } from '../platform/command.js';
 import { git } from '../platform/gitRun.js';
 import { parseJson } from '../platform/stored.js';
 import { m } from '../platform/i18n.js';
+
+openDatabase();
 
 const GROUP = ['short', 'long', 'pdf', 'history'] as const;
 const Answer = z.object({ page: z.string().optional(), file: z.string().optional(), needles: z.array(z.string()).optional(), pages: z.array(z.number()).optional(), task: z.string().optional(), conversation: z.string().optional() });
