@@ -210,7 +210,7 @@ function pruned(run: Run): { before: number; after: number } | null {
   run.context = cut.context;
   run.lastInput = after;
   run.prunedAt = run.turns;
-  run.spec.store.append(run.id, { kind: 'compaction', messages: cut.context, before, after, stripped: 0 });
+  run.spec.store.append(run.id, { kind: 'compaction', messages: cut.context, before, after, stripped: cut.stripped });
   return { before, after };
 }
 

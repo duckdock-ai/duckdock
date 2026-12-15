@@ -92,7 +92,7 @@ export const PRUNE_ENOUGH_SHARE = 0.6;
 const PRUNED_ARGS_CHARS = 120;
 export const PRUNED_MARK = '[old tool result:';
 export type KeepFull = (text: string) => string | null;
-export interface Pruned { context: Message[]; before: number; after: number; pruned: number }
+export interface Pruned { context: Message[]; before: number; after: number; pruned: number; stripped: number }
 
 function callsById(context: Message[]): Map<string, Extract<Part, { type: 'tool_call' }>> {
   const calls = new Map<string, Extract<Part, { type: 'tool_call' }>>();
@@ -114,12 +114,14 @@ export function prunedContext(context: Message[], window: number | null, keep: K
   const from = keptFrom(context, keptTokens(window));
   const calls = callsById(context);
   let pruned = 0;
-  const shorter = context.map((message, at) => {
+  let firstCut = context.length;
+  const cut = context.map((message, at) => {
     if (at === 0 || at >= from) return message;
-    const parts = message.parts.map((part) => { const cut = prunedPart(part, calls, keep); if (cut) pruned += 1; return cut ?? part; });
+    const parts = message.parts.map((part) => { const short = prunedPart(part, calls, keep); if (short) { pruned += 1; firstCut = Math.min(firstCut, at); } return short ?? part; });
     return { ...message, parts };
   });
-  return { context: shorter, before: estimate(context), after: estimate(shorter), pruned };
+  const shorter = cut.map((message, at) => (at > firstCut ? withoutThinking(message) : message));
+  return { context: shorter, before: estimate(context), after: estimate(shorter), pruned, stripped: thoughtsIn(cut.slice(firstCut + 1)) };
 }
 export const prunedEnough = (after: number, window: number | null): boolean => window !== null && after <= ceilingOf(window) * PRUNE_ENOUGH_SHARE;
 
