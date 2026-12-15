@@ -5,6 +5,7 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **A browser never holds the key of this machine.** Signing in a browser (by `duckdock dashboard`, the desktop app or the pasted key) now gives it a credential of its own, kept on the server only as a hash, ended by signing out or by `people.forgetBrowsers`; browsers signed in before must sign in once more. The cookie is Secure behind https, `duckdock dashboard` opens a private redirect page instead of putting the one-time link on a command line, and only loopback addresses and listed names count as this machine.
 - **A decision before any agent ran opens cleanly.** A task that waits for a person before it has a working copy no longer asks for that copy's changes, so opening it on the board gives no error.
 - **Editors over ACP.** `duckdock acp` speaks the Agent Client Protocol over stdio, so an editor such as Zed can use a DuckDock agent in a folder: answers and tool calls stream in, and each approval the agent needs is asked in the editor.
 - **Signed inbound webhooks.** A project can take events its services push: each webhook has its own address and secret, checks GitHub's `X-Hub-Signature-256` or DuckDock's timed signature, refuses replays, stale and oversized deliveries, and starts a task that raises `service.event` for the project rules. Settings › Automation › Webhooks adds, copies, rotates and revokes them and shows recent deliveries.
