@@ -32,7 +32,7 @@ writeFileSync(join(worktree, 'file.txt'), 'one\ntwo\n');
 writeFileSync(join(duck, 'duckdock.db'), 'db');
 writeFileSync(join(repo, 'README.md'), 'readme');
 
-const isolation = isolationOf({ worktree, repo, home: duck, scratch, readOnly: false, user, runtime: [], branch: null, local: { any: false, ports: [], never: [] } });
+const isolation = isolationOf({ worktree, repo, home: duck, scratch, readOnly: false, user, runtime: [], branch: null, local: { any: false, ports: [], never: [], sockets: [] } });
 const inSandbox = (command: string) => {
   const how = confined(command, isolation, 'local');
   return spawnSync(how.file, how.args, { cwd: worktree, encoding: 'utf8' });
