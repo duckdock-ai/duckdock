@@ -89,7 +89,8 @@ export interface RunSpec {
 }
 
 export interface LocalReach { any: boolean; ports: number[]; never: number[] }
-export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach }
+export interface ShutReads { folders: string[]; passable: string[]; kept: string[]; loose: string[] }
+export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach; shut?: ShutReads }
 
 export type Drafted =
   | { kind: 'message' }

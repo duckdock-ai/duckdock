@@ -6,7 +6,7 @@ import { real } from '../agents/adapters/duckdock/scope.js';
 import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach } from '../agents/adapters/types.js';
+import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach, type ShutReads } from '../agents/adapters/types.js';
 import { ownPorts } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
@@ -107,18 +107,33 @@ const inside = (path: string, folder: string) => path === folder || path.startsW
 function childrenOf(folder: string): string[] {
   try { return readdirSync(folder).map((name) => join(folder, name)); } catch { return []; }
 }
-function hiddenOf(places: string[], kept: string[]): string[] {
+interface Walk { hidden: Set<string>; passable: Set<string>; folders: string[] }
+const freshWalk = (): Walk => ({ hidden: new Set(), passable: new Set(), folders: [] });
+function walkUnder(walk: Walk, folder: string, kept: string[], secret: string[]): Walk {
   const paths = kept.map((one) => resolve(one));
-  const hidden = new Set<string>();
   const hide = (place: string) => {
     if (paths.some((one) => one === place)) return;
-    if (paths.some((one) => inside(one, place))) childrenOf(place).forEach(hide); else hidden.add(place);
+    if (!paths.some((one) => inside(one, place))) { walk.hidden.add(place); return; }
+    walk.passable.add(place);
+    childrenOf(place).forEach(hide);
   };
-  places.map((one) => resolve(one)).forEach(hide);
-  return [...hidden];
+  const root = resolve(folder);
+  walk.folders.push(root);
+  walk.passable.add(root);
+  [...secret.map((name) => join(root, name)), ...childrenOf(root)].forEach(hide);
+  return walk;
 }
-const hiddenUnder = (home: string, kept: string[], secret: string[]): string[] => hiddenOf([...secret.map((name) => join(home, name)), ...childrenOf(resolve(home))], kept);
-export const hiddenAround = (home: string, kept: string[]): string[] => hiddenUnder(home, kept, KEPT_SECRET);
+export const hiddenAround = (home: string, kept: string[]): string[] => [...walkUnder(freshWalk(), home, kept, KEPT_SECRET).hidden];
+
+const bothForms = (paths: string[]): string[] => [...new Set(paths.flatMap((path) => [resolve(path), real(path)]))];
+function shutOf(walk: Walk, kept: string[]): ShutReads {
+  const folders = [...new Set(walk.folders.map(real))];
+  const under = (path: string) => folders.some((folder) => inside(path, folder));
+  const passable = bothForms([...walk.passable]).filter(under);
+  const open = bothForms(kept).filter(under);
+  const covered = (path: string) => under(path) && !open.some((one) => inside(path, one) || inside(one, path)) && !passable.some((one) => inside(one, path));
+  return { folders, passable, kept: open, loose: [...new Set([...walk.hidden].map(real))].filter((path) => !covered(path)) };
+}
 
 export class PlaceRefused extends Error {}
 export function sandboxRefusal(runtime: Pick<AgentRuntime, 'label' | 'sandboxShuts'>, folder: string, env: Record<string, string>): string | null {
@@ -135,13 +150,14 @@ export interface RunPlace { worktree: string; repo: string; home: string; scratc
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
   const kept = [place.worktree, store, place.scratch, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
-  const hidden = new Set([...hiddenAround(place.home, kept), ...hiddenUnder(place.user, kept, PRIVATE_PLACES)]);
+  const walk = walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, PRIVATE_PLACES);
   const git = gitPlacesOf(place.worktree, store, place.branch);
   return {
     write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, ...git.write],
     denyWrite: [...git.denyWrite, ...(place.readOnly ? [place.worktree] : [])],
-    denyRead: [...hidden],
+    denyRead: [...walk.hidden],
     read: [place.worktree, store],
+    shut: shutOf(walk, kept),
     local: place.local,
   };
 }
@@ -157,9 +173,10 @@ function readPaths(tool: string, input: Record<string, unknown>): string[] {
   return asked.filter(Boolean).map(fromHome);
 }
 function readVerdict(at: Guarded, tool: string, input: Record<string, unknown>): GuardVerdict | null {
-  if (!at.unreadable?.length) return null;
+  const asked = readPaths(tool, input);
+  if (!at.unreadable?.length || !asked.length) return null;
   const hidden = at.unreadable.map(realOf);
-  for (const raw of readPaths(tool, input)) {
+  for (const raw of asked) {
     const abs = realOf(resolve(at.cwd, raw));
     if (hidden.some((one) => inside(abs, one))) return { allow: false, reason: m().denyHiddenRead(raw) };
   }
