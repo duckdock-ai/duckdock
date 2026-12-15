@@ -65,6 +65,9 @@ Providers and local models.
 
 | What you see | What to do |
 |---|---|
+| "Claude Code … is too old" | DuckDock passes Claude Code its settings and sandbox off the command line, which needs Claude Code 2.1.327 or newer. The desktop app and a fresh install ship one. A server run from a checkout needs `duckdock update`; a Docker image needs a newer `claude`. |
+| A Claude Code agent cannot reach a service on `localhost` | Claude Code runs get no port of this machine, whatever *Allowed hosts* says. Run the agent on DuckDock's own runtime or on Codex, which open this machine port by port. See Allowed hosts. |
+| An agent cannot reach Docker, ssh-agent or another socket | Sandboxed runs reach no unix socket unless it is listed in `sandbox_sockets`. See Unix sockets. |
 | The task waits, and no model is connected | Connect one in *Settings › Models*. Agents wait for a working connection. |
 | "This step needs a sandbox" | With isolation on, the shell of a task agent runs in a sandbox, and the run never goes without it. On Linux, install bubblewrap (`bwrap`) with user namespaces allowed. Or, knowingly, turn isolation off for the project, or give the agent the Claude Code runtime. See Sandbox and isolation. |
 | "The DuckDock runtime works with an API key or an own model address" | The agent is on DuckDock's own runtime, and its connection is a subscription sign-in. Give the agent the Claude Code or Codex runtime, or a connection with a key or an address. |
