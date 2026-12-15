@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
 import { CommandError, define, mayManage, onForbid, type Actor, type Effect, type PersonRef } from '../platform/command.js';
-import { getSetting, newId, peopleStore as store, setSetting, type Invite, type PeopleLogEntry, type Person } from '../db.js';
+import { forgetSetting, getSetting, newId, peopleStore as store, setSetting, type Invite, type PeopleLogEntry, type Person } from '../db.js';
 import { DUCKDOCK_HOME, OWNER_ONLY } from '../platform/home.js';
 import { credentialHash } from '../platform/instanceKey.js';
 import { m } from '../platform/i18n.js';
@@ -55,9 +55,15 @@ const token = () => randomBytes(TOKEN_BYTES).toString('base64url');
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export const KEY_FILE = join(DUCKDOCK_HOME, 'local.key');
+const RENEW_KEY = 'local_key_renew';
+const writeLocalKey = () => { writeFileSync(KEY_FILE, token(), { mode: OWNER_ONLY }); chmodSync(KEY_FILE, OWNER_ONLY); };
 export function localKey(): string {
-  if (!existsSync(KEY_FILE)) { writeFileSync(KEY_FILE, token(), { mode: OWNER_ONLY }); chmodSync(KEY_FILE, OWNER_ONLY); }
+  if (!existsSync(KEY_FILE)) writeLocalKey();
   return readFileSync(KEY_FILE, 'utf8').trim();
+}
+export function prepareLocalKey(): void {
+  if (getSetting(RENEW_KEY)) { writeLocalKey(); forgetSetting(RENEW_KEY); }
+  localKey();
 }
 
 const ref = (person: Person): PersonRef | null => {
