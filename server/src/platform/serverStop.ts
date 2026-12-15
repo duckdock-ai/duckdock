@@ -1,6 +1,9 @@
+import { spawnSync } from 'node:child_process';
+
 const STEP_WITHIN_MS = 3_000;
 const STOPPED_CLEANLY = 0;
 const STOP_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
+const WINDOWS = process.platform === 'win32';
 
 interface Child {
   readonly pid?: number | undefined;
@@ -19,6 +22,7 @@ const running = (child: Child) => child.exitCode === null && child.signalCode ==
 
 export function killGroup(child: Child): void {
   if (!child.pid || !running(child)) return;
+  if (WINDOWS) { spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore', windowsHide: true }); return; }
   try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
 }
 
