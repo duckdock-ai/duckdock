@@ -46,7 +46,7 @@ export function startingContexts(): { kind: RunKind; agent_name: string; started
   return orm.select({ kind: runs.kind, agent_name: runs.agent_name, started: runs.started, context: runs.context }).from(runs).innerJoin(latest, and(eq(runs.kind, latest.kind), eq(runs.started, latest.started))).all();
 }
 export function markRunReviewable(id: string): void { orm.update(runs).set({ reviewable: 1 }).where(eq(runs.id, id)).run(); }
-export const reviewableRun = (taskId: string): { agent_name: string; connection_id: string | null } | undefined => orm.select({ agent_name: runs.agent_name, connection_id: runs.connection_id }).from(runs).where(and(eq(runs.task_id, taskId), eq(runs.reviewable, 1))).orderBy(desc(runs.started)).limit(1).get();
+export const reviewableRun = (taskId: string): { agent_name: string; runtime: string; connection_id: string | null } | undefined => orm.select({ agent_name: runs.agent_name, runtime: runs.runtime, connection_id: runs.connection_id }).from(runs).where(and(eq(runs.task_id, taskId), eq(runs.reviewable, 1))).orderBy(desc(runs.started)).limit(1).get();
 export interface Spent { tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; cache_write_hour?: number; weighted?: number }
 export const NOTHING_SPENT: Spent = { tokens_in: 0, tokens_out: 0 };
 const spentColumns = (spent: Spent) => ({ tokens_in: spent.tokens_in, tokens_out: spent.tokens_out, cache_read: spent.cache_read ?? 0, cache_write: spent.cache_write ?? 0, cache_write_hour: spent.cache_write_hour ?? 0, weighted: spent.weighted ?? 0 });
