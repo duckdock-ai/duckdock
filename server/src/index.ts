@@ -66,7 +66,7 @@ import { arrive, prepareLocalKey, settleOwner } from './people/people.ee.js';
 import { recoverDeliveries, watchChatDelivery } from './notify/deliveries.js';
 import { watchDigests } from './notify/digest.js';
 import { PROJECT_CHANNELS, LEAD_RULES, rulesOf, watchAttention } from './people/attention.js';
-import { taskApprove, taskMerged, taskReject, taskUndo } from './tasks/reviewCommands.js';
+import { taskAcceptNow, taskAcceptUndo, taskApprove, taskMerged, taskReject, taskUndo, wakeAccepts } from './tasks/reviewCommands.js';
 import { shownView, viewRemove, viewSave } from './tasks/viewCommands.js';
 import { pipelineDelete, pipelineGraphSave, pipelineLacks, pipelinePublish, pipelineRestore, pipelineVersions } from './flows/pipelineCommands.js';
 import { projectStatuses } from './fields/statuses.js';
@@ -236,7 +236,9 @@ app.get('/api/tasks/:id/mergeable', async (c) => {
   return found ? answered(c, HTTP.failed, () => mergeOutlook(found.project, found.task)) : c.json({ error: m().taskNotFound }, HTTP.notFound);
 });
 
-app.post('/api/tasks/:id/approve', async (c) => { const sent = await body(c); return command(c, taskApprove, { id: c.req.param('id'), merge: sent.merge === true, ...(sent.values && typeof sent.values === 'object' ? { values: sent.values } : {}), ...(typeof sent.override === 'string' ? { override: sent.override } : {}), ...(typeof sent.why === 'string' ? { why: sent.why } : {}) }); });
+app.post('/api/tasks/:id/approve', async (c) => { const sent = await body(c); return command(c, taskApprove, { id: c.req.param('id'), merge: sent.merge === true, ...(sent.values && typeof sent.values === 'object' ? { values: sent.values } : {}), ...(typeof sent.override === 'string' ? { override: sent.override } : {}), ...(typeof sent.why === 'string' ? { why: sent.why } : {}), undoable: sent.undoable === true }); });
+app.post('/api/tasks/:id/accept/undo', (c) => command(c, taskAcceptUndo, { id: c.req.param('id') }));
+app.post('/api/tasks/:id/accept/now', (c) => command(c, taskAcceptNow, { id: c.req.param('id') }));
 app.get('/api/tasks/:id/merged', (c) => command(c, taskMerged, { id: c.req.param('id') }));
 app.post('/api/tasks/:id/undo', (c) => command(c, taskUndo, { id: c.req.param('id') }));
 app.post('/api/tasks/:id/reject', async (c) => command(c, taskReject, { id: c.req.param('id'), comment: String((await body(c)).comment ?? '') }));
@@ -272,6 +274,7 @@ prepareLocalKey();
 settleOwner();
 recoverInterrupted();
 recoverDeliveries();
+wakeAccepts();
 recoverChatInputs();
 tick();
 const backup = () => { try { backupDatabase(); } catch (e) { console.error('duckdock backup failed:', fail(e)); } };

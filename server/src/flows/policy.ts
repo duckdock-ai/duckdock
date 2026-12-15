@@ -1,11 +1,11 @@
 import { gitDirOf } from '../platform/shadow.js';
 import { gitPlacesOf } from './gitPlaces.js';
 import { BWRAP_RUNNER_PLACE } from '../agents/adapters/duckdock/linuxSandbox.js';
-import { lstatSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync } from 'node:fs';
 import { real } from '../agents/adapters/duckdock/scope.js';
 import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach, type ShutReads } from '../agents/adapters/types.js';
 import { ownPorts } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
@@ -27,6 +27,21 @@ const TOOL_PLACES = [
   '.nvm', '.volta', '.fnm', '.asdf', join('.local', 'bin'), '.cargo', '.rustup', 'go', '.deno', '.pyenv', '.gradle', '.m2',
   join('Library', 'Caches'), join('Library', 'pnpm'),
 ];
+const NODE_INSTALLS = [
+  join('.nvm', 'versions', 'node'), join('.volta', 'tools', 'image', 'node'), join('.fnm', 'node-versions'), join('.local', 'share', 'fnm', 'node-versions'),
+  join('.asdf', 'installs', 'nodejs'), join('.local', 'share', 'mise', 'installs', 'node'),
+];
+const FNM_INSTALLATION = 'installation';
+export const SYSTEM_NODE_PREFIXES = ['/opt/homebrew', '/usr/local', '/home/linuxbrew/.linuxbrew'];
+const PREFIX_CREDENTIALS = [join('etc', 'npmrc'), join('lib', 'node_modules', 'npm', 'npmrc')];
+const PLACE_CREDENTIALS = ['.npmrc', 'npmrc', '.yarnrc.yml', 'auth.json', join('etc', 'npmrc')];
+const foldersIn = (folder: string): string[] => { try { return readdirSync(folder, { withFileTypes: true }).filter((one) => one.isDirectory()).map((one) => join(folder, one.name)); } catch { return []; } };
+const installsOf = (user: string): string[] => NODE_INSTALLS.flatMap((name) => foldersIn(join(user, name))).flatMap((install) => [install, join(install, FNM_INSTALLATION)]);
+export function nodeCredentials(user: string, prefixes: string[] = SYSTEM_NODE_PREFIXES): string[] {
+  const places = TOOL_PLACES.map((name) => join(user, name)).flatMap((place) => PLACE_CREDENTIALS.map((name) => join(place, name)));
+  const installed = [...installsOf(user), ...prefixes].flatMap((prefix) => PREFIX_CREDENTIALS.map((name) => join(prefix, name)));
+  return [...new Set([...places, ...installed])].filter((path) => existsSync(path) && !lstatSync(path).isDirectory());
+}
 const READ_TOOLS: Record<string, string> = { Read: 'file_path', NotebookRead: 'notebook_path', Grep: 'path', Glob: 'path', LS: 'path' };
 
 const URL_TOOLS = new Set(['WebFetch', 'mcp__playwright__browser_navigate']);
@@ -173,11 +188,14 @@ export function refuseShutPlace(runtime: Pick<AgentRuntime, 'label' | 'sandboxSh
   if (refusal) throw new PlaceRefused(refusal);
 }
 
-export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach; ownCheckout?: boolean }
+export interface RunPlace { worktree: string; repo: string; home: string; scratch: string; readOnly: boolean; user: string; runtime: string[]; branch: string | null; local: LocalReach; ownCheckout?: boolean; nodePrefixes?: string[] }
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
   const kept = [place.worktree, store, place.scratch, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
-  const walk = walkUnder(walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, PRIVATE_PLACES), tmpdir(), kept, []);
+  const credentials = nodeCredentials(place.user, place.nodePrefixes);
+  const inUser = credentials.filter((path) => inside(path, place.user)).map((path) => relative(place.user, path));
+  const walk = walkUnder(walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, [...PRIVATE_PLACES, ...inUser]), tmpdir(), kept, []);
+  for (const path of credentials.filter((one) => !inside(one, place.user))) walk.hidden.add(path);
   const git = gitPlacesOf(place.worktree, store, place.branch, place.ownCheckout === true);
   return {
     write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, ...git.write],

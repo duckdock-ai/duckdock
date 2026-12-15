@@ -1,50 +1,28 @@
-import { useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { useT } from './i18n';
+import { api, type Task } from './api';
 
-export const HOLD_MS = 5000;
 const MS_IN_SECOND = 1000;
 
-interface Held { label: string; until: number; run: () => Promise<unknown>; done: (result: Promise<unknown>) => void }
-let held: Held | null = null;
-let timer: ReturnType<typeof setTimeout> | undefined;
-const watchers = new Set<() => void>();
-const changed = () => { for (const watch of watchers) watch(); };
-const watch = (onChange: () => void) => { watchers.add(onChange); return () => { watchers.delete(onChange); }; };
+const isAccepting = (task: Task): boolean => typeof task.accepting === 'number';
+export const sendingAccept = (busy: boolean, task: Task): boolean => busy || isAccepting(task);
 
-function settle(send: boolean) {
-  const one = held;
-  if (!one) return;
-  clearTimeout(timer);
-  held = null;
-  one.done(send ? one.run() : Promise.resolve());
-  changed();
-}
-
-export function hold(label: string, run: () => Promise<unknown>): Promise<unknown> {
-  settle(true);
-  return new Promise((resolve) => {
-    held = { label, until: Date.now() + HOLD_MS, run, done: resolve };
-    timer = setTimeout(() => settle(true), HOLD_MS);
-    changed();
-  });
-}
-
-export function useSending(busy: boolean): boolean {
-  const holding = useSyncExternalStore(watch, () => held !== null);
-  return busy && !holding;
-}
-
-export function HeldAction() {
+function HeldNote({ task, due, notify }: { task: Task; due: number; notify: (text: string) => void }) {
   const t = useT();
-  const one = useSyncExternalStore(watch, () => held);
-  if (!one) return null;
+  const [left] = useState(() => Math.max(due - Date.now(), 0));
+  const settle = (how: 'undo' | 'now') => { api(`/tasks/${task.id}/accept/${how}`, 'POST').catch((e: Error) => notify(e.message)); };
   return (
     <div className="held-note" role="status">
-      <span className="held-text">{t.common.heldFor(one.label, Math.round(HOLD_MS / MS_IN_SECOND))}</span>
-      <Button size="sm" label={t.common.undo} onClick={() => settle(false)} />
-      <Button size="sm" variant="ghost" label={t.common.sendNow} onClick={() => settle(true)} />
-      <span key={one.until} className="held-left" style={{ animationDuration: `${HOLD_MS}ms` }} aria-hidden="true" />
+      <span className="held-text">{t.common.heldFor(t.common.accepting(task.title), Math.ceil(left / MS_IN_SECOND))}</span>
+      <Button size="sm" label={t.common.undo} onClick={() => settle('undo')} />
+      <Button size="sm" variant="ghost" label={t.common.sendNow} onClick={() => settle('now')} />
+      <span className="held-left" style={{ animationDuration: `${left}ms` }} aria-hidden="true" />
     </div>
   );
+}
+
+export function HeldAction({ tasks, notify }: { tasks: Task[]; notify: (text: string) => void }) {
+  const one = tasks.find(isAccepting);
+  return one?.accepting ? <HeldNote key={`${one.id}:${one.accepting}`} task={one} due={one.accepting} notify={notify} /> : null;
 }

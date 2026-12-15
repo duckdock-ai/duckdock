@@ -2,8 +2,9 @@ import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { CommandError, define, isPerson, run, type Actor } from '../platform/command.js';
 import { proposalAccept } from '../knowledge/proposals.js';
-import { addEvent, confirmMemory, taskProposals, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, inputAdded, movedBy, noteReport, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
-import { DAY_MS } from '../platform/units.js';
+import { addEvent, confirmMemory, taskProposals, decisionsOfTask, decisionsSince, getAgent, getProject, getTask, inputAdded, movedBy, noteReport, pendingAccept, holdAccept, takeAccept, dueAccepts, nextAcceptAt, type PendingAccept, putHold, releaseHolds, setTask, taskPages, type Project, type Stage, type Task } from '../db.js';
+import { DAY_MS, SECOND_MS } from '../platform/units.js';
+import { parseJson } from '../platform/stored.js';
 import { echoDecision } from '../people/attention.js';
 import { flowOf, stepEnds } from '../flows/flow.js';
 import { isAuthor, stepType } from '../flows/steps.js';
@@ -81,41 +82,123 @@ function reworker(task: Task): string {
   return agent?.name ?? author?.name ?? m().theAgent;
 }
 
+const approveInput = z.object({
+  id: z.string(),
+  values: z.record(z.string(), z.unknown()).optional().describe('Answers to the form of the person step the task waits at, when it has one: field id to value.'),
+  override: z.string().trim().max(OVERRIDE_CHARS).optional().describe('Why the person accepts although the decision criteria of the step are not met. Required when the step does not let an unmet task be accepted; recorded with the decision.'),
+  why: z.string().trim().max(OVERRIDE_CHARS).optional().describe('Why the person accepts, in their words, when they give a reason. Kept as a decision record in the project knowledge.'),
+});
+type ApproveInput = z.infer<typeof approveInput>;
+const person = z.object({ id: z.string(), name: z.string(), effects: z.array(z.enum(['read', 'write', 'destructive'])), manage: z.boolean() });
+const heldActor = z.union([z.object({ kind: z.literal('operator'), person: person.optional() }), z.object({ kind: z.literal('external'), name: z.string(), person: person.optional() })]);
+
+const ACCEPT_UNDO_SECONDS = 5;
+export const ACCEPT_UNDO_MS = ACCEPT_UNDO_SECONDS * SECOND_MS;
+
+function checkedAccept(input: ApproveInput, actor: Actor) {
+  const { task, project } = waiting(input.id, actor);
+  if (pendingAccept(task.id)) throw new CommandError('conflict', m().acceptPending);
+  const gate = gateOf(task);
+  const override = input.override ?? '';
+  const held = gate.held;
+  const missed = held || gate.state === 'unsatisfied';
+  if (held && !override) throw new CommandError('conflict', m().gateHolds(unmetText(gate)));
+  const form = decisionForm(task);
+  const values = form ? checkedValues(form, input.values ?? {}) : undefined;
+  return { task, project, gate, override, missed, values };
+}
+
+async function carryOutAccept(input: ApproveInput, actor: Actor): Promise<{ ok: true }> {
+  await evidenceMoved(input.id, waiting(input.id, actor).project);
+  const { task, project, gate, override, missed, values } = checkedAccept(input, actor);
+  if (missed && override) addEvent(task.id, 'review', signed(actor), m().acceptedDespite(override, unmetText(gate)), { detail: JSON.stringify({ override, unmet: unmetOf(gate), holds: gate.holds }) });
+  const steps = stepsAhead(task, project);
+  const ahead = steps.map((s) => s.name);
+  const snapshot = await keptAsSnapshot(task, project, steps);
+  addEvent(task.id, 'review', signed(actor), approvedText(task, ahead, snapshot), { detail: JSON.stringify({ verdict: PASS }) });
+  const decision = acceptedLine(task, project, steps, snapshot);
+  noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(missed && override ? { override } : {}) } });
+  const overridden = missed && !!override;
+  logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
+  releaseHolds(task.id);
+  confirmPagesOf(task, actor);
+  movedBy(task.id, moveOf(actor, m().whyAccepted), () => accept(task, values));
+  if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
+  return { ok: true };
+}
+
+let acceptTimer: ReturnType<typeof setTimeout> | undefined;
+export function wakeAccepts(): void {
+  clearTimeout(acceptTimer);
+  const next = nextAcceptAt();
+  acceptTimer = next === null ? undefined : setTimeout(() => { void acceptDue(); }, Math.min(Math.max(next - Date.now(), 0), DAY_MS));
+}
+
+async function carryOutHeld(row: PendingAccept): Promise<void> {
+  try {
+    await carryOutAccept(parseJson(row.input, approveInput), parseJson(row.actor, heldActor));
+  } catch (e) {
+    if (!(e instanceof CommandError)) throw e;
+    addEvent(row.task_id, 'system', 'DuckDock', m().acceptDropped(e.message));
+  }
+  announce({ type: 'state' });
+}
+
+export async function acceptDue(now = Date.now()): Promise<void> {
+  for (const row of dueAccepts(now)) {
+    const taken = takeAccept(row.task_id);
+    if (taken) await carryOutHeld(taken);
+  }
+  wakeAccepts();
+}
+
+function holdAcceptance(input: ApproveInput, actor: Actor): { ok: true } {
+  if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandError('forbidden', m().decisionIsPersons);
+  checkedAccept(input, actor);
+  if (!holdAccept({ task_id: input.id, input: JSON.stringify(input), actor: JSON.stringify(actor), due: Date.now() + ACCEPT_UNDO_MS })) throw new CommandError('conflict', m().acceptPending);
+  announce({ type: 'state' });
+  wakeAccepts();
+  return { ok: true };
+}
+
 export const taskApprove = define({
   name: 'task.approve',
   rules: 'decides',
   lead: 'ask',
   effect: 'write',
   description: 'Accept a task that waits for a decision. What happens next is what its pipeline has after the person: a merge, a pull request, or nothing, and then the branch is kept.',
-  input: z.object({
-    id: z.string(),
-    values: z.record(z.string(), z.unknown()).optional().describe('Answers to the form of the person step the task waits at, when it has one: field id to value.'),
-    override: z.string().trim().max(OVERRIDE_CHARS).optional().describe('Why the person accepts although the decision criteria of the step are not met. Required when the step does not let an unmet task be accepted; recorded with the decision.'),
-    why: z.string().trim().max(OVERRIDE_CHARS).optional().describe('Why the person accepts, in their words, when they give a reason. Kept as a decision record in the project knowledge.'),
-  }),
-  run: async (input, actor): Promise<{ ok: true }> => {
-    await evidenceMoved(input.id, waiting(input.id, actor).project);
-    const { task, project } = waiting(input.id, actor);
-    const gate = gateOf(task);
-    const override = input.override ?? '';
-    const held = gate.held;
-    const missed = held || gate.state === 'unsatisfied';
-    if (held && !override) throw new CommandError('conflict', m().gateHolds(unmetText(gate)));
-    if (missed && override) addEvent(task.id, 'review', signed(actor), m().acceptedDespite(override, unmetText(gate)), { detail: JSON.stringify({ override, unmet: unmetOf(gate), holds: gate.holds }) });
-    const form = decisionForm(task);
-    const values = form ? checkedValues(form, input.values ?? {}) : undefined;
-    const steps = stepsAhead(task, project);
-    const ahead = steps.map((s) => s.name);
-    const snapshot = await keptAsSnapshot(task, project, steps);
-    addEvent(task.id, 'review', signed(actor), approvedText(task, ahead, snapshot), { detail: JSON.stringify({ verdict: PASS }) });
-    const decision = acceptedLine(task, project, steps, snapshot);
-    noteReport(task.id, { decided: { ts: Date.now(), kind: 'accepted', text: decision.line, ...(missed && override ? { override } : {}) } });
-    const overridden = missed && !!override;
-    logDecision({ task, kind: actor.kind === 'rule' ? 'auto_accepted' : overridden ? 'overridden' : 'accepted', actor, why: overridden ? override : input.why ?? '', gate });
-    releaseHolds(task.id);
-    confirmPagesOf(task, actor);
-    movedBy(task.id, moveOf(actor, m().whyAccepted), () => accept(task, values));
-    if (decision.echo) echoDecision(getTask(task.id) ?? task, decision.line, !ahead.length);
+  input: approveInput.extend({ undoable: z.boolean().optional().describe('Record the acceptance now and carry it out when the undo window ends, so the person can take it back with task.accept_undo meanwhile. Only a person accepts this way.') }),
+  run: async ({ undoable, ...input }, actor): Promise<{ ok: true }> => (undoable ? holdAcceptance(input, actor) : carryOutAccept(input, actor)),
+});
+
+function heldOf(id: string, actor: Actor): PendingAccept {
+  decided(id, actor);
+  const taken = takeAccept(id);
+  if (!taken) throw new CommandError('conflict', m().acceptNotPending);
+  wakeAccepts();
+  return taken;
+}
+
+export const taskAcceptUndo = define({
+  name: 'task.accept_undo',
+  effect: 'write',
+  description: 'Take back an acceptance made with an undo window before it is carried out: the task keeps waiting for the decision and nothing is logged.',
+  input: z.object({ id: z.string() }),
+  run: ({ id }, actor): { ok: true } => {
+    heldOf(id, actor);
+    addEvent(id, 'review', signed(actor), m().acceptTakenBack(signed(actor)));
+    announce({ type: 'state' });
+    return { ok: true };
+  },
+});
+
+export const taskAcceptNow = define({
+  name: 'task.accept_now',
+  effect: 'write',
+  description: 'Carry out an acceptance made with an undo window at once, without waiting for the window to end.',
+  input: z.object({ id: z.string() }),
+  run: async ({ id }, actor): Promise<{ ok: true }> => {
+    await carryOutHeld(heldOf(id, actor));
     return { ok: true };
   },
 });

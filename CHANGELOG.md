@@ -221,6 +221,10 @@ Most of these changes come from security fixes. Each one asks something of you o
 - **The data folder is kept to its owner.** DuckDock makes its data folder readable only by you, and the
   database, its backups and the other files in it too. A folder an earlier version left open is closed at
   the next start.
+- **Package registry tokens in Node version managers are closed.** npm, pnpm and yarn credentials that a
+  kept tool folder would show (`etc/npmrc` and npm's own `npmrc` in each Node of nvm, fnm, Volta, asdf and
+  mise and in the Homebrew prefixes, and `.npmrc`, `npmrc`, `.yarnrc.yml` and `auth.json` at the top of every
+  tool folder) are hidden from sandboxed runs, like the cargo token. The rest of those folders stays readable.
 - **The desktop app opens only web links outside its window.** A link of any other kind, such as a file or
   a program's own address, is not handed to the system.
 
@@ -231,10 +235,10 @@ Most of these changes come from security fixes. Each one asks something of you o
   sandbox. DuckDock's own runtime and Codex give each run its own temporary folder.
 - **Claude Code runs get no local ports.** This is the trade-off described under *Before you update*: a
   project whose agents need a local service should run them on DuckDock's own runtime or on Codex.
-- **`mktemp` with no arguments fails inside the macOS sandbox**, as it did before this version. Use
-  `mktemp -t <name>` or a path under `$TMPDIR`.
-- **Global npm settings inside a Node version manager are not closed one by one.** An `.npmrc` kept in
-  the folder of a Node version manager stays readable to sandboxed runs with the rest of that folder.
+- **On macOS, make temporary files with `mktemp -p "$TMPDIR"` inside the sandbox.** macOS `mktemp` with
+  no template, and with `-t`, ignores `$TMPDIR` and writes to the user's shared temporary folder, which a
+  run cannot write to, as in Claude Code's sandbox. `mktemp -p "$TMPDIR"`, `mktemp -d -p "$TMPDIR"` and
+  `mktemp "$TMPDIR/name.XXXXXX"` work. Sandboxed agents are told this when they start.
 
 
 ## 0.1.0 — 2026-12-13
