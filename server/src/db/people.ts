@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import './core.js';
 import { orm } from './connection.js';
-import { accessKeys, browserKeys, invites, people, peopleLog, personNotes as notes, runs, sessions, tasks, type Invite, type PeopleLogEntry, type Person, type PersonNote, type Session } from './schema/index.js';
+import { accessKeys, browserKeys, invites, people, peopleLog, personNotes as notes, runs, sessions, tasks, type BrowserKey, type Invite, type PeopleLogEntry, type Person, type PersonNote, type Session } from './schema/index.js';
 
-export type { Invite, PeopleLogEntry, Person, PersonNote, Session } from './schema/index.js';
+export type { BrowserKey, Invite, PeopleLogEntry, Person, PersonNote, Session } from './schema/index.js';
 export const peopleStore = {
   log: (e: Omit<PeopleLogEntry, 'id'>) => { orm.insert(peopleLog).values(e).run(); },
   logs: (limit: number): PeopleLogEntry[] => orm.select().from(peopleLog).orderBy(desc(peopleLog.id)).limit(limit).all(),
@@ -33,9 +33,12 @@ export const peopleStore = {
   addSession: (s: Session) => { orm.insert(sessions).values(s).run(); },
   dropSession: (hash: string) => { orm.delete(sessions).where(eq(sessions.hash, hash)).run(); },
   dropSessions: (personId: string) => { orm.delete(sessions).where(eq(sessions.person_id, personId)).run(); },
-  browserKey: (hash: string): number | undefined => orm.select({ expires: browserKeys.expires }).from(browserKeys).where(eq(browserKeys.hash, hash)).get()?.expires,
-  addBrowserKey: (hash: string, created: number, expires: number) => { orm.insert(browserKeys).values({ hash, created, expires }).run(); },
+  browserKey: (hash: string): BrowserKey | undefined => orm.select().from(browserKeys).where(eq(browserKeys.hash, hash)).get(),
+  browserKeys: (): BrowserKey[] => orm.select().from(browserKeys).orderBy(desc(browserKeys.last_used)).all(),
+  addBrowserKey: (key: BrowserKey) => { orm.insert(browserKeys).values(key).run(); },
+  browserUsed: (hash: string, at: number) => { orm.update(browserKeys).set({ last_used: at }).where(eq(browserKeys.hash, hash)).run(); },
   dropBrowserKey: (hash: string) => { orm.delete(browserKeys).where(eq(browserKeys.hash, hash)).run(); },
+  dropBrowserKeyById: (id: string): boolean => orm.delete(browserKeys).where(eq(browserKeys.id, id)).run().changes > 0,
   dropBrowserKeys: () => { orm.delete(browserKeys).run(); },
   invites: (): Invite[] => orm.select().from(invites).orderBy(desc(invites.created)).all(),
   addInvite(i: Pick<Invite, 'id' | 'hash' | 'role' | 'note' | 'by' | 'created' | 'expires' | 'trusted'>) { orm.insert(invites).values(i).run(); return i; },

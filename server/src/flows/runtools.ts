@@ -12,6 +12,7 @@ import { checkedValues } from '../platform/fieldCheck.js';
 import type { StoredFile } from '../platform/fields.shared.js';
 import { modelCheck, modelConfirm, projectCodeAbout, taskPlan } from '../models/modelCommands.js';
 import type { DockTool, RunRole, ToolContext } from '../knowledge/memory.js';
+import { FINDING_STATES, type EarlierAnswer } from './reviewRounds.js';
 
 export const VERDICTS = ['pass', 'changes'] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -19,7 +20,7 @@ export type Verdict = (typeof VERDICTS)[number];
 export type Severity = 'blocker' | 'major' | 'minor';
 export interface Finding { file: string; line: number | null; severity: Severity; text: string }
 export interface RunOutcome {
-  review: { verdict: Verdict; summary: string; findings: Finding[] } | null;
+  review: { verdict: Verdict; summary: string; findings: Finding[]; earlier?: EarlierAnswer[] } | null;
   result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown> } | null;
   files: StoredFile[];
   question: string;
@@ -51,15 +52,18 @@ function capped(value: unknown): unknown {
 export const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const earlierAnswer = z.object({ number: z.number().int().min(1), state: z.enum(FINDING_STATES) });
+const earlierAnswers = (given: unknown): EarlierAnswer[] => Object.entries(given !== null && typeof given === 'object' && !Array.isArray(given) ? given : {}).flatMap(([number, state]) => { const read = earlierAnswer.safeParse({ number: Number(number), state }); return read.success ? [read.data] : []; });
+
 const submitReview: DockTool = {
   name: 'submit_review',
   roles: ['review'],
-  description: 'Give the verdict of this review, once, at the end: the pipeline moves on by this call, not by your text. "pass": nothing to fix before the operator looks. "changes": the author must fix the findings, each naming the file, what is wrong and what to do.',
+  description: 'Your verdict, once, at the end: this call moves the pipeline on, not your text. "pass": nothing to fix. "changes": findings to fix, each naming the file, the fault and the fix.',
   inputSchema: {
     type: 'object',
     properties: {
       verdict: { type: 'string', enum: [...VERDICTS] },
-      summary: { type: 'string', description: 'Two or three sentences: what was checked and the overall state' },
+      summary: { type: 'string', description: 'Two or three sentences: what you checked and the state' },
       findings: {
         type: 'array',
         items: {
@@ -68,6 +72,7 @@ const submitReview: DockTool = {
           required: ['file', 'severity', 'text'],
         },
       },
+      earlier: { type: 'object', additionalProperties: { enum: [...FINDING_STATES] } },
     },
     required: ['verdict', 'summary'],
   },
@@ -82,7 +87,7 @@ const submitReview: DockTool = {
       return [{ file: str(item.file), line: typeof item.line === 'number' ? item.line : null, severity, text: str(item.text) }];
     });
     if (verdict === 'changes' && !findings.length) return 'A "changes" verdict needs at least one finding that says what to fix.';
-    ctx.outcome.review = { verdict, summary: str(args.summary), findings };
+    ctx.outcome.review = { verdict, summary: str(args.summary), findings, earlier: earlierAnswers(args.earlier) };
     return verdict === 'pass' ? 'Recorded: pass. Finish your answer.' : `Recorded: changes, ${findings.length} finding(s). Finish your answer.`;
   },
 };

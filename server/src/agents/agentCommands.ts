@@ -8,6 +8,7 @@ import { m } from '../platform/i18n.js';
 import { skillNames } from '../db/skillNames.js';
 import { MAX_SUBAGENTS } from './subagents.shared.js';
 import { NEW_ITEM } from '../platform/draft.shared.js';
+import { engineFor } from './connections.js';
 
 
 const manage = (actor: Actor) => { if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage); };
@@ -118,4 +119,12 @@ export const agentWorking = define({
   description: 'What the agents are doing right now: the tasks an agent is running on (id and title) and how many answers the lead agents are writing in chats (lead_turns). Quitting DuckDock stops all of them mid-work.',
   input: z.object({}),
   run: () => runningWork(),
+});
+
+export const agentEngine = define({
+  name: 'agent.engine',
+  effect: 'read',
+  description: 'Which engine (runtime) would run an agent that uses this connection, by the same rule a task and the lead agent are placed with: the wanted runtime when the connection serves it and it is installed, otherwise the one the connection fits. An OpenAI key runs on DuckDock\'s own engine unless Codex is wanted and installed. runtime is null when no installed engine can use the connection.',
+  input: z.object({ connection_id: z.string(), runtime: z.string() }),
+  run: async ({ connection_id, runtime }) => ({ runtime: await engineFor(connection_id, runtime) }),
 });

@@ -30,7 +30,7 @@ export function RiskPlaces({ project, notify }: { project: Project; notify: (m: 
   const save = () => api(`/projects/${project.id}`, 'PATCH', { risk_paths: places.filter((one) => one.pattern.trim() && one.level.trim()) }).then(() => notify(t.rules.placesSaved)).catch((e: Error) => notify(e.message));
   return (
     <SettingGroup title={t.rules.placesTitle} hint={t.rules.placesHint}>
-      <div className="set-free risk-places">
+      {places.length > 0 && <div className="set-free risk-places">
         {places.map((place, at) => (
           <div key={at} className="risk-place">
             <TextInput label={t.rules.pattern} isLabelHidden placeholder="billing/**" value={place.pattern} onChange={(pattern) => set(at, { pattern })} />
@@ -39,10 +39,10 @@ export function RiskPlaces({ project, notify }: { project: Project; notify: (m: 
             <button type="button" className="icon-btn tip" aria-label={t.rules.removePlace} onClick={() => setPlaces(places.filter((_, i) => i !== at))}><NavIcon name="trash" /></button>
           </div>
         ))}
-        <div className="row">
-          <Button size="sm" label={t.rules.addPlace} onClick={() => setPlaces([...places, { pattern: '', level: t.rules.levelExample, why: '' }])} />
-          <Button size="sm" variant="primary" label={t.common.save} isDisabled={!dirty} onClick={() => { void save(); }} />
-        </div>
+      </div>}
+      <div className="set-free row">
+        <Button size="sm" label={t.rules.addPlace} onClick={() => setPlaces([...places, { pattern: '', level: t.rules.levelExample, why: '' }])} />
+        <Button size="sm" variant="primary" label={t.common.save} isDisabled={!dirty} onClick={() => { void save(); }} />
       </div>
     </SettingGroup>
   );

@@ -5,6 +5,7 @@ import { Avatar } from '@astryxdesign/core/Avatar';
 import { AvatarGroup } from '@astryxdesign/core/AvatarGroup';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
+import { Code } from '@astryxdesign/core/Code';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
@@ -15,8 +16,9 @@ import { OPEN_LINK_PATH } from '../../../server/src/platform/request.shared';
 import { ask } from '../platform/confirm';
 import { LicenseCard, teamsOn, useLicense } from './License';
 import { dictionaries, useT, type Dict, type Language } from '../platform/i18n';
+import { MachineEntrance, type MachineOpen } from './MachineEntrance';
 
-export interface Session { mode: 'local' | 'shared'; signed_in: boolean; waiting?: boolean; person: { id: string; name: string } | null; manage: boolean; language: Language }
+export interface Session { mode: 'local' | 'shared'; signed_in: boolean; waiting?: boolean; person: { id: string; name: string } | null; manage: boolean; language: Language; open?: MachineOpen }
 export interface Role { id: string; name: string; effects: string[]; manage: boolean }
 type PresenceState = 'active' | 'idle' | 'offline';
 interface Whereabouts { project_id: string; view: string; task: string | null }
@@ -100,7 +102,7 @@ export function Entrance({ session, onIn }: { session: Session; onIn: () => void
   const join = () => api('/join', 'POST', { token, name }).then(() => { window.history.replaceState(null, '', '/'); onIn(); }).catch((e: Error) => setError(e.message));
   useEffect(() => { if (!session.waiting) return undefined; const timer = setInterval(onIn, WAIT_POLL_MS); return () => clearInterval(timer); }, [session.waiting, onIn]);
   if (session.waiting) return <div className="center"><div className="entrance"><Text weight="bold" size="lg">DuckDock</Text><Text color="secondary">{t.waitingForOwner}</Text></div></div>;
-  if (session.mode === 'local') return <LocalEntrance t={t} onIn={onIn} />;
+  if (session.mode === 'local') return <MachineEntrance t={t.machine} open={session.open} onIn={onIn} />;
   return (
     <div className="center">
       <form className="entrance" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void join(); }}>
@@ -113,23 +115,6 @@ export function Entrance({ session, onIn }: { session: Session; onIn: () => void
             <Button type="submit" variant="primary" label={t.join} isDisabled={!name.trim()} />
           </>
         ) : <Text color="secondary">{t.needInvite}</Text>}
-      </form>
-    </div>
-  );
-}
-
-function LocalEntrance({ t, onIn }: { t: Dict['people']; onIn: () => void }) {
-  const [key, setKey] = useState('');
-  const [error, setError] = useState('');
-  const open = () => api('/session/local', 'POST', { key: key.trim() }).then(onIn).catch((e: Error) => setError(e.message));
-  return (
-    <div className="center">
-      <form className="entrance" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void open(); }}>
-        <Text weight="bold" size="lg">DuckDock</Text>
-        <Text color="secondary">{t.machineHint}</Text>
-        <TextInput label={t.machineKey} type="password" value={key} onChange={setKey} />
-        {error && <span className="decision-error" role="alert">{error}</span>}
-        <Button type="submit" variant="primary" label={t.machineOpen} isDisabled={!key.trim()} />
       </form>
     </div>
   );
@@ -319,6 +304,47 @@ function Members({ people, session, notify, reload }: { people: People; session:
   );
 }
 
+interface MachineBrowser { id: string; created: number; last_used: number; current: boolean }
+interface MachineBrowserList { key_file: string; browsers: MachineBrowser[] }
+
+function MachineBrowsers({ notify, onSession }: { notify: (m: string) => void; onSession: () => void }) {
+  const t = useT();
+  const words = t.people.browsers;
+  const [list, setList] = useState<MachineBrowserList | null>(null);
+  const fail = (e: Error) => notify(e.message);
+  const reload = useCallback(() => { api<MachineBrowserList>('/people/browsers').then(setList).catch(() => setList(null)); }, []);
+  useEffect(reload, [reload]);
+  const signOut = (one: MachineBrowser) => api('/commands/people.forgetBrowser', 'POST', { id: one.id }).then(one.current ? onSession : reload).catch(fail);
+  const signOutAll = async () => {
+    if (await ask(words.signOutAllConfirm, words.signOutAll)) api('/commands/people.forgetBrowsers', 'POST', {}).then(() => { notify(words.signedOutAll); onSession(); }).catch(fail);
+  };
+  if (!list) return null;
+  return (
+    <SettingGroup title={words.title} hint={words.hint} mark="browsers">
+      {[...list.browsers].sort((a, b) => Number(b.current) - Number(a.current)).map((one) => (
+        <div key={one.id} className="pref-row">
+          <div className="pref-row-text">
+            <Text weight="medium" maxLines={1}>{one.current ? words.current : words.since(ago(t, one.created))}</Text>
+            <Text type="supporting" color="secondary" hasTabularNumbers>{one.current ? words.both(ago(t, one.created), ago(t, one.last_used)) : words.used(ago(t, one.last_used))}</Text>
+          </div>
+          <div className="pref-row-control token-actions"><Button size="sm" variant="ghost" label={words.signOut} onClick={() => void signOut(one)} /></div>
+        </div>
+      ))}
+      {!list.browsers.length && <div className="pref-row"><Text type="supporting" color="secondary">{words.none}</Text></div>}
+      {list.browsers.length > 0 && (
+        <div className="pref-row">
+          <div className="pref-row-text"><Text weight="medium">{words.allLabel}</Text><Text type="supporting" color="secondary">{words.allHint}</Text></div>
+          <div className="pref-row-control token-actions"><Button size="sm" variant="secondary" label={words.signOutAll} onClick={() => void signOutAll()} /></div>
+        </div>
+      )}
+      <div className="pref-row wide machine-key-file">
+        <div className="pref-row-text"><Text weight="medium">{words.keyLabel}</Text><Text type="supporting" color="secondary">{words.keyWhy}</Text></div>
+        <Code>{list.key_file}</Code>
+      </div>
+    </SettingGroup>
+  );
+}
+
 function Access({ shared, manage, teams, notify, onChanged }: { shared: boolean; manage: boolean; teams: boolean; notify: (m: string) => void; onChanged: () => void }) {
   const t = useT();
   const [name, setName] = useState('');
@@ -361,6 +387,7 @@ export function PeoplePanel({ session, notify, onSession }: { session: Session; 
     <div className="panel-body">
       <Text type="supporting" color="secondary">{t.people.subtitle}</Text>
       <Access shared={shared} manage={session.manage} teams={teamsOn(license)} notify={notify} onChanged={() => { onSession(); reload(); }} />
+      {!shared && session.manage && <MachineBrowsers notify={notify} onSession={onSession} />}
       {license && <LicenseCard license={license} seats={people.people.filter((p) => !p.pending && !p.disabled).length} manage={session.manage} notify={notify} onChanged={() => { reloadLicense(); reload(); }} />}
       {shared && session.person && <Profile me={session.person} notify={notify} onSession={onSession} onSaved={reload} />}
       {shared && session.manage && waiting.length > 0 && (

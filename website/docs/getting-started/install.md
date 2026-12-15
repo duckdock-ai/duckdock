@@ -81,9 +81,11 @@ and opens the interface.
 The interface does not let a browser in just because it runs on the same machine: task agents run there too.
 `duckdock setup` opens it with a sign-in link, and later `duckdock dashboard` does the same. The link signs you
 in once, and the browser stays signed in after that. A browser opened at the plain address, such as
-`http://127.0.0.1:4401`, asks for the <Label>Key of this machine</Label> instead: the contents of the file
-`local.key` in the data folder (`~/.duckdock`). `duckdock dashboard --no-open` only prints
-the link, for a browser you open yourself. The desktop app signs its window in by itself.
+`http://127.0.0.1:4401`, shows <Label>Open DuckDock</Label>: it opens the interface, signed in, in your
+default browser. <Label>Another way</Label> shows the `duckdock dashboard` command and a field for the
+contents of the file `local.key` in the data folder (`~/.duckdock`). `duckdock dashboard --no-open` only prints
+the link, for a browser you open yourself. The desktop app signs its window in by itself. Settings › People
+lists the browsers signed in on this machine and signs any of them out.
 
 ### Installer options
 

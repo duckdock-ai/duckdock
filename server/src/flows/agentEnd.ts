@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
 import { reportLinksChecked } from './reportLinks.js';
 import { proposeGotcha, type SettledFinding } from '../knowledge/fromFindings.js';
+import { earlierFindings, nextRound } from './reviewRounds.js';
 
 export const reviewerRemarks = (stage: string, text: string) => `Review findings (step "${stage}"). Fix them:\n\n${text}`;
 
@@ -142,15 +143,16 @@ export async function judged(task: Task, run: AgentRun): Promise<Exclude<StepRes
   if (review && recordsEvidence(run.at.stage.kind, EVIDENCE_KIND.review)) {
     const settled = review.verdict === PASS ? lastFindings(task.id, run.at.stage.name) : [];
     if (settled.length) proposeGotcha(getTask(task.id) ?? task, run.at.stage.name, settled);
-    const findings = review.findings.map((one) => ({ ...one, state: 'open' }));
-    await recordEvidence({ task: getTask(task.id) ?? task, project: run.at.project, kind: EVIDENCE_KIND.review, step: run.at.stage.name, source: EVIDENCE_SOURCE.review, status: review.verdict === PASS ? 'passed' : 'failed', data: { verdict: review.verdict, summary: review.summary.slice(0, REPORT_SUMMARY_CHARS), findings, [OPEN_FIELD]: findings.length } });
+    const findings = nextRound(earlierFindings(task.id, run.at.stage.name), review.earlier ?? [], review.findings, review.verdict === PASS);
+    const open = findings.filter((one) => one.state === 'open');
+    await recordEvidence({ task: getTask(task.id) ?? task, project: run.at.project, kind: EVIDENCE_KIND.review, step: run.at.stage.name, source: EVIDENCE_SOURCE.review, status: review.verdict === PASS ? 'passed' : 'failed', data: { verdict: review.verdict, summary: review.summary.slice(0, REPORT_SUMMARY_CHARS), findings, [OPEN_FIELD]: open.length } });
+    return verdictOf(task, run, { ...review, findings: open });
   }
-  return verdictOf(task, run);
+  return verdictOf(task, run, review);
 }
 
-function verdictOf(task: Task, run: AgentRun): Exclude<StepResult, Waiting> {
+function verdictOf(task: Task, run: AgentRun, review: ReturnType<typeof reviewOf>): Exclude<StepResult, Waiting> {
   const { at: { stage }, state: { runId }, outcome } = run;
-  const review = reviewOf(run);
   if (!review) return holds(m().noVerdict(stage.name));
   if (outcome.review) addEvent(task.id, 'agent', stage.name, `${m().verdictLine(review.verdict)}\n\n${formatReview(review)}`, { runId, detail: JSON.stringify({ verdict: review.verdict }) });
   return review.verdict === PASS ? ends(PASS, { output: review }) : ends(review.verdict, { input: reviewerRemarks(stage.name, formatReview(review)), output: review });

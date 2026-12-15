@@ -2,7 +2,8 @@ import { INTERNET_OFF } from '../../../server/src/agents/internet.shared';
 import { MAX_SUBAGENTS } from '../../../server/src/agents/subagents.shared';
 import { useModelNames } from '../platform/useModels';
 import { effortOf } from '../../../server/src/platform/effort.shared';
-import { accountName, ModelPickFields } from '../platform/ModelPick';
+import { accountName } from '../platform/ModelPick';
+import { AgentModelFields, EngineRow, EnginesMissing } from './AgentEngine';
 import { SaveBar, SettingGroup, SettingLink, SettingRow, type LinkRow } from '../platform/SettingRows';
 import { useState, type ReactNode } from 'react';
 import { Blob, BlobPicker, LeadRow, lookOf } from './Blob';
@@ -194,7 +195,6 @@ function PartBody({ part, shared }: { part: Part; shared: Shared }) {
   const { state } = props;
   const leads: Partial<Record<Part, string>> = { when: t.agents.aboutDescription, rules: t.agents.rulesDescription, model: t.agents.modelLead, skills: t.skills.agentHint };
   const lead = leads[part];
-  const runtime = state.runtimes.find((r) => r.id === form.runtime);
   const bodies: Record<Part, () => ReactNode> = {
     identity: () => (
       <SettingGroup>
@@ -220,24 +220,20 @@ function PartBody({ part, shared }: { part: Part; shared: Shared }) {
     model: () => (
       <SettingGroup>
         <div className="agent-fields">
-          <ModelPickFields
-            runtime={form.runtime} connections={state.connections} emptyModel={t.agents.modelDefault} withEffort
-            marks={{ account: fieldMark('connection_id'), model: fieldMark('model'), effort: fieldMark('effort') }}
-            value={{ account: form.connection_id ?? '', model: form.model, effort: form.effort }}
-            onChange={(picked) => setForm((f) => ({ ...f, connection_id: picked.account || null, model: picked.model, effort: picked.effort }))}
-          />
+          <AgentModelFields form={form} setForm={setForm} connections={state.connections} notify={props.notify} />
         </div>
       </SettingGroup>
     ),
     engine: () => (
+      <>
       <SettingGroup>
-        <SettingRow label={t.agents.runtime} hint={runtime && !runtime.available ? t.agents.runtimeMissing : t.agents.runtimeAbout[form.runtime]}>
-          <div {...fieldMark('runtime')}><Selector label={t.agents.runtime} isLabelHidden value={form.runtime} onChange={(v) => v && setForm((f) => ({ ...f, runtime: v, connection_id: null, model: '', effort: '' }))} options={state.runtimes.map((r) => ({ value: r.id, label: r.available ? r.label : t.agents.notInstalled(r.label) }))} /></div>
-        </SettingRow>
+        <EngineRow form={form} setForm={setForm} connections={state.connections} runtimes={state.runtimes} />
         <SettingRow label={t.places.agentPlace} hint={t.places.agentPlaceHint}>
           <div {...fieldMark('place_id')}><Selector label={t.places.agentPlace} isLabelHidden value={form.place_id ?? LOCAL_PLACE} onChange={(v) => setForm((f) => ({ ...f, ...formValue('place_id', v) }))} options={placeOptions(state.places ?? [])} /></div>
         </SettingRow>
       </SettingGroup>
+      <EnginesMissing runtimes={state.runtimes} notify={props.notify} />
+      </>
     ),
     helpers: () => (
       <SettingGroup>
