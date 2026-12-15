@@ -9,7 +9,7 @@ import { chatImagesDir } from '../chat/chatTurn.js';
 import { getTask, listMemoryVersions } from '../db.js';
 import { shownSource, sourcedPages } from '../knowledge/pageSource.js';
 import { fileType, filesDir, isFileName } from '../platform/files.js';
-import { HTTP, body, command, type Ctx, type Env } from '../platform/http.js';
+import { HTTP, body, command, storedContent, type Ctx, type Env } from '../platform/http.js';
 import { MemoryConflict } from '../knowledge/memory.js';
 import { diagramArrange, diagramEdit, diagramRestore } from '../knowledge/diagramCommands.js';
 import { assistRewrite, fileSave, memoryPlace, memoryConfirm, memoryDiscard, memoryRemove, memorySave } from '../knowledge/memoryCommands.js';
@@ -20,7 +20,7 @@ const KEPT_AN_HOUR = 'private, max-age=3600';
 
 async function picture(c: Ctx, dir: () => string, name: string): Promise<Response> {
   if (!isFileName(name)) return c.notFound();
-  try { return c.body(await readFile(join(dir(), name)), HTTP.ok, { 'content-type': fileType(name), 'cache-control': KEPT_A_DAY }); } catch { return c.notFound(); }
+  try { return c.body(await readFile(join(dir(), name)), HTTP.ok, storedContent(fileType(name), name, KEPT_A_DAY)); } catch { return c.notFound(); }
 }
 
 export function knowledgeRoutes(app: Hono<Env>): void {
@@ -58,6 +58,6 @@ export function knowledgeRoutes(app: Hono<Env>): void {
     const name = c.req.param('name');
     if (!getTask(c.req.param('id')) || !listArtifacts(c.req.param('id')).some((a) => a.name === name)) return c.notFound();
     const body = await readFile(join(artifactsDir(c.req.param('id')), name));
-    return c.body(body, HTTP.ok, { 'content-type': name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': KEPT_AN_HOUR });
+    return c.body(body, HTTP.ok, storedContent(name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg', name, KEPT_AN_HOUR));
   });
 }
