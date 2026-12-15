@@ -30,7 +30,7 @@ import { tokensOf, tokensCount } from '../platform/PulseNote';
 
 type Form = Omit<Agent, 'id'>;
 const NEW_LOOK = 'new';
-const blank: Form = { name: '', about: '', read_only: 0, role: 'coder', runtime: 'claude-code', model: '', prompt: '', max_turns: 80, connection_id: null, place_id: null, browser: 0, internet: 'open', effort: '', skills: '[]', look: '', subagents: 0 };
+const blank: Form = { name: '', about: '', read_only: 0, role: 'coder', runtime: '', model: '', prompt: '', max_turns: 80, connection_id: null, place_id: null, browser: 0, internet: 'open', effort: '', skills: '[]', look: '', subagents: 0 };
 const BLANK = 'blank';
 const PRESET_BLOB = 28;
 const HERO_BLOB = 36;
@@ -145,7 +145,7 @@ function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) =>
   const names = useModelNames(form.runtime);
   const { state } = props;
   const effort = effortOf(form.effort);
-  const several = state.connections.filter((c) => c.runtimes.includes(form.runtime)).length > 1;
+  const several = state.connections.filter((c) => !form.runtime || c.runtimes.includes(form.runtime)).length > 1;
   const chosen = parseSkills(form.skills);
   const skills = useOfferedSkills(chosen);
   const runtime = state.runtimes.find((r) => r.id === form.runtime);
@@ -159,7 +159,7 @@ function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) =>
     how: [
       link('model', model),
       <SettingLink key="effort" label={t.chat.effort} hint={t.agents.effortRowHint} value={effort ? t.chat.efforts[effort] : t.chat.effortAuto} onOpen={() => open('model')} />,
-      link('engine', [runtime ? (runtime.available ? runtime.label : t.agents.notInstalled(runtime.label)) : form.runtime, placeName(state.places, form.place_id)].filter(Boolean).join(' · ')),
+      link('engine', [runtime ? (runtime.available ? runtime.label : t.agents.notInstalled(runtime.label)) : form.runtime || t.agents.followsModel, placeName(state.places, form.place_id)].filter(Boolean).join(' · ')),
       link('helpers', form.subagents ? t.agents.subagentsValue(form.subagents) : t.agents.off),
       link('spend', [t.agents.turnsValue(form.max_turns), spent ? t.agents.spentToday(tokensCount(t, spent)) : ''].filter(Boolean).join(' · ')),
     ],
@@ -212,7 +212,7 @@ function PartBody({ part, shared }: { part: Part; shared: Shared }) {
       <>
         <NewerPrompt agent={agent} prompt={form.prompt} onTaken={(prompt) => set('prompt', prompt)} notify={props.notify} />
         <SettingGroup>
-          <div className="set-free agent-rules" {...fieldMark('prompt')}><KnowledgeEditor compact flat mentions={props.mentions} value={form.prompt} onChange={(v) => set('prompt', v)} onDirty={setTyping} /></div>
+          <div className="set-free agent-rules" {...fieldMark('prompt')}><KnowledgeEditor compact flat mentions={props.mentions} notify={props.notify} value={form.prompt} onChange={(v) => set('prompt', v)} onDirty={setTyping} /></div>
         </SettingGroup>
         <Text type="supporting" color="secondary">{t.agents.rulesGiven}</Text>
       </>

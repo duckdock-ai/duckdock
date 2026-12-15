@@ -17,7 +17,7 @@ export function AgentModelFields<F extends Engine>({ form, setForm, connections,
     .catch((e: Error) => notify(e.message));
   const pick = (picked: Picked) => {
     setForm((f) => ({ ...f, connection_id: picked.account || null, model: picked.model, effort: picked.effort }));
-    if (picked.account && picked.account !== form.connection_id) void place(picked.account);
+    if (form.runtime && picked.account && picked.account !== form.connection_id) void place(picked.account);
   };
   return (
     <ModelPickFields
@@ -33,13 +33,13 @@ export function EngineRow<F extends Engine>({ form, setForm, connections, runtim
   const t = useT();
   const installed = runtimes.filter((r) => r.available || r.id === form.runtime);
   const choose = (runtime: string) => setForm((f) => {
-    const keeps = connections.find((c) => c.id === f.connection_id)?.runtimes.includes(runtime);
+    const keeps = !runtime || connections.find((c) => c.id === f.connection_id)?.runtimes.includes(runtime);
     return keeps ? { ...f, runtime } : { ...f, runtime, connection_id: null, model: '', effort: '' };
   });
   const current = runtimes.find((r) => r.id === form.runtime);
   return (
     <SettingRow label={t.agents.runtime} hint={current && !current.available ? t.agents.runtimeGone : t.agents.runtimeAbout[form.runtime]}>
-      <div {...fieldMark('runtime')}><Selector label={t.agents.runtime} isLabelHidden value={form.runtime} onChange={(v) => v && choose(v)} options={installed.map((r) => ({ value: r.id, label: r.available ? r.label : t.agents.notInstalled(r.label) }))} /></div>
+      <div {...fieldMark('runtime')}><Selector label={t.agents.runtime} isLabelHidden value={form.runtime} onChange={(v) => v !== null && choose(v)} options={[{ value: '', label: t.agents.followsModel }, ...installed.map((r) => ({ value: r.id, label: r.available ? r.label : t.agents.notInstalled(r.label) }))]} /></div>
     </SettingRow>
   );
 }

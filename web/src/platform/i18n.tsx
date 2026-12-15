@@ -10,6 +10,7 @@ export const LANGUAGES: { value: Language; label: string }[] = [
 ];
 
 const RUNTIME_ABOUT_RU: Record<string, string> = {
+  '': 'Среда, которая подходит подключению: подписка Claude работает в Claude Code, ключ API и свой адрес модели — на собственном движке DuckDock. Без выбранного подключения берётся первое рабочее, обычно подключённое при первом запуске.',
   'claude-code': 'Программа Claude Code: подписка Claude, ключ API или свой адрес модели',
   codex: 'Программа Codex CLI: вход ChatGPT или ключ OpenAI',
   duckdock: 'Собственный цикл DuckDock: модели по ключу API (Anthropic, OpenAI) или со своим адресом, например Ollama. Подписка Claude здесь не работает.',
@@ -23,6 +24,7 @@ const RUNTIME_MISSING_EN: Record<string, string> = {
   codex: 'GPT models through your OpenAI key run on DuckDock’s own engine; the Codex program is optional. It adds a ChatGPT sign-in and its own loop. Install it with one command:',
 };
 const RUNTIME_ABOUT_EN: Record<string, string> = {
+  '': 'The engine that fits the connection: a Claude subscription runs in Claude Code, an API key or an own model address on DuckDock’s own engine. With no connection chosen, the first working one is used, usually the one connected in the first run.',
   'claude-code': 'The Claude Code program: a Claude subscription, an API key or an own model address',
   codex: 'The Codex CLI program: a ChatGPT sign-in or an OpenAI key',
   duckdock: 'DuckDock’s own loop: models by API key (Anthropic, OpenAI) or at an own address such as Ollama. A Claude subscription does not work here.',
@@ -62,6 +64,7 @@ const ru = {
     sendNow: 'Сразу',
     accepting: (title: string) => `Принимаю «${title}»`,
     httpError: (status: number) => `Ошибка ${status}`,
+    requestTooLarge: (mib: number) => `Запрос больше ${mib} МиБ, сервер его не принял.`,
   },
   plugins: {
     viewGone: 'Этой страницы больше нет: её плагин выключен или удалён.',
@@ -594,7 +597,7 @@ const ru = {
   call: { pickField: 'Выберите поле', pick: 'Выберите пайплайн', noForm: 'У этого пайплайна нет формы запуска: задача получит только название.', calledBy: 'Вызвана задачей', called: 'Вызванные задачи', answerFor: 'Ответ для задачи' },
   switchStep: { name: 'Ветка', namePlaceholder: 'например, срочно', when: 'Идёт сюда, когда', add: 'Добавить ветку', remove: 'Убрать ветку', otherwise: 'Если ни одна ветка не подошла, задача идёт по «иначе».', count: (n: number) => (n ? `Веток: ${n}` : 'Нет веток') },
   condition: { and: 'и', or: 'или', left: 'Значение', operator: 'Сравнение', right: 'С чем', add: 'Добавить проверку', remove: 'Убрать проверку', count: (n: number) => (n ? `Проверок: ${n}` : 'Нет проверок'), operators: { equals: 'равно', not_equals: 'не равно', contains: 'содержит', not_contains: 'не содержит', empty: 'пусто', not_empty: 'не пусто', greater: 'больше', less: 'меньше', matches: 'подходит под выражение' } },
-  form: { yes: 'Да', no: 'Нет', uploading: 'Загружаю…', uploaded: 'Загружено', startForm: 'Форма запуска', startFormHint: 'Эти значения пайплайн передаст своим уточкам.', fillRequired: (title: string) => `Заполните «${title}»` },
+  form: { yes: 'Да', no: 'Нет', uploading: 'Загружаю…', uploaded: 'Загружено', fileTooLarge: (name: string, mib: number) => `Файл «${name}» больше ${mib} МиБ: такой загрузить нельзя.`, startForm: 'Форма запуска', startFormHint: 'Эти значения пайплайн передаст своим уточкам.', fillRequired: (title: string) => `Заполните «${title}»` },
   pointer: { says: (who: string, act: string) => `${who} ${act}`, opens: (who: string, what: string) => `${who} открывает: ${what}`, fills: (who: string) => `${who} заполняет`, waits: (who: string) => `${who} ждёт вашего ответа`, back: (who: string) => `${who} возвращается`, acts: { creates: 'создаёт', changes: 'меняет', opens: 'открывает', writes: 'пишет агенту', removes: 'убирает' } },
   drafts: { note: (who: string) => `${who} предлагает это. Пока ничего не сохранено.`, faster: 'Быстрее', showAll: 'Показать всё сразу', pace: 'Показ черновиков', paceHint: 'Как быстро главный агент заполняет форму у вас на глазах. Хранится в этом браузере.', paces: { normal: 'Обычно', slow: 'Медленно', instant: 'Сразу' }, save: 'Сохранить', discard: 'Не сохранять', shows: (who: string) => `${who} предлагает черновик`, title: 'Черновик', changes: 'Что меняется', taken: (taken: number, all: number) => `Выбрано ${taken} из ${all}`, saveTaken: (count: number) => `Сохранить выбранные: ${count}` },
   review: {
@@ -1800,7 +1803,7 @@ const ru = {
     notUsedYet: 'Подключение сохранено, но агенты через него не запустятся, пока проверка не пройдёт.',
     fixIt: 'Исправить', keepIt: 'Оставить как есть', dropIt: 'Удалить подключение', disconnect: 'Отключить', tune: 'Настроить', tuneClose: 'Свернуть',
     nameLabel: 'Название', nameHint: 'Так подключение будет называться в списках.',
-    address: 'Адрес сервера', addressHint: 'Адрес, по которому сервер принимает запросы в формате Anthropic.', modelIds: 'Модели', askServer: 'Спросить у сервера', modelIdsHint: 'Через запятую, как их называет сервер; лишние уберите. Первая берётся по умолчанию.',
+    address: 'Адрес сервера', addressHint: { anthropic: 'Адрес, по которому сервер принимает запросы в формате Anthropic, без /v1 в конце: DuckDock сам добавит /v1/messages.', openai: 'Адрес API в формате OpenAI вместе с /v1 в конце, например http://localhost:8000/v1: DuckDock сам добавит /chat/completions.' }, modelIds: 'Модели', askServer: 'Спросить у сервера', modelIdsHint: 'Через запятую, как их называет сервер; лишние уберите. Первая берётся по умолчанию.',
     keyOptional: 'Оставьте пустым, если сервер не требует ключа. Хранится в зашифрованном виде.',
     serverFound: 'Сервер отвечает на этой машине', serverSilent: 'По этому адресу сейчас никто не отвечает. Запустите сервер или поправьте адрес.',
     signedInAs: (who: string) => `Вход найден: ${who}`, whereKey: (name: string) => `Где взять ключ: ${name}`,
@@ -1948,6 +1951,7 @@ const ru = {
     readOnly: 'Только чтение', readOnlyDescription: 'Агент читает проект и запускает команды, но файлы проекта не меняет — на любом шаге.',
     runtime: 'Рантайм',
     notInstalled: (label: string) => `${label} (не установлен)`,
+    followsModel: 'По подключению',
     runtimeGone: 'Не найден на этой машине: задачи уйдут в «Остановлено». Выберите установленную среду или установите эту.',
     runtimeMissing: RUNTIME_MISSING_RU,
     missingTitle: 'Можно установить', installCopied: 'Команда скопирована',
@@ -2540,7 +2544,7 @@ const en: Dict = {
   call: { pickField: 'Pick a field', pick: 'Pick a pipeline', noForm: 'This pipeline has no start form: the task gets only its title.', calledBy: 'Called by the task', called: 'Called tasks', answerFor: 'An answer for the task' },
   switchStep: { name: 'Branch', namePlaceholder: 'e.g. urgent', when: 'Goes this way when', add: 'Add a branch', remove: 'Remove the branch', otherwise: 'When no branch fits, the task goes by "otherwise".', count: (n: number) => (n ? `${n} ${n === 1 ? 'branch' : 'branches'}` : 'No branches') },
   condition: { and: 'and', or: 'or', left: 'Value', operator: 'Comparison', right: 'Against', add: 'Add a check', remove: 'Remove the check', count: (n) => (n ? `${n} ${n === 1 ? 'check' : 'checks'}` : 'No checks'), operators: { equals: 'equals', not_equals: 'does not equal', contains: 'contains', not_contains: 'does not contain', empty: 'is empty', not_empty: 'is not empty', greater: 'greater than', less: 'less than', matches: 'matches the pattern' } },
-  form: { yes: 'Yes', no: 'No', uploading: 'Uploading…', uploaded: 'Uploaded', startForm: 'Start form', startFormHint: 'The pipeline hands these values to its steps.', fillRequired: (title) => `Fill in "${title}"` },
+  form: { yes: 'Yes', no: 'No', uploading: 'Uploading…', uploaded: 'Uploaded', fileTooLarge: (name, mib) => `The file "${name}" is larger than ${mib} MiB and cannot be uploaded.`, startForm: 'Start form', startFormHint: 'The pipeline hands these values to its steps.', fillRequired: (title) => `Fill in "${title}"` },
   common: {
     search: 'Search',
     nothingFound: 'Nothing found',
@@ -2573,6 +2577,7 @@ const en: Dict = {
     sendNow: 'Now',
     accepting: (title) => `Accepting "${title}"`,
     httpError: (status) => `Error ${status}`,
+    requestTooLarge: (mib) => `The request is larger than ${mib} MiB, so the server did not take it.`,
   },
   plugins: {
     viewGone: 'This page is gone: its plugin was turned off or removed.',
@@ -4243,7 +4248,7 @@ const en: Dict = {
     notUsedYet: 'The connection is saved, but agents will not start through it until the test passes.',
     fixIt: 'Fix it', keepIt: 'Leave as is', dropIt: 'Delete the connection', disconnect: 'Disconnect', tune: 'Settings', tuneClose: 'Close',
     nameLabel: 'Name', nameHint: 'What the connection is called in lists.',
-    address: 'Server address', addressHint: 'The address where the server takes requests in the Anthropic format.', modelIds: 'Models', askServer: 'Ask the server', modelIdsHint: 'Separated by commas, as the server names them; remove the ones you do not need. The first is the default.',
+    address: 'Server address', addressHint: { anthropic: 'The address where the server takes requests in the Anthropic format, without /v1 at the end: DuckDock adds /v1/messages.', openai: 'The address of the API in the OpenAI format, with /v1 at the end, for example http://localhost:8000/v1: DuckDock adds /chat/completions.' }, modelIds: 'Models', askServer: 'Ask the server', modelIdsHint: 'Separated by commas, as the server names them; remove the ones you do not need. The first is the default.',
     keyOptional: 'Leave empty if the server needs no key. Stored encrypted.',
     serverFound: 'A server answers on this machine', serverSilent: 'Nothing answers at this address right now. Start the server or correct the address.',
     signedInAs: (who) => `Login found: ${who}`, whereKey: (name) => `Where to get a key: ${name}`,
@@ -4391,6 +4396,7 @@ const en: Dict = {
     readOnly: 'Read only', readOnlyDescription: 'The agent reads the project and runs commands, but never changes the project files — on any step.',
     runtime: 'Runtime',
     notInstalled: (label) => `${label} (not installed)`,
+    followsModel: 'Follows the connection',
     runtimeGone: 'Not found on this machine: tasks will end up in “Stopped”. Pick an installed engine or install this one.',
     runtimeMissing: RUNTIME_MISSING_EN,
     missingTitle: 'Can be installed', installCopied: 'Command copied',

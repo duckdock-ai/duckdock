@@ -7,10 +7,8 @@ import { CommandError, define } from '../platform/command.js';
 import { fieldsOf, fileIdsOf, type FieldValues, type StoredFile } from '../platform/fields.shared.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
+import { MAX_INPUT_FILE_BYTES, MAX_INPUT_FILE_MIB } from './uploads.shared.js';
 
-const MIB = 1_048_576;
-const MAX_INPUT_FILE_MIB = 200;
-export const MAX_INPUT_FILE_BYTES = MAX_INPUT_FILE_MIB * MIB;
 const MAX_NAME_CHARS = 255;
 const META = '.json';
 const ID = /^[a-z0-9]+$/i;

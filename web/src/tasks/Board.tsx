@@ -568,7 +568,7 @@ function NewTask({ project, state, epics, epic: first, shows, route: given, onDo
         <div className="doc-field">
           <Text type="label">{t.board.description}</Text>
           <Text type="supporting" color="secondary">{t.board.descriptionPlaceholder}</Text>
-          <KnowledgeEditor compact value="" onChange={setDescription} />
+          <KnowledgeEditor compact value="" onChange={setDescription} notify={notify} />
         </div>
         {types.length > 0 && <Selector label={t.board.type} options={types.map((o) => ({ value: o.id, label: o.name }))} value={type} onChange={(v) => v && setType(v)} />}
         {epics.length > 0 && <Selector label={t.board.epic} options={[{ value: NO_EPIC, label: t.board.noEpic }, ...epics.map((x) => ({ value: x.id, label: x.title }))]} value={epic} onChange={(v) => v && setEpic(v)} />}
