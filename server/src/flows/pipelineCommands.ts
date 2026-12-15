@@ -8,7 +8,7 @@ import { actorName, CommandError, define } from '../platform/command.js';
 import { NEW_ITEM } from '../platform/draft.shared.js';
 import { flowOf, publishFlow, restoreFlow } from './flow.js';
 import { withTask } from './stepText.js';
-import { createPipeline, flowStore, deletePipeline, getPipeline, getProject, getTask, listAgents, listPipelines, listTasks, updatePipeline, updateProject, noLayout, storedLayout, END, START, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage } from '../db.js';
+import { createPipeline, flowStore, deletePipeline, getPipeline, getProject, getTask, listAgents, listPipelines, listTasks, updatePipeline, updateProject, noLayout, storedLayout, placeChoice, END, START, type Pipeline, type PipelineEdge, type PipelineLayout, type Stage } from '../db.js';
 import { skillNames } from '../db/skillNames.js';
 import { MAX_SUBAGENTS } from '../agents/subagents.shared.js';
 import { m } from '../platform/i18n.js';
@@ -141,7 +141,8 @@ function refuseBroken(name: string, stages: Stage[], edges: PipelineEdge[]) {
   if (all.length) throw new CommandError('invalid', m().flowNotReady(all));
 }
 
-const stepExtras = { skills: z.array(z.string()).optional(), settings: z.record(z.string(), z.string()).optional(), note: z.string().trim().max(MAX_STEP_NOTE_CHARS).optional().describe('A short note for people on why the step is here'), note_shown: z.boolean().optional().describe('Show the note on the diagram in place of the step description') };
+const stepExtras = { skills: z.array(z.string()).optional(), settings: z.record(z.string(), z.string()).optional(), note: z.string().trim().max(MAX_STEP_NOTE_CHARS).optional().describe('A short note for people on why the step is here'), note_shown: z.boolean().optional().describe('Show the note on the diagram in place of the step description'), place: z.string().optional().describe('Where this step runs: a place id from place.list, such as a Docker container; empty or local for the place of its agent or project. A place never widens what the step may do: a step whose place cannot hold its limits is refused before it starts') };
+const placeOfStep = (s: { place?: string | undefined }) => { const chosen = placeChoice(s.place); return chosen.place_id ? { place: chosen.place_id } : {}; };
 const noteOf = (s: { note?: string | undefined; note_shown?: boolean | undefined }) => (s.note ? { note: s.note, ...(s.note_shown ? { note_shown: true } : {}) } : {});
 const hasAgent = (type: StepType) => byAgent(type);
 const TASK_AGENT_SAID = `${TASK_AGENT}, the agent of the task`;
@@ -213,7 +214,7 @@ function toStage(s: StepInput, i: number, projectId: string | undefined, keep: S
   const agentId = performerId(type, s.agent, i);
   const settings = readSettings(type, s.settings, i);
   const status = statusOf(s.status, i, projectId);
-  return { id: keep?.id ?? newStepId(), name: s.name, kind: type.id, agent_id: agentId, ...(s.skills?.length ? { skills: s.skills } : {}), ...(status ? { status: status.id } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s) };
+  return { id: keep?.id ?? newStepId(), name: s.name, kind: type.id, agent_id: agentId, ...(s.skills?.length ? { skills: s.skills } : {}), ...(status ? { status: status.id } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...placeOfStep(s), ...stepRules(type, s) };
 }
 
 export function toEdges(steps: Pick<StepInput, 'next'>[], stages: Stage[]): PipelineEdge[] {
@@ -351,7 +352,7 @@ function graphToStage(s: z.infer<typeof graphStage>, i: number): Stage {
   const settings = readSettings(type, s.settings, i);
   const skills = skillNames(s.skills);
   const status = s.status;
-  return { id: s.id ?? newStepId(), name: s.name || m().stageDefault, kind: type.id, agent_id: agentId, ...(skills.length ? { skills } : {}), ...(status ? { status } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...stepRules(type, s) };
+  return { id: s.id ?? newStepId(), name: s.name || m().stageDefault, kind: type.id, agent_id: agentId, ...(skills.length ? { skills } : {}), ...(status ? { status } : {}), ...(Object.keys(settings).length ? { settings } : {}), ...noteOf(s), ...placeOfStep(s), ...stepRules(type, s) };
 }
 
 function refuseEndlessLoop(stages: Stage[], edges: PipelineEdge[]) {

@@ -17,7 +17,8 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { api, type Agent, type State } from '../platform/api';
+import { api, LOCAL_PLACE, type Agent, type State } from '../platform/api';
+import { placeOptions } from '../projects/ProjectPlace';
 import { useT, type Dict } from '../platform/i18n';
 import { backMark, ChangeShown, DraftNote, doorMark, draftSavedBy, fieldMark, finishedValues, saveMark, showAllNow, useDraftFill, type Owned } from '../platform/drafts';
 import { Crumbs, SettingsFrame, type Crumb } from '../platform/SettingsFrame';
@@ -27,7 +28,7 @@ import { spentOf, tokensCount } from '../platform/PulseNote';
 
 type Form = Omit<Agent, 'id'>;
 const NEW_LOOK = 'new';
-const blank: Form = { name: '', about: '', read_only: 0, role: 'coder', runtime: 'claude-code', model: '', prompt: '', max_turns: 80, connection_id: null, browser: 0, internet: 'open', effort: '', skills: '[]', look: '', subagents: 0 };
+const blank: Form = { name: '', about: '', read_only: 0, role: 'coder', runtime: 'claude-code', model: '', prompt: '', max_turns: 80, connection_id: null, place_id: null, browser: 0, internet: 'open', effort: '', skills: '[]', look: '', subagents: 0 };
 const BLANK = 'blank';
 const PRESET_BLOB = 28;
 const HERO_BLOB = 36;
@@ -42,10 +43,10 @@ const PRESETS = [
 
 const PARTS = ['identity', 'when', 'rules', 'model', 'engine', 'helpers', 'spend', 'skills'] as const;
 type Part = (typeof PARTS)[number];
-const PART_OF: Partial<Record<keyof Form, Part>> = { name: 'identity', look: 'identity', role: 'identity', about: 'when', prompt: 'rules', model: 'model', effort: 'model', connection_id: 'model', runtime: 'engine', subagents: 'helpers', max_turns: 'spend', skills: 'skills' };
+const PART_OF: Partial<Record<keyof Form, Part>> = { name: 'identity', look: 'identity', role: 'identity', about: 'when', prompt: 'rules', model: 'model', effort: 'model', connection_id: 'model', runtime: 'engine', place_id: 'engine', subagents: 'helpers', max_turns: 'spend', skills: 'skills' };
 const partOfKey = (key: string): Part | undefined => Object.entries(PART_OF).find(([field]) => field === key)?.[1];
 const partNamed = (name: string): Part | undefined => PARTS.find((one) => one === name);
-const FILL_ORDER = ['name', 'look', 'role', 'about', 'prompt', 'model', 'effort', 'connection_id', 'runtime', 'subagents', 'max_turns', 'read_only', 'internet', 'browser', 'skills'] as const;
+const FILL_ORDER = ['name', 'look', 'role', 'about', 'prompt', 'model', 'effort', 'connection_id', 'runtime', 'place_id', 'subagents', 'max_turns', 'read_only', 'internet', 'browser', 'skills'] as const;
 const TEXT_KEYS = ['name', 'about', 'role', 'runtime', 'model', 'prompt', 'look'] as const;
 const SWITCH_KEYS = ['read_only', 'browser'] as const;
 const NUMBER_KEYS = ['max_turns', 'subagents'] as const;
@@ -61,7 +62,15 @@ function formValue(key: string, value: unknown): Partial<Form> {
   if (key === 'skills') return { skills: typeof value === 'string' ? value : JSON.stringify(Array.isArray(value) ? value : []) };
   if (key === 'internet') return { internet: value === INTERNET_OFF ? INTERNET_OFF : 'open' };
   if (key === 'effort' && typeof value === 'string') return { effort: value };
-  if (key === 'connection_id') return { connection_id: typeof value === 'string' && value ? value : null };
+  return chosenId(key, value);
+}
+
+const placeName = (places: State['places'], id: string | null | undefined): string => (id ? places?.find((one) => one.id === id)?.name ?? '' : '');
+
+function chosenId(key: string, value: unknown): Partial<Form> {
+  const id = typeof value === 'string' && value ? value : null;
+  if (key === 'connection_id') return { connection_id: id };
+  if (key === 'place_id') return { place_id: id === LOCAL_PLACE ? null : id };
   return {};
 }
 
@@ -70,7 +79,7 @@ interface Props {
   agent: Agent | null;
   draft?: Owned | null;
   mentions?: Mentions;
-  state: Pick<State, 'runtimes' | 'connections' | 'service_connections' | 'tool_servers' | 'spend_today'>;
+  state: Pick<State, 'runtimes' | 'connections' | 'service_connections' | 'tool_servers' | 'spend_today' | 'places'>;
   place?: AgentPlace;
   onSaved: (agent: Agent) => void; onDeleted?: () => void;
   onGiveTask?: () => void;
@@ -148,7 +157,7 @@ function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) =>
     how: [
       link('model', model),
       <SettingLink key="effort" label={t.chat.effort} hint={t.agents.effortRowHint} value={effort ? t.chat.efforts[effort] : t.chat.effortAuto} onOpen={() => open('model')} />,
-      link('engine', runtime ? (runtime.available ? runtime.label : t.agents.notInstalled(runtime.label)) : form.runtime),
+      link('engine', [runtime ? (runtime.available ? runtime.label : t.agents.notInstalled(runtime.label)) : form.runtime, placeName(state.places, form.place_id)].filter(Boolean).join(' · ')),
       link('helpers', form.subagents ? t.agents.subagentsValue(form.subagents) : t.agents.off),
       link('spend', [t.agents.turnsValue(form.max_turns), spent ? t.agents.spentToday(tokensCount(t, spent)) : ''].filter(Boolean).join(' · ')),
     ],
@@ -222,6 +231,9 @@ function PartBody({ part, shared }: { part: Part; shared: Shared }) {
       <SettingGroup>
         <SettingRow label={t.agents.runtime} hint={runtime && !runtime.available ? t.agents.runtimeMissing : t.agents.runtimeAbout[form.runtime]}>
           <div {...fieldMark('runtime')}><Selector label={t.agents.runtime} isLabelHidden value={form.runtime} onChange={(v) => v && setForm((f) => ({ ...f, runtime: v, connection_id: null, model: '', effort: '' }))} options={state.runtimes.map((r) => ({ value: r.id, label: r.available ? r.label : t.agents.notInstalled(r.label) }))} /></div>
+        </SettingRow>
+        <SettingRow label={t.places.agentPlace} hint={t.places.agentPlaceHint}>
+          <div {...fieldMark('place_id')}><Selector label={t.places.agentPlace} isLabelHidden value={form.place_id ?? LOCAL_PLACE} onChange={(v) => setForm((f) => ({ ...f, ...formValue('place_id', v) }))} options={placeOptions(state.places ?? [])} /></div>
         </SettingRow>
       </SettingGroup>
     ),

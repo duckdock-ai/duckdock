@@ -67,12 +67,12 @@ async function compactorOf(spec: RunSpec, port: ModelPort): Promise<Compactor | 
 export interface Workbench { tools: LoopTool[]; notes: string[]; scratch: string; shells: ShellLog; close(): Promise<void> }
 
 export async function workbench(spec: RunSpec): Promise<Workbench> {
-  const scratch = mkdtempSync(join(tmpdir(), 'duckdock-run-'));
+  const scratch = mkdtempSync(join(spec.env.TMPDIR ?? tmpdir(), 'duckdock-run-'));
   const scope = scopeOf(spec.cwd, [...(spec.isolation?.read ?? []), ...(spec.reads ?? [])], scratch);
   const proxy = spec.isolation ? await startProxy(async (host) => spec.guard(NETWORK_ASK, { host }, false)) : null;
   const env = agentEnv(spec.env);
   const shells = shellLog(dbSessionStore);
-  const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, processes: shells, localPorts: spec.localPorts, prefix: spec.prefix };
+  const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, processes: shells, localPorts: spec.localPorts, at: spec.at };
   const servers = await mcpTools({ ...spec.tools, ...spec.pluginParts?.mcp }, env);
   const builtins = builtinTools(place, spec.model);
   const without = new Set(spec.withoutTools ?? []);

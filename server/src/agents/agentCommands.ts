@@ -2,7 +2,7 @@ import { EFFORT_LEVELS } from '../platform/effort.shared.js';
 import { INTERNET } from './internet.shared.js';
 import { z } from 'zod';
 import { CommandError, define, mayManage, type Actor } from '../platform/command.js';
-import { createAgent, deleteAgent, getAgent, runningWork, updateAgent, type Agent } from '../db.js';
+import { createAgent, deleteAgent, getAgent, placeChoice, runningWork, updateAgent, type Agent } from '../db.js';
 import { newerPrompt, takeDefaultPrompt } from './seededPrompts.js';
 import { m } from '../platform/i18n.js';
 import { skillNames } from '../db/skillNames.js';
@@ -30,6 +30,7 @@ const agentFields = {
   subagents: z.number().int().min(0).max(MAX_SUBAGENTS).optional().describe(`How many sub-agents one run may start (the Agent tool of Claude Code), 0 to ${MAX_SUBAGENTS}; 0, the default, turns them off. A sub-agent repeats the whole context and multiplies the cost; allow them only for an agent whose work is split by design`),
   skills: z.union([z.string(), z.array(z.string())]).optional(),
   connection_id: z.string().nullish(),
+  place_id: z.string().nullish().describe('Where this agent works: a place id from place.list, such as a Docker container; null or local for this machine. A step or a task may choose another place; a project\'s place applies when none is chosen.'),
   max_turns: z.number().nullish(),
 };
 const givenFields = z.object(agentFields);
@@ -44,6 +45,7 @@ function columns(given: z.infer<typeof givenFields>): Partial<Omit<Agent, 'id' |
   if (given.subagents !== undefined) out.subagents = given.subagents;
   if (given.skills !== undefined) out.skills = JSON.stringify(skillNames(given.skills));
   if (given.connection_id !== undefined) out.connection_id = given.connection_id || null;
+  Object.assign(out, placeChoice(given.place_id));
   if (given.max_turns) out.max_turns = given.max_turns;
   return out;
 }

@@ -5,7 +5,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { ERROR_OUTCOME, MAX_ANSWER_HOURS, ON_FAIL, type OnFail } from '../../../server/src/shapes/outcomes.shared';
 import { byHuman } from '../../../server/src/shapes/performers.shared';
 import { MAX_STEP_MINUTES, MAX_TRIES, MAX_WAIT_SECONDS, type StepPolicy } from '../../../server/src/shapes/pipeline.shared';
-import { statusesOf, stepType, type Project } from '../platform/api';
+import { LOCAL_PLACE, statusesOf, stepType, type PlaceShown, type Project } from '../platform/api';
 import { useT } from '../platform/i18n';
 import type { StageData } from './Flow';
 
@@ -13,7 +13,7 @@ const RETRY_TRIES = 3;
 const MIN_RETRY_TRIES = 2;
 const RETRY_WAIT_SECONDS = 30;
 
-interface Props { data: StageData; project?: Project | undefined; set: (f: Partial<StageData>) => void }
+interface Props { data: StageData; project?: Project | undefined; places?: PlaceShown[]; set: (f: Partial<StageData>) => void }
 
 function Retry({ policy, set }: { policy: StepPolicy; set: (change: StepPolicy) => void }) {
   const t = useT();
@@ -61,7 +61,18 @@ function Status({ data, project, set }: Pick<Props, 'data' | 'set'> & { project:
   );
 }
 
-export function StepSettings({ data, project, set }: Props) {
+function StepPlace({ data, places, set }: Pick<Props, 'data' | 'set'> & { places: PlaceShown[] }) {
+  const t = useT();
+  return (
+    <Selector
+      label={t.places.stepPlace} description={t.places.stepPlaceHint} value={data.place ?? ''}
+      options={[{ value: '', label: t.places.asChosen }, ...places.filter((one) => one.id !== LOCAL_PLACE).map((one) => ({ value: one.id, label: one.name }))]}
+      onChange={(v) => set({ place: v || undefined })}
+    />
+  );
+}
+
+export function StepSettings({ data, project, places = [], set }: Props) {
   const t = useT();
   const type = stepType(data.kind);
   const policy = data.policy ?? {};
@@ -73,6 +84,7 @@ export function StepSettings({ data, project, set }: Props) {
       {human && <NumberInput label={t.steps.answerHours} description={t.steps.answerHint} value={policy.answer_hours ?? 0} min={0} max={MAX_ANSWER_HOURS} isIntegerOnly onChange={(v) => setPolicy({ answer_hours: v || undefined })} />}
       {!human && <Failure data={data} set={setPolicy} />}
       {project && <Status data={data} project={project} set={set} />}
+      {places.length > 1 && <StepPlace data={data} places={places} set={set} />}
     </div>
   );
 }

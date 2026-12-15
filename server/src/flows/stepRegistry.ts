@@ -1,5 +1,5 @@
 import type { Project, Stage, Task } from '../db/types.js';
-import type { Prefix } from '../agents/adapters/types.js';
+import type { RunsAt } from '../agents/adapters/types.js';
 import type { Performer } from '../shapes/performers.shared.js';
 import type { Held, StepResult } from '../shapes/stepResult.shared.js';
 import type { Tried } from '../shapes/stepValues.shared.js';
@@ -46,7 +46,7 @@ export interface StepRun {
   inWorktree?: true;
   trial?: true;
   tryOut?: (asked: TryOut) => Promise<Tried | Held>;
-  run: (ctx: { task: Task; project: Project; stage: Stage; timeoutMs: number; signal?: AbortSignal; prefix?: Prefix }) => Promise<StepResult>;
+  run: (ctx: { task: Task; project: Project; stage: Stage; timeoutMs: number; signal?: AbortSignal; at?: RunsAt }) => Promise<StepResult>;
 }
 
 const outcomeLine = (o: StepOutcome) => {

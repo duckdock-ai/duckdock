@@ -20,7 +20,8 @@ import { taskFamilyRefs } from '../knowledge/history.js';
 import { attachedPages, memoryBriefFor, rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
-import { type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
+import { NETWORK_ASK, type AgentRuntime, type Isolation, type RunSpec } from '../agents/adapters/types.js';
+import type { HostCheck } from '../agents/adapters/duckdock/proxy.js';
 import { contractRefusal } from '../agents/adapters/contract.js';
 import { addEvent, getAgent, getTask, inputLeft, setRunPrompt, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
 import { browserServer } from './browser.js';
@@ -28,8 +29,12 @@ import { freePort } from '../platform/net.js';
 import { connectionEnv, placeAgent } from '../agents/connections.js';
 import { refuseShutPlace } from './policy.js';
 import { dropWorktree, markStepStart } from '../platform/git.js';
-import { openPlace, placeFor, placeRefusal } from '../places/places.js';
-import type { Opened } from '../places/place.js';
+import { isLocal, openPlace, placeFor, placeRefusal, runtimeNeeds } from '../places/places.js';
+import type { Entered, GitReach, Opened } from '../places/place.js';
+import { gitPlacesOf } from './gitPlaces.js';
+import { gitDirOf } from '../platform/shadow.js';
+import { lendModel, proxiable } from '../places/modelProxy.js';
+import type { Connection } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { extensionRunParts } from './extensionPoints.js';
 import { AgentRun, Started, agentSessions, takeSteered } from './agentRun.js';
@@ -50,9 +55,10 @@ async function performerOf(run: AgentRun) {
   const runtime = runtimes[runtimeId];
   if (!runtime) throw new Error(m().unknownRuntime(runtimeId));
   const place = placeFor(task, stage, agent, run.at.project);
-  const refused = contractRefusal(runtime, needsOf(run)) ?? placeRefusal(place, needsOf(run)) ?? await runtime.refusal?.(connection.id, model);
+  const refused = contractRefusal(runtime, runtimeNeeds(place, needsOf(run))) ?? placeRefusal(place, needsOf(run)) ?? await runtime.refusal?.(connection.id, model);
   if (refused) throw new Error(refused);
   run.place = await openPlace(place);
+  if (run.place.keepsKeysOut && !runtime.ownTools && !proxiable(connection) && !isLocal(place)) throw new Error(m().subscriptionOffPlace);
   run.spend.ranOn(model);
   startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: runtimeId, model, connectionId: connection.id });
   return { agent, runtime, connection, model };
@@ -63,6 +69,16 @@ function noteCarried(task: Task, { copied, skipped }: { copied: string[]; skippe
   if (skipped.length) addEvent(task.id, 'system', 'dock', m().notCarried(skipped.join(', ')));
 }
 
+const allowAll = async () => ({ allow: true });
+function gitReach(project: Project, worktree: string, branch: string | null): GitReach {
+  const store = gitDirOf(project.repo_path);
+  return { store, ...gitPlacesOf(worktree, store, branch) };
+}
+export function enterForSteps(opened: Opened, project: Project, task: Pick<Task, 'id'>, worktree: string, branch: string | null): Promise<Entered> {
+  const check = folderConfinement(project, worktree, { id: task.id, branch })?.check ?? allowAll;
+  return opened.enter({ taskId: task.id, worktree, git: () => gitReach(project, worktree, branch), readOnly: false, check });
+}
+
 export async function workplace(project: Project, task: Task, opened: Opened): Promise<{ worktree: string; branch: string }> {
   const { worktree, branch, made } = await opened.workspace.prepare(project, task);
   if (!task.placed_on) setTask(task.id, { placed_on: opened.place.id }, false);
@@ -70,7 +86,8 @@ export async function workplace(project: Project, task: Task, opened: Opened): P
   if (made) noteCarried(task, await carryFiles(project, worktree));
   if (!made || !command) return { worktree, branch };
   setTask(task.id, { activity: m().preparing(command), heartbeat: Date.now() }, false);
-  const prepared = await runCheck(command, worktree, folderConfinement(project, worktree, { id: task.id, branch }), CHECK_TIMEOUT_MS, opened.prefix);
+  const entered = await enterForSteps(opened, project, task, worktree, branch);
+  const prepared = await runCheck(command, worktree, folderConfinement(project, worktree, { id: task.id, branch }), CHECK_TIMEOUT_MS, entered.at).finally(() => entered.close());
   if (!prepared.ok) {
     await dropWorktree(project, worktree);
     throw new Error(m().prepareFailed(command, prepared.output));
@@ -116,6 +133,23 @@ const promptOfRun = (spec: RunSpec, ctx: ToolContext): string => JSON.stringify(
   servers: Object.keys(spec.tools).filter((name) => name !== DUCKDOCK_SERVER).sort(),
 });
 
+interface PlacedRun { entered: Entered; keys: Record<string, string>; close(): void }
+async function placedRun(run: AgentRun, performer: { runtime: AgentRuntime; connection: Connection }, copy: { worktree: string; branch: string | null }, check: HostCheck): Promise<PlacedRun> {
+  const opened = present(run.place, 'place of the run');
+  const { runtime, connection } = performer;
+  const entered = await opened.enter({ taskId: run.task.id, worktree: copy.worktree, git: () => gitReach(run.at.project, copy.worktree, copy.branch), readOnly: readsOnly(run), check });
+  try {
+    if (!entered.at.here) addEvent(run.task.id, 'system', 'dock', entered.recreated ? m().placeRecreated(opened.place.name) : m().workingOn(opened.place.name), { runId: run.state.runId });
+    const refused = !entered.at.here && runtime.placeRefusal ? await runtime.placeRefusal(entered.at, copy.worktree, opened.place.name) : null;
+    if (refused) throw new Error(refused);
+    const lent = !runtime.ownTools && opened.keepsKeysOut && proxiable(connection) ? lendModel(connection, runtime.id) : null;
+    const keys = runtime.ownTools ? {} : lent ? lent.env : connectionEnv(connection);
+    return { entered, keys, close: () => { lent?.revoke(); entered.close(); } };
+  } catch (e) { entered.close(); throw e; }
+}
+
+const runtimeIsolation = (placed: PlacedRun, isolation: Isolation | undefined): { isolation?: Isolation } => (isolation && !placed.entered.at.confines ? { isolation } : {});
+
 export async function startAgent(run: AgentRun): Promise<Started> {
   const { task, at: { project, stage }, state: { runId } } = run;
   const inPipeline = !!task.pipeline_id;
@@ -123,6 +157,9 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const { agent, runtime, connection, model } = await performerOf(run);
 
   const { worktree, branch } = await copyFor(run);
+  const hostCheck: { now: HostCheck } = { now: allowAll };
+  const placed = await placedRun(run, { runtime, connection }, { worktree, branch }, (host) => hostCheck.now(host));
+  run.closePlace = placed.close;
   refuseShutPlace(runtime, worktree, connectionEnv(connection), runIsolated(run));
   const fresh = present(getTask(task.id), 'task');
   const sessionKey = agent.id;
@@ -152,12 +189,12 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
   const images = sessionId ? [] : picturesIn(fresh.description);
   if (images.length) prompt = `${prompt}\n\n${m().picturesAttached(images.length)}`;
-  const env = { ...(runtime.ownTools ? {} : connectionEnv(connection)), ...sandbox };
-  const limits = limitsOf(run, runtime, env);
+  const env = { ...placed.keys, ...sandbox, ...placed.entered.env };
+  const { isolation, ...limits } = limitsOf(run, runtime, env);
   const afterPerson = sessionId !== null && !!taskReport(fresh).held;
   const spec: RunSpec = {
     cwd: worktree,
-    ...(run.place ? { prefix: run.place.prefix } : {}),
+    at: placed.entered.at,
     taskId: task.id,
     nearKnowledge: knowledgeNear(project.id, worktree),
     connectionId: connection.id,
@@ -172,7 +209,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     abort: run.state.abort,
     env,
     tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run), port) } : {}) },
-    guard: guardOf(run, limits.isolation, port),
+    guard: guardOf(run, isolation, port),
     localPorts: runPorts(run, port),
     clock: { started: startedAt, limitMs: policyOf(stage).timeoutMs },
     after: afterOf(run),
@@ -183,8 +220,10 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     repoSettings: trustsRepoSettings(project),
     ...extensionRunParts(project.id),
     ...limits,
+    ...runtimeIsolation(placed, isolation),
   };
+  hostCheck.now = async (host) => spec.guard(NETWORK_ASK, { host }, false);
   setRunPrompt(runId, promptOfRun(spec, ctx));
-  ctx.launch = runLaunch({ readOnly: readsOnly(run), guard: spec.guard, isolation: limits.isolation, env: sandbox, ports: runPorts(run, port), cwd: worktree, prefix: spec.prefix });
+  ctx.launch = runLaunch({ readOnly: readsOnly(run), guard: spec.guard, ...runtimeIsolation(placed, isolation), env: { ...sandbox, ...placed.entered.env }, ports: runPorts(run, port), cwd: worktree, at: placed.entered.at });
   return { agent, sessionKey, session, stream: runtime.start(spec), port, connectionId: connection.id, again: { runtime, spec, ctx } };
 }

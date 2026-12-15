@@ -70,6 +70,7 @@ export interface AgentRun {
   outcome: RunOutcome;
   worktree: string;
   place?: Opened;
+  closePlace?: () => void;
   inPlace?: boolean;
   closeBridge: () => void;
   calls: Map<string, ToolCall>;
