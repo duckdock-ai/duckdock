@@ -21,7 +21,7 @@ DuckDock is configured in three places:
 | `DUCKDOCK_WEB_PORT` | `4401` | Port of the interface. |
 | `DUCKDOCK_HOST` | `127.0.0.1` | Address the interface listens on. |
 | `DUCKDOCK_HOME` | `~/.duckdock` | The data folder: the database, working copies of tasks, backups. |
-| `DUCKDOCK_ALLOWED_HOSTS` | empty | Host names the interface accepts requests for, separated by commas. Needed when it is reached under a name of its own. The same as `--allowed-hosts` of `duckdock server`. |
+| `DUCKDOCK_ALLOWED_HOSTS` | empty | Host names and addresses the interface accepts requests for, separated by commas. Needed when it is reached by anything but `localhost` or a loopback address. The same as `--allowed-hosts` of `duckdock server`. |
 
 `duckdock server install` writes the ports, the address, the allowed host names and the data folder into the
 service definition, and remembers them in `service.json` in the data folder. A variable set in the shell wins

@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2d11e72d-ab41-463d-89b9-05a19faef0eb",
+  "id": "0e3bb02d-8e48-4985-9a8e-4dbcca19ab13",
   "prevIds": [
-    "14215696-ec74-4737-a83f-538ac906ad2a"
+    "2d11e72d-ab41-463d-89b9-05a19faef0eb"
   ],
   "ddl": [
     {
@@ -92,6 +92,10 @@
     },
     {
       "name": "access_keys",
+      "entityType": "tables"
+    },
+    {
+      "name": "browser_keys",
       "entityType": "tables"
     },
     {
@@ -2683,6 +2687,36 @@
     {
       "table": "access_keys",
       "name": "created",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "browser_keys",
+      "name": "hash",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "browser_keys",
+      "name": "created",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "browser_keys",
+      "name": "expires",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -10177,6 +10211,15 @@
     {
       "table": "access_keys",
       "name": "access_keys_pk",
+      "columns": [
+        "hash"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "browser_keys",
+      "name": "browser_keys_pk",
       "columns": [
         "hash"
       ],

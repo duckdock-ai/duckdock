@@ -104,8 +104,8 @@ API keys and your own addresses also work with DuckDock's own runtime. See
 ## The interface on another machine
 
 The server listens on this machine only. To open the interface from another machine, start DuckDock with
-`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name with
-`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`, names separated by commas). Open DuckDock to people by invite
+`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and list the name or address you reach it by with
+`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`, separated by commas); only loopback addresses count without it. Open DuckDock to people by invite
 first: otherwise everyone who reaches it controls it. `duckdock server run` refuses to listen beyond this
 machine until then, and `duckdock doctor` warns about it.
 

@@ -66,10 +66,11 @@ const ref = (person: Person): PersonRef | null => {
 };
 
 const holdsKey = (given: string | undefined) => !!given && same(given, localKey());
+const holdsBrowserKey = (given: string | undefined) => { const expires = given ? store.browserKey(hash(given)) : undefined; return expires !== undefined && expires >= Date.now(); };
 
 export function identify(given: { localKey?: string; browserKey?: string; session?: string }): Actor | null {
   if (holdsKey(given.localKey)) return { kind: 'operator' };
-  if (mode() === 'local') return holdsKey(given.browserKey) ? { kind: 'operator' } : null;
+  if (mode() === 'local') return holdsBrowserKey(given.browserKey) ? { kind: 'operator' } : null;
   const session = given.session ? store.session(hash(given.session)) : undefined;
   if (!session || session.expires < Date.now()) return null;
   const person = store.person(session.person_id);
@@ -386,11 +387,30 @@ export function openLink(): string {
   return code;
 }
 
+function newBrowserKey(): string {
+  const secret = token();
+  const now = Date.now();
+  store.addBrowserKey(hash(secret), now, now + SESSION_DAYS * DAY_MS);
+  return secret;
+}
+
 export function browserKeyFor(given: { code?: string | undefined; key?: string | undefined }): string | null {
   if (mode() !== 'local') return null;
-  if (holdsKey(given.key)) return localKey();
+  if (holdsKey(given.key)) return newBrowserKey();
   const hashed = given.code ? hash(given.code) : '';
   const expires = openLinks.get(hashed);
   openLinks.delete(hashed);
-  return expires !== undefined && expires >= Date.now() ? localKey() : null;
+  return expires !== undefined && expires >= Date.now() ? newBrowserKey() : null;
 }
+
+export function forgetBrowser(browserKey: string | undefined) { if (browserKey) store.dropBrowserKey(hash(browserKey)); }
+
+export const peopleForgetBrowsers = define({
+  name: 'people.forgetBrowsers', lead: 'ask', effect: 'destructive', description: 'End the sign-in of every browser on this machine; each opens DuckDock again with duckdock dashboard or the key of this machine.',
+  input: z.object({}),
+  run: (_, actor): { ok: true } => {
+    manage(actor);
+    store.dropBrowserKeys();
+    return { ok: true };
+  },
+});
