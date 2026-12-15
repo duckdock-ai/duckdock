@@ -11,7 +11,7 @@ const READY_WAIT_MS = 120_000;
 const GONE_WAIT_MS = 20_000;
 const POLL_MS = 500;
 const READY_PATH = '/readyz';
-const RESERVED_RANGE_SIZE = '1';
+const SYSTEM_EXCLUSION = /^\s*(\d+)\s+\d+\s*$/;
 const REMOVE_TRIES = 20;
 const REMOVE_PAUSE_MS = 250;
 
@@ -76,12 +76,10 @@ async function takenPort() {
 }
 
 async function reservedPort() {
-  const probe = Bun.listen({ hostname: LOOPBACK, port: 0, socket: { data: () => undefined } });
-  const port = probe.port;
-  probe.stop(true);
-  const range = ['excludedportrange', 'protocol=tcp', `startport=${port}`, `numberofports=${RESERVED_RANGE_SIZE}`];
-  await output(['netsh', 'int', 'ipv4', 'add', ...range]);
-  return { port, release: () => { Bun.spawnSync(['netsh', 'int', 'ipv4', 'delete', ...range]); } };
+  const listed = await output(['netsh', 'int', 'ipv4', 'show', 'excludedportrange', 'protocol=tcp']);
+  const port = listed.split('\n').map((line) => SYSTEM_EXCLUSION.exec(line)?.[1]).find((found) => found !== undefined);
+  if (port === undefined) refuse(`Windows excludes no port range of its own here:\n${listed}`);
+  return { port: Number(port), release: () => undefined };
 }
 
 async function runScenario(app: string, scenario: Scenario) {
