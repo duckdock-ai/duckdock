@@ -134,7 +134,7 @@ DuckDock is configured in three places:
 | `DUCKDOCK_WEB_PORT` | `4401` | Port of the interface. |
 | `DUCKDOCK_HOST` | `127.0.0.1` | Address the interface listens on. |
 | `DUCKDOCK_HOME` | `~/.duckdock` | The data folder: the database, working copies of tasks, backups. |
-| `DUCKDOCK_ALLOWED_HOSTS` | empty | Host names the interface accepts requests for, separated by commas. Needed when it is reached under a name of its own. The same as `--allowed-hosts` of `duckdock server`. |
+| `DUCKDOCK_ALLOWED_HOSTS` | empty | Host names and addresses the interface accepts requests for, separated by commas. Needed when it is reached by anything but `localhost` or a loopback address. The same as `--allowed-hosts` of `duckdock server`. |
 
 `duckdock server install` writes the ports, the address, the allowed host names and the data folder into the
 service definition, and remembers them in `service.json` in the data folder. A variable set in the shell wins
@@ -197,6 +197,11 @@ duckdock config get own_step_slots
 duckdock config set own_step_slots 8
 duckdock config unset own_step_slots      # back to the default
 ```
+
+A stored value can still fail its check, for example after a value was written by hand or by an older
+version. DuckDock then leaves that value as it is and works with the default. `duckdock config get` shows the
+stored value as `kept`, and the Settings page lists each such key with the default in use. Set the key again
+to replace it.
 
 Only a person who manages DuckDock may change a setting. Most of them also have a place in the interface
 (Settings); the table gives every key, its default and what it does.
@@ -523,6 +528,13 @@ tokens of sub-agents an agent starts count toward them too. DuckDock checks them
 before a turn of the lead agent. A run that crosses a limit while it works stops at its next tool call; the
 task waits for you with the reason and keeps its session, so after you raise the limit it goes on from where
 it stopped.
+
+A connection has its own budget, set on its row in *Settings › Models*: an amount, in dollars
+for an API key or a model server and in weighted tokens for a subscription, that never renews or renews every
+day or every month, from an optional start day. DuckDock checks it before every run through the connection;
+past it, new runs wait. The row shows the bar with what is left, and for a connection billed per use what
+DuckDock spent through it today, this month and in total
+(see Usage and limits).
 
 When a project passes 80% of its daily or weekly limit, and again when it uses all of it, you get a
 *Token budget* notice, once per level a day. Where it reaches you is in your

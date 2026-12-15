@@ -145,9 +145,10 @@ export function SettingsFrame({ trail, title, icon, badge, lead, aside, search, 
   );
 }
 
-export function SettingsHome({ groups, footer }: { groups: HomeGroup[]; footer?: ReactNode }) {
+export function SettingsHome({ groups, lead, footer }: { groups: HomeGroup[]; lead?: ReactNode; footer?: ReactNode }) {
   return (
     <div className="set-home">
+      {lead}
       {groups.filter((group) => group.rows.length).map((group) => (
         <section key={group.key} className="set-group-panel">
           <header><Text weight="semibold">{group.title}</Text><Text type="supporting" color="secondary">{group.hint}</Text></header>

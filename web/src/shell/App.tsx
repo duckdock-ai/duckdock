@@ -441,7 +441,7 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
   if (view === 'pipelines' && !route.item) return <FlowList onAsk={askLead} state={state} project={project} onOpen={(id) => go({ item: id })} />;
   if (view === 'pipelines') return <PipelineEditor key={route.item ?? ''} state={state} project={project} flow={route.item} run={route.run} onRun={(run) => go({ run })} back={route.back} onClose={() => (route.back ? window.history.back() : go({ item: null, run: null }))} notify={notify} />;
   const setup = <GettingStarted stamp={setupStamp(state)} onAddProject={onAddProject} onSettings={(section) => go({ view: sectionView(section), section })} onKnowledge={() => go({ view: 'memory' })} onIntro={onIntro} notify={notify} />;
-  if (project) return <Work before={setup} board={view === 'board'} project={project} tasks={tasks} state={state} openTask={route.task} me={session.person?.id ?? null} onOpen={(id) => go({ task: id })} notify={notify} />;
+  if (project) return <Work before={setup} board={view === 'board'} project={project} tasks={tasks} state={state} openTask={route.task} me={session.person?.id ?? null} onOpen={(id) => go({ task: id })} onAsk={askLead} notify={notify} />;
   return (
     <div className="setup-page">{intro}</div>
   );
@@ -451,9 +451,9 @@ const setupStamp = (state: State) => `${state.projects.length}:${state.connectio
 
 interface WorkProps {
    before: ReactNode; board: boolean; project: Project; tasks: Task[]; state: State; openTask: string | null; me: string | null;
-  onOpen: (id: string | null) => void; notify: Notify;
+  onOpen: (id: string | null) => void; notify: Notify; onAsk?: (text: string) => void;
 }
-function Work({ before, board, project, tasks, state, openTask, me, onOpen, notify }: WorkProps) {
+function Work({ before, board, project, tasks, state, openTask, me, onOpen, notify, onAsk }: WorkProps) {
   const task = state.tasks.find((t) => t.id === openTask);
   const [drawerCameWith, setDrawerCameWith] = useState<string | null>(null);
   if (!task && drawerCameWith !== null) setDrawerCameWith(null);
@@ -461,7 +461,7 @@ function Work({ before, board, project, tasks, state, openTask, me, onOpen, noti
   return (
     <div className="work">
       {board
-        ? <Board project={project} tasks={tasks} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />
+        ? <Board project={project} tasks={tasks} state={state} openTask={openTask} onOpen={onOpen} notify={notify} onAsk={onAsk} />
         : <Mine before={before} projectId={project.id} tasks={tasks.filter((x) => !x.archived)} state={state} openTask={openTask} me={me} onOpen={onOpen} notify={notify} />}
       {task && <TaskPanel key={task.id} task={task} project={project} state={state} arriving={drawerCameWith === task.id} onArrived={() => setDrawerCameWith(DRAWER_SHOWN)} onOpen={onOpen} onClose={() => onOpen(null)} notify={notify} />}
     </div>

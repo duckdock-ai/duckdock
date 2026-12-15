@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Catalog, ConnectedHead } from './Catalog';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { CUSTOM_PROVIDER, leftOf, leftTone, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
+import { BudgetFields, budgetBody, budgetDraftOf, SpendLine, UsageFact, type BudgetDraft } from './ConnectionSpend';
+import { CUSTOM_PROVIDER, leftOf, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
 import { api, type Agent, type Connection, type Runtime } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
@@ -22,7 +22,6 @@ type Notify = (m: string) => void;
 export const useOffered = () => useSignIns<Offered>('/model-providers');
 
 export const nameOf = (t: Dict, p: Pick<ProviderSpec, 'id' | 'name'>) => (p.id === CUSTOM_PROVIDER ? t.models.custom : p.name);
-const WHOLE = 100;
 const stateOf = (c: Connection) => (c.ok ? (c.limited_until ? 'limited' : 'ok') : c.checked ? 'failed' : 'unchecked');
 const DOT = { ok: 'success', limited: 'warning', failed: 'error', unchecked: 'warning' } as const;
 const clock = (t: Dict, at: number) => new Date(at).toLocaleString(t.time.locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -31,7 +30,7 @@ const stateText = (t: Dict, c: Connection) => (c.ok && c.limited_until ? t.model
 const whatNext = (t: Dict, c: Connection) => (stateOf(c) === 'failed' ? t.models.failures[isFailure(t, c.reason) ? c.reason : 'unknown'].fix : '');
 const accessLine = (t: Dict, c: Connection) => (c.auth === 'endpoint' ? `${c.base_url} · ${c.models}` : c.auth === 'local' && c.ok && c.detail ? `${t.models.ways.local.label} · ${c.detail}` : t.models.ways[c.auth].label);
 
-export interface Draft { name: string; way: Way; secret: string; base_url: string; models: string; daily_budget_tokens: number; from_env: boolean; own_account: boolean; own_signed_in: boolean }
+export interface Draft { name: string; way: Way; secret: string; base_url: string; models: string; budget: BudgetDraft; from_env: boolean; own_account: boolean; own_signed_in: boolean }
 
 interface WayProps { offered: Offered | undefined; draft: Draft; set: (f: Partial<Draft>) => void; saved?: string; own?: boolean; plain?: boolean; onAccount: () => void; notify: Notify }
 
@@ -101,7 +100,7 @@ export const complete = (d: Draft, offered: Offered | undefined, kept: boolean) 
   if (d.way === 'endpoint') return !!d.base_url.trim() && !!d.models.trim();
   return kept || d.from_env || !!d.secret.trim();
 };
-export const bodyOf = (d: Draft) => ({ name: d.name.trim(), auth: d.way, own_account: d.way === 'local' && d.own_account, from_env: d.way === 'api_key' && d.from_env, secret: d.secret.trim(), base_url: d.base_url.trim(), models: d.models.trim(), daily_budget_tokens: d.daily_budget_tokens });
+export const bodyOf = (d: Draft) => ({ name: d.name.trim(), auth: d.way, own_account: d.way === 'local' && d.own_account, from_env: d.way === 'api_key' && d.from_env, secret: d.secret.trim(), base_url: d.base_url.trim(), models: d.models.trim(), budget: budgetBody(d.budget) });
 
 type Outcome = { phase: 'form' } | { phase: 'testing' } | { phase: 'done'; ok: boolean; id: string; reason: string; detail: string };
 
@@ -122,7 +121,7 @@ export function WayChoice({ ways, draft, set }: { ways: Way[]; draft: Draft; set
   );
 }
 
-export const draftFor = (t: Dict, offered: Offered, way: Way): Draft => ({ name: nameOf(t, offered), way, secret: '', base_url: offered.baseUrl ?? '', models: '', daily_budget_tokens: 0, from_env: false, own_account: false, own_signed_in: false });
+export const draftFor = (t: Dict, offered: Offered, way: Way): Draft => ({ name: nameOf(t, offered), way, secret: '', base_url: offered.baseUrl ?? '', models: '', budget: budgetDraftOf(undefined), from_env: false, own_account: false, own_signed_in: false });
 export const createConnection = (draft: Draft, offered: Offered) => api<{ id: string }>('/connections', 'POST', { ...bodyOf(draft), runtime: offered.runtime, provider: offered.id }).then((c) => c.id);
 export function saveAndCheck(draft: Draft, offered: Offered, made: string | null, onMade: (id: string) => void): Promise<Done> {
   const saved = made ? api(`/connections/${made}`, 'PATCH', bodyOf(draft)).then(() => made) : createConnection(draft, offered).then((id) => { onMade(id); return id; });
@@ -198,12 +197,7 @@ function PlanUsageLine({ id, checked }: { id: string; checked: number | null }) 
   return (
     <div className="model-usage">
       {usage.windows.map((w) => { const named = w.model ? t.models.usageOfModel(t.models.usageWindows[w.label], w.model) : t.models.usageWindows[w.label]; return (
-        <div key={named} className="model-usage-fact" data-tone={leftTone(w)}>
-          <Text type="supporting" color="secondary">{named}</Text>
-          <div className="model-meter" role="meter" aria-label={named} aria-valuemin={0} aria-valuemax={WHOLE} aria-valuenow={leftOf(w)} aria-valuetext={t.models.usageLeft(leftOf(w))}><span style={{ width: `${leftOf(w)}%` }} /></div>
-          <Text weight="semibold">{t.models.usageLeft(leftOf(w))}</Text>
-          {w.resets && <Text type="supporting" color="secondary">{t.models.usageResets(new Date(w.resets).toLocaleString(t.time.locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</Text>}
-        </div>
+        <UsageFact key={named} label={named} left={leftOf(w)} value={t.models.usageLeft(leftOf(w))} under={w.resets ? t.models.usageResets(clock(t, w.resets)) : undefined} />
       ); })}
     </div>
   );
@@ -213,7 +207,7 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
   const t = useT();
   const [open, setOpen] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [draft, setDraft] = useState<Draft>({ name: current.name, way: current.auth, secret: '', base_url: current.base_url, models: current.models, daily_budget_tokens: current.daily_budget_tokens, from_env: false, own_account: current.own_account, own_signed_in: false });
+  const [draft, setDraft] = useState<Draft>({ name: current.name, way: current.auth, secret: '', base_url: current.base_url, models: current.models, budget: budgetDraftOf(current.spend), from_env: false, own_account: current.own_account, own_signed_in: false });
   const set = useCallback((f: Partial<Draft>) => setDraft((d) => ({ ...d, ...f })), []);
   const check = () => { setChecking(true); return api(`/connections/${current.id}/check`, 'POST').catch((e: Error) => notify(e.message)).finally(() => setChecking(false)); };
   const save = () => { void api(`/connections/${current.id}`, 'PATCH', bodyOf(draft)).then(() => { set({ secret: '' }); notify(t.connections.saved); return check(); }).catch((e: Error) => notify(e.message)); };
@@ -232,19 +226,18 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
         <Button size="sm" variant="ghost" label={open ? t.models.tuneClose : t.models.tune} aria-expanded={open} onClick={() => setOpen(!open)} />
       </div>
       {(state === 'ok' || state === 'limited') && <PlanUsageLine id={current.id} checked={current.checked} />}
+      <SpendLine spend={current.spend} name={current.name} />
       {state === 'limited' && <div className="model-row-note"><Text type="supporting">{t.models.limitedNote}</Text></div>}
       {state === 'failed' && !checking && <div className="model-row-note"><Text type="supporting">{whatNext(t, current)}</Text>{current.detail && <Text type="supporting" color="secondary" wordBreak="break-word">{current.detail}</Text>}</div>}
       {open && (
         <div className="form-body model-row-edit">
           <WayFields offered={offered} draft={draft} set={set} kept={current.has_secret} saved={current.id} own={current.own_account} onAccount={onAccount} notify={notify} />
-          <div className="grid2">
-            <TextInput label={t.models.nameLabel} value={draft.name} onChange={(name) => set({ name })} />
-            <NumberInput label={t.connections.budget} description={t.connections.budgetDescription} value={draft.daily_budget_tokens} onChange={(daily_budget_tokens) => set({ daily_budget_tokens })} min={0} />
-          </div>
+          <TextInput label={t.models.nameLabel} value={draft.name} onChange={(name) => set({ name })} />
+          <BudgetFields way={draft.way} draft={draft.budget} set={(budget) => set({ budget })} />
           <AgentsThrough id={current.id} runtimes={current.runtimes} agents={agents} notify={notify} />
           <Text type="supporting" color="secondary">
-            {current.checked ? `${t.connections.checkedAt(new Date(current.checked).toLocaleString(t.time.locale, { dateStyle: 'short', timeStyle: 'short' }))} · ` : ''}
-            {current.version ? `${t.connections.version(current.version)} · ` : ''}{t.connections.spent(current.spent_today.toFixed(2))}
+            {current.checked ? t.connections.checkedAt(new Date(current.checked).toLocaleString(t.time.locale, { dateStyle: 'short', timeStyle: 'short' })) : ''}{current.checked && current.version ? ' · ' : ''}
+            {current.version ? t.connections.version(current.version) : ''}
           </Text>
           <div className="row end"><Button variant="ghost" label={t.models.disconnect} onClick={remove} /><Button variant="primary" label={t.common.save} isDisabled={!complete(draft, offered, current.has_secret) && draft.way !== 'local'} onClick={save} /></div>
         </div>

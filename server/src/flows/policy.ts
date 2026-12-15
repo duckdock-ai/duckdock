@@ -102,7 +102,7 @@ export function hostAllowed(host: string, allowed: string[]): boolean {
 }
 
 export const realOf = real;
-const KEPT_SECRET = ['duckdock.db', 'duckdock.db-wal', 'duckdock.db-shm', 'local.key', 'backups'];
+const KEPT_SECRET = ['duckdock.db', 'duckdock.db-wal', 'duckdock.db-shm', 'local.key', 'open.html', 'backups'];
 const inside = (path: string, folder: string) => path === folder || path.startsWith(folder + sep);
 function childrenOf(folder: string): string[] {
   try { return readdirSync(folder).map((name) => join(folder, name)); } catch { return []; }

@@ -36,12 +36,12 @@ function LeadBuilds({ onOther, onBack }: { onOther: () => void; onBack: () => vo
 }
 
 interface Template { key: string; name: string; purpose: string }
-function Templates({ onOpen }: { onOpen: (id: string) => void }) {
+function Templates({ onMade }: { onMade: (id: string) => void }) {
   const t = useT();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [failed, setFailed] = useState('');
   useEffect(() => { command<Template[]>('pipeline.templates').then(setTemplates).catch((e: Error) => setFailed(e.message)); }, []);
-  const use = (key: string) => { command<{ id: string }>('pipeline.from_template', { template: key }).then((made) => onOpen(made.id)).catch((e: Error) => setFailed(e.message)); };
+  const use = (key: string) => { command<{ id: string }>('pipeline.from_template', { template: key }).then((made) => onMade(made.id)).catch((e: Error) => setFailed(e.message)); };
   if (!templates.length && !failed) return null;
   return (
     <section className="start-templates" aria-label={t.pipelines.start.fromTemplate}>
@@ -57,22 +57,23 @@ function Templates({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-interface StartProps { onAsk?: (text: string) => void; onOpen: (id: string) => void; onBack: () => void }
-function FlowStart({ onAsk, onOpen, onBack }: StartProps) {
+interface StartProps { onAsk?: (text: string) => void; onOpen: (id: string) => void; onMade: (id: string) => void; onBack?: () => void }
+function FlowStart({ onAsk, onOpen, onMade, onBack }: StartProps) {
   const t = useT();
   return (
     <main className="flow-start choices">
       <div className="start-page">
         <header>
-          <button type="button" className="link" onClick={onBack}>{t.pipelines.start.back}</button>
-          <h2>{t.pipelines.newPipeline}</h2>
+          {onBack ? <button type="button" className="link" onClick={onBack}>{t.pipelines.start.back}</button> : <Text type="label" color="secondary">{t.pipelines.title}</Text>}
+          <h2>{onBack ? t.pipelines.newPipeline : t.pipelines.start.first}</h2>
+          {!onBack && <Text>{t.pipelines.start.whatIs}</Text>}
           <Text color="secondary">{t.pipelines.start.about}</Text>
         </header>
         {onAsk && <LeadRow name={t.pipelines.start.withLead.name} about={t.pipelines.start.withLead.about} onClick={() => onAsk(t.pipelines.start.withLead.text)} />}
         <button type="button" className="start-row dashed" onClick={() => onOpen(NEW_FLOW)}>
           <span className="grow"><b>{t.pipelines.newEmpty}</b><small>{t.pipelines.start.emptyAbout}</small></span>
         </button>
-        <Templates onOpen={onOpen} />
+        <Templates onMade={onMade} />
       </div>
     </main>
   );
@@ -131,14 +132,16 @@ export function FlowList({ state, project, onOpen, onAsk }: { onAsk?: (text: str
   const t = useT();
   const [starting, setStarting] = useState(false);
   const [knownWhenAsked, setKnownWhenAsked] = useState<string[] | null>(null);
+  const [made, setMade] = useState<string | null>(null);
   const built = knownWhenAsked ? state.pipelines.find((p) => !knownWhenAsked.includes(p.id))?.id ?? null : null;
-  const arrived = built;
+  const arrived = built ?? (made && state.pipelines.some((p) => p.id === made) ? made : null);
   useEffect(() => { if (arrived) onOpen(arrived); }, [arrived, onOpen]);
   const ask = onAsk && ((text: string) => { setKnownWhenAsked(state.pipelines.map((p) => p.id)); onAsk(text); });
   const leave = () => { setKnownWhenAsked(null); setStarting(false); };
   const listed = useMemo(() => [...state.pipelines].sort((a, b) => Number(project?.pipeline_id === b.id) - Number(project?.pipeline_id === a.id) || byName(a, b)), [state.pipelines, project]);
   if (knownWhenAsked) return <LeadBuilds onOther={() => setKnownWhenAsked(null)} onBack={leave} />;
-  if (starting) return <FlowStart onAsk={ask} onOpen={onOpen} onBack={() => setStarting(false)} />;
+  if (starting) return <FlowStart onAsk={ask} onOpen={onOpen} onMade={setMade} onBack={() => setStarting(false)} />;
+  if (!listed.length) return <FlowStart onAsk={ask} onOpen={onOpen} onMade={setMade} />;
   return (
     <main className="flow-list">
       <header>
@@ -146,7 +149,6 @@ export function FlowList({ state, project, onOpen, onAsk }: { onAsk?: (text: str
         <Button variant="primary" label={t.pipelines.newPipeline} onClick={() => setStarting(true)} />
       </header>
       <div className="flow-cards">
-        {listed.length === 0 && <Text color="secondary">{t.pipelines.listNone}</Text>}
         {listed.map((p) => <FlowCard key={p.id} pipeline={p} state={state} project={project} onOpen={onOpen} />)}
       </div>
     </main>
