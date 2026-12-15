@@ -27,6 +27,7 @@ import { hereGuard, hostsOf } from './hereGuard.js';
 import { windowOf } from './hereWindow.js';
 import { beginTurn, endTurn, showLive, takeNext, turnOf } from './hereState.js';
 
+import { keepTurnStart } from './turnUndo.js';
 const OUTPUT_TAIL_CHARS = 4000;
 const INPUT_CHARS = 20_000;
 const PERCENT = 100;
@@ -46,6 +47,13 @@ export function hereAgent(session: Pick<HereSession, 'agent_id'>, readOnly = fal
 export interface Turn { session: HereSession; text: string; actor: Actor; agent: Agent; readOnly: boolean; keepSession: boolean; said: HereRole }
 
 const stopped = new Set<string>();
+const undone = new Map<string, string[]>();
+export const noteUndone = (sessionId: string, paths: string[]): void => { undone.set(sessionId, paths); };
+function notesBefore(sessionId: string): string {
+  const paths = undone.get(sessionId);
+  undone.delete(sessionId);
+  return [stopped.delete(sessionId) ? m().here.wasStopped : '', paths ? m().here.wasUndone(paths) : ''].filter(Boolean).join('\n\n');
+}
 export const hereSystemPrompt = (agent: Pick<Agent, 'prompt'>): string => [m().here.prompt, agent.prompt, proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
 
 const readingIn = new Map<string, boolean>();
@@ -84,7 +92,7 @@ async function specOf(turn: Turn, abort: AbortController): Promise<{ spec: RunSp
   const own = runToolParts(ctx, runtime.ownTools === true);
   const sessionId = turn.keepSession ? session.session_id : null;
   const brief = sessionId ? '' : await firstBrief(project, session, turn.text, skillsPrompt(skills));
-  const note = turn.keepSession && stopped.delete(session.id) ? m().here.wasStopped : '';
+  const note = turn.keepSession ? notesBefore(session.id) : '';
   const mode = modeNoteOf(turn, sessionId);
   const spec: RunSpec = {
     cwd: session.folder, taskId: null, connectionId: connection.id, native: own.native, asksPerson: true,
@@ -153,6 +161,7 @@ async function turnRan(turn: Turn, abort: AbortController): Promise<void> {
   const started = Date.now();
   const runId = newId();
   const made = await specOf(turn, abort);
+  if (!turn.readOnly) await keepTurnStart(turn.session);
   startRunRow({ id: runId, kind: RUN_KIND.here, projectId: turn.session.project_id, agent: turn.agent.name, runtime: made.runtime.id, model: made.spec.model, connectionId: made.connectionId });
   const w = watchOf(turn, made.spec.model, await windowOf(made.connectionId, made.spec.model));
   const cutOf = () => turnOf(turn.session.id)?.cut ?? null;

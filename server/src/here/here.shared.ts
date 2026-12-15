@@ -21,3 +21,4 @@ export const stepOf = (detail: string): HereStep | null => {
   const output = 'output' in parsed && typeof parsed.output === 'string' ? parsed.output : '';
   return { name: parsed.name, input, ok, output };
 };
+export interface TurnChange { path: string; kind: 'added' | 'modified' | 'deleted' }
