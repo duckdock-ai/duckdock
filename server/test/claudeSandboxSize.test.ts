@@ -19,7 +19,7 @@ for (const folder of [worktree, scratch, kept, join(kept, 'deep')]) mkdirSync(fo
 for (let i = 0; i < HIDDEN_FOLDERS; i += 1) mkdirSync(join(user, `.hidden-${i}`));
 writeFileSync(join(duck, 'duckdock.db'), 'db');
 
-const isolation = isolationOf({ worktree, repo: worktree, home: duck, scratch, readOnly: false, user, runtime: [], branch: null, local: { any: false, ports: [], never: [] } });
+const isolation = isolationOf({ worktree, repo: worktree, home: duck, scratch, readOnly: false, user, runtime: [], branch: null, local: { any: false, ports: [], never: [], sockets: [] } });
 const spec: RunSpec = { cwd: worktree, prompt: '', systemPrompt: '', model: '', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: () => ({ allow: true }), isolation };
 const files = optionsFor(spec, turnsOf()).sandbox?.filesystem;
 const holds = (folder: string, path: string) => path === folder || path.startsWith(folder + sep);

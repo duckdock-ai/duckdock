@@ -24,7 +24,7 @@ const project = { id: 'p1', repo_path: repo, base_branch: 'main' };
 const mine = await ensureWorktree(project, { id: 'mine', title: 'Fix the parser', worktree: null, branch: null, delivered: '' });
 const theirs = await ensureWorktree(project, { id: 'theirs', title: 'Other work', worktree: null, branch: null, delivered: '' });
 const store = join(repo, '.git');
-const local = { any: false, ports: [], never: [] };
+const local = { any: false, ports: [], never: [], sockets: [] };
 const isolation = isolationOf({ worktree: mine.worktree, repo, home, scratch, readOnly: false, user: homedir(), runtime: [], branch: mine.branch, local });
 const tip = (ref: string) => git(repo, 'rev-parse', ref);
 const inSandbox = (command: string) => {

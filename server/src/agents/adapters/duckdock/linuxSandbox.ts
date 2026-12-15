@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, sep } from 'node:path';
 import type { Isolation, ShutReads } from '../types.js';
 import { real } from './scope.js';
-import { BWRAP_MODE } from './bwrapRun.js';
+import { BWRAP_MODE, SEALED } from './bwrapRun.js';
 import { hasProgram, program } from './programs.js';
 
 export const BWRAP_RUNNER = fileURLToPath(new URL('./bwrapRun.ts', import.meta.url));
@@ -80,5 +80,6 @@ export function bwrapSetup(): BwrapSetup | null {
 export const bwrapReady = (): boolean => bwrapSetup() !== null;
 
 export function linuxConfined(command: string, isolation: Isolation, network: 'open' | 'local'): LinuxConfined {
-  return { file: program('self'), args: [...runner, 'outer', command, ...bwrapArgs(isolation, network, bwrapSetup()?.freshProc)] };
+  const sockets = isolation.local.sockets.length ? 'open' : SEALED;
+  return { file: program('self'), args: [...runner, 'outer', sockets, command, ...bwrapArgs(isolation, network, bwrapSetup()?.freshProc)] };
 }

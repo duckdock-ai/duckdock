@@ -11,6 +11,7 @@ import { ownPorts } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
+import { grantedSockets } from '../settings/config.js';
 
 const PROTECTED = [/(^|\/)\.env(\.|$)/, /(^|\/)\.git\//, /(^|\/)id_(rsa|ed25519)/, /\.pem$/];
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', PATCH_TOOL]);
@@ -54,10 +55,11 @@ const hostAsked = (input: Record<string, unknown>): string => (input.port ? `${S
 
 export function localReachOf(rules: string[] | null, own: number[] = []): LocalReach {
   const never = ownPorts();
-  if (!rules) return { any: true, ports: own.filter((port) => !never.includes(port)), never };
+  const sockets = grantedSockets();
+  if (!rules) return { any: true, ports: own.filter((port) => !never.includes(port)), never, sockets };
   const local = rules.map(hostParts).filter((rule) => isLocalName(rule.name));
   const ports = [...local.flatMap((rule) => (rule.port === null ? [] : [rule.port])), ...own];
-  return { any: local.some((rule) => rule.anyPort), ports: [...new Set(ports)].filter((port) => !never.includes(port)), never };
+  return { any: local.some((rule) => rule.anyPort), ports: [...new Set(ports)].filter((port) => !never.includes(port)), never, sockets };
 }
 export const localAllowed = (port: number | null, reach: LocalReach): boolean => port !== null && !reach.never.includes(port) && (reach.any || reach.ports.includes(port));
 

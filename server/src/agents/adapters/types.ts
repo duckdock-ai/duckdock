@@ -92,7 +92,7 @@ export interface RunSpec {
   pluginParts?: { skills: SkillRef[]; mcp: Record<string, ToolSpec> };
 }
 
-export interface LocalReach { any: boolean; ports: number[]; never: number[] }
+export interface LocalReach { any: boolean; ports: number[]; never: number[]; sockets: string[] }
 export interface ShutReads { folders: string[]; passable: string[]; kept: string[]; loose: string[] }
 export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach; shut?: ShutReads }
 

@@ -21,7 +21,7 @@ const outside = join(root, 'outside.txt');
 for (const folder of [work, scratch, secrets, hooks]) mkdirSync(folder, { recursive: true });
 writeFileSync(join(secrets, 'key'), 'secret');
 writeFileSync(join(root, 'token'), 'token');
-const isolation: Isolation = { write: [work, scratch], read: [work], denyRead: [secrets, join(root, 'token')], denyWrite: [hooks], local: { any: false, ports: [], never: [] } };
+const isolation: Isolation = { write: [work, scratch], read: [work], denyRead: [secrets, join(root, 'token')], denyWrite: [hooks], local: { any: false, ports: [], never: [], sockets: [] } };
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const placeOf = (proxy: string | null): ShellPlace => ({ scope: scopeOf(work, [], scratch), env: { PATH: process.env.PATH ?? '' }, isolation, proxy });
@@ -50,7 +50,7 @@ function importedBy(file: string, seen = new Set<string>()): Set<string> {
 
 test('the runner of the sandbox and every module it imports stay readable when the server lives in the home folder', () => {
   const home = dirname(dirname(dirname(BWRAP_RUNNER)));
-  const placed = isolationOf({ worktree: work, repo: work, home: root, scratch, readOnly: false, user: home, runtime: [], branch: null, local: { any: false, ports: [], never: [] } });
+  const placed = isolationOf({ worktree: work, repo: work, home: root, scratch, readOnly: false, user: home, runtime: [], branch: null, local: { any: false, ports: [], never: [], sockets: [] } });
   const modules = [...importedBy(BWRAP_RUNNER)];
   expect(modules.length).toBeGreaterThan(1);
   for (const module of modules) expect(placed.denyRead.filter((hidden) => module === hidden || module.startsWith(`${hidden}/`))).toEqual([]);
