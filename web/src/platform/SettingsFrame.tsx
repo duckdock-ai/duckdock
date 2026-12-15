@@ -123,8 +123,8 @@ export function Crumbs({ trail }: { trail: Crumb[] }) {
 
 export const backOf = (trail: Crumb[]) => trail.findLast((crumb, i) => crumb.open && i < trail.length - 1)?.open;
 
-interface FrameProps { trail: Crumb[]; title?: string; icon?: ReactNode; badge?: ReactNode; lead?: string; aside?: ReactNode; search?: SearchEntry[]; children: ReactNode }
-export function SettingsFrame({ trail, title, icon, badge, lead, aside, search, children }: FrameProps) {
+interface FrameProps { trail: Crumb[]; title?: string; icon?: ReactNode; badge?: ReactNode; lead?: string; aside?: ReactNode; search?: SearchEntry[]; footer?: ReactNode; children: ReactNode }
+export function SettingsFrame({ trail, title, icon, badge, lead, aside, search, footer, children }: FrameProps) {
   useBackOnEscape(backOf(trail));
   return (
     <div className="settings-frame">
@@ -141,6 +141,7 @@ export function SettingsFrame({ trail, title, icon, badge, lead, aside, search, 
           {children}
         </div>
       </div>
+      {footer}
     </div>
   );
 }

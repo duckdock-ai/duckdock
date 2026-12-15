@@ -148,6 +148,15 @@ test('a wrong pasted key is told apart from a missing sign-in', async () => {
   expect(JSON.parse(wrong.text).error).toContain('not the key of this machine');
 }, TEST_WITHIN_MS);
 
+test('the sign-in screen answers in the language of the browser, not of the server', async () => {
+  const russian = await send({ method: 'POST', path: '/api/session/local', headers: { ...pageHeaders(), 'accept-language': 'ru-RU,ru;q=0.9' }, body: JSON.stringify({ key: 'not-the-key' }) });
+  expect(JSON.parse(russian.text).error).toContain('Это не ключ этой машины');
+  const english = await send({ method: 'POST', path: '/api/session/local', headers: { ...pageHeaders(), 'accept-language': 'en' }, body: JSON.stringify({ key: 'not-the-key' }) });
+  expect(JSON.parse(english.text).error).toContain('not the key of this machine');
+  const session = z.object({}).passthrough().parse(JSON.parse((await send({ method: 'GET', path: '/api/session' })).text));
+  expect(session).not.toHaveProperty('language');
+}, TEST_WITHIN_MS);
+
 test('the owner sees each signed-in browser and can sign one out', async () => {
   const cookie = cookieOf(await signInByKey());
   const listed = z.object({ key_file: z.string(), browsers: z.array(z.object({ id: z.string(), created: z.number(), last_used: z.number(), current: z.boolean() })) });

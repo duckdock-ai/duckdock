@@ -297,16 +297,14 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
   const saveBar = <SaveBar dirty={dirty} canSave={!!name.trim() && !!branch.trim()} label={t.settings.unsaved} saveLabel={t.common.save} onSave={save} />;
   if (!part) {
     return (
-      <SettingsFrame trail={[home, { label: t.settings.projectSettings }]} title={project.name} {...projectHero(t, project, state, others)} lead={t.settings.leads.project ?? ''} search={search}>
+      <SettingsFrame trail={[home, { label: t.settings.projectSettings }]} title={project.name} {...projectHero(t, project, state, others)} lead={t.settings.leads.project ?? ''} search={search} footer={saveBar}>
         <ProjectHome project={project} open={open} />
-        {saveBar}
       </SettingsFrame>
     );
   }
   return (
-    <SettingsFrame trail={[home, projectHome, { label: t.settings.projectParts[part] }]} title={t.settings.projectParts[part]} lead={t.settings.partHints[part]} search={search}>
+    <SettingsFrame trail={[home, projectHome, { label: t.settings.projectParts[part] }]} title={t.settings.projectParts[part]} lead={t.settings.partHints[part]} search={search} footer={saveBar}>
       {bodies[part]()}
-      {saveBar}
     </SettingsFrame>
   );
 }

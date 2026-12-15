@@ -4,7 +4,7 @@ import { api, PASS, START, type Pipeline, type PipelineGraph, type Point, type P
 import { fromFlow, isGroup, isStage, isSticky, kindText, placedAll, stepIssue, toFlow, type FlowNode, type RouteEdge, type StageData, type StageNode } from './Flow';
 import { tidyPlaces } from './flowTidy';
 import type { LineRoute } from './flowLines';
-import { routeOrder, STEP_ID_CHARS, withAddedLine, withLineMoved, withLink, withoutStep, withPasted, withPatch, withStepAt, withStepOn, type Diagram } from './flowGraph';
+import { routeLayers, STEP_ID_CHARS, withAddedLine, withLineMoved, withLink, withoutStep, withPasted, withPatch, withStepAt, withStepOn, type Diagram } from './flowGraph';
 import { useT, type Dict } from '../platform/i18n';
 import type { PickedStep } from './stepPicks';
 import { STICKY, type StickyData } from './FlowSticky';
@@ -167,7 +167,7 @@ export function useFlowEditor(state: State, project: Project | undefined, notify
   return {
     id, name, setName, maxLoops, setMaxLoops, nodes, edges, onNodesChange, onEdgesChange, history, dirty, open, save, graph, fail,
     saved: state.pipelines.find((p) => p.id === id),
-    order: routeOrder(edges),
+    layers: routeLayers(edges),
     selected: nodes.find((n): n is StageNode => isStage(n) && !!n.selected),
     selectedCount: nodes.filter((n) => isStage(n) && n.selected).length,
     ...ops,

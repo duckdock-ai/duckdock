@@ -52,7 +52,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { useFeedWindow } from '../platform/useFeedWindow';
 import { shownStatusOf, StatusLine } from './StatusLine';
 import { HeldBar, QuestionBar, StoppedBar } from './WaitBars';
-import { api, tellTask, statusesOf, STATUS_EVENT, type ProjectStatus, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
+import { agentLine, api, tellTask, statusesOf, STATUS_EVENT, type ProjectStatus, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
 import { MiniRoute } from '../flows/MiniRoute';
@@ -232,7 +232,7 @@ function TaskTitle({ task, editable, act }: { task: Task; editable: boolean; act
 function routeChoices(state: State, project: Project, t: Dict): Choice[] {
   return [
     ...state.pipelines.map((p) => ({ value: `p:${p.id}`, label: p.name, icon: 'pipelines' as const, group: t.task.pickPipelines, hint: [t.pipelines.stageCount(p.stages.length), project.pipeline_id === p.id ? t.pipelines.defaultIn(project.name) : ''].filter(Boolean).join(' · '), body: <MiniRoute flow={p} agents={state.agents} /> })),
-    ...state.agents.map((a) => ({ value: `a:${a.id}`, label: a.name, group: t.task.pickAgents, hint: [a.role, a.runtime].filter(Boolean).join(' · '), mark: <Blob look={lookOf(a)} size={ROUTE_BLOB} /> })),
+    ...state.agents.map((a) => ({ value: `a:${a.id}`, label: a.name, group: t.task.pickAgents, hint: agentLine(a, state.runtimes), mark: <Blob look={lookOf(a)} size={ROUTE_BLOB} /> })),
   ];
 }
 

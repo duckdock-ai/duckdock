@@ -219,7 +219,7 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
       <div className="model-row-head">
         <button type="button" className="model-row-name" aria-expanded={open} onClick={() => setOpen(!open)}>
           <ServiceIcon icon={offered?.icon} name={current.name} />
-          <span className="plugin-text"><Text weight="semibold">{current.name}</Text><Text type="supporting" color="secondary" maxLines={1}>{accessLine(t, current)}</Text></span>
+          <span className="plugin-text"><Text weight="semibold" maxLines={1}>{current.name}</Text><Text type="supporting" color="secondary" maxLines={1}>{accessLine(t, current)}</Text></span>
         </button>
         <StatusDot variant={checking ? 'warning' : DOT[state]} isPulsing={checking} label={stateText(t, current)} />
         <Text weight="medium">{checking ? t.connections.checking : stateText(t, current)}</Text>

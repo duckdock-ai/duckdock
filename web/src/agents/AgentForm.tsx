@@ -274,8 +274,8 @@ function useAgentDraft(draft: Owned | null, setForm: (change: (f: Form) => Form)
   } : null, (key, value) => setForm((f) => ({ ...f, ...formValue(key, value) })));
 }
 
-interface FrameParts { trail: Crumb[]; title: string; icon?: ReactNode; badge?: ReactNode; actions?: ReactNode; onClose?: () => void; children: ReactNode }
-function DialogFrame({ trail, title, actions, onClose, children }: FrameParts) {
+interface FrameParts { trail: Crumb[]; title: string; icon?: ReactNode; badge?: ReactNode; actions?: ReactNode; onClose?: () => void; footer?: ReactNode; children: ReactNode }
+function DialogFrame({ trail, title, actions, onClose, footer, children }: FrameParts) {
   return (
     <div className="agent-dialog">
       <header className="agent-dialog-head">
@@ -284,6 +284,7 @@ function DialogFrame({ trail, title, actions, onClose, children }: FrameParts) {
         {actions && <div className="row end">{actions}</div>}
       </header>
       {children}
+      {footer}
     </div>
   );
 }
@@ -317,10 +318,9 @@ export function AgentForm(props: Props) {
   const actions = <AgentActions agent={agent} canSave={canSave} onSave={save} onGiveTask={onGiveTask} onRemove={onDeleted ? remove : undefined} />;
   const Frame = inDialog ? DialogFrame : PageFrame;
   return (
-    <Frame trail={trail} onClose={onClose} {...(part ? { title: partTitle(t, part) } : { title: name, icon: <Blob look={lookOf({ id: agent?.id ?? NEW_LOOK, look: form.look, role: form.role })} size={HERO_BLOB} />, badge: place?.badge, actions })}>
+    <Frame trail={trail} onClose={onClose} {...(part ? { title: partTitle(t, part) } : { title: name, icon: <Blob look={lookOf({ id: agent?.id ?? NEW_LOOK, look: form.look, role: form.role })} size={HERO_BLOB} />, badge: place?.badge, actions })} footer={agent && <SaveBar dirty={dirty} canSave={canSave} label={t.settings.unsaved} saveLabel={t.common.save} point={saveMark()} onSave={() => { void save(); }} />}>
       {draft && <DraftNote draft={draft.draft} notify={notify} />}
       {part ? <PartBody part={part} shared={shared} /> : <AgentHome shared={shared} open={setPart} />}
-      {agent && <SaveBar dirty={dirty} canSave={canSave} label={t.settings.unsaved} saveLabel={t.common.save} point={saveMark()} onSave={() => { void save(); }} />}
     </Frame>
   );
 }
@@ -336,8 +336,8 @@ function AgentActions({ agent, canSave, onSave, onGiveTask, onRemove }: { agent:
   );
 }
 
-function PageFrame({ trail, title, icon, badge, actions, children }: FrameParts) {
-  return <SettingsFrame trail={trail} title={title} icon={icon} badge={badge} aside={actions}>{children}</SettingsFrame>;
+function PageFrame({ trail, title, icon, badge, actions, footer, children }: FrameParts) {
+  return <SettingsFrame trail={trail} title={title} icon={icon} badge={badge} aside={actions} footer={footer}>{children}</SettingsFrame>;
 }
 
 export function AgentDialog({ onClose, ...props }: Omit<Props, 'inDialog'> & { onClose: () => void }) {

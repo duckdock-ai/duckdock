@@ -123,8 +123,8 @@ function AgentPart({ data, set, state, onAgent }: Pick<Props, 'data' | 'set' | '
   const agent: Agent | undefined = state.agents.find((a) => a.id === data.agent_id);
   return (
     <div className="ndv-fields">
-      <AgentField agents={state.agents} value={data.agent_id} byTask={data.kind === STEP.work} onChange={(id) => set({ agent_id: id })} onAgent={onAgent} />
-      {agent && <AgentSummary agent={agent} onEdit={() => onAgent(agent.id)} />}
+      <AgentField agents={state.agents} runtimes={state.runtimes} value={data.agent_id} byTask={data.kind === STEP.work} onChange={(id) => set({ agent_id: id })} onAgent={onAgent} />
+      {agent && <AgentSummary agent={agent} runtimes={state.runtimes} onEdit={() => onAgent(agent.id)} />}
     </div>
   );
 }

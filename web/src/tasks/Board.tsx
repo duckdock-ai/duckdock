@@ -35,7 +35,7 @@ import { HowStatuses, agentSteps, routeText } from '../platform/StatusRules';
 import { shownStatusOf } from './StatusLine';
 import { Popover } from '@astryxdesign/core/Popover';
 import { ask } from '../platform/confirm';
-import { api, LOCAL_PLACE, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isEpic, statusesOf, epicProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
+import { api, engineLabel, LOCAL_PLACE, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isEpic, statusesOf, epicProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { WatchCardLine } from './WatchLine';
@@ -339,7 +339,7 @@ function CardPulls({ task }: { task: Task }) {
 
 function routeOwner(t: Dict, task: Task, state: State): string {
   const { stage, agent } = taskRoute(task, state);
-  if (agent) return `${agent.name} · ${agent.runtime}`;
+  if (agent) return `${agent.name} · ${engineLabel(state.runtimes, agent.runtime)}`;
   return stage ? performerText(t, stage, state.agents) : t.board.withoutAgent;
 }
 
@@ -505,7 +505,7 @@ function WorkerChoice({ state, route, worker, onPick }: WorkerProps) {
     const named = [...new Set(work.map((s) => state.agents.find((a) => a.id === s.agent_id)?.name ?? s.agent_id))].join(', ');
     return <Selector label={t.board.worker} description={t.board.setsWorkers(named)} isDisabled options={[{ value: '', label: named }]} value="" onChange={() => undefined} />;
   }
-  const options = [{ value: '', label: t.board.workerAuto }, ...state.agents.map((a) => ({ value: a.id, label: t.route.agent(a.name, a.runtime) }))];
+  const options = [{ value: '', label: t.board.workerAuto }, ...state.agents.map((a) => ({ value: a.id, label: t.route.agent(a.name, engineLabel(state.runtimes, a.runtime)) }))];
   return <Selector label={t.board.worker} description={t.board.workerHint} options={options} value={worker} onChange={(v) => onPick(v ?? '')} />;
 }
 

@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { InternationalizationProvider } from '@astryxdesign/core/i18n';
+import ruRU from '@astryxdesign/core/locales/ru-RU.generated.js';
 
 export type Language = 'ru' | 'en';
 
@@ -299,6 +301,7 @@ const ru = {
     returns: 'Возвращали',
     of: (n: number, of: number) => `${n} из ${of}`,
     vs: 'к прошлой неделе',
+    minutes: (n: number) => `${n} мин`,
     hours: (n: number) => `${n} ч`,
     days: (n: number) => `${n} дн`,
     byDay: 'Сделано и застряло по дням',
@@ -2065,6 +2068,7 @@ const ru = {
     tabSettings: 'Настройки',
     words: (route: string, loops: number) => `Задача → ${route} → вы. Кругов доработки не больше ${loops}.`,
     wordsBack: (name: string) => `; замечания ↩ ${name}`,
+    wordsTogether: (steps: string) => `одновременно: ${steps}`,
     lacks: 'Чего не хватает, чтобы пайплайн мог работать:', cannotRun: (why: string) => `Задача остановится и будет ждать вас: ${why}`,
     wordsEmpty: 'Шагов пока нет. Добавьте первый шаг работы.',
     kind: 'Тип',
@@ -2808,6 +2812,7 @@ const en: Dict = {
     returns: 'Returned',
     of: (n, of) => `${n} of ${of}`,
     vs: 'vs last week',
+    minutes: (n) => `${n} min`,
     hours: (n) => `${n} h`,
     days: (n) => `${n} d`,
     byDay: 'Done and stuck by day',
@@ -4506,6 +4511,7 @@ const en: Dict = {
     tabSettings: 'Settings',
     words: (route, loops) => `Task → ${route} → you. No more than ${loops} revision rounds.`,
     wordsBack: (name) => `; remarks ↩ ${name}`,
+    wordsTogether: (steps) => `at once: ${steps}`,
     lacks: 'What the pipeline lacks to run:', cannotRun: (why: string) => `The task will stop and wait for you: ${why}`,
     wordsEmpty: 'No steps yet. Add the first work step.',
     kind: 'Type',
@@ -4912,13 +4918,19 @@ let current: Dict = ru;
 export const currentDict = () => current;
 
 const I18nContext = createContext<Dict>(ru);
+const ASTRYX_LOCALE: Record<Language, string> = { ru: 'ru-RU', en: 'en' };
+const ASTRYX_MESSAGES = { 'ru-RU': ruRU };
 
 export function I18nProvider({ language, children }: { language: Language; children: ReactNode }) {
   useEffect(() => {
     current = dictionaries[language];
     document.documentElement.lang = language;
   }, [language]);
-  return <I18nContext.Provider value={dictionaries[language]}>{children}</I18nContext.Provider>;
+  return (
+    <InternationalizationProvider locale={ASTRYX_LOCALE[language]} messages={ASTRYX_MESSAGES}>
+      <I18nContext.Provider value={dictionaries[language]}>{children}</I18nContext.Provider>
+    </InternationalizationProvider>
+  );
 }
 
 export function useT(): Dict {

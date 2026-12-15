@@ -3,15 +3,16 @@ import type { ScoreGroup, ScoreSum, TaskScore } from '../../../server/src/shapes
 import { SettingGroup, SettingRow } from './SettingRows';
 import { useT, type Dict } from './i18n';
 import { tokensCount } from './PulseNote';
+import { durationOf } from './duration';
 
-const HOURS_IN_DAY = 24;
-const TENTHS = 10;
 const NONE = '—';
 
 export const hoursOf = (t: Dict, hours: number | null): string => {
   if (hours === null) return NONE;
-  return hours < HOURS_IN_DAY ? t.week.hours(Math.max(1, Math.round(hours))) : t.week.days(Math.round((hours / HOURS_IN_DAY) * TENTHS) / TENTHS);
+  const { unit, value } = durationOf(hours);
+  return t.week[unit](value);
 };
+
 const costOf = (t: Dict, tokens: number | null): string => (tokens === null ? NONE : tokensCount(t, tokens));
 const shareOf = (sum: ScoreSum): string => (sum.first_time_share === null ? NONE : `${sum.first_time_share}%`);
 

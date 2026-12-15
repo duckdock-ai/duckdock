@@ -266,7 +266,7 @@ export function App() {
   const intro = useIntro(state, project, go, setLayout);
   const [follow, setFollow] = useAgentShows(me, language, (shown) => { withPanel(); go({ ...(shown.project_id ? { project: shown.project_id } : {}), view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) }); }, notify, withPanel);
 
-  if (session && !session.signed_in) return <Entrance session={session} onIn={() => { reloadSession(); void load(); }} />;
+  if (session && !session.signed_in) return <I18nProvider language={language}><Entrance session={session} onIn={() => { reloadSession(); void load(); }} /></I18nProvider>;
   if (!state || !session) return <I18nProvider language={language}><BootScreen /></I18nProvider>;
 
   const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); go({ project: id, task: null, modal: null }); };
@@ -281,7 +281,7 @@ export function App() {
       <PluginActionsProvider value={actionsOf(state)}>
       <MeContext.Provider value={me}>
       <ConfirmHost />
-      <div className="app">
+      <div className="app" key={language}>
         {!online && <div className="offline" role="alert">{t.app.offline(<code>duckdock server start</code>)}</div>}
 
         <div className="frame">
