@@ -1,5 +1,5 @@
 import { deliver, type StreamHandlers } from '../../../server/src/platform/stream.shared.js';
-import { HERE_REFUSE, stepOf, type HereAsk, type HereLineShown, type HereLive, type HereNow, type HereStep } from '../../../server/src/here/here.shared.js';
+import { HERE_REFUSE, stepOf, type HereAsk, type HereLineShown, type HereLive, type HereNow, type HereStep, type TurnChange } from '../../../server/src/here/here.shared.js';
 import { theme } from '../lib/output.js';
 import type { Entities, Event } from '../chat/client.js';
 import type { Key, KeyName } from '../chat/keys.js';
@@ -11,7 +11,7 @@ import { otherLine, stepLine } from '../chat/view.js';
 import { w } from '../chat/words.js';
 import { here } from './client.js';
 import { HERE_SLASH, HERE_ALIASES, hereSlash } from './slash.js';
-import { askLines, modeLabel, optionLabel, replyOf, stepLines } from './view.js';
+import { askLines, confirmsUndo, modeLabel, optionLabel, replyOf, stepLines, undoLines } from './view.js';
 
 const HISTORY_LINES = 40;
 const NOTHING: HereLive = { tool: '', pulse: null, context: null };
@@ -22,6 +22,7 @@ export class HereSession {
   private live: HereLive = NOTHING;
   private queued: string[] = [];
   private asking: HereAsk | null = null;
+  private undoing = false;
   private noting = false;
   private steps = new Map<number, HereStep>();
   private whole: string[] | null = null;
@@ -167,7 +168,19 @@ export class HereSession {
     else this.composer.edit(name);
   }
 
+  offerUndo(changes: TurnChange[]): string[] {
+    this.undoing = changes.length > 0;
+    return undoLines(changes, this.talk.width);
+  }
+
+  private async answerUndo(said: string) {
+    this.undoing = false;
+    if (!confirmsUndo(said)) { this.talk.print([theme.muted(`  ${w().here.undoKept}`)]); return; }
+    await here.undo(this.id).catch((e) => this.fail(e));
+  }
+
   private async escape() {
+    if (this.undoing) { await this.answerUndo(''); return; }
     const ask = this.asking;
     if (ask) { this.asking = null; this.noting = false; await here.answer(ask.id, HERE_REFUSE, '').catch((e) => this.fail(e)); return; }
     if (this.talk.busy) await here.stop(this.id).catch((e) => this.fail(e));
@@ -186,6 +199,7 @@ export class HereSession {
     if (!text) return;
     const parsed = parseNamed(text, HERE_SLASH, HERE_ALIASES);
     this.composer.take();
+    if (this.undoing) { await this.answerUndo(text); return; }
     if (parsed.kind === 'slash') { await hereSlash(this, parsed.name, parsed.args).catch((e) => this.fail(e)); return; }
     const ask = this.asking;
     if (ask && this.noting) { await this.reply(ask, HERE_REFUSE, text); return; }
