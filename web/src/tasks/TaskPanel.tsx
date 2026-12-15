@@ -20,7 +20,7 @@ import { sendingAccept } from '../platform/held';
 import { moverName, Said } from '../platform/Said';
 import { PlanList } from '../platform/PlanList';
 import { PLAN_EVENT } from '../../../server/src/agents/plan.shared';
-import { PulseNote, tokensText, tokensDetail, spentOf, tokensCount, tookText } from '../platform/PulseNote';
+import { PulseNote, tokensText, tokensDetail, tokensOf, tokensCount, tookText } from '../platform/PulseNote';
 import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
@@ -89,7 +89,7 @@ export function Account({ task, notify }: { task: Task; notify: (m: string) => v
         </div>
       )}
       {review && <div className="account-part"><Text type="label">{t.task.accountReview(review.by, review.verdict === 'pass', review.findings)}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{review.summary}</Markdown></div>}
-      {(task.loops > 0 || spentOf(task) > 0) && <Text type="supporting" color="secondary" hasTabularNumbers>{t.task.accountSpent(task.loops, tokensCount(t, spentOf(task)))}</Text>}
+      {(task.loops > 0 || tokensOf(task) > 0) && <Text type="supporting" color="secondary" hasTabularNumbers>{t.task.accountSpent(task.loops, tokensCount(t, tokensOf(task)))}</Text>}
     </section>
   );
 }
@@ -282,7 +282,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
       {task.watch && <div className="prop"><dt>{t.task.propWatch}</dt><dd><WatchFact task={task} watch={task.watch} act={act} /></dd></div>}
       {inRelease && <div className="prop"><dt>{t.release.prop}</dt><dd><button type="button" className="link" onClick={() => showTask(inRelease.project_id, inRelease.id)}>{inRelease.title}</button></dd></div>}
       <TaskOutcome task={task} />
-      {(spentOf(task) > 0 || task.loops > 0) && (
+      {(tokensOf(task) > 0 || task.loops > 0) && (
         <div className="prop"><dt>{t.task.propCost}</dt><dd className="prop-spent"><span title={tokensDetail(t, task)}><Text hasTabularNumbers>{[tokensText(t, task), task.loops > 0 ? t.common.reworks(task.loops) : ''].filter(Boolean).join(' · ')}</Text></span><TaskSpend task={task} /></dd></div>
       )}
     </dl>

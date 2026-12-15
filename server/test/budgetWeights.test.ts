@@ -21,7 +21,7 @@ test('a budget weighs tokens by price, so a cached run does not use it up at ful
   updateProject(project.id, { daily_budget_tokens: WEIGHTED + 1, task_budget_tokens: WEIGHTED + 1 });
   expect(overBudget(now(), task)).toBe('');
   updateProject(project.id, { daily_budget_tokens: WEIGHTED, task_budget_tokens: 0 });
-  expect(overBudget(now(), task)).toContain('daily token limit');
+  expect(overBudget(now(), task)).toContain('daily weighted token limit');
 });
 
 test('a spent daily budget stops the lead agent and the memory review before any model call', async () => {

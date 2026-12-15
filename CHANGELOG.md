@@ -188,6 +188,9 @@ Most of these changes come from security fixes. Each one asks something of you o
 - Tool lines in the task feed show paths inside the copy correctly on macOS.
 - The setup screens show every working model and the steps truly left.
 - The address hint of a model server says which API format it expects and whether `/v1` belongs.
+- Token numbers agree: a task, its summary, its runs, the board and Today count new input and output
+  with cache reads apart, and the figure weighted by price, used by limits, budgets and spending, is
+  labelled "weighted".
 - The Linux sandbox starts however many folders the home folder holds, and the sandbox starts much
   faster on macOS and Linux.
 - Working copies of one repository are made in turn, so parallel branches no longer break each other.

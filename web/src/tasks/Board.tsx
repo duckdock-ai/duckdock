@@ -1,4 +1,4 @@
-import { spentOf, tokensCount } from '../platform/PulseNote';
+import { tokensOf, tokensCount } from '../platform/PulseNote';
 import { TaskWatchers } from '../settings/People.ee';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { PagePicker } from '../platform/PagePicker';
@@ -374,12 +374,12 @@ function CardActivity({ task, stalled, now }: { task: Task; stalled: boolean; no
 
 function CardSpend({ task, now }: { task: Task; now: number }) {
   const t = useT();
-  if (!(task.status === 'running' || spentOf(task) > 0 || task.loops > 0)) return null;
+  if (!(task.status === 'running' || tokensOf(task) > 0 || task.loops > 0)) return null;
   return (
     <div className="card-meta">
       {task.status === 'running' && <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(task.run_started, now, t)}</Text>}
       {task.loops > 0 && <Text type="supporting" color="secondary">{t.common.reworks(task.loops)}</Text>}
-      {spentOf(task) > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, spentOf(task))}</Text>}
+      {tokensOf(task) > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, tokensOf(task))}</Text>}
     </div>
   );
 }

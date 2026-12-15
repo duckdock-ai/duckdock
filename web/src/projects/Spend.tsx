@@ -1,5 +1,5 @@
 import { SettingGroup, SettingRow } from '../platform/SettingRows';
-import { spentOf, tokensCount, tokensDetail, tokensText } from '../platform/PulseNote';
+import { weightedSpent, tokensCount, tokensDetail, tokensText, weightedCount } from '../platform/PulseNote';
 import { addSpent } from '../../../server/src/shapes/tokens.shared';
 import { useEffect, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
@@ -29,7 +29,7 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
   useEffect(() => { api<ProjectSpend>(`/projects/${project.id}/spend`).then(setSpend).catch(() => setSpend(null)); }, [project.id, spentToday]);
   const same = perTask === (project.task_budget_tokens ?? NO_LIMIT) && perDay === (project.daily_budget_tokens ?? NO_LIMIT) && perWeek === (project.weekly_budget_tokens ?? NO_LIMIT);
   const save = () => api(`/projects/${project.id}`, 'PATCH', { task_budget_tokens: perTask, daily_budget_tokens: perDay, weekly_budget_tokens: perWeek }).then(() => notify(words.saved)).catch((e: Error) => notify(e.message));
-  const shown = spend ? KINDS.filter((kind) => spentOf(of(spend.week, kind)) > 0) : [];
+  const shown = spend ? KINDS.filter((kind) => weightedSpent(of(spend.week, kind)) > 0) : [];
   return (
     <SettingGroup title={words.title} hint={words.hint}>
       <div className="set-free spend">
@@ -53,14 +53,14 @@ export function SpendSettings({ project, spentToday, notify }: { project: Projec
 
 function SpendCell({ spent, whole = false }: { spent: KindSpend | typeof NONE; whole?: boolean }) {
   const t = useT();
-  return <td title={tokensDetail(t, spent)}>{whole ? tokensText(t, spent) || tokensCount(t, 0) : tokensCount(t, spentOf(spent))}</td>;
+  return <td title={tokensDetail(t, spent)}>{whole ? tokensText(t, spent) || tokensCount(t, 0) : weightedCount(t, weightedSpent(spent))}</td>;
 }
 
 export function TaskSpend({ task }: { task: Task }) {
   const t = useT();
   const [kinds, setKinds] = useState<KindSpend[]>([]);
   useEffect(() => { api<{ kinds: KindSpend[] }>(`/tasks/${task.id}/spend`).then((got) => setKinds(got.kinds)).catch(() => setKinds([])); }, [task.id, task.tokens_in, task.tokens_out, task.status]);
-  const spent = kinds.filter((row) => spentOf(row) > 0);
+  const spent = kinds.filter((row) => weightedSpent(row) > 0);
   if (spent.length < KINDS_WORTH_SPLITTING) return null;
-  return <Text type="supporting" color="secondary" hasTabularNumbers>{spent.map((row) => `${t.spend.kinds[row.kind]} ${tokensCount(t, spentOf(row))}`).join(' · ')}</Text>;
+  return <Text type="supporting" color="secondary" hasTabularNumbers>{spent.map((row) => `${t.spend.kinds[row.kind]} ${weightedCount(t, weightedSpent(row))}`).join(' · ')}</Text>;
 }

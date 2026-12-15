@@ -4,7 +4,7 @@ import { Said } from '../platform/Said';
 import { PlanList } from '../platform/PlanList';
 import { PLAN_EVENT } from '../../../server/src/agents/plan.shared';
 import { ChatComposer } from '@astryxdesign/core/Chat';
-import { PulseNote, spentOf, tokensCount, tookText } from '../platform/PulseNote';
+import { PulseNote, tokensOf, tokensCount, tookText } from '../platform/PulseNote';
 import { detailOf, SUBAGENT_EVENT, type CallDetail } from '../platform/callDetail';
 import { Button } from '@astryxdesign/core/Button';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
@@ -110,7 +110,7 @@ export function LiveSession({ task, state, onBack, onOpenTask, notify }: { task:
         <span className="feed-head">
           {agent && <Blob look={lookOf(agent)} size={16} busy={running} saying={task.activity} />}
           <Text type="supporting" color="secondary">
-            {[stage?.name, agent?.name, running ? (task.pulse ? '' : elapsed(task.run_started, now, t)) : t.status[task.status].title, spentOf(task) > 0 ? tokensCount(t, spentOf(task)) : ''].filter(Boolean).join(' · ')}
+            {[stage?.name, agent?.name, running ? (task.pulse ? '' : elapsed(task.run_started, now, t)) : t.status[task.status].title, tokensOf(task) > 0 ? tokensCount(t, tokensOf(task)) : ''].filter(Boolean).join(' · ')}
           </Text>
           {running && <PulseNote pulse={task.pulse} />}
         </span>
@@ -155,7 +155,7 @@ function FeedIdle({ tasks, onWatch, onMine, onBoard }: { tasks: Task[]; onWatch:
             <button key={task.id} type="button" className="feed-recent-row" onClick={() => onWatch(task.id)}>
               <StatusMark status={task.status} label={t.status[task.status].title} />
               <span className="feed-recent-title">{task.title}</span>
-              <small>{[t.status[task.status].title, spentOf(task) > 0 ? tokensCount(t, spentOf(task)) : ''].filter(Boolean).join(' · ')}</small>
+              <small>{[t.status[task.status].title, tokensOf(task) > 0 ? tokensCount(t, tokensOf(task)) : ''].filter(Boolean).join(' · ')}</small>
             </button>
           ))}
         </div>

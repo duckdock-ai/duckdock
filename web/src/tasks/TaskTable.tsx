@@ -1,4 +1,4 @@
-import { spentOf, tokensCount } from '../platform/PulseNote';
+import { tokensOf, tokensCount } from '../platform/PulseNote';
 import { useMemo } from 'react';
 import { taskMark } from './shownTasks';
 import { Blob, lookOf } from '../agents/Blob';
@@ -28,7 +28,7 @@ export function TaskTable({ tasks, schema, statuses, state, view, onView, openTa
       { id: 'status', name: t.table.status, key: (x) => { const shown = taskStatus(x, statuses); return shown ? statuses.indexOf(shown) : statuses.length; }, cell: (x) => <span className={`chip chip-${taskStatus(x, statuses)?.color ?? 'gray'}`}>{taskStatus(x, statuses)?.name ?? t.status[x.status].title}</span> },
       { id: 'step', name: t.table.step, dim: true, cell: step },
       ...schema.map((p): Column<Task> => ({ id: p.id, name: p.name, minor: true, key: (x) => sortKey(p, valuesOf(x)[p.id]), cell: (x) => <PropValue prop={p} value={valuesOf(x)[p.id]} /> })),
-      { id: 'cost', name: t.table.cost, numeric: true, dim: true, minor: true, key: (x) => spentOf(x), cell: (x) => (spentOf(x) > 0 ? tokensCount(t, spentOf(x)) : '') },
+      { id: 'cost', name: t.table.cost, numeric: true, dim: true, minor: true, key: (x) => tokensOf(x), cell: (x) => (tokensOf(x) > 0 ? tokensCount(t, tokensOf(x)) : '') },
       { id: 'updated', name: t.table.updated, dim: true, minor: true, key: (x) => x.updated, cell: (x) => when(x.updated) },
       { id: 'quick', name: '', className: () => 'quick', cell: (x) => <TaskQuick task={x} act={act} notify={notify} onOpen={onOpen} /> },
     ];

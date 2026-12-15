@@ -9,6 +9,7 @@ export function splitOf(spent: Billed): Split {
   return { fresh: Math.max(0, spent.tokens_in - read - write), read, write, out: spent.tokens_out };
 }
 export const newOf = (spent: Billed): number => Math.max(0, spent.tokens_in - (spent.cache_read ?? 0));
+export const plainOf = (spent: Billed): number => newOf(spent) + spent.tokens_out;
 export const weightedOf = (spent: Billed): number => spent.weighted ?? 0;
 export const anySpent = (spent: Billed): boolean => spent.tokens_in + spent.tokens_out > 0;
 export function addSpent(a: Billed, b: Billed): Required<Billed> {

@@ -1,4 +1,4 @@
-import { spentOf, tokensCount, tokensDetail } from '../platform/PulseNote';
+import { tokensOf, tokensCount, tokensDetail, weightedCount } from '../platform/PulseNote';
 import { addSpent } from '../../../server/src/shapes/tokens.shared';
 import { byHuman } from '../../../server/src/shapes/performers.shared';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,7 @@ import { useNow } from '../platform/clock';
 import { showPipeline } from '../platform/route';
 import type { RunFacts } from '../../../server/src/shapes/score.shared';
 
-const factsText = (t: Dict, facts: RunFacts, ms: string): string => [t.score.runSteps(facts.steps), facts.returns > 0 ? t.score.returns(facts.returns) : '', facts.failed > 0 ? t.score.runFailed(facts.failed) : '', facts.weighted > 0 ? tokensCount(t, facts.weighted) : '', ms].filter(Boolean).join(' · ');
+const factsText = (t: Dict, facts: RunFacts, ms: string): string => [t.score.runSteps(facts.steps), facts.returns > 0 ? t.score.returns(facts.returns) : '', facts.failed > 0 ? t.score.runFailed(facts.failed) : '', facts.weighted > 0 ? weightedCount(t, facts.weighted) : '', ms].filter(Boolean).join(' · ');
 
 interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; started: number; ended: number | null; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number }
 interface Run { id: string; flow_id: string; flow_name: string; status: string; source: string; started: number; ended: number | null; steps: RunStep[]; facts: RunFacts }
@@ -42,7 +42,7 @@ export function RunStrip({ task, state, onOpen }: { task: Task; state: State; on
   const way = mainWay(pipeline);
   if (!way.length) return null;
   const used = run ? run.steps.reduce(addSpent, { tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0 }) : null;
-  const spent = used ? spentOf(used) : 0;
+  const spent = used ? tokensOf(used) : 0;
   return (
     <button type="button" className="run-strip" onClick={onOpen} aria-label={t.task.stripOpen}>
       <ol>
@@ -94,7 +94,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
                   <span className="run-step-name" title={step.name}>{step.name}</span>
                   <Text type="supporting" color="secondary">{doneBy(t, step)}</Text>
                   <span className="spacer" />
-                  {spentOf(step) > 0 && <span title={tokensDetail(t, step)}><Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, spentOf(step))}</Text></span>}
+                  {tokensOf(step) > 0 && <span title={tokensDetail(t, step)}><Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, tokensOf(step))}</Text></span>}
                   <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(step.started, step.ended ?? now, t)}</Text>
                   <Badge variant={variantOf(step.status)} label={step.status === 'done' && step.outcome ? t.steps.outcomes[step.outcome] ?? step.outcome : t.task.stepStates[step.status] ?? step.status} />
                 </summary>

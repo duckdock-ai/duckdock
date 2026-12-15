@@ -1,4 +1,4 @@
-import { spentOf, tokensCount } from '../platform/PulseNote';
+import { weightedSpent, weightedCount } from '../platform/PulseNote';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { ISOLATION_OFF } from '../projects/Isolation';
@@ -274,7 +274,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
       ),
     access: () => (<><div {...pointMark('setting', 'place_id')}><ProjectPlace project={project} places={state.places ?? []} notify={notify} /></div><div {...pointMark('setting', 'isolation')}><IsolationSettings project={project} notify={notify} /></div><div {...pointMark('setting', 'repo_settings')}><RepoSettingsTrust project={project} notify={notify} /></div><div {...pointMark('setting', 'environments')}><EnvironmentSettings project={project} state={state} notify={notify} /></div></>),
     automation: () => (<><div {...pointMark('setting', 'agents_start')}><AgentsStartSettings project={project} notify={notify} /></div>{settingsParts('automation').map(({ id, component: Part }) => <div key={id} {...pointMark('setting', id)}><Part project={project} state={state} notify={notify} /></div>)}</>),
-    spending: () => <div {...pointMark('setting', 'daily_budget_tokens')}><SpendSettings project={project} spentToday={(state.spend_today ?? []).filter((a) => a.project_id === project.id).reduce((sum, a) => sum + spentOf(a), 0)} notify={notify} /></div>,
+    spending: () => <div {...pointMark('setting', 'daily_budget_tokens')}><SpendSettings project={project} spentToday={(state.spend_today ?? []).filter((a) => a.project_id === project.id).reduce((sum, a) => sum + weightedSpent(a), 0)} notify={notify} /></div>,
     notices: () => <SettingGroup mark="notify" title={t.notices.rulesTitle} hint={t.notices.rulesHint}><div className="set-free">{rulesTable}</div></SettingGroup>,
     fields: () => (
         <>
@@ -331,7 +331,7 @@ function ProjectHome({ project, open }: { project: Project; open: Open }) {
     access: project.isolation === ISOLATION_OFF ? t.settings.notIsolated : t.settings.isolated,
     automation: project.agents_start === AGENTS_START_ON ? t.settings.startOnTheirOwn : t.settings.startByHand,
     fields: t.settings.fieldsMeta(statuses, fields),
-    spending: [project.daily_budget_tokens ? t.settings.dayLimitMeta(tokensCount(t, project.daily_budget_tokens)) : '', project.weekly_budget_tokens ? t.settings.weekLimitMeta(tokensCount(t, project.weekly_budget_tokens)) : ''].filter(Boolean).join(' · ') || t.settings.noLimitMeta,
+    spending: [project.daily_budget_tokens ? t.settings.dayLimitMeta(weightedCount(t, project.daily_budget_tokens)) : '', project.weekly_budget_tokens ? t.settings.weekLimitMeta(weightedCount(t, project.weekly_budget_tokens)) : ''].filter(Boolean).join(' · ') || t.settings.noLimitMeta,
   };
   const groups: HomeGroup[] = PROJECT_GROUPS.map((group) => ({
     key: group.id, title: t.settings.projectGroups[group.id].title, hint: t.settings.projectGroups[group.id].hint,

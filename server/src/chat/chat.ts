@@ -55,7 +55,7 @@ export const chatBusy = (projectId: string) => busy.has(projectId);
 import { outsideReach } from './leadReach.js';
 import { dockSkillsDir, listSkills } from '../knowledge/skills.js';
 import { DUCKDOCK_SKILL } from '../knowledge/skills.shared.js';
-import { leadCacheTtl } from '../shapes/tokens.shared.js';
+import { leadCacheTtl, plainOf } from '../shapes/tokens.shared.js';
 
 const LEAD_AGENT = 'Lead';
 const LEAD_MAX_TURNS = 40;
@@ -133,7 +133,7 @@ function spendOf(project: Project, place: LeadPlace, { kind, agent, person }: Ch
     ranOn(model: string) { spent.ranOn(model); },
     pulsed(next: Pulse) { spent.pulse(next); },
     subagent(one: SubagentSpend) { spent.subagent(one); },
-    tokens: () => { const total = spent.total(); return total.tokens_in + total.tokens_out; },
+    tokens: () => plainOf(spent.total()),
     end(ok: boolean) { endRunRow(id, ok ? 'ok' : 'error', spent.total(), spent.model()); announce({ type: 'state' }); },
   };
 }

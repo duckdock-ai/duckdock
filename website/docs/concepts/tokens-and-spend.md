@@ -25,10 +25,15 @@ DuckDock to see all four kinds.
 
 ## The weights
 
-A number of tokens is useful only when one token means about the same everywhere. A cache read costs a small
-part of fresh input, output costs several times more, and a small model costs less than a large one. So the
-totals DuckDock shows and the limits it checks weigh every run by the price of the model it ran on. The unit is
-one fresh input token of Claude Opus 5.5, the reference model. On that model:
+DuckDock shows two numbers, and each is labelled.
+
+- **Tokens** are new input and output: what the model read for the first time or wrote to the cache, plus
+  what it wrote. Cache reads are left out and shown beside it where the detail is shown. A task, its summary,
+  a run and its steps, the board, the live view and the status line show this number, so they always agree.
+- **Weighted tokens** are for comparing cost. A cache read costs a small part of fresh input, output costs
+  several times more, and a small model costs less than a large one. So the limits, a connection's budget in
+  tokens, the project spending and the score of a task weigh every run by the price of the model it ran on.
+  The unit is one fresh input token of Claude Opus 5.5, the reference model. On that model:
 
 | Kind | Weight |
 |---|---|
@@ -51,14 +56,14 @@ waited for a person. Other turns keep the usual five minutes.
 
 - **While an agent works**, its run shows a pulse: when it began, output tokens so far (<Label>↓ 120 tokens</Label>),
   and whether it is thinking. The number grows at the end of each model message, not letter by letter.
-- **The status line** at the bottom shows today's weighted total and, apart, what was read from the cache,
+- **The status line** at the bottom shows today's tokens and, apart, what was read from the cache,
   as in <Label>Today 1.2M tokens · 3.4M cached</Label>. Click it for <Label>Tokens today</Label>: the total by
   agent and the four kinds.
 - **A task** shows what it spent under <Label>Spent</Label>, split by kind of run when there is more than one.
   Every run of it keeps a record: the model it ran on, its tokens by kind, how long each tool call took,
   which calls failed, and what each sub-agent cost. The task feed shows how long each tool call took. Ask the
   lead agent for the spending of a task, or read it with `spend.task` and `task.report`.
-- **<Label>Settings › Project settings › Spending</Label>** shows today and the last seven days by kind of run:
+- **<Label>Settings › Project settings › Spending</Label>** shows today and the last seven days in weighted tokens, by kind of run:
   <Label>Work</Label>, <Label>Review</Label>, <Label>Doubt</Label>, <Label>Lessons</Label>,
   <Label>Lead agent</Label>, <Label>Memory of the conversation</Label>.
 - **Background work** is recorded too, each call as a run on the connection it went through: connection
@@ -102,9 +107,9 @@ A project has three limits, in <Label>Settings › Project settings › Spending
 
 | Limit | What happens past it |
 |---|---|
-| <Label>Token limit for a task</Label> (`task_budget_tokens`) | The task's run stops and the task waits for you. |
-| <Label>Token limit for a day</Label> (`daily_budget_tokens`) | Every task's run in the project stops, and the lead agent does not answer until tomorrow or until the limit is raised. |
-| <Label>Token limit for a week</Label> (`weekly_budget_tokens`) | The same, over the last seven days. |
+| <Label>Weighted token limit for a task</Label> (`task_budget_tokens`) | The task's run stops and the task waits for you. |
+| <Label>Weighted token limit for a day</Label> (`daily_budget_tokens`) | Every task's run in the project stops, and the lead agent does not answer until tomorrow or until the limit is raised. |
+| <Label>Weighted token limit for a week</Label> (`weekly_budget_tokens`) | The same, over the last seven days. |
 
 `0` means no limit. The limits count weighted tokens, with cache reads included at their small weight, and the
 tokens of sub-agents an agent starts count toward them too. DuckDock checks them before a run starts and
