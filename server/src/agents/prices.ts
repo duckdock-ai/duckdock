@@ -39,6 +39,10 @@ const REFERENCE = referencePrice();
 
 export const priceOf = (model: string): Price => catalogPrice(model) ?? REFERENCE;
 
+const PER_MILLION = 1_000_000;
+export const dollarsOf = (weighted: number): number => (weighted * REFERENCE.input) / PER_MILLION;
+export const weightedOfDollars = (dollars: number): number => Math.round((dollars * PER_MILLION) / REFERENCE.input);
+
 export function weightsOf(model: string): Weights {
   const price = priceOf(model);
   const unit = REFERENCE.input;
