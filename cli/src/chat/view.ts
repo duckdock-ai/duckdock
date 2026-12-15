@@ -56,7 +56,7 @@ export const decision = z.object({ task_id: z.string().optional(), summary: z.st
 function summaryLines(text: string): string[] {
   const done = worked.safeParse(parsed(text));
   if (!done.success) return [];
-  const parts = [w().worked(elapsed(done.data.ms)), done.data.steps ? w().steps(done.data.steps) : '', done.data.tokens ? w().tokens(shortCount(done.data.tokens)) : ''];
+  const parts = [w().worked(elapsed(done.data.ms)), done.data.steps ? w().steps(done.data.steps) : '', done.data.tokens ? w().tokens(done.data.tokens, shortCount(done.data.tokens)) : ''];
   return [theme.muted(`${INDENT}${parts.filter(Boolean).join(' · ')}`)];
 }
 
