@@ -87,6 +87,44 @@ export const compactedContext = (head: Message, summary: string, tail: Message[]
   ...tail.map(withoutThinking),
 ];
 
+export const PRUNE_MIN_CHARS = 1000;
+export const PRUNE_ENOUGH_SHARE = 0.6;
+const PRUNED_ARGS_CHARS = 120;
+export const PRUNED_MARK = '[old tool result:';
+export type KeepFull = (text: string) => string | null;
+export interface Pruned { context: Message[]; before: number; after: number; pruned: number; stripped: number }
+
+function callsById(context: Message[]): Map<string, Extract<Part, { type: 'tool_call' }>> {
+  const calls = new Map<string, Extract<Part, { type: 'tool_call' }>>();
+  for (const message of context) for (const part of message.parts) if (part.type === 'tool_call') calls.set(part.id, part);
+  return calls;
+}
+
+function prunedPart(part: Part, calls: Map<string, Extract<Part, { type: 'tool_call' }>>, keep: KeepFull): Part | null {
+  if (part.type !== 'tool_result' || part.text.length < PRUNE_MIN_CHARS || part.text.startsWith(PRUNED_MARK)) return null;
+  const file = keep(part.text);
+  if (!file) return null;
+  const call = calls.get(part.id);
+  const asked = call ? `${call.name} ${JSON.stringify(call.input).slice(0, PRUNED_ARGS_CHARS)}` : 'a tool';
+  const images = part.pictures.length ? `, ${part.pictures.length} old image(s) left out` : '';
+  return { ...part, pictures: [], text: `${PRUNED_MARK} ${part.text.length} chars of ${asked}${images}; the full text is in ${file}: Read it in parts or Grep it if you need it again]` };
+}
+
+export function prunedContext(context: Message[], window: number | null, keep: KeepFull): Pruned {
+  const from = keptFrom(context, keptTokens(window));
+  const calls = callsById(context);
+  let pruned = 0;
+  let firstCut = context.length;
+  const cut = context.map((message, at) => {
+    if (at === 0 || at >= from) return message;
+    const parts = message.parts.map((part) => { const short = prunedPart(part, calls, keep); if (short) { pruned += 1; firstCut = Math.min(firstCut, at); } return short ?? part; });
+    return { ...message, parts };
+  });
+  const shorter = cut.map((message, at) => (at > firstCut ? withoutThinking(message) : message));
+  return { context: shorter, before: estimate(context), after: estimate(shorter), pruned, stripped: thoughtsIn(cut.slice(firstCut + 1)) };
+}
+export const prunedEnough = (after: number, window: number | null): boolean => window !== null && after <= ceilingOf(window) * PRUNE_ENOUGH_SHARE;
+
 export interface Compacting { port: ModelPort; model: string; signal: AbortSignal; output: number; context: Message[]; inputTokens: number; window: number | null; kept?: ((tail: Message[]) => string) | undefined }
 export interface Compacted { context: Message[]; before: number; after: number; stripped: number }
 

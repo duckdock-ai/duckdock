@@ -93,7 +93,8 @@ export interface RunSpec {
 }
 
 export interface LocalReach { any: boolean; ports: number[]; never: number[] }
-export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach }
+export interface ShutReads { folders: string[]; passable: string[]; kept: string[]; loose: string[] }
+export interface Isolation { write: string[]; denyWrite: string[]; denyRead: string[]; read: string[]; local: LocalReach; shut?: ShutReads }
 
 export type Drafted =
   | { kind: 'message' }
@@ -113,7 +114,7 @@ export type AgentEvent =
   | { type: 'usage'; turns: number }
   | { type: 'limited'; until: number | null }
   | { type: 'pulse'; pulse: Pulse }
-  | { type: 'compacted'; before: number; after: number }
+  | { type: 'compacted'; before: number; after: number; how?: 'pruned' | 'summary' }
   | { type: 'thinking_lost'; blocks: number; reason: string; fallback: boolean }
   | { type: 'context'; measured: Measured; fill?: ContextFilled }
   | { type: 'finished'; ok: boolean; error?: string; kind?: ModelErrorKind; outOfTurns?: boolean; summary?: string };

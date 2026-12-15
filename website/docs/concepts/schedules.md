@@ -113,3 +113,56 @@ as the repository) instead of `cron`.
 | OneDrive | New file in the top folder |
 
 A plugin's service brings its own events: see [Write a plugin](../guides/write-a-plugin.md).
+
+## Signed inbound webhooks
+
+Asking once a minute needs nothing from outside. A DuckDock that its services can reach can also take events
+they push. A project's webhooks live in its settings, under <Label>Automation</Label> › <Label>Webhooks</Label>.
+
+- <Label>Add webhook</Label> takes a name, the title and description of the task (with `{{event.path}}` from
+  the JSON sent, such as `{{event.issue.title}}`) and who does it: a pipeline, an agent, or the project's choice.
+- Each webhook has its own address, `https://<your DuckDock>/hooks/<id>`, and its own secret.
+  <Label>Copy address</Label> and <Label>Copy secret</Label> give them to paste into the service.
+  <Label>New secret</Label> replaces the secret at once; <Label>Revoke</Label> stops the address. The tasks
+  it made stay.
+- The outward name of the server must be in `DUCKDOCK_ALLOWED_HOSTS`. DuckDock builds no tunnel.
+
+Every delivery is checked before anything happens:
+
+| Check | Refused with |
+|---|---|
+| The HMAC-SHA256 signature with the webhook's secret | 401 |
+| For DuckDock's own form, the time is within five minutes | 401 |
+| The delivery id was not accepted before | 409 |
+| The body is at most 1 MB | 413 |
+| The body is a JSON object | 400 |
+
+Two forms are read:
+
+| Form | Headers | Signed over |
+|---|---|---|
+| GitHub | `X-Hub-Signature-256: sha256=<hex>`, `X-GitHub-Delivery`, `X-GitHub-Event` | the body |
+| DuckDock | `X-DuckDock-Signature: sha256=<hex>`, `X-DuckDock-Timestamp` (seconds), `X-DuckDock-Delivery` | `<timestamp>.<body>` |
+
+For GitHub, set the content type to `application/json` and paste the secret. From your own script:
+
+```sh title="Send one delivery"
+body='{"issue":{"title":"Broken login"}}'
+ts=$(date +%s)
+sig=$(printf '%s.%s' "$ts" "$body" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/.* //')
+curl -X POST "$URL" -H 'content-type: application/json' \
+  -H "x-duckdock-signature: sha256=$sig" -H "x-duckdock-timestamp: $ts" -H "x-duckdock-delivery: $(uuidgen)" \
+  --data "$body"
+```
+
+An accepted delivery answers 202, creates and starts the task, and raises the `service.event` task event with
+the webhook's name as `trigger` and the delivery id as `key`, so [rules](./rules.md) decide what else happens.
+The settings show the latest deliveries of each webhook, accepted and refused, with the task each one made.
+
+| Command | Effect | What it does |
+|---|---|---|
+| `webhook.list` | read | The webhooks of a project with their address and latest deliveries; never the secret. |
+| `webhook.save` | write | Make a webhook, or change one by id. A new one gets its own secret. |
+| `webhook.secret` | read | The secret of a webhook, for a person who manages DuckDock. |
+| `webhook.rotate` | write | Give a webhook a new secret. |
+| `webhook.remove` | destructive | Revoke a webhook. |

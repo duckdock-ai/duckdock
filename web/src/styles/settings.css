@@ -470,6 +470,21 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .perm-template > :first-child { flex: 1; min-width: 0; }
 .perm-add { display: flex; justify-content: flex-end; padding: var(--spacing-3) 0; }
 .perm-empty { padding: var(--spacing-3) 0; }
+.hook-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--spacing-2); }
+.hook-row-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); min-width: 0; }
+.hook-row-head > .pref-row-text { flex: 1; }
+.hook-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--spacing-2); }
+.hook-address { display: block; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-inner); background: color-mix(in srgb, var(--color-text-primary) 4%, transparent); color: var(--color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.hook-deliveries > summary { cursor: pointer; list-style: none; }
+.hook-deliveries > summary::-webkit-details-marker { display: none; }
+.hook-deliveries ul { display: flex; flex-direction: column; margin: var(--spacing-2) 0 0; padding: 0; list-style: none; }
+.hook-deliveries li { display: grid; grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr) 120px; align-items: center; gap: var(--spacing-3); min-height: 32px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.hook-deliveries li + li { border-top: var(--border-width) solid var(--color-border); }
+.hook-deliveries li.refused .hook-what { color: var(--color-text-error); }
+.hook-when, .hook-id { color: var(--color-text-secondary); }
+.hook-task { display: flex; justify-content: flex-end; }
+.hook-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-family-code); font-size: 12px; }
+@container setpage (max-width: 560px) { .hook-row-head { flex-direction: column; align-items: flex-start; } .hook-deliveries li { grid-template-columns: minmax(0, 1fr) auto; } .hook-id, .hook-when { display: none; } }
 
 .place-row-state { display: flex; align-items: center; gap: var(--spacing-1); white-space: nowrap; }
 .place-row-actions { display: flex; align-items: center; gap: var(--spacing-2); flex-shrink: 0; }

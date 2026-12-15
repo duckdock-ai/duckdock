@@ -1,9 +1,9 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { ceilingOf, compactionDue, MIN_WINDOW_TOKENS, SUMMARY_PREFIX, SUMMARY_SYSTEM } from '../src/agents/adapters/duckdock/compaction.js';
+import { ceilingOf, compactionDue, MIN_WINDOW_TOKENS, PRUNED_MARK, SUMMARY_PREFIX, SUMMARY_SYSTEM } from '../src/agents/adapters/duckdock/compaction.js';
 import { runLoop, type LoopSpec, type LoopTool } from '../src/agents/adapters/duckdock/loop.js';
 import { contextOf, memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
 import type { Answer, ModelPort, TurnRequest } from '../src/agents/adapters/duckdock/transcript.js';
@@ -64,17 +64,45 @@ test('the ceiling leaves room for the answer the way the references set it', () 
   expect(compactionDue(1_000_000, null)).toBe(false);
 });
 
-test('near the window the earlier work is summarised, and no tool result already sent is changed', async () => {
+test('near the window old tool results are cut first, without a model call, when that is enough', async () => {
   const { port, main, summaries } = fake(WINDOW, (n) => (n === 1 ? callsAnswer(['a1', 'a2'], 100) : n === 2 ? callAnswer('b', NEAR_CEILING, NOTE_TEXT) : doneAnswer(100)));
   const byPath: LoopTool = { ...reader(''), run: ({ path }) => ({ text: path === 'b' ? MEDIUM : BIG }) };
   const events = await eventsOf(specOf(port, byPath));
-  expect(summaries).toHaveLength(1);
-  expect(events.find((e) => e.type === 'compacted')).toMatchObject({ type: 'compacted', before: NEAR_CEILING });
+  expect(summaries).toHaveLength(0);
+  expect(events.find((e) => e.type === 'compacted')).toMatchObject({ type: 'compacted', before: NEAR_CEILING, how: 'pruned' });
   const results = main[2]?.messages.flatMap((msg) => msg.parts.flatMap((p) => (p.type === 'tool_result' ? [p] : []))) ?? [];
-  expect(results.map((r) => [r.id, r.text.slice(0, 1)])).toEqual([['b', 'z']]);
-  const account = main[2]?.messages[1]?.parts[0];
-  expect(account?.type === 'text' && account.text.startsWith(SUMMARY_PREFIX)).toBe(true);
+  expect(results.map((r) => [r.id, r.text.startsWith(PRUNED_MARK)])).toEqual([['a1', true], ['a2', true], ['b', false]]);
+  const file = /full text is in (\S+):/.exec(results[0]?.text ?? '')?.[1] ?? '';
+  expect(readFileSync(file, 'utf8').startsWith('xxxx')).toBe(true);
+  expect(main[2]?.messages[0]?.parts).toEqual([{ type: 'text', text: 'the task' }]);
+  expect(main[2]?.messages[1]?.parts.some((p) => p.type === 'tool_call')).toBe(true);
   expect(events.at(-1)).toEqual({ type: 'finished', ok: true });
+});
+
+test('cutting that is not enough is followed by a summary over the cut history, and a result under the minimum stays', async () => {
+  const { port, summaries } = fake(WINDOW, (n) => (n === 2 ? callAnswer('c2', NEAR_CEILING, WIDE_TEXT) : n < 4 ? callAnswer(`c${n}`, 1000, WIDE_TEXT) : doneAnswer(100)));
+  const events = await eventsOf(specOf(port, reader('small')));
+  expect(events.filter((e) => e.type === 'compacted').map((e) => (e.type === 'compacted' ? e.how : ''))).toEqual(['summary']);
+  expect(summaries).toHaveLength(1);
+});
+
+test('two cuts in a row are not made: the second time goes to the summary', async () => {
+  const { port, summaries } = fake(WINDOW, (n) => (n === 1 ? callsAnswer(['a1', 'a2'], 100) : n === 2 ? callAnswer('b', NEAR_CEILING, NOTE_TEXT) : n === 3 ? callAnswer('d', NEAR_CEILING, NOTE_TEXT) : doneAnswer(100)));
+  const byPath: LoopTool = { ...reader(''), run: ({ path }) => ({ text: path === 'b' || path === 'd' ? MEDIUM : BIG }) };
+  const events = await eventsOf(specOf(port, byPath));
+  expect(events.filter((e) => e.type === 'compacted').map((e) => (e.type === 'compacted' ? e.how : ''))).toEqual(['pruned', 'summary']);
+  expect(summaries).toHaveLength(1);
+});
+
+test('a session with a cut history resumes with the cut history', async () => {
+  const store = memoryStore();
+  const { port } = fake(WINDOW, (n) => (n === 1 ? callsAnswer(['a1', 'a2'], 100) : n === 2 ? callAnswer('b', NEAR_CEILING, NOTE_TEXT) : doneAnswer(100)));
+  const byPath: LoopTool = { ...reader(''), run: ({ path }) => ({ text: path === 'b' ? MEDIUM : BIG }) };
+  const events = await eventsOf(specOf(port, byPath, store));
+  const started = events[0];
+  const resumed = contextOf(store.read(started?.type === 'started' ? started.sessionId : '') ?? []);
+  const results = resumed.flatMap((msg) => msg.parts.flatMap((p) => (p.type === 'tool_result' ? [p] : [])));
+  expect(results.filter((r) => r.text.startsWith(PRUNED_MARK)).map((r) => r.id)).toEqual(['a1', 'a2']);
 });
 
 test('the middle is summarised into a message after the task, and the task and the recent turns stay word for word', async () => {

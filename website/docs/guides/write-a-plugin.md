@@ -449,7 +449,7 @@ or its promise fails, the reason goes to the plugin's log (shown in <Label>Setti
 | `evidence.outdated` | `{ task_id, records }` |
 | `decision.made` | `{ task_id, kind, decider, by }` |
 | `schedule.fired` | `{ task_id, trigger }`: a schedule created the task |
-| `service.event` | `{ task_id, trigger, key }`: a service event created the task |
+| `service.event` | `{ task_id, trigger, key }`: a service event or a signed webhook delivery created the task |
 | `pull_request.changed` | `{ task_id, number, state, review, checks }`: the task's pull request changed |
 
 The same events start the project's rules, so a rule and a plugin hear one list.

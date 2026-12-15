@@ -48,6 +48,7 @@ export const SETTING_MARKS: SettingMark[] = [
   { mark: 'agents_start', section: 'project', part: SETTING_PARTS.agents_start, label: (t) => t.agentsStart.title },
   { mark: 'release', section: 'project', part: SETTING_PARTS.release, label: (t) => t.release.title },
   { mark: 'triggers', section: 'project', part: SETTING_PARTS.triggers, label: (t) => t.triggers.title },
+  { mark: 'webhooks', section: 'project', part: SETTING_PARTS.webhooks, label: (t) => t.webhooks.title },
   { mark: 'daily_budget_tokens', section: 'project', part: SETTING_PARTS.daily_budget_tokens, label: (t) => t.spend.title },
   { mark: 'notify', section: 'project', part: SETTING_PARTS.notify, label: (t) => t.notices.rulesTitle },
   { mark: 'statuses', section: 'project', part: SETTING_PARTS.statuses, label: (t) => t.settings.statusesTitle },
