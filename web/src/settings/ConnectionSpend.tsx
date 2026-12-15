@@ -2,9 +2,12 @@ import { DateInput } from '@astryxdesign/core/DateInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { api } from '../platform/api';
 import { leftShare, toneOfLeft } from '../../../server/src/agents/providers.shared';
-import { BUDGET_PERIODS, dollarsText, unitOfWay, type BudgetPeriod, type ConnectionSpend, type SpendUnit } from '../../../server/src/shapes/budget.shared';
+import { BUDGET_PERIODS, dollarsText, unitOfWay, type BudgetPeriod, type ConnectionSpend, type OrganizationCosts, type SpendUnit } from '../../../server/src/shapes/budget.shared';
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import { useT, type Dict } from '../platform/i18n';
 import { compact, tokensCount } from '../platform/PulseNote';
@@ -46,7 +49,21 @@ function SpentFact({ spend }: { spend: ConnectionSpend }) {
   );
 }
 
-export function SpendLine({ spend, name }: { spend: ConnectionSpend; name: string }) {
+function ProviderCostsFact({ id, checked }: { id: string; checked: number | null }) {
+  const t = useT();
+  const [costs, setCosts] = useState<OrganizationCosts | null>(null);
+  useEffect(() => { api<OrganizationCosts>(`/connections/${id}/costs`).then(setCosts).catch(() => setCosts(null)); }, [id, checked]);
+  if (!costs || (!costs.failed && costs.total === null)) return null;
+  if (costs.failed) return <div className="model-spend-note"><Text type="supporting" color="secondary">{t.models.spend.providerFailed}</Text>{costs.detail && <Text type="supporting" color="secondary" wordBreak="break-word">{costs.detail}</Text>}</div>;
+  return (
+    <div className="model-spent">
+      <Text type="supporting" color="secondary">{t.models.spend.atProvider}</Text>
+      <Text weight="semibold" hasTabularNumbers>{t.models.spend.month(dollars(costs.total ?? 0))}</Text>
+    </div>
+  );
+}
+
+export function SpendLine({ spend, name, costsOf }: { spend: ConnectionSpend; name: string; costsOf?: { id: string; checked: number | null } | undefined }) {
   const t = useT();
   const perUse = spend.unit === 'usd';
   if (!perUse && !spend.budget) return null;
@@ -54,6 +71,7 @@ export function SpendLine({ spend, name }: { spend: ConnectionSpend; name: strin
     <div className="model-usage model-spend">
       <BudgetFact spend={spend} />
       {perUse && <SpentFact spend={spend} />}
+      {costsOf && <ProviderCostsFact id={costsOf.id} checked={costsOf.checked} />}
       {perUse && <div className="model-spend-note"><Text type="supporting" color="secondary">{t.models.spend.noCredit(name)}</Text></div>}
       {spend.unpriced.length > 0 && <div className="model-spend-note"><Text type="supporting" color="secondary">{t.models.spend.unpriced(spend.unpriced.join(', '))}</Text></div>}
     </div>
@@ -73,6 +91,20 @@ export function BudgetFields({ way, draft, set }: { way: Way; draft: BudgetDraft
       <NumberInput label={t.models.spend.amount[unit]} description={t.models.spend.amountHint} value={draft.amount} onChange={(amount) => set({ ...draft, amount })} min={0} step={unit === 'usd' ? 1 : null} />
       <Selector label={t.models.spend.period} options={BUDGET_PERIODS.map((period) => ({ value: period, label: t.models.spend.periods[period] }))} value={draft.period} onChange={(v) => { const period = BUDGET_PERIODS.find((one) => one === v); if (period) set({ ...draft, period }); }} />
       <DateInput label={t.models.spend.start} description={t.models.spend.startHint} isOptional hasClear value={isIsoDate(draft.since) ? draft.since : undefined} onChange={(since) => set({ ...draft, since })} />
+    </div>
+  );
+}
+
+export function AdminKeyField({ way, site, value, onChange, kept, onRemove }: { way: Way; site: string | undefined; value: string; onChange: (v: string) => void; kept: boolean; onRemove: () => void }) {
+  const t = useT();
+  if (!site || way !== 'api_key') return null;
+  return (
+    <div className="model-admin-key">
+      <TextInput label={t.models.spend.adminKey} description={t.models.spend.adminKeyHint} isOptional type="password" value={value} onChange={onChange} placeholder={kept ? t.connections.secretKept : ''} />
+      <div className="row">
+        <a className="model-site" href={site} target="_blank" rel="noreferrer">{t.models.spend.adminKeyWhere}</a>
+        {kept && <Button size="sm" variant="ghost" label={t.models.spend.adminKeyRemove} onClick={onRemove} />}
+      </div>
     </div>
   );
 }

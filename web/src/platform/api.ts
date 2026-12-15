@@ -87,7 +87,7 @@ export interface Artifact { name: string; ts: number }
 export type AuthMode = Way;
 export interface Connection {
   id: string; name: string; runtime: string; auth: AuthMode; checked: number | null; ok: number;
-  detail: string; version: string; has_secret: boolean; spend: ConnectionSpend; auth_modes: AuthMode[];
+  detail: string; version: string; has_secret: boolean; has_admin_secret: boolean; spend: ConnectionSpend; auth_modes: AuthMode[];
   provider: string; base_url: string; models: string; reason: string; limited_until: number | null; own_account: boolean; runtimes: string[];
 }
 export const isEpic = (task: Pick<Task, 'kind'>) => task.kind === 'epic';
