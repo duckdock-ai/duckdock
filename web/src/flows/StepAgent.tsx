@@ -4,7 +4,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { INTERNET_OFF } from '../../../server/src/agents/internet.shared';
 import { TASK_AGENT } from '../../../server/src/shapes/steps.shared';
 import { effortOf } from '../../../server/src/platform/effort.shared';
-import type { Agent } from '../platform/api';
+import { agentLine, type Agent, type Runtime } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { parseSkills } from '../platform/SkillPicker';
@@ -17,15 +17,15 @@ const CARD_BLOB = 40;
 const SEARCH_FROM = 6;
 const firstLine = (text: string) => text.trim().split('\n').find((line) => line.trim()) ?? '';
 
-interface FieldProps { agents: Agent[]; value: string; byTask: boolean; onChange: (id: string) => void; onAgent: (which: string) => void }
+interface FieldProps { agents: Agent[]; runtimes: Runtime[]; value: string; byTask: boolean; onChange: (id: string) => void; onAgent: (which: string) => void }
 
-export function AgentField({ agents, value, byTask, onChange, onAgent }: FieldProps) {
+export function AgentField({ agents, runtimes, value, byTask, onChange, onAgent }: FieldProps) {
   const t = useT();
   const words = t.flow.ndv;
   const chosen = byTask && value === TASK_AGENT ? TASK_AGENT : agents.find((a) => a.id === value)?.id;
   const options = [
     ...(byTask ? [{ value: TASK_AGENT, label: words.taskAgent, description: words.taskAgentHint, icon: <NavIcon name="agents" /> }, { type: 'divider' as const }] : []),
-    ...agents.map((a) => ({ value: a.id, label: a.name, description: [a.role, a.runtime].filter(Boolean).join(' · '), icon: <Blob look={lookOf(a)} size={OPTION_BLOB} /> })),
+    ...agents.map((a) => ({ value: a.id, label: a.name, description: agentLine(a, runtimes), icon: <Blob look={lookOf(a)} size={OPTION_BLOB} /> })),
     { type: 'divider' as const },
     { value: NEW_AGENT, label: words.newAgent, icon: <NavIcon name="plus" /> },
   ];
@@ -39,7 +39,7 @@ function Fact({ label, value }: { label: string; value: string }) {
   return <span className="ndv-fact"><small>{label}</small><span>{value}</span></span>;
 }
 
-export function AgentSummary({ agent, onEdit }: { agent: Agent; onEdit: () => void }) {
+export function AgentSummary({ agent, runtimes, onEdit }: { agent: Agent; runtimes: Runtime[]; onEdit: () => void }) {
   const t = useT();
   const words = t.flow.ndv;
   const models = useModels(agent.runtime, agent.connection_id);
@@ -53,7 +53,7 @@ export function AgentSummary({ agent, onEdit }: { agent: Agent; onEdit: () => vo
         <Blob look={lookOf(agent)} size={CARD_BLOB} />
         <span className="grow">
           <b>{agent.name}</b>
-          <small>{[agent.role, agent.runtime].filter(Boolean).join(' · ')}</small>
+          <small>{agentLine(agent, runtimes)}</small>
         </span>
         <Button variant="secondary" size="sm" icon={<NavIcon name="edit" />} label={words.editAgent} onClick={onEdit} />
       </header>

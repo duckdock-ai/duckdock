@@ -34,6 +34,19 @@ export const START = '$start';
 export const END = '$end';
 export const PASS = 'pass';
 
+export interface RouteLine { from: string; to: string; on: string }
+export function routeLayers(lines: RouteLine[]): string[][] {
+  const layers: string[][] = [];
+  const seen = new Set<string>([START, END]);
+  for (let wave = [START]; wave.length;) {
+    const next = [...new Set(lines.filter((line) => wave.includes(line.from) && line.on === PASS && !seen.has(line.to)).map((line) => line.to))];
+    next.forEach((id) => seen.add(id));
+    if (next.length) layers.push(next);
+    wave = next;
+  }
+  return layers;
+}
+
 export interface TaskReport {
   work?: { by: string; ts: number; summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; unverified?: string; alsoChanged?: string; data?: Record<string, unknown> };
   review?: { by: string; ts: number; verdict: string; summary: string; findings: number };
