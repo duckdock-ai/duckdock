@@ -267,28 +267,47 @@ interface ColumnsProps {
    bare?: boolean;
 }
 const classesOf = (base: string, flags: Record<string, boolean>) => [base, ...Object.keys(flags).filter((name) => flags[name])].join(' ');
+interface HeadProps { col: Col; count: number; fold?: { folded: boolean; onToggle: () => void } | undefined; onAdd: () => void; onArchiveDone: () => void }
+function ColumnHead({ col, count, fold, onAdd, onArchiveDone }: HeadProps) {
+  const t = useT();
+  const parts = (
+    <>
+      <span className={`pip pip-${col.color}`} />
+      <Text weight="semibold" maxLines={1}>{col.name}</Text>
+      <Text color="secondary" hasTabularNumbers>{count}</Text>
+      <span className="spacer" />
+    </>
+  );
+  if (fold) return <button type="button" className="column-head column-fold" aria-expanded={!fold.folded} title={fold.folded ? col.name : col.hint || undefined} onClick={fold.onToggle}>{parts}</button>;
+  return (
+    <header className="column-head" title={col.hint || undefined}>
+      {parts}
+      {col.adds && <Button variant="ghost" size="sm" label={t.board.addTask} onClick={onAdd} />}
+      {col.archives && count > 0 && <Button variant="ghost" size="sm" label={t.board.archiveAll} onClick={onArchiveDone} />}
+    </header>
+  );
+}
+
+function useOpened(): [string[], (id: string) => void] {
+  const [opened, setOpened] = useState<string[]>([]);
+  return [opened, (id) => setOpened((list) => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id]))];
+}
+
 function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd, onArchiveDone, onDrop, headsOnly, bare, act, notify, dragging, onDrag }: ColumnsProps) {
   const t = useT();
   const [over, setOver] = useState<string | null>(null);
+  const [opened, toggle] = useOpened();
   const from = dragging ? colOf(dragging) : '';
   const folds = !headsOnly && !bare;
   return (
     <main className={classesOf(className, { 'board-folds': folds })}>
       {cols.map((col) => {
         const items = tasks.filter((x) => colOf(x) === col.id).sort(columnOrder);
-        const folded = folds && !items.length && !col.adds;
+        const foldable = folds && !items.length && !col.adds;
+        const folded = foldable && !opened.includes(col.id);
         const { hint } = col;
         if (col.hideEmpty && !items.length) return null;
-        const head = (
-          <header className="column-head" title={hint || undefined}>
-            <span className={`pip pip-${col.color}`} />
-            <Text weight="semibold" maxLines={1}>{col.name}</Text>
-            <Text color="secondary" hasTabularNumbers>{items.length}</Text>
-            <span className="spacer" />
-            {col.adds && <Button variant="ghost" size="sm" label={t.board.addTask} onClick={onAdd} />}
-            {col.archives && items.length > 0 && <Button variant="ghost" size="sm" label={t.board.archiveAll} onClick={onArchiveDone} />}
-          </header>
-        );
+        const head = <ColumnHead col={col} count={items.length} fold={foldable ? { folded, onToggle: () => toggle(col.id) } : undefined} onAdd={onAdd} onArchiveDone={onArchiveDone} />;
         if (headsOnly) return <section key={col.id} className="column column-head-only">{head}</section>;
         const open = accepts(col, dragging, from);
         const droppable = open && onDrop;
@@ -296,7 +315,7 @@ function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd
         return (
           <section
             key={col.id}
-            className={classesOf('column', { over: over === col.id, bare: bare === true, shut, folded })}
+            className={classesOf('column', { over: !!dragging && over === col.id, bare: bare === true, shut, folded })}
             onDragOver={droppable ? (e) => { e.preventDefault(); setOver(col.id); } : undefined}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
             onDrop={droppable ? (e) => { setOver(null); onDrop(col.id, e.dataTransfer.getData('text/plain')); } : undefined}
