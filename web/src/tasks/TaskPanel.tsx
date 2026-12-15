@@ -63,7 +63,6 @@ import { reasonOf } from './decision';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
 
-const ACCOUNT_AT: readonly string[] = ['review', 'blocked', 'done'];
 function TaskAsks({ task, notify }: { task: Task; notify: (m: string) => void }) {
   const list = usePermissions(task.project_id);
   return <AskList asks={(list?.open ?? []).filter((ask) => ask.task_id === task.id)} notify={notify} />;
@@ -76,14 +75,14 @@ export function Account({ task, notify }: { task: Task; notify: (m: string) => v
   const t = useT();
   const { work, review } = reportOf(task);
   const waits = accessAsked(task);
-  if (!ACCOUNT_AT.includes(task.status) || (!work && !review && !waits)) return null;
+  if (!work && !review && !waits) return null;
   return (
     <section className="account" aria-label={t.task.account}>
       {waits && <div className="account-part"><Text type="label">{t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown><TaskAsks task={task} notify={notify} /></div>}
       {work && (
-        <div className="account-part">
+        <div className="account-part account-latest">
           <Text type="label">{t.task.accountWork(work.by)}</Text>
-          <Markdown density="compact" components={MARKDOWN_PARTS}>{work.summary}</Markdown>
+          <Markdown components={MARKDOWN_PARTS}>{work.summary}</Markdown>
           {work.unfinished && <div className="account-left"><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{work.unfinished}</Markdown></div>}
           {work.checks.length > 0 && <ul className="account-list">{work.checks.map((c, i) => <li key={i} className={c.passed ? 'ok' : 'bad'}><span aria-hidden="true">{c.passed ? '✓' : '✗'}</span><code>{c.command}</code></li>)}</ul>}
         </div>
