@@ -22,8 +22,10 @@ function firstLanguage(): Language {
   setSetting(LANGUAGE_KEY, language);
   return language;
 }
-const stored = getSetting(LANGUAGE_KEY);
-setLanguage(isLanguage(stored) ? stored : firstLanguage());
+export function loadLanguage(): void {
+  const stored = getSetting(LANGUAGE_KEY);
+  setLanguage(isLanguage(stored) ? stored : firstLanguage());
+}
 export function saveLanguage(language: Language) {
   setSetting(LANGUAGE_KEY, language);
   setLanguage(language);

@@ -91,7 +91,7 @@ when('decisionMade', ({ taskId }) => indexTask(taskId));
 when('runOver', ({ taskId, how }) => { if (how === 'deleted') dropRef(TASKS, `${TASK_PREFIX}${taskId}`); else indexTask(taskId); });
 when('leadAnswered', ({ conversationId }) => { const c = getConversation(conversationId); if (c && indexConversation(c)) announce({ type: 'knowledge_index' }); });
 onAnnounced({ task_deleted: (e) => { if (e.id) dropRef(TASKS, `${TASK_PREFIX}${e.id}`); } });
-indexHistoryNow();
+
 
 const HINT_RANK = 3;
 const HINTS = 3;

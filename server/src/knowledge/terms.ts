@@ -59,4 +59,4 @@ onAnnounced({
   knowledge_index: () => { if (state.failedWith !== termsModel()) void fillTerms(); },
   state: () => { if (state.failedWith !== termsModel()) void fillTerms(); },
 });
-void fillTerms();
+export const startTerms = (): void => { void fillTerms(); };
