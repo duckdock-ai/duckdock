@@ -19,7 +19,7 @@ import { startProxy, type Proxy } from './duckdock/proxy.js';
 import { confined, sandboxReady, shellLine } from './duckdock/sandbox.js';
 import { portOf, proxyEnv } from './duckdock/shellTool.js';
 import type { Pulse } from '../pulse.shared.js';
-import { NETWORK_ASK, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type Isolation, type RunSpec, SANDBOXED_NEEDS, type RuntimeNeed, prefixed } from './types.js';
+import { NETWORK_ASK, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type Isolation, type RunSpec, SANDBOXED_NEEDS, type RuntimeNeed, madeNames, throughPlace } from './types.js';
 import { programRuns } from '../../people/auth.js';
 
 const STDERR_TAIL_CHARS = 2000;
@@ -61,7 +61,7 @@ const kindOfItem = (it: z.infer<typeof item>): CallKind | null => (it.type === '
 export function argsFor(spec: RunSpec, toolArgs: string[], hook: string): string[] {
   const prompt = spec.sessionId ? spec.prompt : [spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.agents), skillsText(spec.pluginParts?.skills ?? []), spec.prompt].filter(Boolean).join('\n\n');
   const settings = [
-    '-c', `sandbox_mode="${spec.isolation ? NO_OWN_SANDBOX : spec.readsOnly ? OWN_READ_SANDBOX : OWN_SANDBOX}"`, '-c', 'approval_policy="never"', '-c', `hooks=${hook}`,
+    '-c', `sandbox_mode="${spec.isolation || spec.at?.confines ? NO_OWN_SANDBOX : spec.readsOnly ? OWN_READ_SANDBOX : OWN_SANDBOX}"`, '-c', 'approval_policy="never"', '-c', `hooks=${hook}`,
     ...(spec.isolation ? ['-c', 'web_search="disabled"'] : []), ...effortArgs(spec), ...toolArgs,
   ];
   return spec.sessionId
@@ -191,7 +191,7 @@ function sandboxedLaunch(spec: RunSpec, args: string[], env: Record<string, stri
 
 function launchOf(spec: RunSpec, args: string[], env: Record<string, string>, place: { proxy: string; scratch: string }): Launch {
   const launch = sandboxedLaunch(spec, args, env, place);
-  return { ...launch, ...prefixed(spec.prefix, { interactive: false, env: Object.keys(launch.env), cwd: spec.cwd }, launch) };
+  return { ...launch, ...throughPlace(spec.at, launch, { interactive: false, env: madeNames(launch.env), cwd: spec.cwd }) };
 }
 
 const codexMeets = (need: RuntimeNeed): boolean => (need === 'guard' ? Bun.which('curl') !== null : !SANDBOXED_NEEDS.has(need) || sandboxReady());
@@ -208,8 +208,9 @@ export const codex: AgentRuntime = {
     const gate: Gate = { calls: 0, noticed: false, allowed: new Map(), seen: new Set(), stop: null, child: null, pulse: { started: Date.now(), tokens: 0, input: 0, thinking: null, thought: 0 } };
     const token = randomBytes(HOOK_TOKEN_BYTES).toString('hex');
     const gateway = await gatewayOf(gate, spec, token);
-    const scratch = mkdtempSync(join(tmpdir(), 'duckdock-codex-'));
+    const scratch = mkdtempSync(join(spec.env.TMPDIR ?? tmpdir(), 'duckdock-codex-'));
     try {
+      await spec.at?.reverse(Number(new URL(gateway.url).port));
       yield* run(spec, gate, { token, gateway, scratch });
     } finally {
       gateway.close();

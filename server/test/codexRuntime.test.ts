@@ -115,13 +115,13 @@ test('a step whose needs the runtime cannot meet is refused with what is missing
   expect(contractRefusal(partial, ['guard', 'turnLimit'])).toBeNull();
 });
 
-test('Codex starts through the prefix of the place and still finishes', async () => {
+test('Codex starts through the place and still finishes', async () => {
   const wrapper = join(scratch, 'through');
   const log = join(scratch, 'through.log');
   writeFileSync(wrapper, `#!/bin/sh\necho "$1" >> '${log}'\nexec "$@"\n`);
   chmodSync(wrapper, EXECUTABLE);
   const { spec } = specOf([]);
-  const events = await eventsOf({ ...spec, prefix: () => ({ file: wrapper, args: [] }) });
+  const events = await eventsOf({ ...spec, at: { here: false, confines: false, env: {}, reverse: async () => undefined, through: (program) => ({ file: wrapper, args: [program.file, ...program.args] }) } });
   expect(finishedOf(events)).toMatchObject({ ok: true });
   expect(readFileSync(log, 'utf8').trim()).toBe(join(bin, 'codex'));
 });

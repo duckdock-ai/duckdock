@@ -1,6 +1,7 @@
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const PLACE_IDLE_MINUTES = 30;
+export const LOCAL_PLACE = 'local';
 export type PlaceLifetime = 'task' | 'place';
 export type PlaceState = 'ok' | 'unreachable' | 'unknown';
 

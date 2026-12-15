@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { runBounded } from '../../platform/shell.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { real } from './duckdock/scope.js';
@@ -13,7 +14,7 @@ import { query } from '../claudeCode.js';
 import { withIdleSession } from './idleSession.js';
 import { pulseMeter } from '../pulse.js';
 import { m } from '../../platform/i18n.js';
-import { prefixed, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type Prefix, type PrefixAsk, type AfterVerdict, type AgentEvent, type AgentRuntime, type ContextFilled, type Drafted, type Isolation, type Picture, type RunSpec, type Steered } from './types.js';
+import { madeNames, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type RunsAt, type AfterVerdict, type AgentEvent, type AgentRuntime, type ContextFilled, type Drafted, type Isolation, type Picture, type RunSpec, type Steered } from './types.js';
 import { subagentMeter } from './claudeSubagents.js';
 
 function resultText(content: unknown): string {
@@ -55,14 +56,15 @@ function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
 }
 
 const definedEnv = (env: Record<string, string | undefined>): Record<string, string> => Object.fromEntries(Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
-function spawnedThrough(prefix: Prefix | undefined, ask: PrefixAsk): Pick<Options, 'spawnClaudeCodeProcess'> {
-  if (!prefix?.(ask)) return {};
+function spawnedAt(at: RunsAt | undefined, cwd: string): Pick<Options, 'spawnClaudeCodeProcess' | 'settingsDelivery'> {
+  if (!at || at.here) return {};
   return {
+    settingsDelivery: 'initialize',
     spawnClaudeCodeProcess: (o) => {
       const env = definedEnv(o.env);
-      const cwd = o.cwd ?? ask.cwd;
-      const run = prefixed(prefix, { interactive: true, env: Object.keys(env), cwd }, { file: o.command, args: o.args });
-      return spawn(run.file, run.args, { cwd, env, signal: o.signal, stdio: ['pipe', 'pipe', 'ignore'] });
+      const where = o.cwd ?? cwd;
+      const run = at.through({ file: o.command, args: o.args }, { interactive: true, env: madeNames(env), cwd: where });
+      return spawn(run.file, run.args, { cwd: where, env, signal: o.signal, stdio: ['pipe', 'pipe', 'ignore'] });
     },
   };
 }
@@ -82,7 +84,7 @@ export function optionsFor(spec: RunSpec, turns: Turns): Options {
     maxTurns: spec.maxTurns,
     ...(spec.isolation ? { sandbox: sandboxOf(spec.isolation) } : {}),
     env: agentEnv({ ...spec.env, ...(spec.asksPerson ? { MCP_TOOL_TIMEOUT: String(GUARD_WAIT_S * MS_IN_SECOND) } : {}) }),
-    ...spawnedThrough(spec.prefix, { interactive: true, env: Object.keys(spec.env), cwd: spec.cwd }),
+    ...spawnedAt(spec.at, spec.cwd),
     forwardSubagentText: true,
     canUseTool: async (name, input) => {
       const v = await guard(name, input, false);
@@ -254,6 +256,24 @@ const idleOptions = (spec: RunSpec): Options => {
   return fresh;
 };
 const IDLE_WITHIN_MS = 30_000;
+export const CLAUDE_CODE_ON_PLACE = '2.1.327';
+const VERSION_WITHIN_MS = 30_000;
+const VERSION = /(\d+)\.(\d+)\.(\d+)/;
+const partsOf = (version: string): number[] => (VERSION.exec(version) ?? []).slice(1).map(Number);
+export function versionAtLeast(found: string, needed: string): boolean {
+  const [have, want] = [partsOf(found), partsOf(needed)];
+  if (have.length !== want.length || !have.length) return false;
+  for (const [at, part] of have.entries()) { const other = want[at] ?? 0; if (part !== other) return part > other; }
+  return true;
+}
+
+export async function claudeOnPlace(at: RunsAt, cwd: string, place: string): Promise<string | null> {
+  const run = at.through({ file: 'claude', args: ['--version'] }, { interactive: false, env: [], cwd });
+  const ran = await runBounded(run.file, run.args, { cwd, env: process.env, timeoutMs: VERSION_WITHIN_MS }).catch(() => null);
+  const found = ran?.code === 0 ? ran.stdout.trim() : '';
+  if (!found) return m().claudeMissingOnPlace(place);
+  return versionAtLeast(found, CLAUDE_CODE_ON_PLACE) ? null : m().claudeTooOldOnPlace(place, found, CLAUDE_CODE_ON_PLACE);
+}
 
 export const claudeCode: AgentRuntime = {
   id: 'claude-code',
@@ -264,6 +284,7 @@ export const claudeCode: AgentRuntime = {
   meets: () => true,
   sessionFiles: claudeSessionFiles,
   sandboxShuts: (env) => [configDirOf(env)],
+  placeRefusal: claudeOnPlace,
   history: {
     chain: async (sessionId, cwd) => (await getSessionMessages(sessionId, { dir: cwd })).map((entry) => entry.uuid),
     fork: async (sessionId, cwd, title, upTo) => (await forkSession(sessionId, { dir: cwd, title, ...(upTo ? { upToMessageId: upTo } : {}) })).sessionId,
