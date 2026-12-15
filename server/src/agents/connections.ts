@@ -261,6 +261,15 @@ export async function engineFor(connectionId: string, wanted: string): Promise<s
 }
 const modelChosenFor = (agent: Placed, connection: Connection, runtime: string): boolean => runtime === agent.runtime || (!agent.runtime && !!agent.model && connection.id === agent.connection_id);
 
+export async function expectedPlace(agent: Placed): Promise<Omit<Place, 'model'>> {
+  const pool = poolOf(agent);
+  const connection = pool.find((c) => c.ok && !limitedUntil(c)) ?? pool[0];
+  if (!connection) throw new ConnectionRefused(m().noConnection);
+  const runtime = await runtimeFor(connection, agent.runtime, TASK_RUNTIME_ORDER);
+  if (!runtime) throw new ConnectionRefused(programMissing(connection.runtime), 'missing');
+  return { connection, runtime };
+}
+
 export async function placeAgent(agent: Placed, order = TASK_RUNTIME_ORDER): Promise<Place> {
   const connection = await requireConnection(agent);
   const runtime = await runtimeFor(connection, agent.runtime, order);

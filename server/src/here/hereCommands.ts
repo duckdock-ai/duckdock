@@ -12,7 +12,7 @@ import { folderConfinement } from '../flows/confinement.js';
 import { projectCreate } from '../admin/projectSetup.js';
 import { runCheck } from '../flows/stepPolicy.js';
 import { isolated, sandboxRefusal } from '../flows/policy.js';
-import { connectionEnv, placeAgent } from '../agents/connections.js';
+import { connectionEnv, expectedPlace } from '../agents/connections.js';
 import { taskCreate } from '../tasks/taskCommands.js';
 import type { HereNow, HereSessionShown, TurnChange } from './here.shared.js';
 import { turnChanges, undoTurn } from './turnUndo.js';
@@ -84,13 +84,13 @@ export const hereOpen = define({
     if (last) return hereNow(last);
     const agent = hereAgent({ agent_id: '' });
     if (!agent) throw new CommandError('conflict', m().here.noAgent);
-    const placed = input.runtime || agent.runtime ? null : await placeAgent(agent);
+    const placed = input.runtime || agent.runtime ? null : await expectedPlace(agent).catch((e: unknown) => { throw new CommandError('conflict', e instanceof Error ? e.message : String(e)); });
     const runtime = input.runtime ?? placed?.runtime ?? agent.runtime;
     if (!runtimes[runtime]) throw new CommandError('invalid', m().unknownRuntime(runtime));
     const connectionId = placed ? placed.connection.id : runtime === agent.runtime ? agent.connection_id : null;
     shutFor(closestProject(folder), folder, runtime, connectionId);
     const project = await projectFor(folder, actor);
-    return hereNow(createHereSession({ project_id: project.id, folder, agent_id: agent.id, runtime, connection_id: connectionId, model: input.model ?? placed?.model ?? '', mode: 'ask' }));
+    return hereNow(createHereSession({ project_id: project.id, folder, agent_id: agent.id, runtime, connection_id: connectionId, model: input.model ?? '', mode: 'ask' }));
   },
 });
 
