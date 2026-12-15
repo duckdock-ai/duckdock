@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { appliesChanges, decisionOutcome, middleCut, outlookInDetails, reasonOf, type DecisionWords } from '../../web/src/tasks/decision.js';
+import { appliesChanges, copySourceOf, decisionOutcome, middleCut, outlookInDetails, reasonOf, type DecisionWords } from '../../web/src/tasks/decision.js';
 
 const words: DecisionWords = {
   applyChanges: 'Apply changes', applyShort: 'Apply', decisionNothing: 'nothing to merge', decisionKept: 'the changes stay on the task branch', decisionSnapshot: 'the branch is removed, a snapshot is kept',
@@ -48,4 +48,10 @@ test('Apply changes is offered only when a merge follows and the branch holds a 
 test('a spike says that accepting removes the branch and keeps a snapshot', () => {
   expect(decisionOutcome(words, { branch, ahead: [], kept_branch: 'snapshot' }, null, 'Accept')).toBe('the branch is removed, a snapshot is kept');
   expect(decisionOutcome(words, { branch, ahead: [], kept_branch: 'keep' }, null, 'Accept')).toBe('the changes stay on the task branch');
+});
+
+test('a task is asked for its changes only while it has a working copy', () => {
+  expect(copySourceOf({ id: 't1', project_id: 'p1', worktree: '/work/t1' })).toEqual({ projectId: 'p1', copy: 't1' });
+  expect(copySourceOf({ id: 't1', project_id: 'p1', worktree: null })).toBeNull();
+  expect(copySourceOf({ id: 't1', project_id: 'p1' })).toBeNull();
 });

@@ -7,7 +7,7 @@ import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { useChangeTotals } from '../projects/Review';
 import { PullRow } from '../platform/PullRow';
-import { decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
+import { copySourceOf, decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
 import { EvidenceLine } from './EvidenceLine';
 import { GateLine } from './GateLine';
@@ -83,7 +83,7 @@ function DecisionText({ task, merge, label, held, hasTotals, notify }: { task: T
 
 export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onReview, onReturn, notify, children }: Props) {
   const t = useT();
-  const totals = useChangeTotals({ projectId: task.project_id, copy: task.id }, `${task.updated}`);
+  const totals = useChangeTotals(copySourceOf(task), `${task.updated}`);
   const [returning, setReturning] = useState(false);
   const [reasoning, setReasoning] = useState(false);
   const held = isHeld(task.gate);

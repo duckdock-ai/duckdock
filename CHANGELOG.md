@@ -5,6 +5,7 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **A decision before any agent ran opens cleanly.** A task that waits for a person before it has a working copy no longer asks for that copy's changes, so opening it on the board gives no error.
 - **Editors over ACP.** `duckdock acp` speaks the Agent Client Protocol over stdio, so an editor such as Zed can use a DuckDock agent in a folder: answers and tool calls stream in, and each approval the agent needs is asked in the editor.
 - **Signed inbound webhooks.** A project can take events its services push: each webhook has its own address and secret, checks GitHub's `X-Hub-Signature-256` or DuckDock's timed signature, refuses replays, stale and oversized deliveries, and starts a task that raises `service.event` for the project rules. Settings › Automation › Webhooks adds, copies, rotates and revokes them and shows recent deliveries.
 - **An OpenAI-compatible API.** `POST /v1/chat/completions` (whole or streamed) and `GET /v1/models` let an editor or a script talk to the lead agent of a project or start a named agent as a task, with the rights of the person whose API token it uses. Tokens are made and revoked in Settings › Accounts › API tokens; callers cannot bring their own tools.
