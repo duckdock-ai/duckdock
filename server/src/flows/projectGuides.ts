@@ -16,7 +16,7 @@ export const guideName = (agentName: string) => `${agentName.toLowerCase().repla
 
 function guideOf(root: string, file: string): string {
   const path = join(AGENT_GUIDES, file);
-  const text = readable(join(root, path))?.trim();
+  const text = readable(root, join(root, path))?.trim();
   return text ? m().guideFrom(path, text) : '';
 }
 
@@ -26,7 +26,7 @@ export function workerGuides(root: string, agentName: string): string {
 }
 
 export function glossaryBrief(root: string): string {
-  const text = readable(join(root, GLOSSARY))?.trim();
+  const text = readable(root, join(root, GLOSSARY))?.trim();
   return text ? m().glossaryFrom(GLOSSARY, text) : '';
 }
 
@@ -34,7 +34,7 @@ export function adrBrief(root: string): string {
   const folder = join(root, ADR_FOLDER);
   if (!existsSync(folder)) return '';
   const lines = readdirSync(folder).filter((file) => ADR_FILE.test(file)).sort().slice(-MAX_ADRS).map((file) => {
-    const text = readable(join(folder, file)) ?? '';
+    const text = readable(root, join(folder, file)) ?? '';
     const title = HEADING.exec(text)?.[1]?.trim() ?? file;
     const status = STATUS.exec(text)?.[1]?.trim();
     return `- ${join(ADR_FOLDER, file)}: ${title}${status ? ` (${status})` : ''}`;

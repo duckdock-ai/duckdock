@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileInside } from '../../platform/fileInside.js';
 import { m } from '../../platform/i18n.js';
 import { real } from './duckdock/scope.js';
 import { shellPieces } from '../../platform/shellWords.js';
@@ -14,24 +15,26 @@ export const CLAUDE_FOLDER_AGENT_RULES = join('.claude', AGENT_RULES);
 const REPOSITORY_MARK = '.git';
 
 export const kbOf = (bytes: number): number => Math.round(bytes / BYTES_PER_KB);
-const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
+const isFile = (root: string, path: string) => fileInside(root, path) !== null;
 const isFolder = (path: string) => existsSync(path) && statSync(path).isDirectory();
 
-export function readable(path: string): string | null {
-  if (!isFile(path)) return null;
+export function readable(root: string, asked: string): string | null {
+  const path = fileInside(root, asked);
+  if (!path) return null;
   const size = statSync(path).size;
   if (size <= MAX_RULES_BYTES) return readFileSync(path, 'utf8');
   const head = readFileSync(path).subarray(0, MAX_RULES_BYTES).toString('utf8').replace(BROKEN_TAIL, '');
   return `${head}\n\n${m().rulesTruncated(kbOf(size), kbOf(MAX_RULES_BYTES))}`;
 }
 
-export const agentRulesFile = (cwd: string): string => (isFile(join(cwd, AGENT_RULES)) ? AGENT_RULES : CLAUDE_FOLDER_AGENT_RULES);
+export const agentRulesFile = (cwd: string): string => (isFile(cwd, join(cwd, AGENT_RULES)) ? AGENT_RULES : CLAUDE_FOLDER_AGENT_RULES);
 
 export interface CutRules { file: string; kb: number; read_kb: number }
 export function cutRules(cwd: string): CutRules[] {
   return [agentRulesFile(cwd), CLAUDE_RULES].flatMap((file) => {
     const path = join(cwd, file);
-    const size = isFile(path) ? statSync(path).size : 0;
+    const found = fileInside(cwd, path);
+    const size = found ? statSync(found).size : 0;
     return size > MAX_RULES_BYTES ? [{ file, kb: kbOf(size), read_kb: kbOf(MAX_RULES_BYTES) }] : [];
   });
 }
@@ -66,8 +69,8 @@ function foldersDown(root: string, to: string): string[] {
 
 function rulesIn(root: string, folder: string, reads: ReadsItself): RulesFile[] {
   const agentsName = folder === root ? agentRulesFile(folder) : AGENT_RULES;
-  const agents = readable(join(folder, agentsName))?.trim() ?? '';
-  const claudeText = readable(join(folder, CLAUDE_RULES)) ?? '';
+  const agents = readable(root, join(folder, agentsName))?.trim() ?? '';
+  const claudeText = readable(root, join(folder, CLAUDE_RULES)) ?? '';
   const claude = claudeText.replace(importLine(AGENT_RULES), '').trim();
   const at = (name: string): RulesFile => {
     const path = join(folder, name);

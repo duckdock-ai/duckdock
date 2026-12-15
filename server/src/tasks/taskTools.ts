@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { addEvent, getProject, getTask, listAgents, type Agent, type Task } from '../db.js';
 import { agentActor, run as execute } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { inside } from '../models/manifest.js';
+import { fileInside } from '../platform/fileInside.js';
 import { findLinked } from '../projects/linked.js';
 import type { DockTool, ToolContext } from '../knowledge/memory.js';
 import { addRunTools, commandTool, ownTask, str, BLOCK } from '../flows/runtools.js';
@@ -23,9 +24,10 @@ const attachFile: DockTool = {
   inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'The path of the file inside the working copy' }, name: { type: 'string', description: 'The name to show; the file name when left out' } }, required: ['path'] },
   run: async (args, ctx) => {
     const path = str(args.path);
-    if (!ctx.worktree || !path || !inside(ctx.worktree, path)) return 'Give a path inside the working copy of the task.';
-    const full = join(ctx.worktree, path);
-    if (!existsSync(full) || !statSync(full).isFile()) return `There is no file at ${path}.`;
+    const asked = ctx.worktree && path ? inside(ctx.worktree, path) : null;
+    if (!ctx.worktree || !asked) return 'Give a path inside the working copy of the task.';
+    const full = fileInside(ctx.worktree, asked);
+    if (!full) return `There is no file at ${path} inside the working copy.`;
     try {
       const file = keepFile(ctx.projectId, str(args.name) || basename(path), Bun.file(full).type, new Uint8Array(readFileSync(full)));
       ctx.outcome.files.push(file);

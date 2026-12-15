@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { getProject, type Project } from '../db.js';
 import { foundByMeaning, memoryBrief, type DockTool } from '../knowledge/memory.js';
 import { z } from 'zod';
+import { fileInside } from '../platform/fileInside.js';
 import { listOf, readJson } from '../platform/stored.js';
 
 export interface ProjectLink { project_id: string; note: string }
@@ -68,9 +69,10 @@ const linkedRead: DockTool = {
   inputSchema: { type: 'object', properties: { project: projectProp, path: { type: 'string' }, from: { type: 'number', description: 'First line, counted from 1' } }, required: ['project', 'path'] },
   run: inLinked((p, args) => {
     const target = resolve(p.repo_path, str(args.path));
-    if (!target.startsWith(p.repo_path + sep) || target.includes(`${sep}.git${sep}`) || !existsSync(target) || !statSync(target).isFile()) return 'No such file in that project.';
+    const file = target.startsWith(p.repo_path + sep) && !target.includes(`${sep}.git${sep}`) ? fileInside(p.repo_path, target) : null;
+    if (!file) return 'No such file in that project.';
     if (!gitOut(p.repo_path, ['ls-files', '--', target]).trim()) return 'That file is not tracked by git and cannot be read from here.';
-    const lines = readFileSync(target, 'utf8').split('\n');
+    const lines = readFileSync(file, 'utf8').split('\n');
     const from = Math.max(1, Math.floor(Number(args.from) || 1));
     const part = lines.slice(from - 1, from - 1 + READ_LINES).map((l, i) => `${from + i}\t${l.slice(0, LINE_LENGTH)}`);
     return `${part.join('\n')}${from - 1 + READ_LINES < lines.length ? `\n… ${lines.length} lines in all; continue with from=${from + READ_LINES}` : ''}`;
