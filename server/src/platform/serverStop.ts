@@ -4,6 +4,7 @@ const STEP_WITHIN_MS = 3_000;
 const STOPPED_CLEANLY = 0;
 const STOP_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 const WINDOWS = process.platform === 'win32';
+export const HELD_IN_OWN_GROUP = !WINDOWS;
 
 interface Child {
   readonly pid?: number | undefined;

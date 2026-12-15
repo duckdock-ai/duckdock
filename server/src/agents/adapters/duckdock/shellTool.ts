@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import { holdChild } from '../../../platform/serverStop.js';
+import { HELD_IN_OWN_GROUP, holdChild } from '../../../platform/serverStop.js';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
 import { madeNames, throughPlace, type Isolation, type RunsAt } from '../types.js';
@@ -52,7 +52,7 @@ function started(place: ShellPlace, command: string, keep: number): Proc {
   const cwd = reach(place.scope, place.scope.cwd, true);
   const env = shellEnv(place);
   const run = throughPlace(place.at, { file: allowedProgram(how.file), args: how.args }, { interactive: true, env: madeNames(env), cwd });
-  const child = spawn(run.file, run.args, { cwd, env, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(run.file, run.args, { cwd, env, detached: HELD_IN_OWN_GROUP, stdio: ['pipe', 'pipe', 'pipe'] });
   holdChild(child);
   const proc: Proc = {
     child, unread: '', dropped: 0, code: null, exited: Promise.resolve(),
