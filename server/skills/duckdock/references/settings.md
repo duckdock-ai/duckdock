@@ -500,6 +500,13 @@ before a turn of the lead agent. A run that crosses a limit while it works stops
 task waits for you with the reason and keeps its session, so after you raise the limit it goes on from where
 it stopped.
 
+A connection has its own budget, set on its row in *Settings › Models*: an amount, in dollars
+for an API key or a model server and in weighted tokens for a subscription, that never renews or renews every
+day or every month, from an optional start day. DuckDock checks it before every run through the connection;
+past it, new runs wait. The row shows the bar with what is left, and for a connection billed per use what
+DuckDock spent through it today, this month and in total
+(see Usage and limits).
+
 When a project passes 80% of its daily or weekly limit, and again when it uses all of it, you get a
 *Token budget* notice, once per level a day. Where it reaches you is in your
 notification settings.

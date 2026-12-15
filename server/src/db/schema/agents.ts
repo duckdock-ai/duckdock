@@ -1,6 +1,7 @@
 import { type AnySQLiteColumn, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { places } from './places.js';
 import type { Way } from '../../shapes/ways.shared.js';
+import type { BudgetPeriod } from '../../shapes/budget.shared.js';
 import { checkState } from './columns.js';
 import { tasks } from './tasks.js';
 
@@ -45,7 +46,9 @@ export const connections = sqliteTable('connections', {
     reason: text().notNull().default(''),
     config_dir: text().notNull().default(''),
     account: text().notNull().default(''),
-    daily_budget_tokens: integer().notNull().default(0),
+    budget: integer().notNull().default(0),
+    budget_period: text().$type<BudgetPeriod>().notNull().default('none'),
+    budget_since: integer(),
 });
 
 export const toolServers = sqliteTable('tool_servers', {

@@ -1,4 +1,7 @@
 import { GIB } from './units.js';
+import type { SpendUnit } from '../shapes/budget.shared.js';
+const CENTS = 2;
+const amountIn = (locale: string, unit: SpendUnit, amount: number) => (unit === 'usd' ? `$${amount.toFixed(CENTS)}` : Math.round(amount).toLocaleString(locale));
 import { ON_BY_DEFAULT } from '../shapes/ruleDefaults.shared.js';
 export type Language = 'ru' | 'en';
 export const LANGUAGES: Language[] = ['ru', 'en'];
@@ -1029,7 +1032,7 @@ const ru = {
   projectBudgetSpent: (name: string, budget: number) => `Дневной лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова завтра или после увеличения лимита.`,
   projectWeekBudgetSpent: (name: string, budget: number) => `Недельный лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан. Запустите задачу снова, когда за семь дней потратится меньше, или после увеличения лимита.`,
   leadWeekBudgetSpent: (name: string, budget: number) => `Недельный лимит токенов проекта «${name}» (${budget.toLocaleString('ru')}) исчерпан, поэтому главный агент не отвечает. Он снова ответит, когда за семь дней потратится меньше, или после увеличения лимита в настройках проекта.`,
-  budgetSpent: (name: string, budget: number) => `Дневной лимит токенов подключения «${name}» (${budget.toLocaleString('ru')}) исчерпан. Задача продолжится завтра или после увеличения бюджета.`,
+  budgetSpent: (name: string, budget: number, unit: SpendUnit) => `Бюджет подключения «${name}» (${amountIn('ru', unit, budget)}) исчерпан. Запуски через него ждут, пока бюджет обновится или его увеличат.`,
 
   deniedByPolicy: 'Запрещено политикой DuckDock',
   mcpRateLimited: (seconds: number) => `Слишком много вызовов инструментов DuckDock подряд. Подожди ${seconds} с и повтори.`,
@@ -2379,7 +2382,7 @@ const en: typeof ru = {
   projectBudgetSpent: (name, budget) => `The daily token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again tomorrow or after the limit is raised.`,
   projectWeekBudgetSpent: (name, budget) => `The weekly token limit of project "${name}" (${budget.toLocaleString('en')}) is used up. Run the task again once the last seven days spent less, or after the limit is raised.`,
   leadWeekBudgetSpent: (name, budget) => `The weekly token limit of project "${name}" (${budget.toLocaleString('en')}) is used up, so the lead agent does not answer. It answers again once the last seven days spent less, or after the limit is raised in the project settings.`,
-  budgetSpent: (name, budget) => `The daily token limit of connection "${name}" (${budget.toLocaleString('en')}) is used up. The task continues tomorrow or after the limit is raised.`,
+  budgetSpent: (name, budget, unit) => `The budget of connection "${name}" (${amountIn('en', unit, budget)}) is used up. Runs through it wait until the budget renews or is raised.`,
 
   deniedByPolicy: 'Denied by DuckDock policy',
   mcpRateLimited: (seconds) => `Too many DuckDock tool calls in a row. Wait ${seconds} s and try again.`,

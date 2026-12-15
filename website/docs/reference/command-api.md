@@ -148,7 +148,7 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 | Schedules | `trigger.list`, `trigger.save`, `trigger.fire`, `trigger.remove` |
 | Webhooks | `webhook.list`, `webhook.save`, `webhook.secret`, `webhook.rotate`, `webhook.remove` |
 | Environments | `environment.save`, `environment.refresh`, `environment.stop`, `environment.remove` |
-| Agents and connections | `agent.create`, `agent.update`, `connection.create`, `connection.check`, `connection.usage`, `tool_server.create` |
+| Agents and connections | `agent.create`, `agent.update`, `connection.create`, `connection.check`, `connection.usage`, `connection.spend`, `tool_server.create` |
 | Drafts of the lead agent | `draft.save`, `draft.discard` |
 | Services and code hosts | `service.connect`, `service.check`, `service.request`, `service.options`, `host.device_start`, `host.device_poll`, `host.repositories`, `source.hosts` |
 | Notifications and reports | `notify.settings`, `notify.save`, `digest.today`, `digest.send`, `report.week` |
