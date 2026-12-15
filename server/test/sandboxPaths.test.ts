@@ -16,10 +16,11 @@ symlinkSync(home, linked);
 
 test('the sandbox hides everything around the task copy but leaves the folders above it passable', () => {
   const hidden = hiddenAround(home, [worktree]);
-  expect(hidden).toEqual(expect.arrayContaining([join(home, 'duckdock.db'), join(home, 'local.key'), join(home, 'backups'), join(home, 'plugins'), other]));
-  expect(hidden).not.toContain(home);
-  expect(hidden).not.toContain(join(home, 'worktrees'));
-  expect(hidden).not.toContain(worktree);
+  const at = realOf(home);
+  expect(hidden).toEqual(expect.arrayContaining([join(at, 'duckdock.db'), join(at, 'local.key'), join(at, 'backups'), join(at, 'plugins'), realOf(other)]));
+  expect(hidden).not.toContain(at);
+  expect(hidden).not.toContain(join(at, 'worktrees'));
+  expect(hidden).not.toContain(realOf(worktree));
 });
 
 test('a worktree reached through a symbolic link still accepts edits inside it and refuses them outside', () => {

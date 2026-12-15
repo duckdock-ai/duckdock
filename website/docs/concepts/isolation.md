@@ -31,8 +31,14 @@ With isolation on, the shell of a task agent runs in a sandbox.
 
 An agent sees its own working copy, not your machine. Everything in your home folder is hidden from an
 isolated agent except the places its tools need: package caches and toolchains, your git settings, and the
-files of the agent program itself. Keys (`.ssh`, `.aws`, `.gnupg`, `.netrc`, `.npmrc`, `.config/gh`) are
-always hidden.
+files of the agent program itself. Keys (`.ssh`, `.aws`, `.gnupg`, `.netrc`, `.npmrc`, `.config/gh`, the cargo token
+`.cargo/credentials.toml`) are always hidden.
+
+### The temporary folder is closed too
+
+Every run gets a temporary folder of its own, readable only by your user, and `TMPDIR` points there. The
+shared temporary folder of your user, where other tasks, checks and programs keep their files, is hidden from
+an isolated agent like the home folder is. One task cannot read what another task left there.
 
 ### Allowed hosts
 
