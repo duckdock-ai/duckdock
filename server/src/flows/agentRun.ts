@@ -80,6 +80,7 @@ export interface AgentRun {
   limited?: boolean;
   limitNoted?: Promise<unknown>;
   refused?: string;
+  refusedFor?: string;
   failure?: string;
   connectionId?: string | null;
   failed?: RunFailed | null;

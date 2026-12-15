@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runtimes } from '../agents/adapters/index.js';
 import { handleAgentEvent, type AgentEventHandlers, type AgentRuntime, type RunSpec } from '../agents/adapters/types.js';
-import { connectionEnv, modelFor, requireConnection } from '../agents/connections.js';
+import { ConnectionRefused, connectionEnv, modelFor, requireConnection } from '../agents/connections.js';
 import { addHereLine, addHereSpend, endRunRow, getAgent, getHereSession, getProject, listAgents, newId, setHereLine, setHereSession, startRunRow, RUN_KIND, type Agent, type HereLine, type HereRole, type HereSession, type Project } from '../db.js';
 import { skillNames } from '../db/skillNames.js';
 import { runToolParts } from '../flows/bridge.js';
@@ -174,13 +174,15 @@ async function turnRan(turn: Turn, abort: AbortController): Promise<void> {
 }
 const spent = (w: Watch) => (w.pulse?.input ?? 0) + (w.pulse?.tokens ?? 0);
 
+export const hereFailedLine = (e: unknown): string => (e instanceof ConnectionRefused ? e.message : m().here.failed(e instanceof Error ? e.message : String(e)));
+
 export async function runTurn(turn: Turn): Promise<void> {
   const id = turn.session.id;
   const abort = beginTurn(id);
   try {
     await turnRan(turn, abort);
   } catch (e) {
-    sayLine(id, 'system', m().here.failed(e instanceof Error ? e.message : String(e)));
+    sayLine(id, 'system', hereFailedLine(e));
   } finally {
     endTurn(id);
   }

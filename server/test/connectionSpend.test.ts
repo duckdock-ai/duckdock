@@ -64,7 +64,7 @@ test('a budget in dollars shows what is left and stops new runs once it is used 
     expect((await requireConnection({ runtime: 'codex', connection_id: openai.id, model: '' })).id).toBe(openai.id);
     spent(openai.id, 'gpt-5-mini', 0, 1_000_000);
     expect(run(connectionSpendOf, { id: openai.id }, operator).budget?.left).toBe(0);
-    await expect(requireConnection({ runtime: 'codex', connection_id: openai.id, model: '' })).rejects.toThrow(m().budgetSpent('Gift credits', 3, 'usd'));
+    await expect(requireConnection({ runtime: 'codex', connection_id: openai.id, model: '' })).rejects.toThrow(m().budgetSpent('Gift credits', 4, 3, 'usd'));
   } finally {
     deleteConnection(openai.id);
   }
@@ -127,6 +127,6 @@ test('a budget whose start is still ahead counts nothing yet', () => {
 });
 
 test('a budget under a cent is named with its digits when it stops a run', () => {
-  expect(m().budgetSpent('Tiny', 0.003, 'usd')).toContain('($0.0030)');
-  expect(m().budgetSpent('Gift', 200, 'usd')).toContain('($200.00)');
+  expect(m().budgetSpent('Tiny', 0.0031, 0.003, 'usd')).toContain('$0.0031 of $0.0030');
+  expect(m().budgetSpent('Gift', 200, 200, 'usd')).toContain('$200.00 of $200.00');
 });
