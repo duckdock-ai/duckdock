@@ -39,8 +39,8 @@ name, <Label>Means</Label> (the engine state) and colour per row, and drag a row
 change is the command `project.statuses`, which the lead agent can propose as a [draft](./drafts.md).
 
 The board can also lay its columns out by the steps of the project's pipeline instead of by status:
-<Label>Display</Label>, then <Label>Columns: flow steps</Label>. Tasks waiting in the backlog, the queue and
-done keep their own columns at the ends.
+<Label>Display</Label>, then <Label>Group by</Label> <Label>Flow steps</Label>. The list groups its rows the same way.
+Tasks waiting in the backlog, the queue and done keep their own columns at the ends.
 
 ## Task properties
 
