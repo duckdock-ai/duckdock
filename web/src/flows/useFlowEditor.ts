@@ -169,6 +169,7 @@ export function useFlowEditor(state: State, project: Project | undefined, notify
     saved: state.pipelines.find((p) => p.id === id),
     order: routeOrder(edges),
     selected: nodes.find((n): n is StageNode => isStage(n) && !!n.selected),
+    selectedCount: nodes.filter((n) => isStage(n) && n.selected).length,
     ...ops,
     issue: problemOf(t, name, graph(), state),
     select: (stageId: string | null) => setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === stageId }))),
