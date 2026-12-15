@@ -9,9 +9,12 @@ import { api, elapsed, mainWay, taskRoute, type State, type Task } from '../plat
 import { useT, type Dict } from '../platform/i18n';
 import { useNow } from '../platform/clock';
 import { showPipeline } from '../platform/route';
+import type { RunFacts } from '../../../server/src/shapes/score.shared';
+
+const factsText = (t: Dict, facts: RunFacts, ms: string): string => [t.score.runSteps(facts.steps), facts.returns > 0 ? t.score.returns(facts.returns) : '', facts.failed > 0 ? t.score.runFailed(facts.failed) : '', facts.weighted > 0 ? tokensCount(t, facts.weighted) : '', ms].filter(Boolean).join(' · ');
 
 interface RunStep { id: string; seq: number; node_id: string; name: string; kind: string; performer: string; status: string; outcome: string | null; input: string; output: string; note: string; started: number; ended: number | null; tokens_in: number; tokens_out: number; cache_read?: number; cache_write?: number; weighted?: number }
-interface Run { id: string; flow_id: string; flow_name: string; status: string; source: string; started: number; ended: number | null; steps: RunStep[] }
+interface Run { id: string; flow_id: string; flow_name: string; status: string; source: string; started: number; ended: number | null; steps: RunStep[]; facts: RunFacts }
 
 const STATE_VARIANT = { done: 'green', held: 'purple', failed: 'red', stopped: 'neutral', running: 'blue' } as const;
 const variantOf = (status: string) => (status in STATE_VARIANT ? STATE_VARIANT[status as keyof typeof STATE_VARIANT] : 'neutral');
@@ -78,6 +81,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
             <Text weight="semibold">{t.task.runTitle(runs.length - i, when(run.started))}</Text>
             {run.flow_name && <Text type="supporting" color="secondary" maxLines={1}>{run.flow_name}</Text>}
             <span className="spacer" />
+            <Text type="supporting" color="secondary" hasTabularNumbers>{factsText(t, run.facts, elapsed(run.started, run.ended ?? now, t))}</Text>
             <Text type="supporting" color="secondary">{t.task.runStates[run.status] ?? run.status}</Text>
             {run.flow_id && <Button variant="ghost" size="sm" label={t.canvas.showOnCanvas} onClick={() => showPipeline(run.flow_id, run.id)} />}
           </header>

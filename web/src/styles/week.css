@@ -33,3 +33,4 @@
 .week-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 @media (max-width: 1100px) { .week-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .week-page { padding: var(--spacing-3); } .hbars > li { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) 4rem; } }
+.week-score { display: flex; flex-direction: column; gap: var(--spacing-4); }

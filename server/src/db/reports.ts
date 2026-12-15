@@ -2,7 +2,7 @@ import { and, count, desc, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import './core.js';
 import { orm } from './connection.js';
-import { events, flowRuns, flowSteps, improvements, memory, notices, runs, skillChanges, tasks, type RunKind } from './schema/index.js';
+import { decisions, evidence, events, flowRuns, flowSteps, improvements, memory, notices, runs, skillChanges, tasks, type RunKind } from './schema/index.js';
 
 export interface Window { since: number; until: number }
 const within = (column: SQLiteColumn, w: Window) => and(gte(column, w.since), lt(column, w.until));
@@ -57,3 +57,13 @@ export interface ImprovementRow { id: string; title: string; kind: string; statu
 export const improvementsTouchedWithin = (w: Window, projectId?: string): ImprovementRow[] => orm.select({ id: improvements.id, title: improvements.title, kind: improvements.kind, status: improvements.status, created: improvements.created, decided: improvements.decided })
   .from(improvements).where(and(sql`(${improvements.created} >= ${w.since} AND ${improvements.created} < ${w.until}) OR (${improvements.decided} >= ${w.since} AND ${improvements.decided} < ${w.until})`, inProject(improvements.project_id, projectId))).all();
 export const openImprovements = (projectId?: string): number => orm.select({ n: count() }).from(improvements).where(and(eq(improvements.status, 'open'), inProject(improvements.project_id, projectId))).get()?.n ?? 0;
+
+export const tasksTouchedSince = (since: number, projectId?: string): string[] => {
+  const touched = orm.select({ id: tasks.id }).from(tasks).where(and(gte(tasks.updated, since), inProject(tasks.project_id, projectId))).all();
+  const decided = orm.selectDistinct({ id: decisions.task_id }).from(decisions).where(and(gte(decisions.ts, since), inProject(decisions.project_id, projectId))).all();
+  return [...new Set([...touched, ...decided].map((row) => row.id))];
+};
+export interface ScoredStep { flow_name: string; performer: string; status: string; outcome: string | null; ended: number | null; started: number }
+export const stepsOfTask = (taskId: string): ScoredStep[] => orm.select({ flow_name: flowRuns.flow_name, performer: flowSteps.performer, status: flowSteps.status, outcome: flowSteps.outcome, ended: flowSteps.ended, started: flowSteps.started })
+  .from(flowSteps).innerJoin(flowRuns, eq(flowRuns.id, flowSteps.run_id)).where(eq(flowRuns.task_id, taskId)).orderBy(flowSteps.started, flowRuns.started, flowSteps.seq).all();
+export const failedChecksOf = (taskId: string): number => orm.select({ n: count() }).from(evidence).where(and(eq(evidence.task_id, taskId), eq(evidence.status, 'failed'))).get()?.n ?? 0;
