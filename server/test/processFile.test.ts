@@ -1,0 +1,145 @@
+import { expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { projectCreate } from '../src/admin/projectSetup.js';
+import { processDrift, processExport, processImport } from '../src/admin/processCommands.js';
+import { agentCreate } from '../src/agents/agentCommands.js';
+import { pipelineSave, projectPipelineSet } from '../src/flows/pipelineCommands.js';
+import { permissionRuleSet } from '../src/flows/permissionCommands.js';
+import { ruleSave } from '../src/flows/ruleCommands.js';
+import { projectUpdate } from '../src/projects/projectCommands.js';
+import '../src/tasks/taskCommands.js';
+import { run, type Actor } from '../src/platform/command.js';
+import { getProject, listAgents, livePermissionRules, openNoticesOf, type Project } from '../src/db.js';
+import { repository } from './instance.js';
+
+const operator = { kind: 'operator' } as const;
+const PROCESS = '.duckdock/process.yaml';
+const repos: string[] = [];
+const CHECK_WITHIN_MS = 120_000;
+
+async function projectNamed(name: string): Promise<Project> {
+  const repo = repository({ 'README.md': 'x\n' });
+  repos.push(repo);
+  return run(projectCreate, { repo_path: repo, name }, operator);
+}
+
+async function described(tag: string): Promise<Project> {
+  const from = await projectNamed(`From ${tag}`);
+  run(agentCreate, { name: `Coder ${tag}`, prompt: 'Write the code.\n\nKeep every change small.', model: 'sonnet' }, operator);
+  const flow = run(pipelineSave, { name: `Flow ${tag}`, project_id: from.id, steps: [{ name: 'Code', type: 'work', agent: `Coder ${tag}` }, { name: 'Check', type: 'check' }, { name: 'Look', type: 'human' }] }, operator);
+  run(projectUpdate, { id: from.id, check_command: 'bun test', hosts: ['registry.npmjs.org'] }, operator);
+  run(projectPipelineSet, { project_id: from.id, pipeline: flow.id }, operator);
+  run(ruleSave, { project_id: from.id, name: 'Say it waits', event: 'task.waits', command: 'task.comment', input: { id: '{{task.id}}' } }, operator);
+  run(permissionRuleSet, { kind: 'command', scope: 'project', scope_id: from.id, pattern: 'git push *', effect: 'ask' }, operator);
+  return from;
+}
+
+const filesOf = (project: Project) => run(processExport, { project_id: project.id }, operator).files;
+
+test('a process written out and imported into another project gives the same files, and importing it again changes nothing', async () => {
+  const from = await described('round');
+  const files = filesOf(from);
+  expect(files[PROCESS]).toContain('Flow round');
+  expect(files['.duckdock/agents/coder-round.md']).toContain('Write the code.\n\nKeep every change small.');
+  const to = await projectNamed('To round');
+  const planned = await run(processImport, { project_id: to.id, files, dry: true }, operator);
+  expect(planned.items.length).toBeGreaterThan(0);
+  expect(planned.refused).toBeNull();
+  expect(getProject(to.id)?.check_command).toBe('');
+  await run(processImport, { project_id: to.id, files }, operator);
+  expect(getProject(to.id)?.check_command).toBe('bun test');
+  expect(filesOf(to)).toEqual(files);
+  expect((await run(processImport, { project_id: to.id, files, dry: true }, operator)).items).toEqual([]);
+});
+
+test('a command that refuses one item of the import leaves everything as it was and names the item', async () => {
+  const from = await described('broken');
+  const files = filesOf(from);
+  const broken = (files[PROCESS] ?? '').replace('type: check', 'type: nope');
+  const to = await projectNamed('To broken');
+  const extra = '---\nname: Only if imported\nmodel: sonnet\n---\n\nRead.\n';
+  await expect(run(processImport, { project_id: to.id, files: { ...files, [PROCESS]: broken, '.duckdock/agents/only-if-imported.md': extra }, also: [from.id] }, operator)).rejects.toThrow(/nope/);
+  expect(listAgents().some((one) => one.name === 'Only if imported')).toBe(false);
+  expect(getProject(to.id)?.check_command).toBe('');
+  const dry = await run(processImport, { project_id: to.id, files: { ...files, [PROCESS]: broken }, dry: true }, operator);
+  expect(dry.refused?.item.name).toBe('Flow broken');
+});
+
+test('removals and changes that widen what agents may do come first in the plan, and nothing changes before the import is confirmed', async () => {
+  const from = await described('wide');
+  const files = filesOf(from);
+  const to = await projectNamed('To wide');
+  await run(processImport, { project_id: to.id, files }, operator);
+  const deny = run(permissionRuleSet, { kind: 'command', scope: 'project', scope_id: to.id, pattern: 'rm -rf *', effect: 'deny' }, operator);
+  const opened = (files[PROCESS] ?? '').replace('isolation: "on"', 'isolation: "off"');
+  const plan = await run(processImport, { project_id: to.id, files: { ...files, [PROCESS]: opened }, dry: true }, operator);
+  expect(plan.items.map((one) => one.act === 'remove' || one.widens.length > 0)).toEqual([true, true]);
+  expect(plan.items[0]?.act).toBe('remove');
+  expect(plan.items[1]?.widens.length).toBeGreaterThan(0);
+  expect(livePermissionRules().some((one) => one.id === deny.id)).toBe(true);
+  expect(getProject(to.id)?.isolation).toBe('on');
+  await run(processImport, { project_id: to.id, files: { ...files, [PROCESS]: opened } }, operator);
+  expect(livePermissionRules().some((one) => one.id === deny.id)).toBe(false);
+  expect(getProject(to.id)?.isolation).toBe('off');
+});
+
+test('a pipeline another project uses is changed only when the person agrees to change that project too', async () => {
+  const from = await described('shared');
+  const other = await projectNamed('Other shared');
+  run(projectPipelineSet, { project_id: other.id, pipeline: getProject(from.id)?.pipeline_id ?? '' }, operator);
+  const files = filesOf(from);
+  const renamed = { ...files, [PROCESS]: (files[PROCESS] ?? '').replaceAll('Look', 'Look closely') };
+  const to = await projectNamed('To shared');
+  const plan = await run(processImport, { project_id: to.id, files: renamed, dry: true }, operator);
+  expect(plan.items.find((one) => one.name === 'Flow shared')?.shared.map((one) => one.name)).toEqual(expect.arrayContaining(['From shared', 'Other shared']));
+  await expect(run(processImport, { project_id: to.id, files: renamed }, operator)).rejects.toThrow(/Other shared/);
+  await run(processImport, { project_id: to.id, files: renamed, also: [from.id, other.id] }, operator);
+  expect(filesOf(other)[PROCESS]).toContain('Look closely');
+});
+
+test('the lead agent cannot import without a draft the person saves, and a person who may not manage cannot import', async () => {
+  const from = await described('rights');
+  const files = filesOf(from);
+  const lead: Actor = { kind: 'lead', projectId: from.id };
+  const member: Actor = { kind: 'operator', person: { id: 'm1', name: 'Mia', effects: ['read', 'write', 'destructive'], manage: false } };
+  expect(() => run(processImport, { project_id: from.id, files }, lead)).toThrow();
+  expect(() => run(processImport, { project_id: from.id, files }, member)).toThrow();
+});
+
+test('a change to the process file merged into the base branch raises a notice, and importing it closes the notice', async () => {
+  const from = await described('drift');
+  const files = filesOf(from);
+  const repo = from.repo_path;
+  const changed = { ...files, [PROCESS]: (files[PROCESS] ?? '').replace('check_command: bun test', 'check_command: bun run check') };
+  for (const [path, text] of Object.entries(changed)) { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); }
+  Bun.spawnSync(['git', 'add', '-A'], { cwd: repo });
+  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Process'], { cwd: repo });
+  await processDrift(from.id);
+  expect(openNoticesOf(from.id).filter((one) => one.kind === 'improvement')).toHaveLength(1);
+  await processDrift(from.id);
+  expect(openNoticesOf(from.id).filter((one) => one.kind === 'improvement')).toHaveLength(1);
+  await run(processImport, { project_id: from.id }, operator);
+  expect(getProject(from.id)?.check_command).toBe('bun run check');
+  expect(openNoticesOf(from.id).filter((one) => one.kind === 'improvement')).toHaveLength(0);
+});
+
+test('the check for CI refuses a file whose pipeline would not be published and passes a sound one, with no running DuckDock', async () => {
+  const from = await described('ci');
+  const files = filesOf(from);
+  const folder = mkdtempSync(join(tmpdir(), 'duckdock-process-'));
+  repos.push(folder);
+  const check = (written: Record<string, string>) => {
+    rmSync(join(folder, '.duckdock'), { recursive: true, force: true });
+    for (const [path, text] of Object.entries(written)) { mkdirSync(dirname(join(folder, path)), { recursive: true }); writeFileSync(join(folder, path), text); }
+    return Bun.spawnSync(['bun', join(import.meta.dir, '../../scripts/process-check.ts'), folder]);
+  };
+  const sound = check(files);
+  expect(sound.stdout.toString()).toContain('Flow ci');
+  expect(sound.exitCode).toBe(0);
+  const broken = check({ ...files, [PROCESS]: (files[PROCESS] ?? '').replace('type: check', 'type: nope') });
+  expect(broken.exitCode).toBe(1);
+  expect(`${broken.stdout.toString()}${broken.stderr.toString()}`).toContain('nope');
+  for (const dir of repos) rmSync(dir, { recursive: true, force: true });
+}, CHECK_WITHIN_MS);

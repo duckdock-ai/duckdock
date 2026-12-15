@@ -2,5 +2,6 @@ node_modules
 dist
 data
 .duckdock
+!spec/process/**/.duckdock
 website/build
 website/.docusaurus

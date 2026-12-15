@@ -1,0 +1,13 @@
+version: duckdock.process/v1
+project:
+  check_command: bun test
+pipelines:
+  - name: Build and check
+    steps:
+      - name: Build
+        type: work
+        agent: Builder
+      - name: Check
+        type: check
+      - name: Accept
+        type: human

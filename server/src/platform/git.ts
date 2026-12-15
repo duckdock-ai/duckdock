@@ -8,6 +8,7 @@ import { forgetStepStart } from './stepStart.js';
 import { m } from './i18n.js';
 import { DAY_MS, SECOND_MS } from './units.js';
 import { cache } from './cache.js';
+import { gitEnv } from './shadow.js';
 
 const MERGE_TREE_OUTPUT_BYTES = 8_388_608;
 const BRANCH_SLUG_CHARS = 30;
@@ -30,6 +31,12 @@ export async function inspectRepo(path: string): Promise<string> {
 
 export const TASK_BRANCHES = 'duckdock/';
 const TASK_BRANCH_LEAF = 'work';
+export function hasBranchNow(repoPath: string, branch: string): boolean {
+  if (branch.startsWith(TASK_BRANCHES)) return false;
+  const ran = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: repoPath, env: { ...gitEnv(repoPath), GIT_TERMINAL_PROMPT: '0' } });
+  return ran.exitCode === 0;
+}
+
 export async function branchesOf(repoPath: string): Promise<string[]> {
   const listed = await git(repoPath, 'for-each-ref', '--format=%(refname:short)', 'refs/heads');
   return listed.split('\n').map((name) => name.trim()).filter((name) => name && !name.startsWith(TASK_BRANCHES));

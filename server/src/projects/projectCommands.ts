@@ -7,7 +7,7 @@ import { CommandError, define, isPerson, mayManage, run, type Actor } from '../p
 import { cutRules } from '../agents/adapters/projectRules.js';
 import { deleteProject, getProject, listTasks, placeChoice, updateProject } from '../db.js';
 import { ISOLATION } from '../shapes/isolation.shared.js';
-import { branchesOf } from '../platform/git.js';
+import { branchesOf, hasBranchNow } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { parseLinks } from './linked.js';
 import { mode } from '../people/people.ee.js';
@@ -165,13 +165,13 @@ export const projectUpdate = define({
     risk_paths: riskPathsShape.optional().describe('Sensitive places of the project that raise the risk of a task touching them: a path pattern (* within a folder, ** across folders, e.g. billing/** or .github/workflows/*), the level (medium or high) and why. The whole list is replaced; only a person changes it.'),
     gate: projectGateShape.optional().describe('The decision criteria of tasks without a pipeline, checked when such a task waits for a person to accept it: criteria in the form of a condition step (left, operator, right; left is usually a value such as {{evidence.check.status}} or {{evidence.review.open}}), combine (all or any) and block (true: the task cannot be accepted while unmet, except with a reason).'),
   }),
-  run: async (input, actor) => {
+  run: (input, actor) => {
     manage(actor);
     trustByPerson(input.repo_settings, actor);
     personsOnly(input.risk_paths, actor);
     const { id } = input;
     const repo = getProject(id)?.repo_path;
-    if (input.base_branch && repo && !(await branchesOf(repo)).includes(input.base_branch)) throw new CommandError('invalid', m().noSuchBranch(input.base_branch));
+    if (input.base_branch && repo && !hasBranchNow(repo, input.base_branch)) throw new CommandError('invalid', m().noSuchBranch(input.base_branch));
     if (input.statuses !== undefined) run(projectStatusesSet, { project_id: id, statuses: input.statuses }, actor);
     updateProject(id, {
       ...(input.name ? { name: input.name } : {}),

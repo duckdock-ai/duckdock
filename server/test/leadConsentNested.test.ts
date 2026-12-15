@@ -8,6 +8,7 @@ import '../src/plugins/manage.js';
 import '../src/plugins/folder.js';
 import '../src/plugins/standard/library.js';
 import '../src/admin/projectSetup.js';
+import '../src/admin/processCommands.js';
 import '../src/agents/registryCommands.js';
 import '../src/knowledge/indexCommands.js';
 import { commands, consentedTo, ConsentNeeded, run, type Actor } from '../src/platform/command.js';
@@ -42,7 +43,7 @@ test('consent to one command does not cover another', () => {
   expect(asked?.command).toBe('settings.set');
 });
 
-const GRANTING = ['config.set', 'knowledge.vectors', 'mcp_registry.install', 'notify.save', 'plugin.enable', 'plugin.install', 'project.import', 'settings.set', 'standard.enable', 'standard.install', 'marketplace.add'];
+const GRANTING = ['config.set', 'knowledge.vectors', 'mcp_registry.install', 'notify.save', 'plugin.enable', 'plugin.install', 'process_file.import', 'project.import', 'settings.set', 'standard.enable', 'standard.install', 'marketplace.add'];
 
 test('every command that widens what agents reach or where data goes is asked of the person each time', () => {
   const granting = commands().filter((command) => command.grants).map((command) => command.name).sort();

@@ -49,6 +49,7 @@ import { ApiTokens } from './ApiTokens';
 import { NotificationSettings } from './Notifications';
 import { RepositoryFacts } from './RepositoryFacts';
 import { CarriedFiles } from '../projects/CarriedFiles';
+import { ProcessFile } from '../projects/ProcessFile';
 import { SpendSettings } from '../projects/Spend';
 import { Leftovers } from './Leftovers';
 import { UpdateSettings } from './Updates';
@@ -285,6 +286,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
     data: () => (
         <>
           <Snapshots project={project} notify={notify} />
+          <ProcessFile project={project} notify={notify} />
           <ExportParts project={project} />
           <SettingGroup mark="remove" title={t.settings.dangerTitle}><SettingRow label={t.settings.removeProject} hint={t.settings.removeHint}><Button variant="destructive" label={t.settings.removeProject} onClick={remove} /></SettingRow></SettingGroup>
         </>

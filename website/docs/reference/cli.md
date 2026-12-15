@@ -333,6 +333,26 @@ duckdock completion [--shell <shell>] [--install]
 Generate a shell completion script for `zsh`, `bash` or `fish`. Without `--shell` it takes the shell from the
 `SHELL` variable. `--install` adds the script to the shell's profile.
 
+## process
+
+```sh
+duckdock process export [folder] [--project <name>] [--json]
+duckdock process check [folder]
+duckdock process import [folder] [--project <name>] [--apply] [--also <ids>] [--json]
+```
+
+The process of a project as files in its repository, under `.duckdock/`; see
+[the process file](./process-file.md).
+
+- `export` writes the files of a project into the folder.
+- `check` reads the files of the folder and imports them as a trial into a new, empty DuckDock that it
+  starts itself. It prints the plan and every refusal, and exits with `1` on a refusal. It needs no
+  running DuckDock, so CI can run it.
+- `import` shows the plan of bringing the files into a project; `--apply` changes the project, and
+  `--also` names the other projects a shared pipeline or agent may change too.
+
+The project is the one of the current folder unless `--project` names one.
+
 ## Commands of the running DuckDock
 
 When DuckDock answers, its own commands are added to the program: the tools of its connection for outside

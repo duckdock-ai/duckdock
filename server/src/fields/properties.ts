@@ -5,8 +5,8 @@ import { m } from '../platform/i18n.js';
 import type { Project, Task } from '../db.js';
 import { pluginProperties } from './taskExtensions.js';
 import { present } from '../platform/present.shared.js';
+import { PROPERTY_TYPES, type PropertyType } from './propertyTypes.shared.js';
 
-export type PropertyType = 'select' | 'text' | 'number' | 'date' | 'checkbox';
 export interface PropertyOption { id: string; name: string; color: string; flow?: string }
 export interface Property {
   id: string; name: string; type: PropertyType;
@@ -21,7 +21,6 @@ export const TYPE = 'type';
 export const BUG = 'bug';
 export const SMALL = 'small';
 export const RESEARCH = 'research';
-const TYPES = ['select', 'text', 'number', 'date', 'checkbox'] as const satisfies PropertyType[];
 const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray'];
 const MAX_PROPERTIES = 24;
 const MAX_OPTIONS = 30;
@@ -54,7 +53,7 @@ const slug = (name: string, taken: Set<string>) => {
 };
 
 const optionShape = z.object({ id: z.string().optional().catch(undefined), name: z.string().catch(''), color: z.string().optional().catch(undefined), flow: z.string().optional().catch(undefined) }).catch({ id: undefined, name: '', color: undefined, flow: undefined });
-const propertyShape = z.object({ id: z.string().optional().catch(undefined), name: z.string(), type: z.enum(TYPES), options: z.array(optionShape).catch([]) });
+const propertyShape = z.object({ id: z.string().optional().catch(undefined), name: z.string(), type: z.enum(PROPERTY_TYPES), options: z.array(optionShape).catch([]) });
 
 export function parseProperties(raw: unknown): Property[] {
   const ids = new Set<string>();
