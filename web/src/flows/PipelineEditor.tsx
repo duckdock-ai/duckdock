@@ -495,7 +495,7 @@ function Editor(props: Props) {
   const [agentWindow, setAgentWindow] = useState<string | null>(null);
   const trying = useTrialMode(editor, run, notify);
   const shownTrial = trying.shown;
-  const step = !run && !shownTrial && panel && editor.selectedIds().length === 1 ? editor.selected : undefined;
+  const step = !run && !shownTrial && panel && editor.selectedCount === 1 ? editor.selected : undefined;
   const line = step || run || shownTrial ? undefined : editor.selectedLine;
   const runs = runsOpen && editor.id;
   const shownRun = useRun(run, state, notify);
