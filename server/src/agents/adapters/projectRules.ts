@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { m } from '../../platform/i18n.js';
 import { real } from './duckdock/scope.js';
 import { shellPieces } from '../../platform/shellWords.js';
+import { git } from '../../platform/gitRun.js';
 import type { KnowledgeGiven, NearKnowledge } from './types.js';
 
 export const MAX_RULES_BYTES = 40_000;
@@ -38,6 +39,18 @@ export function cutRules(cwd: string): CutRules[] {
 
 export const REPO_SETTINGS_ON = 'on';
 export const trustsRepoSettings = (project: { repo_settings: string }): boolean => project.repo_settings === REPO_SETTINGS_ON;
+const RUNTIME_SETTINGS = ['.claude', '.mcp.json'];
+const STATUS_PATH_AT = 3;
+export interface KeptFrom { folder: string; paths: string[] }
+const sameFile = (one: string, other: string): boolean => isFile(one) && isFile(other) && readFileSync(one).equals(readFileSync(other));
+export async function repoSettingsChanged(cwd: string, base: string, kept: KeptFrom = { folder: cwd, paths: [] }): Promise<boolean> {
+  try {
+    const committed = await git(cwd, 'diff', '--name-only', `${base}...HEAD`, '--', ...RUNTIME_SETTINGS);
+    const open = (await git(cwd, 'status', '--porcelain', '--untracked-files=all', '--ignored', '--', ...RUNTIME_SETTINGS)).split('\n').filter(Boolean).map((line) => line.slice(STATUS_PATH_AT));
+    const carried = (path: string) => kept.paths.includes(path) && sameFile(join(cwd, path), join(kept.folder, path));
+    return Boolean(committed.trim()) || open.some((path) => !carried(path));
+  } catch { return true; }
+}
 export const claudeSettingSources = (repoSettings: boolean): 'project'[] => (repoSettings ? ['project'] : []);
 const importLine = (file: string) => new RegExp(`^[ \\t]*@${file.replace('.', '\\.')}[ \\t]*$`, 'gm');
 const imports = (text: string, file: string): boolean => importLine(file).test(text);
