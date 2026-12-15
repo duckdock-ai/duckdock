@@ -10,7 +10,7 @@ import { answerOf, stepText } from '../../cli/src/chat/view.js';
 
 const marked: Ink = { bold: (t) => `<b>${t}</b>`, italic: (t) => `<i>${t}</i>`, code: (t) => `<c>${t}</c>`, muted: (t) => `<m>${t}</m>`, heading: (t) => `<h>${t}</h>` };
 const plain = { spinner: (t: string) => t, muted: (t: string) => t };
-const words = { tokens: (n: string) => `${n} tokens`, context: (p: number) => `context ${p}%`, queued: (n: number) => `${n} waiting`, stop: 'Esc to stop' };
+const words = { tokens: (_count: number, shown: string) => `${shown} tokens`, context: (p: number) => `context ${p}%`, queued: (n: number) => `${n} waiting`, stop: 'Esc to stop' };
 const working = { activity: 'thinking', elapsedMs: 12_000, model: 'Haiku 5.5', tokens: 1234, context: 41, queued: 1 };
 
 describe('slash commands in the terminal chat', () => {

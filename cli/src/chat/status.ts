@@ -19,7 +19,7 @@ export interface Working {
   queued: number;
   mode?: string;
 }
-export interface StatusWords { tokens: (count: string) => string; context: (percent: number) => string; queued: (count: number) => string; stop: string }
+export interface StatusWords { tokens: (count: number, shown: string) => string; context: (percent: number) => string; queued: (count: number) => string; stop: string }
 export interface StatusPaint { spinner: (text: string) => string; muted: (text: string) => string }
 
 const pad = (n: number) => String(n).padStart(TWO_DIGITS, '0');
@@ -61,7 +61,7 @@ export function statusLine(working: Working, words: StatusWords, width: number, 
   const head = `${spinnerAt(working.elapsedMs)} ${working.activity}… ${elapsed(working.elapsedMs)}`;
   const parts: Part[] = [
     { text: working.model, keep: 3 },
-    { text: working.tokens > 0 ? words.tokens(shortCount(working.tokens)) : '', keep: 2 },
+    { text: working.tokens > 0 ? words.tokens(working.tokens, shortCount(working.tokens)) : '', keep: 2 },
     { text: working.context === null ? '' : words.context(working.context), keep: 1 },
     { text: working.queued > 0 ? words.queued(working.queued) : '', keep: 5 },
     { text: working.mode ?? '', keep: 6 },
