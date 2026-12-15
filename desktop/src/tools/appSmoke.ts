@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DESKTOP_LOG, LOGS_FOLDER, QUIT_ARGUMENT, WINDOW_OPENED } from '../app/endings.js';
@@ -111,7 +111,8 @@ async function runScenario(app: string, scenario: Scenario) {
   catch (error) {
     const added = [...(await processNames())].filter((name) => !startedWith.has(name));
     console.error(await output(['powershell', '-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { @(${added.map((name) => `'${name}'`).join(',') || "''"}) -contains $_.Name } | Format-List ProcessId,ParentProcessId,Name,CommandLine`]));
-    refuse(`${scenario.name}: something the app started still holds its data folder after it ended (${String(error)}); programs running now that were not before: ${added.join(', ') || 'none'}`);
+    const held = existsSync(home) ? readdirSync(home, { recursive: true }).map(String) : [];
+    refuse(`${scenario.name}: something the app started still holds its data folder after it ended (${String(error)}); left in it: ${held.join(', ') || 'nothing'}; programs running now that were not before: ${added.join(', ') || 'none'}`);
   }
   console.log(`desktop app smoke: ${scenario.name}: a free port was taken, the window opened, and nothing the app started is left after it ended`);
 }
