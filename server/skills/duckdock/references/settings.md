@@ -346,7 +346,7 @@ itself: it proposes the change as a draft and saves it only when you say yes.
 | `archive_days` | How long finished tasks stay on the board; `0` for always. |
 | `notify` | Which task events the lead agent hears about with the person's next message: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own notification settings. |
 | `agents_start` | `on`: subtasks a task agent proposes start at once, within slots and spending limits. Otherwise they wait in the backlog. |
-| `statuses` | The columns of the board: Backlog, Queued, In progress, Needs you, Stopped and Done. *Display → Group by steps* lays the board out by the steps of the project's pipeline instead. See Statuses and the board. |
+| `statuses` | The columns of the board: Backlog, Queued, In progress, Needs you, Stopped and Done. *Display → Group by → Flow steps* lays the board out by the steps of the project's pipeline instead. See Statuses and the board. |
 | `properties` | Fields of the project's tasks, such as priority and type. See Task properties. |
 
 #### Prepare command

@@ -50,7 +50,7 @@ The rules that follow from this:
 
 - **A task is an item of the "Tasks" collection.** It has engine fields (state, step, pipeline, branch) and user properties. Only the dispatcher and commands change engine fields; anyone with the right to write changes properties.
 - **A collection item is a page.** Properties on top, the document below. A task description and a Knowledge entry are edited with one editor and stored the same way.
-- **A board is a view, not an entity.** A project has one collection of tasks and any number of saved views: a board by pipeline steps, a table, a "mine" list.
+- **A board is a view, not an entity.** A project has one collection of tasks and any number of saved views: a board by pipeline steps, a table, a "mine" list. Changing the filter or the display of a saved view is a local edit, marked "Changed" with Save and Reset (`useSavedEdits` in `web/src/tasks/Board.tsx`). Only Save writes the view, so one click on Clear cannot silently empty a view the team relies on. "All tasks" is each person's own and keeps edits at once.
 - **A person and an agent are one type of actor.** Assignment, mention, presence and history work with an actor and do not distinguish who it is.
 - **Engine states are few and fixed:** backlog, queued, running, waiting for a person, stopped, done. Steps come from the pipeline, statuses from the project settings.
 

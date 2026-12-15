@@ -24,7 +24,8 @@ import { StatusMark, harbourWord } from '../platform/StatusMark';
 import { useClock } from '../platform/clock';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuGroup, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
+import { keepFocus } from './ViewTabs';
 import { NavIcon, type IconName } from '../platform/icons';
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -47,7 +48,31 @@ interface Props {
   openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void; onAsk?: (text: string) => void;
 }
 
-interface Shown { views: SavedView[]; saved: SavedView | null; builtIn: string | null; view: BoardView; pick: (id: string | null) => void; change: (f: Partial<BoardView>) => void }
+interface Edits { changed: boolean; save: () => void; reset: () => void }
+interface Shown { views: SavedView[]; saved: SavedView | null; builtIn: string | null; view: BoardView; edits: Edits; pick: (id: string | null) => void; change: (f: Partial<BoardView>) => void }
+type Draft = Partial<Pick<BoardView, (typeof SAVED_PARTS)[number]>>;
+const draftOf = (f: Partial<BoardView>): Draft => Object.fromEntries(SAVED_PARTS.filter((part) => part in f).map((part) => [part, f[part]]));
+const sameSettings = (a: ViewSettings, b: ViewSettings) => JSON.stringify(a) === JSON.stringify(b);
+
+function useSavedEdits(projectId: string, saved: SavedView | null, notify: (m: string) => void) {
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const draft = saved ? drafts[saved.id] : undefined;
+  const drop = (id: string) => setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([one]) => one !== id)));
+  const edit = (f: Partial<BoardView>) => { if (saved) setDrafts((all) => ({ ...all, [saved.id]: { ...all[saved.id], ...draftOf(f) } })); };
+  const viewOf = (own: BoardView): BoardView => (saved ? { ...fromSaved(own, saved.settings), ...draft } : own);
+  const editsOf = (own: BoardView): Edits => {
+    const stored = saved ? toSaved(fromSaved(own, saved.settings), saved.settings) : null;
+    const now = saved ? toSaved(viewOf(own), saved.settings) : null;
+    const changed = !!saved && !!draft && !!stored && !!now && !sameSettings(stored, now);
+    return {
+      changed,
+      save: () => { if (saved && now) saveView(projectId, { id: saved.id, name: saved.name, settings: now }).then(() => drop(saved.id)).catch((e: Error) => notify(e.message)); },
+      reset: () => { if (saved) drop(saved.id); },
+    };
+  };
+  return { edit, viewOf, editsOf };
+}
+
 function useBoardView(project: Project, state: State, notify: (m: string) => void): Shown {
   const store = `duckdock-view:${project.id}`;
   const [own, setOwn] = useState<BoardView>(() => { try { const kept: unknown = JSON.parse(localStorage.getItem(store) ?? '{}'); return { ...FIRST_VIEW, ...(typeof kept === 'object' ? kept : {}), filter: readFilter(typeof kept === 'object' && kept !== null && 'filter' in kept ? kept.filter : undefined) }; } catch { return FIRST_VIEW; } });
@@ -56,13 +81,14 @@ function useBoardView(project: Project, state: State, notify: (m: string) => voi
   const saved = views.find((v) => v.id === picked) ?? null;
   const builtIn = picked === EPICS || picked === ARCHIVE ? picked : null;
   const pick = (id: string | null) => { if (id) localStorage.setItem(`${store}:picked`, id); else localStorage.removeItem(`${store}:picked`); setPicked(id); };
-  const view = saved ? fromSaved(own, saved.settings) : own;
+  const { edit, viewOf, editsOf } = useSavedEdits(project.id, saved, notify);
+  const view = viewOf(own);
   const change = (f: Partial<BoardView>) => {
     const next = { ...view, ...f };
     setOwn((v) => { const kept = saved ? { ...v, query: next.query } : next; localStorage.setItem(store, JSON.stringify(kept)); return kept; });
-    if (saved && SAVED_PARTS.some((part) => part in f)) saveView(project.id, { id: saved.id, name: saved.name, settings: toSaved(next, saved.settings) }).catch((e: Error) => notify(e.message));
+    edit(f);
   };
-  return { views, saved, builtIn, view, pick, change };
+  return { views, saved, builtIn, view, edits: editsOf(own), pick, change };
 }
 
 function passing(all: Task[], view: BoardView, project: Project, state: State): Task[] {
@@ -144,7 +170,7 @@ export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }
   return (
     <div className="board-wrap">
       <ViewTabs projectId={project.id} views={views} fixed={[{ id: EPICS, name: t.table.modes.epics }, { id: ARCHIVE, name: put > 0 ? `${t.table.modes.archive} ${put}` : t.table.modes.archive }]} picked={saved?.id ?? builtIn} onPick={pick} current={toSaved(view, FIRST_SAVED)} notify={notify}
-        end={<FindTasks query={view.query} onChange={(query) => shown.change({ query })} />}
+        end={<>{shown.edits.changed && <ViewEdits edits={shown.edits} />}<FindTasks query={view.query} onChange={(query) => shown.change({ query })} /></>}
       />
       <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} epic={epic} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
       {adding && <NewTask project={project} state={state} epics={epics} epic={epic} shows={saved} route={given} onDone={() => { setAdding(false); setGiven(undefined); }} notify={notify} />}
@@ -178,15 +204,26 @@ function BoardBar({ shown, plan, project, state, all, epic, hidden, onAdd, notif
   return (
     <div className="view-bar">
       <div className="view-switch" role="tablist" aria-label={t.table.view}>
-        {LAYOUTS.map((mode) => <button key={mode} role="tab" aria-selected={layout === mode} aria-label={t.table.modes[mode]} className={`tip${layout === mode ? ' on' : ''}`} disabled={builtIn !== null} onClick={() => change({ mode })}><NavIcon name={LAYOUT_ICON[mode]} /></button>)}
+        {LAYOUTS.map((mode) => <button key={mode} role="tab" aria-selected={layout === mode} aria-label={t.table.modes[mode]} className={`tip${layout === mode ? ' on' : ''}`} disabled={builtIn !== null} onMouseDown={keepFocus} onClick={() => change({ mode })}><NavIcon name={LAYOUT_ICON[mode]} /></button>)}
       </div>
       <FilterBar filter={view.filter} fields={filterFields(t, project, state, all)} onChange={(filter) => change({ filter })} hidden={hidden} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
       <span className="spacer" />
       {onBoard && <Popover label={t.moves.howTitle} width={420} placement="below" alignment="end" content={<HowStatuses project={project} state={state} />}><Button variant="ghost" size="sm" label={t.moves.howTitle} /></Popover>}
-      {onBoard && <DisplayMenu shown={shown} plan={plan} steps={!!projectFlow(project, state)} lanes={epics.length > 0 && !epic} />}
+      {!builtIn && <DisplayMenu shown={shown} plan={plan} steps={!!projectFlow(project, state)} lanes={onBoard && epics.length > 0 && !epic} />}
       <ReleaseButton project={project} tasks={state.tasks} notify={notify} />
       {(layout === 'table' || grouped || bySteps) && !builtIn && <Button variant="ghost" size="sm" label={t.board.addTask} onClick={onAdd} />}
     </div>
+  );
+}
+
+function ViewEdits({ edits }: { edits: Edits }) {
+  const t = useT();
+  return (
+    <span className="view-edits" role="status">
+      <Text type="supporting" color="secondary">{t.views.changed}</Text>
+      <Button variant="ghost" size="sm" label={t.views.save} onClick={edits.save} />
+      <Button variant="ghost" size="sm" label={t.views.reset} onClick={edits.reset} />
+    </span>
   );
 }
 
@@ -201,17 +238,25 @@ function AllHidden({ count, shown, onClear }: { count: number; shown: number; on
   );
 }
 
-const PICKED = '✓ ';
 function DisplayMenu({ shown: { view, change }, plan: { groupable, grouped, bySteps }, steps, lanes }: { shown: Shown; plan: Plan; steps: boolean; lanes: boolean }) {
   const t = useT();
   if (!groupable.length && !steps && !lanes) return null;
   const now = bySteps ? STEPS : grouped?.id ?? STATUSES;
-  const columns = [{ id: STATUSES, name: t.views.groupByStatus }, ...(steps ? [{ id: STEPS, name: t.views.groupBySteps }] : []), ...groupable.map((p) => ({ id: p.id, name: t.views.groupByProp(p.name) }))];
-  const items = [
-    { type: 'section' as const, id: 'columns', title: t.views.groupBy, items: columns.map((one) => ({ label: `${one.id === now ? PICKED : ''}${one.name}`, onClick: () => change({ group: one.id }) })) },
-    ...(lanes ? [{ type: 'section' as const, id: 'lanes', title: t.views.rows, items: [{ label: `${view.lanes ? PICKED : ''}${t.board.byEpic}`, onClick: () => change({ lanes: !view.lanes }) }] }] : []),
-  ];
-  return <DropdownMenu button={{ label: t.views.display, variant: 'ghost', size: 'sm' }} alignment="end" items={items} />;
+  const groups = [{ id: STATUSES, name: t.views.groupByStatus }, ...(steps ? [{ id: STEPS, name: t.views.groupBySteps }] : []), ...groupable.map((p) => ({ id: p.id, name: p.name }))];
+  return (
+    <DropdownMenu button={{ label: t.views.display, variant: 'ghost', size: 'sm' }} alignment="end">
+      <DropdownMenuGroup title={t.views.groupBy}>
+        <DropdownMenuRadioGroup label={t.views.groupBy} value={now} onChange={(group) => change({ group })}>
+          {groups.map((one) => <DropdownMenuRadioItem key={one.id} value={one.id} label={one.name} />)}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      {lanes && (
+        <DropdownMenuGroup title={t.views.rows}>
+          <DropdownMenuCheckboxItem label={t.board.byEpic} value={view.lanes} onChange={(on) => change({ lanes: on })} />
+        </DropdownMenuGroup>
+      )}
+    </DropdownMenu>
+  );
 }
 
 function Lanes({ columns, cards, epics, onDrop }: { columns: Omit<ColumnsProps, 'tasks' | 'className'>; cards: Task[]; epics: Task[]; onDrop: (col: string, id: string, epic: string | null) => void }) {
@@ -340,7 +385,7 @@ const EPICS = '$epics';
 const ARCHIVE = '$archive';
 interface BoardView { mode: (typeof LAYOUTS)[number]; group: string; query: string; filter: Filter; table: TableView; lanes: boolean }
 const TASKS = 'tasks';
-const SAVED_PARTS: (keyof BoardView)[] = ['mode', 'group', 'filter', 'table', 'lanes'];
+const SAVED_PARTS = ['mode', 'group', 'filter', 'table', 'lanes'] as const;
 const FIRST_SAVED: ViewSettings = { layout: 'board', group: '', filter: { and: [] }, sort: null, lanes: false, open: 'side' };
 function fromSaved(own: BoardView, s: ViewSettings): BoardView {
   return { ...own, mode: s.layout, group: s.group ?? '', filter: s.filter, table: s.sort ? { sort: s.sort.property, desc: s.sort.desc } : own.table, lanes: s.lanes };
@@ -434,13 +479,27 @@ function CardMarks({ task }: { task: Task }) {
   );
 }
 
+function criteriaText(t: Dict, task: Task): string {
+  const criteria = criteriaOf(task);
+  const marked = criteria.filter((c) => c.done).length;
+  if (!criteria.length) return '';
+  if (task.status !== 'done' || marked > 0) return t.board.criteria(marked, criteria.length);
+  const said = reportOf(task).work?.criteria ?? [];
+  return said.length ? t.board.criteriaReported(said.filter((c) => c.met).length, said.length) : '';
+}
+
+function CardCriteria({ task }: { task: Task }) {
+  const t = useT();
+  const text = criteriaText(t, task);
+  return text ? <div className="card-meta"><Text type="supporting" color="secondary" hasTabularNumbers>{text}</Text></div> : null;
+}
+
 function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: Task; state: State; isOpen: boolean; onOpen: (id: string) => void; act: Act; notify: (m: string) => void; onDrag: (task: Task | null) => void }) {
   const t = useT();
   const now = useClock(task.status === 'running');
   const stalled = isStalled(task, now);
   const values = valuesOf(task);
   const parent = task.parent_id ? state.tasks.find((x) => x.id === task.parent_id) : undefined;
-  const criteria = criteriaOf(task);
   const waits = task.status === 'ready' || task.status === 'backlog' ? waitsFor(task, state.tasks) : [];
   const stoppedNeed = waits.find(isStopped);
   const asker = answersFor(task, state.tasks);
@@ -470,7 +529,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: 
       {asker && <div className="card-meta"><Text type="supporting" color="secondary" maxLines={1}>{t.board.answerFor(asker.title)}</Text></div>}
       {waits.length > 0 && <div className="card-meta card-waits" title={waits.map((x) => x.title).join('\n')}><Text type="supporting" color="secondary" maxLines={2}>{stoppedNeed ? t.board.waitsStopped(stoppedNeed.title, reportOf(stoppedNeed).held?.text ?? '') : t.board.waitsFor(waits.length, waits[0]?.title ?? '')}</Text></div>}
       {chips.length > 0 && <div className="card-meta">{chips.map((p) => <OptionChip key={p.id} prop={p} value={values[p.id]} />)}</div>}
-      {criteria.length > 0 && <div className="card-meta"><Text type="supporting" color="secondary" hasTabularNumbers>{t.board.criteria(criteria.filter((c) => c.done).length, criteria.length)}</Text></div>}
+      <CardCriteria task={task} />
       <CardRoute task={task} state={state} />
       <CardSpend task={task} now={now} />
     </article>

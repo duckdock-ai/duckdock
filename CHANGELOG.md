@@ -5,6 +5,16 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- Filter and display changes on a saved view no longer overwrite it. They show as "Changed", with Save to
+  keep them and Reset to bring back the saved view. "All tasks" keeps your changes as before.
+- The Display menu is in list view as well as on the board, groups the list the same way, and marks the
+  current choice.
+- Clicking a view tab no longer leaves a focus ring on it. The ring shows only when you move by keyboard.
+- A done task card no longer shows "acceptance 0/5" when nobody marked the criteria. It shows what the
+  agent reported, or nothing.
+
 ## 0.1.1 — 2026-12-15
 
 The second version. Tasks now go to agents first, and pipelines come in when a task needs more steps.
