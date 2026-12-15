@@ -10,6 +10,7 @@ export const LANGUAGES: { value: Language; label: string }[] = [
 ];
 
 const RUNTIME_ABOUT_RU: Record<string, string> = {
+  '': 'Среда, которая подходит подключению: подписка Claude работает в Claude Code, ключ API и свой адрес модели — на собственном движке DuckDock. Без выбранного подключения берётся первое рабочее, обычно подключённое при первом запуске.',
   'claude-code': 'Программа Claude Code: подписка Claude, ключ API или свой адрес модели',
   codex: 'Программа Codex CLI: вход ChatGPT или ключ OpenAI',
   duckdock: 'Собственный цикл DuckDock: модели по ключу API (Anthropic, OpenAI) или со своим адресом, например Ollama. Подписка Claude здесь не работает.',
@@ -23,6 +24,7 @@ const RUNTIME_MISSING_EN: Record<string, string> = {
   codex: 'GPT models through your OpenAI key run on DuckDock’s own engine; the Codex program is optional. It adds a ChatGPT sign-in and its own loop. Install it with one command:',
 };
 const RUNTIME_ABOUT_EN: Record<string, string> = {
+  '': 'The engine that fits the connection: a Claude subscription runs in Claude Code, an API key or an own model address on DuckDock’s own engine. With no connection chosen, the first working one is used, usually the one connected in the first run.',
   'claude-code': 'The Claude Code program: a Claude subscription, an API key or an own model address',
   codex: 'The Codex CLI program: a ChatGPT sign-in or an OpenAI key',
   duckdock: 'DuckDock’s own loop: models by API key (Anthropic, OpenAI) or at an own address such as Ollama. A Claude subscription does not work here.',
@@ -1800,7 +1802,7 @@ const ru = {
     notUsedYet: 'Подключение сохранено, но агенты через него не запустятся, пока проверка не пройдёт.',
     fixIt: 'Исправить', keepIt: 'Оставить как есть', dropIt: 'Удалить подключение', disconnect: 'Отключить', tune: 'Настроить', tuneClose: 'Свернуть',
     nameLabel: 'Название', nameHint: 'Так подключение будет называться в списках.',
-    address: 'Адрес сервера', addressHint: 'Адрес, по которому сервер принимает запросы в формате Anthropic.', modelIds: 'Модели', askServer: 'Спросить у сервера', modelIdsHint: 'Через запятую, как их называет сервер; лишние уберите. Первая берётся по умолчанию.',
+    address: 'Адрес сервера', addressHint: { anthropic: 'Адрес, по которому сервер принимает запросы в формате Anthropic, без /v1 в конце: DuckDock сам добавит /v1/messages.', openai: 'Адрес API в формате OpenAI вместе с /v1 в конце, например http://localhost:8000/v1: DuckDock сам добавит /chat/completions.' }, modelIds: 'Модели', askServer: 'Спросить у сервера', modelIdsHint: 'Через запятую, как их называет сервер; лишние уберите. Первая берётся по умолчанию.',
     keyOptional: 'Оставьте пустым, если сервер не требует ключа. Хранится в зашифрованном виде.',
     serverFound: 'Сервер отвечает на этой машине', serverSilent: 'По этому адресу сейчас никто не отвечает. Запустите сервер или поправьте адрес.',
     signedInAs: (who: string) => `Вход найден: ${who}`, whereKey: (name: string) => `Где взять ключ: ${name}`,
@@ -1948,6 +1950,7 @@ const ru = {
     readOnly: 'Только чтение', readOnlyDescription: 'Агент читает проект и запускает команды, но файлы проекта не меняет — на любом шаге.',
     runtime: 'Рантайм',
     notInstalled: (label: string) => `${label} (не установлен)`,
+    followsModel: 'По подключению',
     runtimeGone: 'Не найден на этой машине: задачи уйдут в «Остановлено». Выберите установленную среду или установите эту.',
     runtimeMissing: RUNTIME_MISSING_RU,
     missingTitle: 'Можно установить', installCopied: 'Команда скопирована',
@@ -4243,7 +4246,7 @@ const en: Dict = {
     notUsedYet: 'The connection is saved, but agents will not start through it until the test passes.',
     fixIt: 'Fix it', keepIt: 'Leave as is', dropIt: 'Delete the connection', disconnect: 'Disconnect', tune: 'Settings', tuneClose: 'Close',
     nameLabel: 'Name', nameHint: 'What the connection is called in lists.',
-    address: 'Server address', addressHint: 'The address where the server takes requests in the Anthropic format.', modelIds: 'Models', askServer: 'Ask the server', modelIdsHint: 'Separated by commas, as the server names them; remove the ones you do not need. The first is the default.',
+    address: 'Server address', addressHint: { anthropic: 'The address where the server takes requests in the Anthropic format, without /v1 at the end: DuckDock adds /v1/messages.', openai: 'The address of the API in the OpenAI format, with /v1 at the end, for example http://localhost:8000/v1: DuckDock adds /chat/completions.' }, modelIds: 'Models', askServer: 'Ask the server', modelIdsHint: 'Separated by commas, as the server names them; remove the ones you do not need. The first is the default.',
     keyOptional: 'Leave empty if the server needs no key. Stored encrypted.',
     serverFound: 'A server answers on this machine', serverSilent: 'Nothing answers at this address right now. Start the server or correct the address.',
     signedInAs: (who) => `Login found: ${who}`, whereKey: (name) => `Where to get a key: ${name}`,
@@ -4391,6 +4394,7 @@ const en: Dict = {
     readOnly: 'Read only', readOnlyDescription: 'The agent reads the project and runs commands, but never changes the project files — on any step.',
     runtime: 'Runtime',
     notInstalled: (label) => `${label} (not installed)`,
+    followsModel: 'Follows the connection',
     runtimeGone: 'Not found on this machine: tasks will end up in “Stopped”. Pick an installed engine or install this one.',
     runtimeMissing: RUNTIME_MISSING_EN,
     missingTitle: 'Can be installed', installCopied: 'Command copied',

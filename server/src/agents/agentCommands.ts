@@ -56,12 +56,12 @@ export const agentCreate = define({
   effect: 'write',
   lead: 'draft',
   form: () => ({ place: { view: 'agents', item: NEW_ITEM } }),
-  description: 'Create a worker agent: its name, about (one or two sentences on when to give it work: the lead agent picks an agent by this), read_only (true: it may read and run but never change the project files), role (a free label), runtime (claude-code unless given), model, the prompt it works by, whether it gets a browser, internet (off: only this machine; open by default), how many sub-agents one run may start (subagents, 0 by default), the skills it always has, the connection it runs through and how many turns one run may take.',
+  description: 'Create a worker agent: its name, about (one or two sentences on when to give it work: the lead agent picks an agent by this), read_only (true: it may read and run but never change the project files), role (a free label), runtime (empty, the default, follows its connection: the engine that fits it, as agent.engine says), model, the prompt it works by, whether it gets a browser, internet (off: only this machine; open by default), how many sub-agents one run may start (subagents, 0 by default), the skills it always has, the connection it runs through (none: the first working connection in the order they were added) and how many turns one run may take.',
   input: z.object({ name: z.string().default(''), ...agentFields }),
   run: ({ name, ...given }, actor) => {
     manage(actor);
     if (!name) throw new CommandError('invalid', m().agentNameRequired);
-    return createAgent({ ...columns(given), name });
+    return createAgent({ runtime: '', ...columns(given), name });
   },
   touches: (_, made) => [{ kind: 'agent', id: made.id, act: 'creates' }],
 });
@@ -72,7 +72,7 @@ export const agentUpdate = define({
   effect: 'write',
   lead: 'draft',
   form: ({ id }) => ({ place: { view: 'agents', item: id } }),
-  description: 'Change a worker agent by id. Only the given fields change: name, about (when to give it work), read_only (may not change project files), role, runtime, model, prompt, browser, internet (off: only this machine), subagents, skills, connection_id (null for the first connection of the runtime), max_turns.',
+  description: 'Change a worker agent by id. Only the given fields change: name, about (when to give it work), read_only (may not change project files), role, runtime, model, prompt, browser, internet (off: only this machine), subagents, skills, connection_id (null for the first working connection in the order they were added), max_turns. An empty runtime follows the connection.',
   input: z.object({ id: z.string(), name: z.string().optional(), ...agentFields }),
   run: ({ id, name, ...given }, actor) => {
     manage(actor);

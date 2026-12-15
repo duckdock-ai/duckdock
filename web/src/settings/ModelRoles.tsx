@@ -48,8 +48,8 @@ export function ModelRoles({ connections, runtimes, notify }: { connections: Con
             </SettingRow>
             {role === 'lead' && (
               <SettingRow label={t.modelRoles.leadRuntime} hint={t.modelRoles.leadRuntimeHint}>
-                <Selector label={t.modelRoles.leadRuntime} isLabelHidden width={RUNTIME_WIDTH} value={values[LEAD_RUNTIME] ?? ''} onChange={(next) => next && runOn(next)}
-                  options={runtimes.filter((one) => one.available || one.id === values[LEAD_RUNTIME]).map((one) => ({ value: one.id, label: one.available ? one.label : t.modelRoles.notInstalled(one.label) }))} />
+                <Selector label={t.modelRoles.leadRuntime} isLabelHidden width={RUNTIME_WIDTH} value={values[LEAD_RUNTIME] ?? ''} onChange={(next) => next !== null && runOn(next)}
+                  options={[{ value: '', label: t.agents.followsModel }, ...runtimes.filter((one) => one.available || one.id === values[LEAD_RUNTIME]).map((one) => ({ value: one.id, label: one.available ? one.label : t.modelRoles.notInstalled(one.label) }))]} />
               </SettingRow>
             )}
           </Fragment>
