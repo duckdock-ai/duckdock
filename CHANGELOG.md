@@ -15,6 +15,8 @@ version is cut is in `RELEASING.md`.
 - A knowledge page the lead agent writes opens beside the chat with its title and text typed in. A page an
   agent wrote now offers Accept and "Return with a remark", on the page and in For me; the remark goes to the
   lead agent in the chat.
+- What the lead agent does while you are busy in the panel, or with following off, is no longer lost. A notice
+  says what it did, and "Watch" replays the changes in order whenever you like.
 
 ### Fixed
 

@@ -66,10 +66,40 @@ function nextReplay() {
   tell();
   first.open();
 }
-export function replay(projectId: string, item: DraftItem, open: () => void) {
+let missed: Replay[] = [];
+function replayOf(projectId: string, item: DraftItem, open: () => void): Replay {
   replayCount += 1;
-  replays = [...replays, { draft: { id: `${REPLAY_PREFIX}${replayCount}`, project_id: projectId, summary: '', items: [item], done: true }, open }];
+  return { draft: { id: `${REPLAY_PREFIX}${replayCount}`, project_id: projectId, summary: '', items: [item], done: true }, open };
+}
+export function replay(projectId: string, item: DraftItem, open: () => void) {
+  replays = [...replays, replayOf(projectId, item, open)];
   nextReplay();
+}
+export function missReplay(projectId: string, item: DraftItem, open: () => void): number {
+  missed = [...missed, replayOf(projectId, item, open)];
+  tell();
+  return missed.length;
+}
+export function watchMissed() {
+  replays = [...replays, ...missed];
+  missed = [];
+  tell();
+  nextReplay();
+}
+const forgetMissed = () => { missed = []; tell(); };
+const useMissed = () => useSyncExternalStore(subscribe, () => missed.length);
+export function MissedNote() {
+  const t = useT();
+  const count = useMissed();
+  if (!count) return null;
+  return (
+    <div className="missed-note" role="status">
+      <span className="agent-dot" />
+      <Text type="supporting">{t.drafts.missed(t.chat.agent, count)}</Text>
+      <Button variant="secondary" size="sm" label={t.drafts.watch} onClick={watchMissed} />
+      <Button variant="ghost" size="sm" label={t.drafts.forget} onClick={forgetMissed} />
+    </div>
+  );
 }
 export function replayDone(id: string) {
   if (held.draft?.id !== id || !held.draft.done) return;
