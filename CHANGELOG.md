@@ -210,6 +210,12 @@ Most of these changes come from security fixes. Each one asks something of you o
 - **The lead agent cannot start processes** in a task's working copy. It hands that work to task
   agents, whose runs are checked.
 - **Codex runs under DuckDock's guard**, limits and sandbox like the other runtimes.
+- **Each run has its own temporary folder**, and the shared temporary folder of this machine is closed to
+  sandboxed runs. One project's agent can no longer read what another run left there. Cargo's credentials
+  file is closed too.
+- **The data folder is kept to its owner.** DuckDock makes its data folder readable only by you, and the
+  database, its backups and the other files in it too. A folder an earlier version left open is closed at
+  the next start.
 - **The desktop app opens only web links outside its window.** A link of any other kind, such as a file or
   a program's own address, is not handed to the system.
 
@@ -220,9 +226,11 @@ Most of these changes come from security fixes. Each one asks something of you o
   sandbox. DuckDock's own runtime and Codex give each run its own temporary folder.
 - **Claude Code runs get no local ports.** This is the trade-off described under *Before you update*: a
   project whose agents need a local service should run them on DuckDock's own runtime or on Codex.
+- **`mktemp` with no arguments fails inside the macOS sandbox**, as it did before this version. Use
+  `mktemp -t <name>` or a path under `$TMPDIR`.
+- **Global npm settings inside a Node version manager are not closed one by one.** An `.npmrc` kept in
+  the folder of a Node version manager stays readable to sandboxed runs with the rest of that folder.
 
-<!-- PENDING: security temp folder. Add one line under Security when it lands. -->
-<!-- PENDING: medium security fixes (data folder kept to its owner). Add their lines under Security when they land. -->
 <!-- PENDING: here /undo follow-up. Update the duckdock here line under New when it lands. -->
 <!-- PENDING: admin key. Add a line under Security or Changed when it lands. -->
 

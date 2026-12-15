@@ -83,6 +83,8 @@ in [Sandbox and isolation](../concepts/isolation.md).
   <Label>Open DuckDock</Label> button and the desktop app sign a browser in with a one-time link. The browser
   then gets a credential of its own, kept on the server only as a hash and ended by signing out; it never holds
   the key of this machine. <Label>Settings › People</Label> lists the signed-in browsers.
+- The data folder is readable only by the user who runs DuckDock, and so are the database, its backups and
+  the other files in it.
 - Only loopback addresses, `localhost` and the names in `DUCKDOCK_HOST` and `DUCKDOCK_ALLOWED_HOSTS` count as
   this machine.
 - Files DuckDock keeps and serves back (attachments, uploads, pictures, screenshots) are served sandboxed, with no
@@ -112,6 +114,11 @@ in [Sandbox and isolation](../concepts/isolation.md).
   whatever <Label>Allowed hosts</Label> says. A project whose agents need a local service, such as a
   database on `localhost:5432`, should run them on DuckDock's own runtime or on Codex. Both open this
   machine port by port. See [Allowed hosts](../concepts/isolation.md#allowed-hosts).
+- **`mktemp` with no arguments fails inside the macOS sandbox.** Use `mktemp -t <name>` or a path under
+  `$TMPDIR`, which is the run's own temporary folder.
+- **Global npm settings inside a Node version manager are not closed one by one.** An `.npmrc` kept in
+  the folder of a Node version manager stays readable to sandboxed runs with the rest of that folder. Keep
+  registry tokens out of it.
 
 ## Keeping secrets out of the repository
 
