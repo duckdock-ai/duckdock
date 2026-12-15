@@ -6,7 +6,7 @@ import type { DraftForm } from './draft.shared.js';
 
 export type Actor =
   | { kind: 'operator'; person?: PersonRef }
-  | { kind: 'lead'; projectId: string; conversationId?: string; behalf?: PersonRef; mode?: LeadMode; reviewing?: boolean; agreed?: (command: string) => boolean; confirmed?: () => boolean; message?: () => number | undefined }
+  | { kind: 'lead'; projectId: string; conversationId?: string; behalf?: PersonRef; mode?: LeadMode; reviewing?: boolean; agreed?: (command: string) => boolean; confirmed?: () => boolean; message?: () => number | undefined; did?: (done: LeadDid) => void }
   | { kind: 'agent'; name: string; projectId: string; taskId: string | null }
   | { kind: 'external'; name: string; person?: PersonRef }
   | { kind: 'rule'; name: string; ruleId: string; projectId: string; by: string; decides: boolean; event: Record<string, string | number> };
@@ -59,10 +59,12 @@ export const forget = (name: string): void => { registry.delete(name); };
 
 export interface Touch { kind: PointKind; id: string; act: PointAct }
 export interface Done { command: string; input: Record<string, unknown> }
+export interface LeadDid extends Done { touches: Touch[] }
 const valuesOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input)) : {});
 export function touched(actor: Actor, touches: Touch[], done?: Done) {
   if (actor.kind !== 'lead') return;
   for (const touch of touches) announce({ type: 'point', project_id: actor.projectId, person: actor.behalf?.id ?? null, ...touch, ...done } satisfies Pointed & { type: 'point' });
+  if (done && touches.length) actor.did?.({ ...done, touches });
 }
 
 let forbids = () => 'forbidden';

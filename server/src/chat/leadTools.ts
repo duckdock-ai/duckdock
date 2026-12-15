@@ -7,6 +7,7 @@ import { pluginToolsFor, withinTime } from '../plugins/tools.js';
 import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
 import { leadAllowed, leadConsent, type ConsentPlace } from './leadConsent.js';
+import { actionCards } from './actionCards.js';
 import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.js';
 import { ASK_TOOL } from './turnSteps.js';
 import { PLAN_TOOLS } from '../agents/plan.js';
@@ -185,6 +186,6 @@ export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(d
 export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation): SharedTool[] {
   const { sender } = turn;
   const agreed = (command: string) => leadAllowed(placeOf({ project, turn, signal }, conversation.id), command);
-  const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: sender, mode: modeOf(conversation), agreed, confirmed: draftConfirmed, message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
+  const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: sender, mode: modeOf(conversation), agreed, confirmed: draftConfirmed, did: actionCards(project.id, conversation.id), message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
   return leadToolList(desk).map(sharedLeadTool);
 }
