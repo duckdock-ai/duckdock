@@ -57,7 +57,7 @@ import { knowledgeRoutes } from './routes/knowledge.js';
 import { chatRoutes } from './routes/chat.js';
 import { systemRoutes } from './routes/system.js';
 import { interfaceRoutes } from './routes/interface.js';
-import { HTTP, LOOPBACK, OPERATOR_MCP_PATH, askedPort, body, command, listensOn, localUrl, type Ctx, type Env } from './platform/http.js';
+import { HTTP, LOOPBACK, OPERATOR_MCP_PATH, askedPort, body, command, listensOn, localUrl, ownFramesOnly, type Ctx, type Env } from './platform/http.js';
 import { PORT_TAKEN_EXIT, forgetListening, noteListening } from './platform/listening.js';
 import { DUCKDOCK_HOME } from './platform/home.js';
 import { keepLog } from './admin/logfile.js';
@@ -117,6 +117,7 @@ const BACKUP_EVERY_MS = 21_600_000;
 
 keepLog();
 const app = new Hono<Env>();
+app.use('*', ownFramesOnly);
 app.get('/healthz', (c) => c.json({ ok: true }));
 app.get('/readyz', (c) => c.json({ ok: true, projects: listProjects().length }));
 app.use('/api/*', ownRequest);
