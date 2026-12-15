@@ -25,10 +25,10 @@ export const normalizedError = (text: string): string =>
 export const fingerprintOf = (parts: { failure: string; error: string; place: string }): string =>
   createHash('sha256').update(`${parts.place}\n${parts.failure}\n${normalizedError(parts.error)}`).digest('hex').slice(0, FINGERPRINT_HEX);
 
-export interface FailedRun { error: string; failure?: string; refused?: string; connectionId: string | null }
+export interface FailedRun { error: string; failure?: string; refused?: string; refusedFor?: string; connectionId: string | null }
 export function runFailedOf(run: FailedRun): RunFailed | null {
   const connection = run.connectionId ? getConnection(run.connectionId) : undefined;
-  const failure = run.refused ? (connection && !connection.ok ? connection.reason : '') : run.failure ?? errorFailure(run.error);
+  const failure = run.refused ? run.refusedFor === 'budget' ? run.refusedFor : connection && !connection.ok ? connection.reason : '' : run.failure ?? errorFailure(run.error);
   if (failure === NOT_A_FAILURE) return null;
   const place = run.connectionId ?? '';
   const account = ACCOUNT_FAILURES.has(failure);

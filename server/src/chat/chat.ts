@@ -23,7 +23,7 @@ import { announce } from '../platform/bus.js';
 import { announce as happened } from '../platform/lifecycle.js';
 import { aboutPerson } from './personNotes.js';
 import { addChat, lastTurnAt, listChat, getProject, getSetting, type Project } from '../db.js';
-import { connectionEnv } from '../agents/connections.js';
+import { ConnectionRefused, connectionEnv } from '../agents/connections.js';
 import { m } from '../platform/i18n.js';
 import { measureContext } from './context.js';
 import { CommandError, type PersonRef } from '../platform/command.js';
@@ -411,7 +411,7 @@ async function drain(project: Project) {
       if (prompt.asked) happened('leadAnswered', { conversationId: currentConversation(project.id).id, sender: prompt.sender });
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
-      const reason = failureOf(detail);
+      const reason = e instanceof ConnectionRefused ? e.reason : failureOf(detail);
       if (abort.signal.aborted) addChat(project.id, 'system', m().chatStopped);
       else addChat(project.id, 'failure', JSON.stringify({ reason, detail }));
       if (reason === 'rate_limit' && place) void noteLimit(place.connection.id);

@@ -10,7 +10,7 @@ import { instanceKey as key } from '../platform/instanceKey.js';
 import { accounts, claudeSignedIn, installHint, programOf, programRuns, settingsAt, type Provider } from '../people/auth.js';
 import { z } from 'zod';
 import { m } from '../platform/i18n.js';
-import { DUCKDOCK_RUNTIME, failureOf, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
+import { DUCKDOCK_RUNTIME, failureOf, isFailure, modelIds, MODEL_PROVIDERS, type Failure } from './providers.shared.js';
 import { ModelError, type ModelErrorKind } from './adapters/duckdock/transcript.js';
 import type { AgentEventOf } from './adapters/types.js';
 import { directApiOf, type DirectApi } from './directApi.js';
@@ -197,20 +197,25 @@ export function checkConnection(id: string): Promise<Connection> {
 export const limitedUntil = (c: Connection): number | null => (c.limited_until && c.limited_until > Date.now() ? c.limited_until : null);
 export const markLimited = (id: string, until: number | null) => { if ((getConnection(id)?.limited_until ?? null) !== until) setConnection(id, { limited_until: until }); };
 
-function refusalOf(c: Connection): string {
-  if (!c.ok) return m().connectionFailed(c.name, c.detail);
+interface Refusal { text: string; reason: Failure }
+const BROKEN: Failure = 'unknown';
+function refusalOf(c: Connection): Refusal | null {
+  if (!c.ok) return { text: m().connectionFailed(c.name, c.detail), reason: isFailure(c.reason) ? c.reason : BROKEN };
   const until = limitedUntil(c);
-  if (until) return m().connectionLimited(c.name, until);
-  return connectionBudgetSpent(c);
+  if (until) return { text: m().connectionLimited(c.name, until), reason: 'rate_limit' };
+  const spent = connectionBudgetSpent(c);
+  return spent ? { text: spent, reason: 'budget' } : null;
 }
 export function connectionBudgetSpent(c: Connection): string {
   const used = budgetUsed(c, Date.now());
   const unit = unitOf(c);
-  return used && used.spent >= used.limit ? m().budgetSpent(c.name, inUnit(unit, used.limit), unit) : '';
+  return used && used.spent >= used.limit ? m().budgetSpent(c.name, inUnit(unit, used.spent), inUnit(unit, used.limit), unit) : '';
 }
 
-export class ConnectionLimited extends Error {}
-export class ConnectionRefused extends Error {}
+export class ConnectionRefused extends Error {
+  constructor(message: string, readonly reason: Failure = BROKEN) { super(message); }
+}
+export class ConnectionLimited extends ConnectionRefused {}
 export const ACCOUNT_FAILURES = new Set(['sign_in', 'rejected', 'billing']);
 export function markFailed(id: string, said: string, reason: Failure): Connection | null {
   if (!ACCOUNT_FAILURES.has(reason)) return null;
@@ -233,14 +238,14 @@ function poolOf(agent: Placed): Connection[] {
 
 export async function requireConnection(agent: Placed): Promise<Connection> {
   const pool = poolOf(agent);
-  let refusal = m().noConnection(agent.runtime);
+  let refusal: Refusal = { text: m().noConnection(agent.runtime), reason: BROKEN };
   for (const [at, candidate] of pool.entries()) {
     const c = candidate.checked === null || staleLimit(candidate) || await signedInElsewhere(candidate) ? await checkConnection(candidate.id) : candidate;
     const why = refusalOf(c);
     if (!why) return c;
     if (at === 0) refusal = why;
   }
-  throw pool.some((c) => limitedUntil(c)) ? new ConnectionLimited(refusal) : new ConnectionRefused(refusal);
+  throw pool.some((c) => limitedUntil(c)) ? new ConnectionLimited(refusal.text, 'rate_limit') : new ConnectionRefused(refusal.text, refusal.reason);
 }
 
 export interface Place { connection: Connection; runtime: string; model: string }
@@ -262,7 +267,7 @@ export async function placeAgent(agent: Placed, order = TASK_RUNTIME_ORDER): Pro
     return other;
   });
   const runtime = await runtimeFor(connection, agent.runtime, order);
-  if (!runtime) throw new ConnectionRefused(programMissing(connection.runtime));
+  if (!runtime) throw new ConnectionRefused(programMissing(connection.runtime), 'missing');
   if (runtime === agent.runtime) return { connection, runtime, model: modelFor(connection, agent.model) };
   const api = directApiOf(connection);
   return { connection, runtime, model: api && runtime === DUCKDOCK_RUNTIME ? await servedModel(connection, api) : modelIds(connection.models)[0] ?? '' };
