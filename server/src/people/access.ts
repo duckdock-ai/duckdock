@@ -4,18 +4,21 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { CommandError, allows, mayManage, run, type Effect } from '../platform/command.js';
 import { HTTP, OPERATOR_MCP_PATH, body, command, connectWith, refusal, type Ctx, type Env } from '../platform/http.js';
 import { getLanguage, m } from '../platform/i18n.js';
-import { SESSION_SECONDS, browserKeyFor, hasAccessKey, identify, openLink, joinByInvite, localKey, mode, ownerInvite, ACTIVITY, peopleAccessKey, peopleApprove, peopleInvite, peopleInviteRevoke, peopleList, peopleMode, peopleRemove, peopleRename, peopleRoles, peopleSignOutEverywhere, peopleUpdate, setActivity, setWhereabouts, signOut, waits } from './people.ee.js';
+import { KEY_FILE, SESSION_SECONDS, browserIdOf, browserKeyFor, peopleBrowsers, forgetBrowser, hasAccessKey, identify, openLink, joinByInvite, localKey, mode, ownerInvite, ACTIVITY, peopleAccessKey, peopleApprove, peopleInvite, peopleInviteRevoke, peopleList, peopleMode, peopleRemove, peopleRename, peopleRoles, peopleSignOutEverywhere, peopleUpdate, setActivity, setWhereabouts, signOut, waits } from './people.ee.js';
 const MAX_WHERE_CHARS = 64;
 const MAX_SECRET_CHARS = 256;
 const JOIN_PATH = '/join/';
 import { z } from 'zod';
+import { openSignedIn } from './openBrowser.js';
+import { openCommand } from './openCommand.js';
 import { apiTokenCreate, apiTokenList, apiTokenRevoke } from './apiTokens.js';
 import { LOCAL_HEADER, OPEN_LINK_PATH } from '../platform/request.shared.js';
 
 const SESSION_COOKIE = 'duckdock_session';
 const LOCAL_COOKIE = 'duckdock_local';
 const LOCAL_SIGN_IN = '/api/session/local';
-const OPEN = ['/api/session', LOCAL_SIGN_IN, '/api/join', '/api/logout'];
+const OPEN_BROWSER = '/api/session/open-browser';
+const OPEN = ['/api/session', LOCAL_SIGN_IN, OPEN_BROWSER, '/api/join', '/api/logout'];
 const MACHINE_AREAS = ['fs', 'machine', 'auth', 'operator-access', 'logs', 'commands'];
 const SETUP_AREAS = ['agents', 'connections', 'settings', 'config', 'backup', 'tool-servers', 'templates', 'pipelines', 'people'];
 const PROJECTS = 'projects';
@@ -42,17 +45,25 @@ export const gate: MiddlewareHandler<Env> = async (c, next) => {
   return next();
 };
 
+const behindHttps = (c: Ctx) => c.req.header('x-forwarded-proto') === 'https';
 function keep(c: Ctx, session: string) {
-  setCookie(c, SESSION_COOKIE, session, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_SECONDS, secure: c.req.header('x-forwarded-proto') === 'https' });
+  setCookie(c, SESSION_COOKIE, session, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: SESSION_SECONDS, secure: behindHttps(c) });
 }
 
 const LocalSignIn = z.object({ code: z.string().max(MAX_SECRET_CHARS).optional(), key: z.string().max(MAX_SECRET_CHARS).optional() });
 function signInBrowser(c: Ctx, given: unknown) {
   const parsed = LocalSignIn.safeParse(given);
   const key = parsed.success ? browserKeyFor(parsed.data) : null;
-  if (!key) return c.json({ error: m().needLocalKey }, HTTP.unauthorized);
-  setCookie(c, LOCAL_COOKIE, key, { httpOnly: true, sameSite: 'Strict', path: '/', maxAge: SESSION_SECONDS });
+  if (!key) return c.json({ error: parsed.success && parsed.data.key ? m().notMachineKey : m().needLocalKey }, HTTP.unauthorized);
+  setCookie(c, LOCAL_COOKIE, key, { httpOnly: true, sameSite: 'Strict', path: '/', maxAge: SESSION_SECONDS, secure: behindHttps(c) });
   return c.json({ ok: true });
+}
+
+function openBrowserRoute(app: Hono<Env>) {
+  app.post(OPEN_BROWSER, (c) => {
+    if (mode() !== 'local') return c.json({ error: m().openBrowserLocalOnly }, HTTP.conflict);
+    try { return c.json(openSignedIn(new URL(c.req.url).origin, openLink)); } catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
+  });
 }
 
 function ownAccess(c: Ctx, key: string, issued: boolean) {
@@ -64,14 +75,26 @@ export function peopleRoutes(app: Hono<Env>) {
   app.get('/api/session', (c) => {
     const actor = who(c);
     const person = actor?.kind === 'operator' ? actor.person ?? null : null;
-    return c.json({ mode: mode(), signed_in: actor !== null, waiting: actor === null && waits(getCookie(c, SESSION_COOKIE)), person, manage: actor !== null && mayManage(actor), language: getLanguage() });
+    return c.json({ mode: mode(), signed_in: actor !== null, waiting: actor === null && waits(getCookie(c, SESSION_COOKIE)), person, manage: actor !== null && mayManage(actor), language: getLanguage(),
+      ...(mode() === 'local' && !actor ? { open: { command: openCommand(), key_file: KEY_FILE } } : {}) });
+  });
+  openBrowserRoute(app);
+  app.get('/api/people/browsers', (c) => {
+    try { return c.json({ key_file: KEY_FILE, browsers: run(peopleBrowsers, {}, c.get('actor')).map((b) => ({ ...b, current: b.id === browserIdOf(getCookie(c, LOCAL_COOKIE)) })) }); }
+    catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
   });
   app.post(LOCAL_SIGN_IN, async (c) => signInBrowser(c, await c.req.json().catch(() => ({}))));
   app.post('/api/join', async (c) => {
     try { const { person, session } = joinByInvite(await c.req.json()); keep(c, session); return c.json({ id: person.id, name: person.name }); }
     catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
   });
-  app.post('/api/logout', (c) => { signOut(getCookie(c, SESSION_COOKIE)); deleteCookie(c, SESSION_COOKIE, { path: '/' }); return c.json({ ok: true }); });
+  app.post('/api/logout', (c) => {
+    signOut(getCookie(c, SESSION_COOKIE));
+    forgetBrowser(getCookie(c, LOCAL_COOKIE));
+    deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    deleteCookie(c, LOCAL_COOKIE, { path: '/' });
+    return c.json({ ok: true });
+  });
 
   app.patch('/api/me', async (c) => command(c, peopleRename, await c.req.json()));
   app.post('/api/me/sign-out-everywhere', (c) => {

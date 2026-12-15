@@ -54,7 +54,7 @@ const hash = credentialHash;
 const token = () => randomBytes(TOKEN_BYTES).toString('base64url');
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-const KEY_FILE = join(DUCKDOCK_HOME, 'local.key');
+export const KEY_FILE = join(DUCKDOCK_HOME, 'local.key');
 export function localKey(): string {
   if (!existsSync(KEY_FILE)) { writeFileSync(KEY_FILE, token(), { mode: OWNER_ONLY }); chmodSync(KEY_FILE, OWNER_ONLY); }
   return readFileSync(KEY_FILE, 'utf8').trim();
@@ -66,10 +66,18 @@ const ref = (person: Person): PersonRef | null => {
 };
 
 const holdsKey = (given: string | undefined) => !!given && same(given, localKey());
+function holdsBrowserKey(given: string | undefined): boolean {
+  const hashed = given ? hash(given) : '';
+  const key = hashed ? store.browserKey(hashed) : undefined;
+  const now = Date.now();
+  if (!key || key.expires < now) return false;
+  if (now - key.last_used > SEEN_EVERY_MS) store.browserUsed(hashed, now);
+  return true;
+}
 
 export function identify(given: { localKey?: string; browserKey?: string; session?: string }): Actor | null {
   if (holdsKey(given.localKey)) return { kind: 'operator' };
-  if (mode() === 'local') return holdsKey(given.browserKey) ? { kind: 'operator' } : null;
+  if (mode() === 'local') return holdsBrowserKey(given.browserKey) ? { kind: 'operator' } : null;
   const session = given.session ? store.session(hash(given.session)) : undefined;
   if (!session || session.expires < Date.now()) return null;
   const person = store.person(session.person_id);
@@ -386,11 +394,51 @@ export function openLink(): string {
   return code;
 }
 
+function newBrowserKey(): string {
+  const secret = token();
+  const now = Date.now();
+  store.addBrowserKey({ hash: hash(secret), id: newId(), created: now, last_used: now, expires: now + SESSION_DAYS * DAY_MS });
+  return secret;
+}
+
 export function browserKeyFor(given: { code?: string | undefined; key?: string | undefined }): string | null {
   if (mode() !== 'local') return null;
-  if (holdsKey(given.key)) return localKey();
+  if (holdsKey(given.key)) return newBrowserKey();
   const hashed = given.code ? hash(given.code) : '';
   const expires = openLinks.get(hashed);
   openLinks.delete(hashed);
-  return expires !== undefined && expires >= Date.now() ? localKey() : null;
+  return expires !== undefined && expires >= Date.now() ? newBrowserKey() : null;
 }
+
+export function forgetBrowser(browserKey: string | undefined) { if (browserKey) store.dropBrowserKey(hash(browserKey)); }
+export const browserIdOf = (browserKey: string | undefined): string => (browserKey ? store.browserKey(hash(browserKey))?.id ?? '' : '');
+
+export const peopleBrowsers = define({
+  name: 'people.browsers', lead: 'never', effect: 'read', description: 'The browsers signed in to DuckDock on this machine: when each was signed in and last used. The credentials themselves are never shown.',
+  input: z.object({}),
+  run: (_, actor): { id: string; created: number; last_used: number }[] => {
+    manage(actor);
+    const now = Date.now();
+    return store.browserKeys().filter((key) => key.expires >= now).map(({ id, created, last_used }) => ({ id, created, last_used }));
+  },
+});
+
+export const peopleForgetBrowser = define({
+  name: 'people.forgetBrowser', lead: 'ask', effect: 'destructive', description: 'End the sign-in of one browser on this machine; it opens DuckDock again from the sign-in screen.',
+  input: z.object({ id: z.string().min(1) }),
+  run: ({ id }, actor): { ok: true } => {
+    manage(actor);
+    if (!store.dropBrowserKeyById(id)) throw new CommandError('not_found', m().browserGone);
+    return { ok: true };
+  },
+});
+
+export const peopleForgetBrowsers = define({
+  name: 'people.forgetBrowsers', lead: 'ask', effect: 'destructive', description: 'End the sign-in of every browser on this machine; each opens DuckDock again with duckdock dashboard or the key of this machine.',
+  input: z.object({}),
+  run: (_, actor): { ok: true } => {
+    manage(actor);
+    store.dropBrowserKeys();
+    return { ok: true };
+  },
+});

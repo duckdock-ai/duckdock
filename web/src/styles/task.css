@@ -80,6 +80,9 @@
 .account { display: flex; flex-direction: column; gap: var(--spacing-3); padding: var(--spacing-3); border: var(--border-width) solid var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-surface); min-width: 0; }
 .account.stopped { border-color: var(--color-error); }
 .account-part { display: flex; flex-direction: column; gap: var(--spacing-1); min-width: 0; overflow-wrap: anywhere; }
+.account-latest { gap: var(--spacing-2); }
+.account-latest > [data-type="label"] { font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--color-text-secondary); }
+.account-latest > .astryx-markdown { font-size: 16px; line-height: 1.5; }
 .account-left { padding-inline-start: var(--spacing-3); border-inline-start: 2px solid var(--color-warning); }
 .account-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .account-list li { display: flex; gap: var(--spacing-2); min-width: 0; }
@@ -182,6 +185,7 @@
   .task-drawer[data-tab="overview"] .task-rail { display: block; flex: none; order: 2; }
   .task-drawer[data-tab="overview"] .task-col > .account { order: 1; }
   .task-drawer[data-tab="overview"] .task-overview { order: 3; }
+  .task-drawer[data-tab="overview"] .task-comments { order: 4; }
 }
 .review-bar.start-bar, .review-bar.accepted-bar, .review-bar.decided-bar { border-color: var(--color-border); background: var(--color-background-muted); }
 .line-add { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--spacing-1); padding: 2px var(--spacing-2); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-element); background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; cursor: pointer; }

@@ -21,7 +21,7 @@ state you see.
 
 | What you see | What to do |
 |---|---|
-| The browser asks for the *Key of this machine* | The interface lets a browser in only with a sign-in link or that key. Run `duckdock dashboard`: it opens the interface with a link that signs you in once. Or paste the contents of `local.key` from the data folder. See Opening the interface in a browser. |
+| The browser shows *Open DuckDock* instead of the interface | The interface lets a browser in only with a one-time sign-in link or the key of this machine. Press *Open DuckDock*: it opens the interface in your default browser, signed in. Under *Another way*, run `duckdock dashboard` or paste the contents of `local.key` from the data folder; a model key does not go there, it is added in Settings › Models. See Opening the interface in a browser. |
 | The port is in use | Another program, or another DuckDock, holds `4400` or `4401`. Stop it, or give this one other ports: `duckdock server install --port 4410 --web-port 4411`, or `DUCKDOCK_PORT` and `DUCKDOCK_WEB_PORT`. |
 | The data folder cannot be written | `duckdock doctor` names the folder. Fix its owner or rights, or set `DUCKDOCK_HOME` to a folder you own. |
 | "This database was written by a newer DuckDock" | The data folder was used by a newer version. Update DuckDock, or restore a copy made before the update from `backups/`. See Upgrades of the database. |
@@ -101,8 +101,8 @@ Providers and local models.
 ### The interface on another machine
 
 The server listens on this machine only. To open the interface from another machine, start DuckDock with
-`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and, when you reach it under a name of its own, list that name with
-`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`, names separated by commas). Open DuckDock to people by invite
+`--host 0.0.0.0` (or `DUCKDOCK_HOST`) and list the name or address you reach it by with
+`--allowed-hosts` (or `DUCKDOCK_ALLOWED_HOSTS`, separated by commas); only loopback addresses count without it. Open DuckDock to people by invite
 first: otherwise everyone who reaches it controls it. `duckdock server run` refuses to listen beyond this
 machine until then, and `duckdock doctor` warns about it.
 

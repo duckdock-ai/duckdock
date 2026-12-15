@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import { BlockList, isIPv4, isIPv6 } from 'node:net';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { HTTP, type Env } from '../platform/http.js';
@@ -12,6 +12,14 @@ const READS = ['GET', 'HEAD', 'OPTIONS'];
 const JSON_TYPE = 'application/json';
 const MARKS = [REQUEST_HEADER, LOCAL_HEADER, 'authorization'];
 
+const LOOPBACK_V4 = { network: '127.0.0.0', prefix: 8 };
+const LOOPBACK_V4_IN_V6 = { network: '::ffff:127.0.0.0', prefix: 104 };
+const LOOPBACK = new BlockList();
+LOOPBACK.addSubnet(LOOPBACK_V4.network, LOOPBACK_V4.prefix, 'ipv4');
+LOOPBACK.addAddress('::1', 'ipv6');
+LOOPBACK.addSubnet(LOOPBACK_V4_IN_V6.network, LOOPBACK_V4_IN_V6.prefix, 'ipv6');
+const isLoopback = (name: string) => (isIPv4(name) && LOOPBACK.check(name, 'ipv4')) || (isIPv6(name) && LOOPBACK.check(name, 'ipv6'));
+
 const nameOf = (host: string) => host.toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '').replace(/\.$/, '');
 
 function ownNames(env: NodeJS.ProcessEnv = process.env): string[] {
@@ -24,7 +32,7 @@ function ownNames(env: NodeJS.ProcessEnv = process.env): string[] {
 function hostIsOurs(host: string | undefined, names: string[]): boolean {
   if (!host) return true;
   const name = nameOf(host);
-  return isIP(name) !== 0 || names.includes(name);
+  return isLoopback(name) || names.includes(name);
 }
 
 function originIsOurs(origin: string | undefined, host: string | undefined, names: string[]): boolean {

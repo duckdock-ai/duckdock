@@ -29,6 +29,7 @@ const KNOWN: Record<string, string> = {
   'knowledge/skillInstall.ts': 'git clone of a skill the operator installs',
   'knowledge/documents.ts': 'git reads of the documents of a project on its main branch, as bytes, which the text runner cannot carry',
   'plugins/standard/upload.ts': 'converts a file the person uploaded',
+  'platform/opener.ts': 'opens the owner-only sign-in page in the default browser with open or xdg-open and a fixed file address',
 };
 
 function sourcesUnder(folder: string): string[] {

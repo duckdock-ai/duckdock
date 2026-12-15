@@ -94,3 +94,77 @@ test('the page served to anyone carries no key', async () => {
   expect(session.text).not.toContain(key);
   expect(JSON.parse(session.text)).toMatchObject({ mode: 'local', signed_in: false });
 }, TEST_WITHIN_MS);
+
+const pageHeaders = () => ({ origin: `http://127.0.0.1:${new URL(instance.url).port}`, 'x-duckdock-request': '1', ...json });
+const signInByKey = (headers: Record<string, string> = {}) => send({ method: 'POST', path: '/api/session/local', headers: { ...pageHeaders(), ...headers }, body: JSON.stringify({ key }) });
+
+test('the browser cookie is its own credential, never the key of this machine', async () => {
+  const cookie = cookieOf(await signInByKey());
+  expect(cookie).toContain('duckdock_local=');
+  expect(cookie).not.toContain(key);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie } })).status).toBe(200);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { 'x-duckdock-local': cookie.split('=')[1] ?? '' } })).status).toBe(401);
+}, TEST_WITHIN_MS);
+
+test('signing out ends that browser credential', async () => {
+  const cookie = cookieOf(await signInByKey());
+  expect((await send({ method: 'POST', path: '/api/logout', headers: { ...pageHeaders(), cookie } })).status).toBe(200);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie } })).status).toBe(401);
+}, TEST_WITHIN_MS);
+
+test('the browser cookie is Secure behind https only', async () => {
+  const flags = (answer: Answer) => [answer.headers['set-cookie'] ?? []].flat().join(';').toLowerCase();
+  expect(flags(await signInByKey({ 'x-forwarded-proto': 'https' }))).toContain('secure');
+  expect(flags(await signInByKey())).not.toContain('secure');
+}, TEST_WITHIN_MS);
+
+test('only loopback addresses and configured names count as this machine', async () => {
+  const port = new URL(instance.url).port;
+  const read = (host: string) => send({ method: 'GET', path: '/api/state', headers: { host, 'x-duckdock-local': key } }).then((answer) => answer.status);
+  expect(await read(`10.0.0.5:${port}`)).toBe(403);
+  expect(await read(`192.168.1.20:${port}`)).toBe(403);
+  expect(await read(`127.0.0.1:${port}`)).toBe(200);
+  expect(await read(`[::1]:${port}`)).toBe(200);
+}, TEST_WITHIN_MS);
+
+test('the desktop window gets a browser credential of its own', async () => {
+  const { browserCredential } = await import('../../desktop/src/app/credential.js');
+  const value = await browserCredential(instance.url, key);
+  expect(value).not.toBe(key);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie: `duckdock_local=${value}` } })).status).toBe(200);
+}, TEST_WITHIN_MS);
+
+test('the sign-in screen learns the command and the key file, never the key', async () => {
+  const session = await send({ method: 'GET', path: '/api/session' });
+  const open = z.object({ open: z.object({ command: z.string(), key_file: z.string() }) }).parse(JSON.parse(session.text)).open;
+  expect(open.command).toBe(`DUCKDOCK_HOME=${instance.home} DUCKDOCK_PORT=${new URL(instance.url).port} duckdock dashboard`);
+  expect(open.key_file).toBe(join(instance.home, 'local.key'));
+  expect(session.text).not.toContain(key);
+}, TEST_WITHIN_MS);
+
+test('a wrong pasted key is told apart from a missing sign-in', async () => {
+  const wrong = await send({ method: 'POST', path: '/api/session/local', headers: pageHeaders(), body: JSON.stringify({ key: 'not-the-key' }) });
+  expect(wrong.status).toBe(401);
+  expect(JSON.parse(wrong.text).error).toContain('not the key of this machine');
+}, TEST_WITHIN_MS);
+
+test('the owner sees each signed-in browser and can sign one out', async () => {
+  const cookie = cookieOf(await signInByKey());
+  const listed = z.object({ key_file: z.string(), browsers: z.array(z.object({ id: z.string(), created: z.number(), last_used: z.number(), current: z.boolean() })) });
+  const before = listed.parse(JSON.parse((await send({ method: 'GET', path: '/api/people/browsers', headers: { cookie } })).text));
+  expect(before.key_file).toBe(join(instance.home, 'local.key'));
+  const mine = before.browsers.find((b) => b.current);
+  expect(mine?.created).toBeGreaterThan(0);
+  expect(mine?.last_used).toBeGreaterThan(0);
+  const other = cookieOf(await signInByKey());
+  const otherId = listed.parse(JSON.parse((await send({ method: 'GET', path: '/api/people/browsers', headers: { cookie: other } })).text)).browsers.find((b) => b.current)?.id ?? '';
+  const out = await send({ method: 'POST', path: '/api/commands/people.forgetBrowser', headers: { ...pageHeaders(), cookie }, body: JSON.stringify({ id: otherId }) });
+  expect(out.status).toBe(200);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie: other } })).status).toBe(401);
+  expect((await send({ method: 'GET', path: '/api/state', headers: { cookie } })).status).toBe(200);
+}, TEST_WITHIN_MS);
+
+test('a page under a name that is not this machine cannot press Open DuckDock', async () => {
+  const pressed = await send({ method: 'POST', path: '/api/session/open-browser', headers: { ...pageHeaders(), host: `10.0.0.5:${new URL(instance.url).port}` }, body: '{}' });
+  expect(pressed.status).toBe(403);
+}, TEST_WITHIN_MS);
