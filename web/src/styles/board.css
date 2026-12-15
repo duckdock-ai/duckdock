@@ -4,10 +4,15 @@
 .column.over { border-color: var(--color-accent); background: var(--color-accent-muted); }
 .column-head { display: flex; gap: var(--spacing-2); align-items: center; min-height: 28px; }
 .board.board-folds { display: flex; }
-.board-folds > .column { flex: 1 0 230px; min-width: 0; }
-.board-folds > .column.folded:not(:hover, :focus-within, .over) { flex: 0 0 auto; padding-inline: var(--spacing-2); }
-.board-folds > .column.folded:not(:hover, :focus-within, .over) > :not(.column-head) { display: none; }
-.board-folds > .column.folded:not(:hover, :focus-within, .over) > .column-head { writing-mode: vertical-rl; min-height: 0; min-width: 28px; }
+.board-folds { --column-folded: 46px; }
+.board-folds > .column { flex: 1 0 230px; min-width: 0; transition: flex-grow var(--duration-medium) var(--ease-standard), flex-basis var(--duration-medium) var(--ease-standard), padding var(--duration-medium) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
+.board-folds > .column.folded { flex: 0 0 var(--column-folded); padding-inline: var(--spacing-2); overflow: hidden; }
+.board-folds > .column.folded > :not(.column-head) { display: none; }
+.board-folds > .column.folded > .column-head { flex: 1; writing-mode: vertical-rl; min-height: 0; min-width: 28px; }
+.board-folds > .column.folded:hover:not(.over) { background: var(--color-background-muted); border-color: var(--color-border-emphasized); }
+.column-fold { padding: 0; border: 0; border-radius: var(--radius-inner); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.column-fold:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .board-folds > .column { transition: none; } }
 .pip { width: 8px; height: 8px; border-radius: 2px; background: var(--color-text-secondary); flex: none; }
 .pip.ready { background: var(--color-info); } .pip.running { background: var(--color-warning); } .pip.review { background: var(--color-text-purple); }
 .pip.done { background: var(--color-success); } .pip.blocked { background: var(--color-error); }

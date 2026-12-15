@@ -203,6 +203,8 @@ Most of these changes come from security fixes. Each one asks something of you o
   compaction.
 - A work folder inside a hidden place stays writable.
 - The desktop window has a title strip on every system, and the composer buttons share one shape.
+- A folded board column no longer opens under the pointer and shifts the columns around it. Click it, or
+  press Enter, to open it; a dragged card highlights it in place, and width changes animate.
 
 ### Security
 
