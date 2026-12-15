@@ -170,6 +170,7 @@ export async function startTaskProcess(input: z.infer<typeof startInput>, actor:
 export const processStart = define({
   name: 'process.start',
   effect: 'write',
+  lead: 'never',
   description: 'Start a long-running command for a task in its working copy, such as a dev server. DuckDock gives it a free port in the PORT variable, keeps its output and ends it when the task is over. A server has no limits; give timeout_seconds to a command that must finish, and quiet_seconds to one that is stuck when it prints nothing. Returns its id and address; read its output with process_poll.',
   input: startInput,
   run: async (input, actor) => {
