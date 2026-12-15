@@ -46,3 +46,8 @@ test('a folder session shows the budget refusal as it is', () => {
   expect(hereFailedLine(new ConnectionRefused(said, 'budget'))).toBe(said);
   expect(hereFailedLine(new Error('boom'))).toBe(m().here.failed('boom'));
 });
+
+test('an amount under a hundredth of a cent keeps its first digits', () => {
+  expect(m().budgetSpent('Tiny', 0.000012, 0.00001, 'usd')).toContain('$0.000012 of $0.000010');
+  expect(m().budgetSpent('Small', 0.0031, 0.003, 'usd')).toContain('$0.0031 of $0.0030');
+});
