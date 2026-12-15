@@ -146,6 +146,7 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 | Tasks | `task.create`, `task.update`, `task.approve`, `task.reject`, `task.message`, `task.steer`, `task.stop`, `task.runFrom`, `task.undo` |
 | Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.templates`, `pipeline.from_template`, `pipeline.publish`, `pipeline.versions`, `pipeline.trial`, `pipeline.pin`, `pipeline.group`, `pipeline.try_run`, `pipeline.runs` |
 | Schedules | `trigger.list`, `trigger.save`, `trigger.fire`, `trigger.remove` |
+| Webhooks | `webhook.list`, `webhook.save`, `webhook.secret`, `webhook.rotate`, `webhook.remove` |
 | Environments | `environment.save`, `environment.refresh`, `environment.stop`, `environment.remove` |
 | Agents and connections | `agent.create`, `agent.update`, `connection.create`, `connection.check`, `connection.usage`, `tool_server.create` |
 | Drafts of the lead agent | `draft.save`, `draft.discard` |

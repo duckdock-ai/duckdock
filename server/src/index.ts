@@ -47,6 +47,7 @@ import { WATCH_MS, environmentRefresh, environmentRemove, environmentSave, envir
 import { proposalAccept, proposalList, proposalReject } from './knowledge/proposals.js';
 import { gate, peopleRoutes } from './people/access.js';
 import { ownRequest } from './people/ownRequest.js';
+import { webhookRoutes } from './routes/webhooks.js';
 import { projectRoutes } from './routes/projects.js';
 import { setupRoutes } from './routes/setup.js';
 import { knowledgeRoutes } from './routes/knowledge.js';
@@ -118,6 +119,7 @@ app.get('/readyz', (c) => c.json({ ok: true, projects: listProjects().length }))
 app.use('/api/*', ownRequest);
 app.use('/mcp', ownRequest);
 app.use('/mcp/*', ownRequest);
+app.use('/hooks/*', ownRequest);
 app.use('/api/*', gate);
 peopleRoutes(app);
 projectRoutes(app);
@@ -125,6 +127,7 @@ setupRoutes(app);
 knowledgeRoutes(app);
 chatRoutes(app);
 systemRoutes(app);
+webhookRoutes(app);
 const fail = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function answered(c: Ctx, status: ContentfulStatusCode, work: () => unknown): Promise<Response> {
   try { return c.json((await work()) as object); }
