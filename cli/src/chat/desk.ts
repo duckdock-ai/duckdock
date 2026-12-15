@@ -37,7 +37,7 @@ export function copyText(text: string): string[] {
   const copier = COPIERS[process.platform];
   const local = copier ? (() => { try { execFileSync(copier[0], copier[1], { input: text, stdio: ['pipe', 'ignore', 'ignore'] }); return true; } catch { return false; } })() : false;
   if (!local) process.stdout.write(OSC_COPY(text));
-  return [theme.muted(`${INDENT}${w().copied(shortCount(text.length))}`)];
+  return [theme.muted(`${INDENT}${w().copied(text.length, shortCount(text.length))}`)];
 }
 
 export class Desk {

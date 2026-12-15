@@ -739,7 +739,7 @@ const ru = {
     knowledge: {
       aria: 'Источники знаний', looking: 'Смотрю, что есть в репозитории…', saving: 'Читаю документы…', noProject: 'Сначала нужен проект: знания берутся из его репозитория.',
       documents: 'Документы репозитория',
-      found: (globs: string, n: number, formats: string) => `${globs}: файлов — ${n} (${formats}).`,
+      found: (globs: string, n: number, formats: string) => `${globs}: ${counted('ru', n, { one: 'файл', few: 'файла', many: 'файлов', other: 'файла' })} (${formats}).`,
       nothingFound: (globs: string) => `В ${globs} нет файлов, которые DuckDock умеет читать. Это можно настроить позже в «Знаниях».`,
       format: (format: string, n: number) => `${format.toUpperCase()}: ${n}`,
       leftOut: (list: string, n: number) => `Не войдут (${n}): ${list}.`,
