@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { addToken, deleteToken, getToken, tokenByHash, tokensOf, tokenUsed, type ApiToken } from '../db.js';
 import { CommandError, define, personOf, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
+import { credentialHash } from '../platform/instanceKey.js';
 import { admittedPerson, mode } from './people.ee.js';
 
 export const API_TOKEN_PREFIX = 'ddk_';
@@ -11,7 +12,7 @@ const HINT_CHARS = 4;
 const MAX_NAME_CHARS = 60;
 const USED_EVERY_MS = 60_000;
 
-const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+const hash = credentialHash;
 const ownerOf = (actor: Actor): string | null => {
   if (actor.kind !== 'operator') throw new CommandError('forbidden', m().needSignIn);
   return personOf(actor)?.id ?? null;

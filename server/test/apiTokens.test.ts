@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { createHash, createHmac } from 'node:crypto';
+import { getToken } from '../src/db.js';
+import { credentialHash, instanceKey } from '../src/platform/instanceKey.js';
 import { actorByToken, apiTokenCreate, apiTokenList, apiTokenRevoke } from '../src/people/apiTokens.js';
 import { run, type Actor, type PersonRef } from '../src/platform/command.js';
 
@@ -21,4 +24,13 @@ test('an empty or unknown token opens nothing, and nothing but a person makes a 
   expect(actorByToken('')).toBeNull();
   expect(actorByToken('ddk_unknown')).toBeNull();
   expect(() => run(apiTokenCreate, { name: 'Lead' }, lead)).toThrow();
+});
+
+test('a token is kept only as a hash keyed by the secret of this DuckDock, so the database alone cannot check one', () => {
+  const made = run(apiTokenCreate, { name: 'Kept' }, operator);
+  const stored = getToken(made.id)?.hash ?? '';
+  expect(stored).toBe(credentialHash(made.token));
+  expect(stored).not.toBe(createHash('sha256').update(made.token).digest('hex'));
+  expect(stored).not.toBe(createHmac('sha256', instanceKey()).update(made.token).digest('hex'));
+  expect(stored).not.toContain(made.token);
 });
