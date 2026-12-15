@@ -45,6 +45,10 @@ test('in the main folder of the repository the whole store stays read-only', () 
   expect(gitPlacesOf(repo, store, 'main')).toEqual({ write: [], denyWrite: [store] });
 });
 
+test('in a folder a person works in themselves the store is writable but its hooks and config', () => {
+  expect(gitPlacesOf(repo, store, null, true)).toEqual({ write: [store], denyWrite: [join(store, 'hooks'), join(store, 'config')] });
+});
+
 test('bubblewrap mounts the own branch folder writable and the pointers read-only over it', () => {
   const args = bwrapArgs(isolation, 'local').join(' ');
   expect(args).toContain(`--bind ${join(store, 'refs', 'heads', 'duckdock', 'mine')} `);
@@ -79,6 +83,19 @@ describe.skipIf(!sandboxReady())('git inside the sandbox', () => {
     inSandbox(`git init -q --bare .fake && git config -f .fake/config core.bare false && printf '[core]\\n\\tfsmonitor = "touch ${marker}; false"\\n' >> .fake/config && printf 'gitdir: .fake\\n' > .git`);
     await commitWork(mine.worktree, 'step').catch(() => false);
     expect(existsSync(marker)).toBe(false);
+  }, SANDBOX_TEST_MS);
+
+  test('the agent of a here session commits in the folder of the person, and cannot change what git runs on the host', () => {
+    const own = isolationOf({ worktree: repo, repo, home, scratch, readOnly: false, user: homedir(), runtime: [], branch: null, local, ownCheckout: true });
+    const inFolder = (command: string) => {
+      const how = confined(command, own, 'local');
+      return spawnSync(how.file, how.args, { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@a', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@a' } });
+    };
+    const committed = inFolder('git commit -q --allow-empty -m here && echo ok');
+    expect(committed.stdout.trim() || committed.stderr).toBe('ok');
+    expect(git(repo, 'log', '-1', '--format=%s', 'main')).toBe('here');
+    for (const attempt of ['git config core.hooksPath /tmp', `echo x > ${join(store, 'hooks', 'pre-commit')}`]) expect(inFolder(attempt).status).not.toBe(0);
+    expect(existsSync(join(store, 'hooks', 'pre-commit'))).toBe(false);
   }, SANDBOX_TEST_MS);
 
   test('hooks the agent writes into its copy do not run when DuckDock commits there', async () => {
