@@ -17,6 +17,12 @@ export const sessions = sqliteTable('sessions', {
     expires: integer().notNull(),
 });
 
+export const browserKeys = sqliteTable('browser_keys', {
+    hash: text().primaryKey(),
+    created: integer().notNull(),
+    expires: integer().notNull(),
+});
+
 export const invites = sqliteTable('invites', {
     id: text().primaryKey(),
     hash: text().notNull(),

@@ -1,4 +1,4 @@
-import type { HereAsk, HereSessionShown, HereStep } from '../../../server/src/here/here.shared.js';
+import type { HereAsk, HereSessionShown, HereStep, TurnChange } from '../../../server/src/here/here.shared.js';
 import { theme } from '../lib/output.js';
 import { cut } from '../chat/status.js';
 import { MARKS, stepLine, type StepMark } from '../chat/view.js';
@@ -91,3 +91,12 @@ export function modeLabel(session: Pick<HereSessionShown, 'mode' | 'approvals'>)
   const words = w().here;
   return session.approvals ? words.modeLine(words.modes[session.mode === 'edits' || session.mode === 'all' ? session.mode : 'ask']) : words.ownSandbox;
 }
+
+const CHANGE_MARKS: Record<TurnChange['kind'], string> = { added: '+', modified: '~', deleted: '-' };
+const CHANGE_PAINT: Record<TurnChange['kind'], (text: string) => string> = { added: theme.success, modified: theme.command, deleted: theme.error };
+export function undoLines(changes: TurnChange[], width: number): string[] {
+  const words = w().here;
+  if (!changes.length) return [theme.muted(`${INDENT}${words.undoNothing}`)];
+  return ['', `${theme.bill('?')} ${theme.heading(words.undoTitle(changes.length))}`, ...changes.map((one) => `${INDENT}${CHANGE_PAINT[one.kind](CHANGE_MARKS[one.kind])} ${cut(one.path, width - INDENT.length - ASK_ROOM)}`), theme.muted(`${INDENT}${words.undoAsk}`)];
+}
+export const confirmsUndo = (said: string): boolean => /^(y|yes|д|да)$/i.test(said.trim());

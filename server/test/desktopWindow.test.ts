@@ -101,10 +101,11 @@ const lastLoaded = (window: FakeWindow) => window.loaded.at(-1) ?? '';
 const stoppedPageShown = (window: FakeWindow) => until(async () => (lastLoaded(window).startsWith('data:text/html') ? decodeURIComponent(lastLoaded(window)) : undefined), STATE_WITHIN_MS, 'the page about the stopped server');
 const trayQuit = () => menus.at(-1)?.find((item) => item.label === 'Quit DuckDock')?.click?.();
 
-test('the window is signed in with the key of this machine before the page loads', async () => {
+test('the window is signed in with a browser credential, not the key, before the page loads', async () => {
   const window = await opened();
   const cookie = cookies.at(-1);
-  expect(cookie).toMatchObject({ name: 'duckdock_local', value: readFileSync(join(home, 'local.key'), 'utf8').trim(), httpOnly: true, sameSite: 'strict' });
+  expect(cookie).toMatchObject({ name: 'duckdock_local', value: 'browser-credential-of-the-fake', httpOnly: true, sameSite: 'strict' });
+  expect(cookie?.value).not.toBe(readFileSync(join(home, 'local.key'), 'utf8').trim());
   expect(lastLoaded(window).startsWith(cookie?.url ?? '-')).toBe(true);
 });
 
