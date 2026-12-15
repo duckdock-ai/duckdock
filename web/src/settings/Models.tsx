@@ -9,7 +9,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { BudgetFields, budgetBody, budgetDraftOf, SpendLine, UsageFact, type BudgetDraft } from './ConnectionSpend';
+import { AdminKeyField, BudgetFields, budgetBody, budgetDraftOf, SpendLine, UsageFact, type BudgetDraft } from './ConnectionSpend';
 import { CUSTOM_PROVIDER, leftOf, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
 import { api, type Agent, type Connection, type Runtime } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
@@ -30,7 +30,7 @@ const stateText = (t: Dict, c: Connection) => (c.ok && c.limited_until ? t.model
 const whatNext = (t: Dict, c: Connection) => (stateOf(c) === 'failed' ? t.models.failures[isFailure(t, c.reason) ? c.reason : 'unknown'].fix : '');
 const accessLine = (t: Dict, c: Connection) => (c.auth === 'endpoint' ? `${c.base_url} · ${c.models}` : c.auth === 'local' && c.ok && c.detail ? `${t.models.ways.local.label} · ${c.detail}` : t.models.ways[c.auth].label);
 
-export interface Draft { name: string; way: Way; secret: string; base_url: string; models: string; budget: BudgetDraft; from_env: boolean; own_account: boolean; own_signed_in: boolean }
+export interface Draft { name: string; way: Way; secret: string; base_url: string; models: string; budget: BudgetDraft; admin_secret: string; from_env: boolean; own_account: boolean; own_signed_in: boolean }
 
 interface WayProps { offered: Offered | undefined; draft: Draft; set: (f: Partial<Draft>) => void; saved?: string; own?: boolean; plain?: boolean; onAccount: () => void; notify: Notify }
 
@@ -100,7 +100,7 @@ export const complete = (d: Draft, offered: Offered | undefined, kept: boolean) 
   if (d.way === 'endpoint') return !!d.base_url.trim() && !!d.models.trim();
   return kept || d.from_env || !!d.secret.trim();
 };
-export const bodyOf = (d: Draft) => ({ name: d.name.trim(), auth: d.way, own_account: d.way === 'local' && d.own_account, from_env: d.way === 'api_key' && d.from_env, secret: d.secret.trim(), base_url: d.base_url.trim(), models: d.models.trim(), budget: budgetBody(d.budget) });
+export const bodyOf = (d: Draft) => ({ name: d.name.trim(), auth: d.way, own_account: d.way === 'local' && d.own_account, from_env: d.way === 'api_key' && d.from_env, secret: d.secret.trim(), base_url: d.base_url.trim(), models: d.models.trim(), budget: budgetBody(d.budget), ...(d.admin_secret.trim() ? { admin_secret: d.admin_secret.trim() } : {}) });
 
 type Outcome = { phase: 'form' } | { phase: 'testing' } | { phase: 'done'; ok: boolean; id: string; reason: string; detail: string };
 
@@ -121,7 +121,7 @@ export function WayChoice({ ways, draft, set }: { ways: Way[]; draft: Draft; set
   );
 }
 
-export const draftFor = (t: Dict, offered: Offered, way: Way): Draft => ({ name: nameOf(t, offered), way, secret: '', base_url: offered.baseUrl ?? '', models: '', budget: budgetDraftOf(undefined), from_env: false, own_account: false, own_signed_in: false });
+export const draftFor = (t: Dict, offered: Offered, way: Way): Draft => ({ name: nameOf(t, offered), way, secret: '', base_url: offered.baseUrl ?? '', models: '', budget: budgetDraftOf(undefined), admin_secret: '', from_env: false, own_account: false, own_signed_in: false });
 export const createConnection = (draft: Draft, offered: Offered) => api<{ id: string }>('/connections', 'POST', { ...bodyOf(draft), runtime: offered.runtime, provider: offered.id }).then((c) => c.id);
 export function saveAndCheck(draft: Draft, offered: Offered, made: string | null, onMade: (id: string) => void): Promise<Done> {
   const saved = made ? api(`/connections/${made}`, 'PATCH', bodyOf(draft)).then(() => made) : createConnection(draft, offered).then((id) => { onMade(id); return id; });
@@ -207,10 +207,11 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
   const t = useT();
   const [open, setOpen] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [draft, setDraft] = useState<Draft>({ name: current.name, way: current.auth, secret: '', base_url: current.base_url, models: current.models, budget: budgetDraftOf(current.spend), from_env: false, own_account: current.own_account, own_signed_in: false });
+  const [draft, setDraft] = useState<Draft>({ name: current.name, way: current.auth, secret: '', base_url: current.base_url, models: current.models, budget: budgetDraftOf(current.spend), admin_secret: '', from_env: false, own_account: current.own_account, own_signed_in: false });
   const set = useCallback((f: Partial<Draft>) => setDraft((d) => ({ ...d, ...f })), []);
   const check = () => { setChecking(true); return api(`/connections/${current.id}/check`, 'POST').catch((e: Error) => notify(e.message)).finally(() => setChecking(false)); };
-  const save = () => { void api(`/connections/${current.id}`, 'PATCH', bodyOf(draft)).then(() => { set({ secret: '' }); notify(t.connections.saved); return check(); }).catch((e: Error) => notify(e.message)); };
+  const save = () => { void api(`/connections/${current.id}`, 'PATCH', bodyOf(draft)).then(() => { set({ secret: '', admin_secret: '' }); notify(t.connections.saved); return check(); }).catch((e: Error) => notify(e.message)); };
+  const dropAdmin = () => { void api(`/connections/${current.id}`, 'PATCH', { admin_secret: null }).then(() => notify(t.connections.saved)).catch((e: Error) => notify(e.message)); };
   const remove = () => { void api(`/connections/${current.id}`, 'DELETE').catch((e: Error) => notify(e.message)); };
   const state = stateOf(current);
   return (
@@ -226,7 +227,7 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
         <Button size="sm" variant="ghost" label={open ? t.models.tuneClose : t.models.tune} aria-expanded={open} onClick={() => setOpen(!open)} />
       </div>
       {(state === 'ok' || state === 'limited') && <PlanUsageLine id={current.id} checked={current.checked} />}
-      <SpendLine spend={current.spend} name={current.name} />
+      <SpendLine spend={current.spend} name={current.name} costsOf={current.has_admin_secret ? { id: current.id, checked: current.checked } : undefined} />
       {state === 'limited' && <div className="model-row-note"><Text type="supporting">{t.models.limitedNote}</Text></div>}
       {state === 'failed' && !checking && <div className="model-row-note"><Text type="supporting">{whatNext(t, current)}</Text>{current.detail && <Text type="supporting" color="secondary" wordBreak="break-word">{current.detail}</Text>}</div>}
       {open && (
@@ -234,6 +235,7 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
           <WayFields offered={offered} draft={draft} set={set} kept={current.has_secret} saved={current.id} own={current.own_account} onAccount={onAccount} notify={notify} />
           <TextInput label={t.models.nameLabel} value={draft.name} onChange={(name) => set({ name })} />
           <BudgetFields way={draft.way} draft={draft.budget} set={(budget) => set({ budget })} />
+          <AdminKeyField way={draft.way} site={offered?.adminKeys} value={draft.admin_secret} onChange={(admin_secret) => set({ admin_secret })} kept={current.has_admin_secret} onRemove={dropAdmin} />
           <AgentsThrough id={current.id} runtimes={current.runtimes} agents={agents} notify={notify} />
           <Text type="supporting" color="secondary">
             {current.checked ? t.connections.checkedAt(new Date(current.checked).toLocaleString(t.time.locale, { dateStyle: 'short', timeStyle: 'short' })) : ''}{current.checked && current.version ? ' · ' : ''}

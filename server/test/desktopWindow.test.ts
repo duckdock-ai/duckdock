@@ -25,6 +25,8 @@ const handlers = new Map<string, Handler>();
 const asked: MessageBox[] = [];
 const answers: number[] = [];
 const openedPaths: string[] = [];
+const openedOutside: string[] = [];
+let openHandler: ((details: { url: string }) => { action: string }) | null = null;
 const quitEvents: QuitEvent[] = [];
 const cookies: { url: string; name: string; value: string; httpOnly?: boolean; sameSite?: string }[] = [];
 
@@ -33,7 +35,7 @@ class FakeWindow extends EventEmitter {
   minimized = false;
   visible = false;
   loaded: string[] = [];
-  webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler: () => undefined, send: () => undefined });
+  webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler: (handler: typeof openHandler) => { openHandler = handler; }, send: () => undefined });
   constructor() { super(); FakeWindow.made.push(this); }
   loadURL(url: string) { this.loaded.push(url); return Promise.resolve(); }
   show() { this.visible = true; this.emit('show'); }
@@ -74,7 +76,7 @@ mock.module('electron', () => ({
   nativeImage: { createFromPath: () => ({}) },
   nativeTheme: { shouldUseDarkColors: false },
   session: { defaultSession: { cookies: { set: async (cookie: (typeof cookies)[number]) => { cookies.push(cookie); } } } },
-  shell: { openExternal: async () => undefined, openPath: async (path: string) => { openedPaths.push(path); return ''; } },
+  shell: { openExternal: async (url: string) => { openedOutside.push(url); }, openPath: async (path: string) => { openedPaths.push(path); return ''; } },
 }));
 mock.module('electron-updater', () => ({ autoUpdater: new EventEmitter() }));
 mock.module('../../desktop/src/app/shellPath.js', () => ({ loginShellPath: async () => process.env.PATH }));
@@ -195,4 +197,18 @@ test('a quit after the server died is not held, and every way the app ends is in
   expect(written).toContain('all windows closed; DuckDock keeps running');
   expect(written).toContain('quitting: Quit in the menu bar or tray menu');
   expect(written).toContain('quit: code 0');
+});
+
+test('a link out of the window opens in the browser only when it is a web address', async () => {
+  const window = await opened();
+  if (!openHandler) throw new Error('the window has no handler for new windows');
+  const links = ['https://duckdock.dev/docs', 'http://example.com/', 'file:///etc/passwd', 'smb://host/share', 'javascript:alert(1)', 'x-custom-app://run', 'mailto:someone@example.com'];
+  openedOutside.length = 0;
+  for (const url of links) expect(openHandler({ url }).action).toBe('deny');
+  for (const url of links) {
+    let prevented = false;
+    window.webContents.emit('will-navigate', { preventDefault: () => { prevented = true; } }, url);
+    expect(prevented).toBe(true);
+  }
+  expect(openedOutside).toEqual(['https://duckdock.dev/docs', 'http://example.com/', 'https://duckdock.dev/docs', 'http://example.com/']);
 });

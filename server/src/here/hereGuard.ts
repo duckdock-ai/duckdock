@@ -1,4 +1,4 @@
-import { MALFORMED_CALL, NETWORK_ASK, type GuardVerdict, type RunSpec } from '../agents/adapters/types.js';
+import { MALFORMED_CALL, NETWORK_ASK, type GuardVerdict, type Isolation, type RunSpec } from '../agents/adapters/types.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { getAsk, getHereSession, getProject, templateRulesOf, type HereMode, type HereSession } from '../db.js';
 import { m } from '../platform/i18n.js';
@@ -12,7 +12,7 @@ import { anyRule, readOnlyRules, replaceTemplateRules, SESSION_MODE_TEMPLATE, ty
 import { allowedHosts } from '../projects/hosts.js';
 import { waitForAnswer } from './hereState.js';
 
-export interface HerePlace { session: HereSession; readOnly: boolean; unreadable: string[]; signal: AbortSignal; actor: Actor; agent: string }
+export interface HerePlace { session: HereSession; readOnly: boolean; isolation: Isolation | undefined; signal: AbortSignal; actor: Actor; agent: string }
 
 const askEverything = (kinds: string[]): TemplateRule[] => [...kinds.map((kind) => anyRule(kind, 'ask', 'riskSessionAsks')), ...readOnlyRules()];
 const MODE_RULES: Record<HereMode, () => TemplateRule[]> = { ask: () => askEverything(['command', 'edit', 'tool']), edits: () => askEverything(['command', 'tool']), all: () => [] };
@@ -61,7 +61,7 @@ async function approved(place: HerePlace, tool: string, input: Record<string, un
 }
 
 export function hereGuard(place: HerePlace): RunSpec['guard'] {
-  const at: Guarded = { cwd: place.session.folder, readOnly: place.readOnly, hosts: hostsOf(place.session), unreadable: place.unreadable };
+  const at: Guarded = { cwd: place.session.folder, readOnly: place.readOnly, hosts: hostsOf(place.session), unreadable: place.isolation?.denyRead ?? [], ...(place.isolation?.shut ? { shut: place.isolation.shut } : {}) };
   return async (tool, input, counted) => {
     if (tool === MALFORMED_CALL) return { allow: true };
     const own = guard(at, tool, input);

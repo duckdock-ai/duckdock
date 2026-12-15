@@ -31,7 +31,7 @@ export function shellEnv(place: ShellPlace): Record<string, string> {
 export const portOf = (url: string | null): number[] => { const port = Number(URL.parse(url ?? '')?.port); return port > 0 ? [port] : []; };
 export function commandOf(place: ShellPlace, command: string): Confined {
   if (!place.isolation) return { file: program('bash'), args: ['-c', command] };
-  return confined(command, { ...place.isolation, write: [...place.isolation.write, place.scope.scratch] }, 'local', [...portOf(place.proxy), ...(place.localPorts?.() ?? [])]);
+  return confined(command, { ...place.isolation, read: [...place.isolation.read, place.scope.scratch], write: [...place.isolation.write, place.scope.scratch] }, 'local', [...portOf(place.proxy), ...(place.localPorts?.() ?? [])]);
 }
 
 interface Proc {

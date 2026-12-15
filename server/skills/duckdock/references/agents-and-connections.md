@@ -300,6 +300,13 @@ renews or is raised. The refusal says what it is,
 in a folder session; it is not shown as a broken connection.
 The command `connection.spend` gives the same figures.
 
+An OpenAI connection with an API key can also take an **Admin key**, in the connection's settings. DuckDock
+uses it only to read the organization's costs report for this month and shows it next to its own count, so
+spend made outside DuckDock is visible too; it never uses the Admin key for model calls. The figure is for the
+whole organization. An Admin key is created in the organization settings of the OpenAI platform (the link
+*Create an Admin key in the OpenAI organization settings* opens that page); it is stored encrypted like other keys and can be removed at any time. The command
+`connection.costs` gives the same figure.
+
 An agent without its own connection moves to the next working one if the first did not pass the check or ran
 out of budget. What happens when a provider stops accepting requests is in
 What happens at a provider limit.

@@ -1,11 +1,11 @@
 import { gitDirOf } from '../platform/shadow.js';
 import { gitPlacesOf } from './gitPlaces.js';
 import { BWRAP_RUNNER_PLACE } from '../agents/adapters/duckdock/linuxSandbox.js';
-import { readdirSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync } from 'node:fs';
 import { real } from '../agents/adapters/duckdock/scope.js';
 import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js';
-import { homedir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach, type ShutReads } from '../agents/adapters/types.js';
 import { ownPorts } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
@@ -21,7 +21,7 @@ const SHELL_TOOL = 'Bash';
 
 export const isolated = (project: { isolation: string }) => project.isolation !== 'off';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
-const PRIVATE_PLACES = ['.ssh', '.aws', '.gnupg', '.netrc', '.npmrc', join('.config', 'gh')];
+const PRIVATE_PLACES = ['.ssh', '.aws', '.gnupg', '.netrc', '.npmrc', join('.config', 'gh'), join('.cargo', 'credentials'), join('.cargo', 'credentials.toml')];
 const TOOL_PLACES = [
   '.gitconfig', join('.config', 'git'), '.bun', '.bunfig.toml', '.npm', '.node-gyp', '.cache', '.yarn', '.yarnrc', '.pnpm-store',
   '.nvm', '.volta', '.fnm', '.asdf', join('.local', 'bin'), '.cargo', '.rustup', 'go', '.deno', '.pyenv', '.gradle', '.m2',
@@ -106,35 +106,60 @@ export function hostAllowed(host: string, allowed: string[]): boolean {
 export const realOf = real;
 const KEPT_SECRET = ['duckdock.db', 'duckdock.db-wal', 'duckdock.db-shm', 'local.key', 'open.html', 'backups'];
 const inside = (path: string, folder: string) => path === folder || path.startsWith(folder + sep);
-function childrenOf(folder: string): string[] {
-  try { return readdirSync(folder).map((name) => join(folder, name)); } catch { return []; }
+const bothForms = (paths: string[]): string[] => [...new Set(paths.flatMap((path) => [resolve(path), real(path)]))];
+interface Entry { path: string; link: boolean }
+function childrenOf(folder: string): Entry[] {
+  try { return readdirSync(folder, { withFileTypes: true }).map((one) => ({ path: join(folder, one.name), link: one.isSymbolicLink() })); } catch { return []; }
 }
-interface Walk { hidden: Set<string>; passable: Set<string>; folders: string[] }
-const freshWalk = (): Walk => ({ hidden: new Set(), passable: new Set(), folders: [] });
+const entryAt = (path: string): Entry => ({ path, link: lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true });
+interface Walk { hidden: Set<string>; links: Set<string>; passable: Set<string>; folders: string[] }
+const freshWalk = (): Walk => ({ hidden: new Set(), links: new Set(), passable: new Set(), folders: [] });
 function walkUnder(walk: Walk, folder: string, kept: string[], secret: string[]): Walk {
-  const paths = kept.map((one) => resolve(one));
-  const hide = (place: string) => {
-    if (paths.some((one) => one === place)) return;
-    if (!paths.some((one) => inside(one, place))) { walk.hidden.add(place); return; }
-    walk.passable.add(place);
-    childrenOf(place).forEach(hide);
+  const root = real(folder);
+  const paths = bothForms(kept).filter((one) => inside(one, root));
+  const hide = ({ path, link }: Entry) => {
+    if (paths.some((one) => one === path)) return;
+    if (!paths.some((one) => inside(one, path))) {
+      walk.hidden.add(path);
+      if (link) walk.links.add(path);
+      return;
+    }
+    walk.passable.add(path);
+    childrenOf(path).forEach(hide);
   };
-  const root = resolve(folder);
   walk.folders.push(root);
   walk.passable.add(root);
-  [...secret.map((name) => join(root, name)), ...childrenOf(root)].forEach(hide);
+  [...secret.map((name) => entryAt(join(root, name))), ...childrenOf(root)].forEach(hide);
   return walk;
+}
+function realHidden(walk: Walk): string[] {
+  const parents = new Map<string, string>();
+  const realParent = (path: string) => parents.get(path) ?? parents.set(path, real(path)).get(path) ?? path;
+  return [...walk.hidden].map((path) => (walk.links.has(path) ? real(path) : join(realParent(dirname(path)), basename(path))));
 }
 export const hiddenAround = (home: string, kept: string[]): string[] => [...walkUnder(freshWalk(), home, kept, KEPT_SECRET).hidden];
 
-const bothForms = (paths: string[]): string[] => [...new Set(paths.flatMap((path) => [resolve(path), real(path)]))];
+function withParents(path: string): string[] {
+  const parent = dirname(path);
+  return parent === path ? [path] : [path, ...withParents(parent)];
+}
 function shutOf(walk: Walk, kept: string[]): ShutReads {
   const folders = [...new Set(walk.folders.map(real))];
   const under = (path: string) => folders.some((folder) => inside(path, folder));
   const passable = bothForms([...walk.passable]).filter(under);
   const open = bothForms(kept).filter(under);
-  const covered = (path: string) => under(path) && !open.some((one) => inside(path, one) || inside(one, path)) && !passable.some((one) => inside(one, path));
-  return { folders, passable, kept: open, loose: [...new Set([...walk.hidden].map(real))].filter((path) => !covered(path)) };
+  const holders = new Set([...open, ...passable].flatMap(withParents));
+  const opened = new Set(open);
+  const covered = (path: string) => under(path) && !holders.has(path) && !withParents(path).some((one) => opened.has(one));
+  return { folders, passable, kept: open, loose: [...new Set(realHidden(walk))].filter((path) => !covered(path)) };
+}
+
+const PRIVATE_FOLDER = 0o700;
+const TEMP_NAMES = ['TMPDIR', 'TMP', 'TEMP', 'CLAUDE_CODE_TMPDIR'];
+export function runTemp(folder: string): Record<string, string> {
+  mkdirSync(folder, { recursive: true, mode: PRIVATE_FOLDER });
+  const at = real(folder);
+  return { DUCKDOCK_HOME: at, ...Object.fromEntries(TEMP_NAMES.map((name) => [name, at])) };
 }
 
 export class PlaceRefused extends Error {}
@@ -152,7 +177,7 @@ export interface RunPlace { worktree: string; repo: string; home: string; scratc
 export function isolationOf(place: RunPlace): Isolation {
   const store = gitDirOf(place.repo);
   const kept = [place.worktree, store, place.scratch, BWRAP_RUNNER_PLACE, ...place.runtime, ...TOOL_PLACES.map((name) => join(place.user, name))];
-  const walk = walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, PRIVATE_PLACES);
+  const walk = walkUnder(walkUnder(walkUnder(freshWalk(), place.home, kept, KEPT_SECRET), place.user, kept, PRIVATE_PLACES), tmpdir(), kept, []);
   const git = gitPlacesOf(place.worktree, store, place.branch, place.ownCheckout === true);
   return {
     write: place.readOnly ? [place.scratch] : [place.worktree, place.scratch, ...git.write],
@@ -174,13 +199,17 @@ function readPaths(tool: string, input: Record<string, unknown>): string[] {
   if (tool === 'Glob' && pattern.startsWith(sep)) asked.push(fixedPart(pattern) || sep);
   return asked.filter(Boolean).map(fromHome);
 }
+function shutAt(shut: ShutReads | undefined, path: string): boolean {
+  if (!shut) return false;
+  return shut.folders.some((one) => inside(path, one)) && !shut.kept.some((one) => inside(path, one));
+}
 function readVerdict(at: Guarded, tool: string, input: Record<string, unknown>): GuardVerdict | null {
   const asked = readPaths(tool, input);
-  if (!at.unreadable?.length || !asked.length) return null;
-  const hidden = at.unreadable.map(realOf);
+  if ((!at.unreadable?.length && !at.shut) || !asked.length) return null;
+  const hidden = at.shut ? at.shut.loose : (at.unreadable ?? []).map(realOf);
   for (const raw of asked) {
     const abs = realOf(resolve(at.cwd, raw));
-    if (hidden.some((one) => inside(abs, one))) return { allow: false, reason: m().denyHiddenRead(raw) };
+    if (hidden.some((one) => inside(abs, one)) || shutAt(at.shut, abs)) return { allow: false, reason: m().denyHiddenRead(raw) };
   }
   return null;
 }
@@ -193,7 +222,7 @@ function writeVerdict(cwd: string, raw: string): GuardVerdict | null {
   return PROTECTED.some((re) => re.test(rel)) ? { allow: false, reason: m().denyProtectedPath(rel) } : null;
 }
 
-export interface Guarded { cwd: string; readOnly: boolean; hosts: string[] | null; unreadable?: string[]; localPorts?: () => number[] }
+export interface Guarded { cwd: string; readOnly: boolean; hosts: string[] | null; unreadable?: string[]; shut?: ShutReads; localPorts?: () => number[] }
 export function guard(at: Guarded, tool: string, input: Record<string, unknown>): GuardVerdict {
   const { cwd, readOnly } = at;
   const web = webVerdict(tool, input, at);

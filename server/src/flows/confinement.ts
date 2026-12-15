@@ -35,7 +35,7 @@ async function sandboxed(command: string, how: PrepareFor): Promise<Prepared> {
   if (!sandboxReady()) throw new SandboxMissing();
   mkdirSync(how.scratch, { recursive: true });
   const proxy = await startProxy(how.confinement.check);
-  const isolation = { ...how.confinement.isolation, write: [...how.confinement.isolation.write, how.scratch] };
+  const isolation = { ...how.confinement.isolation, read: [...how.confinement.isolation.read, how.scratch], write: [...how.confinement.isolation.write, how.scratch] };
   const wrapped = confined(command, isolation, 'local', [...portOf(proxy.url), ...how.confinement.ports()]);
   return { file: wrapped.file, args: wrapped.args, env: { ...env, TMPDIR: how.scratch, ...proxyEnv(proxy.url) }, close: () => proxy.close() };
 }
