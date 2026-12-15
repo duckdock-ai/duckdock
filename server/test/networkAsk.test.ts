@@ -12,6 +12,7 @@ import { run } from '../src/platform/command.js';
 import { askAnswer } from '../src/flows/permissionCommands.js';
 import { taskMessage, taskUpdate } from '../src/tasks/taskCommands.js';
 import { createProject, createTask, getAsk, getProject, getTask, listEvents, livePermissionRules, noteReport, openAsksOfTask, setTask, type Stage, type Task } from '../src/db.js';
+import { m } from '../src/platform/i18n.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import { STATUS_EVENT, readMove } from '../src/shapes/taskMoves.shared.js';
@@ -94,7 +95,7 @@ test('a request the task moved on from closes as unanswered and says so in the t
   await run(taskUpdate, { id: task.id, status: 'backlog' }, operator);
   expect(openAsksOfTask(task.id)).toEqual([]);
   expect(getAsk(ids['example.org'] ?? '')?.status).toBe('withdrawn');
-  expect(listEvents(task.id).some((one) => one.text.includes('example.org') && one.text.includes('closed without an answer'))).toBe(true);
+  expect(listEvents(task.id).map((one) => one.text)).toContain(m().ask.closedUnanswered('example.org'));
   expect(() => run(askAnswer, { id: ids['example.org'] ?? '', choice: 'task' }, operator)).toThrow();
 });
 
