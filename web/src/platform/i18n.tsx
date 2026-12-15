@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { InternationalizationProvider } from '@astryxdesign/core/i18n';
+import ruRU from '@astryxdesign/core/locales/ru-RU.generated.js';
 import { counted, pluralWord } from '../../../server/src/platform/plural.shared';
 
 export type Language = 'ru' | 'en';
@@ -9,6 +11,7 @@ export const LANGUAGES: { value: Language; label: string }[] = [
 ];
 
 const RUNTIME_ABOUT_RU: Record<string, string> = {
+  '': 'Среда, которая подходит подключению: подписка Claude работает в Claude Code, ключ API и свой адрес модели — на собственном движке DuckDock. Без выбранного подключения берётся первое рабочее, обычно подключённое при первом запуске.',
   'claude-code': 'Программа Claude Code: подписка Claude, ключ API или свой адрес модели',
   codex: 'Программа Codex CLI: вход ChatGPT или ключ OpenAI',
   duckdock: 'Собственный цикл DuckDock: модели по ключу API (Anthropic, OpenAI) или со своим адресом, например Ollama. Подписка Claude здесь не работает.',
@@ -22,6 +25,7 @@ const RUNTIME_MISSING_EN: Record<string, string> = {
   codex: 'GPT models through your OpenAI key run on DuckDock’s own engine; the Codex program is optional. It adds a ChatGPT sign-in and its own loop. Install it with one command:',
 };
 const RUNTIME_ABOUT_EN: Record<string, string> = {
+  '': 'The engine that fits the connection: a Claude subscription runs in Claude Code, an API key or an own model address on DuckDock’s own engine. With no connection chosen, the first working one is used, usually the one connected in the first run.',
   'claude-code': 'The Claude Code program: a Claude subscription, an API key or an own model address',
   codex: 'The Codex CLI program: a ChatGPT sign-in or an OpenAI key',
   duckdock: 'DuckDock’s own loop: models by API key (Anthropic, OpenAI) or at an own address such as Ollama. A Claude subscription does not work here.',
@@ -300,6 +304,7 @@ const ru = {
     returns: 'Возвращали',
     of: (n: number, of: number) => `${n} из ${of}`,
     vs: 'к прошлой неделе',
+    minutes: (n: number) => `${n} мин`,
     hours: (n: number) => `${n} ч`,
     days: (n: number) => `${n} дн`,
     byDay: 'Сделано и застряло по дням',
@@ -829,7 +834,7 @@ const ru = {
     turnsTitle: 'Агент израсходовал все ходы', runAgain: 'Запустить снова', raiseLimit: 'Поднять лимит ходов', toBacklog: 'В бэклог',
     heldTitle: 'DuckDock не может продолжить без вас', accessTitle: 'Агент просит доступ',
     returnLabel: 'Вернуть',
-    stoppedTitle: (time: string, who: string) => `Остановлено в ${time} · ${who}`, stoppedNow: 'Остановлено', stoppedHow: 'Запустите снова, и агент продолжит с того же места, или отложите задачу в бэклог.',
+    stoppedTitle: (time: string, who: string) => `Остановлено в ${time} · ${who}`, stoppedNow: 'Остановлено', notStartedTitle: (time: string) => `Не начато · ${time}`, notStartedHow: 'Исправьте причину и запустите снова, или отложите задачу в бэклог.', stoppedHow: 'Запустите снова, и агент продолжит с того же места, или отложите задачу в бэклог.',
     reopenText: 'Задача готова. Открыть её снова? Сообщение снова запустит над ней агента.', reopen: 'Открыть и отправить',
   },
   board: {
@@ -1798,7 +1803,7 @@ const ru = {
     notUsedYet: 'Подключение сохранено, но агенты через него не запустятся, пока проверка не пройдёт.',
     fixIt: 'Исправить', keepIt: 'Оставить как есть', dropIt: 'Удалить подключение', disconnect: 'Отключить', tune: 'Настроить', tuneClose: 'Свернуть',
     nameLabel: 'Название', nameHint: 'Так подключение будет называться в списках.',
-    address: 'Адрес сервера', addressHint: 'Адрес, по которому сервер принимает запросы в формате Anthropic.', modelIds: 'Модели', askServer: 'Спросить у сервера', modelIdsHint: 'Через запятую, как их называет сервер; лишние уберите. Первая берётся по умолчанию.',
+    address: 'Адрес сервера', addressHint: { anthropic: 'Адрес, по которому сервер принимает запросы в формате Anthropic, без /v1 в конце: DuckDock сам добавит /v1/messages.', openai: 'Адрес API в формате OpenAI вместе с /v1 в конце, например http://localhost:8000/v1: DuckDock сам добавит /chat/completions.' }, modelIds: 'Модели', askServer: 'Спросить у сервера', modelIdsHint: 'Через запятую, как их называет сервер; лишние уберите. Первая берётся по умолчанию.',
     keyOptional: 'Оставьте пустым, если сервер не требует ключа. Хранится в зашифрованном виде.',
     serverFound: 'Сервер отвечает на этой машине', serverSilent: 'По этому адресу сейчас никто не отвечает. Запустите сервер или поправьте адрес.',
     signedInAs: (who: string) => `Вход найден: ${who}`, whereKey: (name: string) => `Где взять ключ: ${name}`,
@@ -1946,6 +1951,7 @@ const ru = {
     readOnly: 'Только чтение', readOnlyDescription: 'Агент читает проект и запускает команды, но файлы проекта не меняет — на любом шаге.',
     runtime: 'Рантайм',
     notInstalled: (label: string) => `${label} (не установлен)`,
+    followsModel: 'По подключению',
     runtimeGone: 'Не найден на этой машине: задачи уйдут в «Остановлено». Выберите установленную среду или установите эту.',
     runtimeMissing: RUNTIME_MISSING_RU,
     missingTitle: 'Можно установить', installCopied: 'Команда скопирована',
@@ -2066,6 +2072,7 @@ const ru = {
     tabSettings: 'Настройки',
     words: (route: string, loops: number) => `Задача → ${route} → вы. Кругов доработки не больше ${loops}.`,
     wordsBack: (name: string) => `; замечания ↩ ${name}`,
+    wordsTogether: (steps: string) => `одновременно: ${steps}`,
     lacks: 'Чего не хватает, чтобы пайплайн мог работать:', cannotRun: (why: string) => `Задача остановится и будет ждать вас: ${why}`,
     wordsEmpty: 'Шагов пока нет. Добавьте первый шаг работы.',
     kind: 'Тип',
@@ -2809,6 +2816,7 @@ const en: Dict = {
     returns: 'Returned',
     of: (n, of) => `${n} of ${of}`,
     vs: 'vs last week',
+    minutes: (n) => `${n} min`,
     hours: (n) => `${n} h`,
     days: (n) => `${n} d`,
     byDay: 'Done and stuck by day',
@@ -3270,7 +3278,7 @@ const en: Dict = {
     turnsTitle: 'The agent used all its turns', runAgain: 'Run again', raiseLimit: 'Raise the turn limit', toBacklog: 'Move to backlog',
     heldTitle: 'DuckDock cannot go on without you', accessTitle: 'The agent asks for access',
     returnLabel: 'Return',
-    stoppedTitle: (time, who) => `Stopped at ${time} · ${who}`, stoppedNow: 'Stopped', stoppedHow: 'Run it again and the agent goes on from the same point, or park the task in the backlog.',
+    stoppedTitle: (time, who) => `Stopped at ${time} · ${who}`, stoppedNow: 'Stopped', notStartedTitle: (time) => `Did not start · ${time}`, notStartedHow: 'Fix the cause and start it again, or park the task in the backlog.', stoppedHow: 'Run it again and the agent goes on from the same point, or park the task in the backlog.',
     reopenText: 'The task is done. Re-open it? Your message starts the agent on it again.', reopen: 'Re-open and send',
   },
   board: {
@@ -4239,7 +4247,7 @@ const en: Dict = {
     notUsedYet: 'The connection is saved, but agents will not start through it until the test passes.',
     fixIt: 'Fix it', keepIt: 'Leave as is', dropIt: 'Delete the connection', disconnect: 'Disconnect', tune: 'Settings', tuneClose: 'Close',
     nameLabel: 'Name', nameHint: 'What the connection is called in lists.',
-    address: 'Server address', addressHint: 'The address where the server takes requests in the Anthropic format.', modelIds: 'Models', askServer: 'Ask the server', modelIdsHint: 'Separated by commas, as the server names them; remove the ones you do not need. The first is the default.',
+    address: 'Server address', addressHint: { anthropic: 'The address where the server takes requests in the Anthropic format, without /v1 at the end: DuckDock adds /v1/messages.', openai: 'The address of the API in the OpenAI format, with /v1 at the end, for example http://localhost:8000/v1: DuckDock adds /chat/completions.' }, modelIds: 'Models', askServer: 'Ask the server', modelIdsHint: 'Separated by commas, as the server names them; remove the ones you do not need. The first is the default.',
     keyOptional: 'Leave empty if the server needs no key. Stored encrypted.',
     serverFound: 'A server answers on this machine', serverSilent: 'Nothing answers at this address right now. Start the server or correct the address.',
     signedInAs: (who) => `Login found: ${who}`, whereKey: (name) => `Where to get a key: ${name}`,
@@ -4387,6 +4395,7 @@ const en: Dict = {
     readOnly: 'Read only', readOnlyDescription: 'The agent reads the project and runs commands, but never changes the project files — on any step.',
     runtime: 'Runtime',
     notInstalled: (label) => `${label} (not installed)`,
+    followsModel: 'Follows the connection',
     runtimeGone: 'Not found on this machine: tasks will end up in “Stopped”. Pick an installed engine or install this one.',
     runtimeMissing: RUNTIME_MISSING_EN,
     missingTitle: 'Can be installed', installCopied: 'Command copied',
@@ -4507,6 +4516,7 @@ const en: Dict = {
     tabSettings: 'Settings',
     words: (route, loops) => `Task → ${route} → you. No more than ${counted('en', loops, { one: 'revision round', other: 'revision rounds' })}.`,
     wordsBack: (name) => `; remarks ↩ ${name}`,
+    wordsTogether: (steps) => `at once: ${steps}`,
     lacks: 'What the pipeline lacks to run:', cannotRun: (why: string) => `The task will stop and wait for you: ${why}`,
     wordsEmpty: 'No steps yet. Add the first work step.',
     kind: 'Type',
@@ -4913,13 +4923,19 @@ let current: Dict = ru;
 export const currentDict = () => current;
 
 const I18nContext = createContext<Dict>(ru);
+const ASTRYX_LOCALE: Record<Language, string> = { ru: 'ru-RU', en: 'en' };
+const ASTRYX_MESSAGES = { 'ru-RU': ruRU };
 
 export function I18nProvider({ language, children }: { language: Language; children: ReactNode }) {
   useEffect(() => {
     current = dictionaries[language];
     document.documentElement.lang = language;
   }, [language]);
-  return <I18nContext.Provider value={dictionaries[language]}>{children}</I18nContext.Provider>;
+  return (
+    <InternationalizationProvider locale={ASTRYX_LOCALE[language]} messages={ASTRYX_MESSAGES}>
+      <I18nContext.Provider value={dictionaries[language]}>{children}</I18nContext.Provider>
+    </InternationalizationProvider>
+  );
 }
 
 export function useT(): Dict {

@@ -15,10 +15,10 @@ import { api } from '../platform/api';
 import { OPEN_LINK_PATH } from '../../../server/src/platform/request.shared';
 import { ask } from '../platform/confirm';
 import { LicenseCard, teamsOn, useLicense } from './License';
-import { dictionaries, useT, type Dict, type Language } from '../platform/i18n';
+import { useT, type Dict } from '../platform/i18n';
 import { MachineEntrance, type MachineOpen } from './MachineEntrance';
 
-export interface Session { mode: 'local' | 'shared'; signed_in: boolean; waiting?: boolean; person: { id: string; name: string } | null; manage: boolean; language: Language; open?: MachineOpen }
+export interface Session { mode: 'local' | 'shared'; signed_in: boolean; waiting?: boolean; person: { id: string; name: string } | null; manage: boolean; open?: MachineOpen }
 export interface Role { id: string; name: string; effects: string[]; manage: boolean }
 type PresenceState = 'active' | 'idle' | 'offline';
 interface Whereabouts { project_id: string; view: string; task: string | null }
@@ -95,7 +95,7 @@ export function useWaitingPeople(manage: boolean): number {
 export const emitPeople = () => window.dispatchEvent(new Event(PEOPLE_EVENT));
 
 export function Entrance({ session, onIn }: { session: Session; onIn: () => void }) {
-  const t = dictionaries[session.language].people;
+  const t = useT().people;
   const token = window.location.pathname.startsWith(JOIN_PATH) ? decodeURIComponent(window.location.pathname.slice(JOIN_PATH.length)) : '';
   const [name, setName] = useState('');
   const [error, setError] = useState('');

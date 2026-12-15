@@ -30,7 +30,7 @@ import { spentOf, tokensCount } from '../platform/PulseNote';
 
 type Form = Omit<Agent, 'id'>;
 const NEW_LOOK = 'new';
-const blank: Form = { name: '', about: '', read_only: 0, role: 'coder', runtime: 'claude-code', model: '', prompt: '', max_turns: 80, connection_id: null, place_id: null, browser: 0, internet: 'open', effort: '', skills: '[]', look: '', subagents: 0 };
+const blank: Form = { name: '', about: '', read_only: 0, role: 'coder', runtime: '', model: '', prompt: '', max_turns: 80, connection_id: null, place_id: null, browser: 0, internet: 'open', effort: '', skills: '[]', look: '', subagents: 0 };
 const BLANK = 'blank';
 const PRESET_BLOB = 28;
 const HERO_BLOB = 36;
@@ -145,7 +145,7 @@ function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) =>
   const names = useModelNames(form.runtime);
   const { state } = props;
   const effort = effortOf(form.effort);
-  const several = state.connections.filter((c) => c.runtimes.includes(form.runtime)).length > 1;
+  const several = state.connections.filter((c) => !form.runtime || c.runtimes.includes(form.runtime)).length > 1;
   const chosen = parseSkills(form.skills);
   const skills = useOfferedSkills(chosen);
   const runtime = state.runtimes.find((r) => r.id === form.runtime);
@@ -159,7 +159,7 @@ function useAgentHome({ form, set, agent, props }: Shared, open: (part: Part) =>
     how: [
       link('model', model),
       <SettingLink key="effort" label={t.chat.effort} hint={t.agents.effortRowHint} value={effort ? t.chat.efforts[effort] : t.chat.effortAuto} onOpen={() => open('model')} />,
-      link('engine', [runtime ? (runtime.available ? runtime.label : t.agents.notInstalled(runtime.label)) : form.runtime, placeName(state.places, form.place_id)].filter(Boolean).join(' · ')),
+      link('engine', [runtime ? (runtime.available ? runtime.label : t.agents.notInstalled(runtime.label)) : form.runtime || t.agents.followsModel, placeName(state.places, form.place_id)].filter(Boolean).join(' · ')),
       link('helpers', form.subagents ? t.agents.subagentsValue(form.subagents) : t.agents.off),
       link('spend', [t.agents.turnsValue(form.max_turns), spent ? t.agents.spentToday(tokensCount(t, spent)) : ''].filter(Boolean).join(' · ')),
     ],
@@ -274,8 +274,8 @@ function useAgentDraft(draft: Owned | null, setForm: (change: (f: Form) => Form)
   } : null, (key, value) => setForm((f) => ({ ...f, ...formValue(key, value) })));
 }
 
-interface FrameParts { trail: Crumb[]; title: string; icon?: ReactNode; badge?: ReactNode; actions?: ReactNode; onClose?: () => void; children: ReactNode }
-function DialogFrame({ trail, title, actions, onClose, children }: FrameParts) {
+interface FrameParts { trail: Crumb[]; title: string; icon?: ReactNode; badge?: ReactNode; actions?: ReactNode; onClose?: () => void; footer?: ReactNode; children: ReactNode }
+function DialogFrame({ trail, title, actions, onClose, footer, children }: FrameParts) {
   return (
     <div className="agent-dialog">
       <header className="agent-dialog-head">
@@ -284,6 +284,7 @@ function DialogFrame({ trail, title, actions, onClose, children }: FrameParts) {
         {actions && <div className="row end">{actions}</div>}
       </header>
       {children}
+      {footer}
     </div>
   );
 }
@@ -317,10 +318,9 @@ export function AgentForm(props: Props) {
   const actions = <AgentActions agent={agent} canSave={canSave} onSave={save} onGiveTask={onGiveTask} onRemove={onDeleted ? remove : undefined} />;
   const Frame = inDialog ? DialogFrame : PageFrame;
   return (
-    <Frame trail={trail} onClose={onClose} {...(part ? { title: partTitle(t, part) } : { title: name, icon: <Blob look={lookOf({ id: agent?.id ?? NEW_LOOK, look: form.look, role: form.role })} size={HERO_BLOB} />, badge: place?.badge, actions })}>
+    <Frame trail={trail} onClose={onClose} {...(part ? { title: partTitle(t, part) } : { title: name, icon: <Blob look={lookOf({ id: agent?.id ?? NEW_LOOK, look: form.look, role: form.role })} size={HERO_BLOB} />, badge: place?.badge, actions })} footer={agent && <SaveBar dirty={dirty} canSave={canSave} label={t.settings.unsaved} saveLabel={t.common.save} point={saveMark()} onSave={() => { void save(); }} />}>
       {draft && <DraftNote draft={draft.draft} notify={notify} />}
       {part ? <PartBody part={part} shared={shared} /> : <AgentHome shared={shared} open={setPart} />}
-      {agent && <SaveBar dirty={dirty} canSave={canSave} label={t.settings.unsaved} saveLabel={t.common.save} point={saveMark()} onSave={() => { void save(); }} />}
     </Frame>
   );
 }
@@ -336,8 +336,8 @@ function AgentActions({ agent, canSave, onSave, onGiveTask, onRemove }: { agent:
   );
 }
 
-function PageFrame({ trail, title, icon, badge, actions, children }: FrameParts) {
-  return <SettingsFrame trail={trail} title={title} icon={icon} badge={badge} aside={actions}>{children}</SettingsFrame>;
+function PageFrame({ trail, title, icon, badge, actions, footer, children }: FrameParts) {
+  return <SettingsFrame trail={trail} title={title} icon={icon} badge={badge} aside={actions} footer={footer}>{children}</SettingsFrame>;
 }
 
 export function AgentDialog({ onClose, ...props }: Omit<Props, 'inDialog'> & { onClose: () => void }) {

@@ -39,12 +39,12 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { AgentDialog } from '../agents/AgentForm';
-import { api, END, PASS, START, stepType, type Pipeline, type Point, type Project, type State } from '../platform/api';
+import { api, END, PASS, START, stepType, type Agent, type Pipeline, type Point, type Project, type State } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { FlowContext, fromFlow, isGroup, isStage, liveMap, nodeTypes, performerText, withLive, type FlowNode, type RouteEdge, type StageNode, type StepAction } from './Flow';
 import { stageIn } from './flowGraph';
 import { FlowVersions } from './FlowVersions';
-import { useT } from '../platform/i18n';
+import { useT, type Dict } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
 import { useAgentEdits, useFlowDraft } from './agentEdits';
 import { DraftNote, draftAt, saveDraft, saveMark, useDraft, type Owned } from '../platform/drafts';
@@ -395,6 +395,24 @@ function FlowDraftNote({ draft: owned, notify }: { draft: Owned | null; notify: 
   );
 }
 
+function stepWords(t: Dict, editor: FlowEditor, agents: Agent[], sid: string) {
+  const step = stageIn(editor.nodes, sid);
+  if (!step) return [];
+  const back = editor.edges.find((e) => e.source === sid && e.data?.on === 'changes')?.target;
+  const backName = back ? stageIn(editor.nodes, back)?.data.name : undefined;
+  return [{ name: step.data.name, detail: `${performerText(t, step.data, agents)}${backName ? t.pipelines.wordsBack(backName) : ''}` }];
+}
+
+function routeWords(t: Dict, editor: FlowEditor, agents: Agent[]): string[] {
+  return editor.layers.flatMap((layer) => {
+    const steps = layer.flatMap((sid) => stepWords(t, editor, agents, sid));
+    const details = [...new Set(steps.map((one) => one.detail))];
+    const text = details.map((detail) => `${steps.filter((one) => one.detail === detail).map((one) => one.name).join(', ')} (${detail})`).join(', ');
+    if (!steps.length) return [];
+    return [steps.length > 1 ? t.pipelines.wordsTogether(text) : text];
+  });
+}
+
 function FlowHeader({ draft, editor, state, project, back, onClose, notify, onWindow, agent, runsOpen, onRuns, shownRun, onRun, trying, onTrying }: HeaderProps) {
   const t = useT();
   const backLabel = back ? t.pipelines.backTo(back) : t.pipelines.backToBoard;
@@ -404,13 +422,7 @@ function FlowHeader({ draft, editor, state, project, back, onClose, notify, onWi
     if (!await ask(t.pipelines.deleteConfirm(p.name), t.pipelines.deletePipeline)) return;
     api(`/pipelines/${p.id}`, 'DELETE').then(() => editor.open(state.pipelines.find((x) => x.id !== p.id))).catch(editor.fail);
   };
-  const route = editor.order.flatMap((sid) => {
-    const step = stageIn(editor.nodes, sid);
-    if (!step) return [];
-    const back = editor.edges.find((e) => e.source === sid && e.data?.on === 'changes')?.target;
-    const backName = back ? stageIn(editor.nodes, back)?.data.name : undefined;
-    return [`${step.data.name} (${performerText(t, step.data, state.agents)}${backName ? t.pipelines.wordsBack(backName) : ''})`];
-  });
+  const route = routeWords(t, editor, state.agents);
   return (
     <header className="editor-top">
       <div className="editor-row">

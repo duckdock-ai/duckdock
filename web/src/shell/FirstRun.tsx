@@ -21,6 +21,8 @@ const PLACE_VIEW: Record<Place, View> = { lead: 'agents', tasks: 'board', flows:
 const PLACE_ICON: Record<Place, IconName> = { lead: 'chat', tasks: 'board', flows: 'pipelines', knowledge: 'memory' };
 const LEAVE_ANIMATION = 'intro-leave';
 export const HERO_MARK = 64;
+const BEAT_KEY = 'duckdock.intro-beat';
+const keptBeat = (): Beat | undefined => BEATS.find((one) => one === localStorage.getItem(BEAT_KEY));
 const quiet = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface FirstRunProps { state: State; project: Project | undefined; onLight: (view: View | null) => void; onCreated: (id: string) => void; onLeave: (leave: Leave) => void; notify: (m: string) => void }
@@ -106,14 +108,14 @@ function Later({ label, onClick }: { label: string; onClick: () => void }) {
 export function FirstRun({ state, project, onLight, onCreated, onLeave, notify }: FirstRunProps) {
   const t = useT();
   const emptyOnly = state.setup_later && !project;
-  const [beat, setBeat] = useState<Beat>(emptyOnly ? 'project' : 'welcome');
+  const [beat, setBeat] = useState<Beat>(() => keptBeat() ?? (emptyOnly ? 'project' : 'welcome'));
   const [leaving, setLeaving] = useState<Leave | null>(null);
   const modelDone = state.connections.some((c) => c.ok);
-  const show = (to: Beat) => { setBeat(to); };
+  const show = (to: Beat) => { localStorage.setItem(BEAT_KEY, to); setBeat(to); };
   const done: Record<Beat, boolean> = { welcome: beat !== 'welcome', model: modelDone, project: !!project, knowledge: !!project && (project.knowledge_globs ?? '[]') !== '[]', start: false };
   useEffect(() => () => onLight(null), [onLight]);
   const next = (from: Beat) => show(from === 'welcome' && !modelDone ? 'model' : from !== 'project' && from !== 'knowledge' && !project ? 'project' : from === 'project' && project ? 'knowledge' : 'start');
-  const finish = (how: Leave) => { putIntroAway(true).catch((e: Error) => notify(e.message)); onLeave(how); };
+  const finish = (how: Leave) => { localStorage.removeItem(BEAT_KEY); putIntroAway(true).catch((e: Error) => notify(e.message)); onLeave(how); };
   const leave = (how: Leave) => {
     onLight(null);
     if (quiet()) finish(how); else setLeaving(how);

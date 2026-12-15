@@ -3,7 +3,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { placeOf, TASK_PROJECT } from '../../../server/src/shapes/stepValues.shared';
-import { api, type State } from '../platform/api';
+import { agentLine, api, type State } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
 import { ServiceIcon } from '../platform/ServiceIcon';
@@ -30,7 +30,7 @@ function fromState(kind: ResourceKind, state: State, t: Dict): Located[] | undef
   switch (kind) {
     case 'project': return state.projects.map((p) => plain(p.id, p.name, p.repo_path));
     case 'pipeline': return state.pipelines.map((p) => plain(p.id, p.name, p.purpose));
-    case 'agent': return state.agents.map((a) => ({ value: a.id, label: a.name, hint: [a.role, a.runtime].filter(Boolean).join(' · '), icon: <Blob look={lookOf(a)} size={OPTION_BLOB} /> }));
+    case 'agent': return state.agents.map((a) => ({ value: a.id, label: a.name, hint: agentLine(a, state.runtimes), icon: <Blob look={lookOf(a)} size={OPTION_BLOB} /> }));
     case 'task': return state.tasks.filter((x) => !x.archived).map((x) => plain(x.id, x.title, t.status[x.status]?.title ?? x.status));
     case 'view': return (state.views ?? []).map((v) => plain(v.id, v.name, v.collection));
     case 'agentConnection': return state.connections.map((c) => plain(c.id, c.name, c.runtime));

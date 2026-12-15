@@ -1,5 +1,6 @@
 import { outcomesOf } from '../../../server/src/shapes/outcomes.shared';
 import { byAgent } from '../../../server/src/shapes/performers.shared';
+import { routeLayers as layersOf } from '../../../server/src/shapes/pipeline.shared';
 import { END, PASS, START, stepType, type Point, type StageKind } from '../platform/api';
 import { COLUMN, GRID, ROW, STEP_HEIGHT, STEP_WIDTH } from './flowLayout';
 import { shiftedRoute } from './flowLines';
@@ -12,11 +13,9 @@ const HALF = 2;
 const passFrom = (edges: RouteEdge[], id: string) => edges.find((e) => e.source === id && e.data?.on === PASS)?.target;
 export const stageIn = (nodes: FlowNode[], id: string) => nodes.find((n): n is StageNode => n.id === id && isStage(n));
 
-export function routeOrder(edges: RouteEdge[]): string[] {
-  const order: string[] = [];
-  for (let at = passFrom(edges, START); at && at !== END && !order.includes(at); at = passFrom(edges, at)) order.push(at);
-  return order;
-}
+export const routeLayers = (edges: RouteEdge[]): string[][] => layersOf(edges.map((e) => ({ from: e.source, to: e.target, on: e.data?.on ?? '' })));
+
+export const routeOrder = (edges: RouteEdge[]): string[] => routeLayers(edges).flat();
 
 export function earlierThan(edges: RouteEdge[], id: string): string[] {
   const seen: string[] = [];

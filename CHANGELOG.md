@@ -146,6 +146,11 @@ Most of these changes come from security fixes. Each one asks something of you o
 - **A work step names its agent or takes the task's agent.** The pipeline says who works each step.
 - **The agent form starts from the connection.** Pick a connection and DuckDock picks the runtime that
   serves it. An OpenAI key runs on DuckDock's own runtime unless you choose Codex.
+- **Agents run on the model you connected.** DuckDock no longer adds a Claude Code connection by
+  itself. The built-in Coder, Reviewer and Researcher, new agents and the lead agent follow their
+  connection: with none chosen they use the first working one, which on a new install is the model
+  you connected in the first run. A signed-in Claude Code is offered first there, and is used only if
+  you connect it.
 - **Review comments on removed lines point to `git diff`.** A line comment on a line the change removed
   now tells the agent that `git diff` shows it, so the agent can find it.
 - **The CI step waits only for required checks**, on the exact commit of the task. A flaky optional
@@ -182,6 +187,7 @@ Most of these changes come from security fixes. Each one asks something of you o
 - A run stopped by a spend limit shows only the reason, not a second tool error.
 - Tool lines in the task feed show paths inside the copy correctly on macOS.
 - The setup screens show every working model and the steps truly left.
+- The address hint of a model server says which API format it expects and whether `/v1` belongs.
 - The Linux sandbox starts however many folders the home folder holds, and the sandbox starts much
   faster on macOS and Linux.
 - Working copies of one repository are made in turn, so parallel branches no longer break each other.

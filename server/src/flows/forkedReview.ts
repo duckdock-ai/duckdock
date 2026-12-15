@@ -29,7 +29,7 @@ function recalled(taskId: string): Reviewable | null {
   const sessions = readJson(task.sessions, agentSessions, {});
   const agent = listAgents().find((known) => known.name === last.agent_name && sessions[known.id]);
   const session = agent ? sessions[agent.id] : undefined;
-  const runtime = agent ? runtimes[agent.runtime] : undefined;
+  const runtime = runtimes[last.runtime];
   if (!agent || !session || !runtime?.forks) return null;
   const connection = getConnection(last.connection_id);
   const skills = runSkills(project, [...skillNames(agent.skills), ...skillNames(task.skills)], runtime.id === 'claude-code');

@@ -10,7 +10,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { AdminKeyField, BudgetFields, budgetBody, budgetDraftOf, SpendLine, UsageFact, type BudgetDraft } from './ConnectionSpend';
-import { CUSTOM_PROVIDER, leftOf, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
+import { CUSTOM_PROVIDER, DUCKDOCK_RUNTIME, leftOf, type Failure, type PlanUsage, type ProviderSpec } from '../../../server/src/agents/providers.shared';
 import { api, type Agent, type Connection, type Runtime } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
@@ -70,7 +70,7 @@ export function WayFields({ offered, draft, set, kept, saved, own, plain, onAcco
   if (draft.way !== 'endpoint') return <>{offered?.env_key && !saved && <Switch label={t.models.fromEnv(offered.env_key)} description={t.models.fromEnvHint} value={draft.from_env} onChange={(from_env) => set({ from_env })} />}{!draft.from_env && secret}{offered?.site && <a className="model-site" href={offered.site} target="_blank" rel="noreferrer">{t.models.whereKey(offered.name)}</a>}</>;
   return (
     <>
-      <TextInput label={t.models.address} description={offered?.onThisMachine ? (offered.found ? t.models.serverFound : t.models.serverSilent) : t.models.addressHint} value={draft.base_url} onChange={(base_url) => set({ base_url })} placeholder="https://api.example.com" />
+      <TextInput label={t.models.address} description={offered?.onThisMachine ? (offered.found ? t.models.serverFound : t.models.serverSilent) : t.models.addressHint[offered?.runtime === DUCKDOCK_RUNTIME ? 'openai' : 'anthropic']} value={draft.base_url} onChange={(base_url) => set({ base_url })} placeholder="https://api.example.com" />
       {secret}
       <div className="row model-ids">
         <div className="grow"><TextInput label={t.models.modelIds} description={t.models.modelIdsHint} value={draft.models} onChange={(models) => set({ models })} placeholder="model-a, model-b" /></div>
@@ -82,7 +82,7 @@ export function WayFields({ offered, draft, set, kept, saved, own, plain, onAcco
 
 function AgentsThrough({ id, runtimes, agents, notify }: { id: string; runtimes: string[]; agents: Agent[]; notify: Notify }) {
   const t = useT();
-  const fitting = agents.filter((a) => runtimes.includes(a.runtime));
+  const fitting = agents.filter((a) => !a.runtime || runtimes.includes(a.runtime));
   if (!fitting.length) return null;
   const put = (agent: Agent, on: boolean) => { void api(`/agents/${agent.id}`, 'PATCH', { connection_id: on ? id : null }).catch((e: Error) => notify(e.message)); };
   return (
@@ -219,7 +219,7 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
       <div className="model-row-head">
         <button type="button" className="model-row-name" aria-expanded={open} onClick={() => setOpen(!open)}>
           <ServiceIcon icon={offered?.icon} name={current.name} />
-          <span className="plugin-text"><Text weight="semibold">{current.name}</Text><Text type="supporting" color="secondary" maxLines={1}>{accessLine(t, current)}</Text></span>
+          <span className="plugin-text"><Text weight="semibold" maxLines={1}>{current.name}</Text><Text type="supporting" color="secondary" maxLines={1}>{accessLine(t, current)}</Text></span>
         </button>
         <StatusDot variant={checking ? 'warning' : DOT[state]} isPulsing={checking} label={stateText(t, current)} />
         <Text weight="medium">{checking ? t.connections.checking : stateText(t, current)}</Text>

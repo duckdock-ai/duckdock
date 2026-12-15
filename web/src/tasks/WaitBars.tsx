@@ -66,18 +66,22 @@ export function HeldBar({ task, state, busy, act }: BarProps & { state: State })
 export function StoppedBar({ task, events, busy, act }: BarProps & { events: TaskEvent[] }) {
   const t = useT();
   const stop = lastMoveTo(events, 'blocked');
-  const held = reportOf(task).held?.text ?? '';
-  const why = (stop?.by === MOVER.dock ? held : '') || stop?.why || '';
+  const held = reportOf(task).held;
+  const byDock = stop?.by === MOVER.dock;
+  const unstarted = byDock && held?.unstarted === true;
+  const why = (byDock ? held?.text ?? '' : '') || stop?.why || '';
+  const how = unstarted ? t.moves.notStartedHow : t.moves.stoppedHow;
   const time = stop ? new Date(stop.event.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' }) : '';
+  const title = !stop ? t.moves.stoppedNow : unstarted ? t.moves.notStartedTitle(time) : t.moves.stoppedTitle(time, moverName(t, stop.by));
   return (
     <div className="review-bar wait-bar stopped-bar" role="status">
       <div className="review-bar-text">
-        <Text weight="medium">{stop ? t.moves.stoppedTitle(time, moverName(t, stop.by)) : t.moves.stoppedNow}</Text>
-        <Text type="supporting" color="secondary">{why ? `${sentence(why)} ${t.moves.stoppedHow}` : t.moves.stoppedHow}</Text>
+        <Text weight="medium">{title}</Text>
+        <Text type="supporting" color="secondary">{why ? `${sentence(why)} ${how}` : how}</Text>
       </div>
       <div className="decision-actions">
         <Button size="sm" variant="secondary" label={t.moves.toBacklog} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'backlog'))} />
-        <Button size="sm" variant="primary" label={t.moves.runAgain} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'ready'))} />
+        <Button size="sm" variant="primary" label={unstarted ? t.mine.startNow : t.moves.runAgain} isDisabled={busy} onClick={() => act(moveTaskTo(task, 'ready'))} />
       </div>
     </div>
   );

@@ -232,13 +232,14 @@ async function signedInElsewhere(c: Connection): Promise<boolean> {
 type Placed = Pick<Agent, 'runtime' | 'connection_id' | 'model'>;
 function poolOf(agent: Placed): Connection[] {
   const own = getConnection(agent.connection_id);
-  const others = listConnections().filter((c) => serves(c, agent.runtime) && c.id !== own?.id);
+  const all = listConnections().filter((c) => c.id !== own?.id);
+  const others = [...all.filter((c) => serves(c, agent.runtime)), ...all.filter((c) => !serves(c, agent.runtime))];
   return !own ? others : limitedUntil(own) ? [own, ...others.filter((c) => c.provider === own.provider)] : [own];
 }
 
 export async function requireConnection(agent: Placed): Promise<Connection> {
   const pool = poolOf(agent);
-  let refusal: Refusal = { text: m().noConnection(agent.runtime), reason: BROKEN };
+  let refusal: Refusal = { text: m().noConnection, reason: BROKEN };
   for (const [at, candidate] of pool.entries()) {
     const c = candidate.checked === null || staleLimit(candidate) || await signedInElsewhere(candidate) ? await checkConnection(candidate.id) : candidate;
     const why = refusalOf(c);
@@ -258,17 +259,13 @@ export async function engineFor(connectionId: string, wanted: string): Promise<s
   const connection = getConnection(connectionId);
   return connection ? runtimeFor(connection, wanted, TASK_RUNTIME_ORDER) : null;
 }
-const workingElsewhere = (agent: Placed) => listConnections().find((c) => c.ok && !limitedUntil(c) && !serves(c, agent.runtime));
+const modelChosenFor = (agent: Placed, connection: Connection, runtime: string): boolean => runtime === agent.runtime || (!agent.runtime && !!agent.model && connection.id === agent.connection_id);
 
 export async function placeAgent(agent: Placed, order = TASK_RUNTIME_ORDER): Promise<Place> {
-  const connection = await requireConnection(agent).catch((e: unknown) => {
-    const other = e instanceof ConnectionRefused && !getConnection(agent.connection_id) ? workingElsewhere(agent) : undefined;
-    if (!other) throw e;
-    return other;
-  });
+  const connection = await requireConnection(agent);
   const runtime = await runtimeFor(connection, agent.runtime, order);
   if (!runtime) throw new ConnectionRefused(programMissing(connection.runtime), 'missing');
-  if (runtime === agent.runtime) return { connection, runtime, model: modelFor(connection, agent.model) };
+  if (modelChosenFor(agent, connection, runtime)) return { connection, runtime, model: modelFor(connection, agent.model) };
   const api = directApiOf(connection);
   return { connection, runtime, model: api && runtime === DUCKDOCK_RUNTIME ? await servedModel(connection, api) : modelIds(connection.models)[0] ?? '' };
 }

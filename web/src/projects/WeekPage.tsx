@@ -12,10 +12,9 @@ import { HOUR_MS, PERCENT } from '../platform/units';
 import { DayChart } from './WeekChart';
 import { TitledPart } from '../platform/TitledPart';
 import { SettingGroup } from '../platform/SettingRows';
-import { ScoreGroupRows, ScoreSumRows } from '../platform/ScoreRows';
+import { hoursOf, ScoreGroupRows, ScoreSumRows } from '../platform/ScoreRows';
 
 const MAX_WEEKS_BACK = 12;
-const HOURS_IN_DAY = 24;
 const LISTED = 12;
 
 interface Props { project: Project; onOpenTask: (id: string) => void; notify: (m: string) => void }
@@ -49,9 +48,7 @@ export function WeekPage({ project, onOpenTask, notify }: Props) {
 const dayLabel = (t: Dict, day: number) => new Date(day).toLocaleDateString(t.time.locale, { weekday: 'short' });
 const dateOf = (t: Dict, at: number) => new Date(at).toLocaleDateString(t.time.locale, { day: 'numeric', month: 'short' });
 const rangeOf = (t: Dict, week: Week) => `${dateOf(t, week.since)} — ${dateOf(t, week.until - 1)}`;
-const hoursText = (t: Dict, hours: number | null) => (hours === null ? '—' : hours < HOURS_IN_DAY ? t.week.hours(Math.max(1, Math.round(hours))) : t.week.days(Math.round((hours / HOURS_IN_DAY) * DECIMAL) / DECIMAL));
 const stateName = (t: Dict, state: string) => Object.entries(t.improve.states).find(([key]) => key === state)?.[1] ?? state;
-const DECIMAL = 10;
 const shareOf = (part: number, of: number) => (of ? Math.round((part / of) * PERCENT) : null);
 
 function WeekBody({ week, onOpenTask }: { week: Week; onOpenTask: (id: string) => void }) {
@@ -67,7 +64,7 @@ function WeekBody({ week, onOpenTask }: { week: Week; onOpenTask: (id: string) =
       <div className="stat-row">
         <StatTile label={words.done} value={week.done} change={{ now: week.done, before: week.done_before, better: 'more' }} against={words.vs} />
         <StatTile label={words.stuck} value={week.stuck} change={{ now: week.stuck, before: week.stuck_before, better: 'less' }} against={words.vs} />
-        <StatTile label={words.lead} value={hoursText(t, week.lead_hours)} sub={words.median} change={week.lead_hours === null ? undefined : { now: week.lead_hours, before: week.lead_hours_before, better: 'less' }} against={words.vs} />
+        <StatTile label={words.lead} value={hoursOf(t, week.lead_hours)} sub={words.median} change={week.lead_hours === null ? undefined : { now: week.lead_hours, before: week.lead_hours_before, better: 'less' }} against={words.vs} />
         <StatTile label={words.handsFree} value={freeShare === null ? '—' : `${freeShare}%`} sub={words.of(week.hands_free, week.done)} change={{ now: week.hands_free, before: week.hands_free_before, better: 'more' }} against={words.vs} />
         <StatTile label={words.returns} value={returnShare === null ? '—' : `${returnShare}%`} sub={words.of(week.returned, week.reviewed)} change={{ now: week.returned, before: week.returned_before, better: 'less' }} against={words.vs} />
       </div>
@@ -155,7 +152,7 @@ function TaskRows({ rows, onOpenTask }: { rows: { id: string; title: string; tai
 
 function Finished({ week, onOpenTask }: { week: Week; onOpenTask: (id: string) => void }) {
   const t = useT();
-  const rows = week.finished.slice(0, LISTED).map((f) => ({ key: f.id, id: f.id, title: f.title, tail: `${dateOf(t, f.at)} · ${hoursText(t, (f.at - f.created) / HOUR_MS)}`, ...(f.merged ? { badge: t.digest.merged } : {}) }));
+  const rows = week.finished.slice(0, LISTED).map((f) => ({ key: f.id, id: f.id, title: f.title, tail: `${dateOf(t, f.at)} · ${hoursOf(t, (f.at - f.created) / HOUR_MS)}`, ...(f.merged ? { badge: t.digest.merged } : {}) }));
   return <Panel title={t.week.finished}>{rows.length ? <TaskRows rows={rows} onOpenTask={onOpenTask} /> : <Text color="secondary">{t.week.none}</Text>}</Panel>;
 }
 
