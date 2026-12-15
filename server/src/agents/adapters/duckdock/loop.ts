@@ -4,7 +4,10 @@ import { m } from '../../../platform/i18n.js';
 import { MALFORMED_CALL, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, summarize, type AfterVerdict, type AgentEvent, type AgentEventOf, type GuardVerdict, type Inbox, type NearKnowledge, type Steered, type ToolOutcome } from '../types.js';
 import { noticeDue } from '../turnsNotice.js';
 import { rulesText, touchedPaths, type NearRules } from '../projectRules.js';
-import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS, windowRefusal } from './compaction.js';
+import { compact, compactionDue, isOverflow, MAX_OVERFLOW_COMPACTIONS, prunedContext, prunedEnough, windowRefusal, type KeepFull } from './compaction.js';
+import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { turnMeter } from './meter.js';
 import { checkedCall, rawArguments } from './toolCallRepair.js';
 import { offerOf, shownCall, unwrapped } from './deferral.js';
@@ -82,6 +85,7 @@ interface Run {
   limits: ModelLimits;
   lastInput: number;
   overflows: number;
+  prunedAt: number;
   ended: string | null;
   emptied: boolean;
   took: Map<string, number>;
@@ -188,8 +192,33 @@ async function* compactNow(run: Run): AsyncGenerator<AgentEvent, boolean> {
   run.context = done.context;
   run.lastInput = done.after;
   run.spec.store.append(run.id, { kind: 'compaction', messages: done.context, before: done.before, after: done.after, stripped: done.stripped });
-  yield { type: 'compacted', before: done.before, after: done.after };
+  yield { type: 'compacted', before: done.before, after: done.after, how: 'summary' };
   return true;
+}
+
+const keptIn = (scratch: string): KeepFull => (text) => {
+  const file = join(scratch, `pruned-${randomUUID()}.txt`);
+  try { writeFileSync(file, text); return file; } catch { return null; }
+};
+
+function pruned(run: Run): { before: number; after: number } | null {
+  if (run.prunedAt === run.turns - 1) return null;
+  const cut = prunedContext(run.context, run.limits.window, keptIn(run.spec.scratch));
+  if (!cut.pruned) return null;
+  const before = run.lastInput || cut.before;
+  const after = Math.round(cut.after * (run.lastInput ? run.lastInput / Math.max(1, cut.before) : 1));
+  run.context = cut.context;
+  run.lastInput = after;
+  run.prunedAt = run.turns;
+  run.spec.store.append(run.id, { kind: 'compaction', messages: cut.context, before, after, stripped: 0 });
+  return { before, after };
+}
+
+async function* makeRoom(run: Run): AsyncGenerator<AgentEvent> {
+  const cut = pruned(run);
+  if (cut) yield { type: 'compacted', ...cut, how: 'pruned' };
+  if (cut && prunedEnough(cut.after, run.limits.window)) return;
+  yield* compactNow(run);
 }
 
 function drafter() {
@@ -333,7 +362,7 @@ async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
   if (steered.length) remember(run, { role: 'user', parts: steered.flatMap(steeredParts) });
   let answer: Answer;
   try {
-    if (compactionDue(run.lastInput, run.limits.window)) yield* compactNow(run);
+    if (compactionDue(run.lastInput, run.limits.window)) yield* makeRoom(run);
     answer = yield* ask(run);
   } catch (error) { return (yield* droppedFromNowOn(run, error)) ? null : yield* overflowed(run, error); }
   run.lastInput = answer.usage.input;
@@ -391,7 +420,7 @@ export async function* runLoop(spec: LoopSpec): AsyncGenerator<AgentEvent> {
     spec, id: opened.id, system: opened.system, context: opened.context,
     tools: new Map(offer.shown.map((t) => [t.name, t])), hidden: offer.hidden, decls,
     withdrawn: new Set(decls.flatMap((d) => (offered.has(d.name) || offer.hidden.has(d.name) ? [] : [d.name]))), dropping: opened.dropping, lost: opened.lost,
-    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, ended: null, emptied: false, took: new Map(),
+    turns: 0, noticed: false, cuts: 0, meter: turnMeter(), limits, lastInput: 0, overflows: 0, prunedAt: -1, ended: null, emptied: false, took: new Map(),
   };
   yield { type: 'pulse', pulse: run.meter.pulse() };
   let end: Finished | null = null;

@@ -5,6 +5,7 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+- **Cheaper, less forgetful compaction in DuckDock's own runtime.** Near the window the agent first loses only the text of old tool outputs, kept in files it can read again; a summary is written only when that is not enough. On the recall eval with a small local model it kept 94% of the planted facts against 39% for the summary.
 - **Agents search the whole project, not only its pages.** Knowledge search now also covers the
   documents of the repository (README and `docs/`, in place, from the main branch), past tasks and
   earlier conversations with the lead agent. PDF and Word specifications are read, a finding in a PDF

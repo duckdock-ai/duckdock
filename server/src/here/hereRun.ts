@@ -142,7 +142,7 @@ const handlers: AgentEventHandlers<Watch> = {
   },
   subagent: (ev, w) => { w.spend.subagent(ev.spend); },
   thinking_lost: () => {},
-  compacted: (ev, w) => { sayLine(w.turn.session.id, 'system', m().compacted(ev.before, ev.after)); },
+  compacted: (ev, w) => { sayLine(w.turn.session.id, 'system', (ev.how === 'pruned' ? m().prunedOutputs(ev.before, ev.after) : m().compacted(ev.before, ev.after))); },
   context: () => {},
   finished: (ev, w) => { w.ok = ev.ok; w.error = ev.outOfTurns ? m().here.outOfTurns : ev.error ?? ''; },
 };

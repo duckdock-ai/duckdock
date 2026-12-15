@@ -84,7 +84,7 @@ test('compaction summarises without editing a turn: the task stays, the account 
   expect(JSON.stringify(after)).toContain('c.ts');
   expect(JSON.stringify(withoutMarkers(messagesOf(next).slice(0, after.length)))).toBe(JSON.stringify(withoutMarkers(after)));
   expect(thinkingCount(next)).toBe(1);
-  const entry = (store.read(sessionOf(events)) ?? []).find((e) => e.kind === 'compaction');
+  const entry = (store.read(sessionOf(events)) ?? []).findLast((e) => e.kind === 'compaction');
   expect(entry?.kind === 'compaction' && entry.stripped).toBe(2);
 });
 
