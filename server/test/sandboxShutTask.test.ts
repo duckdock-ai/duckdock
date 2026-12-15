@@ -12,7 +12,7 @@ const shut = realpathSync(tmpdir());
 const NEVER_REACHED = 'http://127.0.0.1:9';
 
 const idShape = z.object({ id: z.string() });
-const reportShape = z.object({ held: z.object({ text: z.string() }).nullish() });
+const reportShape = z.object({ held: z.object({ text: z.string(), unstarted: z.boolean().optional() }).nullish() });
 const taskShape = z.object({ id: z.string(), status: z.string(), report: z.string().optional() });
 const stateShape = z.object({ tasks: z.array(taskShape) });
 
@@ -29,7 +29,7 @@ afterAll(async () => {
   rmSync(repo, { recursive: true, force: true });
 });
 
-test('a task whose copy lies where its runtime may not write waits for a person with the reason, before any model is asked', async () => {
+test('a task whose copy lies where its runtime may not write stops as not started with the reason, before any model is asked', async () => {
   const project = await dock.call('project.create', { repo_path: repo, name: 'Shut' }, idShape);
   const connection = await dock.call('connection.create', { name: 'Unused model', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: NEVER_REACHED, models: 'fake' }, idShape);
   const db = new Database(join(dock.home, 'duckdock.db'));
@@ -39,9 +39,11 @@ test('a task whose copy lies where its runtime may not write waits for a person 
   const task = await dock.call('task.create', { project_id: project.id, title: 'Write a file', agent_id: agent.id, start: true }, idShape);
   const held = await until(async () => {
     const one = (await dock.get('/api/state', stateShape)).tasks.find((each) => each.id === task.id);
-    return one?.status === 'review' ? one : undefined;
-  }, HELD_WITHIN_MS, 'the task to wait for a person');
-  const text = reportShape.parse(JSON.parse(held.report ?? '{}')).held?.text ?? '';
+    return one?.status === 'blocked' ? one : undefined;
+  }, HELD_WITHIN_MS, 'the task to stop as not started');
+  const report = reportShape.parse(JSON.parse(held.report ?? '{}')).held;
+  expect(report?.unstarted).toBe(true);
+  const text = report?.text ?? '';
   expect(text).toContain('Claude Code does not let its agent write inside');
   expect(text).toContain(`Choose a folder outside ${shut}`);
 }, TEST_WITHIN_MS);

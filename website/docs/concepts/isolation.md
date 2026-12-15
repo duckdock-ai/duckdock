@@ -32,7 +32,9 @@ With isolation on, the shell of a task agent runs in a sandbox.
 An agent sees its own working copy, not your machine. Everything in your home folder is hidden from an
 isolated agent except the places its tools need: package caches and toolchains, your git settings, and the
 files of the agent program itself. Keys (`.ssh`, `.aws`, `.gnupg`, `.netrc`, `.npmrc`, `.config/gh`, the cargo token
-`.cargo/credentials.toml`) are always hidden.
+`.cargo/credentials.toml`) are always hidden, and so are the npm, pnpm and yarn credentials inside the tool
+folders: the global `npmrc` of each Node that nvm, fnm, Volta, asdf, mise or Homebrew installed, and `.npmrc`,
+`npmrc`, `.yarnrc.yml` and `auth.json` at the top of every tool folder.
 
 ### The temporary folder is closed too
 

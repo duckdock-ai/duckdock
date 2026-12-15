@@ -38,6 +38,9 @@ You answer with one of:
 
 - A task that asks waits for you, and the agent spends nothing while it waits. It goes on in the same session
   with your answer.
+- When the task stops waiting without your answer (you send it back to work, move it, accept or stop it), its open
+  questions close as unanswered: they leave **For me**, and the task history says so. If the agent needs the same
+  thing again, it asks anew.
 - If the lead agent or an agent in a folder asks while you are away, the question stays open under **For me**
   and as a notice. Your answer reaches the agent when you give it.
 - Some actions are never remembered and are asked every time: publishing a package, dropping a database,

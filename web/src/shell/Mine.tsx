@@ -17,7 +17,7 @@ import { GateLine } from '../tasks/GateLine';
 import { isHeld, reasonOf } from '../tasks/decision';
 import { Account } from '../tasks/TaskPanel';
 import { useT } from '../platform/i18n';
-import { hold, useSending } from '../platform/held';
+import { sendingAccept } from '../platform/held';
 import { Improvements } from './Improvements';
 import { Problems } from './Problems';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
@@ -96,10 +96,10 @@ function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
   const act = (call: Promise<unknown>) => { setBusy(true); call.then(() => setText('')).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); };
   const conflicts = (merge?.conflicts.length ?? 0) > 0;
   const again = () => act(api(`/tasks/${task.id}`, 'PATCH', { status: 'ready' }));
-  const label = useAcceptLabel(task, useSending(busy), merge);
+  const label = useAcceptLabel(task, sendingAccept(busy, task), merge);
   const accepting: Accepting = {
-    held: isHeld(task.gate), reasoning, label, busy,
-    accept: (reason) => act(hold(t.common.accepting(task.title), () => api(`/tasks/${task.id}/approve`, 'POST', reason ? reasonOf(task.gate, reason) : {}))),
+    held: isHeld(task.gate), reasoning, label, busy: sendingAccept(busy, task),
+    accept: (reason) => act(api(`/tasks/${task.id}/approve`, 'POST', { undoable: true, ...(reason ? reasonOf(task.gate, reason) : {}) })),
     anyway: () => { if (card.current) card.current.open = true; setReasoning(true); },
   };
   const replyLabel = (actions.accept && task.return_label) || words.reply;

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { confined, sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { guard, isolationOf, runTemp } from '../src/flows/policy.js';
+import { tempBrief } from '../src/flows/agentLimits.js';
 
 const PRIVATE = 0o700;
 const MODE_BITS = 0o777;
@@ -37,6 +38,20 @@ test('a run gets a temp folder of its own that only its user can open', () => {
 test.if(sandboxReady())('a sandboxed command cannot read another run\'s scratch in the shared temp folder, and uses its own', () => {
   expect(inSandbox(`cat ${join(other, 'output.txt')}`).status).not.toBe(0);
   expect(inSandbox('printf made > "$TMPDIR/own.txt" && cat "$TMPDIR/own.txt"').stdout).toBe('made');
+});
+
+test.if(sandboxReady())('the temporary files the sandbox note names are made in the run\'s own folder, and another run\'s stay closed', () => {
+  const made = inSandbox('f=$(mktemp -p "$TMPDIR") && d=$(mktemp -d -p "$TMPDIR") && g=$(mktemp "$TMPDIR/name.XXXXXX") && printf ok > "$f" && cat "$f" && echo && echo "$f" && echo "$d" && echo "$g"');
+  const [said, ...paths] = made.stdout.trim().split('\n');
+  expect(said).toBe('ok');
+  for (const path of paths) expect(path.startsWith(`${env.TMPDIR}/`)).toBe(true);
+  expect(inSandbox(`cat ${join(other, 'output.txt')}`).status).not.toBe(0);
+});
+
+test('an agent in a sandbox is told how to make temporary files there, and only then', () => {
+  expect(tempBrief(true)).toContain('mktemp -p "$TMPDIR"');
+  expect(tempBrief(true)).toContain('"$TMPDIR/name.XXXXXX"');
+  expect(tempBrief(false)).toBe('');
 });
 
 test.if(sandboxReady())('the cargo token is closed while the rest of the cargo folder stays readable', () => {

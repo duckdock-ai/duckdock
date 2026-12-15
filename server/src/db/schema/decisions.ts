@@ -1,5 +1,6 @@
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { projectId } from './projects.js';
+import { tasks } from './tasks.js';
 
 export const DECISION_KINDS = ['accepted', 'overridden', 'returned', 'undone', 'auto_accepted'] as const;
 export type DecisionKind = (typeof DECISION_KINDS)[number];
@@ -27,3 +28,13 @@ export const decisions = sqliteTable('decisions', {
 ]);
 
 export type Decision = typeof decisions.$inferSelect;
+
+export const pending_accepts = sqliteTable('pending_accepts', {
+    task_id: text().primaryKey().references(() => tasks.id, { onDelete: 'cascade' }),
+    input: text().notNull(),
+    actor: text().notNull(),
+    due: integer().notNull(),
+    ts: integer().notNull(),
+}, (table) => [index('pending_accepts_due').on(table.due)]);
+
+export type PendingAccept = typeof pending_accepts.$inferSelect;

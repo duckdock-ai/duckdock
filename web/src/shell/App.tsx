@@ -304,7 +304,7 @@ export function App() {
 
         {modal === 'project' && <ProjectDialog connections={state.service_connections} hosts={hostsView(state.service_connections, notify)} onClose={() => setModal(null)} onCreated={selectProject} />}
         <AgentPointer />
-        <HeldAction />
+        <HeldAction tasks={state.tasks} notify={notify} />
         <PluginSlot name="overlay" />
         <UpdateNotice preferences={state.desktop_updates} />
         {toast && <button className="toast" onClick={() => { toast.act?.(); dismiss(); }}>{toast.text}</button>}
