@@ -13,9 +13,10 @@ work costs and how it ended. Every runtime is sandboxed more tightly.
 
 Most of these changes come from security fixes. Each one asks something of you once:
 
-- **Sign in again once.** Browsers, sessions and keys signed in to an earlier version stop working after
-  the update. Open DuckDock with the new **Open DuckDock** button, the desktop app or `duckdock dashboard`.
-  Each browser now gets a credential of its own and never holds the key of this machine.
+- **Sign in again once.** DuckDock now keeps every credential only as a hash. Signed-in browsers,
+  sessions, invite links and access keys made by an earlier version stop working after the update.
+  Open DuckDock with the new **Open DuckDock** button, the desktop app or `duckdock dashboard`, and send
+  new invites. Each browser now gets a credential of its own and never holds the key of this machine.
 - **Claude Code agents can no longer reach local ports.** Claude Code's sandbox can't open a single port
   of this machine without opening all of them, DuckDock's own included. So a Claude Code run gets no local
   ports, whatever the project's host list says. If agents need a local service, such as a database on
@@ -67,8 +68,9 @@ Most of these changes come from security fixes. Each one asks something of you o
   conversation in the terminal, with steps, questions, drafts and the queue. It works against a remote
   DuckDock too.
 - **One agent in your own folder.** `duckdock here` works with one agent in the current folder, turn by
-  turn, with approvals and diffs. `/undo` takes back the file changes of the last turn and keeps your own
-  edits.
+  turn, with approvals and diffs. `/undo` lists what the agent's last turn changed and, after you say yes,
+  puts those files back as they were and removes the files it added. Your own edits from before the turn
+  stay, and the agent is told which files were put back.
 - **Editors over ACP.** `duckdock acp` speaks the Agent Client Protocol, so an editor such as Zed can
   use a DuckDock agent in a folder. Answers and tool calls stream in, and each approval is asked in the
   editor.
@@ -91,9 +93,10 @@ Most of these changes come from security fixes. Each one asks something of you o
 **Spend**
 
 - **Spend and a budget on each connection.** A connection with an API key shows what was spent through
-  DuckDock today, this month and in total, with a budget bar when it has a budget. With an OpenAI Admin
-  key, it also shows what the whole organization spent this month. Background work (the connection
-  check, writing help, search terms) counts as well.
+  DuckDock today, this month and in total, with a budget bar when it has a budget. With an optional OpenAI Admin
+  key, it also shows what the whole organization spent this month, including spend made outside
+  DuckDock. The Admin key is stored sealed, never leaves the server and is never used for model calls.
+  Background work (the connection check, writing help, search terms) counts as well.
 - **Spending limits hold during a run.** A run that crosses the task, daily or new weekly limit stops at
   its next tool call and waits for you with the reason. Sub-agents count, and each run is weighed by
   the price of the model it ran on, so a cheap model counts for less.
@@ -143,6 +146,8 @@ Most of these changes come from security fixes. Each one asks something of you o
 - **A work step names its agent or takes the task's agent.** The pipeline says who works each step.
 - **The agent form starts from the connection.** Pick a connection and DuckDock picks the runtime that
   serves it. An OpenAI key runs on DuckDock's own runtime unless you choose Codex.
+- **Review comments on removed lines point to `git diff`.** A line comment on a line the change removed
+  now tells the agent that `git diff` shows it, so the agent can find it.
 - **The CI step waits only for required checks**, on the exact commit of the task. A flaky optional
   check no longer fails the task.
 - **Pull requests are followed.** DuckDock reads each GitHub pull request's reviews, comments and
@@ -231,8 +236,6 @@ Most of these changes come from security fixes. Each one asks something of you o
 - **Global npm settings inside a Node version manager are not closed one by one.** An `.npmrc` kept in
   the folder of a Node version manager stays readable to sandboxed runs with the rest of that folder.
 
-<!-- PENDING: here /undo follow-up. Update the duckdock here line under New when it lands. -->
-<!-- PENDING: admin key. Add a line under Security or Changed when it lands. -->
 
 ## 0.1.0 — 2026-12-13
 
