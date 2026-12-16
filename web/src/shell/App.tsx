@@ -117,16 +117,29 @@ type Notify = (text: string, act?: () => void) => void;
 const RAIL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'customize'] as const;
 const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, pulls: t.pulls.tab, code: t.code.tab, customize: t.app.tabCustomize });
 const LANGUAGE_KEY = 'duckdock-language';
+const browserLocale = (): string => navigator.languages[0] ?? navigator.language;
+const browserLanguage = (): Language => (browserLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en');
 function rememberedLanguage(): Language {
   const kept = localStorage.getItem(LANGUAGE_KEY);
   if (kept === 'en' || kept === 'ru') return kept;
-  return navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  return browserLanguage();
+}
+function useBrowserLanguage(state: State | null, session: Session | null, notify: Notify) {
+  const following = state !== null && !state.language_chosen && session?.manage === true;
+  const spoken = state?.language;
+  useEffect(() => {
+    if (following && spoken !== browserLanguage()) api('/commands/language.follow', 'POST', { locale: browserLocale() }).catch((e: Error) => notify(e.message));
+  }, [following, spoken, notify]);
 }
 function useServerTheme(state: State | null) {
   const theme = state?.theme;
   useEffect(() => { if (theme) showTheme(theme); }, [theme]);
 }
-const languageOf = (state: State | null): Language => (state ? (state.language === 'en' ? 'en' : 'ru') : rememberedLanguage());
+function languageOf(state: State | null): Language {
+  if (!state) return rememberedLanguage();
+  if (!state.language_chosen) return browserLanguage();
+  return state.language === 'en' ? 'en' : 'ru';
+}
 
 function useToast() {
   const [toast, setToast] = useState<{ text: string; act?: () => void } | null>(null);
@@ -272,6 +285,7 @@ export function App() {
   const { me, signedIn, waitingPeople } = usePerson(session, whereOf(route));
   const { state, load, online } = useServerState(signedIn, notify, reloadSession);
   const language = languageOf(state);
+  useBrowserLanguage(state, session, notify);
   useServerTheme(state);
   const loaded = state !== null;
   useEffect(() => { if (loaded) localStorage.setItem(LANGUAGE_KEY, language); }, [loaded, language]);
@@ -443,7 +457,7 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
   const t = useT();
   const language = languageOf(state);
   const selectLanguage = (v: string | null) => {
-    if (v && v !== language) api('/settings', 'PATCH', { language: v }).catch((e) => notify(e.message));
+    if (v && (v !== language || !state.language_chosen)) api('/settings', 'PATCH', { language: v }).catch((e) => notify(e.message));
   };
   const plugged = pluginScreen(state.plugins ?? [], view, { state, project, tasks, file: route.file, onFile: (file) => go({ file }, true), copy: route.copy, onCopy: (copy) => go({ copy, file: null }, true), notify }, t.plugins.viewGone);
   if (plugged) return plugged;
