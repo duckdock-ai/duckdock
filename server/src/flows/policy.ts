@@ -21,9 +21,9 @@ const SHELL_TOOL = 'Bash';
 
 export const isolated = (project: { isolation: string }) => project.isolation !== 'off';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
-const PRIVATE_PLACES = ['.ssh', '.aws', '.gnupg', '.netrc', '.npmrc', join('.config', 'gh'), join('.cargo', 'credentials'), join('.cargo', 'credentials.toml')];
+const PRIVATE_PLACES = ['.ssh', '.aws', '.gnupg', '.netrc', '.npmrc', '.bunfig.toml', '.yarnrc', join('.config', 'gh'), join('.cargo', 'credentials'), join('.cargo', 'credentials.toml')];
 const TOOL_PLACES = [
-  '.gitconfig', join('.config', 'git'), '.bun', '.bunfig.toml', '.npm', '.node-gyp', '.cache', '.yarn', '.yarnrc', '.pnpm-store',
+  '.gitconfig', join('.config', 'git'), '.bun', '.npm', '.node-gyp', '.cache', '.yarn', '.pnpm-store',
   '.nvm', '.volta', '.fnm', '.asdf', join('.local', 'bin'), '.cargo', '.rustup', 'go', '.deno', '.pyenv', '.gradle', '.m2',
   join('Library', 'Caches'), join('Library', 'pnpm'),
 ];
@@ -34,7 +34,7 @@ const NODE_INSTALLS = [
 const FNM_INSTALLATION = 'installation';
 export const SYSTEM_NODE_PREFIXES = ['/opt/homebrew', '/usr/local', '/home/linuxbrew/.linuxbrew'];
 const PREFIX_CREDENTIALS = [join('etc', 'npmrc'), join('lib', 'node_modules', 'npm', 'npmrc')];
-const PLACE_CREDENTIALS = ['.npmrc', 'npmrc', '.yarnrc.yml', 'auth.json', join('etc', 'npmrc')];
+const PLACE_CREDENTIALS = ['.npmrc', 'npmrc', '.yarnrc.yml', '.yarnrc', '.bunfig.toml', 'auth.json', join('etc', 'npmrc')];
 const foldersIn = (folder: string): string[] => { try { return readdirSync(folder, { withFileTypes: true }).filter((one) => one.isDirectory()).map((one) => join(folder, one.name)); } catch { return []; } };
 const installsOf = (user: string): string[] => NODE_INSTALLS.flatMap((name) => foldersIn(join(user, name))).flatMap((install) => [install, join(install, FNM_INSTALLATION)]);
 export function nodeCredentials(user: string, prefixes: string[] = SYSTEM_NODE_PREFIXES): string[] {

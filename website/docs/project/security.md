@@ -121,9 +121,10 @@ in [Sandbox and isolation](../concepts/isolation.md).
   run's own temporary folder. Agents in a sandbox are told this in their first message.
 - **Registry tokens are closed where DuckDock knows to look.** The npm, pnpm and yarn credential files of
   nvm, fnm, Volta, asdf, mise and the Homebrew prefixes are hidden from sandboxed runs, and so are `.npmrc`,
-  `npmrc`, `.yarnrc.yml` and `auth.json` at the top of every tool folder an agent can read. A token kept
-  under another name inside a tool folder, such as `.bunfig.toml` or Yarn 1's `.yarnrc`, stays readable:
-  keep registry tokens in `~/.npmrc`, which is always hidden.
+  `npmrc`, `.yarnrc.yml`, Yarn 1's `.yarnrc`, `.bunfig.toml` and `auth.json` at the top of every tool folder
+  an agent can read, and `~/.npmrc`, `~/.bunfig.toml` and `~/.yarnrc` in your home folder. A sandboxed run
+  therefore does not get the settings in those files either, such as a private registry for bun. A token kept
+  under any other name inside a tool folder stays readable: keep registry tokens in one of the files above.
 
 ## Keeping secrets out of the repository
 
