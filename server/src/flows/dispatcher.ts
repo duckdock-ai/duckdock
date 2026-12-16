@@ -233,6 +233,8 @@ const stopped = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, s
 const blocked = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, e: unknown) => stopped(taskId, at, { text: m().runFailed(e instanceof Error ? e.message : String(e)), step: 'failed', why: m().whyFailed });
 const notStarted = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, reason: string) => stopped(taskId, at, { text: m().didNotStart(reason), step: 'stopped', why: m().whyNotStarted, unstarted: true });
 
+const budgetStopped = (taskId: string, at: Pick<Place, 'stage' | 'token' | 'runId'>, reason: string) => stopped(taskId, at, { text: m().budgetStopped(at.stage.name, reason), step: 'stopped', why: m().whyBudgetStopped });
+
 type Outcome = Ended;
 
 export function stepsAhead(task: Task, project: Project): Stage[] {
@@ -533,6 +535,7 @@ async function afterRun(run: AgentRun) {
   const now = getTask(task.id);
   if (!now) return;
   if (state.detached) { stepEnds(task.id, { status: 'stopped' }); return; }
+  if (run.parked && run.refusedFor === 'budget') { budgetStopped(task.id, at, run.parked); return; }
   if (run.parked) { settle(now, at, holds(m().spendParked(at.stage.name, run.parked))); return; }
   if (run.outOfTurns) { settle(now, at, { ...holds(turnsHeld(at.stage.name, run.outOfTurns, run.turnsSummary ?? '')), turns: run.outOfTurns }); return; }
   if (run.ok && run.connectionId) liftProblemsOfConnection(run.connectionId, LIFTED_BY.run);

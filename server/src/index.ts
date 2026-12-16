@@ -87,7 +87,7 @@ import { runtimeInfo } from './agents/adapters/index.js';
 import { handleBridge } from './flows/bridge.js';
 import { handleOperator } from './chat/operator.js';
 import { onEvery } from './platform/bus.js';
-import { openDatabase, evidenceKindList, spendToday, listViews, openProposals, listEnvironments, listTriggers, liveProcesses, backupDatabase, getProject, getTask, listAgents, listEvents, listPipelines, listProjects, listTasks } from './db.js';
+import { NEWER_DATA_EXIT, NewerData, openDatabase, evidenceKindList, spendToday, listViews, openProposals, listEnvironments, listTriggers, liveProcesses, backupDatabase, getProject, getTask, listAgents, listEvents, listPipelines, listProjects, listTasks } from './db.js';
 import { recoverInterrupted } from './flows/recovery.js';
 import { recoverChatInputs } from './chat/chatRecovery.js';
 import { agentRoute, tick } from './flows/dispatcher.js';
@@ -126,7 +126,11 @@ const BACKUP_EVERY_MS = 21_600_000;
 
 keepLog();
 stopOnSignals();
-openDatabase();
+try { openDatabase(); } catch (e) {
+  if (!(e instanceof NewerData)) throw e;
+  console.error(e.message);
+  await stopServer(NEWER_DATA_EXIT);
+}
 rechunkIfChanged();
 startTerms();
 startEmbeddings();
