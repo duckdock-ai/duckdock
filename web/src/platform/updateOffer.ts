@@ -1,4 +1,4 @@
-import type { UpdateState } from '../../../desktop/src/app/bridge';
+import type { UpdateState } from '../../../desktop/src/app/bridge.js';
 
 export const UNQUARANTINE_COMMAND = 'xattr -dr com.apple.quarantine /Applications/DuckDock.app';
 
