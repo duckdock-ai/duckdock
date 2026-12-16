@@ -2228,7 +2228,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Report what you did when the work is finished; the summary is read first. List the checks you actually ran (tests, type check, build) and whether each passed: DuckDock runs the project check itself afterwards.",
+      "description": "Report what you did when the work is finished; the summary is read first. List only checks a tool call of yours ran, and whether each passed: DuckDock compares them with your calls, then runs the project check.",
       "effect": null,
       "input": {
         "properties": {
@@ -2244,7 +2244,6 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "array",
           },
           "checks": {
-            "description": "Only commands you ran with a tool in this step, as you ran them: DuckDock compares each with your tool calls and shows the person and the reviewer a check no call ran. What you could not run goes in unverified.",
             "items": {
               "properties": {
                 "command": {
@@ -3282,7 +3281,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Report what you did when the work is finished; the summary is read first. List the checks you actually ran (tests, type check, build) and whether each passed: DuckDock runs the project check itself afterwards.",
+      "description": "Report what you did when the work is finished; the summary is read first. List only checks a tool call of yours ran, and whether each passed: DuckDock compares them with your calls, then runs the project check.",
       "effect": null,
       "input": {
         "properties": {
@@ -3298,7 +3297,6 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
             "type": "array",
           },
           "checks": {
-            "description": "Only commands you ran with a tool in this step, as you ran them: DuckDock compares each with your tool calls and shows the person and the reviewer a check no call ran. What you could not run goes in unverified.",
             "items": {
               "properties": {
                 "command": {
