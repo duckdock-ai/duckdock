@@ -5,6 +5,11 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### New
+
+- Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with
+  an Open button.
+
 ### Fixed
 
 - The desktop app shows a new version while it runs. It checked a few seconds after start and then only once a
