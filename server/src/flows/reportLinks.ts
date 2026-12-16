@@ -1,7 +1,8 @@
 import { isAbsolute, relative } from 'node:path';
 import { z } from 'zod';
-import { addEvent, getTask, listEvents, type Task } from '../db.js';
+import { addEvent, evidenceOfTask, getTask, listEvents, type Task } from '../db.js';
 import { taskChanges } from '../platform/git.js';
+import { stepStarted } from './flow.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { AgentRun } from './agentRun.js';
@@ -10,6 +11,9 @@ import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 
 export const PROPOSED_DETAIL = 'proposed';
 const proposedShape = z.object({ [PROPOSED_DETAIL]: z.string() });
+const missingShape = z.object({ missing: z.object({ tasks: z.array(z.string()).catch([]), files: z.array(z.string()).catch([]), commands: z.array(z.string()).catch([]) }) });
+const commandCallShape = z.object({ input: z.object({ command: z.string() }) });
+const TOOL_EVENT = 'tool';
 
 const proposedBy = (taskId: string): Set<string> => new Set(listEvents(taskId).flatMap((event) => {
   const said = readJson(event.detail, proposedShape);
@@ -31,12 +35,38 @@ async function missingFiles(run: AgentRun, task: Task, paths: string[]): Promise
   return paths.filter((path) => !changed.has(pathIn(run.worktree, path)));
 }
 
+const oneLine = (command: string): string => command.replace(/\s+/g, ' ').trim();
+const inCopy = (worktree: string, command: string): string => (worktree ? command.replaceAll(`${worktree}/`, '') : command);
+
+function ranCommands(taskId: string, since: number): string[] {
+  return listEvents(taskId).flatMap((event) => {
+    if (event.kind !== TOOL_EVENT || event.ts < since) return [];
+    const call = readJson(event.detail, commandCallShape);
+    return call ? [oneLine(call.input.command)] : [];
+  });
+}
+
+function missingCommands(run: AgentRun, task: Task, commands: string[]): string[] {
+  if (!commands.length) return [];
+  const ran = ranCommands(task.id, stepStarted(task.id));
+  return commands.filter((command) => { const claimed = oneLine(inCopy(run.worktree, command)); return !ran.some((one) => one.includes(claimed)); });
+}
+
+const checkedCommands = (run: AgentRun): string[] => [...new Set((run.outcome.result?.checks ?? []).map((check) => check.command))];
+
 export async function reportLinksChecked(task: Task, run: AgentRun): Promise<void> {
   const { tasks, files } = run.outcome.claimed;
-  if (!tasks.length && !files.length) return;
+  const commands = checkedCommands(run);
+  if (!tasks.length && !files.length && !commands.length) return;
   const now = getTask(task.id) ?? task;
-  const missing = { tasks: missingTasks(now, tasks), files: await missingFiles(run, now, files) };
-  const open = missing.tasks.length + missing.files.length;
-  await recordEvidence({ task: now, project: run.at.project, kind: EVIDENCE_KIND.links, step: run.at.stage.name, source: EVIDENCE_SOURCE.worker, status: open ? 'failed' : 'passed', data: { claimed: { tasks, files }, missing, [OPEN_FIELD]: open } });
-  if (open) addEvent(task.id, 'system', 'dock', m().reportLinksMissing(missing.tasks, missing.files), { runId: run.state.runId });
+  const missing = { tasks: missingTasks(now, tasks), files: await missingFiles(run, now, files), commands: missingCommands(run, now, commands) };
+  const open = missing.tasks.length + missing.files.length + missing.commands.length;
+  await recordEvidence({ task: now, project: run.at.project, kind: EVIDENCE_KIND.links, step: run.at.stage.name, source: EVIDENCE_SOURCE.worker, status: open ? 'failed' : 'passed', data: { claimed: { tasks, files, commands }, missing, [OPEN_FIELD]: open } });
+  if (open) addEvent(task.id, 'system', 'dock', m().reportLinksMissing(missing), { runId: run.state.runId });
+}
+
+export function claimsBrief(taskId: string): string {
+  const last = evidenceOfTask(taskId).find((row) => row.kind === EVIDENCE_KIND.links && !row.stale);
+  const said = last?.status === 'failed' ? readJson(last.data, missingShape) : null;
+  return said ? m().claimsUnbacked(m().reportLinksMissing(said.missing)) : '';
 }

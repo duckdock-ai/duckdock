@@ -5,6 +5,13 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- A report can no longer claim a check that did not run without it being seen. The checks a worker lists in its
+  report are compared with the tool calls of its step. A check no call ran is shown on the report and in the
+  feed beside the tasks and files that were not found, and a review step after it is told to check those points
+  itself. The worker is not stopped.
+
 ## 0.1.3 — 2026-12-15
 
 ### Fixed

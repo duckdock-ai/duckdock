@@ -113,7 +113,7 @@ const reportResult: DockTool = {
     type: 'object',
     properties: {
       summary: { type: 'string', description: `What changed and why, briefly (≤${REPORT_SUMMARY_CHARS} chars)` },
-      checks: { type: 'array', items: { type: 'object', properties: { command: { type: 'string' }, passed: { type: 'boolean' } }, required: ['command', 'passed'] } },
+      checks: { type: 'array', description: 'Only commands you ran with a tool in this step, as you ran them: DuckDock compares each with your tool calls and shows the person and the reviewer a check no call ran. What you could not run goes in unverified.', items: { type: 'object', properties: { command: { type: 'string' }, passed: { type: 'boolean' } }, required: ['command', 'passed'] } },
       criteria: { type: 'array', description: 'One entry for every acceptance criterion the task gave you: is it met, and what shows it (a test, a file, a command and its result). Say met: false honestly.', items: { type: 'object', properties: { text: { type: 'string', description: 'The criterion, as given' }, met: { type: 'boolean' }, evidence: { type: 'string' } }, required: ['text', 'met'] } },
       unfinished: { type: 'string', description: 'Only when you could not finish: where you stopped, what is done and what is needed to go on.' },
       also_changed: { type: 'string', description: 'What you changed beyond the task itself (a fix you met on the way, a rename, a dependency), so nobody is surprised. Leave out when nothing.' },
