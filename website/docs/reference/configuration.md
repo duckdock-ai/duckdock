@@ -163,7 +163,8 @@ order, each in its own transaction; a migration that fails is rolled back and Du
 non-empty database is upgraded, a copy of it is made in `backups/`.
 
 - A database written by a newer DuckDock (it has migrations this build does not know) is not opened: update
-  DuckDock, or put back a copy made before the update.
+  DuckDock, or put back a copy made before the update. The server then exits with code 76, and the desktop app
+  says so in one sentence with a button to the releases page.
 - Going back to an older version after an upgrade means restoring the copy made before it.
 
 ## Profiles

@@ -1,12 +1,14 @@
 import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { join } from 'node:path';
 import { CHANNELS, desktopPlatform, titleBarOf, type UpdateState } from './bridge.js';
+import { openOutside } from './outside.js';
 import { PROTOCOL, dataFolder, serverLaunch } from './config.js';
 import { LOGS_FOLDER, QUIT_ARGUMENT, WINDOW_OPENED, describeError, desktopLog } from './endings.js';
 import { t } from './i18n.js';
 import { QUIT_ANYWAY, activeWork, createQuitFlow, quitPromptFor } from './quitGuard.js';
 import { ServerStartFailed, startServer, type RunningServer } from './serverProcess.js';
 import { loginShellPath } from './shellPath.js';
+import { RELEASES_PAGE, startFailureNotice, type StartFailure } from './startFailure.js';
 import { stoppedPage } from './stoppedPage.js';
 import { signInWindows } from './signIn.js';
 import { createTray } from './tray.js';
@@ -84,6 +86,20 @@ function serverExited(code: number | null, signal: NodeJS.Signals | null) {
 }
 
 const failureLog = (error: unknown) => (error instanceof ServerStartFailed ? error.log : describeError(error));
+const startFailureOf = (error: unknown): StartFailure => ({ newerData: error instanceof ServerStartFailed && error.newerData, log: failureLog(error) });
+
+async function tellStartFailed(failure: StartFailure) {
+  let withDetails = false;
+  for (;;) {
+    const notice = startFailureNotice(t(), failure, withDetails);
+    const quitAt = notice.actions.findIndex((action) => action.kind === 'quit');
+    const { response } = await dialog.showMessageBox({ type: 'error', title: t().serverFailedTitle, message: notice.message, detail: notice.detail, buttons: notice.actions.map((action) => action.label), defaultId: 0, cancelId: quitAt, noLink: true });
+    const chosen = notice.actions[response]?.kind ?? 'quit';
+    if (chosen === 'releases') await openOutside(RELEASES_PAGE);
+    if (chosen !== 'details') return;
+    withDetails = true;
+  }
+}
 
 async function restartServer() {
   if (server || starting || quitting) return;
@@ -199,9 +215,9 @@ async function start() {
   try {
     running = await launch();
   } catch (error) {
-    const failure = failureLog(error);
-    log(`exiting with code ${FAILED_EXIT}: the server did not start\n${failure}`);
-    if (!quitting) dialog.showErrorBox(t().serverFailedTitle, t().serverFailedDetail(failure));
+    const failure = startFailureOf(error);
+    log(`exiting with code ${FAILED_EXIT}: the server did not start${failure.newerData ? ': the data folder was written by a newer DuckDock' : ''}\n${failure.log}`);
+    if (!quitting) await tellStartFailed(failure);
     app.exit(FAILED_EXIT);
     return;
   }

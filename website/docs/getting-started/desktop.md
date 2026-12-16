@@ -48,7 +48,9 @@ log, <Label>Restart</Label> starts the server again on the same data folder, and
 `logs` folder.
 
 If the server does not start at all, the app says <Label>DuckDock did not start</Label> with the last lines of the
-server's log, and exits.
+server's log, and exits. When the data folder was written by a newer DuckDock, it says only
+<Label>This data was made by a newer version of DuckDock. Install the newest version.</Label>, with
+<Label>Open the releases page</Label> and <Label>Show details</Label> for the server's log.
 
 The app writes how it starts and ends to `logs/desktop.log` in the data folder: the start, the reason for a quit,
 the server process exiting with its code, and errors. The server's own log is in the same folder. See

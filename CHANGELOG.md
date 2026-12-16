@@ -12,6 +12,12 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- A connection's budget stops a task run that uses it up while it works, at the run's next tool call. The task
+  goes to Stopped with the same "Budget for … is used up" reason as a run refused at its start. Before, the budget
+  was checked only when a run started, so a running run went on spending past it.
+- When the data folder was written by a newer DuckDock, the app says so in one sentence, "This data was made by a
+  newer version of DuckDock. Install the newest version.", with a button that opens the releases page. The
+  server's log is under "Show details" instead of a 40-line stack in the message.
 - The desktop app shows a new version while it runs. It checked a few seconds after start and then only once a
   day, so a version published after that stayed unseen until the next day or a restart; it now checks every
   hour. A newer version puts a mark in the sidebar that stays until you update: on macOS it offers Download and
