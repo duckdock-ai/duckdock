@@ -15,10 +15,10 @@ const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catc
 
 const admitted = async () => undefined;
 
-async function treeServer(stubborn: boolean, home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-server-')), admit: (url: string) => Promise<void> = admitted) {
+async function treeServer(stubborn: boolean, home = mkdtempSync(join(tmpdir(), 'duckdock-desktop-server-')), admit: (url: string) => Promise<void> = admitted, fake: Record<string, string> = {}) {
   const helperFile = join(home, 'helper.pid');
   const lines: string[] = [];
-  const env: Record<string, string> = { DUCKDOCK_FAKE_HELPER: helperFile, ...(stubborn ? { DUCKDOCK_FAKE_STUBBORN: '1' } : {}) };
+  const env: Record<string, string> = { DUCKDOCK_FAKE_HELPER: helperFile, ...(stubborn ? { DUCKDOCK_FAKE_STUBBORN: '1' } : {}), ...fake };
   const running = await startServer({
     launch: { command: process.execPath, args: [join(import.meta.dir, 'desktopTreeServer.ts')], cwd: import.meta.dir, env },
     home,
@@ -91,4 +91,17 @@ test('what the server writes to its error output goes to the desktop log, so a c
   const { running, lines } = await treeServer(false);
   await until(async () => (lines.includes('server error output: tree server error line') ? true : undefined), GONE_WITHIN_MS, 'the error line in the log');
   await running.stop();
+});
+
+test('a server whose data is newer than it is a failed start that says so', async () => {
+  const failed = await treeServer(false, undefined, admitted, { DUCKDOCK_FAKE_NEWER: '1' }).catch((error: unknown) => error);
+  if (!(failed instanceof ServerStartFailed)) throw new Error(`expected a failed start, got ${String(failed)}`);
+  expect(failed.newerData).toBe(true);
+  expect(failed.log).toContain('this database was written by a newer DuckDock');
+});
+
+test('a server that fails for another reason is not taken for newer data', async () => {
+  const failed = await treeServer(false, undefined, async () => { throw new Error('sign-in failed'); }).catch((error: unknown) => error);
+  if (!(failed instanceof ServerStartFailed)) throw new Error(`expected a failed start, got ${String(failed)}`);
+  expect(failed.newerData).toBe(false);
 });
