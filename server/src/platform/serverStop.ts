@@ -21,10 +21,17 @@ let stopping: Promise<never> | null = null;
 
 const running = (child: Child) => child.exitCode === null && child.signalCode === null;
 
+export const treeKillCommand = (pid: number, system: NodeJS.Platform = process.platform): string[] | null => (system === 'win32' ? ['taskkill', '/T', '/F', '/PID', String(pid)] : null);
+
+export function killTree(pid: number): boolean {
+  const [file, ...args] = treeKillCommand(pid) ?? [];
+  if (file) return spawnSync(file, args, { stdio: 'ignore', windowsHide: true }).status === 0;
+  try { process.kill(-pid, 'SIGKILL'); return true; } catch { return false; }
+}
+
 export function killGroup(child: Child): void {
   if (!child.pid || !running(child)) return;
-  if (WINDOWS) { spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore', windowsHide: true }); return; }
-  try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+  if (!killTree(child.pid)) child.kill('SIGKILL');
 }
 
 export function holdChild(child: Child): void {

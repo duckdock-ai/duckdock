@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import { HELD_IN_OWN_GROUP, holdChild } from '../../../platform/serverStop.js';
+import { HELD_IN_OWN_GROUP, holdChild, killGroup } from '../../../platform/serverStop.js';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
 import { madeNames, throughPlace, type Isolation, type RunsAt } from '../types.js';
@@ -57,7 +57,7 @@ function started(place: ShellPlace, command: string, keep: number): Proc {
   const proc: Proc = {
     child, unread: '', dropped: 0, code: null, exited: Promise.resolve(),
     running: () => child.exitCode === null && child.signalCode === null,
-    kill: () => { if (child.pid && proc.running()) { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } } },
+    kill: () => killGroup(child),
   };
   const pid = child.pid;
   if (pid) place.processes?.started(pid);

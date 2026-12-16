@@ -5,6 +5,12 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- On Windows, stopping an agent's shell command, a background process or a shell a crashed server left running
+  now ends the program and everything it started. Before, the stop sent a Unix signal to a process group that
+  Windows does not have, and the programs kept running.
+
 ### New
 
 - Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with

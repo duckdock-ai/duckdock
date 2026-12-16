@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
 import { memoryStore } from '../src/agents/adapters/duckdock/sessionStore.js';
-import { liveShells, processStart, reapShells, shellLog, START_TOLERANCE_MS } from '../src/agents/adapters/duckdock/shellReaper.js';
+import { startedAt } from '../src/platform/processStarted.js';
+import { liveShells, reapShells, shellLog, START_TOLERANCE_MS } from '../src/agents/adapters/duckdock/shellReaper.js';
 import { shellTools, type ShellPlace } from '../src/agents/adapters/duckdock/shellTool.js';
 
 const SHORT_WAIT_MS = 300;
@@ -25,7 +26,7 @@ test('a shell left running by a server that died is killed before its session re
   await tool.run(tool.input.parse({ command: 'sleep 30 & sleep 30; wait', yield_after: SHORT_WAIT_MS }), new AbortController().signal);
   const [left] = liveShells(store.read(session) ?? []);
   expect(left && groupAlive(left.pid)).toBe(true);
-  expect(Math.abs((processStart(left?.pid ?? 0) ?? 0) - (left?.started ?? 0))).toBeLessThan(START_TOLERANCE_MS);
+  expect(Math.abs((startedAt(left?.pid ?? 0) ?? 0) - (left?.started ?? 0))).toBeLessThan(START_TOLERANCE_MS);
   reapShells(store, session);
   await Bun.sleep(SHORT_WAIT_MS);
   expect(left && groupAlive(left.pid)).toBe(false);
