@@ -11,12 +11,10 @@ const KNOWN: Record<string, string> = {
   'agents/adapters/duckdock/bwrapRun.ts': 'the bubblewrap runner of the sandbox itself',
   'agents/adapters/duckdock/linuxSandbox.ts': 'probes whether bubblewrap runs',
   'agents/adapters/duckdock/ripgrep.ts': 'search for the file tools: a fixed program with arguments, no shell, no config',
-  'agents/adapters/duckdock/shellReaper.ts': 'reads the start time of a process with ps',
   'agents/adapters/codex.ts': 'starts the agent runtime itself',
   'agents/adapters/claude.ts': 'starts Claude Code through a place other than this machine',
   'places/relay.ts': 'docker exec of the relay into a container place, with fixed arguments',
   'processes/processes.ts': AGENT_CODE,
-  'processes/processIdentity.ts': 'reads the start time of a process with ps',
   'models/lsp.ts': AGENT_CODE,
   'platform/shell.ts': 'runs programs for the operator and git of DuckDock itself (gitRun.ts, with repository hooks off in task copies); checks reach it only through the confinement of the project',
   'platform/git.ts': 'git merge-tree of DuckDock itself',
@@ -29,7 +27,8 @@ const KNOWN: Record<string, string> = {
   'knowledge/skillInstall.ts': 'git clone of a skill the operator installs',
   'knowledge/documents.ts': 'git reads of the documents of a project on its main branch, as bytes, which the text runner cannot carry',
   'plugins/standard/upload.ts': 'converts a file the person uploaded',
-  'platform/serverStop.ts': 'taskkill /T /F on the process tree of a program the server holds, on Windows only, with fixed arguments',
+  'platform/serverStop.ts': 'taskkill /T /F on a process tree the server ends (a held program, an agent shell, a left shell, a background process), on Windows only, with fixed arguments',
+  'platform/processStarted.ts': 'reads the start time of a process, with ps or on Windows with PowerShell Get-Process, fixed arguments and a number for the pid',
   'platform/opener.ts': 'opens the owner-only sign-in page in the default browser with open or xdg-open and a fixed file address',
 };
 
