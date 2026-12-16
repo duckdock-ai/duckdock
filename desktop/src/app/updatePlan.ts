@@ -3,7 +3,7 @@ import type { UpdatePreferences, UpdateState } from './bridge.js';
 import type { UpdateFeed } from './feed.js';
 
 export const UPDATE_START_DELAY_MS = 10_000;
-export const UPDATE_CHECK_INTERVAL_MS = 86_400_000;
+export const UPDATE_CHECK_INTERVAL_MS = 3_600_000;
 const MAX_REASON_CHARS = 240;
 const DISK_IMAGE = /\.dmg$/;
 const FULL_PERCENT = 100;
@@ -46,6 +46,20 @@ export function nextUpdateState(state: UpdateState, event: UpdateEvent, installs
     default: { const unknown: never = event; return unknown; }
   }
 }
+
+export function updateLogLine(event: UpdateEvent): string | null {
+  switch (event.kind) {
+    case 'checking': return null;
+    case 'progress': return null;
+    case 'none': return `update check: ${event.version} is the newest version`;
+    case 'found': return `update check: ${event.version} is available (${event.download})`;
+    case 'downloaded': return `update downloaded: ${event.version} installs on restart`;
+    case 'error': return `update check failed: ${event.message}`;
+    default: { const unknown: never = event; return unknown; }
+  }
+}
+
+export const feedLine = (feed: UpdateFeed): string => (feed.provider === 'generic' ? `updates: reading ${feed.url}` : `updates: reading the releases of ${feed.owner}/${feed.repo} on GitHub`);
 
 export const checkAllowed = (state: UpdateState): boolean => state.kind !== 'unconfigured' && state.kind !== 'checking' && !settled(state);
 

@@ -207,7 +207,7 @@ const quitFlow = createQuitFlow({
 
 async function start() {
   answerInterface();
-  setUpUpdates();
+  setUpUpdates(log);
   const refreshTray = createTray({ open: () => show(HOME_PATH), check: () => void checkUpdates(), apply: () => void applyUpdateNow(), quit });
   refreshTray(updateState());
   watchUpdates((state) => { refreshTray(state); announce(state); });

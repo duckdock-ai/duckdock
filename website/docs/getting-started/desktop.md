@@ -87,7 +87,7 @@ an AppImage needs FUSE 2: `sudo apt install libfuse2` (on 24.04 the package is `
 
 ## Updates
 
-The app looks for a new version a few seconds after it starts and then once a day, and
+The app looks for a new version a few seconds after it starts and then every hour, and
 <Label>Check for updates</Label> in the menu bar or tray menu checks at once. Windows and Linux download the new
 version and install it on restart; macOS opens the new `.dmg` for you to install over the old copy. Preview
 versions are offered only when you turn them on. Everything about it is in [Updates](../using/updates.md).

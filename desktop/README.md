@@ -124,10 +124,14 @@ still hold the data folder.
 When it checks (`src/app/updates.ts`, the rules in `src/app/updatePlan.ts`):
 
 - by itself, when **Check automatically** is on (the setting `desktop_update_check`, on by default):
-  10 seconds after the interface first reports its settings, then once a day, and when a window
-  comes to the front and a day has passed since the last check;
+  10 seconds after the interface first reports its settings, then every hour while the app runs, and
+  when a window comes to the front and an hour has passed since the last check;
 - whenever the person chooses **Check for updates** in *Settings → General → Updates* or in the menu
   bar or tray menu.
+
+Every finished check leaves a line in `logs/desktop.log` of the data folder: where updates are read
+from, the version found or that this one is the newest, and the whole error when a check fails. The
+interface says only "Couldn't check for updates"; the reason is in that log.
 
 **Get preview versions** (the setting `desktop_update_preview`, off by default) chooses the versions
 offered (`updaterChannelOf` in `src/app/updatePlan.ts`). Off, the updater reads only `releases/latest`,
