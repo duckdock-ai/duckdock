@@ -5,6 +5,11 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### New
+
+- Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with
+  an Open button.
+
 ### Fixed
 
 - A connection's budget stops a task run that uses it up while it works, at the run's next tool call. The task

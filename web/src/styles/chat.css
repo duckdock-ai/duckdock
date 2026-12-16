@@ -274,3 +274,7 @@ button.link:hover { text-decoration: underline; }
 @keyframes chat-line-shown { from { background: var(--color-accent-muted); } to { background: transparent; } }
 .feed-edge { height: 1px; }
 .chat-cut-turn { margin: var(--spacing-2) 0; }
+.action-card { display: flex; align-items: center; gap: var(--spacing-2); margin: var(--spacing-1) 0; padding: var(--spacing-1) var(--spacing-1) var(--spacing-1) var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-muted); }
+.action-card > :nth-child(2) { flex: 1; min-width: 0; }
+.action-card-icon { flex: none; display: inline-grid; place-items: center; color: var(--color-text-secondary); }
+.action-card-icon svg { width: 16px; height: 16px; }
