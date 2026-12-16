@@ -5,6 +5,7 @@ import { whenOpened } from './db/open.js';
 
 export { newId } from './db/core.js';
 export { openDatabase } from './db/open.js';
+export { NEWER_DATA_EXIT, NewerData } from './db/migrate.js';
 export * from './db/types.js';
 export * from './db/transfer.js';
 export * from './db/settings.js';

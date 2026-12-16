@@ -5,6 +5,12 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- When the data folder was written by a newer DuckDock, the app says so in one sentence, "This data was made by a
+  newer version of DuckDock. Install the newest version.", with a button that opens the releases page. The
+  server's log is under "Show details" instead of a 40-line stack in the message.
+
 ### New
 
 - Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with
