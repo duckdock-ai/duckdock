@@ -5,26 +5,35 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
-### Fixed
-
-- When the data folder was written by a newer DuckDock, the app says so in one sentence, "This data was made by a
-  newer version of DuckDock. Install the newest version.", with a button that opens the releases page. The
-  server's log is under "Show details" instead of a 40-line stack in the message.
+## 0.1.4 — 2026-12-16
 
 ### New
 
+- The app looks for a new version every hour while it runs. When one is out, the sidebar and Settings show
+  "DuckDock X.Y.Z is available": on macOS with Download (and the `xattr` line while builds are unsigned), on
+  Windows and Linux with Restart to update. A check that fails says "Couldn't check for updates".
 - Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with
   an Open button.
+- Pull requests of a project with no GitHub remote show what is missing, step by step: the remote to add (with
+  the command), and the access DuckDock needs, through the DuckDock GitHub app or a signed-in `gh`.
 
 ### Fixed
 
-- A connection's budget stops a task run that uses it up while it works, at the run's next tool call. The task
-  goes to Stopped with the same "Budget for … is used up" reason as a run refused at its start. Before, the budget
-  was checked only when a run started, so a running run went on spending past it.
-- A report can no longer claim a check that did not run without it being seen. The checks a worker lists in its
-  report are compared with the tool calls of its step. A check no call ran is shown on the report and in the
-  feed beside the tasks and files that were not found, and a review step after it is told to check those points
-  itself. The worker is not stopped.
+- Until someone picks a language, DuckDock follows the browser's language, on the sign-in screen and in the app.
+- When the data folder was written by a newer DuckDock, the app says so in one sentence, with a button that opens
+  the releases page. The server's log is under "Show details" instead of a long stack in the message.
+- A connection's budget stops a task run that uses it up while it works, at the run's next tool call, with the
+  same "Budget for … is used up" reason as a run refused at its start.
+- A check that a worker's report lists but no tool call ran is shown on the report and in the feed, and a review
+  step after it is told to check those points itself. The worker is not stopped.
+- On Windows every stop ends the whole process tree, so no program a task started is left running.
+- The lead agent's pointer ring lands on its target while a dialog scrolls, the missed-changes note no longer
+  covers the chat, and an action card shows its whole title.
+
+### Security
+
+- Registry tokens in `.bunfig.toml` and in Yarn 1's `.yarnrc` are hidden from sandboxed runs, like the other
+  package manager credentials.
 
 ## 0.1.3 — 2026-12-15
 
