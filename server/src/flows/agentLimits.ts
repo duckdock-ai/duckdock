@@ -7,8 +7,10 @@ import { toolAllowed } from './extensionPoints.js';
 import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { MALFORMED_CALL, NETWORK_ASK, summarize, type AfterVerdict, type GuardVerdict, type RunSpec, type RuntimeNeed, type ToolOutcome } from '../agents/adapters/types.js';
-import { addEvent, getAgent, getAsk, getProject, getTask, livePermissionRulesOf, setRunSpent, type Agent, type Stage } from '../db.js';
+import { addEvent, getAgent, getAsk, getConnection, getProject, getTask, livePermissionRulesOf, setRunSpent, type Agent, type Stage } from '../db.js';
 import { overBudget } from '../projects/budget.js';
+import { connectionBudgetSpent } from '../agents/connections.js';
+import type { Failure } from '../agents/providers.shared.js';
 import { holds, type Held } from '../shapes/stepResult.shared.js';
 import { openAsk, personKey } from './asks.js';
 import { decide, scopesOf, type Decision, type Scoped } from './permissions.js';
@@ -23,6 +25,8 @@ import { runningPorts } from './confinement.js';
 import { sharedTools } from '../agents/toolservers.js';
 import { AgentRun } from './agentRun.js';
 import { personAfter } from './route.js';
+
+const BUDGET_FAILURE: Failure = 'budget';
 
 export async function sandboxEnv(taskId: string, port: number): Promise<Record<string, string>> {
   return { ...runTemp(join(tmpdir(), `duckdock-sandbox-${taskId}`)), ...(port ? { PORT: String(port), DUCKDOCK_WEB_PORT: String(port), DUCKDOCK_PORT: String(await freePort()) } : {}) };
@@ -176,8 +180,11 @@ export function spentOut(run: AgentRun): string {
   if (run.parked) return run.parked;
   setRunSpent(run.state.runId, run.spend.total());
   const crossed = overBudget(getProject(run.at.project.id) ?? run.at.project, run.task);
-  if (crossed) run.parked = crossed;
-  return crossed;
+  if (crossed) { run.parked = crossed; return crossed; }
+  const connection = run.connectionId ? getConnection(run.connectionId) : undefined;
+  const spent = connection ? connectionBudgetSpent(connection) : '';
+  if (spent) { run.parked = spent; run.refused = spent; run.refusedFor = BUDGET_FAILURE; }
+  return spent;
 }
 
 export function afterOf(run: AgentRun): NonNullable<RunSpec['after']> {

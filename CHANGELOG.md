@@ -12,6 +12,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- A connection's budget stops a task run that uses it up while it works, at the run's next tool call. The task
+  goes to Stopped with the same "Budget for … is used up" reason as a run refused at its start. Before, the budget
+  was checked only when a run started, so a running run went on spending past it.
 - A report can no longer claim a check that did not run without it being seen. The checks a worker lists in its
   report are compared with the tool calls of its step. A check no call ran is shown on the report and in the
   feed beside the tasks and files that were not found, and a review step after it is told to check those points
