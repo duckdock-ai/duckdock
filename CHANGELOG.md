@@ -10,6 +10,12 @@ version is cut is in `RELEASING.md`.
 - Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with
   an Open button.
 
+### Fixed
+
+- A connection's budget stops a task run that uses it up while it works, at the run's next tool call. The task
+  goes to Stopped with the same "Budget for … is used up" reason as a run refused at its start. Before, the budget
+  was checked only when a run started, so a running run went on spending past it.
+
 ## 0.1.3 — 2026-12-15
 
 ### Fixed
