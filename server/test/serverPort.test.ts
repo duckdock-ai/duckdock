@@ -1,10 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
 import { spawn } from 'node:child_process';
+import { Database } from 'bun:sqlite';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LISTENING_FILE, PORT_TAKEN_EXIT, listeningIn } from '../src/platform/listening.js';
-import { LISTENING_FILE as DESKTOP_LISTENING_FILE, PORT_TAKEN_EXIT as DESKTOP_PORT_TAKEN_EXIT } from '../../desktop/src/app/serverPort.js';
+import { LISTENING_FILE as DESKTOP_LISTENING_FILE, NEWER_DATA_EXIT as DESKTOP_NEWER_DATA_EXIT, PORT_TAKEN_EXIT as DESKTOP_PORT_TAKEN_EXIT } from '../../desktop/src/app/serverPort.js';
+import { NEWER_DATA_EXIT } from '../src/db/migrate.js';
 import { LOOPBACK, startInstance, until } from './instance.js';
 
 const ENTRY = join(import.meta.dir, '..', 'src', 'index.ts');
@@ -51,4 +53,16 @@ test('a test instance reaches the server at the port the server got, after a res
 test('the desktop app and the server read the same file and the same exit code', () => {
   expect(DESKTOP_LISTENING_FILE).toBe(LISTENING_FILE);
   expect(DESKTOP_PORT_TAKEN_EXIT).toBe(PORT_TAKEN_EXIT);
+  expect(DESKTOP_NEWER_DATA_EXIT).toBe(NEWER_DATA_EXIT);
 });
+
+test('a server whose data was written by a newer DuckDock ends with its own exit code', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'duckdock-newer-'));
+  homes.push(home);
+  const written = new Database(join(home, 'duckdock.db'));
+  written.exec('CREATE TABLE migration (id TEXT PRIMARY KEY, applied INTEGER NOT NULL)');
+  written.prepare('INSERT INTO migration (id, applied) VALUES (?, ?)').run('9999_from_a_newer_duckdock', Date.now());
+  written.close();
+  const child = spawn(process.execPath, [ENTRY], { env: { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: '0', LANG: 'en_US.UTF-8' }, stdio: ['ignore', 'ignore', 'ignore'] });
+  expect(await new Promise<number | null>((resolve) => { child.once('exit', resolve); })).toBe(NEWER_DATA_EXIT);
+}, READY_WITHIN_MS);
