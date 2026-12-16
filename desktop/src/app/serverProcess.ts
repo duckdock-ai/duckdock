@@ -1,6 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import type { ServerLaunch } from './config.js';
-import { ANY_PORT, LOOPBACK, PORT_TAKEN_EXIT, keepPort, keptPort, listeningOn, makeDataFolder } from './serverPort.js';
+import { ANY_PORT, LOOPBACK, NEWER_DATA_EXIT, PORT_TAKEN_EXIT, keepPort, keptPort, listeningOn, makeDataFolder } from './serverPort.js';
 
 const READY_POLL_MS = 250;
 const READY_WAIT_MS = 60_000;
@@ -42,11 +42,18 @@ async function answers(url: string): Promise<boolean> {
 }
 
 class PortTaken extends Error {}
+class NewerData extends Error {}
+
+function exitError(code: number | null, signal: NodeJS.Signals | null): Error {
+  if (code === PORT_TAKEN_EXIT) return new PortTaken();
+  if (code === NEWER_DATA_EXIT) return new NewerData('the data folder was written by a newer DuckDock');
+  return new Error(`the server exited before it answered: code ${code}, signal ${signal}`);
+}
 
 function waitReady(child: ChildProcess, home: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const started = Date.now();
-    const exited = (code: number | null, signal: NodeJS.Signals | null) => reject(code === PORT_TAKEN_EXIT ? new PortTaken() : new Error(`the server exited before it answered: code ${code}, signal ${signal}`));
+    const exited = (code: number | null, signal: NodeJS.Signals | null) => reject(exitError(code, signal));
     child.once('exit', exited);
     const poll = async () => {
       const port = child.pid === undefined ? null : listeningOn(home, child.pid);
@@ -157,8 +164,10 @@ export async function startServer(start: ServerStart): Promise<RunningServer> {
 
 export class ServerStartFailed extends Error {
   readonly log: string;
+  readonly newerData: boolean;
   constructor(tail: string, cause: unknown) {
     super('The DuckDock server did not start', { cause });
+    this.newerData = cause instanceof NewerData;
     this.log = [reason(cause), tail].filter(Boolean).join('\n');
   }
 }

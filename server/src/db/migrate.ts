@@ -1,6 +1,9 @@
 import type { Database } from 'bun:sqlite';
 import { MIGRATIONS } from './migrations.gen.js';
 
+export const NEWER_DATA_EXIT = 76;
+export class NewerData extends Error {}
+
 export interface Migration { id: string; statements: string[] }
 export interface JournaledStep { id: string; apply: (db: Database) => void }
 export interface Ledger { journal: string; newer: (unknown: string[]) => string; unjournaled: string; failed: (id: string, reason: string) => string }
@@ -59,7 +62,7 @@ export function applyJournaled(db: Database, steps: JournaledStep[], ledger: Led
   const applied = appliedMigrations(db, ledger.journal);
   const known = new Set(steps.map((step) => step.id));
   const unknown = applied.filter((id) => !known.has(id));
-  if (unknown.length) throw new Error(ledger.newer(unknown));
+  if (unknown.length) throw new NewerData(ledger.newer(unknown));
   if (!fresh && !applied.length) throw new Error(ledger.unjournaled);
   const pending = steps.filter((step) => !applied.includes(step.id));
   if (!pending.length) return [];
