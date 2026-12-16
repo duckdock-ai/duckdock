@@ -5,6 +5,12 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- Sandboxed agents can no longer read registry tokens in `~/.bunfig.toml` or Yarn 1's `~/.yarnrc`, or in a
+  `.bunfig.toml` or `.yarnrc` at the top of a tool folder. They are closed the same way as `~/.npmrc`, so their
+  other settings, such as a private registry for bun, do not reach sandboxed runs either.
+
 ### New
 
 - Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with

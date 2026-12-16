@@ -19,11 +19,14 @@ const secrets = [
   join(user, '.fnm', 'node-versions', 'v21.0.0', 'installation', 'etc', 'npmrc'),
   join(user, '.asdf', 'installs', 'nodejs', '20.11.0', 'etc', 'npmrc'),
   join(user, '.yarn', '.yarnrc.yml'),
+  join(user, '.yarn', '.yarnrc'),
+  join(user, '.bun', '.bunfig.toml'),
   join(user, 'Library', 'pnpm', 'auth.json'),
   join(brew, 'etc', 'npmrc'),
 ];
+const homeTokens = [join(user, '.bunfig.toml'), join(user, '.yarnrc')];
 const ordinary = [join(user, '.nvm', 'versions', 'node', 'v20.1.0', 'bin', 'tool.js'), join(user, '.nvm', 'nvm.sh')];
-for (const file of [...secrets, ...ordinary]) { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, secrets.includes(file) ? '//registry.npmjs.org/:_authToken=secret' : 'ordinary'); }
+for (const file of [...secrets, ...homeTokens, ...ordinary]) { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, ordinary.includes(file) ? 'ordinary' : '//registry.npmjs.org/:_authToken=secret'); }
 mkdirSync(work, { recursive: true });
 spawnSync('git', ['init', '-q', work]);
 
@@ -48,4 +51,18 @@ test('the file tools of a run refuse those credentials and still read the rest o
 test.if(sandboxReady())('a sandboxed command cannot read those credentials and still reads the rest of the tool places', () => {
   for (const file of secrets) expect([file, inSandbox(`cat '${file}'`).stdout]).toEqual([file, '']);
   for (const file of ordinary) expect([file, inSandbox(`cat '${file}'`).stdout]).toEqual([file, 'ordinary']);
+});
+
+test('the bun and Yarn 1 settings in the home folder, which can hold registry tokens, are closed like ~/.npmrc', () => {
+  for (const file of homeTokens) expect([file, guard(at, 'Read', { file_path: file }).allow]).toEqual([file, false]);
+});
+
+test.if(sandboxReady())('a sandboxed command cannot read the bun and Yarn 1 settings of the home folder', () => {
+  for (const file of homeTokens) expect([file, inSandbox(`cat '${file}'`).stdout]).toEqual([file, '']);
+});
+
+test.if(sandboxReady())('bun still installs in the sandbox with the bun settings of the home folder closed', () => {
+  writeFileSync(join(work, 'package.json'), JSON.stringify({ name: 'closed-settings', private: true }));
+  const ran = inSandbox(`'${process.execPath}' install`);
+  expect([ran.status, ran.stderr]).toEqual([0, expect.not.stringContaining('bunfig')]);
 });
