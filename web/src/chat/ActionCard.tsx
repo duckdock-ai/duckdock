@@ -8,7 +8,6 @@ import { useT } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
 import { showPage, showProjectSettings, showTask, showView } from '../platform/route';
 
-const CARD_LINES = 2;
 const ICON: Partial<Record<PointKind, IconName>> = { task: 'board', page: 'memory', agent: 'agents', step: 'pipelines', setting: 'settings' };
 const OPENS: Partial<Record<PointKind, (project: string, touch: ActionTouch) => void>> = {
   task: (project, touch) => showTask(project, touch.id),
@@ -28,9 +27,10 @@ export function ActionCard({ line }: { line: ChatLine }) {
   return (
     <div id={chatLineId(line.id)} className="action-card">
       {icon && <span className="action-card-icon" aria-hidden="true"><NavIcon name={icon} /></span>}
-      <Text maxLines={CARD_LINES}>
-        {t.chat.actionDone[touch.act] ?? touch.act} {t.app.didKinds[touch.kind] ?? touch.kind}{action.title && <> {t.app.didTitled(action.title)}</>}
-      </Text>
+      <span className="action-card-text">
+        <Text type="supporting" color="secondary">{t.chat.actionDone[touch.act] ?? touch.act} {t.app.didKinds[touch.kind] ?? touch.kind}</Text>
+        {action.title && <Text wordBreak="break-word">{action.title}</Text>}
+      </span>
       {open && <Button variant="ghost" size="sm" label={t.chat.actionOpen} onClick={() => open(line.project_id, touch)} />}
     </div>
   );

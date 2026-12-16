@@ -144,7 +144,12 @@ function languageOf(state: State | null): Language {
 function useToast() {
   const [toast, setToast] = useState<{ text: string; act?: () => void } | null>(null);
   const notify: Notify = useCallback((text, act) => { setToast({ text, act }); setTimeout(() => setToast(null), TOAST_MS); }, []);
-  return { toast, notify, dismiss: () => setToast(null) };
+  const notes = toast ? <button className="toast" onClick={() => { toast.act?.(); setToast(null); }}>{toast.text}</button> : <MissedNote />;
+  return { notify, notes };
+}
+function placeNotes(notes: ReactNode, chatOnly: boolean, intro: boolean): { panel: ReactNode; screen: ReactNode } {
+  if (!intro && !chatOnly) return { panel: notes, screen: null };
+  return { panel: null, screen: <div className={`notes${intro ? '' : ' over-chat'}`}>{notes}</div> };
 }
 
 const NO_PLUGINS: PluginShown[] = [];
@@ -249,7 +254,7 @@ function useIntro(state: State | null, project: Project | undefined, go: Go, set
   const leave = (how: Leave) => { setLeft(true); if (how.chat) setLayout('split'); go({ view: how.view, task: how.task ?? null }); };
   const fromRail = <T,>(act: (value: T) => void) => (value: T) => { setLeft(true); setLit(null); act(value); };
   const stage = (shell: ReactNode, intro: ReactNode) => (open ? intro : shell);
-  return { lit: open ? lit : null, setLit, leave, fromRail, again, stage };
+  return { lit: open ? lit : null, open, setLit, leave, fromRail, again, stage };
 }
 
 function useProject(state: State | null, route: Route, go: Go): { project: Project | undefined; tasks: Task[] } {
@@ -280,7 +285,7 @@ const actionsOf = (state: State): TaskAction[] => state.task_actions ?? NO_ACTIO
 export function App() {
   const [route, go] = useRoute();
   const { view, modal, task: openTask } = route;
-  const { toast, notify, dismiss } = useToast();
+  const { notify, notes } = useToast();
   const [session, reloadSession] = useSession();
   const { me, signedIn, waitingPeople } = usePerson(session, whereOf(route));
   const { state, load, online } = useServerState(signedIn, notify, reloadSession);
@@ -309,6 +314,7 @@ export function App() {
   const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); go({ project: id, task: null, modal: null }); };
   const side = project ? layout : null;
   const chatOnly = side === 'chat';
+  const placed = placeNotes(notes, chatOnly, intro.open);
   const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
   const introView = <FirstRun state={state} project={project} onLight={intro.setLit} onCreated={selectProject} onLeave={intro.leave} notify={notify} />;
   const fromRail = intro.fromRail;
@@ -330,7 +336,7 @@ export function App() {
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
         {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (
-          <Panel state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
+          <Panel notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
               <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
             </ScreenGuard>
@@ -344,7 +350,7 @@ export function App() {
         <HeldAction tasks={state.tasks} notify={notify} />
         <PluginSlot name="overlay" />
         <UpdateNotice preferences={state.desktop_updates} />
-        {toast ? <button className="toast" onClick={() => { toast.act?.(); dismiss(); }}>{toast.text}</button> : <MissedNote />}
+        {placed.screen}
       </div>
       </MeContext.Provider>
       </PluginActionsProvider>
@@ -355,9 +361,9 @@ export function App() {
 interface PanelProps {
   state: State; project: Project | undefined; layout: Layout | null; onLayout: (next: Layout) => void;
   tabs: View[]; view: View; onPick: (view: View) => void; onClose: (view: View) => void; follow: boolean; onFollow: (on: boolean) => void;
-  notify: Notify; children: ReactNode;
+  notify: Notify; notes: ReactNode; children: ReactNode;
 }
-function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, follow, onFollow, notify, children }: PanelProps) {
+function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, follow, onFollow, notify, notes, children }: PanelProps) {
   const t = useT();
   const labels = viewLabels(t);
   const label = (v: View) => (isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : labels[v]);
@@ -372,6 +378,7 @@ function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, 
         </PanelBar>
       )}
       <div className="panel-body work-area" onPointerDownCapture={personTouched} onKeyDownCapture={personTouched} onWheelCapture={personTouched}><PluginSlot name={`${view}:top`} /><DraftCard notify={notify} />{children}<PluginSlot name={`${view}:bottom`} /></div>
+      {notes}
     </div>
   );
 }
