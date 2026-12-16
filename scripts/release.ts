@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import {
-  CANARIES_KEPT, MAIN_REF, PUBLISH_AFTER, RECORD_FORMAT, RELEASE_BRANCHES, RELEASE_WORKFLOW, UPDATE_CHANNEL, VERSION_TAG,
-  canariesNewestFirst, canariesToPrune, canaryCore, canaryStamp, canaryTag, chooseParts, jobsToRun, kindOfTag, newestStable,
-  nextAttempt, platformsOf, readParts, readRecord, releaseOfTag, splitNames, unmetJobs,
+  CANARIES_KEPT, PUBLISH_AFTER, RECORD_FORMAT, RELEASE_BRANCHES, RELEASE_WORKFLOW, UPDATE_CHANNEL, VERSION_TAG,
+  canariesNewestFirst, canariesToPrune, canaryCore, canaryStamp, canaryTag, chooseParts, claimedCommit, jobsToRun, kindOfTag,
+  newestStable, nextAttempt, platformsOf, readParts, readRecord, releaseOfTag, splitNames, startCommand, tagRef, unmetJobs,
   type CanaryRecord, type JobResults, type Kind, type PublishAfter, type StableRecord,
 } from './release-rules.js';
 
@@ -66,14 +66,8 @@ function githubRelease(repo: string, tag: string): ReleaseState | null {
   return read?.success ? read.data : null;
 }
 
-function requireMainDispatch() {
-  const workflowRef = `${required('GITHUB_REPOSITORY')}/.github/workflows/${RELEASE_WORKFLOW}@${MAIN_REF}`;
-  const fromMain = process.env.GITHUB_REF === MAIN_REF && process.env.GITHUB_WORKFLOW_REF === workflowRef;
-  if (process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || !fromMain) fail(`releases are built only by ${workflowRef}, started by hand`);
-}
-
 function pinTag(tag: string): string {
-  const ref = `refs/tags/${tag}`;
+  const ref = tagRef(tag);
   git('fetch', '--quiet', '--no-tags', 'origin', `+${ref}:${ref}`, ...branchRefspecs);
   const tagObject = git('rev-parse', ref);
   const commit = git('rev-parse', `${ref}^{commit}`);
@@ -99,11 +93,11 @@ function checkGithubRelease(kind: Kind, repo: string, tag: string) {
 }
 
 function intake() {
-  requireMainDispatch();
   const repo = required('GITHUB_REPOSITORY');
   const claim = required('CLAIM');
   const kind = kindOfTag(claim);
-  const commit = pinTag(claim);
+  const run = { repo, event: process.env.GITHUB_EVENT_NAME, ref: process.env.GITHUB_REF, workflowRef: process.env.GITHUB_WORKFLOW_REF, sha: process.env.GITHUB_SHA };
+  const commit = claimedCommit(run, claim, pinTag(claim));
   const record = readRecord(git('tag', '-l', claim, '--format=%(contents)'), claim, commit);
   checkBranch(kind, commit);
   const release = releaseOfTag(claim);
@@ -147,8 +141,8 @@ function checkTree(commit: string, tag: string) {
 }
 
 function startBuild(tag: string) {
-  sh(['gh', 'workflow', 'run', RELEASE_WORKFLOW, '--ref', MAIN_REF.replace('refs/heads/', ''), '-f', `tag=${tag}`]);
-  print(`${RELEASE_WORKFLOW} is building ${tag} from main`);
+  sh(startCommand(tag));
+  print(`${RELEASE_WORKFLOW} is building ${tag} from the tag itself`);
 }
 
 function claimVersion() {

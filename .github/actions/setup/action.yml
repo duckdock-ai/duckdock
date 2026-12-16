@@ -6,7 +6,7 @@ inputs:
     description: The folder whose bun.lock is installed.
     default: .
   cache:
-    description: Use any cache at all, the Bun executable and the download cache. 'false' for a release run, which builds a claimed commit in the scope of the default branch.
+    description: Use any cache at all, the Bun executable and the download cache. 'false' for a release run, which builds a claimed commit on its claim tag.
     default: 'true'
   save-cache:
     description: Write the download cache after a miss. Honoured only on a push to a branch.

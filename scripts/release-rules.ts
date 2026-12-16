@@ -6,7 +6,6 @@ export const CANARY_TAG = /^v(\d+\.\d+\.\d+)-canary\.(\d{12})$/;
 export const CANARIES_KEPT = 5;
 export const RECORD_FORMAT = 1;
 export const RELEASE_WORKFLOW = 'release.yml';
-export const MAIN_REF = 'refs/heads/main';
 export const RELEASE_BRANCHES = ['main', 'release/*'];
 const STAMP_LENGTH = 'YYYYMMDDHHmm'.length;
 
@@ -118,6 +117,24 @@ export function readRecord(message: string, tag: string, commit: string): ClaimR
   if (record.version !== named?.[1] || record.commit !== commit) throw new Error(`the record of ${tag} is for a different version or commit`);
   if (record.kind === 'stable' && record.attempt !== Number(named[2])) throw new Error(`the record of ${tag} is for attempt ${record.attempt}`);
   return record;
+}
+
+export const tagRef = (tag: string): string => `refs/tags/${tag}`;
+
+export function startCommand(tag: string): string[] {
+  kindOfTag(tag);
+  return ['gh', 'workflow', 'run', RELEASE_WORKFLOW, '--ref', tag, '-f', `tag=${tag}`];
+}
+
+export type ReleaseRun = { repo: string; event?: string; ref?: string; workflowRef?: string; sha?: string };
+
+export function claimedCommit(run: ReleaseRun, claim: string, tagCommit: string): string {
+  kindOfTag(claim);
+  const ref = tagRef(claim);
+  const workflowRef = `${run.repo}/.github/workflows/${RELEASE_WORKFLOW}@${ref}`;
+  if (run.event !== 'workflow_dispatch' || run.ref !== ref || run.workflowRef !== workflowRef) throw new Error(`${claim} is built only by ${workflowRef}, started by hand on the tag`);
+  if (run.sha !== tagCommit) throw new Error(`the run is on ${run.sha ?? 'no commit'}, but ${claim} points at ${tagCommit}`);
+  return tagCommit;
 }
 
 export function releaseOfTag(tag: string): { tag: string; version: string; kind: Kind } {

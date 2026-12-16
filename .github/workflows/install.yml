@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       commit:
-        description: The commit to install; the release workflow passes its claimed commit.
+        description: The claimed commit, which release.yml passes to mark a release run (no cache). The jobs check out the run's own commit, github.sha, which the intake proved is this one.
         type: string
         required: true
 
@@ -33,7 +33,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install Bun from package.json
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -64,7 +64,7 @@ jobs:
       - name: Check out the commit with every tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install Bun from package.json

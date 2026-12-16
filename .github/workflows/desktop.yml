@@ -20,7 +20,7 @@ on:
         type: string
         required: true
       commit:
-        description: The claimed commit to build.
+        description: The claimed commit, which marks a release run (no cache). The job checks out the run's own commit, github.sha, which the intake proved is this one.
         type: string
         required: true
       version:
@@ -63,7 +63,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
