@@ -13,10 +13,16 @@ const GITHUB_ACTIONS_APP_ID = 15368;
 const ADMIN_ROLE_ID = 5;
 const RETENTION_DAYS = 30;
 const VERSION_TAGS = 'refs/tags/v*';
-const CANARY_TAGS = 'refs/tags/v*-canary.*';
+const CANARY_TAG_PATTERN = 'v*-canary.*';
+const CANARY_TAGS = `refs/tags/${CANARY_TAG_PATTERN}`;
+const CLAIM_TAG_PATTERN = 'v*-rc.*';
 const RELEASE_BRANCHES = 'refs/heads/release/*';
 const RELEASE_ENVIRONMENT = 'release';
-const RELEASE_CONTROLLER_BRANCH = 'main';
+const RELEASE_REFS = [
+  { name: 'main', type: 'branch' },
+  { name: CLAIM_TAG_PATTERN, type: 'tag' },
+  { name: CANARY_TAG_PATTERN, type: 'tag' },
+];
 const CODE_SCANNING_TOOL = 'CodeQL';
 const GITHUB_OWNERS = ['actions', 'github'];
 const ACTION_USE = /uses:\s*([\w.-]+)\/([\w.-]+)((?:\/[\w.-]+)*)@([\w.-]+)/g;
@@ -191,10 +197,12 @@ function releaseEnvironment() {
   });
   const policies = `${base}/environments/${RELEASE_ENVIRONMENT}/deployment-branch-policies`;
   const known = apply ? rows(fields(gh('GET', policies), policies).branch_policies, policies) : [];
-  const wanted = (one: Record<string, unknown>) => one.name === RELEASE_CONTROLLER_BRANCH && one.type === 'branch';
-  for (const other of known.filter((one) => !wanted(one))) call('DELETE', `${policies}/${String(other.id)}`);
-  if (known.some(wanted)) process.stdout.write(`\nthe ${RELEASE_ENVIRONMENT} environment already admits the branch ${RELEASE_CONTROLLER_BRANCH}\n`);
-  else call('POST', policies, { name: RELEASE_CONTROLLER_BRANCH, type: 'branch' });
+  const listed = (one: Record<string, unknown>) => RELEASE_REFS.some((ref) => ref.name === one.name && ref.type === one.type);
+  for (const other of known.filter((one) => !listed(one))) call('DELETE', `${policies}/${String(other.id)}`);
+  for (const ref of RELEASE_REFS) {
+    if (known.some((one) => one.name === ref.name && one.type === ref.type)) process.stdout.write(`\nthe ${RELEASE_ENVIRONMENT} environment already admits the ${ref.type} ${ref.name}\n`);
+    else call('POST', policies, ref);
+  }
 }
 
 function defaultBranchExists(): boolean {

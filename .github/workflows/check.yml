@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       commit:
-        description: The commit to check; the release workflow passes its claimed commit.
+        description: The claimed commit, which release.yml passes to mark a release run (no cache). The jobs check out the run's own commit, github.sha, which the intake proved is this one.
         type: string
         required: true
 
@@ -28,7 +28,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
@@ -46,7 +46,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
@@ -79,7 +79,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
@@ -103,7 +103,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
@@ -125,7 +125,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Set up Bun and the dependencies
         uses: ./.github/actions/setup
@@ -142,7 +142,7 @@ jobs:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: actionlint over every workflow
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color

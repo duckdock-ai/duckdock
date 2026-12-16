@@ -50,16 +50,22 @@ the first public commit; history before it is not published.
 The ruleset **version tags** lets only an admin create, move or delete a `v*` tag other than a canary.
 The ruleset **canary tags** lets the canary workflow create one, and nobody move or delete one.
 
+A release run starts on its claim tag or canary tag, so the `release` environment admits these refs and
+nothing else: the branch `main`, the tags `v*-rc.*` and the tags `v*-canary.*`.
+
 ## The release pipeline
 
-`release.yml` is one build graph for a stable version and for a canary. It is started on `main` by hand
-(`workflow_dispatch`) with a claim tag; the workflows and scripts come from `main`, the code under test
-is the claimed commit. It refuses to run anywhere else.
+`release.yml` is one build graph for a stable version and for a canary. It is started by hand
+(`workflow_dispatch`) on the claim tag itself (`--ref vX.Y.Z-rc.N` or `--ref vX.Y.Z-canary.<stamp>`), with
+the same tag as its input. The run's commit, `github.sha`, is the claimed commit: every job checks out
+that commit and nothing else, and the workflows and scripts the run uses come from it too. It refuses to
+run anywhere else.
 
-1. **Intake** (`bun scripts/release.ts intake`): the run is the one on `main`; the tag is annotated and the
-   same on GitHub as fetched; its commit is on `main` (a canary) or on `main` or a `release/*` branch (a
-   stable version); its record matches the tag; a canary owns one draft pre-release; `vX.Y.Z` is not
-   published yet. For a stable version, the claimed tree carries `X.Y.Z` in both manifests and a
+1. **Intake** (`bun scripts/release.ts intake`): the run was started by hand on `refs/tags/<the tag>`,
+   from that tag's `release.yml`; the tag is annotated and the same on GitHub as fetched, and it points at
+   `github.sha`, which is the commit the run reads; that commit is on `main` (a canary) or on `main` or a
+   `release/*` branch (a stable version); its record matches the tag; a canary owns one draft pre-release;
+   `vX.Y.Z` is not published yet. For a stable version, the claimed tree carries `X.Y.Z` in both manifests and a
    `## X.Y.Z` section in the changelog. Intake writes the kind (`stable` or `canary`), the update
    channel (`latest` or `canary`), the parts and whether each job runs.
 2. **Parts.** Every part is built unless the claim left it out (`--only`, `--add`, `--drop`):
@@ -85,6 +91,22 @@ is the claimed commit. It refuses to run anywhere else.
    platform's update description would break that platform's updates.
 6. **Gate: release finished** closes the run: every job, publication included, ended as the claim asks.
 
+Because the run takes its workflows and scripts from the tagged commit, a tag cut from an older commit
+runs that commit's pipeline, not `main`'s:
+
+- a fix to `release.yml`, to `check.yml`, `install.yml` or `desktop.yml`, or to `scripts/release.ts` reaches
+  a claim only when the claimed commit has it. A claim on `release/X.Y` builds with the pipeline of that
+  branch; bring the pipeline fix to the branch by pull request first.
+- a commit older than the start of releases on the tag (0.1.4 and before) carries an intake that accepts
+  only a run on `main`, so a claim on it is refused. Before claiming a patch of such a version, bring this
+  pipeline to its `release/X.Y` branch.
+- the refusal of a commit that is not on `main` or `release/*` comes from the intake of the claimed commit
+  itself, so it guards against mistakes. What keeps unreviewed code out of a stable release is who may
+  create the tag: a claim tag only an admin (**version tags**), and its draft still waits for the approval
+  in the `release` environment. **canary tags** stops a canary tag from moving or being deleted, not from
+  being created, so anyone who can write to the repository can tag a commit as a canary; it goes out only
+  as a pre-release, which stable users never see.
+
 Two stable runs never overlap (`duckdock-stable-build`), and two canary builds never overlap
 (`duckdock-canary-build`); a canary never queues a stable version behind it. Every attached file has a
 build provenance attestation: `gh attestation verify <file> --repo duckdock-ai/duckdock`.
@@ -97,7 +119,8 @@ build provenance attestation: `gh attestation verify <file> --repo duckdock-ai/d
    in both manifests. Open a pull request "Release X.Y.Z" and merge it.
 3. **Claim.** On the merged commit (`git switch main && git pull`), `bun scripts/release.ts claim X.Y.Z`
    says which claim it would make; add `--apply` to tag `vX.Y.Z-rc.N`, push the tag and start
-   `release.yml` on `main` with it. `--drop=install` (or `--only=…`, `--add=…`) changes the parts.
+   `release.yml` on the tag (`gh workflow run release.yml --ref vX.Y.Z-rc.N -f tag=vX.Y.Z-rc.N`). Only an
+   admin can push the tag. `--drop=install` (or `--only=…`, `--add=…`) changes the parts.
 4. **Approve.** When the gate is green the run waits in the `release` environment. Approve it; it
    creates the draft `vX.Y.Z`.
 5. **Publish.** Read the draft, install a package if you want, then publish it by hand. Publishing creates
@@ -117,6 +140,9 @@ Only when the fix cannot wait for the next version from `main`.
    (`bun scripts/version.ts bump patch --apply` on the branch).
 3. **Claim on the branch**: on the merged commit of `release/X.Y`, `bun scripts/release.ts claim X.Y.Z+1
    --apply`. Admission accepts a commit of a `release/*` branch; the rest is a stable release as above.
+   The run uses the workflows and scripts of that commit, so the branch needs the release pipeline of
+   `main` (see [The release pipeline](#the-release-pipeline)); bring it over by pull request when it
+   differs.
 4. **Bring the fix to `main`**: cherry-pick the merged commit onto a branch from `main` and open a pull
    request, so the next version from `main` has it too.
 
@@ -126,9 +152,9 @@ Only when the fix cannot wait for the next version from `main`.
 cuts at most one new canary a day; a run by hand can cut one at any time:
 
 - the tip of `main` is already the last canary's commit: when that canary is still an unpublished draft
-  and no build of it is running, its build is started again; otherwise the day is a no-op;
+  and no build of it is running, its build is started again on its tag; otherwise the day is a no-op;
 - otherwise it tags `vX.Y.Z-canary.<stamp>` on the tip of `main`, creates its draft pre-release with the
-  notes since the previous canary, and starts `release.yml` with it. A canary started by hand waits for
+  notes since the previous canary, and starts `release.yml` on that tag. A canary started by hand waits for
   every part unless *publish_after* is set to `build`; the daily one publishes once its packages are built
   and smoked.
 
@@ -176,7 +202,8 @@ checked against the code by `bun run docs` (part of `bun run check`); see the do
 
 `bun scripts/repo-settings.ts` prints every setting of the repository on GitHub: merge methods,
 security features, the Actions policy (SHA-pinned actions only, from an allowed list it reads from the
-workflows), labels, the `release` environment (its approver, and `main` as the only branch it serves),
+workflows), labels, the `release` environment (its approver, and the only refs it serves: the branch `main`, the
+claim tags `v*-rc.*` and the canary tags `v*-canary.*`; it deletes any other),
 the rulesets and CodeQL's default setup. It also deletes a label that is not in its list, unless an
 open issue or pull request carries it; then it names the label and keeps it. It sends
 nothing unless given `--apply`, and running it twice changes nothing more. The names of the required

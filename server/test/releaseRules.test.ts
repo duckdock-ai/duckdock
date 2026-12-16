@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { z } from 'zod';
 import {
-  PARTS, canariesToPrune, canaryCore, canaryStamp, canaryTag, chooseParts, jobsToRun, nextAttempt, platformsOf, readParts,
-  readRecord, releaseOfTag, unmetJobs, type Part,
+  PARTS, RELEASE_WORKFLOW, canariesToPrune, canaryCore, canaryStamp, canaryTag, chooseParts, claimedCommit, jobsToRun, nextAttempt,
+  platformsOf, readParts, readRecord, releaseOfTag, startCommand, unmetJobs, type Part, type ReleaseRun,
 } from '../../scripts/release-rules.js';
 
 const COMMIT = 'a'.repeat(40);
@@ -93,5 +96,57 @@ describe('canaries', () => {
     const canaries = ['v0.1.1-canary.202612100641', 'v0.1.1-canary.202612110641', 'v0.1.1-canary.202612120641', 'v0.1.2-canary.202612130641', 'v0.1.2-canary.202612140641', 'v0.1.1-canary.202612090641', 'v0.1.1-canary.202612080641'];
     expect(canariesToPrune([...canaries, 'v0.1.0', 'v0.2.0-rc.1'])).toEqual(['v0.1.1-canary.202612090641', 'v0.1.1-canary.202612080641']);
     expect(canariesToPrune(canaries.slice(0, 5))).toEqual([]);
+  });
+});
+
+describe('a release starts on its own tag', () => {
+  const REPO = 'duckdock-ai/duckdock';
+  const CLAIM = 'v0.2.0-rc.1';
+  const CANARY = 'v0.1.1-canary.202612140641';
+  const runOn = (tag: string, change: Partial<ReleaseRun> = {}): ReleaseRun => ({
+    repo: REPO, event: 'workflow_dispatch', ref: `refs/tags/${tag}`, workflowRef: `${REPO}/.github/workflows/${RELEASE_WORKFLOW}@refs/tags/${tag}`, sha: COMMIT, ...change,
+  });
+
+  test('a claim and a canary are started on the tag they name', () => {
+    expect(startCommand(CLAIM)).toEqual(['gh', 'workflow', 'run', RELEASE_WORKFLOW, '--ref', CLAIM, '-f', `tag=${CLAIM}`]);
+    expect(startCommand(CANARY)).toEqual(['gh', 'workflow', 'run', RELEASE_WORKFLOW, '--ref', CANARY, '-f', `tag=${CANARY}`]);
+    expect(() => startCommand('v0.2.0')).toThrow(/not a release tag/);
+  });
+
+  test('the claimed commit is the commit of the run when the run is on the tag', () => {
+    expect(claimedCommit(runOn(CLAIM), CLAIM, COMMIT)).toBe(COMMIT);
+    expect(claimedCommit(runOn(CANARY), CANARY, COMMIT)).toBe(COMMIT);
+  });
+
+  test('a run on main, on a branch named like the tag, on another tag or not by hand is refused', () => {
+    const onMain = runOn(CLAIM, { ref: 'refs/heads/main', workflowRef: `${REPO}/.github/workflows/${RELEASE_WORKFLOW}@refs/heads/main` });
+    expect(() => claimedCommit(onMain, CLAIM, COMMIT)).toThrow(/started by hand on the tag/);
+    const branch = runOn(CLAIM, { ref: `refs/heads/${CLAIM}`, workflowRef: `${REPO}/.github/workflows/${RELEASE_WORKFLOW}@refs/heads/${CLAIM}` });
+    expect(() => claimedCommit(branch, CLAIM, COMMIT)).toThrow(/started by hand on the tag/);
+    expect(() => claimedCommit(runOn('v0.2.0-rc.2'), CLAIM, COMMIT)).toThrow(/started by hand on the tag/);
+    expect(() => claimedCommit(runOn(CLAIM, { workflowRef: `${REPO}/.github/workflows/other.yml@refs/tags/${CLAIM}` }), CLAIM, COMMIT)).toThrow(/started by hand on the tag/);
+    expect(() => claimedCommit(runOn(CLAIM, { repo: 'someone/fork' }), CLAIM, COMMIT)).toThrow(/started by hand on the tag/);
+    expect(() => claimedCommit(runOn(CLAIM, { event: 'push' }), CLAIM, COMMIT)).toThrow(/started by hand on the tag/);
+    expect(() => claimedCommit(runOn('v0.2.0'), 'v0.2.0', COMMIT)).toThrow(/not a release tag/);
+  });
+
+  test('a run whose commit is not the one the tag points at is refused', () => {
+    expect(() => claimedCommit(runOn(CLAIM, { sha: 'b'.repeat(40) }), CLAIM, COMMIT)).toThrow(/points at/);
+    expect(() => claimedCommit(runOn(CLAIM, { sha: undefined }), CLAIM, COMMIT)).toThrow(/no commit/);
+  });
+
+  test('every checkout of the release graph takes the run\'s own commit', () => {
+    const workflows = resolve(import.meta.dirname, '../../.github/workflows');
+    const step = z.object({ uses: z.string().optional(), with: z.record(z.string(), z.unknown()).optional() }).loose();
+    const job = z.object({ uses: z.string().optional(), steps: z.array(step).optional() }).loose();
+    const workflow = z.object({ jobs: z.record(z.string(), job) }).loose();
+    const read = (file: string) => workflow.parse(Bun.YAML.parse(readFileSync(join(workflows, file), 'utf8')));
+    const called = Object.values(read(RELEASE_WORKFLOW).jobs).flatMap((one) => (one.uses?.startsWith('./.github/workflows/') ? [one.uses.slice('./.github/workflows/'.length)] : []));
+    expect(called).toEqual(expect.arrayContaining(['check.yml', 'install.yml', 'desktop.yml']));
+    const refs = [RELEASE_WORKFLOW, ...called].flatMap((file) => Object.values(read(file).jobs).flatMap((one) => (one.steps ?? [])
+      .filter((one) => one.uses?.startsWith('actions/checkout@'))
+      .map((one) => `${file}: ${String(one.with?.ref)}`)));
+    expect(refs.length).toBeGreaterThan(called.length);
+    expect(refs.filter((ref) => !ref.endsWith(': ${{ github.sha }}'))).toEqual([]);
   });
 });

@@ -39,7 +39,7 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: true
-      - name: Tag main, draft the pre-release and start release.yml, unless main has not moved
+      - name: Tag main, draft the pre-release and start release.yml on the tag, unless main has not moved
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH_AFTER: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_after || 'build' }}
