@@ -5,8 +5,16 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### New
+
+- Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with
+  an Open button.
+
 ### Fixed
 
+- A connection's budget stops a task run that uses it up while it works, at the run's next tool call. The task
+  goes to Stopped with the same "Budget for … is used up" reason as a run refused at its start. Before, the budget
+  was checked only when a run started, so a running run went on spending past it.
 - Until someone picks a language, DuckDock speaks the language of the browser that opened it, as the sign-in
   screen already did: a Russian browser no longer signs in to an English DuckDock. Picking a language in
   Settings or in the introduction keeps it whatever the browser says.
