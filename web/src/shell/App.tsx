@@ -61,7 +61,7 @@ import { screenHeld } from '../platform/unsaved';
 import { personBusy, personTouched } from '../platform/attention';
 import { dictionaries, I18nProvider, useT, type Dict, type Language } from '../platform/i18n';
 import { ProjectDialog } from '../projects/Modals';
-import { hostsView } from '../settings/HostOffer';
+import { HostDialog, hostsView } from '../settings/HostOffer';
 import { PipelineEditor } from '../flows/PipelineEditor';
 import { CustomizePage, SettingsPage } from '../settings/Settings';
 import { ConfirmHost } from '../platform/confirm';
@@ -437,7 +437,7 @@ function ProjectScreen({ project, tasks, route, go, notify }: { project: Project
   const { view } = route;
   if (view === 'week') return <WeekPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'memory') return <MemoryPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
-  if (view === 'pulls') return <PullRequests key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
+  if (view === 'pulls') return <PullRequests key={project.id} project={project} tasks={tasks} connect={(onClose) => <HostDialog service="github" site="" own={false} onClose={onClose} notify={notify} />} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
   return <ReviewPage key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
 }
 

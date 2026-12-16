@@ -38,7 +38,7 @@ const whose = z.enum(CONNECTION_OWNERS).optional();
 const labelOf = (host: HostService) => serviceSpec(host)?.name ?? host;
 const nameFor = (host: HostService, site: string) => (site === builtInApp(host).site ? labelOf(host) : `${labelOf(host)} · ${hostOf(site)}`);
 
-function appReady(host: HostService, site: string): { ready: boolean; reason: string } {
+export function appReady(host: HostService, site: string): { ready: boolean; reason: string } {
   const app = builtInApp(host);
   if (site !== app.site) return { ready: true, reason: '' };
   const ready = !!app.clientId && (host !== 'github' || !!app.slug);
@@ -62,7 +62,7 @@ function deviceOf(host: HostService): ServiceDevice {
   return device;
 }
 
-async function cliLogin(host: HostService, site: string): Promise<string> {
+export async function cliLogin(host: HostService, site: string): Promise<string> {
   const cli = CLIS[host];
   const said = await run(cli.command, cli.login(hostOf(site))).catch(() => '');
   if (host === 'gitlab') return String(readJson(said, z.object({ username: z.string() }), { username: '' }).username);
