@@ -10,9 +10,6 @@ version is cut is in `RELEASING.md`.
 - When the data folder was written by a newer DuckDock, the app says so in one sentence, "This data was made by a
   newer version of DuckDock. Install the newest version.", with a button that opens the releases page. The
   server's log is under "Show details" instead of a 40-line stack in the message.
-- On Windows, stopping an agent's shell command, a background process or a shell a crashed server left running
-  now ends the program and everything it started. Before, the stop sent a Unix signal to a process group that
-  Windows does not have, and the programs kept running.
 
 ### New
 
