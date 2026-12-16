@@ -4,11 +4,11 @@ import { z } from 'zod';
 import { announce } from '../platform/bus.js';
 import { queueChanged } from '../platform/lifecycle.js';
 import { CommandError, define, leadDrafted, mayManage, type Actor } from '../platform/command.js';
-import { DEFAULT_LOOPS, getConnection, getSetting, saveLanguage, setSetting } from '../db.js';
+import { DEFAULT_LOOPS, getConnection, getSetting, keepLanguage, languageChosen, saveLanguage, setSetting } from '../db.js';
 import { MAX_LOOPS } from '../shapes/pipeline.shared.js';
 import { present } from '../platform/present.shared.js';
 import { SERVICE_ROLE_IDS, SERVICE_ROLES, serviceKeys, type ServiceRole } from './serviceRoles.shared.js';
-import { LANGUAGES, getLanguage, m } from '../platform/i18n.js';
+import { LANGUAGES, getLanguage, languageOfLocale, m } from '../platform/i18n.js';
 import { starterAgentsFollow } from './starterLanguage.js';
 
 const HOST = 'host';
@@ -52,12 +52,14 @@ const MAX_HOLD_REPEATS = 20;
 const MAX_MACHINE_OWN_STEPS = 128;
 const MAX_MEMORY_FLOOR_MB = 1_048_576;
 const countUpTo = (max: number) => z.string().trim().regex(/^\d*$/).refine((v) => v === '' || (Number(v) >= 1 && Number(v) <= max), `empty or 1 to ${max}`);
+const MAX_LOCALE_CHARS = 64;
 function changeLanguage(value: string) {
   const from = getLanguage();
   const to = z.enum(LANGUAGES).parse(value);
   saveLanguage(to);
   starterAgentsFollow(from, to);
 }
+const pickedLanguage = () => (languageChosen() ? getLanguage() : '');
 interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void; drafted?: true; limitsQueue?: true }
 const SERVICE_MODEL_SET = 'serviceModel.set';
 export const SERVICE_MODELS_MARK = 'service_models';
@@ -71,7 +73,7 @@ const serviceSettings = (): Setting[] => SERVICE_ROLE_IDS.flatMap((role) => {
 });
 export const SETTINGS: Setting[] = [
   { key: THEME_SETTING, description: 'The colour scheme of the interface for everyone of this DuckDock: system (follow the computer), dark or light.', value: z.enum(THEMES), fallback: DEFAULT_THEME },
-  { key: 'language', description: 'Language of the interface and of what DuckDock writes: ru or en.', value: z.enum(LANGUAGES), fallback: 'ru', read: getLanguage, write: changeLanguage },
+  { key: 'language', description: 'Language of the interface and of what DuckDock writes: ru or en. Empty until someone picks one: until then DuckDock speaks the language of the browser that opened it.', value: z.enum(LANGUAGES), fallback: '', read: pickedLanguage, write: changeLanguage },
   { key: HOST, description: 'The name or address of the machine DuckDock runs on, as people reach it: the addresses of the processes it starts for tasks are built from it.', value: z.string().trim().min(1).max(MAX_HOST_CHARS), fallback: 'localhost' },
   { key: OWN_STEPS, limitsQueue: true, description: "How many of DuckDock's own steps (checks, commands, merges) run at once in one project. Agents have their own limit: the project's slots.", value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_OWN_STEPS, `1 to ${MAX_OWN_STEPS}`), fallback: String(DEFAULT_OWN_STEPS) },
   { key: MACHINE_SLOTS, limitsQueue: true, description: "How many agents run at once on this whole machine, across every project, on top of each project's slots. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8.", value: countUpTo(MAX_MACHINE_SLOTS), fallback: '' },
@@ -183,6 +185,19 @@ export const configSet = define({
     const changed = read(setting) !== value.data;
     if (changed) write(setting, value.data);
     return { key: setting.key, value: value.data, changed };
+  },
+});
+export const languageFollow = define({
+  name: 'language.follow', lead: 'never', effect: 'write', description: 'Until someone picks the language of DuckDock, it speaks the language of the browser that opened it: the interface sends the locale of its browser here. Does nothing once a language is picked.',
+  input: z.object({ locale: z.string().trim().min(1).max(MAX_LOCALE_CHARS) }),
+  run: (input, actor) => {
+    if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage);
+    const from = getLanguage();
+    const to = languageOfLocale(input.locale);
+    if (languageChosen() || from === to) return { language: from, followed: false };
+    keepLanguage(to);
+    starterAgentsFollow(from, to);
+    return { language: to, followed: true };
   },
 });
 export const configUnset = define({

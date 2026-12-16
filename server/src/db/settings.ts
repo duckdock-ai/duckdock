@@ -7,6 +7,8 @@ import { agents, settings } from './schema/index.js';
 
 const LANGUAGE_BEFORE_CHOICE: Language = 'ru';
 const LANGUAGE_KEY = 'language';
+const LANGUAGE_CHOSEN_KEY = 'language_chosen';
+const CHOSEN = 'on';
 
 export const getSetting = (key: string): string | undefined => orm.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).get()?.value;
 export function setSetting(key: string, value: string) {
@@ -27,8 +29,13 @@ export function loadLanguage(): void {
   const stored = getSetting(LANGUAGE_KEY);
   setLanguage(isLanguage(stored) ? stored : firstLanguage());
 }
-export function saveLanguage(language: Language) {
+export const languageChosen = (): boolean => getSetting(LANGUAGE_CHOSEN_KEY) === CHOSEN;
+export function keepLanguage(language: Language) {
   setSetting(LANGUAGE_KEY, language);
   setLanguage(language);
   announce({ type: 'state' });
+}
+export function saveLanguage(language: Language) {
+  setSetting(LANGUAGE_CHOSEN_KEY, CHOSEN);
+  keepLanguage(language);
 }

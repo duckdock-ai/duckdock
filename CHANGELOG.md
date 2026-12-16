@@ -5,6 +5,12 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### Fixed
+
+- Until someone picks a language, DuckDock speaks the language of the browser that opened it, as the sign-in
+  screen already did: a Russian browser no longer signs in to an English DuckDock. Picking a language in
+  Settings or in the introduction keeps it whatever the browser says.
+
 ## 0.1.3 — 2026-12-15
 
 ### Fixed
