@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { startedAt } from '../../../platform/processStarted.js';
+import { killTree } from '../../../platform/serverStop.js';
 import type { Entry, SessionStore } from './sessionStore.js';
 
 export const START_TOLERANCE_MS = 2000;
@@ -42,22 +43,11 @@ export function shellLog(store: SessionStore): ShellLog {
   };
 }
 
-export function processStart(pid: number): number | null {
-  const ran = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } });
-  if (ran.status !== 0) return null;
-  const at = Date.parse(`${ran.stdout.trim()} UTC`);
-  return Number.isNaN(at) ? null : at;
-}
-
 const sameProcess = (shell: RecordedShell, began: number | null): boolean => began !== null && Math.abs(began - shell.started) <= START_TOLERANCE_MS;
 
-function killGroup(pid: number): void {
-  try { process.kill(-pid, 'SIGKILL'); } catch (gone) { if (!(gone instanceof Error)) throw gone; }
-}
-
-export function reapShells(store: SessionStore, sessionId: string, startOf: (pid: number) => number | null = processStart): void {
+export function reapShells(store: SessionStore, sessionId: string, startOf: (pid: number) => number | null = startedAt): void {
   for (const shell of liveShells(store.read(sessionId) ?? [])) {
-    if (sameProcess(shell, startOf(shell.pid))) killGroup(shell.pid);
+    if (sameProcess(shell, startOf(shell.pid))) killTree(shell.pid);
     store.append(sessionId, { kind: 'shell', pid: shell.pid, started: shell.started, live: false });
   }
 }
