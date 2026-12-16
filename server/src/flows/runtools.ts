@@ -108,7 +108,7 @@ const strings = (value: unknown): string[] => [...new Set((Array.isArray(value) 
 const reportResult: DockTool = {
   name: 'report_result',
   roles: ['work'],
-  description: 'Report what you did when the work is finished; the summary is read first. List the checks you actually ran (tests, type check, build) and whether each passed: DuckDock runs the project check itself afterwards.',
+  description: 'Report what you did when the work is finished; the summary is read first. List only checks a tool call of yours ran, and whether each passed: DuckDock compares them with your calls, then runs the project check.',
   inputSchema: {
     type: 'object',
     properties: {

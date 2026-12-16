@@ -18,6 +18,7 @@ import { neededBrief } from './handoff.js';
 import { pastAttempts } from './pastAttempts.js';
 import { earlierBrief, earlierFindings } from './reviewRounds.js';
 import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
+import { claimsBrief } from './reportLinks.js';
 
 function accepted(task: Task): string {
   const list = (of: Pick<Task, 'criteria'>) => taskCriteria(of).map((c) => `- ${c.text}`).join('\n');
@@ -75,6 +76,6 @@ export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | 
   const said = listEvents(task.id).filter((e) => e.kind === 'user').map((e) => `- ${e.text}`).join('\n');
   const ask = m()[type.ask ?? 'verdictAsk'];
   const earlier = recordsEvidence(run.at.stage.kind, EVIDENCE_KIND.review) ? earlierBrief(earlierFindings(task.id, run.at.stage.name)) : '';
-  const how = [m()[type.how ?? 'reviewHow'](base), said ? `${m().operatorSaid}\n${said}` : '', earlier].filter(Boolean).join('\n\n');
+  const how = [m()[type.how ?? 'reviewHow'](base), said ? `${m().operatorSaid}\n${said}` : '', claimsBrief(task.id), earlier].filter(Boolean).join('\n\n');
   return sessionId ? m().reviewAgain(how, input, ask) : m().reviewFirst(fresh.title, described, how, input, ask);
 }

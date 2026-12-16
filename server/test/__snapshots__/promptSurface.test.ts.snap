@@ -34,6 +34,12 @@ P7. Short sentences in the active voice: what was done, what was not, what comes
 Reply in English."
 `;
 
+exports[`the side question prompt changes only with its snapshot 1`] = `
+"This is a side question from the person during the conversation. Answer it briefly from what the conversation already holds. Do not call tools, do not continue the work and do not change anything.
+
+Question: <the question of the person>"
+`;
+
 exports[`the lead agent tool list changes only with its snapshot 1`] = `
 [
   {
@@ -2222,7 +2228,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Report what you did when the work is finished; the summary is read first. List the checks you actually ran (tests, type check, build) and whether each passed: DuckDock runs the project check itself afterwards.",
+      "description": "Report what you did when the work is finished; the summary is read first. List only checks a tool call of yours ran, and whether each passed: DuckDock compares them with your calls, then runs the project check.",
       "effect": null,
       "input": {
         "properties": {
@@ -3275,7 +3281,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Report what you did when the work is finished; the summary is read first. List the checks you actually ran (tests, type check, build) and whether each passed: DuckDock runs the project check itself afterwards.",
+      "description": "Report what you did when the work is finished; the summary is read first. List only checks a tool call of yours ran, and whether each passed: DuckDock compares them with your calls, then runs the project check.",
       "effect": null,
       "input": {
         "properties": {
@@ -4707,10 +4713,4 @@ Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, 
     "name": "ToolCall",
   },
 ]
-`;
-
-exports[`the side question prompt changes only with its snapshot 1`] = `
-"This is a side question from the person during the conversation. Answer it briefly from what the conversation already holds. Do not call tools, do not continue the work and do not change anything.
-
-Question: <the question of the person>"
 `;

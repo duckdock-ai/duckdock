@@ -7,6 +7,7 @@ import { ON_BY_DEFAULT } from '../shapes/ruleDefaults.shared.js';
 const amountIn = (locale: string, unit: SpendUnit, amount: number) => (unit === 'usd' ? dollarsText(amount) : Math.round(amount).toLocaleString(locale));
 export type Language = 'ru' | 'en';
 export const LANGUAGES: Language[] = ['ru', 'en'];
+export interface ReportMissing { tasks: string[]; files: string[]; commands: string[] }
 export interface StepLimits { started: string; turns: number; minutes: number; budget: number; left: number }
 export interface OpenEpicWords { title: string; id: string; done: number; all: number; running: string[]; waiting: string[]; days: number }
 const gigabytes = (bytes: number, locale: string) => (bytes / GIB).toLocaleString(locale, { maximumFractionDigits: 1 });
@@ -646,7 +647,8 @@ const ru = {
   prepareFailed: (command: string, output: string) => `Подготовка рабочей копии не удалась: ${command}\n${output}\nИсправьте команду подготовки в настройках проекта и запустите задачу снова.`,
   checkFailed: (command: string) => `Проверка проекта не пройдена: ${command}.`,
   verdictLine: (verdict: 'pass' | 'changes'): string => (verdict === 'pass' ? '**Вердикт: замечаний нет**' : '**Вердикт: нужны правки**'),
-  reportLinksMissing: (tasks: string[], files: string[]) => ['В отчёте названо то, чего нет:', ...(tasks.length ? [`задачи, которых нет или которые не от этой задачи: ${tasks.join(', ')}`] : []), ...(files.length ? [`файлы, которых нет среди изменений рабочей копии: ${files.join(', ')}`] : [])].join('\n'),
+  claimsUnbacked: (missing: string) => `DuckDock сверил отчёт исполнителя с изменениями и вызовами инструментов, и не всё нашлось. Не верь этим пунктам на слово: проверь их сам и скажи в ревью, если заявленного нет.\n${missing}`,
+  reportLinksMissing: ({ tasks, files, commands }: ReportMissing) => ['В отчёте названо то, чего нет:', ...(tasks.length ? [`задачи, которых нет или которые не от этой задачи: ${tasks.join(', ')}`] : []), ...(files.length ? [`файлы, которых нет среди изменений рабочей копии: ${files.join(', ')}`] : []), ...(commands.length ? [`проверки, которых нет среди вызовов инструментов на этом этапе: ${commands.join(', ')}`] : [])].join('\n'),
   taskProposed: (agent: string, title: string, id: string) => `${agent} предлагает задачу «${title}» (${id}). Она в бэклоге.`,
   taskProposedStarted: (agent: string, title: string, id: string) => `${agent} ставит задачу «${title}» (${id}); она запущена.`,
   reviewHow: (base: string) => `Изменения задачи: \`git diff --cached ${base}\` (всё уже в индексе). Файлы не меняй. Если в репозитории есть файлы \`REVIEW.md\`, прочитай их от корня до папки каждого изменённого файла: это правила ревью проекта, ближайший к файлу главнее.`,
@@ -2076,7 +2078,8 @@ const en: typeof ru = {
   prepareFailed: (command, output) => `Preparing the working copy failed: ${command}\n${output}\nFix the preparation command in the project settings and run the task again.`,
   checkFailed: (command) => `Project check failed: ${command}.`,
   verdictLine: (verdict) => (verdict === 'pass' ? '**Verdict: nothing to fix**' : '**Verdict: changes needed**'),
-  reportLinksMissing: (tasks, files) => ['The report names what is not there:', ...(tasks.length ? [`tasks that do not exist or did not come from this task: ${tasks.join(', ')}`] : []), ...(files.length ? [`files that are not among the changes of the working copy: ${files.join(', ')}`] : [])].join('\n'),
+  claimsUnbacked: (missing) => `DuckDock compared the worker's report with the changes and the tool calls, and not everything was found. Do not take these points on trust: check them yourself and say in the review when what was claimed is not there.\n${missing}`,
+  reportLinksMissing: ({ tasks, files, commands }) => ['The report names what is not there:', ...(tasks.length ? [`tasks that do not exist or did not come from this task: ${tasks.join(', ')}`] : []), ...(files.length ? [`files that are not among the changes of the working copy: ${files.join(', ')}`] : []), ...(commands.length ? [`checks that no tool call of this step ran: ${commands.join(', ')}`] : [])].join('\n'),
   taskProposed: (agent, title, id) => `${agent} proposes the task "${title}" (${id}). It is in the backlog.`,
   taskProposedStarted: (agent, title, id) => `${agent} sets the task "${title}" (${id}); it has started.`,
   reviewHow: (base) => `The task's changes: \`git diff --cached ${base}\` (everything is already staged). Do not change files. If the repository has \`REVIEW.md\` files, read them from the root down to the folder of each changed file: they are the project's review rules, and the nearest one wins.`,

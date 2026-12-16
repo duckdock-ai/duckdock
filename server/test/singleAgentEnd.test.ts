@@ -39,7 +39,11 @@ const SCRIPTS: Record<string, ((n: number) => Response)> = {
   [NOTHING]: (n) => (n === 0 ? report('Nothing needed a change.') : said('Done.')),
   [IN_TEXT]: () => said(SAID_IN_TEXT),
   [OUT_OF_TURNS]: (n) => (n === 0 ? calls('Read', { file_path: 'README.md' }) : said(WHERE_STOPPED)),
-  [CLAIMS]: (n) => (n === 0 ? calls('Write', { file_path: 'claimed.txt', content: 'yes\n' }) : n === 1 ? calls('report_result', { summary: 'Wrote two files and proposed a task.', created_tasks: ['no-such-task'], changed_files: ['claimed.txt', 'ghost.txt'] }) : said('Done.')),
+  [CLAIMS]: (n) => [
+    () => calls('Write', { file_path: 'claimed.txt', content: 'yes\n' }),
+    () => calls('Bash', { command: 'git status --short' }),
+    () => calls('report_result', { summary: 'Wrote two files and proposed a task.', created_tasks: ['no-such-task'], changed_files: ['claimed.txt', 'ghost.txt'], checks: [{ command: 'git status', passed: true }, { command: 'git diff', passed: true }] }),
+  ][n]?.() ?? said('Done.'),
   [NOT_MET]: (n) => (n === 0 ? calls('report_result', { summary: 'The readme has no install steps.', criteria: [{ text: 'The readme has install steps', met: false, evidence: 'README.md has one line' }] }) : said('Done.')),
   [ASKS]: (n) => (n === 0 ? calls('ask_operator', { question: 'Which language?' }) : n === 1 ? said('I wait for the answer.') : n === 2 ? report('Greets in Spanish.') : said('Done.')),
 };
@@ -186,13 +190,15 @@ test('a coder out of turns is asked once where it stopped, and its words are in 
   expect(asked.get(OUT_OF_TURNS)).toBe(2);
 }, TEST_WITHIN_MS);
 
-test('what a report names as created or changed is checked, and what is not there is shown, not hidden', async () => {
+test('what a report names as created, changed or run is checked against the diff and the tool calls, and what is not there is shown, not hidden', async () => {
   const task = await dock.call('task.create', { project_id: projectId, title: CLAIMS, description: 'Write claimed.txt.', agent_id: coder, start: true }, idShape);
   const waits = await waiting(task.id);
-  expect(waits.evidence?.find((one) => one.kind === 'links')).toEqual({ kind: 'links', state: 'failed', open: 2 });
+  expect(waits.evidence?.find((one) => one.kind === 'links')).toEqual({ kind: 'links', state: 'failed', open: 3 });
   const events = await dock.get(`/api/tasks/${task.id}/events`, z.array(z.object({ kind: z.string(), text: z.string() })));
   const flagged = events.find((e) => e.text.startsWith('The report names what is not there'))?.text ?? '';
   expect(flagged).toContain('no-such-task');
   expect(flagged).toContain('ghost.txt');
   expect(flagged).not.toContain('claimed.txt');
+  expect(flagged).toContain('git diff');
+  expect(flagged).not.toContain('git status');
 }, TEST_WITHIN_MS);
