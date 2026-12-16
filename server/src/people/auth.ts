@@ -32,6 +32,7 @@ const SPECS: Record<Provider, Spec> = {
   codex: { bin: () => 'codex', login: ['login'], install: 'npm i -g @openai/codex' },
 };
 export const installHint = (p: Provider) => SPECS[p].install;
+export const signInLine = (p: Provider): string => [SPECS[p].bin(), ...SPECS[p].login].join(' ');
 export const programOf = (p: Provider): (() => string) => SPECS[p].bin;
 
 const LOGIN_TIMEOUT_MS = 600_000;

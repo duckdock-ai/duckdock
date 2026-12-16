@@ -10,6 +10,7 @@ import { command, type Project, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { agoText, PullFacts, PullStateIcon, useAgo } from '../platform/PullRow';
+import { PullSetup, usePullSetup, type ConnectGithub } from './PullSetup';
 
 export const PULLS_CHANGED = 'duckdock-pulls';
 const isFilter = (value: string): value is PullFilter => PULL_FILTERS.some((one) => one === value);
@@ -85,11 +86,13 @@ function PullItem({ pull, tasks, busy, onTake, onOpenTask }: ItemProps) {
   );
 }
 
-interface Props { project: Project; tasks: Task[]; onOpenTask: (id: string) => void; notify: (text: string, act?: () => void) => void }
-export function PullRequests({ project, tasks, onOpenTask, notify }: Props) {
+interface Props { project: Project; tasks: Task[]; connect: ConnectGithub; onOpenTask: (id: string) => void; notify: (text: string, act?: () => void) => void }
+export function PullRequests({ project, tasks, connect, onOpenTask, notify }: Props) {
   const t = useT();
   const [filter, setFilter] = useState<PullFilter>('open');
   const { list, reload } = usePullList(project.id, filter);
+  const { setup, reload: reloadSetup } = usePullSetup(project.id, list?.syncs.map((sync) => sync.repo).join() ?? '');
+  const needs = setup && setup.steps.length > 0 ? setup : null;
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(() => { setBusy(true); command('pull.sync', { project_id: project.id }).then(reload).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); }, [project.id, reload, notify]);
   useEffect(() => { command('pull.sync', { project_id: project.id }).then(reload, reload); }, [project.id, reload]);
@@ -106,11 +109,12 @@ export function PullRequests({ project, tasks, onOpenTask, notify }: Props) {
         <Text size="xl" weight="semibold">{t.pulls.tab}</Text>
       </header>
       {list && list.syncs.length > 0 && <SyncLine syncs={list.syncs} busy={busy} onRefresh={refresh} />}
-      <TabList value={filter} onChange={(value) => { if (isFilter(value)) setFilter(value); }} hasDivider size="sm" aria-label={t.pulls.filterAria}>
+      {needs && <PullSetup setup={needs} projectId={project.id} connect={connect} onChanged={() => { reloadSetup(); reload(); }} notify={notify} />}
+      {!needs && <TabList value={filter} onChange={(value) => { if (isFilter(value)) setFilter(value); }} hasDivider size="sm" aria-label={t.pulls.filterAria}>
         {PULL_FILTERS.map((one) => <Tab key={one} value={one} label={t.pulls.filters[one]} />)}
-      </TabList>
-      {list && !list.syncs.length && <Text color="secondary">{t.pulls.noRepos}</Text>}
-      {list && list.syncs.length > 0 && !list.pulls.length && <Text color="secondary">{t.pulls.empty[filter]}</Text>}
+      </TabList>}
+      {!needs && list && !list.syncs.length && <Text color="secondary">{t.pulls.noRepos}</Text>}
+      {!needs && list && list.syncs.length > 0 && !list.pulls.length && <Text color="secondary">{t.pulls.empty[filter]}</Text>}
       {list && list.pulls.length > 0 && (
         <ul className="pull-list">
           {list.pulls.map((pull) => <PullItem key={pull.id} pull={pull} tasks={tasks} busy={busy} onTake={take} onOpenTask={onOpenTask} />)}

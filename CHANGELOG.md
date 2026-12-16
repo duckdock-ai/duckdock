@@ -5,6 +5,13 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+### New
+
+- The Pull requests page of a project that DuckDock cannot read yet says what is missing instead of only "no pull
+  requests": a remote on GitHub, with a command that adds it and one that creates the repository with gh, and
+  access to GitHub, with Connect GitHub, the sign-in gh already has on this computer, or the command that signs
+  gh in.
+
 ## 0.1.3 — 2026-12-15
 
 ### Fixed

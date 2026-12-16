@@ -4,11 +4,12 @@ import { CommandError, define, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { mode } from '../people/people.ee.js';
 import { viewerOf, visibleConnections } from '../services/connectionOwner.js';
-import { PULL_FILTERS, isLive, livesFirst, type PullFilter, type PullList, type PullShown, type PullWaiting } from '../shapes/pulls.shared.js';
+import { PULL_FILTERS, isLive, livesFirst, type PullFilter, type PullList, type PullSetup, type PullShown, type PullWaiting } from '../shapes/pulls.shared.js';
 import { GITHUB } from './github.js';
 import { reposOf } from './repos.js';
 import { syncProject } from './sync.js';
 import { takePull } from './take.js';
+import { pullSetupSteps } from './pullSetup.js';
 
 const loginsOf = (viewer: string): string[] => [...new Set(visibleConnections(viewer).filter((c) => c.service === GITHUB && c.ok && c.account).map((c) => c.account))];
 
@@ -40,6 +41,18 @@ export const pullList = define({
     const pulls = livesFirst(rows.map(shownPull)).filter((pull) => FILTERS[filter](pull, logins));
     const syncs = places.map((place) => { const sync = syncOf(place); return { repo: place.repo, polled: sync?.polled ?? null, problem: sync?.problem ?? '', limited_until: sync?.rate_reset ?? null }; });
     return { pulls, syncs, logins };
+  },
+});
+
+export const pullSetup = define({
+  name: 'pull.setup',
+  effect: 'read',
+  description: 'What a project still needs before its pull requests can be read: a remote on GitHub (the folder, the remotes it has on other hosts, a command that adds a remote for a repository that exists and one that creates the repository with gh and pushes) and access to GitHub (whether DuckDock\'s GitHub app is ready, and for someone whose role may manage DuckDock whether gh is installed, the login it is signed in with and the command that signs it in). No steps means nothing is missing. Nothing changes.',
+  input: z.object({ project_id: z.string() }),
+  run: async ({ project_id }, actor): Promise<PullSetup> => {
+    const project = getProject(project_id);
+    if (!project) throw new CommandError('not_found', m().taskNeedsProjectAndTitle);
+    return { steps: await pullSetupSteps(project, actor) };
   },
 });
 

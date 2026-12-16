@@ -47,6 +47,10 @@ export interface PullShown {
 
 export interface PullSyncShown { repo: string; polled: number | null; problem: string; limited_until: number | null }
 export interface PullList { pulls: PullShown[]; syncs: PullSyncShown[]; logins: string[] }
+export interface PullRemoteStep { kind: 'remote'; folder: string; others: { remote: string; host: string }[]; add: string; create: string }
+export interface PullAccessStep { kind: 'access'; app: boolean; gh: { installed: boolean; login: string; sign_in: string } | null }
+export type PullSetupStep = PullRemoteStep | PullAccessStep;
+export interface PullSetup { steps: PullSetupStep[] }
 export interface PullWaiting { kind: PullWait; pull: PullShown; text?: string }
 
 export const isLive = (pull: { state?: string }): boolean => pull.state === 'open' || pull.state === 'draft';
