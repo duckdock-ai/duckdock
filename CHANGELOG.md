@@ -7,10 +7,18 @@ version is cut is in `RELEASING.md`.
 
 ### New
 
+- Each change the lead agent makes shows in the chat as a short card, such as "Created a task "…"", with
+  an Open button.
 - The Pull requests page of a project that DuckDock cannot read yet says what is missing instead of only "no pull
   requests": a remote on GitHub, with a command that adds it and one that creates the repository with gh, and
   access to GitHub, with Connect GitHub, the sign-in gh already has on this computer, or the command that signs
   gh in.
+
+### Fixed
+
+- A connection's budget stops a task run that uses it up while it works, at the run's next tool call. The task
+  goes to Stopped with the same "Budget for … is used up" reason as a run refused at its start. Before, the budget
+  was checked only when a run started, so a running run went on spending past it.
 
 ## 0.1.3 — 2026-12-15
 

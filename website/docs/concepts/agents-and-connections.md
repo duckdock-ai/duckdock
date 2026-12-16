@@ -175,7 +175,8 @@ whole organization. An Admin key is created in the organization settings of the 
 `connection.costs` gives the same figure.
 
 An agent without its own connection moves to the next working one if the first did not pass the check or ran
-out of budget. What happens when a provider stops accepting requests is in
+out of budget. A run that uses up the budget while it works stops at its next tool call, and the task goes to
+Stopped with the same "Budget for … is used up" reason. What happens when a provider stops accepting requests is in
 [What happens at a provider limit](../guides/provider-limits.md).
 
 ## An outside agent

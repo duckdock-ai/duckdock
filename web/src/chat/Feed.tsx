@@ -134,14 +134,14 @@ export function AgentText({ text, past = false }: { text: string; past?: boolean
 }
 
 export type FeedItem = { kind: 'line'; line: ChatLine } | { kind: 'answer'; id: number; ts: number; parts: AnswerPart[] };
-const ANSWER_ROLES = new Set<string>(['agent', 'thinking', 'tool', 'plan']);
+const ANSWER_ROLES = new Set<string>(['agent', 'thinking', 'tool', 'plan', 'action']);
 
 function joined(parts: AnswerPart[], line: ChatLine) {
   const last = parts.at(-1);
   if (line.role === 'tool' && last?.kind === 'steps') last.lines.push(line);
   else if (line.role === 'tool') parts.push({ kind: 'steps', id: line.id, lines: [line] });
   else if (line.role === 'agent') parts.push({ kind: 'text', line });
-  else if (line.role === 'thinking' || line.role === 'plan') parts.push({ kind: line.role, line });
+  else if (line.role === 'thinking' || line.role === 'plan' || line.role === 'action') parts.push({ kind: line.role, line });
 }
 
 export function feedOf(lines: ChatLine[]): FeedItem[] {

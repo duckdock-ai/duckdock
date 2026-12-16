@@ -8,8 +8,9 @@ import { useT } from '../platform/i18n';
 import { AgentText } from './Feed';
 import { Steps } from './Steps';
 import { PlanList } from '../platform/PlanList';
+import { ActionCard } from './ActionCard';
 
-export type AnswerPart = { kind: 'text' | 'thinking' | 'plan'; line: ChatLine } | { kind: 'steps'; id: number; lines: ChatLine[] };
+export type AnswerPart = { kind: 'text' | 'thinking' | 'plan' | 'action'; line: ChatLine } | { kind: 'steps'; id: number; lines: ChatLine[] };
 const THINKING_PREVIEW_LINES = 3;
 
 function Thinking({ text, live = false }: { text: string; live?: boolean }) {
@@ -31,6 +32,7 @@ interface PartsShown { running: boolean; past: boolean; root: string }
 function Part({ part, running, past, root }: PartsShown & { part: AnswerPart }) {
   if (part.kind === 'steps') return <Steps lines={part.lines} running={running} root={root} />;
   if (part.kind === 'plan') return <PlanList text={part.line.text} />;
+  if (part.kind === 'action') return <ActionCard line={part.line} />;
   if (part.kind === 'thinking') return <Thinking text={part.line.text} />;
   return <div id={chatLineId(part.line.id)} className="answer-text"><AgentText text={part.line.text} past={past} /></div>;
 }
