@@ -68,7 +68,8 @@ is the claimed commit. It refuses to run anywhere else.
    `smoke` (each package installed silently and its server started) and `sbom` (the SPDX bill of
    materials). `scripts/release-rules.ts` says which job each part runs.
 3. **Candidates.** The packages are built from the claimed commit with the version stamped in: `X.Y.Z`,
-   or `X.Y.Z-canary.<stamp>`. Each build writes the update descriptions of its channel: `latest*.yml`
+   or `X.Y.Z-canary.<stamp>`. They are built by the job `release-build` of `desktop.yml`, which has no
+   cache step at all; the cached job `build` serves pull requests and pushes only. Each build writes the update descriptions of its channel: `latest*.yml`
    for a stable version, `canary*.yml` for a canary. **Checksum and attest the packages** writes
    `SHA256SUMS` and a build provenance attestation of every file.
 4. **Gate: built and tested**: every job a part asked for succeeded and every job of a part left

@@ -9,6 +9,7 @@ on:
       - package.json
       - bun.lock
       - .github/actions/setup/**
+      - .github/actions/desktop-package/**
       - .github/workflows/desktop.yml
   push:
     branches: [main, 'release/**']
@@ -50,51 +51,58 @@ concurrency:
 jobs:
   build:
     name: Desktop build (${{ matrix.platform }})
+    if: inputs.commit == ''
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON(inputs.platforms || '["macos","windows","linux"]') }}
+        platform: [macos, windows, linux]
     runs-on: ${{ matrix.platform == 'macos' && 'macos-latest' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
     timeout-minutes: 40
     defaults:
       run:
         shell: bash
     steps:
-      - name: Check out the commit
+      - name: Check out the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Build, smoke-test and keep the packages
+        uses: ./.github/actions/desktop-package
+        with:
+          platform: ${{ matrix.platform }}
+
+  release-build:
+    name: Desktop release build (${{ matrix.platform }})
+    if: inputs.commit != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-latest' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the claimed commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
-      - name: Set up Bun and the dependencies
-        uses: ./.github/actions/setup
+      - name: Install Bun from package.json, without any cache
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          cache: ${{ !inputs.commit && 'true' || 'false' }}
-      - name: Stamp the release version into the build tree
-        if: inputs.version != ''
-        env:
-          VERSION: ${{ inputs.version }}
-        run: bun scripts/version.ts stamp "$VERSION" --apply
-      - name: Build and package the app, unsigned, with the update descriptions of its channel
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          CHANNEL: ${{ inputs.channel }}
-        run: bun desktop/src/tools/build.ts ${CHANNEL:+--feed=$CHANNEL}
-      - name: The packages exist, install silently, and the installed server starts on a throwaway data folder
-        if: format('{0}', inputs.smoke) != 'false'
-        env:
-          CHANNEL: ${{ inputs.channel }}
-        run: bun desktop/src/tools/smoke.ts --installed ${CHANNEL:+--feed=$CHANNEL}
-      - name: Keep the packages and update descriptions
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          bun-version-file: package.json
+          no-cache: true
+      - name: Install the locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Build, smoke-test and keep the packages
+        uses: ./.github/actions/desktop-package
         with:
-          name: desktop-${{ matrix.platform }}
-          if-no-files-found: error
-          retention-days: ${{ inputs.tag != '' && 30 || 7 }}
-          path: |
-            desktop/release/*.dmg
-            desktop/release/*.zip
-            desktop/release/*.exe
-            desktop/release/*.AppImage
-            desktop/release/*.blockmap
-            desktop/release/latest*.yml
-            desktop/release/canary*.yml
+          platform: ${{ matrix.platform }}
+          version: ${{ inputs.version }}
+          channel: ${{ inputs.channel }}
+          smoke: ${{ inputs.smoke }}
+          retention-days: '30'
