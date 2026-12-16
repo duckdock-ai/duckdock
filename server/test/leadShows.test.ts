@@ -1,10 +1,12 @@
 import { afterEach, expect, test } from 'bun:test';
-import { createProject } from '../src/db.js';
+import { createProject, currentConversation, listChat } from '../src/db.js';
+import { actionCards } from '../src/chat/actionCards.js';
+import { actionOf } from '../src/chat/action.shared.js';
 import { onEvery, type Announced } from '../src/platform/bus.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { taskCreate, taskMessage, taskUpdate } from '../src/tasks/taskCommands.js';
 import { memorySave, memorySection } from '../src/knowledge/memoryCommands.js';
-import { diagramEdit } from '../src/knowledge/diagramCommands.js';
+import { diagramEdit, diagramsOfTask } from '../src/knowledge/diagramCommands.js';
 
 const project = createProject({ name: 'Shows', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 const lead: Actor = { kind: 'lead', projectId: project.id, mode: 'auto' };
@@ -48,4 +50,15 @@ test('a page the lead agent writes is pointed at with its title and text, and so
   const drawing = run(memorySave, { project_id: project.id, kind: 'diagram', title: 'Flow', body: '' }, operator);
   const drawn = pointsOf(() => run(diagramEdit, { id: drawing.id, ops: [{ op: 'add', kind: 'block', title: 'Typed' }] }, lead));
   expect(drawn[0]).toMatchObject({ kind: 'page', id: drawing.id, act: 'changes', command: 'diagram.edit' });
+});
+
+test('every change the lead agent makes leaves a card in the conversation with what it touched', () => {
+  const conversation = currentConversation(project.id);
+  const carded: Actor = { kind: 'lead', projectId: project.id, conversationId: conversation.id, mode: 'auto', did: actionCards(project.id, conversation.id) };
+  const made = run(taskCreate, { project_id: project.id, title: 'Carded task' }, carded);
+  const before = listChat(project.id).length;
+  run(diagramsOfTask, { task_id: made.id }, carded);
+  expect(listChat(project.id)).toHaveLength(before);
+  const line = listChat(project.id).findLast((one) => one.role === 'action');
+  expect(line && actionOf(line.text)).toEqual({ command: 'task.create', title: 'Carded task', touches: [{ kind: 'task', id: made.id, act: 'creates' }] });
 });
