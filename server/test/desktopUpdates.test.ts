@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { UpdateState } from '../../desktop/src/app/bridge.js';
 import { feedOf } from '../../desktop/src/app/feed.js';
-import { UPDATE_CHECK_INTERVAL_MS, checkAllowed, downloadOf, failureReason, nextUpdateState, passiveCheckWanted, updaterChannelOf, UpdatePreferencesShape, type UpdateEvent } from '../../desktop/src/app/updatePlan.js';
+import { UPDATE_CHECK_INTERVAL_MS, checkAllowed, downloadOf, failureReason, feedLine, nextUpdateState, passiveCheckWanted, updateLogLine, updaterChannelOf, UpdatePreferencesShape, type UpdateEvent } from '../../desktop/src/app/updatePlan.js';
 
 const NOW = 1_800_000_000_000;
+const HOUR_MS = 3_600_000;
 const MAX_REASON = 241;
 const release = { version: '0.2.0', path: 'DuckDock-macOS-arm64.zip', files: [{ url: 'DuckDock-macOS-arm64.zip' }, { url: 'DuckDock-macOS-arm64.dmg' }] };
 const canary = { ...release, version: '0.2.1-canary.202612140641', tag: 'v0.2.1-canary.202612140641' };
@@ -51,7 +52,13 @@ describe('when the app checks', () => {
     expect(checkAllowed({ kind: 'unconfigured' })).toBe(false);
   });
 
-  test('checks by themselves only when turned on, the interface has said so, and a day has passed', () => {
+  test('a version published while the app runs is found within the hour', () => {
+    const on = { automatic: true, preview: false };
+    expect(UPDATE_CHECK_INTERVAL_MS).toBeLessThanOrEqual(HOUR_MS);
+    expect(passiveCheckWanted(on, NOW - HOUR_MS, NOW)).toBe(true);
+  });
+
+  test('checks by themselves only when turned on, the interface has said so, and the interval has passed', () => {
     const on = { automatic: true, preview: false };
     expect(passiveCheckWanted(null, null, NOW)).toBe(false);
     expect(passiveCheckWanted({ ...on, automatic: false }, null, NOW)).toBe(false);
@@ -85,5 +92,24 @@ describe('which versions the app is offered', () => {
 
   test('preferences without the preview choice are refused', () => {
     expect(UpdatePreferencesShape.safeParse({ automatic: true, prerelease: true }).success).toBe(false);
+  });
+});
+
+describe('what the desktop log keeps of updates', () => {
+  test('every finished check leaves a line, with the whole error when it failed', () => {
+    expect(updateLogLine({ kind: 'none', version: '0.1.2', at: NOW })).toBe('update check: 0.1.2 is the newest version');
+    expect(updateLogLine({ kind: 'found', version: '0.1.3', download: 'https://example.test/DuckDock.dmg' })).toBe('update check: 0.1.3 is available (https://example.test/DuckDock.dmg)');
+    expect(updateLogLine({ kind: 'downloaded', version: '0.1.3' })).toBe('update downloaded: 0.1.3 installs on restart');
+    expect(updateLogLine({ kind: 'error', message: 'HttpError: 404\n    at stack line' })).toBe('update check failed: HttpError: 404\n    at stack line');
+  });
+
+  test('the start of a check and download progress leave no line', () => {
+    expect(updateLogLine({ kind: 'checking' })).toBeNull();
+    expect(updateLogLine({ kind: 'progress', percent: 12 })).toBeNull();
+  });
+
+  test('the log names where updates are read from', () => {
+    expect(feedLine(feedOf(undefined))).toBe('updates: reading the releases of duckdock-ai/duckdock on GitHub');
+    expect(feedLine(feedOf('http://127.0.0.1:8123/feed'))).toBe('updates: reading http://127.0.0.1:8123/feed');
   });
 });

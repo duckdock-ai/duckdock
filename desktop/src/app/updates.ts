@@ -3,13 +3,15 @@ import { autoUpdater, type UpdateInfo } from 'electron-updater';
 import type { UpdatePreferences, UpdateState } from './bridge.js';
 import { updateFeed } from './config.js';
 import { openOutside } from './outside.js';
-import { UPDATE_CHECK_INTERVAL_MS, UPDATE_START_DELAY_MS, UpdatePreferencesShape, checkAllowed, downloadOf, nextUpdateState, passiveCheckWanted, updaterChannelOf, type UpdateEvent } from './updatePlan.js';
+import type { DesktopLog } from './endings.js';
+import { UPDATE_CHECK_INTERVAL_MS, UPDATE_START_DELAY_MS, UpdatePreferencesShape, checkAllowed, downloadOf, feedLine, nextUpdateState, passiveCheckWanted, updateLogLine, updaterChannelOf, type UpdateEvent } from './updatePlan.js';
 
 const installsItself = process.platform !== 'darwin';
 
 let state: UpdateState = { kind: 'idle' };
 let preferences: UpdatePreferences | null = null;
 let lastCheckedAt: number | null = null;
+let log: DesktopLog = () => {};
 const listeners = new Set<(next: UpdateState) => void>();
 
 function set(next: UpdateState) {
@@ -18,7 +20,11 @@ function set(next: UpdateState) {
   for (const listener of listeners) listener(next);
 }
 
-const happen = (event: UpdateEvent) => set(nextUpdateState(state, event, installsItself));
+function happen(event: UpdateEvent) {
+  const line = updateLogLine(event);
+  if (line) log(line);
+  set(nextUpdateState(state, event, installsItself));
+}
 
 export function watchUpdates(listener: (next: UpdateState) => void): () => void {
   listeners.add(listener);
@@ -27,9 +33,11 @@ export function watchUpdates(listener: (next: UpdateState) => void): () => void 
 
 export const updateState = (): UpdateState => state;
 
-export function setUpUpdates() {
+export function setUpUpdates(desktopLog: DesktopLog) {
+  log = desktopLog;
   if (!app.isPackaged) { set({ kind: 'unconfigured' }); return; }
   const feed = updateFeed();
+  log(feedLine(feed));
   autoUpdater.setFeedURL(feed);
   autoUpdater.autoDownload = installsItself;
   autoUpdater.autoInstallOnAppQuit = installsItself;
@@ -40,13 +48,13 @@ export function setUpUpdates() {
   autoUpdater.on('update-available', (info: UpdateInfo) => happen({ kind: 'found', version: info.version, download: downloadOf(feed, info) }));
   autoUpdater.on('download-progress', (progress: { percent: number }) => happen({ kind: 'progress', percent: progress.percent }));
   autoUpdater.on('update-downloaded', (info: UpdateInfo) => happen({ kind: 'downloaded', version: info.version }));
-  autoUpdater.on('error', (error: Error) => happen({ kind: 'error', message: error.message }));
+  autoUpdater.on('error', (error: Error) => happen({ kind: 'error', message: error.stack ?? error.message }));
 }
 
 export async function checkUpdates(): Promise<UpdateState> {
   if (!checkAllowed(state)) return state;
   lastCheckedAt = Date.now();
-  try { await autoUpdater.checkForUpdates(); } catch (error) { happen({ kind: 'error', message: error instanceof Error ? error.message : String(error) }); }
+  try { await autoUpdater.checkForUpdates(); } catch (error) { if (state.kind !== 'failed') happen({ kind: 'error', message: error instanceof Error ? error.stack ?? error.message : String(error) }); }
   return state;
 }
 

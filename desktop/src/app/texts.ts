@@ -37,7 +37,7 @@ const en: typeof ru = {
   updateAvailable: (version) => `Update ${version} is available`,
   download: 'Download',
   restartToUpdate: (version) => `Restart to update to ${version}`,
-  updateFailed: 'Could not check for updates',
+  updateFailed: 'Couldn\'t check for updates',
   quit: 'Quit DuckDock',
   serverFailedTitle: 'DuckDock did not start',
   serverFailedDetail: (log) => `The DuckDock server did not answer. The last lines of its log:\n\n${log}`,

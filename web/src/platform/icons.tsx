@@ -82,6 +82,7 @@ const paths = {
   rows: <><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M4 12h16" /></>,
   unfold: <path d="M12 4v6M9 7l3-3 3 3M12 20v-6M9 17l3 3 3-3M5 12h14" />,
   fold: <path d="M12 4v5M9 6l3 3 3-3M12 20v-5M9 18l3-3 3 3M5 12h14" />,
+  update: <><path d="M12 4.5v10M8 10.5l4 4 4-4" /><path d="M5 15.5v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" /></>,
   power: <><path d="M12 4.5v7" /><path d="M7.4 7.4a6.5 6.5 0 1 0 9.2 0" /></>,
   play: <path d="M8.5 6v12l9.5-6z" />,
   sticky: <><path d="M5 5h14v9l-5 5H5z" /><path d="M14 19v-5h5" /></>,

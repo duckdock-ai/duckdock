@@ -235,7 +235,7 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | `knowledge_embed_model` | empty | Model that turns knowledge into vectors for search by meaning, as the connection names it (for example `bge-m3`). Empty means search by words only. Changed with `knowledge.vectors`, which checks the model with a real request first. |
 | `knowledge_embed_connection` | empty | Connection with the OpenAI API (Ollama, LM Studio, vLLM or a cloud service) that computes the vectors. A connection that is not on this machine receives the text of the knowledge. |
 | `setup_later` | `off` | Whether the introduction is finished or put away. `off` shows it; `on` leaves only the setup list in *Settings › General*. |
-| `desktop_update_check` | `on` | Whether the desktop app looks for a new version by itself: a short while after it starts, then once a day. `off` leaves only *Check for updates*. See Updates. |
+| `desktop_update_check` | `on` | Whether the desktop app looks for a new version by itself: a short while after it starts, then every hour. `off` leaves only *Check for updates*. See Updates. |
 | `desktop_update_preview` | `off` | Whether the desktop app is offered preview versions: the canary builds of `main`, about once a day and tested less. `off` offers only stable versions. |
 | `doubt_model` | empty | Model the doubter runs on: the separate agent with an empty context that challenges the result of a step before it is handed in. Empty means the default of its runtime. |
 | `chat_connection` | empty | The connection (id) the lead agent and the writing help run on. Empty picks the first working one of their runtime. |

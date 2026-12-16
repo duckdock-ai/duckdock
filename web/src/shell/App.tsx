@@ -18,6 +18,7 @@ import { BootScreen } from './BootScreen';
 import { ScreenGuard } from './ScreenGuard';
 import { HeldAction } from '../platform/held';
 import { ThemeButton } from './ThemeButton';
+import { UpdateEntry } from './UpdateEntry';
 import { CHARTS_CHANGED } from '../review/charts';
 import { ReviewPage } from '../review/ReviewPage';
 import { WeekPage } from '../projects/WeekPage';
@@ -406,6 +407,7 @@ function Rail({ state, project, view, lit, counts, layout, onLayout, notices, wa
       {layout && (
         <button className={layout !== 'panel' ? 'active' : ''} aria-pressed={layout !== 'panel'} aria-label={t.chat.tab} onClick={() => onLayout(layout === 'split' ? 'panel' : 'split')}><NavIcon name="chat" /></button>
       )}
+      <UpdateEntry />
       <ThemeButton />
       <NoticeBell notices={notices} state={state} onOpen={onNotice} />
       <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : SETTINGS_HOME)}>

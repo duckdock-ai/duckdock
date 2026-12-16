@@ -13,3 +13,10 @@
 .notice small { color: var(--color-text-secondary); font-size: 12px; line-height: 1.4; }
 .notice-title { overflow-wrap: anywhere; }
 .notice-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.update-mark { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--color-accent); cursor: pointer; }
+.update-mark:hover { background: var(--color-background-hover); }
+.update-dot { position: absolute; top: 5px; inset-inline-end: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-background-surface); }
+.update-entry { display: flex; flex-direction: column; gap: var(--spacing-2); width: min(340px, 86vw); }
+.update-entry-unsigned { display: flex; flex-direction: column; gap: var(--spacing-1); }
+.update-entry-unsigned .update-command { padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-element); background: var(--color-background-muted); font-family: var(--font-family-mono, monospace); font-size: var(--font-size-sm); overflow-wrap: anywhere; user-select: all; }
+.update-entry-actions { display: flex; justify-content: flex-end; }
