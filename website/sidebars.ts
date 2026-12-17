@@ -26,6 +26,7 @@ const sidebars: SidebarsConfig = {
         'concepts/tasks',
         'concepts/statuses',
         'concepts/agents-and-routes',
+        'concepts/task-agents',
         'concepts/pipelines',
         'concepts/review-and-acceptance',
         'concepts/lead-agent',

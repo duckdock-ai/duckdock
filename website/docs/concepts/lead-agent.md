@@ -27,13 +27,14 @@ nobody is at the screen, such commands do not run.
 
 ### How much it does on its own
 
-Every conversation has a mode. The menu is <Label>How much the agent does on its own</Label>:
+Every conversation has a mode, a switch above the message field (<Label>How much the agent does on its own</Label>).
+A new conversation starts in <Label>Discuss</Label>.
 
 | Mode | What happens to a command that changes something |
 |---|---|
-| <Label>Look only</Label> | It is refused. The agent reads and answers. |
-| <Label>Ask me</Label> | The agent asks you before every change. You answer <Label>Once</Label>, <Label>For this conversation</Label>, <Label>For the project</Label>, <Label>Always for me</Label> or <Label>Refuse</Label>; if you are away, the question waits under <Label>For me</Label>. |
-| <Label>Auto</Label> | The agent works on its own and asks only before removing something and before your decisions. This is the default. |
+| <Label>Discuss</Label> | It is not run. It goes on a proposal card in the chat; all the changes of one answer share one card, and <Label>Do it</Label> runs them once, on your behalf. |
+| <Label>Plan</Label> | It is not run. The agent proposes it as a draft: you see the filled form and save it or say what to change. |
+| <Label>Do</Label> | The agent works on its own and asks only before removing something and before your decisions. |
 
 Only a person changes the mode.
 
@@ -113,7 +114,7 @@ The lead agent remembers two kinds of facts between conversations. Facts about t
 It writes them when you say something worth keeping. It can also reread a conversation in the background:
 <Label>Review of a conversation</Label> in the same place sets how many of your messages pass between two
 reviews. It is off by default (<Setting>chat_memory_interval</Setting> is `0`), because it is model work you
-did not ask for. When it is on, it runs only in a conversation in <Label>Auto</Label> mode, in one short call
+did not ask for. When it is on, it runs only in a conversation in <Label>Do</Label> mode, in one short call
 on the small model of the knowledge search terms. What it keeps shows as a line in the conversation, and what
 it writes to Knowledge waits for your confirmation. The command `conversation.remember` runs it by hand.
 

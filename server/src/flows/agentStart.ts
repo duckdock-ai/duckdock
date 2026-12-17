@@ -5,7 +5,7 @@ import { readJson } from '../platform/stored.js';
 import { environmentBrief } from '../projects/environments.js';
 import { linkedProjects, linkedPrompt } from '../projects/linked.js';
 import { picturesIn } from '../platform/files.js';
-import { runSkills, skillsPrompt } from '../knowledge/skills.js';
+import { skillsPrompt, taskSkills } from '../knowledge/skills.js';
 import { skillNames } from '../db/skillNames.js';
 import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
@@ -182,8 +182,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const port = browses(agent, stage) ? await freePort() : 0;
   const sandbox = await sandboxEnv(task.id, port);
   const linked = linkedProjects(project);
-  const skills = runSkills(project, [...skillNames(agent.skills), ...skillNames(stage.skills), ...skillNames(fresh.skills)], runtime.id === 'claude-code');
-  if (skills.length && !sessionId) addEvent(task.id, 'system', 'dock', m().skillsAttached(skills.map((s) => s.name).join(', ')), { runId });
+  const { skills, listed, pointer } = taskSkills(project, [...skillNames(agent.skills), ...skillNames(stage.skills), ...skillNames(fresh.skills)], runtime.id === 'claude-code');
+  if (listed.length && !sessionId) addEvent(task.id, 'system', 'dock', m().skillsAttached(listed.map((s) => s.name).join(', ')), { runId });
   const repoSettings = await repoSettingsNow(project, worktree);
   if (trustsRepoSettings(project) && !repoSettings) addEvent(task.id, 'system', 'dock', m().repoSettingsHeld(project.base_branch), { runId });
   if (!sessionId) for (const cut of cutRules(worktree)) addEvent(task.id, 'system', 'dock', m().rulesCut(cut.file, cut.kb, cut.read_kb), { runId });
@@ -194,7 +194,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const standards = standardsBrief(project.id);
   if (!sessionId) await refreshDocuments(project.id);
   const known = sessionId ? [] : [attachedPages(pages), await memoryBriefFor(project.id, `${fresh.title}\n${fresh.description}`, [...pages, ...standards.ids, ...taskFamilyRefs(task.id)])];
-  const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(skills), linkedPrompt(linked)];
+  const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
   const projectText = [rulePages(agent.prompt, project.id), standards.text];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
   const images = sessionId ? [] : picturesIn(fresh.description);
@@ -211,7 +211,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     native: own.native,
     images,
     prompt: brief ? `${brief}\n\n---\n\n${prompt}` : prompt,
-    systemPrompt: [runSystemPrompt(agent.prompt, isReview, contractOf(stage), readsOnly(run)), ...projectText].filter(Boolean).join('\n\n'),
+    systemPrompt: [runSystemPrompt(agent.prompt, isReview, contractOf(stage), readsOnly(run)), pointer, ...projectText].filter(Boolean).join('\n\n'),
     model,
     ...effortOfRun(agent),
     maxTurns: agent.max_turns,

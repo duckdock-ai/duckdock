@@ -2,17 +2,17 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, relative, resolve } from 'node:path';
 import { describeStepType } from '../server/src/flows/stepRegistry.js';
 import { CORE_STEP_TYPES } from '../server/src/plugins/core/coreStepTypes.js';
-import { DUCKDOCK_SKILL } from '../server/src/knowledge/skills.shared.js';
+import { DUCKDOCK_SKILL, WORKER_SKILL } from '../server/src/knowledge/skills.shared.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DOCS = 'website/docs';
-export const SKILL_FOLDER = `server/skills/${DUCKDOCK_SKILL}`;
+const SKILLS_FOLDER = 'server/skills';
 const REFERENCES = 'references';
 const STEP_TYPES = 'step types';
 
 interface Area { file: string; need: string; from: (string | typeof STEP_TYPES)[] }
 
-const AREAS: Area[] = [
+const LEAD_AREAS: Area[] = [
   { file: 'tasks-and-epics.md', need: 'Tasks, epics (stories) and their phases, task states, the board and its statuses, drafts', from: ['concepts/tasks.md', 'concepts/statuses.md', 'concepts/drafts.md'] },
   { file: 'pipelines-and-step-types.md', need: 'Pipelines, every step type and its settings, outcomes and where they lead, values in settings', from: [STEP_TYPES, 'concepts/pipelines.md', 'concepts/step-types.md', 'concepts/expressions.md'] },
   { file: 'forks-joins-and-templates.md', need: 'Branches that run at the same time, join and take, blind judging, pipeline templates', from: ['concepts/pipelines.md#branches', 'concepts/step-types.md#join', 'concepts/step-types.md#take', 'concepts/pipeline-editor.md#forks', 'concepts/pipelines.md#building-your-own'] },
@@ -24,6 +24,15 @@ const AREAS: Area[] = [
   { file: 'agents-and-connections.md', need: 'Agents, routes, the lead agent, connections to models and runtimes, environments', from: ['concepts/agents-and-routes.md', 'concepts/agents-and-connections.md', 'concepts/lead-agent.md', 'concepts/environments.md', 'guides/providers-and-local-models.md'] },
   { file: 'settings.md', need: 'DuckDock and project settings, task properties, spending limits and tokens', from: ['using/settings.md', 'reference/configuration.md', 'concepts/projects.md', 'concepts/tokens-and-spend.md'] },
   { file: 'troubleshooting.md', need: 'Something does not work, provider limits, common questions, proposing an improvement to DuckDock', from: ['reference/troubleshooting.md', 'reference/faq.md', 'guides/provider-limits.md', 'using/improvements.md'] },
+];
+
+const WORKER_AREAS: Area[] = [
+  { file: 'handing-in-work.md', need: 'Handing in work: the report, evidence, only checks that really ran, acceptance criteria, unfinished work, doubt', from: ['concepts/task-agents.md#handing-in-work', 'concepts/tasks.md#acceptance-criteria', 'concepts/tasks.md#the-report', 'concepts/review-and-acceptance.md#doubt-before-handing-over'] },
+  { file: 'asking-or-deciding.md', need: 'When to ask the person and when to decide, how a question reaches the person, waiting on something', from: ['concepts/task-agents.md#asking-or-deciding', 'concepts/permissions.md#when-an-agent-asks'] },
+  { file: 'project-knowledge.md', need: 'The plan, decisions, diagrams and areas: finding them, updating them or flagging them stale when the work touches them', from: ['concepts/task-agents.md#project-knowledge', 'concepts/knowledge.md#pages-and-areas', 'concepts/knowledge.md#what-an-agent-wrote-is-a-note-until-you-confirm-it', 'concepts/knowledge.md#knowledge-travels-with-the-task'] },
+  { file: 'references-and-results.md', need: 'Citing references, keeping every result as its own version', from: ['concepts/task-agents.md#references-and-results'] },
+  { file: 'sandbox-and-access.md', need: 'The sandbox: what is closed, TMPDIR, hosts, and how to ask for access', from: ['concepts/task-agents.md#sandbox-and-access', 'concepts/isolation.md#what-an-isolated-agent-can-reach', 'concepts/isolation.md#read-only-agents', 'concepts/isolation.md#processes-and-checks'] },
+  { file: 'budget-and-limits.md', need: 'Turns, minutes and the token budget of the task, and what happens when they run out', from: ['concepts/task-agents.md#budget-and-limits', 'concepts/tokens-and-spend.md#limits'] },
 ];
 
 const FRONT_MATTER = /^---\n[\s\S]*?\n---\n/;
@@ -89,24 +98,47 @@ const declared = () => ['## Step types as declared', '', 'What every built-in st
 
 const reference = (area: Area) => [`# ${area.need}`, ...area.from.map((source) => (source === STEP_TYPES ? declared() : page(source)))].join('\n\n') + '\n';
 
-const skill = () => `---
-name: ${DUCKDOCK_SKILL}
-description: "How DuckDock itself works and is set up: tasks and epics, pipelines and step types, forks and joins, rules, permissions, evidence and gates, pull requests, knowledge, agents and connections, settings, troubleshooting. Load it before you propose a change to the process or say what DuckDock can or cannot do."
+interface MadeSkill { name: string; description: string; title: string; hub: string; areas: Area[] }
+
+const SKILLS: MadeSkill[] = [
+  {
+    name: DUCKDOCK_SKILL,
+    description: 'How DuckDock itself works and is set up: tasks and epics, pipelines and step types, forks and joins, rules, permissions, evidence and gates, pull requests, knowledge, agents and connections, settings, troubleshooting. Load it before you propose a change to the process or say what DuckDock can or cannot do.',
+    title: 'DuckDock',
+    hub: `This skill is a map. Each row names a reference made from DuckDock's documentation; load the one for the question with skill_read("${DUCKDOCK_SKILL}", "<file>") before you answer or propose a change, and do not answer details from this page alone.
+
+Never answer "DuckDock can't do that" from memory: check the reference or \`commands\` first. A setting you are not sure of is in the reference or in list_workflow; the input of a command is in command_shape.`,
+    areas: LEAD_AREAS,
+  },
+  {
+    name: WORKER_SKILL,
+    description: 'How to work on a task inside DuckDock: hand in work with evidence, ask the person or decide, find and keep the project knowledge, cite references and keep results, the sandbox and how to get access, the budget and limits. Load the reference before you hand in, ask, change knowledge or need access.',
+    title: 'Working on a task in DuckDock',
+    hub: `You work on one task inside DuckDock, a harness that runs tasks through steps and people. This skill is a map. Each row names a reference made from DuckDock's documentation; load the one you need with skill_read("${WORKER_SKILL}", "<file>") when you reach that moment, and do not act on this page alone.`,
+    areas: WORKER_AREAS,
+  },
+];
+
+const folderOf = (made: MadeSkill) => join(SKILLS_FOLDER, made.name);
+
+const hubOf = (made: MadeSkill) => `---
+name: ${made.name}
+description: "${made.description}"
 ---
 
-# DuckDock
+# ${made.title}
 
-This skill is a map. Each row names a reference made from DuckDock's documentation; load the one for the question with skill_read("${DUCKDOCK_SKILL}", "<file>") before you answer or propose a change, and do not answer details from this page alone.
-
-Never answer "DuckDock can't do that" from memory: check the reference or \`commands\` first. A setting you are not sure of is in the reference or in list_workflow; the input of a command is in command_shape.
+${made.hub}
 
 | What you need | Load |
 |---|---|
-${AREAS.map((area) => `| ${area.need} | \`${REFERENCES}/${area.file}\` |`).join('\n')}
+${made.areas.map((area) => `| ${area.need} | \`${REFERENCES}/${area.file}\` |`).join('\n')}
 `;
 
+const filesOfSkill = (made: MadeSkill): [string, string][] => [[join(folderOf(made), 'SKILL.md'), hubOf(made)], ...made.areas.map((area): [string, string] => [join(folderOf(made), REFERENCES, area.file), reference(area)])];
+
 export function skillFiles(): Map<string, string> {
-  return new Map([[join(SKILL_FOLDER, 'SKILL.md'), skill()], ...AREAS.map((area): [string, string] => [join(SKILL_FOLDER, REFERENCES, area.file), reference(area)])]);
+  return new Map(SKILLS.flatMap(filesOfSkill));
 }
 
 const filesIn = (folder: string): string[] => (existsSync(join(ROOT, folder)) ? readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => relative(ROOT, join(entry.parentPath, entry.name))) : []);
@@ -114,15 +146,15 @@ const filesIn = (folder: string): string[] => (existsSync(join(ROOT, folder)) ? 
 export function skillDrift(): string[] {
   const wanted = skillFiles();
   const stale = [...wanted].filter(([path, text]) => !existsSync(join(ROOT, path)) || readFileSync(join(ROOT, path), 'utf8') !== text).map(([path]) => path);
-  const extra = filesIn(SKILL_FOLDER).filter((path) => !wanted.has(path));
+  const extra = SKILLS.flatMap((made) => filesIn(folderOf(made))).filter((path) => !wanted.has(path));
   return [...stale, ...extra].map((path) => `${path} is not what bun run skill makes from ${DOCS} and the step types; run it and commit the result`);
 }
 
 if (import.meta.main) {
-  rmSync(join(ROOT, SKILL_FOLDER), { recursive: true, force: true });
+  for (const made of SKILLS) rmSync(join(ROOT, folderOf(made)), { recursive: true, force: true });
   for (const [path, text] of skillFiles()) {
     mkdirSync(dirname(join(ROOT, path)), { recursive: true });
     writeFileSync(join(ROOT, path), text);
   }
-  console.log(`skill: wrote ${skillFiles().size} files to ${SKILL_FOLDER}`);
+  console.log(`skill: wrote ${skillFiles().size} files to ${SKILLS.map(folderOf).join(', ')}`);
 }
