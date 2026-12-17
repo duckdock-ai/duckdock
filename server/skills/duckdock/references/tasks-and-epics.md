@@ -274,6 +274,13 @@ the change. DuckDock shows it in one of two ways:
 In both cases you can edit the values before saving. The chat asks the same question at once: save it, or
 write what to change.
 
+An agent for a discipline, such as 3D, animation, world logic or tests, comes with skills of that discipline.
+Before it drafts one, the lead agent looks through the skills installed here (`skill.list`) and what the added
+marketplaces offer (`marketplace.plugins`). It puts the installed skills that fit into the agent's skills in the
+draft, with a line on why each fits, and you keep or turn off each one in the form before saving. A
+marketplace plugin that would fit is named in its answer with an offer to install it; installing asks you
+first.
+
 The pointer moves only when you let it. If the switch *The agent may switch the panel to what it talks about*
 is off, or you are busy in the panel, a notice *Lead agent proposes a draft* offers to open it
 instead.
