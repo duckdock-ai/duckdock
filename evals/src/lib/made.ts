@@ -7,7 +7,7 @@ const DELIVERY_KINDS = ['merge', 'push', 'pull'];
 const WRITING_KIND = 'work';
 const READ_LIMIT = 'read';
 
-const taskRow = z.object({ id: z.string(), title: z.string(), description: z.string(), kind: z.string(), parent_id: z.string().nullable(), needs: z.string(), agent_id: z.string().nullable(), pipeline_id: z.string().nullable(), follow_up: z.string(), pages: z.string(), created: z.number() });
+const taskRow = z.object({ id: z.string(), project: z.string(), title: z.string(), description: z.string(), kind: z.string(), parent_id: z.string().nullable(), needs: z.string(), agent_id: z.string().nullable(), pipeline_id: z.string().nullable(), follow_up: z.string(), pages: z.string(), created: z.number() });
 const agentRow = z.object({ id: z.string(), name: z.string(), read_only: z.number() });
 const pipelineRow = z.object({ id: z.string(), name: z.string(), stages: z.string() });
 const stageShape = z.array(z.object({ kind: z.string(), agent_id: z.string().default(''), limits: z.object({ files: z.string().optional() }).optional() }));
@@ -50,12 +50,12 @@ export function madeIn(home: string, projectId: string, since: number, seen: { s
   const db = new Database(join(home, 'duckdock.db'), { readonly: true });
   try {
     const all = <T>(shape: z.ZodType<T>, sql: string, ...params: (string | number)[]) => z.array(shape).parse(db.query(sql).all(...params));
-    const tasks = all(taskRow, 'SELECT id, title, description, kind, parent_id, needs, agent_id, pipeline_id, follow_up, pages, created FROM tasks WHERE project_id = ? ORDER BY created', projectId);
+    const tasks = all(taskRow, 'SELECT t.id, p.name AS project, t.title, t.description, t.kind, t.parent_id, t.needs, t.agent_id, t.pipeline_id, t.follow_up, t.pages, t.created FROM tasks t JOIN projects p ON p.id = t.project_id ORDER BY t.created');
     const agents = all(agentRow, 'SELECT id, name, read_only FROM agents');
     const pipelines = all(pipelineRow, 'SELECT id, name, stages FROM pipelines');
-    const events = all(eventRow, "SELECT e.task_id, e.detail FROM events e JOIN tasks t ON t.id = e.task_id WHERE t.project_id = ? AND e.kind = 'system'", projectId);
+    const events = all(eventRow, "SELECT task_id, detail FROM events WHERE kind = 'system'");
     const made: MadeTask[] = tasks.filter((t) => !seen.before.has(t.id)).map((t) => ({
-      id: t.id, title: t.title, description: t.description, kind: t.kind, parent: t.parent_id, needs: ids.parse(JSON.parse(t.needs)),
+      id: t.id, project: t.project, title: t.title, description: t.description, kind: t.kind, parent: t.parent_id, needs: ids.parse(JSON.parse(t.needs)),
       ...routeOf(t, agents, pipelines),
       started: seen.started.has(t.id), followUp: t.follow_up.trim() !== '', pages: ids.parse(JSON.parse(t.pages)).length,
       changesFiles: changesFilesOf(events.filter((e) => e.task_id === t.id).map((e) => e.detail)),

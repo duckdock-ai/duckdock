@@ -13,6 +13,7 @@ import { DRAFT_PACES, FASTER, fieldPlay, paceFrom, type DraftPace } from './pace
 import { api } from './api';
 import { draftWalk } from './draftWalk';
 import { useT } from './i18n';
+import { ProjectBadge, projectInput } from './projectBadge';
 
 const WAIT_MS = 2600;
 const LONG_TEXT = 80;
@@ -332,7 +333,7 @@ function DraftItemFields({ draft, item, index, last, take, onTake, values, onVal
     <section className={`draft-item${take ? '' : ' left'}`} aria-label={item.title}>
       <header>
         {several ? <Switch label={item.title} value={take} onChange={onTake} /> : <Text weight="medium">{item.title}</Text>}
-        <Text type="supporting" color="secondary">{item.command}</Text>
+        <span className="draft-item-where"><Text type="supporting" color="secondary">{item.command}</Text><ProjectBadge id={projectInput(item.input)} home={draft.project_id} /></span>
       </header>
       {take && change && (values[change.field] !== undefined || !(change.field in item.input)) && <ChangeShown change={change} />}
       {take && proposed(item.input, []).map((key) => (
