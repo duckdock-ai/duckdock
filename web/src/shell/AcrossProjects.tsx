@@ -5,7 +5,7 @@ import type { State } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import type { View } from '../platform/route';
-import { acrossProjects, type ProjectCounts } from './forMe';
+import { acrossProjects, type ProjectCounts } from '../../../server/src/people/forMe.shared';
 import { ProjectGlyph } from './ProjectGlyph';
 
 const KINDS = ['running', 'waiting', 'stuck'] as const;

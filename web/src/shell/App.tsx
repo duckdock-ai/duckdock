@@ -45,7 +45,7 @@ import { ChatColumn } from '../chat/ChatColumn';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
 import { Mine } from './Mine';
-import { waitingOnMe } from './forMe';
+import { waitingOnMe } from '../../../server/src/people/forMe.shared';
 import { WaitingForYou } from './WaitingForYou';
 import { AcrossProjects } from './AcrossProjects';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';

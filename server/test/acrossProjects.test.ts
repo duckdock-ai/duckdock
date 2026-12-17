@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { acrossProjects, waitingOnMe } from '../../web/src/shell/forMe.js';
+import { acrossProjects, waitingOnMe } from '../src/people/forMe.shared.js';
 
 type Status = 'backlog' | 'ready' | 'running' | 'review' | 'blocked' | 'done';
 const task = (project_id: string, status: Status, more: { waiting?: { kind: 'accept' | 'stopped' | 'question'; people: string[] }; author?: string; kind?: 'task' | 'epic'; archived?: number } = {}) => ({ project_id, status, waiting: null, author: '', ...more });
