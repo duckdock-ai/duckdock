@@ -89,7 +89,10 @@ lists the documents that will be read, and after <Label>Next</Label> the ones th
 <Label>DuckDock is ready</Label> lists what was checked: <Label>Model connected</Label>, <Label>Project</Label>,
 <Label>Knowledge indexed</Label> and <Label>Git host reachable</Label>. <Label>Test</Label> sends a real request
 where a test exists: one short request to the model, one to the code host connection. A step that is missing
-has a button that opens it.
+has a button that opens it. When the code host is not connected yet, the host check offers to connect it: the
+host of the repository's remote directly, or GitHub, GitLab or your own GitLab when there is none, so agents can
+open pull requests, read issues and clone private repositories. The steps are in
+[Code hosts and services](../using/code-hosts-and-services.md).
 
 <Label>Default model setup</Label> picks how hard the lead agent thinks: <Label>Higher quality</Label> sets its
 effort to high, <Label>Lower cost</Label> to low. It is the same effort as in the model menu of the chat.
