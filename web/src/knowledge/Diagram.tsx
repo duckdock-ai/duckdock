@@ -284,6 +284,11 @@ function Canvas({ page, onChanged, notify, full, onFull }: Props & Full) {
   );
 }
 
+export function DiagramFull({ page, notify, onClose }: { page: DiagramPage; notify: (m: string) => void; onClose: () => void }) {
+  const t = useT();
+  return <FullScreen isOpen onClose={onClose} label={t.diagram.canvas}><ReactFlowProvider><Canvas key={page.id} page={page} notify={notify} full onFull={(full) => { if (!full) onClose(); }} /></ReactFlowProvider></FullScreen>;
+}
+
 export function DiagramView(props: Props) {
   const t = useT();
   const [full, setFull] = useState(false);
