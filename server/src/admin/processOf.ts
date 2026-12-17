@@ -41,9 +41,11 @@ const calledIds = (stages: Stage[]) => stages.flatMap((stage) => Object.entries(
 const propertyFlows = (properties: Property[]) => properties.flatMap((one) => (one.options ?? []).map((option) => option.flow).filter(isText));
 const ownProperties = (project: Project): Property[] => (project.properties ? parseProperties(project.properties) : defaultProperties());
 
+const importedFlows = (project: Project): string[] => readJson(project.process_pipelines, z.array(z.string()), []);
+
 export function pipelinesOf(project: Project): Pipeline[] {
   const tasks = listTasks().filter((task) => task.project_id === project.id);
-  const queue = [project.pipeline_id, ...tasks.map((task) => task.pipeline_id), ...propertyFlows(ownProperties(project))].filter(isText);
+  const queue = [project.pipeline_id, ...importedFlows(project), ...tasks.map((task) => task.pipeline_id), ...propertyFlows(ownProperties(project))].filter(isText);
   const found = new Map<string, Pipeline>();
   for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
     const flow = found.has(id) ? undefined : publishedFlow(id);

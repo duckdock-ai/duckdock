@@ -151,7 +151,7 @@ function pipelineSteps(ctx: Ctx): PlanStep[] {
     const row = listPipelines().find((one) => one.name === flow.name);
     const now = ctx.now.pipelines.find((one) => one.name === flow.name) ?? (row ? processOfFlow(ctx, row.id) : undefined);
     const { failure_flow: failure, ...graph } = flow;
-    const sameGraph = now && stableJson({ ...graph, max_loops: graph.max_loops ?? now.max_loops }) === stableJson({ ...now, failure_flow: undefined });
+    const sameGraph = now && covers(graph, { ...now, failure_flow: undefined });
     const failureStep: PlanStep[] = (now?.failure_flow ?? null) === failure ? [] : [{ item: item('pipeline', flow.name, 'change'), perform: (actor) => { call(pipelineGraphSave, { id: pipelineId(flow.name), failure_flow: failure ? pipelineId(failure) : null }, actor); } }];
     if (sameGraph) return failureStep;
     const save: PlanStep = {
