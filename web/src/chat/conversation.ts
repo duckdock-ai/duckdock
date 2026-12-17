@@ -10,9 +10,9 @@ interface Fetched { messages: ChatLine[]; busy: boolean; question?: ChatQuestion
 const SETTLED_ROLES = new Set<string>(['agent', 'thinking']);
 const settledKind = (role: string) => (role === 'agent' ? 'text' : role);
 
-export function useConversation(projectId: string, me: string | null, onReturned: (taken: Taken) => void) {
+export function useConversation(projectId: string, me: string | null, onReturned: (taken: Taken) => void, path = `/projects/${projectId}/chat`) {
   const returned = useEffectEvent((items: Taken[]) => items.forEach(onReturned));
-  const path = `/projects/${projectId}/chat`;
+  const [asked, setAsked] = useState(0);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<LiveTurn>(NO_LIVE);
@@ -50,7 +50,7 @@ export function useConversation(projectId: string, me: string | null, onReturned
       }
     });
     return () => { stop(); window.removeEventListener('duckdock-online', caughtUp); };
-  }, [path, projectId, me]);
-  return { path, lines, busy, setBusy, live, state, question, queued, held, rewound, conversation, asides };
+  }, [path, projectId, me, asked]);
+  return { path, lines, busy, setBusy, live, state, question, queued, held, rewound, conversation, asides, reload: () => setAsked((n) => n + 1) };
 }
 export type Conversation = ReturnType<typeof useConversation>;

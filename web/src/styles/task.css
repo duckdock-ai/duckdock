@@ -288,3 +288,4 @@
 .task-glance-name { font-weight: 600; white-space: nowrap; }
 .task-glance-more { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now-bar { align-items: center; gap: var(--spacing-3); }
+.thread-waits { display: flex; flex-direction: column; gap: var(--spacing-2); margin-block: var(--spacing-2); }
