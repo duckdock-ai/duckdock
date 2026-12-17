@@ -7,7 +7,7 @@ import type { Outdated } from '../platform/api';
 import { canTry, TryStepDialog } from './TryStep';
 import { useDark } from '../platform/theme';
 import { reachOf } from './StepResources';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { More } from '../platform/More';
 import { pageLink } from '../../../server/src/knowledge/links.shared';
 import { GRID, MIN_ZOOM } from './flowLayout';
@@ -41,6 +41,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { AgentDialog } from '../agents/AgentForm';
 import { api, END, PASS, START, stepType, type Agent, type Pipeline, type Point, type Project, type State } from '../platform/api';
 import { ask } from '../platform/confirm';
+import { PipelineTour } from './PipelineTour';
 import { FlowContext, fromFlow, isGroup, isStage, liveMap, nodeTypes, performerText, withLive, type FlowNode, type RouteEdge, type StageNode, type StepAction } from './Flow';
 import { stageIn } from './flowGraph';
 import { FlowVersions } from './FlowVersions';
@@ -362,7 +363,7 @@ function FlowCode({ editor, notify, onClose }: { editor: FlowEditor; notify: (m:
 }
 
 type Window = 'settings' | 'code' | 'walk';
-interface HeaderProps extends Props { draft: Owned | null; editor: FlowEditor; onWindow: (w: Window) => void; agent: ReturnType<typeof useAgentEdits>; runsOpen: boolean; onRuns: () => void; shownRun: RunShown | null; trying: boolean; onTrying: () => void }
+interface HeaderProps extends Props { draft: Owned | null; editor: FlowEditor; onWindow: (w: Window) => void; agent: ReturnType<typeof useAgentEdits>; runsOpen: boolean; onRuns: () => void; shownRun: RunShown | null; trying: boolean; onTrying: () => void; onTour: () => void }
 
 function HeaderLine({ editor, agent, route }: { editor: FlowEditor; agent: ReturnType<typeof useAgentEdits>; route: string[] }) {
   const t = useT();
@@ -413,7 +414,7 @@ function routeWords(t: Dict, editor: FlowEditor, agents: Agent[]): string[] {
   });
 }
 
-function FlowHeader({ draft, editor, state, project, back, onClose, notify, onWindow, agent, runsOpen, onRuns, shownRun, onRun, trying, onTrying }: HeaderProps) {
+function FlowHeader({ draft, editor, state, project, back, onClose, notify, onWindow, agent, runsOpen, onRuns, shownRun, onRun, trying, onTrying, onTour }: HeaderProps) {
   const t = useT();
   const backLabel = back ? t.pipelines.backTo(back) : t.pipelines.backToBoard;
   const current = editor.saved;
@@ -445,6 +446,7 @@ function FlowHeader({ draft, editor, state, project, back, onClose, notify, onWi
             { label: t.pipelines.tabSettings, onClick: () => onWindow('settings') },
             { label: t.pipelines.tabCode, onClick: () => onWindow('code') },
             ...(current ? [{ label: t.pipelines.tryTitle, onClick: () => onWindow('walk') }] : []),
+            ...(shownRun ? [] : [{ label: t.canvas.tour, onClick: onTour }]),
             ...(current ? [
               { label: t.pipelines.menuDuplicate, onClick: () => { api<Pipeline>('/pipelines', 'POST', { name: t.pipelines.copyOf(current.name), stages: current.stages, edges: current.edges, layout: current.layout, max_loops: current.max_loops }).then(editor.open).catch(editor.fail); } },
               { type: 'divider' as const },
@@ -489,6 +491,12 @@ function useTrialMode(editor: FlowEditor, run: string | null, notify: (m: string
   return { on, shown, toggle: () => setOn(!on), close: () => setOn(false) };
 }
 
+function EditorTour({ open, running, editor, within, onEnd }: { open: boolean; running: boolean; editor: FlowEditor; within: RefObject<HTMLDivElement | null>; onEnd: () => void }) {
+  const graph = useMemo(() => fromFlow(editor.nodes, editor.edges), [editor.nodes, editor.edges]);
+  if (!open || running) return null;
+  return <PipelineTour graph={graph} within={within} onEnd={onEnd} />;
+}
+
 function Editor(props: Props) {
   const { state, project, notify } = props;
   const editor = useFlowEditor(state, project, notify, props.flow);
@@ -511,10 +519,13 @@ function Editor(props: Props) {
   const line = step || run || shownTrial ? undefined : editor.selectedLine;
   const runs = runsOpen && editor.id;
   const shownRun = useRun(run, state, notify);
+  const [touring, setTouring] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
   return (
     <div className="editor">
-      <FlowHeader {...props} draft={draft} editor={editor} onWindow={setShown} agent={agent} runsOpen={runsOpen} onRuns={() => setRunsOpen(!runsOpen)} shownRun={run ? shownRun : null} trying={trying.on} onTrying={trying.toggle} />
-      <div className={`editor-body${step || shownTrial ? ' with-step' : ''}${runs ? ' with-runs' : ''}`}>
+      <FlowHeader {...props} draft={draft} editor={editor} onWindow={setShown} agent={agent} runsOpen={runsOpen} onRuns={() => setRunsOpen(!runsOpen)} shownRun={run ? shownRun : null} trying={trying.on} onTrying={trying.toggle} onTour={() => setTouring(true)} />
+      <div ref={body} className={`editor-body${step || shownTrial ? ' with-step' : ''}${runs ? ' with-runs' : ''}`}>
+        <EditorTour open={touring} running={!!run} editor={editor} within={body} onEnd={() => setTouring(false)} />
         {run ? <RunCanvas run={shownRun} draft={draftOf(state, shownRun)} agents={state.agents} beside={!!runs} /> : <FlowCanvas editor={editor} state={state} project={project} picker={picker} stickies={stickies} groups={groups} trial={shownTrial} renaming={renaming} onRename={setRenaming} onOpenStep={() => setPanel(true)} />}
         {runs && <RunsPanel pipelineId={runs} state={state} picked={run} notify={notify} onPick={(id) => props.onRun?.(id)} onClose={() => setRunsOpen(false)} />}
         <SidePanel step={step} line={line} trial={shownTrial} editor={editor} state={state} project={project} notify={notify} onAgent={setAgentWindow} onCloseTrial={trying.close} />

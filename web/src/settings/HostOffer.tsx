@@ -58,13 +58,13 @@ function Summary({ hosts }: { hosts: Hosts }) {
   return null;
 }
 
-const isHost = (service: string | null): service is HostService => service === 'github' || service === 'gitlab';
+export const isHost = (service: string | null): service is HostService => service === 'github' || service === 'gitlab';
 
 export function HostDialog({ service, site, own, reconnect, onClose, notify }: { service: HostService; site: string; own: boolean; reconnect?: string; onClose: () => void; notify: Notify }) {
   return <HostSignIn service={service} site={site} own={own} reconnect={reconnect} onClose={onClose} notify={notify} />;
 }
 
-function RemoteConnect({ remote, onClose, notify }: { remote: HostRemote; onClose: () => void; notify: Notify }) {
+export function RemoteConnect({ remote, onClose, notify }: { remote: HostRemote; onClose: () => void; notify: Notify }) {
   if (!isHost(remote.service)) return null;
   const usual = remote.service === 'github' || remote.site === defaultSite(remote.service);
   return <HostDialog service={remote.service} site={usual ? '' : remote.site} own={!usual} onClose={onClose} notify={notify} />;

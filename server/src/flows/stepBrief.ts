@@ -62,13 +62,17 @@ export function routeLine(project: Project, pipeline: Pick<Pipeline, 'name' | 's
   }
   return m().stepRoute(stage.name, stage.kind, pipeline.name, after.join(' → '));
 }
+export type BriefPlace = Pick<AgentRun['at'], 'project' | 'pipeline' | 'stage'>;
+export function taskStatement(fresh: Task, at: BriefPlace, now: number, first: boolean): string[] {
+  const stated = Object.entries(readableProps(projectProperties(at.project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  const route = first && fresh.pipeline_id ? routeLine(at.project, at.pipeline, at.stage) : '';
+  return [stated, startBrief(fresh, at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), first ? neededBrief(fresh) : '', first ? pastAttempts(fresh, at.stage, now) : '', commentsBrief(fresh.id), outputBrief(askedOutput(at.stage), getLanguage()), route].filter(Boolean);
+}
 export interface Shown { turns: number; at: number }
 export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | null, shown: Shown): Promise<string> {
   const { task, at: { project }, type } = run;
-  const stated = Object.entries(readableProps(projectProperties(project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
   const limits = sessionId ? '' : limitsLine(run, shown.turns, shown.at);
-  const route = sessionId || !task.pipeline_id ? '' : routeLine(project, run.at.pipeline, run.at.stage);
-  const described = [stated, startBrief(fresh, run.at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), sessionId ? '' : neededBrief(fresh), sessionId ? '' : pastAttempts(fresh, run.at.stage, shown.at), commentsBrief(fresh.id), outputBrief(askedOutput(run.at.stage), getLanguage()), route, limits].filter(Boolean).join('\n\n');
+  const described = [...taskStatement(fresh, run.at, shown.at, !sessionId), limits].filter(Boolean).join('\n\n');
   const notes = takeNotes(task.id, [run.at.stage.name, getAgent(run.at.stage.agent_id)?.name ?? '']);
   const input = [notes, fresh.pending_input.trim()].filter(Boolean).join('\n\n');
   if (type.readOnly !== true) return sessionId ? input || m().workContinue : m().workFirst(fresh.title, described, input);

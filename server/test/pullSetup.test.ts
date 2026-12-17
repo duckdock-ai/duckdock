@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createProject, createServiceConnection, deleteServiceConnection, setServiceConnection } from '../src/db.js';
+import { createProject, createServiceConnection, deleteServiceConnection, listServiceConnections, setServiceConnection } from '../src/db.js';
 import { pullSetup } from '../src/hosting/pullCommands.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { seal } from '../src/agents/connections.js';
@@ -28,6 +28,10 @@ function fakeGh(login: string) {
 
 beforeAll(() => { process.env.PATH = `${tools}:${path ?? ''}`; });
 afterAll(() => { process.env.PATH = path; rmSync(place, { recursive: true, force: true }); });
+
+test('this file starts with no code host connection left behind by another test file', () => {
+  expect(listServiceConnections().map((c) => `${c.service}:${c.name}`)).toEqual([]);
+});
 
 test('a project with no GitHub remote is told how to add one, and that its other remotes are not read', async () => {
   fakeGh('duck');

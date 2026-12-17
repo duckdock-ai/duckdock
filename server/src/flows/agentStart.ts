@@ -1,6 +1,5 @@
 import { overBudget } from '../projects/budget.js';
 import { carryFiles } from '../projects/carried.js';
-import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
 import { environmentBrief } from '../projects/environments.js';
 import { linkedProjects, linkedPrompt } from '../projects/linked.js';
@@ -11,13 +10,12 @@ import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { runToolParts, runToolsOf } from './bridge.js';
 import { DUCKDOCK_SERVER } from '../platform/toolServer.js';
-import { linkedPages } from '../knowledge/links.shared.js';
 import { projectGuides } from './projectGuides.js';
 import { proseRulesText } from '../platform/prose.js';
 import { refreshDocuments } from '../knowledge/documents.js';
 import { knowledgeNear } from '../knowledge/nearFiles.js';
-import { taskFamilyRefs } from '../knowledge/history.js';
-import { attachedPages, memoryBriefFor, rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
+import { taskKnowledge, taskPages } from '../knowledge/taskKnowledge.js';
+import { rulePages, standardsBrief, type StepContract, type ToolContext } from '../knowledge/memory.js';
 import { runtimes } from '../agents/adapters/index.js';
 import { cutRules, trustsRepoSettings } from '../agents/adapters/projectRules.js';
 import { repoSettingsNow } from './repoSettings.js';
@@ -65,7 +63,6 @@ async function performerOf(run: AgentRun) {
   startRunRow({ id: state.runId, kind: run.type.readOnly === true ? RUN_KIND.review : RUN_KIND.work, projectId: task.project_id, taskId: task.id, agent: agent.name, runtime: runtimeId, model, connectionId: connection.id });
   return { agent, runtime, connection, model };
 }
-const pageIds = z.array(z.string());
 function noteCarried(task: Task, { copied, skipped }: { copied: string[]; skipped: string[] }) {
   if (copied.length) addEvent(task.id, 'system', 'dock', m().carried(copied.join(', ')));
   if (skipped.length) addEvent(task.id, 'system', 'dock', m().notCarried(skipped.join(', ')));
@@ -190,10 +187,10 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const ctx: ToolContext = { projectId: project.id, taskId: task.id, author: agent.name, readOnly: isReview, role: isReview ? 'review' : 'work', outcome: run.outcome, skills, linked, output: askedOutput(stage), worktree, contract: contractOf(stage), stepTools: run.type.tools };
   const own = runToolParts(ctx, runtime.ownTools === true);
   run.closeBridge = own.close;
-  const pages = [...new Set([...readJson(fresh.pages, pageIds, []), ...linkedPages(fresh.description)])];
+  const pages = taskPages(fresh);
   const standards = standardsBrief(project.id);
   if (!sessionId) await refreshDocuments(project.id);
-  const known = sessionId ? [] : [attachedPages(pages), await memoryBriefFor(project.id, `${fresh.title}\n${fresh.description}`, [...pages, ...standards.ids, ...taskFamilyRefs(task.id)])];
+  const known = sessionId ? [] : await taskKnowledge(project.id, fresh, pages, standards.ids);
   const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
   const projectText = [rulePages(agent.prompt, project.id), standards.text];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
