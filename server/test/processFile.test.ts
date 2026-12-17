@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { projectCreate } from '../src/admin/projectSetup.js';
-import { processDrift, processExport, processImport, processRead } from '../src/admin/processCommands.js';
+import { layerAt, processDrift, processExport, processImport, processRead } from '../src/admin/processCommands.js';
 import { agentCreate } from '../src/agents/agentCommands.js';
 import { pipelineSave, projectPipelineSet } from '../src/flows/pipelineCommands.js';
 import { permissionRuleSet } from '../src/flows/permissionCommands.js';
@@ -155,4 +155,96 @@ test('the process file on the base branch is read as it is, and a repository wit
   const read = await run(processRead, { project_id: from.id }, operator);
   expect(read.main).toBe(PROCESS);
   expect(read.files).toEqual(files);
+});
+
+const LAYER_BASE = `version: duckdock.process/v1
+contract: 1.2.0
+params:
+  criteria:
+    type: text
+    about: What the reviewer checks
+  doubt:
+    type: switch
+  after_pull:
+    type: steps
+    pipeline: Deliver
+    exits:
+      rework: Code
+pipelines:
+  - name: Deliver
+    steps:
+      - name: Code
+        type: work
+        agent: Coder base
+      - name: Doubt
+        type: check
+        when: doubt
+      - name: Look
+        type: human
+        settings:
+          criteria: "{{params.criteria}}"
+        next:
+          pass: point:after_pull
+`;
+const BASE_AGENT = '---\nname: Coder base\n---\n\nWrite the code. {{params.criteria}}\n';
+const LAYER = (from: string) => `version: duckdock.process/v1
+extends: ${from}@^1
+params:
+  criteria: Tests pass
+  after_pull:
+    - name: Merge it
+      type: human
+      next:
+        pass: done
+        changes: exit:rework
+pipelines:
+  - name: Release only
+    steps:
+      - name: Ship
+        type: human
+permissions:
+  - kind: command
+    pattern: git push *
+    effect: deny
+    scope: project
+`;
+
+function folderOf(files: Record<string, string>): string {
+  const folder = mkdtempSync(join(tmpdir(), 'duckdock-layer-'));
+  repos.push(folder);
+  for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(folder, path)), { recursive: true }); writeFileSync(join(folder, path), text); }
+  return folder;
+}
+
+test('a layer fills the text, switch and steps parameters of a base in a folder, and every item it brings is marked as the layer\'s', async () => {
+  const project = await projectNamed('Layered folder');
+  const root = folderOf({ 'base/.duckdock/process.yaml': LAYER_BASE, 'base/.duckdock/agents/coder-base.md': BASE_AGENT, [`layer/${PROCESS}`]: LAYER('../base') });
+  const { resolved } = await layerAt(project, join(root, 'layer'));
+  const flow = resolved.model.pipelines.find((one) => one.name === 'Deliver');
+  expect(flow?.steps.map((one) => one.name)).toEqual(['Code', 'Doubt', 'Look', 'Merge it']);
+  expect(flow?.steps[1]?.policy?.off).toBe(true);
+  expect(flow?.steps[2]?.settings?.criteria).toBe('Tests pass');
+  expect(flow?.steps[2]?.next?.pass).toBe('Merge it');
+  expect(flow?.steps[3]?.next?.changes).toBe('Code');
+  expect(resolved.model.agents[0]?.prompt).toBe('Write the code. Tests pass');
+  expect(resolved.origins).toEqual(expect.objectContaining({ pipelines: ['Release only'], steps: [{ pipeline: 'Deliver', step: 'Merge it' }] }));
+});
+
+test('a layer that names the project\'s own repository is laid over the base on its base branch, within the contract range', async () => {
+  const project = await projectNamed('Layered own');
+  const repo = project.repo_path;
+  for (const [path, text] of Object.entries({ [PROCESS]: LAYER_BASE, '.duckdock/agents/coder-base.md': BASE_AGENT })) { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); }
+  Bun.spawnSync(['git', 'add', '-A'], { cwd: repo });
+  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Base'], { cwd: repo });
+  Bun.spawnSync(['git', 'remote', 'add', 'origin', 'git@github.com:Acme/App.git'], { cwd: repo });
+  const own = await layerAt(project, folderOf({ [PROCESS]: LAYER('github:acme/app') }));
+  expect(own.resolved.model.pipelines.map((one) => one.name)).toEqual(['Deliver', 'Release only']);
+  await expect(layerAt(project, folderOf({ [PROCESS]: LAYER('github:acme/other') }))).rejects.toThrow(/github:acme\/other/);
+  await expect(layerAt(project, folderOf({ [PROCESS]: LAYER('github:acme/app').replace('@^1', '@^2') }))).rejects.toThrow(/1\.2\.0/);
+});
+
+test('a layer that would widen what agents may do is refused', async () => {
+  const project = await projectNamed('Layered wide');
+  const root = folderOf({ 'base/.duckdock/process.yaml': LAYER_BASE, 'base/.duckdock/agents/coder-base.md': BASE_AGENT, [`layer/${PROCESS}`]: LAYER('../base').replace('effect: deny', 'effect: allow') });
+  await expect(layerAt(project, join(root, 'layer'))).rejects.toThrow(/git push/);
 });
