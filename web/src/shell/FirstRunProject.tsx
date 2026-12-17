@@ -12,6 +12,7 @@ import { ProjectForm, SOURCES, type Source } from '../projects/Modals';
 import { PlanBody, type Plan } from '../projects/ProcessFile';
 import { keepPlan, startReading } from '../chat/firstSteps';
 import { asksConsent } from './firstRunScreens';
+import { IntroRow } from './IntroRow';
 
 const SOURCE_ICON: Record<Source, IconName> = { folder: 'folder', github: 'branch', url: 'link', own: 'fileText' };
 type Notify = (m: string) => void;
@@ -32,16 +33,7 @@ async function planOf(id: string): Promise<Plan | null> {
 }
 
 function Row({ icon, name, line, busy, isDisabled, use, onPick }: { icon: IconName; name: string; line: string; busy: boolean; isDisabled: boolean; use?: string; onPick: () => void }) {
-  return (
-    <button type="button" className={`intro-provider${use ? ' featured' : ''}`} disabled={isDisabled} aria-busy={busy} onClick={onPick}>
-      <span className="intro-source-glyph"><NavIcon name={icon} /></span>
-      <span className="intro-provider-text">
-        <span className="intro-provider-name">{name}</span>
-        <span className="intro-provider-pitch">{line}</span>
-      </span>
-      {busy ? <Spinner size="sm" /> : use ? <span className="intro-use">{use}</span> : <NavIcon name="next" />}
-    </button>
-  );
+  return <IntroRow glyph={<span className="intro-source-glyph"><NavIcon name={icon} /></span>} name={name} line={line} state={{ use: use ?? '', featured: !!use, busy, isDisabled, n: 0 }} onPick={onPick} />;
 }
 
 function Consent({ plan, busy, onYes, onNo }: { plan: Plan; busy: boolean; onYes: () => void; onNo: () => void }) {

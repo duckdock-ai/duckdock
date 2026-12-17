@@ -11,6 +11,7 @@ import { ServiceIcon } from '../platform/ServiceIcon';
 import { complete, draftFor, isFailure, nameOf, saveAndCheck, useOffered, WayChoice, WayFields, type Done, type Draft, type Offered } from '../settings/Models';
 import { ModelChips } from './ModelChips';
 import { quickWayOf } from './firstRunScreens';
+import { IntroRow, type RowState } from './IntroRow';
 
 type Notify = (m: string) => void;
 type Phase = { at: 'pick' } | { at: 'form'; offered: Offered; draft?: Draft } | { at: 'checking'; offered: Offered } | { at: 'failed'; offered: Offered; draft: Draft; done: Done };
@@ -27,18 +28,10 @@ async function quickDraft(t: Dict, offered: Offered, way: Way): Promise<Draft> {
   return { ...draft, models: ids.join(', ') };
 }
 
-function ProviderRow({ offered, line, use, featured, busy, isDisabled, onPick, n }: { offered: Offered; line: string; use: string; featured: boolean; busy: boolean; isDisabled: boolean; onPick: () => void; n: number }) {
+function ProviderRow({ offered, line, state, onPick }: { offered: Offered; line: string; state: RowState; onPick: () => void }) {
   const t = useT();
-  return (
-    <button type="button" className={`intro-provider${featured ? ' featured' : ''}`} style={{ animationDelay: `calc(${n} * var(--intro-stagger))` }} disabled={isDisabled} aria-busy={busy} onClick={onPick}>
-      <ServiceIcon icon={offered.icon} name={nameOf(t, offered)} />
-      <span className="intro-provider-text">
-        <span className="intro-provider-name">{nameOf(t, offered)}</span>
-        <span className="intro-provider-pitch">{busy ? t.firstRun.checking(nameOf(t, offered)) : line}</span>
-      </span>
-      {busy ? <Spinner size="sm" /> : use ? <span className="intro-use">{use}</span> : <NavIcon name="next" />}
-    </button>
-  );
+  const name = nameOf(t, offered);
+  return <IntroRow glyph={<ServiceIcon icon={offered.icon} name={name} />} name={name} line={state.busy ? t.firstRun.checking(name) : line} state={state} onPick={onPick} />;
 }
 
 function Providers({ offered, onPick }: { offered: Offered[]; onPick: (p: Offered) => void }) {
@@ -48,7 +41,7 @@ function Providers({ offered, onPick }: { offered: Offered[]; onPick: (p: Offere
   const more = offered.filter((p) => !p.popular);
   return (
     <>
-      {[...main, ...(all ? more : [])].map((p, i) => <ProviderRow key={p.id} offered={p} line={pitchOf(t, p)} use="" featured={false} busy={false} isDisabled={false} n={i} onPick={() => onPick(p)} />)}
+      {[...main, ...(all ? more : [])].map((p, i) => <ProviderRow key={p.id} offered={p} line={pitchOf(t, p)} state={{ use: '', featured: false, busy: false, isDisabled: false, n: i }} onPick={() => onPick(p)} />)}
       {more.length > 0 && (
         <button type="button" className="intro-more" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? t.firstRun.fewerProviders : t.firstRun.otherProviders}<NavIcon name={all ? 'up' : 'down'} />
@@ -148,7 +141,7 @@ export function ModelScreen({ connections, onNext, notify }: { connections: Conn
   return (
     <div className="intro-card intro-rows" role="list" aria-label={t.firstRun.providersAria}>
       {found.length > 0 && <span className="intro-overline">{t.firstRun.found}</span>}
-      {found.map((p, i) => <ProviderRow key={p.id} offered={p} line={foundLine(t, p)} use={t.firstRun.use} featured={i === 0} busy={checking === p.id} isDisabled={!!checking} n={i} onPick={() => pick(p)} />)}
+      {found.map((p, i) => <ProviderRow key={p.id} offered={p} line={foundLine(t, p)} state={{ use: t.firstRun.use, featured: i === 0, busy: checking === p.id, isDisabled: !!checking, n: i }} onPick={() => pick(p)} />)}
       {found.length > 0 && !more && <button type="button" className="intro-more" aria-expanded={false} onClick={() => setMore(true)}>{t.firstRun.otherWays}<NavIcon name="down" /></button>}
       {(found.length === 0 || more) && <Providers offered={offered.filter((p) => !found.includes(p))} onPick={pick} />}
     </div>
