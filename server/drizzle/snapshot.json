@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "961513e8-4eb7-4d15-b962-810ef504fb43",
+  "id": "3964754f-b16e-4ee3-9af0-0256d3445ab4",
   "prevIds": [
-    "c48f0c17-3db0-4287-b5f1-f8982cb2c619"
+    "6e4f2213-fd4d-4c03-ba23-5e21f5473847"
   ],
   "ddl": [
     {
@@ -4339,6 +4339,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "process_source",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },

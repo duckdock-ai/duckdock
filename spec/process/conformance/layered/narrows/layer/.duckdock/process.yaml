@@ -1,0 +1,15 @@
+version: duckdock.process/v1
+extends: ../base@^1
+permissions:
+  - kind: command
+    pattern: git push *
+    effect: deny
+    scope: agent
+    agent: Changer
+    risk: Only DuckDock pushes
+  - kind: edit
+    pattern: CHANGELOG.md
+    effect: ask
+    scope: step
+    pipeline: Change and accept
+    step: Change

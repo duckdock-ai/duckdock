@@ -1,0 +1,34 @@
+version: duckdock.process/v1
+project: {}
+pipelines:
+  - name: Change and accept
+    purpose: "A change is made, checked and accepted"
+    failure_flow: null
+    inputs: null
+    steps:
+      - name: Change
+        type: work
+        agent: Changer
+      - name: Check
+        type: check
+      - name: Second look
+        type: human
+      - name: Accept
+        type: human
+        settings:
+          criteria: ""
+        next:
+          pass: done
+  - name: Write the notes
+    purpose: ""
+    failure_flow: null
+    inputs: null
+    steps:
+      - name: Write
+        type: work
+        agent: Note writer
+      - name: Check the notes
+        type: check
+      - name: Read the notes
+        type: human
+places: []

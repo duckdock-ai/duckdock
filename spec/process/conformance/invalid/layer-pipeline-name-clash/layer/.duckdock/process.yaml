@@ -1,0 +1,7 @@
+version: duckdock.process/v1
+extends: ../base@^1
+pipelines:
+  - name: Change and accept
+    steps:
+      - name: Look
+        type: human
