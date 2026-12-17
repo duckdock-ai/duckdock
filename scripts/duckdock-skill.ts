@@ -43,6 +43,7 @@ const LOCAL_LINK = /\[([^\]]+)\]\((?!https?:)[^)]*\)/g;
 const ADMONITION_OPEN = /^:::\w+ ?(.*)$/;
 const ADMONITION_CLOSE = /^:::\s*$/;
 const FENCE = /^```/;
+const IMAGE = /^!\[[^\]]*\]\([^)]*\)$/;
 const ROUTE_OPEN = /^<Route label="([^"]*)">$/;
 const ROUTE_CLOSE = /^<\/Route>$/;
 const ROUTE_STEP = /^<Step by="([^"]*)" name="([^"]*)" kind="([^"]*)" \/>$/;
@@ -51,9 +52,13 @@ const slug = (title: string) => title.toLowerCase().replace(/[`*]/g, '').replace
 
 function plain(markdown: string): string {
   let fenced = false;
+  let afterImage = false;
   return markdown.split('\n').flatMap((line) => {
     if (FENCE.test(line)) fenced = !fenced;
     if (fenced || FENCE.test(line)) return [line];
+    const blankAfterImage = afterImage && !line.trim();
+    afterImage = IMAGE.test(line.trim());
+    if (afterImage || blankAfterImage) return [];
     if (ADMONITION_CLOSE.test(line) || ROUTE_CLOSE.test(line.trim())) return [];
     const route = ROUTE_OPEN.exec(line.trim());
     if (route) return [`${route[1] ?? ''}:`];
