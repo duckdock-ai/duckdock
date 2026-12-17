@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Text } from '@astryxdesign/core/Text';
-import { workOf, type ChangeKind, type EpicWork, type ProjectState, type StateChange, type StatePage as KnownPage } from '../../../server/src/notify/projectState.shared';
+import { workOf, type ChangeKind, type EpicWork, type ProjectState, type StateChange, type StatePart, type StatePage as KnownPage } from '../../../server/src/notify/projectState.shared';
 import { Blob, lookOf } from '../agents/Blob';
 import { DiagramFull, type DiagramPage } from '../knowledge/Diagram';
 import { api, elapsed, shownState, taskRoute, type Project, type State, type Task, type WaitKind } from '../platform/api';
@@ -16,11 +16,11 @@ import { StatusMark } from '../platform/StatusMark';
 import { TitledPart } from '../platform/TitledPart';
 
 const TICK_MS = 30_000;
+const SHOWN_PARTS: StatePart[] = ['knowledge', 'changes'];
 const CHANGES_SHOWN = 8;
 const WAIT_TONES: Record<WaitKind, 'purple' | 'orange' | 'red' | 'blue'> = { repeated: 'red', stopped: 'red', question: 'blue', held: 'orange', accept: 'purple', start: 'blue' };
 const CHANGE_ICONS: Record<ChangeKind, IconName> = { done: 'board', decision: 'memory', diagram: 'pipelines' };
 
-type Shown = Task & { waits: WaitKind | null };
 interface Acts { openTask: (id: string) => void; openDiagram: (id: string) => void; projectId: string }
 interface Props { project: Project; tasks: Task[]; state: State; onOpenTask: (id: string) => void; notify: (m: string) => void }
 
@@ -28,7 +28,7 @@ function useProjectState(projectId: string, doneKey: string, notify: (m: string)
   const [got, setGot] = useState<ProjectState | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => { api<ProjectState>(`/projects/${projectId}/state`).then((s) => { if (live) setGot(s); }).catch((e: Error) => notify(e.message)); };
+    const load = () => { api<ProjectState>(`/projects/${projectId}/state?parts=${SHOWN_PARTS.join(',')}`).then((s) => { if (live) setGot(s); }).catch((e: Error) => notify(e.message)); };
     load();
     window.addEventListener(MEMORY_CHANGED, load);
     return () => { live = false; window.removeEventListener(MEMORY_CHANGED, load); };
@@ -45,9 +45,8 @@ function useDiagramOpener(projectId: string, notify: (m: string) => void) {
 
 export function StatePage({ project, tasks, state, onOpenTask, notify }: Props) {
   const t = useT();
-  const shown: Shown[] = tasks.map((task) => ({ ...task, waits: task.waiting?.kind ?? null }));
-  const work = workOf(shown);
-  const doneKey = shown.filter((task) => task.status === 'done').map((task) => task.id).join();
+  const work = workOf(tasks);
+  const doneKey = tasks.filter((task) => task.status === 'done').map((task) => task.id).join();
   const known = useProjectState(project.id, doneKey, notify);
   const { openDiagram, shown: diagram } = useDiagramOpener(project.id, notify);
   const acts: Acts = { openTask: onOpenTask, openDiagram, projectId: project.id };
@@ -97,10 +96,16 @@ function Counts({ counts, done, total }: { counts: Record<'running' | 'waiting' 
   );
 }
 
-function TaskRow({ task, state, acts }: { task: Shown; state: State; acts: Acts }) {
+function WaitBadge({ task }: { task: Task }) {
+  const t = useT();
+  const kind = task.waiting?.kind;
+  return kind ? <Badge variant={WAIT_TONES[kind]} label={t.mine.kinds[kind].title} /> : null;
+}
+
+function TaskRow({ task, state, acts }: { task: Task; state: State; acts: Acts }) {
   const t = useT();
   const { stage, agent } = taskRoute(task, state);
-  const tail = task.waits ? <Badge variant={WAIT_TONES[task.waits]} label={t.mine.kinds[task.waits].title} /> : task.status === 'running' ? <Text type="supporting" color="secondary" maxLines={1}>{agent?.name ?? stage?.name ?? ''}</Text> : null;
+  const tail = task.waiting ? <WaitBadge task={task} /> : task.status === 'running' ? <Text type="supporting" color="secondary" maxLines={1}>{agent?.name ?? stage?.name ?? ''}</Text> : null;
   return (
     <li>
       <button type="button" className="state-row" onClick={() => acts.openTask(task.id)}>
@@ -112,7 +117,7 @@ function TaskRow({ task, state, acts }: { task: Shown; state: State; acts: Acts 
   );
 }
 
-function TaskList({ tasks, state, acts }: { tasks: Shown[]; state: State; acts: Acts }) {
+function TaskList({ tasks, state, acts }: { tasks: Task[]; state: State; acts: Acts }) {
   const t = useT();
   const open = tasks.filter((task) => task.status !== 'done');
   const done = tasks.filter((task) => task.status === 'done');
@@ -129,7 +134,7 @@ function TaskList({ tasks, state, acts }: { tasks: Shown[]; state: State; acts: 
   );
 }
 
-function EpicBlock({ work, state, acts }: { work: EpicWork<Shown>; state: State; acts: Acts }) {
+function EpicBlock({ work, state, acts }: { work: EpicWork<Task>; state: State; acts: Acts }) {
   const t = useT();
   const { epic, done, total, tasks } = work;
   const status = shownState(epic);
@@ -148,7 +153,7 @@ function EpicBlock({ work, state, acts }: { work: EpicWork<Shown>; state: State;
   );
 }
 
-function WorkPart({ epics, loose, state, acts }: { epics: EpicWork<Shown>[]; loose: Shown[]; state: State; acts: Acts }) {
+function WorkPart({ epics, loose, state, acts }: { epics: EpicWork<Task>[]; loose: Task[]; state: State; acts: Acts }) {
   const t = useT();
   const words = t.projectState;
   return (
@@ -165,7 +170,7 @@ function WorkPart({ epics, loose, state, acts }: { epics: EpicWork<Shown>[]; loo
   );
 }
 
-function AgentsNow({ running, state, slots, acts }: { running: Shown[]; state: State; slots: number; acts: Acts }) {
+function AgentsNow({ running, state, slots, acts }: { running: Task[]; state: State; slots: number; acts: Acts }) {
   const t = useT();
   const now = useNow(TICK_MS, running.length > 0);
   const words = t.projectState;
@@ -193,7 +198,7 @@ function AgentsNow({ running, state, slots, acts }: { running: Shown[]; state: S
   );
 }
 
-function Attention({ stuck, waiting, acts }: { stuck: Shown[]; waiting: Shown[]; acts: Acts }) {
+function Attention({ stuck, waiting, acts }: { stuck: Task[]; waiting: Task[]; acts: Acts }) {
   const t = useT();
   const rows = [...stuck, ...waiting];
   return (
@@ -205,7 +210,7 @@ function Attention({ stuck, waiting, acts }: { stuck: Shown[]; waiting: Shown[];
             <button type="button" className="state-row" onClick={() => acts.openTask(task.id)}>
               <StatusMark status={task.status} label={t.status[task.status].title} />
               <span className="state-row-text"><Text maxLines={2}>{task.title}</Text></span>
-              {task.waits && <Badge variant={WAIT_TONES[task.waits]} label={t.mine.kinds[task.waits].title} />}
+              <WaitBadge task={task} />
             </button>
           </li>
         ))}
