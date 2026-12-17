@@ -1,7 +1,7 @@
 .state-page { height: 100%; overflow-y: auto; container-type: inline-size; display: flex; flex-direction: column; gap: var(--spacing-4); padding: var(--spacing-5) var(--spacing-6) var(--spacing-8); }
 .state-page > * { width: 100%; max-width: 1180px; margin-inline: auto; }
 .state-top { display: flex; align-items: flex-end; gap: var(--spacing-4); flex-wrap: wrap; }
-.state-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.state-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px; }
 .state-overall { flex: 0 1 260px; min-width: 160px; padding-bottom: var(--spacing-1); }
 .state-goal { display: flex; flex-direction: column; gap: var(--spacing-3); padding: var(--spacing-4); border-radius: var(--radius-container); border: var(--border-width) solid var(--color-border-emphasized); background: var(--color-background-card); }
 .state-goal > header { display: flex; align-items: flex-start; gap: var(--spacing-3); }
@@ -60,3 +60,4 @@
 @container (max-width: 560px) { .state-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .state-page { padding: var(--spacing-3); } }
 @media (prefers-reduced-motion: reduce) { .state-diagram-expand { transition: none; } }
+.state-agent-task { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }

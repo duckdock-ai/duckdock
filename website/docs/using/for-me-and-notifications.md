@@ -42,7 +42,9 @@ same and is hidden when nothing waits. The same cards also sit at the end of eac
 
 When people sign in to DuckDock, <Label>Whose tasks</Label> at the top switches between <Label>Mine</Label>
 (tasks you posted) and <Label>The whole team</Label>. When nothing waits, the page says so: the agents manage by
-themselves.
+themselves. With several projects, <Label>This project</Label> and <Label>All projects</Label> switch between this
+project and every project at once, one section per project; a task of another project opens beside the page,
+without leaving this one.
 
 The page holds only what needs you. What changed over the days is on <Label>State</Label> on the rail and in the
 [Week view](./week.md); the [daily digest](#the-daily-digest) comes through your channels.
