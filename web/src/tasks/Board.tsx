@@ -285,13 +285,13 @@ function Lanes({ columns, cards, epics, onDrop }: { columns: Omit<ColumnsProps, 
       <Columns {...columns} tasks={cards} headsOnly className="board lane-heads" />
       {[...epics, null].map((epic) => {
         const own = cards.filter((x) => (x.parent_id ?? null) === (epic?.id ?? null));
-        const progress = epic ? epicProgress(epic, columns.state.tasks) : null;
+        const progress = epic ? epicProgress(epic, columns.state.tasks.filter((one) => !one.archived)) : null;
         if (!epic && !own.length) return null;
         return (
           <section key={epic?.id ?? NO_EPIC} className="epic-lane">
             <header className="lane-head">
               {epic ? <button className="link" onClick={() => columns.onOpen(epic.id)}><EpicChip epic={epic} /></button> : <Text color="secondary">{t.board.noEpic}</Text>}
-              {progress && <Text type="supporting" color="secondary" hasTabularNumbers>{t.board.epicTasks(progress.done, progress.tasks.length)}</Text>}
+              {progress && <span className="epic-progress" title={t.board.epicFollows(progress.done, progress.tasks.length)}><Text type="supporting" color="secondary" hasTabularNumbers>{`${progress.done}/${progress.tasks.length}`}</Text><progress className="epic-bar" value={progress.done} max={Math.max(progress.tasks.length, 1)} aria-label={t.board.epicTasks(progress.done, progress.tasks.length)} /></span>}
             </header>
             <Columns {...columns} tasks={own} bare onDrop={(col, id) => onDrop(col, id, epic?.id ?? null)} className="board lane-row" />
           </section>
