@@ -846,7 +846,7 @@ const ru = {
   board: {
     empty: { title: 'Задач пока нет', line: 'Задача — одна единица работы: её делает подходящий агент, правки кода — в своей копии, а вы принимаете результат. Обсудите её с главным агентом или поставьте сами.', add: 'Поставить задачу' },
     repeats: (n: number) => `Снова то же ×${n}`,
-    epic: 'Эпик', epicTasks: (done: number, all: number) => (all ? `задач готово ${done} из ${all}` : 'задач пока нет'),
+    epic: 'Эпик', epicFollows: (done: number, all: number) => `Эпик идёт за своими задачами (готово ${done} из ${all}): его не двигают вручную`, epicTasks: (done: number, all: number) => (all ? `задач готово ${done} из ${all}` : 'задач пока нет'),
     criteria: (done: number, all: number) => `приёмка ${done}/${all}`,
     criteriaReported: (met: number, all: number) => `агент: выполнено ${met} из ${all}`,
     noEpic: 'Без эпика', byEpic: 'По эпикам', epicNew: 'Новый эпик: название и Enter',
@@ -3327,7 +3327,7 @@ const en: Dict = {
   board: {
     empty: { title: 'No tasks yet', line: 'A task is one piece of work: the agent that fits it does it, code changes happen in a copy of their own, and you accept the result. Discuss one with the lead agent or create it yourself.', add: 'Create a task' },
     repeats: (n: number) => `Same again ×${n}`,
-    epic: 'Epic', epicTasks: (done, all) => (all ? `${done} of ${all} ${pluralWord('en', all, { one: 'task', other: 'tasks' })} done` : 'no tasks yet'),
+    epic: 'Epic', epicFollows: (done, all) => `An epic moves with its tasks (${done} of ${all} done), not by hand`, epicTasks: (done, all) => (all ? `${done} of ${all} ${pluralWord('en', all, { one: 'task', other: 'tasks' })} done` : 'no tasks yet'),
     criteria: (done, all) => `acceptance ${done}/${all}`,
     criteriaReported: (met, all) => `agent: ${met} of ${all} met`,
     noEpic: 'No epic', byEpic: 'By epic', epicNew: 'New epic: a name and Enter',
