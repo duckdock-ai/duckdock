@@ -43,6 +43,7 @@ export * from './db/webhooks.js';
 export * from './db/apiTokens.js';
 export * from './db/processes.js';
 export * from './db/improvements.js';
+export * from './db/evals.js';
 export * from './db/problems.js';
 export * from './db/signals.js';
 export * from './db/reports.js';

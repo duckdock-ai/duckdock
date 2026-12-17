@@ -10,7 +10,7 @@ export interface PipelineStepSeed { name: string; type: string; agent?: string; 
 
 export interface PipelineSeed { name: string; purpose: string; steps: PipelineStepSeed[] }
 
-export interface Reference { edits: Edit[]; context: Partial<GradeContext> }
+export interface Reference { edits: Edit[]; patch?: string; context: Partial<GradeContext> }
 
 export interface ScriptedCall { name: string; input: Record<string, unknown> }
 export interface ScriptedTurn { text?: string; calls?: ScriptedCall[] }
@@ -31,6 +31,7 @@ export interface BatteryTask {
   leadOnly?: true;
   workspace?: 'own';
   setUp?: (instance: Instance, projectId: string) => Promise<void>;
+  archive?: unknown;
   timeoutMs: number;
   grade: (context: GradeContext) => Promise<Grade>;
   reference: Reference;

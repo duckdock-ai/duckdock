@@ -63,6 +63,7 @@ published repository leaves `evals/results/` out.
   edits and runs the tests through DuckDock's own runtime. It says nothing about quality; it shows the
   suite format and lets the machinery be tried without spend. Its grader is checked in
   `server/test/evalGrader.test.ts`; `src/lib/graderCheck.ts` is the check both use.
+- `src/cases/` — the examples a person saves from finished tasks in DuckDock itself (`eval.case_from_task`): the suite reads them from the file named in `EVAL_CASES`, each with its start commit, its checks (shell commands, with the test files the merged change touched placed first) and the merged change as the reference (`reference.patch`, applied by `src/lib/graderCheck.ts`). DuckDock runs `src/graders.ts --reference-runs=2 --out=<file>` on a new example, so a test that passes only sometimes is caught before the example is used.
 - `src/lib/fixture.ts` — the fixture repository: a `git archive` of DuckDock itself at a pinned commit
   (`FIXTURE_COMMIT`, on the published `main`), or the task's own `source` (another repository at a
   commit, or files written out in full); the task's edits applied, a fresh `git init` and one commit.

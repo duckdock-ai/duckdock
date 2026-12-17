@@ -69,6 +69,7 @@ test('the goal is reached when its epic is done and posts one report of done, le
   expect(report?.text).toContain(m().goal.ended.reached);
   expect(report?.text).toContain('**Left** (0)');
   expect(report?.text).toContain('**Decisions needed** (0)');
+  expect(report?.text).toContain('Tasks still running were not stopped');
 });
 
 test('the goal stops at its budget, and a stopped goal can not be stopped again', async () => {
