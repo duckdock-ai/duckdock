@@ -60,6 +60,7 @@ export function useTaskActions({ task, act, notify, onOpen, onGone }: Doing): { 
       ...talk,
       ...moves,
       ...fromPlugins,
+      ...(task.status === 'done' && !isEpic(task) ? [{ label: t.evals.makeCase, onClick: () => act(command('eval.case_from_task', { task_id: task.id }).then(() => notify(t.evals.made))) }] : []),
       { label: t.task.learnNow, onClick: () => { notify(t.task.learnStarted); act(api(`/tasks/${task.id}/learn`, 'POST')); } },
       { label: t.task.deleteTask, onClick: () => void remove() },
     ],
