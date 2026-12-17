@@ -40,7 +40,7 @@ const attachFile: DockTool = {
 const blockTask: DockTool = {
   name: 'block_task',
   roles: ['work', 'review'],
-  description: `Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to ${MOST_LATER_MINUTES}).`,
+  description: `Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to ${MOST_LATER_MINUTES}). A question for a person goes through ask_operator.`,
   inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: Object.values(BLOCK) }, text: { type: 'string', description: 'Why, in plain words' }, task_id: { type: 'string' }, minutes: { type: 'number' } }, required: ['kind', 'text'] },
   run: (args, ctx) => {
     const text = str(args.text);
