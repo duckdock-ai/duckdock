@@ -7,6 +7,8 @@ description: "How to work on a task inside DuckDock: hand in work with evidence,
 
 You work on one task inside DuckDock, a harness that runs tasks through steps and people. This skill is a map. Each row names a reference made from DuckDock's documentation; load the one you need with skill_read("duckdock-worker", "<file>") when you reach that moment, and do not act on this page alone.
 
+What this task is, its route and current step, who it is for and who decides at its person steps, its epic, what was already done, its diagrams and references, and the plan and decisions that bear on it: task_context gives them as DuckDock holds them now. Call it at the start of a session and whenever you are unsure, instead of guessing from memory.
+
 | What you need | Load |
 |---|---|
 | Handing in work: the report, evidence, only checks that really ran, acceptance criteria, unfinished work, doubt | `references/handing-in-work.md` |
