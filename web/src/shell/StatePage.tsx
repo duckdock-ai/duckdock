@@ -3,7 +3,6 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Text } from '@astryxdesign/core/Text';
 import { workOf, type ChangeKind, type EpicWork, type ProjectState, type StateChange, type StatePart, type StatePage as KnownPage } from '../../../server/src/notify/projectState.shared';
-import { epicState } from '../../../server/src/shapes/taskStates.shared';
 import { Blob, lookOf } from '../agents/Blob';
 import { DiagramFull, type DiagramPage } from '../knowledge/Diagram';
 import { api, elapsed, shownState, taskRoute, type Project, type State, type Task, type WaitKind } from '../platform/api';
@@ -138,7 +137,7 @@ function TaskList({ tasks, state, acts }: { tasks: Task[]; state: State; acts: A
 function EpicBlock({ work, state, acts }: { work: EpicWork<Task>; state: State; acts: Acts }) {
   const t = useT();
   const { epic, done, total, tasks } = work;
-  const status = epicState(tasks) ?? shownState(epic);
+  const status = shownState(epic);
   return (
     <section className="state-epic">
       <header>

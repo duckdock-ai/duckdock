@@ -4,7 +4,7 @@ import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { DAY_MS } from '../platform/units.js';
 import { waitingOf } from '../people/waiting.js';
-import { epicState } from '../shapes/taskStates.shared.js';
+import { shownState } from '../shapes/taskStates.shared.js';
 import { finishedWithin } from './facts.js';
 import { STATE_PARTS, workOf, type ProjectState, type RunningTask, type StateArea, type StateChange, type StateKnowledge, type StatePage, type StatePart, type StateWork } from './projectState.shared.js';
 
@@ -48,7 +48,7 @@ function workState(projectId: string): StateWork {
   const brief = (task: (typeof tasks)[number]) => ({ id: task.id, title: task.title, status: task.status, waits: waitsOf(task) });
   return {
     counts: { running: work.running.length, waiting: work.waiting.length, stuck: work.stuck.length, done: work.done, total: work.total },
-    epics: work.epics.map(({ epic, done, total, tasks: own }) => ({ id: epic.id, title: epic.title, state: epicState(own) ?? epic.status, done, total, tasks: own.map(brief) })),
+    epics: work.epics.map(({ epic, done, total, tasks: own }) => ({ id: epic.id, title: epic.title, state: shownState(epic), done, total, tasks: own.map(brief) })),
     loose: work.loose.map(brief),
     running: work.running.map(runningOf),
     waiting: work.waiting.map((task) => ({ id: task.id, title: task.title, waits: waitsOf(task) })),
