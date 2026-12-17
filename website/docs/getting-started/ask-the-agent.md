@@ -55,7 +55,8 @@ unsaved, you get an invitation to go instead.
 
 Your conversations are yours: other people in the project do not see them until you share one with
 <Label>Share with everyone in the project</Label> in the list of conversations. The lead agent acts with your rights
-in your conversation, never more.
+in your conversation, never more. About one task, talk in its own thread, the task's
+<Label>Chat and events</Label> tab, rather than in the main chat; see [The task's thread](../concepts/tasks.md#the-tasks-thread).
 
 Each conversation has a mode, set with the switch above the input field. Only the person whose conversation it is
 changes it, and a new conversation starts in <Label>Discuss</Label>.
