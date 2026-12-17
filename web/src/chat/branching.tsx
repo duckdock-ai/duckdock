@@ -1,3 +1,4 @@
+import { shownName } from '../../../server/src/chat/attached.shared';
 import { api, type ChatLine } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
@@ -7,7 +8,7 @@ export interface LineDoing { busy: boolean; rewind: (line: ChatLine) => Promise<
 interface Back { text: string; images: string[]; id?: string }
 interface Branching { path: string; busy: boolean; onBack: (text: string, files: File[], conversation?: string) => void; notify: (m: string) => void }
 
-const fileOf = (name: string) => fetch(`/api/chat-images/${name}`).then((r) => r.blob()).then((blob) => new File([blob], name, { type: blob.type }));
+const fileOf = (name: string) => fetch(`/api/chat-images/${name}`).then((r) => r.blob()).then((blob) => new File([blob], shownName(name), { type: blob.type }));
 
 export function useBranching({ path, busy, onBack, notify }: Branching): LineDoing & { restore: () => void } {
   const t = useT();
