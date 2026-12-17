@@ -23,6 +23,7 @@ import type { Digest, Week } from '../../../server/src/notify/report.shared';
 import type { Notice } from '../../../server/src/shapes/notice.shared';
 import { currentDict, type Dict, type Language } from './i18n';
 import { HOUR_MS, MINUTE_MS, SECOND_MS } from './units';
+import { reachServer, ServerUnreachable } from './reach';
 
 const STALLED_AFTER_MS = 180_000;
 
@@ -179,11 +180,15 @@ export const isLanding = (status: ProjectStatus, list: ProjectStatus[]) => list.
 
 export { REQUEST_HEADER };
 const SIGNED_OUT = 401;
+export const UNREACHABLE_EVENT = 'duckdock-unreachable';
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await reachServer(() => fetch(`/api${path}`, {
     method,
     headers: { [REQUEST_HEADER]: '1', 'accept-language': currentDict().lang, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
+  })).catch((error: unknown) => {
+    if (error instanceof ServerUnreachable) window.dispatchEvent(new Event(UNREACHABLE_EVENT));
+    throw error;
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === SIGNED_OUT) window.dispatchEvent(new Event('duckdock-signin'));
