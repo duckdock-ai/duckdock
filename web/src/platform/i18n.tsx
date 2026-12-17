@@ -1175,6 +1175,9 @@ const ru = {
   },
   task: {
     restartAt: (step: string) => `Запустить заново с «${step}»`,
+    briefOf: (agent: string) => `Что получил ${agent}`,
+    briefOfStep: (agent: string, step: string) => `Что получил ${agent} на шаге «${step}»`,
+    briefContext: 'Контекст проекта, отправленный вместе с заданием',
     noteTo: (from: string, to: string) => `${from} → ${to}`,
     actions: 'Действия с задачей', learnNow: 'Разобрать работу и обновить навыки', learnStarted: 'Разбор идёт; итог появится в ленте задачи.',
     panelClose: 'Закрыть · Esc', panelWide: 'На всю ширину', panelNarrow: 'Сбоку', panelPrev: 'Предыдущая в списке · ⌥↑', panelNext: 'Следующая в списке · ⌥↓',
@@ -3651,6 +3654,9 @@ const en: Dict = {
   },
   task: {
     restartAt: (step: string) => `Run again from "${step}"`,
+    briefOf: (agent: string) => `What ${agent} was sent`,
+    briefOfStep: (agent: string, step: string) => `What ${agent} was sent at the step "${step}"`,
+    briefContext: 'Project context sent with the brief',
     noteTo: (from: string, to: string) => `${from} → ${to}`,
     actions: 'Task actions', learnNow: 'Review the work and update skills', learnStarted: 'The review is running; its result will appear in the task feed.',
     panelClose: 'Close · Esc', panelWide: 'Full width', panelNarrow: 'On the side', panelPrev: 'Previous in the list · ⌥↑', panelNext: 'Next in the list · ⌥↓',
