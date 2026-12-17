@@ -28,7 +28,7 @@ describe('slash commands in the terminal chat', () => {
   test('tab completes a command name, then a task id after a command that takes a task', () => {
     const known = { tasks: ['51b6ca52', '51c0ffee', '9a1b2c3d'], models: ['haiku', 'sonnet'] };
     expect(complete('/ap', known)).toEqual({ line: '/approve ', options: [] });
-    expect(complete('/t', known).options).toEqual(['/tasks', '/task']);
+    expect(complete('/t', known).options).toEqual(['/title', '/task', '/tasks']);
     expect(complete('/task 51', known)).toEqual({ line: '/task 51', options: ['51b6ca52', '51c0ffee'] });
     expect(complete('/task 9', known)).toEqual({ line: '/task 9a1b2c3d ', options: [] });
     expect(complete('/model ha', known)).toEqual({ line: '/model haiku ', options: [] });
