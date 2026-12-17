@@ -20,7 +20,6 @@ const lastMove = (id: string) => readMove(listEvents(id).findLast((e) => e.kind 
 
 test('stop and discuss halts the run but keeps its session, opens a thread that says why, and Continue picks it up again', () => {
   const working = made('Rework the fee model', 'running');
-  takeDecided(project.id);
   const answer = run(taskDiscuss, { ids: [working] }, anna);
   expect(answer.results).toEqual([{ id: working, ok: true }]);
   expect(getTask(working)?.status).toBe('blocked');
@@ -32,7 +31,7 @@ test('stop and discuss halts the run but keeps its session, opens a thread that 
   expect(first?.role).toBe('system');
   expect(first?.conversation_id).toBe(answer.conversation_id);
   expect(first?.text).toContain('Rework the fee model');
-  expect(takeDecided(project.id).join('\n')).toContain('Rework the fee model');
+  expect(takeDecided(answer.conversation_id).join('\n')).toContain('Rework the fee model');
   run(taskUpdate, { id: working, status: 'ready' }, anna);
   expect(['ready', 'running']).toContain(getTask(working)?.status ?? '');
   expect(getTask(working)?.session_id).toBe('session-Rework the fee model');

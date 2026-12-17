@@ -54,8 +54,9 @@ test('a follow-up the person asked for brings the lead agent back once, not on e
   expect(nudged[0]).toContain('propose step two');
 });
 
-test('after the person accepts a task, the next turn of the lead agent names it as accepted, once', async () => {
+test('after the person accepts a task, the next turn of the lead agent it came from names it as accepted, once', async () => {
   const done = made('Count the lines');
+  setTask(done, { conversation_id: conversation().id }, false);
   noteReport(done, { held: { ts: Date.now(), text: 'No changes to the code. Read the result and accept it.' } });
   setTask(done, { status: 'review' });
   mailbox(project.id, conversation());
