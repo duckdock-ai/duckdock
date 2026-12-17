@@ -135,11 +135,12 @@ const release: PipelineTemplate = {
     ...requestSteps({ pull_branch: 'chore/release-{{task.inputs.version}}', pull_title: 'chore(release): {{task.inputs.version}}' }),
     ...integrateSteps,
     { id: 'claim', kind: STEP.work, role: 'release' },
+    { id: 'claim_check', kind: STEP.check },
     { id: 'publish', kind: STEP.human },
   ],
   lines: [
     line(START, 'prepare'), line('prepare', 'check'), line('check', 'pull'), line('check', 'prepare', 'fail'),
-    ...throughRequest('pull', 'prepare'), line('merge', 'claim'), line('claim', 'publish'), line('publish', END), line('publish', 'claim', 'changes'),
+    ...throughRequest('pull', 'prepare'), line('merge', 'claim'), line('claim', 'claim_check'), line('claim_check', 'publish'), line('claim_check', 'claim', 'fail'), line('publish', END), line('publish', 'claim', 'changes'),
   ],
 };
 

@@ -638,7 +638,7 @@ const ru = {
     release: {
       name: 'Выпуск',
       purpose: 'Агент выпуска поднимает версию и пишет заметки по слитым pull request; pull request версии на ветке chore/release-X.Y.Z проходит присмотр, свежую базу и проверку кодом; после вашего решения DuckDock сливает его, агент заявляет выпуск, а публикуете вы.',
-      steps: { prepare: 'Подготовить выпуск', check: 'Проверка проекта', pull: 'Pull request версии', watch: 'Присмотр до зелёного', refresh: 'Обновить ветку', fresh: 'Зелёное на свежей базе', person: 'Ваше решение', merge: 'Слияние PR', integrate: 'Интеграция', integrate_check: 'Проверка после интеграции', claim: 'Заявить выпуск', publish: 'Публикация' },
+      steps: { prepare: 'Подготовить выпуск', check: 'Проверка проекта', pull: 'Pull request версии', watch: 'Присмотр до зелёного', refresh: 'Обновить ветку', fresh: 'Зелёное на свежей базе', person: 'Ваше решение', merge: 'Слияние PR', integrate: 'Интеграция', integrate_check: 'Проверка после интеграции', claim: 'Заявить выпуск', claim_check: 'Проверка после заявки', publish: 'Публикация' },
       asks: {},
     },
     decision: {
@@ -2166,7 +2166,7 @@ The version pull request may be merged only when its checks are green on a head 
     release: {
       name: 'Release',
       purpose: 'The release agent bumps the version and writes the notes from merged pull requests; the version pull request on a chore/release-X.Y.Z branch goes through the watch, the fresh base and the code check; after your decision DuckDock merges it, the agent claims the release, and you publish.',
-      steps: { prepare: 'Prepare the release', check: 'Project check', pull: 'Version pull request', watch: 'Watch until green', refresh: 'Refresh branch', fresh: 'Green on fresh base', person: 'Your decision', merge: 'Merge the PR', integrate: 'Integrate', integrate_check: 'Check after integration', claim: 'Claim the release', publish: 'Publish' },
+      steps: { prepare: 'Prepare the release', check: 'Project check', pull: 'Version pull request', watch: 'Watch until green', refresh: 'Refresh branch', fresh: 'Green on fresh base', person: 'Your decision', merge: 'Merge the PR', integrate: 'Integrate', integrate_check: 'Check after integration', claim: 'Claim the release', claim_check: 'Check after the claim', publish: 'Publish' },
       asks: {},
     },
     decision: {
