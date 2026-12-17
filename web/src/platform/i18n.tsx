@@ -330,6 +330,12 @@ const en: Dict = {
     stuck: (n) => `stuck ${n}`,
     aria: (line) => `Across all projects: ${line}. Show by project`,
     open: { running: 'Open the live feed of the project', waiting: 'Open For me in the project', stuck: 'Open For me in the project' },
+    scope: 'Which projects', here: 'This project', all: 'All projects',
+    mineHeading: (n: number) => `Waiting for you in all projects: ${n}`,
+    mineClear: 'Nothing waits for you in any project',
+    stateTitle: 'State of all projects',
+    stateSummary: (projects: number, done: number, total: number) => `${projects} ${pluralWord('en', projects, { one: 'project', other: 'projects' })} · ${done} of ${total} ${pluralWord('en', total, { one: 'task', other: 'tasks' })} done`,
+    openProject: 'Open the project',
   },
   leadGoal: {
     label: 'Goal',

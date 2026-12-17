@@ -345,6 +345,12 @@ With several projects, one line in the header counts over all of them: running, 
 count that is zero is left out, and the line disappears when all are. It opens a list by project, and each count
 opens its place in that project.
 
+*For me* and *State* also have a switch at the top, *This project* or
+*All projects*. Over all projects, For me lists what waits for you project by project, and State shows
+the work of every project with the counts added up and every running agent and waiting task named with its project.
+A task of another project, opened from anywhere, opens in the panel beside what you look at; the window stays in
+its project, and so does the chat.
+
 ### Settings
 
 Project settings are changed in *Settings › Project*, grouped into *Basics*,

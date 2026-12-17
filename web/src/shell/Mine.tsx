@@ -1,14 +1,14 @@
 import { isMoving } from '../../../server/src/shapes/progress.shared';
 import { useNow } from '../platform/clock';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { taskMark } from '../tasks/shownTasks';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Text } from '@astryxdesign/core/Text';
-import { type State, type Task } from '../platform/api';
+import { type Project, type State, type Task } from '../platform/api';
 import { Lane } from '../tasks/Lane';
 import { NeedCard, WAIT_ACTIONS } from '../tasks/NeedCard';
 import { Hint, useHint } from '../platform/Hint';
-import { useT } from '../platform/i18n';
+import { useT, type Dict } from '../platform/i18n';
 import { Improvements } from './Improvements';
 import { Problems } from './Problems';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
@@ -23,8 +23,11 @@ import { useSnoozes } from '../platform/snoozes';
 import { SnoozedList } from './SnoozedList';
 import { waitingElsewhere } from '../../../server/src/notify/projectState.shared';
 import { useAwakeTasks } from '../platform/snoozes';
-import { showProjectView } from '../platform/route';
 import { concerns, type Scope } from '../../../server/src/notify/projectState.shared';
+import { setAcross, useAcross } from '../platform/across';
+import { AcrossSwitch } from './AcrossSwitch';
+import { ProjectGlyph } from './ProjectGlyph';
+import { ProjectBadge } from '../platform/projectBadge';
 
 const RECENT_MS = 604_800_000;
 const RECENT_TICK_MS = 3_600_000;
@@ -57,7 +60,7 @@ function ElsewhereWaiting({ state, me, projectId }: { state: State; me: string |
     <p className="mine-elsewhere">
       {others.map((one) => {
         const project = state.projects.find((p) => p.id === one.project_id);
-        return project ? <button key={one.project_id} type="button" className="link" onClick={() => showProjectView(one.project_id, 'mine')}>{t.mine.waitingIn(project.name, one.waiting)}</button> : null;
+        return project ? <button key={one.project_id} type="button" className="link" onClick={() => setAcross('mine', true)}>{t.mine.waitingIn(project.name, one.waiting)}</button> : null;
       })}
     </p>
   );
@@ -79,11 +82,49 @@ function WhereChip({ task }: { task: Task }) {
   return <span className="where-chip branch" title={where.branch}><NavIcon name="branch" /><code>{where.branch}</code></span>;
 }
 
+interface Waits { project: Project; tasks: Task[]; me: string | null; scope: Scope; openTask: string | null; onOpen: (id: string) => void; onCount: (project: string, waits: number) => void; notify: (m: string) => void }
+function ProjectWaits({ project, tasks, me, scope, openTask, onOpen, onCount, notify }: Waits) {
+  const { needs, pages, pulls, questions, waits } = useForMe(tasks, me, project.id, scope);
+  useEffect(() => onCount(project.id, waits), [onCount, project.id, waits]);
+  if (!waits) return null;
+  return (
+    <section className="mine-part mine-project" aria-label={project.name}>
+      <header><span className="mine-project-name"><ProjectGlyph project={project} /><Text weight="semibold">{project.name}</Text></span><Text color="secondary" hasTabularNumbers>{waits}</Text></header>
+      {questions.length > 0 && <AskList asks={questions} notify={notify} />}
+      {needs.map((task, i) => <NeedCard key={task.id} task={task} isFirst={i === 0} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
+      <PullsWaiting projectId={project.id} waits={pulls} onOpenTask={onOpen} notify={notify} />
+      <KnowledgeWaiting projectId={project.id} pages={pages} notify={notify} />
+    </section>
+  );
+}
+
+const acrossHeading = (t: Dict, waits: number) => (waits ? t.across.mineHeading(waits) : t.across.mineClear);
+
+function useWaitCounts(): [number, (project: string, waits: number) => void] {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [onCount] = useState(() => (project: string, waits: number) => setCounts((now) => (now[project] === waits ? now : { ...now, [project]: waits })));
+  return [Object.values(counts).reduce((sum, n) => sum + n, 0), onCount];
+}
+
+function AllWaits({ state, me, scope, projectId, openTask, onOpen, onCount, notify }: Omit<Waits, 'project' | 'tasks'> & { state: State; projectId: string }) {
+  const projects = [...state.projects].sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
+  const live = state.tasks.filter((task) => !task.archived);
+  return (
+    <>
+      {projects.map((project) => <ProjectWaits key={project.id} project={project} tasks={live.filter((task) => task.project_id === project.id)} me={me} scope={scope} openTask={openTask} onOpen={onOpen} onCount={onCount} notify={notify} />)}
+    </>
+  );
+}
+
 export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, notify }: Props) {
   const t = useT();
   const [scope, setScope] = useState<Scope>('mine');
-  const { own, needs, pages, pulls, questions, waits } = useForMe(tasks, me, projectId, scope);
+  const several = state.projects.length > 1;
+  const across = useAcross('mine') && several;
+  const shown = across ? state.tasks.filter((task) => !task.archived) : tasks;
+  const { own, needs, pages, pulls, questions, waits } = useForMe(shown, me, projectId, scope);
   const hint = useHint('waiting', needs.length > 0);
+  const [acrossWaits, onCount] = useWaitCounts();
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
   const now = useNow(RECENT_TICK_MS);
   const elsewhere = waitingElsewhere(useAwakeTasks(state.tasks), me, projectId).reduce((sum, one) => sum + one.waiting, 0);
@@ -93,8 +134,9 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
     <main className="mine">
       {before}
       <header className="mine-top">
-        <Text size="xl" weight="semibold">{waits ? t.mine.heading(waits) : elsewhere ? t.mine.headingElsewhere(elsewhere) : t.mine.headingClear}</Text>
+        <Text size="xl" weight="semibold">{across ? acrossHeading(t, acrossWaits) : waits ? t.mine.heading(waits) : elsewhere ? t.mine.headingElsewhere(elsewhere) : t.mine.headingClear}</Text>
         <span className="spacer" />
+        {several && <AcrossSwitch view="mine" />}
         {me && (
           <SegmentedControl label={t.mine.scope} size="sm" value={scope} onChange={(v) => setScope(v === 'team' ? 'team' : 'mine')}>
             <SegmentedControlItem value="mine" label={t.mine.scopeMine} />
@@ -103,23 +145,25 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
         )}
       </header>
 
-      {questions.length > 0 && (
+      {across && <AllWaits state={state} me={me} scope={scope} projectId={projectId} openTask={openTask} onOpen={onOpen} onCount={onCount} notify={notify} />}
+
+      {!across && questions.length > 0 && (
         <section className="mine-part" aria-label={t.asks.forMe}>
           <header><Text weight="semibold">{t.asks.forMe}</Text><Text color="secondary" hasTabularNumbers>{questions.length}</Text></header>
           <AskList asks={questions} notify={notify} />
         </section>
       )}
 
-      <section className="mine-part" aria-label={t.mine.needs}>
+      {!across && <section className="mine-part" aria-label={t.mine.needs}>
         {!waits && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}
         {!waits && <ElsewhereWaiting state={state} me={me} projectId={projectId} />}
         {hint.shown && <Hint id="waiting" onDismiss={hint.dismiss} />}
         {needs.map((task, i) => <NeedCard key={task.id} task={task} isFirst={i === 0} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
-      </section>
+      </section>}
 
-      <PullsWaiting projectId={projectId} waits={pulls} onOpenTask={onOpen} notify={notify} />
+      {!across && <PullsWaiting projectId={projectId} waits={pulls} onOpenTask={onOpen} notify={notify} />}
 
-      <KnowledgeWaiting projectId={projectId} pages={pages} notify={notify} />
+      {!across && <KnowledgeWaiting projectId={projectId} pages={pages} notify={notify} />}
 
       <Problems projectId={projectId} state={state} onOpen={onOpen} notify={notify} />
 
@@ -144,6 +188,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
                   <span aria-hidden="true">✓</span>
                   <Text maxLines={1}>{task.title}</Text>
                   {task.author_name && <Text type="supporting" color="secondary">{task.author_name}</Text>}
+                  {across && <ProjectBadge id={task.project_id} home="" />}
                 </button>
                 <WhereChip task={task} />
               </li>

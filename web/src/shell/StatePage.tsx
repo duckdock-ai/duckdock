@@ -16,6 +16,8 @@ import { StatusMark } from '../platform/StatusMark';
 import { ProjectBadge } from '../platform/projectBadge';
 import { TitledPart } from '../platform/TitledPart';
 import { GoalCard } from '../chat/LeadGoal';
+import { useAcross } from '../platform/across';
+import { AcrossSwitch } from './AcrossSwitch';
 
 const TICK_MS = 30_000;
 const SHOWN_PARTS: StatePart[] = ['knowledge', 'changes'];
@@ -45,7 +47,47 @@ function useDiagramOpener(projectId: string, notify: (m: string) => void) {
   return { openDiagram, shown };
 }
 
-export function StatePage({ project, tasks, state, onOpenTask, notify }: Props) {
+export function StatePage(props: Props) {
+  const across = useAcross('state') && props.state.projects.length > 1;
+  return across ? <AllProjectsState state={props.state} onOpenTask={props.onOpenTask} notify={props.notify} /> : <ProjectStatePage {...props} />;
+}
+
+function AllProjectsState({ state, onOpenTask, notify }: Omit<Props, 'project' | 'tasks'>) {
+  const t = useT();
+  const works = state.projects.map((project) => ({ project, work: workOf(state.tasks, project.id) })).filter(({ work }) => work.total > 0 || work.epics.length > 0);
+  const all = works.map(({ work }) => work);
+  const sum = (count: (work: (typeof all)[number]) => number) => all.reduce((total, work) => total + count(work), 0);
+  const done = sum((work) => work.done);
+  const total = sum((work) => work.total);
+  const acts: Acts = { openTask: onOpenTask, openDiagram: () => undefined, projectId: '' };
+  const running = all.flatMap((work) => work.running);
+  return (
+    <main className="state-page">
+      <header className="state-top">
+        <span className="state-title">
+          <Text size="xl" weight="semibold">{t.across.stateTitle}</Text>
+          <Text color="secondary">{t.across.stateSummary(works.length, done, total)}</Text>
+        </span>
+        <AcrossSwitch view="state" />
+        {total > 0 && <span className="state-overall"><ProgressBar label={t.projectState.overall} isLabelHidden value={done} max={total} variant={done === total ? 'success' : 'accent'} /></span>}
+      </header>
+      {(state.goals ?? []).map((goal) => <GoalCard key={goal.id} goal={goal} notify={notify} />)}
+      {total > 0 && <Counts counts={{ running: running.length, waiting: sum((work) => work.waiting.length), stuck: sum((work) => work.stuck.length) }} done={done} total={total} />}
+      <div className="state-grid">
+        <div className="state-column">
+          {!works.length && <Text color="secondary">{t.projectState.noWork}</Text>}
+          {works.map(({ project, work }) => <WorkPart key={project.id} title={project.name} hint={t.projectState.summary(work.done, work.total)} epics={work.epics} loose={work.loose} state={state} acts={{ ...acts, projectId: project.id }} />)}
+        </div>
+        <div className="state-column">
+          {total > 0 && <AgentsNow running={running} state={state} slots={state.projects.reduce((slots, project) => slots + project.slots, 0)} acts={acts} />}
+          {total > 0 && <Attention stuck={all.flatMap((work) => work.stuck)} waiting={all.flatMap((work) => work.waiting)} acts={acts} />}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function ProjectStatePage({ project, tasks, state, onOpenTask, notify }: Props) {
   const t = useT();
   const work = workOf(state.tasks, project.id);
   const doneKey = tasks.filter((task) => task.status === 'done').map((task) => task.id).join();
@@ -60,6 +102,7 @@ export function StatePage({ project, tasks, state, onOpenTask, notify }: Props) 
           <Text size="xl" weight="semibold">{t.projectState.title}</Text>
           <Text color="secondary">{project.name} · {t.projectState.summary(work.done, work.total)}</Text>
         </span>
+        {state.projects.length > 1 && <AcrossSwitch view="state" />}
         {work.total > 0 && <span className="state-overall"><ProgressBar label={t.projectState.overall} isLabelHidden value={work.done} max={work.total} variant={work.done === work.total ? 'success' : 'accent'} /></span>}
       </header>
       {(state.goals ?? []).filter((goal) => goal.project_id === project.id).map((goal) => <GoalCard key={goal.id} goal={goal} notify={notify} />)}
@@ -159,11 +202,11 @@ function EpicBlock({ work, state, acts }: { work: EpicWork<Task>; state: State; 
   );
 }
 
-function WorkPart({ epics, loose, state, acts }: { epics: EpicWork<Task>[]; loose: Task[]; state: State; acts: Acts }) {
+function WorkPart({ epics, loose, state, acts, title, hint }: { epics: EpicWork<Task>[]; loose: Task[]; state: State; acts: Acts; title?: string; hint?: string }) {
   const t = useT();
   const words = t.projectState;
   return (
-    <Part title={words.work} hint={words.workHint}>
+    <Part title={title ?? words.work} hint={hint ?? words.workHint}>
       {!epics.length && !loose.length && <Text color="secondary">{words.noWork}</Text>}
       {epics.map((one) => <EpicBlock key={one.epic.id} work={one} state={state} acts={acts} />)}
       {loose.length > 0 && (
@@ -201,7 +244,7 @@ function AgentsNow({ running, state, slots, acts }: { running: Task[]; state: St
                 {agent ? <Blob look={lookOf(agent)} size={22} busy saying={task.activity} /> : <StatusMark status="running" label={t.status.running.title} />}
                 <span className="state-row-text">
                   <Text weight="medium" maxLines={1}>{agent?.name ?? words.dock}</Text>
-                  <Text type="supporting" maxLines={1}>{task.title}</Text>
+                  <span className="state-agent-task"><Text type="supporting" maxLines={1}>{task.title}</Text><ProjectBadge id={task.project_id} home={acts.projectId} /></span>
                   <Text type="supporting" color="secondary" maxLines={1}>{[stage?.name, elapsed(task.run_started, now, t), task.activity].filter(Boolean).join(' · ')}</Text>
                 </span>
               </button>
@@ -225,6 +268,7 @@ function Attention({ stuck, waiting, acts }: { stuck: Task[]; waiting: Task[]; a
             <button type="button" className="state-row" onClick={() => acts.openTask(task.id)}>
               <StatusMark status={task.status} label={t.status[task.status].title} />
               <span className="state-row-text"><Text maxLines={2}>{task.title}</Text></span>
+              <ProjectBadge id={task.project_id} home={acts.projectId} />
               <WaitBadge task={task} />
             </button>
           </li>
