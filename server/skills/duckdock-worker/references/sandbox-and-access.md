@@ -24,7 +24,7 @@ With isolation on, the shell of a task agent runs in a sandbox.
 |---|---|---|
 | **Writing** | The working copy of the task, the task's scratch folder, and in the git store only what the task's own commits need: the objects, the task's own entry and its own branch. | The base branch and the branches of other tasks, `packed-refs`, the store's `HEAD`, `config` and `hooks`, and the `.git` file of the working copy. For a read-only agent or step: the working copy too. |
 | **Reading** | The working copy, the git store, and the toolchain places in your home folder (package caches, `.bun`, `.npm`, `.cargo`, `.rustup`, `go`, `.gitconfig` and the like). | The rest of your home folder, including `.ssh`, `.aws`, `.gnupg`, `.netrc`, `.npmrc` and `.config/gh`. DuckDock's data folder, except what the run needs. |
-| **Network** | The hosts on the project's list, the ports of this machine the list opens, and the ports of the run's own processes. | Everything else, until a person allows it, and always the ports of DuckDock itself. Web search is closed. Unix sockets of this machine, such as Docker's or ssh-agent's, unless you list them. |
+| **Network** | The hosts on the project's list, the ports of this machine the list opens, and the ports of the run's own processes. | Everything else, until a person allows it, and always the ports of DuckDock itself. A web search is asked for the same way: the agent waits for the person's yes for this search, this task or the project. Unix sockets of this machine, such as Docker's or ssh-agent's, unless you list them. |
 
 - Leaving the sandbox at the agent's request is turned off.
 - **If the sandbox can't start, the run ends with an error.** It never goes on without one.

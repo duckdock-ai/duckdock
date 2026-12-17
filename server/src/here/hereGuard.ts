@@ -66,6 +66,7 @@ export function hereGuard(place: HerePlace): RunSpec['guard'] {
     if (tool === MALFORMED_CALL) return { allow: true };
     const own = guard(at, tool, input);
     if (own.host) return judged(place, { kind: 'host', subject: own.host, why: '' }, NETWORK_ASK, { host: own.host });
+    if (own.search !== undefined) return judged(place, { kind: 'search', subject: own.search, why: '' }, tool, input);
     if (!own.allow || tool === NETWORK_ASK) return own;
     if (!counted) return { allow: true };
     const plugin = await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input, agent: place.agent, who: 'task', project_id: place.session.project_id, task_id: null });
