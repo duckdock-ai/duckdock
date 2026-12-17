@@ -1365,6 +1365,7 @@ export interface Dict {
     changeUnread: (files: string) => string;
   };
   setup: {
+    notReady: (n: number) => string;
     title: string;
     about: string;
     progress: (done: number, all: number) => string;
@@ -1497,226 +1498,62 @@ export interface Dict {
       };
     };
   };
+  hints: {
+    dismiss: string;
+    modes: { title: string; text: string };
+    waiting: { title: string; text: string };
+    thread: { title: string; text: string };
+  };
   firstRun: {
     aria: string;
-    beats: {
-      welcome: string;
-      model: string;
-      project: string;
-      knowledge: string;
-      pipeline: string;
-      start: string;
-    };
-    beatsAria: string;
-    onboard: {
-      stepOf: (n: number, of: number) => string;
-      back: string;
-      later: string;
-      next: string;
-      importAndNext: string;
-      waysLabel: string;
-      ways: {
-        scratch: {
-          name: string;
-          line: string;
-        };
-        file: {
-          name: string;
-          line: string;
-        };
-      };
-      noFile: (path: string) => string;
-      fileFound: (path: string) => string;
-      planning: string;
-      willCreate: string;
-      imported: string;
-      sourceOfTruth: string;
-      pipeline: {
-        title: string;
-        line: string;
-        own: string;
-        sample: string;
-        viewLabel: string;
-        views: {
-          canvas: string;
-          file: string;
-        };
-        tourAgain: string;
-        fileNote: string;
-        noFile: string;
-        fileWouldBe: string;
-      };
-      finish: {
-        readyTitle: string;
-        readyLine: string;
-        almostTitle: string;
-        almostLine: string;
-        checksAria: string;
-        model: string;
-        noModel: string;
-        connect: string;
-        project: string;
-        noProject: string;
-        add: string;
-        knowledge: string;
-        knowledgeOn: string;
-        knowledgeOff: string;
-        setUp: string;
-        host: string;
-        hostLinked: (host: string, account: string) => string;
-        hostOpen: (host: string) => string;
-        noRemote: string;
-        test: string;
-        works: string;
-        fails: string;
-        connectHost: string;
-        setupLabel: string;
-        setupHint: string;
-        setups: {
-          quality: {
-            name: string;
-            line: string;
-          };
-          cost: {
-            name: string;
-            line: string;
-          };
-        };
-        leadLater: string;
-        open: string;
-      };
-      preview: {
-        aria: string;
-        titles: {
-          welcome: string;
-          model: string;
-          project: string;
-          knowledge: string;
-          pipeline: string;
-          start: string;
-        };
-        noModels: string;
-        noProject: string;
-        replies: string;
-        notChecked: string;
-        connected: string;
-        noProcessFile: string;
-        noDocuments: string;
-        indexed: (n: number) => string;
-        willRead: (n: number) => string;
-        read: string;
-        more: (n: number) => string;
-        oneAgent: string;
-      };
-    };
-    eyebrow: string;
-    welcomeTitle: string;
-    welcomeLine: string;
-    howAria: string;
-    places: {
-      lead: {
-        name: string;
-        line: string;
-      };
-      tasks: {
-        name: string;
-        line: string;
-      };
-      flows: {
-        name: string;
-        line: string;
-      };
-      knowledge: {
-        name: string;
-        line: string;
-      };
-    };
-    yours: string;
-    begin: string;
-    beginNote: string;
+    stepOf: (n: number, of: number) => string;
     skip: string;
-    modelTitle: string;
-    modelLine: string;
+    back: string;
+    next: string;
+    model: { typed: string; title: string; line: string; later: string };
+    project: {
+      typed: string;
+      typedConnected: (name: string) => string;
+      title: string;
+      line: string;
+      aria: string;
+      looking: string;
+      recent: string;
+      changed: (when: string) => string;
+      current: string;
+      open: string;
+      noRecent: string;
+      empty: { name: string; line: string };
+      other: { name: string; line: string };
+      later: string;
+    };
+    process: { consentTitle: string; consentLine: string; consentYes: string; consentNo: string };
+    looking: string;
     found: string;
     foundLogin: (name: string) => string;
     foundServer: (name: string) => string;
     foundEnv: (key: string) => string;
-    recommended: string;
+    use: string;
+    otherWays: string;
     providersAria: string;
     otherProviders: string;
     fewerProviders: string;
-    connectLater: string;
     allProviders: string;
     checking: (name: string) => string;
-    checkingNote: string;
-    connected: (name: string) => string;
-    replied: string;
     wayNotInstalled: (label: string) => string;
     fixAndRetry: string;
     pickOther: string;
     details: string;
     working: string;
-    another: string;
     connectAndCheck: string;
-    projectTitle: string;
-    projectLine: string;
     sourcesAria: string;
     sources: {
-      folder: {
-        name: string;
-        line: string;
-      };
-      github: {
-        name: string;
-        line: string;
-      };
-      url: {
-        name: string;
-        line: string;
-      };
-      own: {
-        name: string;
-        line: string;
-      };
+      folder: { name: string; line: string };
+      github: { name: string; line: string };
+      url: { name: string; line: string };
+      own: { name: string; line: string };
     };
-    projectLater: string;
-    knowledgeTitle: string;
-    knowledgeLine: string;
-    knowledgeLater: string;
-    knowledge: {
-      aria: string;
-      looking: string;
-      saving: string;
-      noProject: string;
-      documents: string;
-      found: (globs: string, n: number, formats: string) => string;
-      nothingFound: (globs: string) => string;
-      format: (format: string, n: number) => string;
-      leftOut: (list: string, n: number) => string;
-      reasons: {
-        no_text: string;
-        encrypted: string;
-        failed: string;
-        empty: string;
-        too_large: string;
-      };
-      rules: (list: string) => string;
-      terms: string;
-      termsLine: (model: string, connection: string, n: number) => string;
-      vectors: string;
-      vectorsLine: string;
-      vectorsOn: (model: string) => string;
-      vectorsLater: string;
-      vectorsAct: string;
-      benefit: string;
-    };
-    ask: {
-      name: string;
-      line: string;
-      go: string;
-      prompt: string;
-    };
-    lookAround: string;
+    ask: { name: string; line: string; go: string; prompt: string };
     settingsTitle: string;
     settingsAgain: string;
     settingsAgainHint: string;
@@ -1994,6 +1831,9 @@ export interface Dict {
       openedView: (view: string) => string;
       listed: () => string;
       proposed: () => string;
+      caughtUp: () => string;
+      dropped: () => string;
+      refreshed: () => string;
     };
     stepReads: (n: number) => string;
     stepSearches: (n: number) => string;
@@ -2084,6 +1924,18 @@ export interface Dict {
       text: string;
     };
     examples: string[];
+    firstPlaceholder: string;
+    firstSteps: {
+      startersAria: string;
+      starters: Record<'agents' | 'tests' | 'explain' | 'plan', { label: string; text: string }>;
+      reading: (n: number) => string;
+      read: (n: number) => string;
+      readFailed: (detail: string) => string;
+      openKnowledge: string;
+      processTaken: (n: number) => string;
+      seePlan: string;
+      hidePlan: string;
+    };
     attach: string;
     writing: string;
     add: string;
@@ -2754,6 +2606,10 @@ export interface Dict {
     undoConfirm: (base: string) => string;
     undoneTitle: (base: string) => string;
     undoneHow: string;
+    catchUp: string;
+    catchUpHint: string;
+    catchUpAsk: string;
+    catchUpTitle: string;
     tabOverview: string;
     props: string;
     propsHide: string;

@@ -15,6 +15,7 @@ import { taskReport } from './tasks/taskReport.js';
 import { processList, processLog, processPoll, processRemove, processRun, processStart, processStop, resumeProcesses, shownProcess } from './processes/processes.js';
 import { shownTrigger, watchTriggers } from './tasks/triggers.js';
 import './hosting/pullCommands.js';
+import './hosting/catchUp.js';
 import './notify/snoozeCommands.js';
 import './hosting/watchCommands.js';
 import { startWatching } from './hosting/watch.js';

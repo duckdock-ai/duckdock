@@ -46,6 +46,7 @@ import { Account } from './Account';
 import { TaskThread } from './TaskThread';
 import { TaskContext } from './TaskContext';
 import { DIFF_TAB, onTaskTab, takeAskedTab, THREAD_TAB } from '../platform/taskTab';
+import { CatchUpButton, CatchUpNote } from './CatchUp';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { shownStatusOf } from './StatusLine';
@@ -489,6 +490,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
           <span className="task-state"><StatusMark status={task.status} label={shownStatus} />{shownStatus}</span>
           <TaskWatchers taskId={task.id} />
           {running && <RunningActions task={task} busy={busy} act={act} onStop={stop} notify={notify} />}
+          <CatchUpButton task={task} busy={busy} act={act} onAsked={() => setTab(THREAD_TAB)} />
           <TaskMenu task={task} act={act} onGone={close} notify={notify} steps={stepNamesOf(task, state)} />
         </div>
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
@@ -500,7 +502,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><FirstBrief events={feed.events} />{!epic && <TaskGlance task={task} onTab={setTab} />}<Account task={task} notify={notify} /></>}
+          {tab === OVERVIEW && <><CatchUpNote task={task} /><FirstBrief events={feed.events} />{!epic && <TaskGlance task={task} onTab={setTab} />}<Account task={task} notify={notify} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}

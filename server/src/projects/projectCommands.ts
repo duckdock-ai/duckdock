@@ -12,9 +12,10 @@ import { m } from '../platform/i18n.js';
 import { parseLinks } from './linked.js';
 import { mode } from '../people/people.ee.js';
 import { parseProperties } from '../fields/properties.js';
-import { browse, pickFolder, picksNatively, workspaceKind } from './sources.js';
+import { homedir } from 'node:os';
+import { browse, pickFolder, picksNatively, recentRepos, workspaceKind } from './sources.js';
 import { projectStatusesSet } from '../fields/statuses.js';
-import { repositoryFacts } from './repository.js';
+import { repositoryFacts, startersOf } from './repository.js';
 import { carriedPath, MAX_CARRIED } from './carried.js';
 import { namedCommands } from './namedCommands.js';
 import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
@@ -46,6 +47,26 @@ export const sourceFolders = define({
   description: 'The folders inside a folder of the machine DuckDock runs on (the home folder when no path is given), each marked when it is a git repository. For picking the repository of a new project.',
   input: z.object({ path: z.string().optional() }),
   run: ({ path }, actor) => { manage(actor); return orRefuse(() => ({ ...browse(path), native: picksNatively() && mode() === 'local' })); },
+});
+
+export const sourceRecent = define({
+  name: 'source.recent',
+  effect: 'read',
+  description: 'The git repositories on the machine DuckDock runs on that changed last, newest first: the folders in the home folder and in the usual places for code (Projects, code, src, dev and the like). For offering a project folder in one click.',
+  input: z.object({}),
+  run: (_input, actor) => { manage(actor); return { repos: recentRepos(homedir()) }; },
+});
+
+export const projectStarters = define({
+  name: 'project.starters',
+  effect: 'read',
+  description: 'What a person could ask the lead agent first in this project, chosen from its repository: agents (no AGENTS.md or CLAUDE.md yet), tests (the repository has a check or test command), explain (the repository has files), plan (the repository is empty).',
+  input: z.object({ id: z.string() }),
+  run: ({ id }) => {
+    const project = getProject(id);
+    if (!project) throw new CommandError('not_found', m().projectMissing);
+    return { starters: startersOf(project.repo_path) };
+  },
 });
 
 export const sourcePick = define({

@@ -163,9 +163,9 @@ function GeneralSettings({ theme, updates, places, notify }: { theme: ReturnType
       <SettingGroup title={t.settings.leadTitle} mark="about_you">
         <div className="set-free"><AboutYou notify={notify} /></div>
       </SettingGroup>
+      <IntroductionSettings notify={notify} />
       <SettingDisclosure title={t.settings.advanced}>
         <MachineSettings notify={notify} />
-        <IntroductionSettings notify={notify} />
         <div {...pointMark('setting', 'leftovers')}><Leftovers notify={notify} /></div>
         <Text type="supporting" color="secondary">{t.settings.dataNote}</Text>
       </SettingDisclosure>
