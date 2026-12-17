@@ -6,9 +6,9 @@ import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { runProgram } from '../platform/shell.js';
-import { drop, pluginNamed, unmount } from './host.js';
+import { drop, pluginNamed } from './host.js';
 import { dataWithoutPlugin, forgetPluginData } from './pluginData.js';
-import { described, enabled, found, load, loadPlugins, manage, MANIFEST, named, pluginsDir, setEnabled, shownOne, type Manifest } from './folder.js';
+import { described, enabled, found, load, loadPlugins, manage, MANIFEST, named, pluginsDir, replace, setEnabled, shownOne, type Manifest } from './folder.js';
 
 const SOURCES = 'plugins_sources';
 const GIT_WITHIN_MS = 120_000;
@@ -101,8 +101,7 @@ export const pluginInstall = define({
 export async function reloaded(id: string) {
   const one = found().find((f) => f.folder === placeOf(id));
   if (!one?.manifest) throw new CommandError('invalid', one?.problem ?? m().pluginMissing(id));
-  unmount(id);
-  return load(one.folder, one.manifest);
+  return replace(one.folder, one.manifest);
 }
 
 export const pluginReload = define({

@@ -80,20 +80,35 @@ export function found(): Found[] {
 const record = (id: string, name: string, version: string, state: Mounted['state'], error: string): Mounted => ({ id, name, version, source: 'folder', state, error, ...noParts() });
 
 let loads = 0;
-export async function load(folder: string, described: Manifest): Promise<Mounted> {
-  const failed = (error: string) => { const r = record(described.id, described.name, described.version, 'failed', error); note(r); return r; };
-  if (described.api !== PLUGIN_API) return failed(m().pluginApiDiffers(described.api, PLUGIN_API));
+type Imported = { register: Plugin['register'] } | { error: string };
+async function imported(folder: string, described: Manifest): Promise<Imported> {
+  if (described.api !== PLUGIN_API) return { error: m().pluginApiDiffers(described.api, PLUGIN_API) };
   const file = resolve(folder, described.entry);
-  if (!file.startsWith(folder + sep) || !existsSync(file)) return failed(m().pluginEntryMissing(described.entry));
+  if (!file.startsWith(folder + sep) || !existsSync(file)) return { error: m().pluginEntryMissing(described.entry) };
   try {
     loads += 1;
     const loaded: unknown = await import(`${file}?load=${loads}`);
     const made = entry.safeParse(z.object({ default: z.unknown() }).parse(loaded).default);
-    if (!made.success || made.data.id !== described.id) return failed(m().pluginEntryWrong(described.id));
-    return mount({ id: described.id, name: described.name, version: described.version, register: made.data.register }, 'folder');
+    if (!made.success || made.data.id !== described.id) return { error: m().pluginEntryWrong(described.id) };
+    return { register: made.data.register };
   } catch (e) {
-    return failed(e instanceof Error ? e.message : String(e));
+    return { error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+function mounted(described: Manifest, got: Imported): Mounted {
+  if ('register' in got) return mount({ id: described.id, name: described.name, version: described.version, register: got.register }, 'folder');
+  const failed = record(described.id, described.name, described.version, 'failed', got.error);
+  note(failed);
+  return failed;
+}
+
+export const load = async (folder: string, described: Manifest): Promise<Mounted> => mounted(described, await imported(folder, described));
+
+export async function replace(folder: string, described: Manifest): Promise<Mounted> {
+  const got = await imported(folder, described);
+  unmount(described.id);
+  return mounted(described, got);
 }
 
 export async function loadPlugins(): Promise<void> {
