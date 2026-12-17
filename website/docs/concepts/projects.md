@@ -39,6 +39,8 @@ Deleting a project does not touch your disk. What DuckDock kept on its side is l
 Every row opens its place, and a diagram opens full screen. Ask the lead agent "where are we?" and it answers
 from the same data (`report.state`) and opens the screen beside the chat.
 
+![The State screen: counts, where the work is, agents now, what exists and what changed](/img/screens/state.png)
+
 With several projects, one line in the header counts over all of them: running, waiting for you and stuck. A
 count that is zero is left out, and the line disappears when all are. It opens a list by project, and each count
 opens its place in that project.

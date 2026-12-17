@@ -23,3 +23,6 @@
 .eval-case-foot .spacer { flex: 1; }
 @media (max-width: 900px) { .evals-page { padding: var(--spacing-3); } .eval-checks > li { grid-template-columns: minmax(0, 1fr); } .eval-case-body { padding-left: 0; } }
 .eval-note.flaky { border-inline-start-color: var(--color-text-red); }
+.eval-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.eval-runs > li + li { border-top: var(--border-width) solid var(--color-border); }
+.eval-run { display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-2) 0; }

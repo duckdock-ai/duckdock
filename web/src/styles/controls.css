@@ -307,3 +307,6 @@ button.run-row:hover b { color: var(--color-accent); }
 .ask-card-body > .decision-form { border-top: var(--border-width) solid var(--color-border-purple); border-radius: var(--radius-element); }
 .snooze-pick { display: flex; flex-direction: column; gap: var(--spacing-4); padding: 0 var(--spacing-4) var(--spacing-2); }
 .snooze-pick-actions { display: flex; justify-content: flex-end; gap: var(--spacing-2); }
+.ask-item.active { border-color: var(--color-border-emphasized); }
+.ask-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-4); }
+.ask-key { display: inline-flex; gap: var(--spacing-1); align-items: center; }

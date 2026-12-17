@@ -37,6 +37,8 @@ The task's report comes first:
 
 Then the diff of the task's branch against the base branch, when the task has one.
 
+![A task waiting for a decision: the banner with Apply changes above the diff of the task branch](/img/screens/task-review.png)
+
 ## Your decision
 
 | Decision | Command | What happens |

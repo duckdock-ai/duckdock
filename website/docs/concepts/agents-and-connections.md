@@ -15,6 +15,8 @@ How a task picks its agent, and what happens with one agent and no pipeline, is 
 
 ## What an agent is made of
 
+![The Agents screen with Coder open: when to call it, its working rules, model, runtime and limits](/img/screens/agents.png)
+
 Agents are listed in <Label>Agents</Label>. Each one has:
 
 | Field | What it is |
