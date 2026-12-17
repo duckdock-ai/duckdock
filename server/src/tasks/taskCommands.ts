@@ -11,7 +11,7 @@ import { changesFilesAt, stepType } from '../flows/steps.js';
 import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps } from '../fields/properties.js';
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
-import { CommandError, actorName, define, isPerson, personOf } from '../platform/command.js';
+import { CommandError, actorName, allows, define, isPerson, personOf } from '../platform/command.js';
 import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
 import { LOCAL_PLACE } from '../db/schema/places.js';
 import { steer, stopRun } from '../flows/agentRun.js';
@@ -222,7 +222,8 @@ function needsFor(task: Task, ids: string[]): string[] {
 
 export const signed = (actor: Actor) => (actor.kind === 'operator' ? actor.person?.name ?? MOVER.person : actor.kind === 'lead' ? MOVER.dock : actorName(actor));
 const moverOf = (actor: Actor) => (actor.kind === 'lead' ? MOVER.lead : actor.kind === 'operator' ? actor.person?.name ?? MOVER.person : actorName(actor));
-export const moveOf = (actor: Actor, why: string, skips = false): Mover => ({ by: moverOf(actor), why, ...(isPerson(actor) ? { person: true } : {}), ...(skips ? { skips } : {}) });
+const behalfOf = (actor: Actor) => (actor.kind === 'lead' && actor.behalf ? { behalf: actor.behalf.name } : {});
+export const moveOf = (actor: Actor, why: string, skips = false): Mover => ({ by: moverOf(actor), why, ...behalfOf(actor), ...(isPerson(actor) ? { person: true } : {}), ...(skips ? { skips } : {}) });
 
 type UpdateInput = z.infer<typeof taskUpdate.input>;
 
@@ -256,6 +257,7 @@ function rerouteFor(task: Task, input: UpdateInput): Partial<Task> {
 function moveTo(task: Task, status: Status, actor: Actor): Partial<Task> {
   const allowed = actor.kind === 'lead' ? leadMoves(task.status) : personMoves(task.status);
   if (!allowed.includes(status)) throw new CommandError('invalid', m().agentsMoveHere(m().statusNames[task.status], m().statusNames[status]));
+  if (task.status === 'running' && !allows(actor, STOPS_AGENT)) throw new CommandError('forbidden', m().roleForbids);
   if (task.status === 'running') stopRun(task.id);
   return { status, activity: '' };
 }
@@ -397,10 +399,11 @@ export const taskRunFrom = define({
   },
 });
 
+const STOPS_AGENT = 'destructive';
 export const taskStop = define({
   name: 'task.stop',
   rules: 'free',
-  effect: 'destructive',
+  effect: STOPS_AGENT,
   description: 'Stop the agent that is working on the task. The task stays, with its worktree.',
   input: z.object({ id: z.string() }),
   run: (input, actor): { stopped: boolean } => {

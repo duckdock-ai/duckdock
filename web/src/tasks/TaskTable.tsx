@@ -8,6 +8,7 @@ import { PropValue, sortKey, valuesOf, type Property } from '../platform/props';
 import { RecordTable, type Column, type RowGroups, type TableSort } from '../platform/RecordTable';
 import { TaskQuick, type Act } from './taskActions';
 import { StatusMark } from '../platform/StatusMark';
+import type { Picks } from '../platform/pickRange';
 
 export type TableView = TableSort;
 const STEP_BLOB = 20;
@@ -18,7 +19,7 @@ function underEpics(ordered: Task[]): Task[] {
   return ordered.flatMap((x) => (x.parent_id && listed.has(x.parent_id) ? [] : [x, ...ordered.filter((c) => c.parent_id === x.id)]));
 }
 
-export function TaskTable({ tasks, schema, statuses, state, view, onView, openTask, onOpen, groups, picked, onPick, act, notify }: { picked: string[]; onPick: (ids: string[]) => void; act: Act; notify: (m: string) => void; groups?: RowGroups<Task>; tasks: Task[]; schema: Property[]; statuses: ProjectStatus[]; state: State; view: TableView; onView: (v: TableView) => void; openTask: string | null; onOpen: (id: string) => void }) {
+export function TaskTable({ tasks, schema, statuses, state, view, onView, openTask, onOpen, groups, picks, act, notify }: { picks: Picks; act: Act; notify: (m: string) => void; groups?: RowGroups<Task>; tasks: Task[]; schema: Property[]; statuses: ProjectStatus[]; state: State; view: TableView; onView: (v: TableView) => void; openTask: string | null; onOpen: (id: string) => void }) {
   const t = useT();
   const columns = useMemo((): Column<Task>[] => {
     const when = (ts: number) => new Date(ts).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -33,5 +34,5 @@ export function TaskTable({ tasks, schema, statuses, state, view, onView, openTa
       { id: 'quick', name: '', className: () => 'quick', cell: (x) => <TaskQuick task={x} act={act} notify={notify} onOpen={onOpen} /> },
     ];
   }, [t, schema, statuses, state, act, notify, onOpen]);
-  return <RecordTable rows={tasks} columns={columns} idOf={(x) => x.id} sort={view} onSort={onView} open={openTask} onOpen={onOpen} none={t.table.none} tie={byUpdate} arrange={underEpics} mark={taskMark} groups={groups} pick={{ ids: picked, onChange: onPick, label: (x) => t.task.bulkPick(x.title), all: t.task.bulkPickAll }} />;
+  return <RecordTable rows={tasks} columns={columns} idOf={(x) => x.id} sort={view} onSort={onView} open={openTask} onOpen={onOpen} none={t.table.none} tie={byUpdate} arrange={underEpics} mark={taskMark} groups={groups} pick={{ picks, label: (x) => t.task.bulkPick(x.title), all: t.task.bulkPickAll, group: t.task.bulkPickGroup }} />;
 }
