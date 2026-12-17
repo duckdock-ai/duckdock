@@ -2,70 +2,353 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://duckdock.ai/spec/process/v1/process.schema.json",
   "title": ".duckdock/process.yaml (duckdock.process/v1)",
-  "type": "object",
-  "properties": {
-    "version": {
-      "type": "string",
-      "const": "duckdock.process/v1",
-      "description": "The version of this specification the file is written in"
-    },
-    "project": {
-      "default": {},
-      "description": "The settings of the project; a setting left out is not changed",
+  "anyOf": [
+    {
       "type": "object",
       "properties": {
-        "slots": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 9007199254740991,
-          "description": "How many agents of the project work at once"
-        },
-        "archive_days": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "How many days finished tasks stay on the board; 0 keeps them"
-        },
-        "check_command": {
+        "version": {
           "type": "string",
-          "description": "The project check command, run by check steps"
+          "const": "duckdock.process/v1",
+          "description": "The version of this specification the file is written in"
         },
-        "prepare_command": {
-          "type": "string",
-          "description": "Run once in the fresh working copy of every task before its first agent"
+        "project": {
+          "default": {},
+          "description": "The settings of the project; a setting left out is not changed",
+          "type": "object",
+          "properties": {
+            "slots": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "How many agents of the project work at once"
+            },
+            "archive_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "How many days finished tasks stay on the board; 0 keeps them"
+            },
+            "check_command": {
+              "type": "string",
+              "description": "The project check command, run by check steps"
+            },
+            "prepare_command": {
+              "type": "string",
+              "description": "Run once in the fresh working copy of every task before its first agent"
+            },
+            "isolation": {
+              "type": "string",
+              "enum": [
+                "on",
+                "off"
+              ],
+              "description": "on: an agent's shell may write only inside its task and reach only the allowed hosts"
+            },
+            "agents_start": {
+              "type": "string",
+              "enum": [
+                "on",
+                "off"
+              ],
+              "description": "on: subtasks an agent proposes start at once within slots and budgets"
+            },
+            "hosts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The hosts the shell of an isolated agent may reach; the whole list"
+            },
+            "carried": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Paths git ignores that are copied into the working copy of every task"
+            },
+            "commands": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "command": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "name",
+                  "command"
+                ]
+              },
+              "description": "Named commands a person starts with one click; the whole list"
+            },
+            "gate": {
+              "type": "object",
+              "properties": {
+                "criteria": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "left": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string",
+                        "enum": [
+                          "equals",
+                          "not_equals",
+                          "contains",
+                          "not_contains",
+                          "empty",
+                          "not_empty",
+                          "greater",
+                          "less",
+                          "matches"
+                        ]
+                      },
+                      "right": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "left",
+                      "operator",
+                      "right"
+                    ]
+                  }
+                },
+                "combine": {
+                  "default": "all",
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "any"
+                  ]
+                },
+                "block": {
+                  "default": false,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "criteria"
+              ],
+              "additionalProperties": false,
+              "description": "The acceptance criteria of tasks without a pipeline",
+              "patternProperties": {
+                "^x-": {}
+              }
+            },
+            "risk_paths": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "level": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "why": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "pattern",
+                  "level"
+                ]
+              },
+              "description": "Sensitive places of the project that raise the risk of a task touching them; the whole list"
+            },
+            "task_budget_tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Weighted token limit per task; 0 for none"
+            },
+            "daily_budget_tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Weighted token limit per day; 0 for none"
+            },
+            "weekly_budget_tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Weighted token limit per seven days; 0 for none"
+            },
+            "place": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Where the agents and steps of the project run, by place name; null for this machine"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pipeline": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The default pipeline of new tasks, by name; null for none"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "permission_template": {
+              "type": "string",
+              "enum": [
+                "strict",
+                "normal",
+                "trusted"
+              ],
+              "description": "The shipped permission template the project starts from"
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          }
         },
-        "isolation": {
-          "type": "string",
-          "enum": [
-            "on",
-            "off"
-          ],
-          "description": "on: an agent's shell may write only inside its task and reach only the allowed hosts"
-        },
-        "agents_start": {
-          "type": "string",
-          "enum": [
-            "on",
-            "off"
-          ],
-          "description": "on: subtasks an agent proposes start at once within slots and budgets"
-        },
-        "hosts": {
+        "statuses": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "A stable id; tasks keep their status by it. Left out, one is made from the name"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The name of the board column"
+              },
+              "color": {
+                "type": "string",
+                "description": "The colour: gray, blue, orange, purple, green, red, yellow"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "backlog",
+                  "ready",
+                  "running",
+                  "review",
+                  "blocked",
+                  "done"
+                ],
+                "description": "The engine state the status stands for"
+              }
+            },
+            "required": [
+              "name",
+              "state"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            }
           },
-          "description": "The hosts the shell of an isolated agent may reach; the whole list"
+          "description": "The statuses, in board order; the whole list"
         },
-        "carried": {
+        "properties": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "A stable id; task values are kept by it"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The name of the property"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "select",
+                  "text",
+                  "number",
+                  "date",
+                  "checkbox"
+                ],
+                "description": "The kind of value"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The name of the option"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "flow": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A pipeline, by name, that a task with this option goes through"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false,
+                  "patternProperties": {
+                    "^x-": {}
+                  }
+                },
+                "description": "The choices of a select property"
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            }
           },
-          "description": "Paths git ignores that are copied into the working copy of every task"
+          "description": "The task properties of the project; the whole list"
         },
-        "commands": {
-          "maxItems": 20,
+        "pipelines": {
+          "default": [],
+          "description": "The pipelines the project uses",
           "type": "array",
           "items": {
             "type": "object",
@@ -73,770 +356,1201 @@
               "name": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "description": "The name of the pipeline; steps, properties and the project name it by this"
               },
-              "command": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 2000
+              "purpose": {
+                "default": "",
+                "description": "Which tasks the pipeline is for; the lead agent reads it when it chooses a pipeline",
+                "type": "string"
+              },
+              "max_loops": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many rounds of rework a task may make before it waits for a person"
+              },
+              "failure_flow": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The pipeline a new task is put on when a task of this one fails, by name"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "inputs": {
+                "default": null,
+                "description": "The start form: a JSON Schema of type object whose values a new task on the pipeline is created with",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "steps": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The name of the step, unique within its pipeline; other steps lead to it by this name"
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "The step type, by its id: work, review, check, human, command, merge, push, pull, join, take, or a type a plugin adds"
+                    },
+                    "agent": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The agent that performs the step, by name, or $task for the agent chosen for the task; only for steps an agent performs"
+                    },
+                    "skills": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Skills the agent gets for this step, by name"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The settings the step type declares, as text; a setting that names a pipeline holds pipeline names separated by commas, one that names a service connection holds the connection name"
+                    },
+                    "note": {
+                      "type": "string",
+                      "description": "A short note for people on why the step is here"
+                    },
+                    "note_shown": {
+                      "type": "boolean",
+                      "description": "Show the note on the diagram in place of the step description"
+                    },
+                    "place": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The execution place the step runs in, by name; leave it out for the place of its agent or project"
+                    },
+                    "status": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The project status, by name, that tasks are shown in while they stand on this step"
+                    },
+                    "policy": {
+                      "type": "object",
+                      "properties": {
+                        "tries": {
+                          "description": "How many times the step is performed before its failure counts",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5
+                        },
+                        "wait_seconds": {
+                          "description": "Pause before the next try",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3600
+                        },
+                        "timeout_minutes": {
+                          "description": "How long one try may take; only for step types that can be stopped",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1440
+                        },
+                        "off": {
+                          "description": "Turn the step off without deleting it: tasks pass it by its line \"pass\"; only for steps DuckDock performs that can end with pass",
+                          "type": "boolean"
+                        },
+                        "alone": {
+                          "description": "Only one task of the project on this step at a time, for steps such as a deploy; the next waits in the queue",
+                          "type": "boolean"
+                        },
+                        "answer_hours": {
+                          "description": "For a person's step: how many hours to wait for a decision before the task leaves by the outcome no_answer",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 720
+                        },
+                        "on_fail": {
+                          "description": "After the last failed try: stop for a person, go on as if the step had passed, or leave by the error outcome to a step that handles it",
+                          "type": "string",
+                          "enum": [
+                            "stop",
+                            "pass",
+                            "error"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "Tries, pauses, time limit and what follows the last failed try",
+                      "patternProperties": {
+                        "^x-": {}
+                      }
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "files": {
+                          "description": "The step may only read the files of the task, whatever its type allows",
+                          "type": "string",
+                          "enum": [
+                            "read"
+                          ]
+                        },
+                        "network": {
+                          "description": "The step reaches only this machine; it runs isolated even when the project is not",
+                          "type": "string",
+                          "enum": [
+                            "local"
+                          ]
+                        },
+                        "browser": {
+                          "description": "The step gets no browser even when its agent has one",
+                          "type": "string",
+                          "enum": [
+                            "off"
+                          ]
+                        },
+                        "tools": {
+                          "description": "Slugs of the tool servers the step may use; an empty list means none, leaving it out means all",
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 80
+                          }
+                        },
+                        "subagents": {
+                          "description": "How many sub-agents one run of the step may start (the Agent tool), 0 to 6; leaving it out takes the agent's own setting, which is 0, off, unless changed",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "What the step may reach, narrower than its agent; a step never widens it",
+                      "patternProperties": {
+                        "^x-": {}
+                      }
+                    },
+                    "next": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "description": "Where each outcome leads: a step name, done for the end, or a list of step names that run at the same time; in a base, point:<name> for the steps a layer fills in; in a layer's steps, exit:<name> for a way back the base declares"
+                    },
+                    "when": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "In a base: the switch parameter, by name, that turns the step on; off, tasks pass it as if it were turned off"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "patternProperties": {
+                    "^x-": {}
+                  }
+                },
+                "description": "The steps in order; the first one is where a task enters"
               }
             },
             "required": [
               "name",
-              "command"
-            ]
-          },
-          "description": "Named commands a person starts with one click; the whole list"
-        },
-        "gate": {
-          "type": "object",
-          "properties": {
-            "criteria": {
-              "maxItems": 20,
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "left": {
-                    "type": "string"
-                  },
-                  "operator": {
-                    "type": "string",
-                    "enum": [
-                      "equals",
-                      "not_equals",
-                      "contains",
-                      "not_contains",
-                      "empty",
-                      "not_empty",
-                      "greater",
-                      "less",
-                      "matches"
-                    ]
-                  },
-                  "right": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "left",
-                  "operator",
-                  "right"
-                ]
-              }
-            },
-            "combine": {
-              "default": "all",
-              "type": "string",
-              "enum": [
-                "all",
-                "any"
-              ]
-            },
-            "block": {
-              "default": false,
-              "type": "boolean"
+              "steps"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
             }
-          },
-          "required": [
-            "criteria"
-          ],
-          "additionalProperties": false,
-          "description": "The acceptance criteria of tasks without a pipeline",
-          "patternProperties": {
-            "^x-": {}
           }
         },
-        "risk_paths": {
-          "maxItems": 50,
+        "places": {
+          "default": [],
+          "description": "The execution places the project, its agents or its steps name",
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "pattern": {
+              "name": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 200
+                "description": "The name of the place; projects, agents and steps name it"
               },
-              "level": {
+              "kind": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 40
+                "description": "The kind of place, such as docker"
               },
-              "why": {
-                "default": "",
-                "type": "string",
-                "maxLength": 200
-              }
-            },
-            "required": [
-              "pattern",
-              "level"
-            ]
-          },
-          "description": "Sensitive places of the project that raise the risk of a task touching them; the whole list"
-        },
-        "task_budget_tokens": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Weighted token limit per task; 0 for none"
-        },
-        "daily_budget_tokens": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Weighted token limit per day; 0 for none"
-        },
-        "weekly_budget_tokens": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Weighted token limit per seven days; 0 for none"
-        },
-        "place": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "description": "Where the agents and steps of the project run, by place name; null for this machine"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "pipeline": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "description": "The default pipeline of new tasks, by name; null for none"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "permission_template": {
-          "type": "string",
-          "enum": [
-            "strict",
-            "normal",
-            "trusted"
-          ],
-          "description": "The shipped permission template the project starts from"
-        }
-      },
-      "additionalProperties": false,
-      "patternProperties": {
-        "^x-": {}
-      }
-    },
-    "statuses": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "A stable id; tasks keep their status by it. Left out, one is made from the name"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The name of the board column"
-          },
-          "color": {
-            "type": "string",
-            "description": "The colour: gray, blue, orange, purple, green, red, yellow"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "backlog",
-              "ready",
-              "running",
-              "review",
-              "blocked",
-              "done"
-            ],
-            "description": "The engine state the status stands for"
-          }
-        },
-        "required": [
-          "name",
-          "state"
-        ],
-        "additionalProperties": false,
-        "patternProperties": {
-          "^x-": {}
-        }
-      },
-      "description": "The statuses, in board order; the whole list"
-    },
-    "properties": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "A stable id; task values are kept by it"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The name of the property"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "select",
-              "text",
-              "number",
-              "date",
-              "checkbox"
-            ],
-            "description": "The kind of value"
-          },
-          "options": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The name of the option"
-                },
-                "color": {
-                  "type": "string"
-                },
-                "flow": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "A pipeline, by name, that a task with this option goes through"
-                }
-              },
-              "required": [
-                "name"
-              ],
-              "additionalProperties": false,
-              "patternProperties": {
-                "^x-": {}
-              }
-            },
-            "description": "The choices of a select property"
-          }
-        },
-        "required": [
-          "name",
-          "type"
-        ],
-        "additionalProperties": false,
-        "patternProperties": {
-          "^x-": {}
-        }
-      },
-      "description": "The task properties of the project; the whole list"
-    },
-    "pipelines": {
-      "default": [],
-      "description": "The pipelines the project uses",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The name of the pipeline; steps, properties and the project name it by this"
-          },
-          "purpose": {
-            "default": "",
-            "description": "Which tasks the pipeline is for; the lead agent reads it when it chooses a pipeline",
-            "type": "string"
-          },
-          "max_loops": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "How many rounds of rework a task may make before it waits for a person"
-          },
-          "failure_flow": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "description": "The pipeline a new task is put on when a task of this one fails, by name"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "inputs": {
-            "default": null,
-            "description": "The start form: a JSON Schema of type object whose values a new task on the pipeline is created with",
-            "anyOf": [
-              {
+              "settings": {
+                "default": {},
+                "description": "The settings of its kind; never a secret",
                 "type": "object",
                 "propertyNames": {
                   "type": "string"
                 },
                 "additionalProperties": {}
               },
-              {
-                "type": "null"
+              "idle_minutes": {
+                "default": 30,
+                "description": "Minutes an idle place is kept",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
               }
-            ]
+            },
+            "required": [
+              "name",
+              "kind"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            }
+          }
+        },
+        "rule_sets": {
+          "type": "array",
+          "items": {
+            "type": "string"
           },
-          "steps": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The name of the step, unique within its pipeline; other steps lead to it by this name"
-                },
-                "type": {
-                  "type": "string",
-                  "description": "The step type, by its id: work, review, check, human, command, merge, push, pull, join, take, or a type a plugin adds"
-                },
-                "agent": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The agent that performs the step, by name, or $task for the agent chosen for the task; only for steps an agent performs"
-                },
-                "skills": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "description": "Skills the agent gets for this step, by name"
-                },
-                "settings": {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "description": "The settings the step type declares, as text; a setting that names a pipeline holds pipeline names separated by commas, one that names a service connection holds the connection name"
-                },
-                "note": {
-                  "type": "string",
-                  "description": "A short note for people on why the step is here"
-                },
-                "note_shown": {
-                  "type": "boolean",
-                  "description": "Show the note on the diagram in place of the step description"
-                },
-                "place": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The execution place the step runs in, by name; leave it out for the place of its agent or project"
-                },
-                "status": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The project status, by name, that tasks are shown in while they stand on this step"
-                },
-                "policy": {
+          "description": "The rule sets applied to the project, by shipped key or name; the whole list"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The name of the rule; rules are matched by name on import"
+              },
+              "event": {
+                "type": "string",
+                "description": "The task event the rule listens to, one of rule.events"
+              },
+              "checks": {
+                "default": [],
+                "description": "Conditions over the values of the task and the event",
+                "type": "array",
+                "items": {
                   "type": "object",
                   "properties": {
-                    "tries": {
-                      "description": "How many times the step is performed before its failure counts",
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 5
+                    "left": {
+                      "type": "string"
                     },
-                    "wait_seconds": {
-                      "description": "Pause before the next try",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 3600
-                    },
-                    "timeout_minutes": {
-                      "description": "How long one try may take; only for step types that can be stopped",
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 1440
-                    },
-                    "off": {
-                      "description": "Turn the step off without deleting it: tasks pass it by its line \"pass\"; only for steps DuckDock performs that can end with pass",
-                      "type": "boolean"
-                    },
-                    "alone": {
-                      "description": "Only one task of the project on this step at a time, for steps such as a deploy; the next waits in the queue",
-                      "type": "boolean"
-                    },
-                    "answer_hours": {
-                      "description": "For a person's step: how many hours to wait for a decision before the task leaves by the outcome no_answer",
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 720
-                    },
-                    "on_fail": {
-                      "description": "After the last failed try: stop for a person, go on as if the step had passed, or leave by the error outcome to a step that handles it",
+                    "operator": {
                       "type": "string",
                       "enum": [
-                        "stop",
-                        "pass",
-                        "error"
+                        "equals",
+                        "not_equals",
+                        "contains",
+                        "not_contains",
+                        "empty",
+                        "not_empty",
+                        "greater",
+                        "less",
+                        "matches"
                       ]
+                    },
+                    "right": {
+                      "type": "string"
                     }
                   },
+                  "required": [
+                    "left",
+                    "operator",
+                    "right"
+                  ],
                   "additionalProperties": false,
-                  "description": "Tries, pauses, time limit and what follows the last failed try",
                   "patternProperties": {
                     "^x-": {}
                   }
+                }
+              },
+              "combine": {
+                "default": "all",
+                "description": "Whether all conditions or any of them must hold",
+                "type": "string",
+                "enum": [
+                  "all",
+                  "any"
+                ]
+              },
+              "command": {
+                "type": "string",
+                "description": "The command the rule runs, one of rule.commands"
+              },
+              "input": {
+                "default": {},
+                "description": "The input of the command; values may hold {{…}} values",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
                 },
-                "limits": {
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "decides": {
+                "default": false,
+                "description": "Whether the rule may run a command that decides for a person",
+                "type": "boolean"
+              },
+              "off": {
+                "default": false,
+                "description": "A rule that is kept but does not run",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "event",
+              "command"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            }
+          },
+          "description": "The project's own rules; the whole list"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "What the rule is about: command, tool, host, edit, app, or a kind a plugin adds"
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What it matches, in the form of its kind"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "allow",
+                  "ask",
+                  "deny"
+                ],
+                "description": "allow, ask or deny; deny anywhere wins, then ask, then allow"
+              },
+              "place": {
+                "default": "any",
+                "description": "Where it applies: any, inside the isolated box, or outside",
+                "type": "string",
+                "enum": [
+                  "any",
+                  "inside",
+                  "outside"
+                ]
+              },
+              "match": {
+                "description": "A finer match, in the form of its kind"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "step",
+                  "agent"
+                ],
+                "description": "The project, one step of a pipeline, or one agent"
+              },
+              "pipeline": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For scope step: the pipeline, by name"
+              },
+              "step": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For scope step: the step, by name"
+              },
+              "agent": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For scope agent: the agent, by name"
+              },
+              "note": {
+                "default": "",
+                "description": "A note for people",
+                "type": "string"
+              },
+              "risk": {
+                "default": "",
+                "description": "The line shown with the question or the refusal",
+                "type": "string"
+              },
+              "remember": {
+                "default": true,
+                "description": "Whether an answer to an ask may be remembered",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "pattern",
+              "effect",
+              "scope"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            }
+          },
+          "description": "The permission rules of the project, its steps and its agents; the whole list"
+        },
+        "contract": {
+          "type": "string",
+          "description": "The version of what a layer may hold on to: the parameters, points and names; a file with params must have it"
+        },
+        "params": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "default": {
+                    "type": "string",
+                    "description": "The value without a layer"
+                  },
+                  "about": {
+                    "type": "string",
+                    "description": "What the parameter is for, for the people who fill it"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false,
+                "patternProperties": {
+                  "^x-": {}
+                }
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "switch"
+                  },
+                  "default": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off"
+                    ],
+                    "description": "The value without a layer"
+                  },
+                  "about": {
+                    "type": "string",
+                    "description": "What the parameter is for, for the people who fill it"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false,
+                "patternProperties": {
+                  "^x-": {}
+                }
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "steps"
+                  },
+                  "pipeline": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The pipeline of the base, by name, whose step leads to point:<name>"
+                  },
+                  "default": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Where point:<name> leads without a layer: done or a step of that pipeline"
+                  },
+                  "exits": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "The ways back a layer's steps may take, as exit:<name>, each to a step of that pipeline, by name"
+                  },
+                  "about": {
+                    "type": "string",
+                    "description": "What the parameter is for, for the people who fill it"
+                  }
+                },
+                "required": [
+                  "type",
+                  "pipeline"
+                ],
+                "additionalProperties": false,
+                "patternProperties": {
+                  "^x-": {}
+                }
+              }
+            ],
+            "description": "text: a string put in place of {{params.<name>}}; switch: on or off, put in place of {{params.<name>}} or named by when; steps: the steps a layer puts at point:<name>"
+          },
+          "description": "What a layer may fill in, by name"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "const": "duckdock.process/v1",
+          "description": "The version of this specification the file is written in"
+        },
+        "extends": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "<from>@<range>, or only <from>"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "description": "A folder relative to the layer's folder, or the project's own repository as github:<owner>/<repo> or its address"
+                },
+                "dir": {
+                  "type": "string",
+                  "description": "The folder inside the repository that holds .duckdock"
+                },
+                "range": {
+                  "type": "string",
+                  "description": "The contract versions of the base this layer takes, as a semver range"
+                }
+              },
+              "required": [
+                "from"
+              ],
+              "additionalProperties": false,
+              "patternProperties": {
+                "^x-": {}
+              }
+            }
+          ],
+          "description": "The base this file is a layer of"
+        },
+        "params": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "minItems": 1,
+                "type": "array",
+                "items": {
                   "type": "object",
                   "properties": {
-                    "files": {
-                      "description": "The step may only read the files of the task, whatever its type allows",
+                    "name": {
                       "type": "string",
-                      "enum": [
-                        "read"
-                      ]
+                      "minLength": 1,
+                      "description": "The name of the step, unique within its pipeline; other steps lead to it by this name"
                     },
-                    "network": {
-                      "description": "The step reaches only this machine; it runs isolated even when the project is not",
+                    "type": {
                       "type": "string",
-                      "enum": [
-                        "local"
-                      ]
+                      "description": "The step type, by its id: work, review, check, human, command, merge, push, pull, join, take, or a type a plugin adds"
                     },
-                    "browser": {
-                      "description": "The step gets no browser even when its agent has one",
+                    "agent": {
                       "type": "string",
-                      "enum": [
-                        "off"
-                      ]
+                      "minLength": 1,
+                      "description": "The agent that performs the step, by name, or $task for the agent chosen for the task; only for steps an agent performs"
                     },
-                    "tools": {
-                      "description": "Slugs of the tool servers the step may use; an empty list means none, leaving it out means all",
-                      "maxItems": 50,
+                    "skills": {
                       "type": "array",
                       "items": {
-                        "type": "string",
-                        "maxLength": 80
+                        "type": "string"
+                      },
+                      "description": "Skills the agent gets for this step, by name"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The settings the step type declares, as text; a setting that names a pipeline holds pipeline names separated by commas, one that names a service connection holds the connection name"
+                    },
+                    "note": {
+                      "type": "string",
+                      "description": "A short note for people on why the step is here"
+                    },
+                    "note_shown": {
+                      "type": "boolean",
+                      "description": "Show the note on the diagram in place of the step description"
+                    },
+                    "place": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The execution place the step runs in, by name; leave it out for the place of its agent or project"
+                    },
+                    "status": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The project status, by name, that tasks are shown in while they stand on this step"
+                    },
+                    "policy": {
+                      "type": "object",
+                      "properties": {
+                        "tries": {
+                          "description": "How many times the step is performed before its failure counts",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5
+                        },
+                        "wait_seconds": {
+                          "description": "Pause before the next try",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3600
+                        },
+                        "timeout_minutes": {
+                          "description": "How long one try may take; only for step types that can be stopped",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1440
+                        },
+                        "off": {
+                          "description": "Turn the step off without deleting it: tasks pass it by its line \"pass\"; only for steps DuckDock performs that can end with pass",
+                          "type": "boolean"
+                        },
+                        "alone": {
+                          "description": "Only one task of the project on this step at a time, for steps such as a deploy; the next waits in the queue",
+                          "type": "boolean"
+                        },
+                        "answer_hours": {
+                          "description": "For a person's step: how many hours to wait for a decision before the task leaves by the outcome no_answer",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 720
+                        },
+                        "on_fail": {
+                          "description": "After the last failed try: stop for a person, go on as if the step had passed, or leave by the error outcome to a step that handles it",
+                          "type": "string",
+                          "enum": [
+                            "stop",
+                            "pass",
+                            "error"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "Tries, pauses, time limit and what follows the last failed try",
+                      "patternProperties": {
+                        "^x-": {}
                       }
                     },
-                    "subagents": {
-                      "description": "How many sub-agents one run of the step may start (the Agent tool), 0 to 6; leaving it out takes the agent's own setting, which is 0, off, unless changed",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 6
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "files": {
+                          "description": "The step may only read the files of the task, whatever its type allows",
+                          "type": "string",
+                          "enum": [
+                            "read"
+                          ]
+                        },
+                        "network": {
+                          "description": "The step reaches only this machine; it runs isolated even when the project is not",
+                          "type": "string",
+                          "enum": [
+                            "local"
+                          ]
+                        },
+                        "browser": {
+                          "description": "The step gets no browser even when its agent has one",
+                          "type": "string",
+                          "enum": [
+                            "off"
+                          ]
+                        },
+                        "tools": {
+                          "description": "Slugs of the tool servers the step may use; an empty list means none, leaving it out means all",
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 80
+                          }
+                        },
+                        "subagents": {
+                          "description": "How many sub-agents one run of the step may start (the Agent tool), 0 to 6; leaving it out takes the agent's own setting, which is 0, off, unless changed",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "What the step may reach, narrower than its agent; a step never widens it",
+                      "patternProperties": {
+                        "^x-": {}
+                      }
+                    },
+                    "next": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "description": "Where each outcome leads: a step name, done for the end, or a list of step names that run at the same time; in a base, point:<name> for the steps a layer fills in; in a layer's steps, exit:<name> for a way back the base declares"
+                    },
+                    "when": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "In a base: the switch parameter, by name, that turns the step on; off, tasks pass it as if it were turned off"
                     }
                   },
+                  "required": [
+                    "name",
+                    "type"
+                  ],
                   "additionalProperties": false,
-                  "description": "What the step may reach, narrower than its agent; a step never widens it",
+                  "patternProperties": {
+                    "^x-": {}
+                  }
+                }
+              }
+            ]
+          },
+          "description": "The values of the base's parameters: text, on or off, or the steps of a point"
+        },
+        "pipelines": {
+          "default": [],
+          "description": "The pipelines the layer adds",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The name of the pipeline; steps, properties and the project name it by this"
+              },
+              "purpose": {
+                "default": "",
+                "description": "Which tasks the pipeline is for; the lead agent reads it when it chooses a pipeline",
+                "type": "string"
+              },
+              "max_loops": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many rounds of rework a task may make before it waits for a person"
+              },
+              "failure_flow": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The pipeline a new task is put on when a task of this one fails, by name"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "inputs": {
+                "default": null,
+                "description": "The start form: a JSON Schema of type object whose values a new task on the pipeline is created with",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "steps": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The name of the step, unique within its pipeline; other steps lead to it by this name"
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "The step type, by its id: work, review, check, human, command, merge, push, pull, join, take, or a type a plugin adds"
+                    },
+                    "agent": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The agent that performs the step, by name, or $task for the agent chosen for the task; only for steps an agent performs"
+                    },
+                    "skills": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Skills the agent gets for this step, by name"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "The settings the step type declares, as text; a setting that names a pipeline holds pipeline names separated by commas, one that names a service connection holds the connection name"
+                    },
+                    "note": {
+                      "type": "string",
+                      "description": "A short note for people on why the step is here"
+                    },
+                    "note_shown": {
+                      "type": "boolean",
+                      "description": "Show the note on the diagram in place of the step description"
+                    },
+                    "place": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The execution place the step runs in, by name; leave it out for the place of its agent or project"
+                    },
+                    "status": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The project status, by name, that tasks are shown in while they stand on this step"
+                    },
+                    "policy": {
+                      "type": "object",
+                      "properties": {
+                        "tries": {
+                          "description": "How many times the step is performed before its failure counts",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 5
+                        },
+                        "wait_seconds": {
+                          "description": "Pause before the next try",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3600
+                        },
+                        "timeout_minutes": {
+                          "description": "How long one try may take; only for step types that can be stopped",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1440
+                        },
+                        "off": {
+                          "description": "Turn the step off without deleting it: tasks pass it by its line \"pass\"; only for steps DuckDock performs that can end with pass",
+                          "type": "boolean"
+                        },
+                        "alone": {
+                          "description": "Only one task of the project on this step at a time, for steps such as a deploy; the next waits in the queue",
+                          "type": "boolean"
+                        },
+                        "answer_hours": {
+                          "description": "For a person's step: how many hours to wait for a decision before the task leaves by the outcome no_answer",
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 720
+                        },
+                        "on_fail": {
+                          "description": "After the last failed try: stop for a person, go on as if the step had passed, or leave by the error outcome to a step that handles it",
+                          "type": "string",
+                          "enum": [
+                            "stop",
+                            "pass",
+                            "error"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "Tries, pauses, time limit and what follows the last failed try",
+                      "patternProperties": {
+                        "^x-": {}
+                      }
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "files": {
+                          "description": "The step may only read the files of the task, whatever its type allows",
+                          "type": "string",
+                          "enum": [
+                            "read"
+                          ]
+                        },
+                        "network": {
+                          "description": "The step reaches only this machine; it runs isolated even when the project is not",
+                          "type": "string",
+                          "enum": [
+                            "local"
+                          ]
+                        },
+                        "browser": {
+                          "description": "The step gets no browser even when its agent has one",
+                          "type": "string",
+                          "enum": [
+                            "off"
+                          ]
+                        },
+                        "tools": {
+                          "description": "Slugs of the tool servers the step may use; an empty list means none, leaving it out means all",
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 80
+                          }
+                        },
+                        "subagents": {
+                          "description": "How many sub-agents one run of the step may start (the Agent tool), 0 to 6; leaving it out takes the agent's own setting, which is 0, off, unless changed",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "What the step may reach, narrower than its agent; a step never widens it",
+                      "patternProperties": {
+                        "^x-": {}
+                      }
+                    },
+                    "next": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "description": "Where each outcome leads: a step name, done for the end, or a list of step names that run at the same time; in a base, point:<name> for the steps a layer fills in; in a layer's steps, exit:<name> for a way back the base declares"
+                    },
+                    "when": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "In a base: the switch parameter, by name, that turns the step on; off, tasks pass it as if it were turned off"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type"
+                  ],
+                  "additionalProperties": false,
                   "patternProperties": {
                     "^x-": {}
                   }
                 },
-                "next": {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "minItems": 1,
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      }
-                    ]
-                  },
-                  "description": "Where each outcome leads: a step name, done for the end, or a list of step names that run at the same time"
-                }
-              },
-              "required": [
-                "name",
-                "type"
-              ],
-              "additionalProperties": false,
-              "patternProperties": {
-                "^x-": {}
+                "description": "The steps in order; the first one is where a task enters"
               }
             },
-            "description": "The steps in order; the first one is where a task enters"
+            "required": [
+              "name",
+              "steps"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            }
           }
         },
-        "required": [
-          "name",
-          "steps"
-        ],
-        "additionalProperties": false,
-        "patternProperties": {
-          "^x-": {}
-        }
-      }
-    },
-    "places": {
-      "default": [],
-      "description": "The execution places the project, its agents or its steps name",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The name of the place; projects, agents and steps name it"
-          },
-          "kind": {
-            "type": "string",
-            "description": "The kind of place, such as docker"
-          },
-          "settings": {
-            "default": {},
-            "description": "The settings of its kind; never a secret",
+        "permissions": {
+          "type": "array",
+          "items": {
             "type": "object",
-            "propertyNames": {
-              "type": "string"
-            },
-            "additionalProperties": {}
-          },
-          "idle_minutes": {
-            "default": 30,
-            "description": "Minutes an idle place is kept",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "name",
-          "kind"
-        ],
-        "additionalProperties": false,
-        "patternProperties": {
-          "^x-": {}
-        }
-      }
-    },
-    "rule_sets": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "The rule sets applied to the project, by shipped key or name; the whole list"
-    },
-    "rules": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The name of the rule; rules are matched by name on import"
-          },
-          "event": {
-            "type": "string",
-            "description": "The task event the rule listens to, one of rule.events"
-          },
-          "checks": {
-            "default": [],
-            "description": "Conditions over the values of the task and the event",
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "left": {
-                  "type": "string"
-                },
-                "operator": {
-                  "type": "string",
-                  "enum": [
-                    "equals",
-                    "not_equals",
-                    "contains",
-                    "not_contains",
-                    "empty",
-                    "not_empty",
-                    "greater",
-                    "less",
-                    "matches"
-                  ]
-                },
-                "right": {
-                  "type": "string"
-                }
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "What the rule is about: command, tool, host, edit, app, or a kind a plugin adds"
               },
-              "required": [
-                "left",
-                "operator",
-                "right"
-              ],
-              "additionalProperties": false,
-              "patternProperties": {
-                "^x-": {}
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What it matches, in the form of its kind"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "allow",
+                  "ask",
+                  "deny"
+                ],
+                "description": "allow, ask or deny; deny anywhere wins, then ask, then allow"
+              },
+              "place": {
+                "default": "any",
+                "description": "Where it applies: any, inside the isolated box, or outside",
+                "type": "string",
+                "enum": [
+                  "any",
+                  "inside",
+                  "outside"
+                ]
+              },
+              "match": {
+                "description": "A finer match, in the form of its kind"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "step",
+                  "agent"
+                ],
+                "description": "The project, one step of a pipeline, or one agent"
+              },
+              "pipeline": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For scope step: the pipeline, by name"
+              },
+              "step": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For scope step: the step, by name"
+              },
+              "agent": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For scope agent: the agent, by name"
+              },
+              "note": {
+                "default": "",
+                "description": "A note for people",
+                "type": "string"
+              },
+              "risk": {
+                "default": "",
+                "description": "The line shown with the question or the refusal",
+                "type": "string"
+              },
+              "remember": {
+                "default": true,
+                "description": "Whether an answer to an ask may be remembered",
+                "type": "boolean"
               }
-            }
-          },
-          "combine": {
-            "default": "all",
-            "description": "Whether all conditions or any of them must hold",
-            "type": "string",
-            "enum": [
-              "all",
-              "any"
-            ]
-          },
-          "command": {
-            "type": "string",
-            "description": "The command the rule runs, one of rule.commands"
-          },
-          "input": {
-            "default": {},
-            "description": "The input of the command; values may hold {{…}} values",
-            "type": "object",
-            "propertyNames": {
-              "type": "string"
             },
-            "additionalProperties": {
-              "type": "string"
+            "required": [
+              "kind",
+              "pattern",
+              "effect",
+              "scope"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
             }
           },
-          "decides": {
-            "default": false,
-            "description": "Whether the rule may run a command that decides for a person",
-            "type": "boolean"
-          },
-          "off": {
-            "default": false,
-            "description": "A rule that is kept but does not run",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "event",
-          "command"
-        ],
-        "additionalProperties": false,
-        "patternProperties": {
-          "^x-": {}
+          "description": "The deny and ask rules the layer adds"
         }
       },
-      "description": "The project's own rules; the whole list"
-    },
-    "permissions": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "description": "What the rule is about: command, tool, host, edit, app, or a kind a plugin adds"
-          },
-          "pattern": {
-            "type": "string",
-            "minLength": 1,
-            "description": "What it matches, in the form of its kind"
-          },
-          "effect": {
-            "type": "string",
-            "enum": [
-              "allow",
-              "ask",
-              "deny"
-            ],
-            "description": "allow, ask or deny; deny anywhere wins, then ask, then allow"
-          },
-          "place": {
-            "default": "any",
-            "description": "Where it applies: any, inside the isolated box, or outside",
-            "type": "string",
-            "enum": [
-              "any",
-              "inside",
-              "outside"
-            ]
-          },
-          "match": {
-            "description": "A finer match, in the form of its kind"
-          },
-          "scope": {
-            "type": "string",
-            "enum": [
-              "project",
-              "step",
-              "agent"
-            ],
-            "description": "The project, one step of a pipeline, or one agent"
-          },
-          "pipeline": {
-            "type": "string",
-            "minLength": 1,
-            "description": "For scope step: the pipeline, by name"
-          },
-          "step": {
-            "type": "string",
-            "minLength": 1,
-            "description": "For scope step: the step, by name"
-          },
-          "agent": {
-            "type": "string",
-            "minLength": 1,
-            "description": "For scope agent: the agent, by name"
-          },
-          "note": {
-            "default": "",
-            "description": "A note for people",
-            "type": "string"
-          },
-          "risk": {
-            "default": "",
-            "description": "The line shown with the question or the refusal",
-            "type": "string"
-          },
-          "remember": {
-            "default": true,
-            "description": "Whether an answer to an ask may be remembered",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "kind",
-          "pattern",
-          "effect",
-          "scope"
-        ],
-        "additionalProperties": false,
-        "patternProperties": {
-          "^x-": {}
-        }
-      },
-      "description": "The permission rules of the project, its steps and its agents; the whole list"
+      "required": [
+        "version",
+        "extends"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      }
     }
-  },
-  "required": [
-    "version"
-  ],
-  "additionalProperties": false,
-  "patternProperties": {
-    "^x-": {}
-  }
+  ]
 }
