@@ -79,7 +79,7 @@ export function onForbid(text: () => string, onlyDrafted: (name: string) => stri
 export const forbiddenText = () => forbids();
 
 export function define<I, O>(c: Command<I, O>): Command<I, O> {
-  registry.set(c.name, { name: c.name, effect: c.effect, description: c.description, lead: leadUseOf(c, c.grants === true), grants: c.grants !== undefined, rules: c.rules ?? 'never', shape: () => z.toJSONSchema(c.input, { io: 'input' }), problem: (input) => inputProblem(c, input), form: (input) => formOf(c, input), run: (input, actor) => run(c, input, actor) });
+  registry.set(c.name, { name: c.name, effect: c.effect, description: c.description, lead: leadUseOf(c, c.grants === true), grants: c.grants !== undefined, rules: c.rules ?? 'never', shape: () => z.toJSONSchema(c.input, { io: 'input' }), problem: (input) => inputProblem(c, input), form: (input) => formOf(c, input), run: (input, actor) => runNamed(c, input, actor) });
   return c;
 }
 
@@ -91,6 +91,9 @@ interface LeadCall { name: string; input: unknown }
 const outerCall = new AsyncLocalStorage<LeadCall>();
 const consented = new AsyncLocalStorage<string>();
 export const consentedTo = <T>(command: string, work: () => T): T => consented.run(command, work);
+const requested = new AsyncLocalStorage<true>();
+export const askedByPerson = <T>(work: () => T): T => requested.run(true, work);
+export const personAsked = (): boolean => requested.getStore() === true;
 const withinCall = <T>(actor: Actor, call: LeadCall, work: () => T): T => (actor.kind !== 'lead' || outerCall.getStore() ? work() : outerCall.run(call, work));
 
 function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?: LeadUse; grants?: Grants<I> }, input: I): void {
@@ -101,9 +104,10 @@ function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?
   const changes = command.effect !== 'read';
   if (actor.confirmed?.() || (!changes && use !== 'ask')) return;
   const outer = outerCall.getStore() ?? { name: command.name, input };
-  if (changes && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
+  const ownInitiative = changes && !personAsked();
+  if (ownInitiative && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
   if (consented.getStore() === outer.name || actor.agreed?.(outer.name)) return;
-  if (changes && actor.mode === 'ask') throw new CommandError('forbidden', planOnly(outer.name));
+  if (ownInitiative && actor.mode === 'ask') throw new CommandError('forbidden', planOnly(outer.name));
   if (use !== 'ask') return;
   throw new ConsentNeeded(outer.name, outer.input, false, grants ? 'grants' : command.effect);
 }
@@ -124,9 +128,34 @@ function ruleMay(actor: Actor, command: { name: string; rules?: RuleUse }): void
   if (use === 'never' || (use === 'decides' && !actor.decides)) throw new CommandError('forbidden', ruleRefused(command.name, use));
 }
 
+const fieldsOf = (input: unknown): [string, unknown][] => (input && typeof input === 'object' && !Array.isArray(input) ? Object.entries(input) : []);
+const wrapped = (schema: z.core.$ZodType): z.core.$ZodType | null => (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable || schema instanceof z.ZodDefault || schema instanceof z.ZodReadonly || schema instanceof z.ZodCatch ? schema.unwrap() : null);
+
+export function unknownFields(schema: z.core.$ZodType, input: unknown, at: string[] = []): string[] {
+  const inner = wrapped(schema);
+  if (inner) return unknownFields(inner, input, at);
+  if (schema instanceof z.ZodArray) return Array.isArray(input) ? input.flatMap((one, i) => unknownFields(schema.element, one, [...at, String(i)])) : [];
+  if (!(schema instanceof z.ZodObject)) return [];
+  const shape: Record<string, z.core.$ZodType> = schema.shape;
+  const known = Object.keys(shape);
+  return fieldsOf(input).flatMap(([key, value]) => {
+    const field = shape[key];
+    if (field) return unknownFields(field, value, [...at, key]);
+    return schema._zod.def.catchall ? [] : [`${[...at, key].join('.')} is not a field here; the fields are ${known.join(', ')}`];
+  });
+}
+
 function inputProblem<I, O>(command: Command<I, O>, input: unknown): string | null {
   const parsed = command.input.safeParse(input);
-  return parsed.success ? null : `${command.name}: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'input'} ${i.message}`).join('; ')}`;
+  const issues = parsed.success ? [] : parsed.error.issues.map((i) => `${i.path.join('.') || 'input'} ${i.message}`);
+  const problems = [...unknownFields(command.input, input), ...issues];
+  return problems.length ? `${command.name}: ${problems.join('; ')}` : null;
+}
+
+function runNamed<I, O>(command: Command<I, O>, input: unknown, actor: Actor): O {
+  const problem = unknownFields(command.input, input).length ? inputProblem(command, input) : null;
+  if (problem) throw new CommandError('invalid', problem);
+  return run(command, input, actor);
 }
 
 export function run<I, O>(command: Command<I, O>, input: unknown, actor: Actor): O {
