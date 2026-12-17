@@ -1,6 +1,8 @@
 import type { TaskState } from '../shapes/taskStates.shared.js';
 
-export interface WorkTask { id: string; title: string; status: TaskState; kind?: string | undefined; parent_id?: string | null | undefined; archived?: number | null | undefined; waits: string | null; updated: number }
+export interface TaskWaiting { kind: string; people: string[] }
+export interface Counted { status: string; kind?: string | undefined; archived?: number | null | undefined; waiting?: TaskWaiting | null | undefined; author?: string | undefined }
+export interface WorkTask extends Counted { id: string; title: string; status: TaskState; parent_id?: string | null | undefined; updated: number }
 export interface EpicWork<T> { epic: T; done: number; total: number; tasks: T[] }
 export interface Work<T> { epics: EpicWork<T>[]; loose: T[]; running: T[]; waiting: T[]; stuck: T[]; done: number; total: number }
 
@@ -11,21 +13,69 @@ export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export interface StateChange { kind: ChangeKind; id: string; title: string; at: number; task_id: string | null; fresh: boolean }
 export interface StateKnowledge { plan: StatePage | null; areas: StateArea[]; decisions: StatePage[]; decisions_total: number; diagrams: StatePage[] }
 export interface RunningTask { id: string; title: string; agent: string; step: string; activity: string; since: number | null }
-export interface ProjectState {
-  project_id: string; project: string; since: number;
+export const STATE_PARTS = ['work', 'knowledge', 'changes'] as const;
+export type StatePart = (typeof STATE_PARTS)[number];
+export interface StateWork {
   counts: { running: number; waiting: number; stuck: number; done: number; total: number };
   epics: { id: string; title: string; state: TaskState; done: number; total: number; tasks: { id: string; title: string; status: TaskState; waits: string | null }[] }[];
   loose: { id: string; title: string; status: TaskState; waits: string | null }[];
   running: RunningTask[]; waiting: { id: string; title: string; waits: string | null }[]; stuck: { id: string; title: string }[];
-  knowledge: StateKnowledge; changes: StateChange[];
+}
+export interface ProjectState extends Partial<StateWork> {
+  project_id: string; project: string; since: number;
+  knowledge?: StateKnowledge; changes?: StateChange[];
+}
+
+export const WORK_KINDS = ['running', 'waiting', 'stuck'] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+export type WorkCounts = Record<WorkKind, number>;
+const NO_COUNTS: WorkCounts = { running: 0, waiting: 0, stuck: 0 };
+export type Scope = 'mine' | 'team';
+
+export function workKindOf(task: Pick<Counted, 'status' | 'waiting'>): WorkKind | null {
+  if (task.status === 'running') return 'running';
+  if (task.status === 'blocked') return 'stuck';
+  return task.waiting ? 'waiting' : null;
+}
+export const concerns = (task: Pick<Counted, 'waiting' | 'author'>, me: string | null, scope: Scope): boolean => {
+  if (!me || scope === 'team') return true;
+  if (task.waiting) return !task.waiting.people.length || task.waiting.people.includes(me);
+  return !task.author || task.author === me;
+};
+export const isWork = (task: Counted): boolean => !task.archived && task.kind !== 'epic';
+
+export function shownKind(task: Counted, me: string | null, scope: Scope): WorkKind | null {
+  const kind = isWork(task) ? workKindOf(task) : null;
+  return kind === 'running' || (kind && concerns(task, me, scope)) ? kind : null;
+}
+export const waitingOnMe = (tasks: readonly Counted[], me: string | null): number => {
+  const counts = countWork(tasks, me, 'mine');
+  return counts.waiting + counts.stuck;
+};
+
+export interface ProjectCounts extends WorkCounts { project_id: string }
+
+export function acrossProjects(tasks: readonly (Counted & { project_id: string })[], me: string | null): { total: WorkCounts; projects: ProjectCounts[] } {
+  const by = new Map<string, Counted[]>();
+  for (const task of tasks) by.set(task.project_id, [...(by.get(task.project_id) ?? []), task]);
+  const projects = [...by].map(([project_id, own]): ProjectCounts => ({ project_id, ...countWork(own, me, 'mine') })).filter((one) => WORK_KINDS.some((kind) => one[kind] > 0));
+  const total = projects.reduce((sum, one) => ({ running: sum.running + one.running, waiting: sum.waiting + one.waiting, stuck: sum.stuck + one.stuck }), NO_COUNTS);
+  return { total, projects };
+}
+export function countWork(tasks: readonly Counted[], me: string | null, scope: Scope): WorkCounts {
+  const counts = { ...NO_COUNTS };
+  for (const task of tasks) {
+    const kind = shownKind(task, me, scope);
+    if (kind) counts[kind] += 1;
+  }
+  return counts;
 }
 
 const ATTENTION: readonly TaskState[] = ['blocked', 'review', 'running', 'ready', 'backlog', 'done'];
 const byAttention = (a: WorkTask, b: WorkTask) => ATTENTION.indexOf(a.status) - ATTENTION.indexOf(b.status) || b.updated - a.updated;
 const isDone = (task: WorkTask) => task.status === 'done';
-const isStuck = (task: Pick<WorkTask, 'status'>): boolean => task.status === 'blocked';
-export const waitsForPerson = (task: Pick<WorkTask, 'status' | 'waits'>): boolean => task.waits !== null && !isStuck(task);
 const isEpicTask = (task: WorkTask) => task.kind === 'epic';
+const ofKind = (kind: WorkKind) => (task: WorkTask) => workKindOf(task) === kind;
 
 export function workOf<T extends WorkTask>(all: readonly T[]): Work<T> {
   const live = all.filter((task) => !task.archived);
@@ -38,9 +88,9 @@ export function workOf<T extends WorkTask>(all: readonly T[]): Work<T> {
   return {
     epics,
     loose: tasks.filter((task) => !task.parent_id || !epicIds.has(task.parent_id)).sort(byAttention),
-    running: tasks.filter((task) => task.status === 'running'),
-    waiting: tasks.filter(waitsForPerson).sort(byAttention),
-    stuck: tasks.filter(isStuck),
+    running: tasks.filter(ofKind('running')),
+    waiting: tasks.filter(ofKind('waiting')).sort(byAttention),
+    stuck: tasks.filter(ofKind('stuck')),
     done: tasks.filter(isDone).length,
     total: tasks.length,
   };

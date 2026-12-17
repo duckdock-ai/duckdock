@@ -270,6 +270,20 @@ function placeChange(task: Task, id: string | null | undefined, actor: Actor): {
   return chosen;
 }
 
+export function changeTask(input: UpdateInput, actor: Actor): void {
+  const task = reach(input.id, actor);
+  const f = contentFor(task, input);
+  if (task.kind === 'epic' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
+  Object.assign(f, rerouteFor(task, input), placeChange(task, input.place_id, actor));
+  if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
+  const skips = f.status === 'done' && skipsDelivery(task);
+  transaction(() => {
+    fieldsFor(task.id, guardedChange(task, f, input.props, actor));
+    movedBy(task.id, moveOf(actor, '', skips), () => setTask(task.id, f));
+  });
+  if (skips) noteReport(task.id, { decided: { ts: Date.now(), kind: 'closed', text: m().closedUnmerged(task.title, task.branch ?? '') } });
+}
+
 export const taskUpdate = define({
   name: 'task.update',
   touches: ({ id }) => [{ kind: 'task', id, act: 'changes' }],
@@ -291,19 +305,9 @@ export const taskUpdate = define({
     status: z.enum(STATUSES).optional(),
   }),
   run: (input, actor): Task => {
-    const task = reach(input.id, actor);
-    const f = contentFor(task, input);
-    if (task.kind === 'epic' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
-    Object.assign(f, rerouteFor(task, input), placeChange(task, input.place_id, actor));
-    if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
-    const skips = f.status === 'done' && skipsDelivery(task);
-    transaction(() => {
-      fieldsFor(task.id, guardedChange(task, f, input.props, actor));
-      movedBy(task.id, moveOf(actor, '', skips), () => setTask(task.id, f));
-    });
-    if (skips) noteReport(task.id, { decided: { ts: Date.now(), kind: 'closed', text: m().closedUnmerged(task.title, task.branch ?? '') } });
+    changeTask(input, actor);
     queueChanged();
-    return present(getTask(task.id), 'task');
+    return present(getTask(input.id), 'task');
   },
 });
 

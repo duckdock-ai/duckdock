@@ -15,7 +15,7 @@ import { DigestCard } from './Digest';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
 import { showTask, showView } from '../platform/route';
 import { AskList, usePermissions } from '../platform/AskCard';
-import { concerns, type Scope } from './forMe';
+import { concerns, type Scope } from '../../../server/src/notify/projectState.shared';
 
 const RECENT_MS = 604_800_000;
 const RECENT_TICK_MS = 3_600_000;
