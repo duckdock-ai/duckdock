@@ -1,3 +1,4 @@
+import { deciderOf } from '../../../server/src/shapes/decider.shared';
 import { canTurnOff } from '../../../server/src/shapes/performers.shared';
 import { casesOf } from '../../../server/src/shapes/condition.shared';
 import { outcomesOf } from '../../../server/src/shapes/outcomes.shared';
@@ -210,8 +211,15 @@ function settingShown(t: Dict, data: StageData, field: ShownField, connections: 
     case 'cases': return casesText(t, stored);
     case 'pipeline': return data.settings?.[shownNameKey(field.id)] ?? '';
     case 'service': return stored ? shownConnection(data, connections) : '';
+    case 'decider': return deciderShown(t, stored);
     default: return stored.trim();
   }
+}
+
+function deciderShown(t: Dict, stored: string): string {
+  const decider = deciderOf(stored);
+  if (decider.kind === 'anyone') return '';
+  return decider.kind === 'role' ? t.steps.decider.role(t.people.roles[decider.id] || decider.id) : t.steps.decider.onePerson;
 }
 
 function checksText(t: Dict, stored: string | undefined, any: boolean): string {
