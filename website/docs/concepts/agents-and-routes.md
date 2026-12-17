@@ -28,6 +28,21 @@ switch with it, unless you have already rewritten them.
 How to make your own agents, give them a model and limit what they reach is in
 [Agents and connections](./agents-and-connections.md).
 
+## Ready agents with their own rights
+
+*New agent* also offers agents that DuckDock ships with their working rules and their own permission rules
+(scope agent, under *Settings → Permissions*). The lead agent makes them with `agent.from_template`.
+
+- **Integrator** brings a pull request to a mergeable state. It keeps the branch fresh with the base, fixes
+  failed checks and conflicts, and answers remarks. It never pushes: DuckDock pushes through the project's
+  connection, such as a GitHub App. It never force-pushes, merges or approves, and it cannot read the person's
+  keys, the keychain or `gh auth`.
+- **Release** bumps the version, writes the notes from the merged pull requests, opens the version pull
+  request on a `chore/release-X.Y.Z` branch and claims the release. A push of the claim asks you first.
+  Publishing the release and approving the deployment are refused to it: they stay yours.
+
+Both copies are ordinary agents: change their rules and permission rules as you like.
+
 ## No pipeline by default
 
 A new project has no pipeline. A task without a pipeline goes to one agent and walks a short route that
