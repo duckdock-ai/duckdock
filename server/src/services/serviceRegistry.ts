@@ -8,7 +8,7 @@ const name = z.string().min(1).max(MAX_NAME_CHARS);
 const id = z.string().regex(/^[a-z][a-z0-9_.-]*$/).max(MAX_NAME_CHARS);
 const fieldId = z.string().regex(/^[a-z][a-z0-9_]*$/).max(MAX_NAME_CHARS);
 const MAX_ABOUT_CHARS = 120;
-const worded = <T extends z.ZodType>(of: T) => z.object({ en: of, ru: of.optional() });
+const worded = <T extends z.ZodType>(of: T) => z.object({ en: of });
 const formField = z.object({ key: z.enum(SERVICE_FIELDS), secret: z.boolean().optional(), placeholder: z.string().optional(), fallback: z.string().optional() });
 const fieldWords = z.object({ label: name, hint: z.string().optional(), example: z.string().optional() });
 const choice = z.object({ value: z.string().min(1), words: worded(name) });

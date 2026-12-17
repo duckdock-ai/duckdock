@@ -19,8 +19,6 @@ and you can change or remove them like any agent you make yourself.
 An agent's *when to use* line (`about`) is what the lead agent reads to pick it. Reviewer and Researcher are
 marked **read only**: the write tools are taken from them, and their shell cannot write.
 
-If you change the interface language, the rules and the *when to use* lines of the three starting agents
-switch with it, unless you have already rewritten them.
 
 How to make your own agents, give them a model and limit what they reach is in
 Agents and connections.

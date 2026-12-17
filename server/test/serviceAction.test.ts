@@ -85,12 +85,12 @@ test('a started run is found among the runs of the service and read as going, pa
   expect(runSince(watch, { workflow_runs: [run('2026-12-11T10:30:00Z', 'completed', 'success'), run('2026-12-11T10:00:05Z', 'completed', 'cancelled')] }, started)).toMatchObject({ done: true, passed: false, state: 'cancelled' });
 });
 
-test('every built-in service passes the check of a description and has its words in both languages', () => {
+test('every built-in service passes the check of a description and has its words', () => {
   for (const service of SERVICES) {
     expect(specProblem(service)).toBeNull();
     for (const action of service.actions ?? []) {
-      expect(action.name.ru).toBeTruthy();
-      for (const field of action.fields) expect(field.words.ru?.label).toBeTruthy();
+      expect(action.name.en).toBeTruthy();
+      for (const field of action.fields) expect(field.words.en.label).toBeTruthy();
       const asked = actionRequest(action, Object.fromEntries(action.fields.map((field) => [field.id, 'x'])));
       if (asked.body) expect(() => JSON.parse(asked.body ?? '')).not.toThrow();
     }

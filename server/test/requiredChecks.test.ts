@@ -5,7 +5,7 @@ import { createProject, createServiceConnection, createTask, deleteServiceConnec
 import { checksStep } from '../src/hosting/checksStep.js';
 import { allCheckRuns, checksVerdict, requiredChecks, type CommitStatus } from '../src/hosting/githubChecks.js';
 import type { CheckRun } from '../src/hosting/githubWatch.js';
-import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
+import { m } from '../src/platform/i18n.js';
 import { github } from '../src/services/catalog/github.js';
 import { addService } from '../src/services/serviceRegistry.js';
 import { RESULT } from '../src/shapes/stepResult.shared.js';
@@ -18,8 +18,6 @@ const BASE = 'main';
 const ACTIONS = 15368;
 const OTHER_APP = 99;
 const MANY = 130;
-const before = getLanguage();
-setLanguage('en');
 
 interface Hub { protection: unknown; rules: unknown[]; runs: CheckRun[]; statuses: CommitStatus[]; head: string; shortTotal: boolean }
 const hub: Hub = { protection: null, rules: [], runs: [], statuses: [], head: '', shortTotal: false };
@@ -44,7 +42,7 @@ setServiceConnection(connectionId, { ok: 1, checked: Date.now() });
 const hostConnection = { id: connectionId, viewer: '' };
 const worktree = repository({ 'README.md': 'pond\n' });
 const project = createProject({ name: 'Checks', repo_path: worktree, base_branch: BASE, slots: 1 });
-afterAll(() => { setLanguage(before); deleteServiceConnection(connectionId); removeService(); void server.stop(true); rmSync(worktree, { recursive: true, force: true }); });
+afterAll(() => { deleteServiceConnection(connectionId); removeService(); void server.stop(true); rmSync(worktree, { recursive: true, force: true }); });
 
 const run = (name: string, conclusion: string | null, app = ACTIONS, status = 'completed'): CheckRun => ({ id: Math.floor(Math.random() * 1e9), name, status, conclusion, details_url: `${SITE}/${REPO}/runs/${name}`, app: { slug: app === ACTIONS ? 'github-actions' : 'other', id: app }, output: { title: null, summary: null } });
 const requireBuild = () => { hub.rules = [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'build', integration_id: ACTIONS }] } }]; };

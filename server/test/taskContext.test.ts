@@ -7,24 +7,22 @@ import { peopleStore } from '../src/db/people.js';
 import { runToolsOf } from '../src/flows/bridge.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
-import { getLanguage, setLanguage } from '../src/platform/i18n.js';
+
 import { END, PASS, START } from '../src/shapes/pipeline.shared.js';
 import { DECIDER_SETTING } from '../src/shapes/decider.shared.js';
 import '../src/tasks/taskTools.js';
 
 const ACCESS = 'access';
-const before = { language: getLanguage(), access: getSetting(ACCESS) ?? '' };
+const before = { access: getSetting(ACCESS) ?? '' };
 const people = [
   { id: 'person-anna', name: 'Anna', role: 'owner' },
   { id: 'person-boris', name: 'Boris', role: 'member' },
   { id: 'person-vera', name: 'Vera', role: 'viewer' },
 ];
 beforeAll(() => {
-  setLanguage('en');
   for (const one of people) peopleStore.savePerson({ ...one, created: Date.now(), last_seen: 0, disabled: 0, pending: 0 });
 });
 afterAll(() => {
-  setLanguage(before.language);
   setSetting(ACCESS, before.access);
   for (const one of people) peopleStore.dropPerson(one.id);
 });

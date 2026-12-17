@@ -29,8 +29,8 @@ What DuckDock is, in four rows:
 | <Label>Pipelines of ducks</Label> | The steps a task goes through when one agent is not enough: write the code, check it, review, merge. You choose where your approval is needed. |
 | <Label>Project knowledge</Label> | Notes about your project that agents read before they start: decisions, rules, lessons. |
 
-Pointing at a row lights its button on the rail, so you see where each thing lives. The theme and the language
-(English or Russian) are picked here too. <Label>Let’s set up</Label> goes on.
+Pointing at a row lights its button on the rail, so you see where each thing lives. The theme is picked here
+too. <Label>Let’s set up</Label> goes on.
 
 ## 2. Connect a model
 

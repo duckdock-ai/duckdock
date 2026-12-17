@@ -8,7 +8,7 @@ const SEEN_WITHIN_MS = 10_000;
 const TEST_WITHIN_MS = 60_000;
 const idShape = z.object({ id: z.string() });
 const plugin = `export default { id: 'estimates', register(api) {
-  api.taskField({ id: 'points', name: { en: 'Points', ru: 'Очки' }, type: 'number' });
+  api.taskField({ id: 'points', name: { en: 'Points' }, type: 'number' });
   api.command({ name: 'estimates.double', effect: 'write', description: 'Double the points.', input: api.z.object({ task_id: api.z.string() }), run: ({ task_id }) => ({ doubled: task_id }) });
   api.taskAction({ id: 'double', label: 'Double the points', command: 'estimates.double' });
   api.taskBadge({ id: 'big', compute: (task) => { const props = JSON.parse(task.props || '{}'); return props['estimates.points'] > 5 ? { text: 'big', tone: 'red' } : null; } });

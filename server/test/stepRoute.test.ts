@@ -3,11 +3,6 @@ import { createProject, getProject, updateProject, type Stage } from '../src/db.
 import { routeLine } from '../src/flows/stepBrief.js';
 import { chainEdges } from '../src/flows/steps.js';
 import '../src/flows/dispatcher.js';
-import { getLanguage, setLanguage } from '../src/platform/i18n.js';
-
-const before = getLanguage();
-beforeAll(() => setLanguage('en'));
-afterAll(() => setLanguage(before));
 
 const created = createProject({ name: 'Route', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 updateProject(created.id, { check_command: 'bun test' });
