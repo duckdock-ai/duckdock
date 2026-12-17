@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { BatteryTask } from './battery/types.js';
-import { chat, command, Refused, state, type Instance, type SeenDraft, type TaskView } from './duckdock.js';
+import { chat, command, read, Refused, state, type Instance, type SeenDraft, type TaskView } from './duckdock.js';
 import type { Outcome } from './record.js';
 
 const POLL_MS = 3_000;
@@ -18,7 +18,17 @@ export interface Driven { outcome: Outcome; approvals: number; roundtrips: numbe
 
 interface Progress { approvals: number; roundtrips: number; manualStarts: number; idlePolls: number; answered: Set<string>; drafts: SeenDraft[]; saved: Set<string> }
 
-export async function start(instance: Instance, projectId: string, task: BatteryTask): Promise<number> {
+export const LEAD_MODES = ['read', 'ask', 'auto'] as const;
+export type LeadMode = (typeof LEAD_MODES)[number];
+export const leadModeShape = z.enum(LEAD_MODES).nullable();
+
+async function setMode(instance: Instance, projectId: string, mode: LeadMode) {
+  const { conversation } = await read(instance, `/api/projects/${projectId}/chat`, z.object({ conversation: z.string() }));
+  await command(instance, 'conversation.update', { id: conversation, mode }, z.unknown());
+}
+
+export async function start(instance: Instance, projectId: string, task: BatteryTask, mode: LeadMode | null = null): Promise<number> {
+  if (mode && task.entry.kind === 'chat') await setMode(instance, projectId, mode);
   const sentAt = Date.now();
   if (task.entry.kind === 'task') await command(instance, 'task.create', { project_id: projectId, title: task.entry.title, description: task.entry.description, start: true, ...(task.entry.pipeline ? { pipeline: task.entry.pipeline } : {}) }, z.unknown());
   else await command(instance, 'chat.send', { project_id: projectId, request_id: randomUUID(), text: task.entry.text }, z.unknown());
