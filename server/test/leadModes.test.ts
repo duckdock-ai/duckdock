@@ -21,8 +21,8 @@ function conversationIn(mode?: LeadMode): Conversation {
   if (mode) updateConversation(conversation.id, { mode });
   return { ...conversation, mode: mode ?? conversation.mode };
 }
-function leadTool(conversation: Conversation, name: string) {
-  const turn = { text: '', images: [], asked: true };
+function leadTool(conversation: Conversation, name: string, said = '') {
+  const turn = { text: said, images: [], asked: true };
   const tools = dockTools(project, turn, new AbortController().signal, conversation);
   return (args: Record<string, unknown>) => present(tools.find((one) => one.name === name), name).run(args);
 }
@@ -70,4 +70,28 @@ test('in Do the lead acts', async () => {
   await leadTool(conversationIn('auto'), 'create_task')(task('Done at once'));
   expect(titled('Done at once')).toHaveLength(1);
   expect(titled('Done at once')[0]?.status).toBe('backlog');
+});
+
+const ASKED = 'Create a task for the broken header, please. It shows two logos.';
+
+test('in Discuss a task the person asks for is created in the backlog, with no proposal card', async () => {
+  const before = proposals().length;
+  const said = await leadTool(conversationIn('read'), 'create_task', ASKED)({ ...task('Broken header'), person_asked: 'create a task for the broken header' });
+  expect(said).not.toContain('Do it');
+  expect(titled('Broken header')).toHaveLength(1);
+  expect(titled('Broken header')[0]?.status).toBe('backlog');
+  expect(proposals()).toHaveLength(before);
+});
+
+test('words the person did not write are not a request: the change goes on a card and the lead is told why', async () => {
+  const said = await leadTool(conversationIn('read'), 'create_task', ASKED)({ ...task('Not asked'), person_asked: 'create a task for the footer' });
+  expect(said).toContain('is not in the person\'s message');
+  expect(said).toContain('Do it');
+  expect(titled('Not asked')).toHaveLength(0);
+});
+
+test('in Plan a change the person asks for is made too', async () => {
+  await leadTool(conversationIn('ask'), 'create_task', 'create a task for the login page')({ ...task('Login page'), person_asked: 'create a task for the login page' });
+  expect(titled('Login page')).toHaveLength(1);
+  expect(titled('Login page')[0]?.status).toBe('backlog');
 });

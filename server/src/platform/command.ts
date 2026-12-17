@@ -91,6 +91,9 @@ interface LeadCall { name: string; input: unknown }
 const outerCall = new AsyncLocalStorage<LeadCall>();
 const consented = new AsyncLocalStorage<string>();
 export const consentedTo = <T>(command: string, work: () => T): T => consented.run(command, work);
+const requested = new AsyncLocalStorage<true>();
+export const askedByPerson = <T>(work: () => T): T => requested.run(true, work);
+export const personAsked = (): boolean => requested.getStore() === true;
 const withinCall = <T>(actor: Actor, call: LeadCall, work: () => T): T => (actor.kind !== 'lead' || outerCall.getStore() ? work() : outerCall.run(call, work));
 
 function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?: LeadUse; grants?: Grants<I> }, input: I): void {
@@ -101,9 +104,10 @@ function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?
   const changes = command.effect !== 'read';
   if (actor.confirmed?.() || (!changes && use !== 'ask')) return;
   const outer = outerCall.getStore() ?? { name: command.name, input };
-  if (changes && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
+  const ownInitiative = changes && !personAsked();
+  if (ownInitiative && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
   if (consented.getStore() === outer.name || actor.agreed?.(outer.name)) return;
-  if (changes && actor.mode === 'ask') throw new CommandError('forbidden', planOnly(outer.name));
+  if (ownInitiative && actor.mode === 'ask') throw new CommandError('forbidden', planOnly(outer.name));
   if (use !== 'ask') return;
   throw new ConsentNeeded(outer.name, outer.input, false, grants ? 'grants' : command.effect);
 }
