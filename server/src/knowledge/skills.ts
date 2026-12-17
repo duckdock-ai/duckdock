@@ -9,6 +9,7 @@ import { SERVER_FILES } from '../platform/serverFiles.js';
 import { DAY_MS } from '../platform/units.js';
 import { escapeMarkup } from '../platform/markup.js';
 import { listOf, readJson } from '../platform/stored.js';
+import { WORKER_SKILL } from './skills.shared.js';
 
 export type SkillSource = 'project' | 'dock' | 'user' | 'plugin' | 'bundled';
 export interface Skill {
@@ -143,6 +144,14 @@ export function listSkills(repoPath?: string, now = Date.now()): (Skill & { idle
 export function runSkills(project: { id: string; repo_path: string }, names: string[], nativeProject: boolean): Skill[] {
   const wanted = new Set(names);
   return listSkills(project.repo_path).filter((s) => s.enabled && !s.unmet.length && (wanted.has(s.name) || s.learned === project.id) && !(nativeProject && s.scope === 'project'));
+}
+
+const workerPointer = (skill: string) => `You work on this task inside DuckDock: how to hand in work, when to ask the person or decide, how to find and keep the project knowledge, how to cite references and keep results, the sandbox and how to get access, and the limits are in the skill ${skill}; load it with skill_read and the reference it names when you reach that moment.`;
+export interface TaskSkills { skills: Skill[]; listed: Skill[]; pointer: string }
+export function taskSkills(project: { id: string; repo_path: string }, names: string[], nativeProject: boolean): TaskSkills {
+  const skills = runSkills(project, [WORKER_SKILL, ...names], nativeProject);
+  const listed = skills.filter((s) => s.name !== WORKER_SKILL);
+  return { skills, listed, pointer: listed.length < skills.length ? workerPointer(WORKER_SKILL) : '' };
 }
 
 const PROMPT_BUDGET_CHARS = 6000;

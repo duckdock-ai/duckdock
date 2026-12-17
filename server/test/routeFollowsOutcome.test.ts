@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { z } from 'zod';
 import { repository, startInstance, type Instance } from './instance.js';
+import { errorText } from './errorText.js';
 
 const TEST_WITHIN_MS = 60_000;
 const idShape = z.object({ id: z.string() });
@@ -18,7 +19,7 @@ let projectId: string;
 let code: string;
 let agents: Record<string, string>;
 
-const refusal = (call: Promise<unknown>) => call.then(() => '', (e: unknown) => (e instanceof Error ? e.message : String(e)));
+const refusal = (call: Promise<unknown>) => call.then(() => '', errorText);
 
 beforeAll(async () => {
   dock = await startInstance();

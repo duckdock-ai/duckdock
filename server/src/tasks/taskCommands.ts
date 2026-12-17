@@ -399,7 +399,7 @@ export const taskRunFrom = define({
   },
 });
 
-const STOPS_AGENT = 'destructive';
+export const STOPS_AGENT = 'destructive';
 export const taskStop = define({
   name: 'task.stop',
   rules: 'free',

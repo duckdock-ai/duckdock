@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
-const ID_CHARS = 8;
+const ID_BYTES = 16;
 
-export const newId = () => randomUUID().slice(0, ID_CHARS);
+export const newId = () => randomBytes(ID_BYTES).toString('hex');
