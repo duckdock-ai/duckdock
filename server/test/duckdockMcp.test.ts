@@ -1,7 +1,10 @@
 import { afterAll, expect, test } from 'bun:test';
 import { Hono } from 'hono';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { serveMcp, type McpTool } from '../src/flows/bridge.js';
-import { mcpName, mcpTools, objectSchema } from '../src/agents/adapters/duckdock/mcpTools.js';
+import { MCP_CALL_MS, mcpName, mcpTools, objectSchema } from '../src/agents/adapters/duckdock/mcpTools.js';
 
 const served: McpTool[] = [
   { name: 'echo', description: 'Say it back', effect: 'read', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] }, run: (args) => `you said ${String(args.text)}` },
@@ -69,4 +72,17 @@ test('a listed schema always becomes an object root, keeping what it says and dr
   const rebuilt: object = objectSchema({ not: { type: 'null' }, properties: { a: { type: 'string' } }, required: 'a', $defs: { x: {} } });
   expect(rebuilt).toEqual({ type: 'object', properties: { a: { type: 'string' } }, $defs: { x: {} } });
   expect(objectSchema(null)).toEqual({ type: 'object', properties: {} });
+});
+
+test('a command tool server starts in the working copy of the run, so the files it writes by a relative name land there', async () => {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-mcp-cwd-')));
+  const link = await mcpTools({ where: { command: process.execPath, args: [join(import.meta.dir, 'fixtures', 'stdio-mcp', 'server.ts')], env: {} } }, { PATH: process.env.PATH ?? '' }, MCP_CALL_MS, folder);
+  try {
+    expect(link.failed).toEqual([]);
+    const answer = await link.tools[0]?.run({}, new AbortController().signal);
+    expect(answer?.text).toBe(folder);
+  } finally {
+    await link.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
 });

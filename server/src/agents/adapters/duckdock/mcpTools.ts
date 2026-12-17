@@ -39,9 +39,9 @@ export function objectSchema(listed: unknown): JsonObjectSchema {
   return { ...rest, type: 'object', properties: record.safeParse(schema.properties).data ?? {}, ...(required?.length ? { required } : {}) };
 }
 
-function transportOf(spec: ToolSpec, env: Record<string, string>) {
+function transportOf(spec: ToolSpec, env: Record<string, string>, cwd: string | undefined) {
   if ('url' in spec) return new StreamableHTTPClientTransport(new URL(spec.url), { requestInit: { headers: spec.headers } });
-  return new StdioClientTransport({ command: spec.command, args: spec.args, env: { ...env, ...spec.env }, stderr: 'ignore' });
+  return new StdioClientTransport({ command: spec.command, args: spec.args, env: { ...env, ...spec.env }, stderr: 'ignore', ...(cwd ? { cwd } : {}) });
 }
 
 interface Shown { type: string; text?: unknown; data?: unknown; mimeType?: unknown }
@@ -74,7 +74,7 @@ async function serverTools(server: string, client: Client, link: Linked): Promis
 
 interface Linked { taken: Set<string>; callMs: number }
 
-export async function mcpTools(servers: Record<string, ToolSpec>, env: Record<string, string>, callMs = MCP_CALL_MS): Promise<McpLink> {
+export async function mcpTools(servers: Record<string, ToolSpec>, env: Record<string, string>, callMs = MCP_CALL_MS, cwd?: string): Promise<McpLink> {
   const clients: Client[] = [];
   const tools: LoopTool[] = [];
   const failed: string[] = [];
@@ -82,7 +82,7 @@ export async function mcpTools(servers: Record<string, ToolSpec>, env: Record<st
   for (const [server, spec] of Object.entries(servers)) {
     const client = new Client(CLIENT);
     try {
-      await client.connect(transportOf(spec, env), { timeout: MCP_CONNECT_MS });
+      await client.connect(transportOf(spec, env, cwd), { timeout: MCP_CONNECT_MS });
       clients.push(client);
       tools.push(...await serverTools(server, client, link));
     } catch (error) {

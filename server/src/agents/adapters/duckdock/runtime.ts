@@ -11,7 +11,7 @@ import { serviceRun } from '../../../settings/config.js';
 import { skillsText } from '../codexTools.js';
 import { READS_ITSELF, nearRules, rulesChain } from '../projectRules.js';
 import { NETWORK_ASK, type AgentEvent, type AgentRuntime, type NativeTool, type RunSpec, SANDBOXED_NEEDS } from '../types.js';
-import { mcpTools } from './mcpTools.js';
+import { MCP_CALL_MS, mcpTools } from './mcpTools.js';
 import { agentEnv } from '../hostEnv.js';
 import { startProxy } from './proxy.js';
 import { sandboxReady } from './sandbox.js';
@@ -73,7 +73,7 @@ export async function workbench(spec: RunSpec): Promise<Workbench> {
   const env = agentEnv(spec.env);
   const shells = shellLog(dbSessionStore);
   const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, processes: shells, localPorts: spec.localPorts, at: spec.at };
-  const servers = await mcpTools({ ...spec.tools, ...spec.pluginParts?.mcp }, env);
+  const servers = await mcpTools({ ...spec.tools, ...spec.pluginParts?.mcp }, env, MCP_CALL_MS, spec.cwd);
   const builtins = builtinTools(place, spec.model);
   const without = new Set(spec.withoutTools ?? []);
   const given = spec.builtins ? new Set(spec.builtins) : null;
