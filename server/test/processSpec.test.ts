@@ -37,6 +37,12 @@ for (const { name, dir } of [...casesIn('examples'), ...casesIn('conformance/val
   });
 }
 
+test('the repository\'s own process imports without a refusal', async () => {
+  const plan = await tried(join(import.meta.dir, '..', '..'));
+  expect(plan.refused).toBeNull();
+  expect(plan.items.length).toBeGreaterThan(0);
+});
+
 for (const { name, dir } of casesIn('conformance/invalid')) {
   test(`the spec case ${name} is refused with its exact error`, async () => {
     const expected = existsSync(join(dir, ERROR_FILE)) ? readFileSync(join(dir, ERROR_FILE), 'utf8').trim() : `${name} has no ${ERROR_FILE}`;

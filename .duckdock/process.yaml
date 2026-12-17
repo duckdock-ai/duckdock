@@ -1,0 +1,233 @@
+version: duckdock.process/v1
+project:
+  slots: 3
+  check_command: bun run check
+  prepare_command: bun install --frozen-lockfile
+  isolation: "on"
+  hosts:
+    - registry.npmjs.org
+    - github.com
+    - codeload.github.com
+    - objects.githubusercontent.com
+  risk_paths:
+    - pattern: .github/**
+      level: high
+      why: Workflows, required checks and code owners
+    - pattern: scripts/release.ts
+      level: high
+      why: Claims releases
+    - pattern: scripts/bot-pr.ts
+      level: high
+      why: Pushes as the bot
+    - pattern: server/src/db/migrations/**
+      level: medium
+      why: Changes the stored data of every install
+    - pattern: LICENSE*.md
+      level: high
+      why: The licence
+  pipeline: Work with PRs
+  permission_template: normal
+pipelines:
+  - name: Work with PRs
+    purpose: A change to DuckDock goes through review, a pull request opened by the bot, a fresh base and green CI before a person lets it be merged
+    max_loops: 3
+    steps:
+      - name: Work
+        type: work
+        agent: $task
+      - name: Project check
+        type: check
+        next:
+          pass: Review
+          fail: Work
+      - name: Review
+        type: review
+        agent: Reviewer
+        next:
+          pass: Pull request
+          changes: Work
+      - name: Pull request
+        type: pull
+        next:
+          pass: Watch until green
+      - name: Watch until green
+        type: watch
+        settings:
+          watch_until: green
+        next:
+          pass: Refresh branch
+          fix: Integrate
+      - name: Refresh branch
+        type: refresh
+        next:
+          pass: Green on fresh base
+          conflict: Integrate
+          fail: Integrate
+      - name: Green on fresh base
+        type: fresh
+        next:
+          pass: Your decision
+          stale: Refresh branch
+      - name: Your decision
+        type: human
+        settings:
+          criteria: '[{"left":"{{evidence.fresh.status}}","operator":"equals","right":"passed"}]'
+          criteria_block: "on"
+        next:
+          pass: Merge the PR
+          changes: Work
+      - name: Merge the PR
+        type: merge
+        settings:
+          merge_through: pull
+          merge_method: squash
+        next:
+          pass: done
+          conflict: Integrate
+          fail: Integrate
+      - name: Integrate
+        type: work
+        agent: Integrator
+        next:
+          pass: Check after integration
+      - name: Check after integration
+        type: check
+        next:
+          pass: Pull request
+          fail: Integrate
+  - name: Release
+    purpose: A new version of DuckDock, from the version pull request to the claim; a person publishes
+    max_loops: 3
+    inputs:
+      type: object
+      properties:
+        version:
+          type: string
+          title: Version
+          pattern: ^\d+\.\d+\.\d+$
+      required:
+        - version
+    steps:
+      - name: Prepare the release
+        type: work
+        agent: Release
+      - name: Project check
+        type: check
+        next:
+          pass: Version pull request
+          fail: Prepare the release
+      - name: Version pull request
+        type: pull
+        settings:
+          pull_branch: chore/release-{{task.inputs.version}}
+          pull_title: "chore(release): {{task.inputs.version}}"
+        next:
+          pass: Watch until green
+      - name: Watch until green
+        type: watch
+        settings:
+          watch_until: green
+        next:
+          pass: Refresh branch
+          fix: Integrate
+      - name: Refresh branch
+        type: refresh
+        next:
+          pass: Green on fresh base
+          conflict: Integrate
+          fail: Integrate
+      - name: Green on fresh base
+        type: fresh
+        next:
+          pass: Your decision
+          stale: Refresh branch
+      - name: Your decision
+        type: human
+        settings:
+          criteria: '[{"left":"{{evidence.fresh.status}}","operator":"equals","right":"passed"}]'
+          criteria_block: "on"
+        next:
+          pass: Merge the PR
+          changes: Prepare the release
+      - name: Merge the PR
+        type: merge
+        settings:
+          merge_through: pull
+          merge_method: squash
+        next:
+          pass: Claim the release
+          conflict: Integrate
+          fail: Integrate
+      - name: Integrate
+        type: work
+        agent: Integrator
+        next:
+          pass: Check after integration
+      - name: Check after integration
+        type: check
+        next:
+          pass: Version pull request
+          fail: Integrate
+      - name: Claim the release
+        type: work
+        agent: Release
+        next:
+          pass: Publish
+      - name: Publish
+        type: human
+        next:
+          pass: done
+          changes: Claim the release
+permissions:
+  - kind: command
+    pattern: git push *
+    effect: deny
+    scope: agent
+    agent: Integrator
+    risk: DuckDock pushes through the project's bot connection; a push from the agent would go out with the owner's keys
+  - kind: command
+    pattern: git push *
+    effect: deny
+    scope: agent
+    agent: Reviewer
+    risk: A reviewer only reads
+  - kind: command
+    pattern: git push *
+    effect: ask
+    scope: agent
+    agent: Release
+    risk: Only the claim tag is pushed by the release agent, with the owner's word
+  - kind: command
+    pattern: gh pr merge *
+    effect: deny
+    scope: project
+    risk: The merge step merges, only green on a fresh base
+  - kind: command
+    pattern: gh pr review *
+    effect: deny
+    scope: project
+    risk: Approvals are a person's
+  - kind: command
+    pattern: gh release *
+    effect: deny
+    scope: project
+    risk: Publishing a release is a person's step
+  - kind: command
+    pattern: gh auth *
+    effect: deny
+    scope: project
+    risk: Prints the sign-in token of the owner
+  - kind: edit
+    pattern: CHANGELOG.md
+    effect: deny
+    scope: step
+    pipeline: Work with PRs
+    step: Work
+    risk: Release notes are written only in the version pull request
+  - kind: edit
+    pattern: CHANGELOG.md
+    effect: deny
+    scope: step
+    pipeline: Work with PRs
+    step: Integrate
+    risk: Release notes are written only in the version pull request
