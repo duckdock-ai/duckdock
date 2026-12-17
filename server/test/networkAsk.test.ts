@@ -119,3 +119,18 @@ test('answering one of two requests keeps the task waiting on the other', async 
   await run(askAnswer, { id: ids['two.example'], choice: 'task' }, operator);
   expect(getTask(task.id)?.status).toBe('ready');
 });
+
+test('a web search in an isolated project asks the person, and later searches follow the answer', async () => {
+  const task = createTask({ project_id: project.id, title: 'Find the release' });
+  const asking = runOf(task);
+  const refused = await guardOf(asking)('WebSearch', { query: 'bun latest release' }, true);
+  expect(refused.reason).toBe(m().searchAsked('bun latest release'));
+  const [ask] = openAsksOfTask(task.id);
+  expect([ask?.kind, ask?.subject]).toEqual(['search', 'bun latest release']);
+  noteReport(task.id, { held: { ts: Date.now(), text: 'asks', question: true, asks: asking.outcome.asks } });
+  setTask(task.id, { status: 'review' });
+  await run(askAnswer, { id: ask?.id ?? '', choice: 'task' }, operator);
+  const now = getTask(task.id) ?? task;
+  expect(await guardOf(runOf(now))('WebSearch', { query: 'another query' }, true)).toEqual({ allow: true });
+  expect((await guardOf(runOf(createTask({ project_id: project.id, title: 'Other' })))('WebSearch', { query: 'x' }, true)).allow).toBe(false);
+});

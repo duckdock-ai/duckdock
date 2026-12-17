@@ -5,6 +5,7 @@ import { planTool } from './planTool.js';
 import { searchTools } from './searchTools.js';
 import { shellTools, type ShellPlace } from './shellTool.js';
 import { webFetchTool } from './webFetch.js';
+import { webSearchTool, type Search } from './webSearch.js';
 
 const PATCH_REPLACES = new Set(['Write', 'Edit', 'MultiEdit']);
 
@@ -20,7 +21,7 @@ function editingTools(place: ShellPlace, model: string): LoopTool[] {
 
 export interface Builtins { tools: LoopTool[]; close(): void }
 
-export function builtinTools(place: ShellPlace, model: string): Builtins {
+export function builtinTools(place: ShellPlace, model: string, search: Search | null = null): Builtins {
   const shell = shellTools(place);
-  return { tools: [...editingTools(place, model), ...searchTools(place.scope), ...shell.tools, webFetchTool(), planTool()], close: shell.close };
+  return { tools: [...editingTools(place, model), ...searchTools(place.scope), ...shell.tools, webFetchTool(), ...(search ? [webSearchTool(search)] : []), planTool()], close: shell.close };
 }
