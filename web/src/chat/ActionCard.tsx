@@ -1,6 +1,6 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
-import { actionOf, type ActionTouch } from '../../../server/src/chat/action.shared';
+import { actionOf, type ActionItem, type LeadAction } from '../../../server/src/chat/action.shared';
 import type { PointKind } from '../../../server/src/platform/pointer.shared';
 import type { ChatLine } from '../platform/api';
 import { chatLineId } from '../platform/chatPlace';
@@ -9,29 +9,55 @@ import { NavIcon, type IconName } from '../platform/icons';
 import { showPage, showProjectSettings, showTask, showView } from '../platform/route';
 
 const ICON: Partial<Record<PointKind, IconName>> = { task: 'board', page: 'memory', agent: 'agents', step: 'pipelines', setting: 'settings' };
-const OPENS: Partial<Record<PointKind, (project: string, touch: ActionTouch) => void>> = {
-  task: (project, touch) => showTask(project, touch.id),
-  page: (project, touch) => showPage(project, touch.id),
-  agent: (_, touch) => showView('agents', touch.id),
+const OPENS: Partial<Record<PointKind, (project: string, item: ActionItem) => void>> = {
+  task: (project, item) => showTask(project, item.id),
+  page: (project, item) => showPage(project, item.id),
+  agent: (_, item) => showView('agents', item.id),
+  step: () => showView('pipelines'),
+  setting: (project) => showProjectSettings(project),
+};
+const OPENS_ALL: Partial<Record<PointKind, (project: string) => void>> = {
+  task: () => showView('board'),
+  page: () => showView('memory'),
+  agent: () => showView('agents'),
   step: () => showView('pipelines'),
   setting: (project) => showProjectSettings(project),
 };
 
+function Header({ action }: { action: LeadAction }) {
+  const t = useT();
+  const done = t.chat.actionDone[action.act] ?? action.act;
+  const what = action.items.length > 1 ? t.chat.actionMany[action.kind](action.items.length) : t.app.didKinds[action.kind] ?? action.kind;
+  return <Text type="supporting" color="secondary">{[`${done} ${what}`, action.by ? t.chat.actionFor(action.by) : ''].filter(Boolean).join(' · ')}</Text>;
+}
+
 export function ActionCard({ line }: { line: ChatLine }) {
   const t = useT();
   const action = actionOf(line.text);
-  const touch = action?.touches[0];
-  if (!action || !touch) return null;
-  const open = OPENS[touch.kind];
-  const icon = ICON[touch.kind];
+  const [first, ...rest] = action?.items ?? [];
+  if (!action || !first) return null;
+  const open = OPENS[action.kind];
+  const openAll = OPENS_ALL[action.kind];
+  const icon = ICON[action.kind];
+  const many = rest.length > 0;
   return (
-    <div id={chatLineId(line.id)} className="action-card">
+    <div id={chatLineId(line.id)} className={`action-card${many ? ' many' : ''}`}>
       {icon && <span className="action-card-icon" aria-hidden="true"><NavIcon name={icon} /></span>}
       <span className="action-card-text">
-        <Text type="supporting" color="secondary">{t.chat.actionDone[touch.act] ?? touch.act} {t.app.didKinds[touch.kind] ?? touch.kind}</Text>
-        {action.title && <Text wordBreak="break-word">{action.title}</Text>}
+        <Header action={action} />
+        {!many && first.title && <Text wordBreak="break-word">{first.title}</Text>}
+        {many && (
+          <ul className="action-card-items">
+            {action.items.map((item) => (
+              <li key={item.id}>
+                {open ? <button type="button" className="link" onClick={() => open(line.project_id, item)}>{item.title || item.id}</button> : <Text wordBreak="break-word">{item.title || item.id}</Text>}
+              </li>
+            ))}
+          </ul>
+        )}
       </span>
-      {open && <Button variant="ghost" size="sm" label={t.chat.actionOpen} onClick={() => open(line.project_id, touch)} />}
+      {!many && open && <Button variant="ghost" size="sm" label={t.chat.actionOpen} onClick={() => open(line.project_id, first)} />}
+      {many && openAll && <Button variant="ghost" size="sm" label={t.chat.actionOpen} onClick={() => openAll(line.project_id)} />}
     </div>
   );
 }

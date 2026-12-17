@@ -61,7 +61,7 @@ export const proposalRun = define({
     try {
       const conversationId = line.conversation_id ?? '';
       const person = personOf(actor);
-      const lead: Actor = { kind: 'lead', projectId: project_id, conversationId, behalf: person, mode: 'auto', confirmed: () => true, did: actionCards(project_id, conversationId) };
+      const lead: Actor = { kind: 'lead', projectId: project_id, conversationId, behalf: person, mode: 'auto', confirmed: () => true, did: actionCards(project_id, conversationId, person) };
       const results: ProposalResult[] = [];
       for (const one of proposal.items) results.push(await runOne(one, lead));
       setChatText(line.id, JSON.stringify({ ...proposal, done: { at: Date.now(), by: person?.name ?? '', results } }));

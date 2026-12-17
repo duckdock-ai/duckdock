@@ -55,7 +55,7 @@ test('Do it runs the proposal once and leaves a card for what it did', async () 
   expect(titled('Fix the header')[0]?.status).toBe('backlog');
   const after = proposalOf(present(listChat(currentConversation(project.id, signedBy()).id).find((one) => one.id === line.id), 'line').text);
   expect(after?.done?.results.every((result) => result.ok)).toBe(true);
-  expect(listChat(currentConversation(project.id, signedBy()).id).filter((one) => one.role === 'action').map((one) => actionOf(one.text)?.title)).toEqual(['Fix the header', 'Fix the footer']);
+  expect(listChat(currentConversation(project.id, signedBy()).id).filter((one) => one.role === 'action').map((one) => actionOf(one.text)?.items.map((item) => item.title))).toEqual([['Fix the header', 'Fix the footer']]);
   await expect(Promise.resolve().then(() => run(proposalRun, { project_id: project.id, message_id: line.id }, operator))).rejects.toBeInstanceOf(CommandError);
   expect(titled('Fix the header')).toHaveLength(1);
 });

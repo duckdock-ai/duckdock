@@ -205,6 +205,7 @@ export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(d
 export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation): SharedTool[] {
   const { sender } = turn;
   const agreed = (command: string) => leadAllowed(placeOf({ project, turn, signal }, conversation.id), command);
-  const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: sender ?? actingFor(conversation.person_id), mode: modeOf(conversation), agreed, confirmed: draftConfirmed, did: actionCards(project.id, conversation.id), message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
+  const acting = sender ?? actingFor(conversation.person_id);
+  const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: acting, mode: modeOf(conversation), agreed, confirmed: draftConfirmed, did: actionCards(project.id, conversation.id, acting), message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
   return leadToolList(desk).map(sharedLeadTool);
 }
