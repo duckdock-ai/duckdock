@@ -11,6 +11,7 @@ import { memoryBriefFor } from '../knowledge/memory.js';
 import { memorySave, memorySection } from '../knowledge/memoryCommands.js';
 import { aboutPerson, personNoteAdd, personNoteRemove } from './personNotes.js';
 import { leadOverBudget } from '../projects/budget.js';
+import { ownerRights } from '../people/people.ee.js';
 import { showSaved } from './savedPages.js';
 
 const MEMORY_AGENT = 'Memory';
@@ -97,11 +98,11 @@ async function remember(conversation: Conversation, sender?: PersonRef) {
   }
 }
 
-when('leadAnswered', ({ conversationId, sender }) => {
+when('leadAnswered', ({ conversationId }) => {
   const conversation = getConversation(conversationId);
   const interval = rememberInterval();
-  if (!conversation || conversation.mode !== 'auto' || !interval || running.has(conversation.id) || saidSince(conversation).messages < interval) return;
-  void remember(conversation, sender).catch(failedIn(conversation));
+  if (!conversation || !interval || running.has(conversation.id) || saidSince(conversation).messages < interval) return;
+  void remember(conversation, ownerRights(conversation.person_id)).catch(failedIn(conversation));
 });
 
 const failedIn = (conversation: Conversation) => (e: unknown) => { addChat(conversation.project_id, 'system', m().rememberFailed(e instanceof Error ? e.message : String(e)), { conversationId: conversation.id }); };

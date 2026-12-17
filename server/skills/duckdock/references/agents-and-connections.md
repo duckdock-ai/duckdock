@@ -435,8 +435,9 @@ Knowledge. Facts about you go to your notes, which you see and edit in
 It writes them when you say something worth keeping. It can also reread a conversation in the background:
 *Review of a conversation* in the same place sets how many of your messages pass between two
 reviews. It is off by default (`chat_memory_interval` is `0`), because it is model work you
-did not ask for. When it is on, it runs only in a conversation in *Do* mode, in one short call
-on the small model of the knowledge search terms. What it keeps shows as a line in the conversation, and what
+did not ask for. When it is on, it runs in every mode, *Discuss* and *Plan* too, in one short
+call on the small model of the knowledge search terms. It saves with the rights of the person whose conversation
+it is, so it never writes what that person could not. What it keeps shows as a line in the conversation, and what
 it writes to Knowledge waits for your confirmation. The command `conversation.remember` runs it by hand.
 
 ### Talking while it works

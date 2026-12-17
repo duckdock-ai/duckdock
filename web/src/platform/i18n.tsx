@@ -1685,7 +1685,7 @@ const ru = {
     none: 'Пока ничего. Скажите агенту о себе в разговоре или запишите сами.',
     add: 'Новый факт о себе', addHint: 'Например: отвечай коротко, без вступлений', remember: 'Запомнить', forget: 'Забыть',
     used: (used: number, limit: number) => `Занято ${used} из ${counted('ru', limit, { one: 'знака', few: 'знаков', many: 'знаков', other: 'знака' })}`,
-    pace: 'Разбор разговора', paceHint: 'После стольких ваших сообщений агент в фоне перечитывает разговор и запоминает сказанное: о вас — сюда, о проекте — в «Знания». Идёт только в разговоре, где агент действует сам. Записанное в «Знания» ждёт вашего подтверждения, а разговор показывает, что сохранено. По умолчанию выключено.',
+    pace: 'Разбор разговора', paceHint: 'После стольких ваших сообщений агент в фоне перечитывает разговор и запоминает сказанное: о вас — сюда, о проекте — в «Знания». Идёт в любом режиме разговора и сохраняет только то, на что есть права у владельца разговора. Записанное в «Знания» ждёт вашего подтверждения, а разговор показывает, что сохранено. По умолчанию выключено.',
     every: (n: number) => `Каждые ${counted('ru', n, { one: 'сообщение', few: 'сообщения', many: 'сообщений', other: 'сообщения' })}`, byHand: 'Выключено, только по запросу',
   },
   skillInstall: {
@@ -4278,7 +4278,7 @@ const en: Dict = {
     none: 'Nothing yet. Tell the agent about yourself in a conversation, or write it down here.',
     add: 'A new fact about you', addHint: 'For example: answer briefly, without preamble', remember: 'Remember', forget: 'Forget',
     used: (used, limit) => `${used} of ${counted('en', limit, { one: 'character', other: 'characters' })} used`,
-    pace: 'Review of a conversation', paceHint: 'After this many of your messages the agent rereads the conversation in the background and keeps what was said: about you here, about the project in Knowledge. It runs only in a conversation where the agent acts on its own. What it writes into Knowledge waits for your confirmation, and the conversation shows what was kept. Off by default.',
+    pace: 'Review of a conversation', paceHint: 'After this many of your messages the agent rereads the conversation in the background and keeps what was said: about you here, about the project in Knowledge. It runs in every mode of the conversation and saves only what the owner of the conversation has the right to. What it writes into Knowledge waits for your confirmation, and the conversation shows what was kept. Off by default.',
     every: (n) => `Every ${counted('en', n, { one: 'message', other: 'messages' })}`, byHand: 'Off, only on request',
   },
   skillInstall: {
