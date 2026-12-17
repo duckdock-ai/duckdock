@@ -2071,6 +2071,7 @@ const ru = {
     newTitle: 'Новый агент',
     dialogSubtitle: 'Исполнитель и правила, по которым он работает',
     presetIntro: 'С чего начать? Заготовка заполнит название и правила, их можно изменить.',
+    shipped: 'Готовые агенты со своими правами',
     withLead: { name: 'Собрать с главным агентом', about: 'Опишите работу словами: агент расспросит и создаст исполнителя сам', text: 'Хочу создать нового агента-исполнителя с твоей помощью. Спроси меня, какую работу он должен делать, затем создай его и покажи.' },
     presets: {
       coder: { name: 'Разработчик', about: 'Пишет и меняет код по задаче', rules: 'Ты выполняешь задачу в отдельной рабочей копии репозитория.\n\n- Делай только то, что нужно по задаче; не переписывай соседний код.\n- Следуй плану и решениям проекта. Если задача им противоречит, спроси оператора.\n- Перед сдачей запусти проверки проекта и исправь то, что сломал.\n- В конце сообщи, что сделано и что проверено.' },
@@ -4665,6 +4666,7 @@ const en: Dict = {
     newTitle: 'New agent',
     dialogSubtitle: 'A worker and the rules it works by',
     presetIntro: 'Where to start? A preset fills in the name and the rules; you can change both.',
+    shipped: 'Ready agents with their own rights',
     withLead: { name: 'Build with the lead agent', about: 'Describe the job in words: the agent asks and creates the worker itself', text: 'I want to create a new worker agent with your help. Ask me what job it has to do, then create it and show it to me.' },
     presets: {
       coder: { name: 'Developer', about: 'Writes and changes code for a task', rules: 'You carry out a task in a separate working copy of the repository.\n\n- Do only what the task needs; do not rewrite neighbouring code.\n- Follow the project plan and decisions. If the task contradicts them, ask the operator.\n- Before handing in, run the project checks and fix what you broke.\n- At the end report what was done and what was checked.' },

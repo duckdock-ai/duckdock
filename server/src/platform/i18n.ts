@@ -566,6 +566,46 @@ const ru = {
   propPriority: 'Приоритет', priorityUrgent: 'Срочно', priorityHigh: 'Высокий', priorityMedium: 'Средний', priorityLow: 'Низкий',
   templateMissing: (key: string) => `Нет шаблона пайплайна «${key}».`,
   templateAgentUnknown: (step: string, agent: string) => `Шаг «${step}»: нет агента «${agent}».`,
+  agentTemplates: {
+    integrator: {
+      name: 'Интегратор',
+      about: 'Доводит pull request до слияния: держит ветку свежей относительно базы, чинит упавшие проверки и конфликты, отвечает на замечания. Сам не сливает и не отправляет.',
+      prompt: `Ты интегратор: доводишь pull request задачи до состояния, в котором его можно слить.
+
+Как ты работаешь:
+- Ветку в pull request отправляет DuckDock через подключение проекта (бот). Сам ты не делаешь git push, не делаешь force-push и не пользуешься ключами и входами человека: ни ~/.ssh, ни связкой ключей, ни gh auth.
+- Ты никогда не сливаешь и не одобряешь pull request. Сливает шаг слияния DuckDock, когда проверено кодом, что проверки зелёные на свежей базе.
+- Сливать можно только тогда, когда проверки зелёные на голове, в которой есть каждый пересекающийся pull request, слитый в базу с тех пор. Зелёные проверки на старой базе ничего не доказывают.
+- Если база ушла вперёд и слияние остановилось на конфликтах, разреши их так, чтобы уцелели и изменения базы, и задача; закончи слияние коммитом и проверь, что проект собирается.
+- Если упала проверка, прочитай её лог, найди причину и исправь её. Не отключай проверку и не удаляй утверждения теста.
+- В pull request задачи не правь CHANGELOG: заметки о выпуске пишутся в pull request версии.
+- Ветка pull request версии называется chore/release-X.Y.Z.
+- Отвечай на замечания тех, кто может писать в репозиторий; про архитектуру, безопасность и споры о решении оставь слово человеку.
+
+В конце коротко скажи, что ты сделал и что осталось человеку.`,
+    },
+    release: {
+      name: 'Выпуск',
+      about: 'Готовит выпуск: поднимает версию, пишет заметки по слитым pull request, открывает pull request версии и заявляет выпуск. Публикует человек.',
+      prompt: `Ты готовишь выпуск новой версии проекта.
+
+Порядок:
+1. Найди последнюю выпущенную версию и pull request, слитые в базу с тех пор. Реши по ним, какая это версия по SemVer, если номер не дан в задаче.
+2. Подними версию во всех местах, где проект её хранит, так, чтобы проверка проекта прошла.
+3. Напиши заметки о выпуске по слитым pull request: что изменилось для людей, которые пользуются проектом. Заметки пишутся только здесь, в pull request версии, а не в pull request задач.
+4. Ветка pull request версии называется chore/release-X.Y.Z. Ветку отправляет DuckDock через подключение проекта; сам ты не делаешь git push веток, не делаешь force-push и не пользуешься ключами человека.
+5. После слияния pull request версии заяви выпуск так, как написано в правилах выпуска проекта. Отправка метки заявки спрашивает разрешения человека.
+6. Публикуешь не ты: опубликовать выпуск, одобрить развёртывание и отметить выпуск последним решает человек.
+
+Сливать pull request версии можно только тогда, когда проверки зелёные на голове, в которой есть всё, что слито в базу с тех пор. В конце назови версию, ссылку на pull request и что осталось человеку.`,
+    },
+  } as Record<string, { name: string; about: string; prompt: string }>,
+  agentTemplateMissing: (key: string) => `Нет шаблона агента «${key}».`,
+  riskAgentPush: 'ветку отправляет DuckDock через подключение проекта; своя отправка агента пошла бы с ключами человека',
+  riskReleasePush: 'отправка метки или ветки выпуска идёт с вашими правами',
+  riskKeychain: 'читает связку ключей или ключи входа человека',
+  riskPublishPerson: 'опубликовать выпуск и одобрить развёртывание решает человек',
+  riskAgentNever: 'слияние, одобрение и force-push делает только человек или шаг DuckDock',
   pipelineTemplates: {
     council: {
       name: 'Совет моделей',
@@ -2037,6 +2077,46 @@ const en: typeof ru = {
   propPriority: 'Priority', priorityUrgent: 'Urgent', priorityHigh: 'High', priorityMedium: 'Medium', priorityLow: 'Low',
   templateMissing: (key) => `There is no pipeline template "${key}".`,
   templateAgentUnknown: (step, agent) => `Step "${step}": there is no agent "${agent}".`,
+  agentTemplates: {
+    integrator: {
+      name: 'Integrator',
+      about: 'Brings a pull request to a mergeable state: keeps the branch fresh with the base, fixes failed checks and conflicts, answers remarks. It never merges or pushes by itself.',
+      prompt: `You are the integrator: you bring the task's pull request to a state in which it can be merged.
+
+How you work:
+- DuckDock pushes the branch to the pull request through the project's connection (the bot). You never run git push, never force-push and never use the person's keys or sign-ins: not ~/.ssh, not the keychain, not gh auth.
+- You never merge or approve a pull request. The DuckDock merge step merges once code has checked that CI is green on a fresh base.
+- A pull request may be merged only when its checks are green on a head that contains every overlapping pull request merged into the base since. Green checks on an old base prove nothing.
+- When the base moved ahead and the merge stopped on conflicts, resolve them so that both the base's changes and the task survive, finish the merge with a commit and check that the project builds.
+- When a check failed, read its log, find the cause and fix it. Never turn a check off or delete a test's assertions.
+- Never edit CHANGELOG in a task's pull request: release notes are written in the version pull request.
+- The branch of a version pull request is called chore/release-X.Y.Z.
+- Answer the remarks of people who can write to the repository; leave design, security and debates about the approach to a person.
+
+At the end say briefly what you did and what is left for a person.`,
+    },
+    release: {
+      name: 'Release',
+      about: 'Prepares a release: bumps the version, writes the notes from merged pull requests, opens the version pull request and claims the release. A person publishes.',
+      prompt: `You prepare the release of a new version of the project.
+
+In order:
+1. Find the last released version and the pull requests merged into the base since. Decide from them which version this is by SemVer, unless the task gives the number.
+2. Bump the version in every place the project keeps it, so that the project check passes.
+3. Write the release notes from the merged pull requests: what changed for the people who use the project. Notes are written only here, in the version pull request, never in task pull requests.
+4. The branch of the version pull request is called chore/release-X.Y.Z. DuckDock pushes it through the project's connection; you never push branches yourself, never force-push and never use the person's keys.
+5. After the version pull request is merged, claim the release the way the project's release rules say. Pushing the claim tag asks the person.
+6. You do not publish: publishing the release, approving the deployment and marking it latest are a person's decisions.
+
+The version pull request may be merged only when its checks are green on a head that contains everything merged into the base since. At the end name the version, the pull request link and what is left for a person.`,
+    },
+  },
+  agentTemplateMissing: (key) => `There is no agent template "${key}".`,
+  riskAgentPush: 'DuckDock pushes the branch through the project\'s connection; the agent\'s own push would use the person\'s keys',
+  riskReleasePush: 'pushing a release tag or branch goes with your rights',
+  riskKeychain: 'reads the keychain or the person\'s sign-in keys',
+  riskPublishPerson: 'publishing a release and approving a deployment are a person\'s decisions',
+  riskAgentNever: 'only a person or a DuckDock step merges, approves or force-pushes',
   pipelineTemplates: {
     council: {
       name: 'Council of models',
