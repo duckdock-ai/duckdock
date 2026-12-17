@@ -285,3 +285,12 @@ button.link:hover { text-decoration: underline; }
 .proposal-refused { color: var(--color-text-error); font-size: 13px; overflow-wrap: anywhere; }
 .proposal-foot { display: flex; align-items: center; gap: var(--spacing-2); flex-wrap: wrap; }
 .mode-switch { display: inline-flex; }
+
+.chat-col { --chat-waiting: 32px; }
+.chat-col > .chat-waiting { position: absolute; z-index: 5; top: calc(var(--chat-island) + var(--spacing-2)); inset-inline: var(--spacing-2); height: var(--chat-waiting); }
+.chat-col:has(> .chat-waiting) .mainchat .astryx-chat-layout { padding-top: calc(var(--chat-island) + var(--chat-waiting) + var(--spacing-6)); }
+.chat-waiting { display: flex; align-items: center; gap: var(--spacing-2); margin: 0; padding: 0 var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); box-shadow: 0 6px 20px -12px var(--color-shadow); color: var(--color-text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.chat-waiting:hover { background: var(--color-overlay-hover); }
+.chat-waiting-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
+.chat-waiting-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-waiting svg { flex: none; width: 14px; height: 14px; color: var(--color-text-secondary); }

@@ -687,7 +687,16 @@ const ru = {
     gitlabNote: 'GitLab даёт доступ ко всем проектам, которые вам доступны; чтобы ограничить выбранными проектами, используйте токен доступа проекта.',
     title: 'Доступ', reconnectTitle: 'Нужно подключиться заново', reconnectLine: 'Доступ истёк или был отозван. Агенты не смогут работать с репозиториями, пока вы не подключитесь снова.', reconnect: 'Подключиться заново',
   },
-  coach: { of: (n: number, of: number) => `${n} из ${of}`, next: 'Дальше', skip: 'Пропустить', done: 'Готово' },
+  coach: {
+    of: (n: number, of: number) => `${n} из ${of}`, next: 'Дальше', skip: 'Пропустить', done: 'Готово',
+    pipeline: {
+      steps: { title: 'Уточки делают работу', body: 'Каждый шаг — уточка: агент пишет код, проверка запускает тесты, слияние вливает ветку.' },
+      agent: { title: 'У шага есть агент и указания', body: 'Шаг делает выбранный агент по своим указаниям. Агента и указания можно сменить, не трогая остальной путь.' },
+      outcomes: { title: 'Переходы идут по исходам', body: 'Из шага выходят линии на каждый исход: прошло — дальше, не прошло или нужны правки — назад к автору.' },
+      person: { title: 'Здесь решаете вы', body: 'На шаге человека задача ждёт вас: принять, вернуть с замечаниями или остановить.' },
+      nested: { title: 'Конвейеры вкладываются', body: 'Шаг может запустить другой конвейер целиком, так большой процесс собирается из небольших.' },
+    },
+  },
   firstRun: {
     aria: 'Знакомство с DuckDock',
     beats: { welcome: 'Знакомство', model: 'Модель', project: 'Проект', knowledge: 'Знания', pipeline: 'Конвейер', start: 'Готово' },
@@ -717,13 +726,6 @@ const ru = {
         noFile: 'Файл процесса появится, когда будет проект.',
         fileWouldBe: 'Так процесс проекта выглядел бы файлом. В репозитории его пока нет: главный агент может записать его туда для ревью.',
       },
-      marks: {
-        steps: { title: 'Уточки делают работу', body: 'Каждый шаг — уточка: агент пишет код, проверка запускает тесты, слияние вливает ветку.' },
-        agent: { title: 'У шага есть агент и указания', body: 'Шаг делает выбранный агент по своим указаниям. Агента и указания можно сменить, не трогая остальной путь.' },
-        outcomes: { title: 'Переходы идут по исходам', body: 'Из шага выходят линии на каждый исход: прошло — дальше, не прошло или нужны правки — назад к автору.' },
-        person: { title: 'Здесь решаете вы', body: 'На шаге человека задача ждёт вас: принять, вернуть с замечаниями или остановить.' },
-        nested: { title: 'Конвейеры вкладываются', body: 'Шаг может запустить другой конвейер целиком, так большой процесс собирается из небольших.' },
-      },
       finish: {
         readyTitle: 'DuckDock готов', readyLine: 'Модель отвечает, проект на месте. Остальное главный агент настроит по ходу работы.',
         almostTitle: 'Почти готово', almostLine: 'Без модели и проекта агентам не с чем работать. Остальное можно и позже.',
@@ -732,7 +734,7 @@ const ru = {
         project: 'Проект', noProject: 'Пока нет проекта', add: 'Добавить',
         knowledge: 'Знания проиндексированы', knowledgeOn: 'Документы репозитория читаются из основной ветки', knowledgeOff: 'Не включены — можно позже', setUp: 'Настроить',
         host: 'Git-хостинг доступен', hostLinked: (host: string, account: string) => `${host} · ${account}`, hostOpen: (host: string) => `${host}: не подключён — пулл-реквесты агенты откроют, когда подключите`, noRemote: 'У репозитория нет удалённого адреса: агенты работают локально',
-        test: 'Проверить', works: 'Работает', fails: 'Не отвечает',
+        test: 'Проверить', works: 'Работает', fails: 'Не отвечает', connectHost: 'Подключить хостинг кода',
         setupLabel: 'Модели по умолчанию', setupHint: 'Как старательно думает главный агент. Потом меняется в настройках моделей.',
         setups: {
           quality: { name: 'Качественнее', line: 'Главный агент думает тщательнее: усилие «высокое».' },
@@ -2340,6 +2342,7 @@ const ru = {
     end: 'Готово', endHint: 'задача закрыта', toEnd: 'После шага — готово',
   },
   canvas: {
+    tour: 'Подсказки по конвейеру',
     addAfter: (outcome: string) => `Добавить шаг после исхода «${outcome}»`,
     groupSelection: 'Сгруппировать шаги',
     groupDefault: 'Группа',
@@ -3220,7 +3223,16 @@ const en: Dict = {
     gitlabNote: 'GitLab gives access to every project you can reach; to limit it to chosen projects, use a project access token.',
     title: 'Access', reconnectTitle: 'Reconnect required', reconnectLine: 'The access expired or was revoked. Agents cannot work with the repositories until you reconnect.', reconnect: 'Reconnect',
   },
-  coach: { of: (n, of) => `${n} of ${of}`, next: 'Next', skip: 'Skip', done: 'Done' },
+  coach: {
+    of: (n, of) => `${n} of ${of}`, next: 'Next', skip: 'Skip', done: 'Done',
+    pipeline: {
+      steps: { title: 'Ducks do the work', body: 'Each step is a duck: an agent writes the code, a check runs the tests, a merge brings the branch in.' },
+      agent: { title: 'Each step has an agent and instructions', body: 'The chosen agent does the step by its instructions. Change either without touching the rest of the way.' },
+      outcomes: { title: 'Transitions follow outcomes', body: 'A line leaves the step for each outcome: passed goes on, failed or changes asked go back to the author.' },
+      person: { title: 'Here you decide', body: 'At a person step the task waits for you: accept it, send it back with notes, or stop it.' },
+      nested: { title: 'Pipelines nest', body: 'A step can run another pipeline as a whole, so a large process is built from small ones.' },
+    },
+  },
   firstRun: {
     aria: 'Getting to know DuckDock',
     beats: { welcome: 'Welcome', model: 'Model', project: 'Project', knowledge: 'Knowledge', pipeline: 'Pipeline', start: 'Ready' },
@@ -3250,13 +3262,6 @@ const en: Dict = {
         noFile: 'The process file shows up once there is a project.',
         fileWouldBe: 'This is how the process of the project would look as a file. The repository has none yet: the lead agent can write it there for review.',
       },
-      marks: {
-        steps: { title: 'Ducks do the work', body: 'Each step is a duck: an agent writes the code, a check runs the tests, a merge brings the branch in.' },
-        agent: { title: 'Each step has an agent and instructions', body: 'The chosen agent does the step by its instructions. Change either without touching the rest of the way.' },
-        outcomes: { title: 'Transitions follow outcomes', body: 'A line leaves the step for each outcome: passed goes on, failed or changes asked go back to the author.' },
-        person: { title: 'Here you decide', body: 'At a person step the task waits for you: accept it, send it back with notes, or stop it.' },
-        nested: { title: 'Pipelines nest', body: 'A step can run another pipeline as a whole, so a large process is built from small ones.' },
-      },
       finish: {
         readyTitle: 'DuckDock is ready', readyLine: 'The model replies and the project is in place. The lead agent sets up the rest as the work goes.',
         almostTitle: 'Almost ready', almostLine: 'Without a model and a project agents have nothing to work with. The rest can come later.',
@@ -3265,7 +3270,7 @@ const en: Dict = {
         project: 'Project', noProject: 'No project yet', add: 'Add',
         knowledge: 'Knowledge indexed', knowledgeOn: 'The documents of the repository are read from the main branch', knowledgeOff: 'Off — can come later', setUp: 'Set up',
         host: 'Git host reachable', hostLinked: (host, account) => `${host} · ${account}`, hostOpen: (host) => `${host}: not connected — agents open pull requests once you connect it`, noRemote: 'The repository has no remote: agents work locally',
-        test: 'Test', works: 'Works', fails: 'No answer',
+        test: 'Test', works: 'Works', fails: 'No answer', connectHost: 'Connect a code host',
         setupLabel: 'Default model setup', setupHint: 'How hard the lead agent thinks. You can change it later in the model settings.',
         setups: {
           quality: { name: 'Higher quality', line: 'The lead agent thinks more thoroughly: effort high.' },
@@ -4873,6 +4878,7 @@ const en: Dict = {
     end: 'Done', endHint: 'the task is closed', toEnd: 'After this step, done',
   },
   canvas: {
+    tour: 'Tour of the pipeline',
     addAfter: (outcome) => `Add a step after "${outcome}"`,
     groupSelection: 'Group steps',
     groupDefault: 'Group',

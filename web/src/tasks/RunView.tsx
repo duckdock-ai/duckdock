@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
-import { api, elapsed, mainWay, taskRoute, type State, type Task } from '../platform/api';
+import { api, elapsed, mainWay, taskRoute, type Stage, type State, type Task } from '../platform/api';
+import { MiniRoute } from '../flows/MiniRoute';
+import { routeStates, type RouteState } from '../flows/routeStates';
 import { useT, type Dict } from '../platform/i18n';
 import { useNow } from '../platform/clock';
 import { showPipeline } from '../platform/route';
@@ -31,7 +33,13 @@ function useRuns(task: Task): Run[] | null {
   return runs;
 }
 
-const HUMAN = 'human';
+function titlesOf(t: Dict, way: Stage[], states: Record<string, RouteState>, at: { run: Run | undefined; now: number }): Record<string, string> {
+  return Object.fromEntries(way.map((stage) => {
+    const status = states[stage.id]?.status ?? '';
+    const last = at.run?.steps.filter((s) => s.node_id === stage.id).at(-1);
+    return [stage.id, [stage.name, t.task.stepStates[status] ?? (status === 'skipped' ? t.task.stepSkipped : t.task.stepPending), last ? elapsed(last.started, last.ended ?? at.now, t) : ''].filter(Boolean).join(' · ')];
+  }));
+}
 export function RunStrip({ task, state, onOpen }: { task: Task; state: State; onOpen: () => void }) {
   const t = useT();
   const runs = useRuns(task);
@@ -41,25 +49,12 @@ export function RunStrip({ task, state, onOpen }: { task: Task; state: State; on
   const run = runs[0];
   const way = mainWay(pipeline);
   if (!way.length) return null;
+  const states = routeStates(way, run?.steps ?? []);
   const used = run ? run.steps.reduce(addSpent, { tokens_in: 0, tokens_out: 0, cache_read: 0, cache_write: 0 }) : null;
   const spent = used ? tokensOf(used) : 0;
   return (
     <button type="button" className="run-strip" onClick={onOpen} aria-label={t.task.stripOpen}>
-      <ol>
-        {way.map((stage, i) => {
-          const passes = run?.steps.filter((s) => s.node_id === stage.id) ?? [];
-          const last = passes.at(-1);
-          const reached = way.slice(i + 1).some((later) => run?.steps.some((s) => s.node_id === later.id));
-          const status = last ? (last.status === 'running' && last.performer === HUMAN ? 'held' : last.status) : reached ? 'skipped' : 'pending';
-          return (
-            <li key={stage.id} className={status} title={[stage.name, t.task.stepStates[status] ?? (status === 'skipped' ? t.task.stepSkipped : t.task.stepPending), last ? elapsed(last.started, last.ended ?? now, t) : ''].filter(Boolean).join(' · ')}>
-              <span className="run-dot" aria-hidden="true" />
-              <span className="run-strip-name">{stage.name}</span>
-              {passes.length > 1 && <span className="run-strip-times">×{passes.length}</span>}
-            </li>
-          );
-        })}
-      </ol>
+      <MiniRoute flow={pipeline} agents={state.agents} states={states} titles={titlesOf(t, way, states, { run, now })} />
       {run && <span title={used ? tokensDetail(t, used) : undefined}><Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(run.started, run.ended ?? now, t)}{spent > 0 ? ` · ${tokensCount(t, spent)}` : ''}</Text></span>}
     </button>
   );

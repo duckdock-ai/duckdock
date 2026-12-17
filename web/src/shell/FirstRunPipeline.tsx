@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Background, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { CodeBlock } from '@astryxdesign/core/CodeBlock';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
@@ -7,7 +7,6 @@ import { Text } from '@astryxdesign/core/Text';
 import { TASK_AGENT } from '../../../server/src/shapes/steps.shared';
 import { command, type PipelineGraph, type Project, type State } from '../platform/api';
 import { canvasOptions } from '../platform/canvas';
-import { CoachMarks, type CoachMark } from '../platform/CoachMarks';
 import { useT } from '../platform/i18n';
 import { useDark } from '../platform/theme';
 import { FlowContext, isStage, nodeTypes, toFlow, type FlowNode } from '../flows/Flow';
@@ -15,12 +14,12 @@ import { edgeTypes } from '../flows/FlowLine';
 import { MIN_ZOOM, STEP_WIDTH } from '../flows/flowLayout';
 import { StepNav, type StepMoves } from './FirstRunFrame';
 import { hasProcessFile, type ProcessFiles } from './FirstRunProject';
-import { TOUR, tourTargets, type TourTarget } from './pipelineTour';
+import { PipelineTour } from '../flows/PipelineTour';
 
 const SAMPLE = 'spike';
 const BY_AGENT = new Set(['work', 'review']);
 const FIT = { padding: 0.08, maxZoom: 1 };
-const FOCUS = { padding: 0.3, maxZoom: 1, duration: 320 };
+const SETTLE_MS = 320;
 const TERMINAL_WIDTH = 110;
 const COLUMN_GAP = 64;
 const FILE_HEIGHT = 520;
@@ -72,21 +71,6 @@ function useFileText(project: Project | undefined, read: ProcessFiles | null): s
   return kept || exported;
 }
 
-const selectorOf = (target: TourTarget): string | null => {
-  if (!target) return null;
-  return `.react-flow__node[data-id="${'node' in target ? target.node : target.line.from}"]`;
-};
-const nodesOf = (target: TourTarget): string[] => (!target ? [] : 'node' in target ? [target.node] : [target.line.from, target.line.to]);
-
-interface Toured extends CoachMark { nodes: string[] }
-function useMarks(graph: PipelineGraph): Toured[] {
-  const words = useT().firstRun.onboard.marks;
-  return useMemo(() => {
-    const targets = tourTargets(graph);
-    return TOUR.map((stop) => ({ id: stop, target: selectorOf(targets[stop]), nodes: nodesOf(targets[stop]), title: words[stop].title, body: words[stop].body }));
-  }, [graph, words]);
-}
-
 function closer(nodes: FlowNode[]): FlowNode[] {
   const columns = [...new Set(nodes.map((one) => one.position.x))].sort((a, b) => a - b);
   const widths = columns.map((x) => (nodes.some((one) => one.position.x === x && isStage(one)) ? STEP_WIDTH : TERMINAL_WIDTH));
@@ -98,21 +82,18 @@ function Drawn({ flow, state, meet, frame }: { flow: Shownflow; state: State; me
   const mode = useDark() ? 'dark' : 'light';
   const drawn = useMemo(() => { const laid = toFlow(flow.graph); return { nodes: closer(laid.nodes), edges: laid.edges }; }, [flow.graph]);
   const context = useMemo(() => ({ agents: state.agents, currentId: null, live: {} }), [state.agents]);
-  const marks = useMarks(flow.graph);
   const { fitView } = useReactFlow();
   const [ready, setReady] = useState(false);
-  const [moved, setMoved] = useState(0);
   const touring = ready && meet.touring;
-  const show = useCallback((mark: CoachMark) => { const ids = marks.find((one) => one.id === mark.id)?.nodes ?? []; void fitView({ ...FOCUS, ...(ids.length ? { nodes: ids.map((id) => ({ id })) } : {}) }); }, [marks, fitView]);
-  useEffect(() => { if (ready && !meet.touring) void fitView({ ...FIT, duration: FOCUS.duration }); }, [ready, meet.touring, fitView]);
+  useEffect(() => { if (ready && !meet.touring) void fitView({ ...FIT, duration: SETTLE_MS }); }, [ready, meet.touring, fitView]);
   return (
     <FlowContext.Provider value={context}>
       <ReactFlow proOptions={canvasOptions} nodes={drawn.nodes} edges={drawn.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} forceColorMode={mode} fitView fitViewOptions={FIT} minZoom={MIN_ZOOM}
         nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} edgesFocusable={false} zoomOnDoubleClick={false} preventScrolling={false} disableKeyboardA11y
-        onInit={() => setReady(true)} onMoveEnd={() => setMoved((n) => n + 1)}>
+        onInit={() => setReady(true)}>
         <Background />
       </ReactFlow>
-      {touring && <CoachMarks marks={marks} within={frame} moved={moved} onShow={show} onEnd={() => meet.setTouring(false)} />}
+      {touring && <PipelineTour graph={flow.graph} within={frame} onEnd={() => meet.setTouring(false)} />}
     </FlowContext.Provider>
   );
 }
