@@ -70,11 +70,13 @@ The plan, the decisions, the diagrams and the areas of the project are pages of
   follows it or asks.
 - **When a change touches what a page says**, the page is brought up to date in the same task:
   `memory_edit_section` for one section, `memory_save` with the page's id for the whole page, `diagram_edit`
-  for a diagram the task drew. Such an edit is a proposal that travels with the task.
-- **When the page cannot be changed from the task**, such as a diagram of the project that the task did not
-  draw, the agent flags it: `propose_task` to bring it up to date, naming the page and what changed, and a
-  line under *also changed* in its report.
-- When to draw a diagram and what to put in it is in the description of the tool `diagram_create`.
+  for a diagram. A diagram the task drew changes at once; any other edit, a diagram of the project included,
+  is a proposal that travels with the task and shows on its Knowledge tab, drawn when it is a diagram.
+- **When the page cannot be changed from the task**, the agent flags it: `propose_task` to bring it up to
+  date, naming the page and what changed, and a line under *also changed* in its report.
+- **When to draw a diagram**: states and transitions, flows between services or parts, architecture during
+  design or planning. An existing diagram is updated rather than drawn again. A step that plans or designs
+  the change (the skill `plan-change`) puts the diagram into its result.
 - A page no person confirmed is a note, not a decision: the agent checks it against the code and the task
   before it relies on it.
 
