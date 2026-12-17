@@ -2219,6 +2219,7 @@ const ru = {
     codeFailed: (message: string) => `Не удалось разобрать JSON: ${message}`,
   },
   steps: {
+    decider: { anyone: 'Любой в проекте', role: (name: string) => `Роль «${name}»`, person: (name: string) => name, onePerson: 'Решает один человек' },
     modelTool: {
       ready: (checker: string, version: string, java: number) => `${checker} ${version} установлен, Java ${java}. Проверка моделей готова.`,
       missing: (checker: string, version: string) => `${checker} не установлен. DuckDock скачает версию ${version} в свою папку и сверит файл с контрольной суммой.`,
@@ -4755,6 +4756,7 @@ const en: Dict = {
     codeFailed: (message) => `Could not parse JSON: ${message}`,
   },
   steps: {
+    decider: { anyone: 'Anyone in the project', role: (name) => `The ${name} role`, person: (name) => name, onePerson: 'One person decides' },
     modelTool: {
       ready: (checker, version, java) => `${checker} ${version} is installed, Java ${java}. Model checking is ready.`,
       missing: (checker, version) => `${checker} is not installed. DuckDock downloads version ${version} into its own folder and verifies the file against a checksum.`,

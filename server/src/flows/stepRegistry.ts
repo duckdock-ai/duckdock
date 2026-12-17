@@ -14,7 +14,7 @@ export interface StepOutcome {
 }
 export interface OutcomeWhen { setting: string; is: string }
 export interface StepWords { label: string; hint?: string; example?: string }
-export interface StepSetting { id: string; does?: string; required?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: readonly string[]; fallback?: string; values?: boolean; long?: boolean; words?: Record<string, StepWords> }
+export interface StepSetting { id: string; does?: string; required?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field' | 'decider'; choices?: readonly string[]; fallback?: string; values?: boolean; long?: boolean; words?: Record<string, StepWords> }
 export interface StepType {
   id: string;
   does?: string;

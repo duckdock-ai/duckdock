@@ -43,7 +43,7 @@ export interface Project { place_id?: string | null; release?: string; notify?: 
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }
-export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; tries: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
+export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; tries: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field' | 'decider'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
 let knownSteps: StepTypeInfo[] = [];
 export const setStepTypes = (list: StepTypeInfo[]) => { knownSteps = list; };
 export const stepTypes = () => knownSteps;

@@ -1,3 +1,5 @@
+import { mayDecide } from '../people/deciders.js';
+import { DECIDER_SETTING } from '../shapes/decider.shared.js';
 import { queueChanged } from '../platform/lifecycle.js';
 import { z } from 'zod';
 import { CommandError, define, isPerson, run, type Actor } from '../platform/command.js';
@@ -40,6 +42,8 @@ function waiting(id: string, actor: Actor) {
   const { task, project } = decided(id, actor);
   if (task.status === 'running') throw new CommandError('conflict', m().agentStillRunning);
   if (!awaitsDecision(task)) throw new CommandError('conflict', m().notAtPersonStep);
+  const stage = personStage(task);
+  if (stage && !mayDecide(stage.settings?.[DECIDER_SETTING], actor)) throw new CommandError('forbidden', m().decisionNotYours(stage.name));
   return { task, project };
 }
 
