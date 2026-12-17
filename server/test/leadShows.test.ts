@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { afterEach, expect, test } from 'bun:test';
 import { createProject, currentConversation, listChat } from '../src/db.js';
 import { actionCards } from '../src/chat/actionCards.js';
@@ -53,12 +54,12 @@ test('a page the lead agent writes is pointed at with its title and text, and so
 });
 
 test('every change the lead agent makes leaves a card in the conversation with what it touched', () => {
-  const conversation = currentConversation(project.id);
+  const conversation = currentConversation(project.id, signedBy());
   const carded: Actor = { kind: 'lead', projectId: project.id, conversationId: conversation.id, mode: 'auto', did: actionCards(project.id, conversation.id) };
   const made = run(taskCreate, { project_id: project.id, title: 'Carded task' }, carded);
-  const before = listChat(project.id).length;
+  const before = listChat(currentConversation(project.id, signedBy()).id).length;
   run(diagramsOfTask, { task_id: made.id }, carded);
-  expect(listChat(project.id)).toHaveLength(before);
-  const line = listChat(project.id).findLast((one) => one.role === 'action');
+  expect(listChat(currentConversation(project.id, signedBy()).id)).toHaveLength(before);
+  const line = listChat(currentConversation(project.id, signedBy()).id).findLast((one) => one.role === 'action');
   expect(line && actionOf(line.text)).toEqual({ command: 'task.create', title: 'Carded task', touches: [{ kind: 'task', id: made.id, act: 'creates' }] });
 });

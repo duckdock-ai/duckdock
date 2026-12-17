@@ -4,6 +4,7 @@ import { PANEL_VIEWS, SECTIONS, sectionView } from '../platform/screens.shared.j
 import { describeView, tasksOfView, viewRemove, viewSave, viewSettings } from '../tasks/viewCommands.js';
 import { getView, listProjects, listViews } from '../db.js';
 import { authorName, waitingOf, type WaitKind } from '../people/waiting.js';
+import { signedBy } from '../people/people.ee.js';
 import { DECISION_ACTIONS, propose } from '../tasks/decisions.js';
 import { describePipeline, describeStepTypes } from '../flows/pipelineCommands.js';
 import { describeStatuses, projectStatuses } from '../fields/statuses.js';
@@ -169,18 +170,19 @@ export function agentTools({ project, turn, lead, tool }: Desk) {
 }
 
 export function memoryTools({ project, lead, tool }: Desk) {
+  const viewer = signedBy(lead.behalf);
   return [
     tool('about_person_add', personNoteAdd.description, { note: z.string() }, async (a) => attempt(() => run(personNoteAdd, a, lead))),
     tool('about_person_remove', personNoteRemove.description, { note: z.string() }, async (a) => attempt(() => run(personNoteRemove, a, lead))),
     tool('conversations_search', 'Search the earlier conversations with the operator in this project by words. Use it when the operator refers to something discussed before that is not in this conversation.', { query: z.string() }, async ({ query }) => {
-      const found = searchConversations(project.id, query);
+      const found = searchConversations(project.id, viewer, query);
       return text(found.length ? found.map((f) => ({ conversation: f.title || f.conversation_id, when: new Date(f.ts).toISOString().slice(0, ISO_MINUTE_CHARS), who: f.role === 'user' ? 'operator' : 'you', text: f.text.slice(0, FOUND_MESSAGE_CHARS) })) : m().memoryNothing);
     }),
-    tool('memory_search', 'Search what the project knows: the knowledge pages, the documents of the repository, past tasks and earlier conversations, by words and, when search by meaning is set up, by meaning. A finding names its id, whether it is a rule, a note or history, and the section or page that matched.', { query: z.string(), source: z.enum(KNOWLEDGE_SOURCES).optional().describe('Search only this kind of knowledge') }, async ({ query, source }) => text(await foundByMeaning(project.id, query, { sources: source ? [source] : [] }))),
+    tool('memory_search', 'Search what the project knows: the knowledge pages, the documents of the repository, past tasks and earlier conversations, by words and, when search by meaning is set up, by meaning. A finding names its id, whether it is a rule, a note or history, and the section or page that matched.', { query: z.string(), source: z.enum(KNOWLEDGE_SOURCES).optional().describe('Search only this kind of knowledge') }, async ({ query, source }) => text(await foundByMeaning(project.id, query, { sources: source ? [source] : [], viewer }))),
     tool('memory_read', 'Read one finding in full by its id: a knowledge page (after its text come the entries under it, the entries it links to and the entries that link to it), a document of the repository, a past task or an earlier conversation. Pass section to read only that part.', { id: z.string(), section: z.string().optional() }, async ({ id, section }) => {
       const e = getMemory(id);
       if (e && e.project_id === project.id) return text(section ? readSection(e, section) : readEntry(e));
-      return text(readIndexed(project.id, id, section) ?? m().memoryNotFound);
+      return text(readIndexed(project.id, id, viewer, section) ?? m().memoryNotFound);
     }),
     tool('memory_move', 'Put a memory entry under another entry, or at the top level when parent is omitted.', { id: z.string(), parent: z.string().optional() }, async ({ id, parent }) => {
       const e = getMemory(id);
@@ -224,7 +226,7 @@ export function operatorTools({ project, turn, lead, tool }: Desk) {
     tool('propose_decision', `Put a decision before the operator: what happened to a task and the actions to choose from. The operator picks one and DuckDock carries it out; you do not. Actions: ${Object.entries(DECISION_ACTIONS).map(([id, x]) => `${id} (${x.hint}${x.comment ? '; needs comment: the text the task agent gets' : ''})`).join(', ')}. A task that waits for acceptance takes accept or apply, never both: apply when accepting it merges or delivers changes, accept when there are no changes or nothing is delivered; DuckDock refuses the wrong one. Say it in those words: "Accept result", "Apply changes". Put the option you recommend first.`, {
       task_id: z.string(), summary: z.string().describe('Two or three sentences: what happened and why a decision is needed'),
       options: z.array(z.object({ label: z.string().describe('Short name of the option, as on a button'), action: z.string(), comment: z.string().optional() })),
-    }, async (input) => attempt(async () => { await propose(project.id, input); return 'shown to the operator'; })),
+    }, async (input) => attempt(async () => { await propose(project.id, lead.conversationId ?? '', input); return 'shown to the operator'; })),
 
     tool('propose_improvement', 'Propose an improvement of DuckDock itself, the harness you work in, when it stands in the way of what the person asked: a tool or command you need does not exist, a rule or limit blocked a reasonable step, a pipeline or its purpose keeps sending work the wrong way, an agent prompt or skill is missing something. Say what you were trying to do, what stopped you and, when one of the allowed commands can make the change, the exact command. It lands in the improvements inbox for a person; nothing changes now, so go on with the work another way or tell the person. Not for the work of a task: that is create_task.', {
       attempted: z.string().describe('What you were trying to do when you ran into it'), ...proposalShape,

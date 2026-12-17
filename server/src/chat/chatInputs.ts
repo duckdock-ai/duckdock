@@ -37,6 +37,6 @@ interface Digested { text: string; images: unknown; after?: boolean | undefined;
 export const digestOf = ({ text, images, after, now, trying }: Digested): string =>
   createHash('sha256').update(JSON.stringify({ text, images: Array.isArray(images) ? images : [], after: after === true, now: now === true, trying: trying ?? [] })).digest('hex');
 
-export function noteQuestion(projectId: string): void {
-  for (const row of startedInputs(projectId)) changeInputs([row.id], { payload: JSON.stringify({ ...payloadOf(row), questioned: true }) });
+export function noteQuestion(conversationId: string): void {
+  for (const row of startedInputs(conversationId)) changeInputs([row.id], { payload: JSON.stringify({ ...payloadOf(row), questioned: true }) });
 }

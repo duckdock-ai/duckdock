@@ -24,6 +24,7 @@ import { repoSettingsNow } from './repoSettings.js';
 import { NETWORK_ASK, type AgentRuntime, type Isolation, type RunSpec } from '../agents/adapters/types.js';
 import type { HostCheck } from '../agents/adapters/duckdock/proxy.js';
 import { contractRefusal } from '../agents/adapters/contract.js';
+import { BRIEF_EVENT, briefDetail } from './stepBrief.shared.js';
 import { addEvent, getAgent, getTask, inputLeft, setRunPrompt, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
 import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
@@ -117,7 +118,7 @@ function startedLine(run: AgentRun, agent: string, runtime: string, branch: stri
   return run.task.pipeline_id ? m().stageStarted(run.at.stage.name, agent, runtime, where) : m().runStarted(agent, runtime, where);
 }
 
-const roleBrief = (isReview: boolean): string[] => (isReview ? [m().memoryReaderBrief, m().reviewTools] : [m().memoryBrief, m().workTools]);
+const roleBrief = (isReview: boolean): string[] => (isReview ? [m().memoryReaderBrief, m().reviewTools] : [m().memoryBrief, m().diagramBrief, m().workTools]);
 export const runSystemPrompt = (agentPrompt: string, isReview: boolean, contract: StepContract, readOnly: boolean): string => [agentPrompt, readOnly ? m().readOnlyBrief : '', ...roleBrief(isReview), contractBrief(contract), proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
 
 const limitsOf = (run: AgentRun, runtime: AgentRuntime, env: Record<string, string>) => isolationFor(run, env.DUCKDOCK_HOME ?? tmpdir(), runtime.sessionFiles?.(run.worktree, env) ?? []);
@@ -150,6 +151,12 @@ async function placedRun(run: AgentRun, performer: { runtime: AgentRuntime; conn
 }
 
 const runtimeIsolation = (placed: PlacedRun, isolation: Isolation | undefined): { isolation?: Isolation } => (isolation && !placed.entered.at.confines ? { isolation } : {});
+
+function keepBrief(run: AgentRun, sessionId: string | null, agentName: string, sent: { message: string; context: string }) {
+  if (sessionId) return;
+  const step = run.task.pipeline_id ? run.at.stage.name : '';
+  addEvent(run.task.id, BRIEF_EVENT, agentName, sent.message, { runId: run.state.runId, detail: briefDetail({ step, context: sent.context }) });
+}
 
 export async function startAgent(run: AgentRun): Promise<Started> {
   const { task, at: { project, stage }, state: { runId } } = run;
@@ -227,6 +234,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   };
   hostCheck.now = async (host) => spec.guard(NETWORK_ASK, { host }, false);
   setRunPrompt(runId, promptOfRun(spec, ctx));
+  keepBrief(run, sessionId, agent.name, { message: prompt, context: brief });
   ctx.launch = runLaunch({ readOnly: readsOnly(run), guard: spec.guard, ...runtimeIsolation(placed, isolation), env: { ...sandbox, ...placed.entered.env }, ports: runPorts(run, port), cwd: worktree, at: placed.entered.at });
   return { agent, sessionKey, session, stream: runtime.start(spec), port, connectionId: connection.id, again: { runtime, spec, ctx } };
 }

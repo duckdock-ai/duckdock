@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import './core.js';
 import { orm } from './connection.js';
-import { accessKeys, browserKeys, invites, people, peopleLog, personNotes as notes, runs, sessions, tasks, type BrowserKey, type Invite, type PeopleLogEntry, type Person, type PersonNote, type Session } from './schema/index.js';
+import { accessKeys, browserKeys, conversations, invites, people, peopleLog, personNotes as notes, runs, sessions, tasks, type BrowserKey, type Invite, type PeopleLogEntry, type Person, type PersonNote, type Session } from './schema/index.js';
 
 export type { BrowserKey, Invite, PeopleLogEntry, Person, PersonNote, Session } from './schema/index.js';
 export const peopleStore = {
@@ -17,6 +17,7 @@ export const peopleStore = {
     orm.transaction((tx) => {
       tx.update(tasks).set({ author: id }).where(eq(tasks.author, '')).run();
       tx.update(runs).set({ person_id: id }).where(eq(runs.person_id, '')).run();
+      tx.update(conversations).set({ person_id: id }).where(eq(conversations.person_id, '')).run();
     });
   },
   seen: (id: string, at: number) => { orm.update(people).set({ last_seen: at }).where(eq(people.id, id)).run(); },

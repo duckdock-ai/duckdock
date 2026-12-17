@@ -13,7 +13,7 @@ import type { Pulse } from '../agents/pulse.shared.js';
 import { ranByPerson } from './ran.shared.js';
 import { failureOf } from '../agents/providers.shared.js';
 import { runShell } from '../platform/shell.js';
-import { mode, signedBy } from '../people/people.ee.js';
+import { members, mode, signedBy } from '../people/people.ee.js';
 import { onCutOff } from '../people/people.ee.js';
 import { onNudge, onWaiting, type WaitingTask } from '../people/attention.js';
 import { mailbox } from './mailbox.js';
@@ -32,7 +32,7 @@ import { carriedHistory, SessionGone, sessionMovedAway } from './leadCarry.js';
 import { leadOverBudget } from '../projects/budget.js';
 import { toolAllowed } from '../plugins/hooks.js';
 import { admitInput, changeInputs, inputByRequest, putInputsFirst, queuedInputs, startedInputs, unknownInputs } from '../db.js';
-import { currentConversation, endRunRow, newId, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
+import { currentConversation, endRunRow, getConversation, newId, openedConversation, projectConversations, settleRewind, RUN_KIND, startRunRow, updateConversation, type Conversation, type RunKind } from '../db.js';
 import { memoryBrief } from '../knowledge/memory.js';
 import { earlierHint } from '../knowledge/history.js';
 import { knowledgeNear } from '../knowledge/nearFiles.js';
@@ -41,7 +41,7 @@ import { proseRulesText } from '../platform/prose.js';
 import { Turn, saveImages } from './chatTurn.js';
 import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInputs.js';
 import { Looking, contextLines } from './chatLooking.js';
-import { asked, settleQuestion } from './chatQuestions.js';
+import { asks, settleQuestion, type Lane } from './chatQuestions.js';
 import { isLeadCommand, placeLead, type LeadPlace } from './leadSetup.js';
 import { LEAD_BUILTIN_TOOLS, LEAD_READS, LEAD_SKILL_TOOL, dockTools, modeLine } from './leadTools.js';
 import { toolParts, type RunToolParts } from '../flows/bridge.js';
@@ -51,7 +51,9 @@ import { turnSteps } from './turnSteps.js';
 const busy = new Map<string, AbortController>();
 const ENGINE_REQUEST = 'engine:';
 
-export const chatBusy = (projectId: string) => busy.has(projectId);
+export const chatBusy = (conversationId: string) => busy.has(conversationId);
+const laneOf = (conversation: Pick<Conversation, 'id' | 'project_id'>): Lane => ({ projectId: conversation.project_id, conversationId: conversation.id });
+export const personConversation = (projectId: string, person?: PersonRef): Conversation => currentConversation(projectId, signedBy(person));
 
 import { outsideReach } from './leadReach.js';
 import { dockSkillsDir, listSkills } from '../knowledge/skills.js';
@@ -66,6 +68,7 @@ export const leadPrompt = (project: string, base: string) => `You are the lead a
 - When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route. By default the route is one agent: list_agents shows the agents and when to take each (use_when); pick the one that fits and pass agent_id. A question, a research, a review or a write-up goes to an agent that changes no files; a change to files goes to one that does; say which with changes_files. Take a pipeline only when the project has one whose purpose fits the task, or the task type (type) carries one; do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. A task description must stand on its own: what to do, where, how to check it. The worker does not see this chat.
 - Shape the work by what it must produce and how long it lasts, not by its size in code. Answer here what a few places you read can answer. One result (an answer, a page, a decision or one change) is one task; results that do not depend on each other are separate tasks that run side by side. An epic is for results that build on each other, for work that needs the person's decision between parts, or for work that will outlast this conversation: create_task kind epic with the goal and how to know it is done, then its tasks with parent_id, each waiting through needs for the tasks it builds on. When the plan depends on what you cannot learn by reading a few places yourself (code, Knowledge, earlier conversations), the first phase is a study: narrow questions, each saying why the answer is needed. A choice that belongs to the person and that later work depends on is a task of its own for them, with the options and the one you recommend first. Create the epic's tasks without start, show the epic, and start the first phase only when the person asks to start it. Give follow_up to the task whose result may change the plan; when it comes back, change only tasks still in the backlog and say what changed.
 - Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so reading costs more here than in a task. Read yourself what you need to plan; the reading only its worker needs, anything outside the project folder (you can read only the project), a study of another repository and every change to project files go to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
+- Diagrams: when you and the operator design or plan architecture, flows between services, or states and transitions, draw it (memory_save kind "diagram", then diagram_edit) and link it in the description of every task it concerns, so their agents see it. When a change touches what a diagram shows, update it with diagram_edit instead of drawing another.
 - A task you create goes to the backlog and waits there, in every mode. Start it (start: true, or update_task with status ready) only when the person explicitly asks to start it, says go, or moves it themselves; asking for a change, a fix or a plan is not asking to start it. Say that the task waits in the backlog and how to start it.
 - The person sets how much you do, beside the message field: Discuss, Plan or Do. The "Mode" line says which one holds; it comes again only when they switch.
 - Answer "what is going on" from list_tasks, not from memory. Call task_details only when you need the detail of one task that list_tasks does not give.
@@ -121,7 +124,7 @@ export function leadSpec({ project, turn, abort, conversation, place, tools }: L
 }
 
 export function leadProbe(project: Project, place: LeadPlace): RunSpec {
-  const conversation = currentConversation(project.id);
+  const conversation = personConversation(project.id);
   const turn: Turn = { text: '', images: [] };
   return leadSpec({ project, turn, abort: new AbortController(), conversation: { ...conversation, session_id: null }, place, tools: toolParts(dockTools(project, turn, new AbortController().signal, conversation), place.runtime.ownTools === true) });
 }
@@ -141,12 +144,12 @@ function spendOf(project: Project, place: LeadPlace, { kind, agent, person }: Ch
 }
 type Spend = ReturnType<typeof spendOf>;
 
-export async function answer(project: Project, turn: Turn, abort: AbortController, place: LeadPlace) {
+export async function answer(project: Project, at: Conversation, turn: Turn, abort: AbortController, place: LeadPlace) {
+  const conversation = getConversation(at.id) ?? at;
   const over = leadOverBudget(project);
-  if (over) { addChat(project.id, 'system', over); return; }
-  if (turn.compact && !place.runtime.compacts) { addChat(project.id, 'system', m().compactNotHere(place.runtime.label)); return; }
+  if (over) { addChat(project.id, 'system', over, { conversationId: conversation.id }); return; }
+  if (turn.compact && !place.runtime.compacts) { addChat(project.id, 'system', m().compactNotHere(place.runtime.label), { conversationId: conversation.id }); return; }
   const spend = spendOf(project, place, { kind: RUN_KIND.lead, agent: LEAD_AGENT, person: signedBy(turn.sender) });
-  const conversation = currentConversation(project.id);
   const started = Date.now();
   let ok = false;
   try {
@@ -160,10 +163,10 @@ export async function answer(project: Project, turn: Turn, abort: AbortControlle
   }
 }
 
-const steeredOf = (project: Project, next: Turn): Steered => ({ text: next.bare ? next.text : turnText(project, next, []), images: next.images, ...(next.uuid ? { id: next.uuid } : {}) });
-function inboxOf(project: Project, turn: Turn): Pick<RunSpec, 'inbox'> {
+const steeredOf = (project: Project, conversation: Conversation, next: Turn): Steered => ({ text: next.bare ? next.text : turnText(project, conversation, next, []), images: next.images, ...(next.uuid ? { id: next.uuid } : {}) });
+function inboxOf(project: Project, conversation: Conversation, turn: Turn): Pick<RunSpec, 'inbox'> {
   if (!turn.asked) return {};
-  return { inbox: { take: () => takeLeading(project.id, turn, true).map((next) => { shown(project.id, next); return steeredOf(project, next); }) } };
+  return { inbox: { take: () => takeLeading(laneOf(conversation), turn, true).map((next) => { shown(laneOf(conversation), next); return steeredOf(project, conversation, next); }) } };
 }
 
 type Answering = Omit<Leading, 'tools'>;
@@ -183,13 +186,13 @@ async function answeredIn(at: Answering, spend: Spend, carried: string | null): 
   const conversation: Conversation = carried === null ? at.conversation : { ...at.conversation, session_id: null, resume_at: null };
   if (carried !== null) forgetTold(conversation.id);
   const say = (role: 'agent' | 'thinking' | 'tool', text: string) => addChat(project.id, role, text, { conversationId: conversation.id });
-  const ran = turn.bare ? [] : ranSinceAnswer(project.id);
+  const ran = turn.bare ? [] : ranSinceAnswer(conversation.id);
   const tools = toolParts(dockTools(project, turn, abort.signal, conversation), place.runtime.ownTools === true);
   const earlier = turn.bare || conversation.session_id ? '' : await earlierHint(project.id, turn.text, conversation.id);
-  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, turn, ran, [carried ?? '', earlier].filter(Boolean).join('\n\n')) };
+  const prompt: Turn = { ...turn, text: turn.bare ? turn.text : turnText(project, conversation, turn, ran, [carried ?? '', earlier].filter(Boolean).join('\n\n')) };
   const halt = new AbortController();
-  const spec: RunSpec = { ...leadSpec({ ...at, conversation, turn: prompt, tools }), ...inboxOf(project, turn), streams: true, halt: halt.signal };
-  try { return await listened({ ...at, conversation }, { spec, say, spend, halt, bare: turn.bare, moved: carried !== null }); } finally { tools.close(); cutting.delete(project.id); }
+  const spec: RunSpec = { ...leadSpec({ ...at, conversation, turn: prompt, tools }), ...inboxOf(project, conversation, turn), streams: true, halt: halt.signal };
+  try { return await listened({ ...at, conversation }, { spec, say, spend, halt, bare: turn.bare, moved: carried !== null }); } finally { tools.close(); cutting.delete(conversation.id); }
 }
 
 interface Listening { bare?: boolean | undefined; moved: boolean; spec: RunSpec; say: (role: 'agent' | 'thinking' | 'tool', text: string) => { id: number }; spend: Spend; halt: AbortController }
@@ -236,10 +239,10 @@ function ranOnFor(conversation: Conversation, place: LeadPlace) {
 }
 async function listened({ project, conversation, place }: Answering, { spec, say, spend, halt, bare, moved }: Listening): Promise<Worked> {
   const started = Date.now();
-  const draft = liveDraft(project.id);
+  const draft = liveDraft(laneOf(conversation));
   const heard: Heard = { draft, steps: turnSteps(project.id, conversation.id, say), say, ranOn: ranOnFor(conversation, place), spend, conversation, place, moved, count: 0, fill: null, finished: null };
   let cut: Cut | null = null;
-  cutting.set(project.id, (why) => { cut = why; halt.abort(); });
+  cutting.set(conversation.id, (why) => { cut = why; halt.abort(); });
   try {
     for await (const ev of place.runtime.start(spec)) handleAgentEvent(onLeadEvent, ev, heard);
   } finally { draft.end(); }
@@ -277,8 +280,8 @@ async function onFork(project: Project, conversation: Conversation, { prompt, se
   return { text, tokens: spend.tokens() };
 }
 const ASIDE_AGENT = 'Aside';
-export async function sideAnswer(project: Project, question: string, sender?: PersonRef): Promise<string> {
-  const { text } = await onFork(project, currentConversation(project.id), { prompt: asidePrompt(question), sender, charge: { kind: RUN_KIND.aside, agent: ASIDE_AGENT }, mayUse: () => false });
+export async function sideAnswer(project: Project, conversation: Conversation, question: string, sender?: PersonRef): Promise<string> {
+  const { text } = await onFork(project, conversation, { prompt: asidePrompt(question), sender, charge: { kind: RUN_KIND.aside, agent: ASIDE_AGENT }, mayUse: () => false });
   return text;
 }
 
@@ -287,17 +290,17 @@ const PERSON_COMMAND_MS = 120_000;
 const PERSON_OUTPUT_CHARS = 20_000;
 const NOTE_OUTPUT_CHARS = 4000;
 
-function runForPerson(project: Project, command: string, sender?: PersonRef) {
+function runForPerson(project: Project, conversation: Conversation, command: string, sender?: PersonRef) {
   if (mode() !== 'local' || (sender && !sender.manage)) throw new Error(m().personShellRefused);
-  if (!busy.has(project.id)) settleRewind(project.id);
-  addChat(project.id, 'user', `!${command}`);
+  if (!busy.has(conversation.id)) settleRewind(conversation.id);
+  addChat(project.id, 'user', `!${command}`, { conversationId: conversation.id });
   const started = Date.now();
   void runShell(command, { cwd: project.repo_path, timeoutMs: PERSON_COMMAND_MS, tail: PERSON_OUTPUT_CHARS })
-    .then(({ ok, output }) => addChat(project.id, 'shell', JSON.stringify({ command, ok, output, ms: Date.now() - started })));
+    .then(({ ok, output }) => addChat(project.id, 'shell', JSON.stringify({ command, ok, output, ms: Date.now() - started }), { conversationId: conversation.id }));
 }
 
-function ranSinceAnswer(projectId: string): string[] {
-  const lines = listChat(projectId);
+function ranSinceAnswer(conversationId: string): string[] {
+  const lines = listChat(conversationId);
   const fresh = lines.slice(lines.findLastIndex((l) => l.role === 'agent') + 1);
   return fresh.flatMap((l) => {
     const ran = l.role === 'shell' ? ranByPerson(l.text) : undefined;
@@ -306,84 +309,94 @@ function ranSinceAnswer(projectId: string): string[] {
 }
 
 export const CHAT_QUEUE_MAX = 32;
-function sentBefore(projectId: string, { sender, requestId, digest }: { sender: PersonRef | undefined; requestId: string; digest: string }): boolean {
-  const earlier = inputByRequest(currentConversation(projectId).id, sender?.id ?? '', requestId);
+function sentBefore(conversationId: string, { sender, requestId, digest }: { sender: PersonRef | undefined; requestId: string; digest: string }): boolean {
+  const earlier = inputByRequest(conversationId, sender?.id ?? '', requestId);
   if (earlier && earlier.digest !== digest) throw new CommandError('conflict', m().messageAlreadySent);
   return earlier !== undefined;
 }
-export interface ChatSent { images?: unknown; sender?: PersonRef | undefined; looking?: Looking | undefined; trying?: string[]; now?: boolean; after?: boolean; requestId?: string }
+export interface ChatSent { images?: unknown; sender?: PersonRef | undefined; looking?: Looking | undefined; trying?: string[]; now?: boolean; after?: boolean; requestId?: string; conversationId?: string | undefined }
+const conversationFor = (projectId: string, sent: Pick<ChatSent, 'sender' | 'conversationId'>): Conversation => {
+  const named = sent.conversationId ? getConversation(sent.conversationId) : undefined;
+  return named && named.project_id === projectId ? named : personConversation(projectId, sent.sender);
+};
 export function sendChat(projectId: string, message: string, sent: ChatSent = {}) {
   const { images: rawImages, sender, looking: onScreen, trying, now, after, requestId = randomUUID() } = sent;
   const project = getProject(projectId);
   if (!project) throw new Error(m().chatNoProject);
+  const conversation = conversationFor(projectId, sent);
   const command = PERSON_COMMAND.exec(message)?.[1];
-  if (command) { runForPerson(project, command.trim(), sender); return; }
+  if (command) { runForPerson(project, conversation, command.trim(), sender); return; }
   const digest = digestOf({ text: message, images: rawImages, after, now, trying });
-  if (sentBefore(projectId, { sender, requestId, digest })) return;
+  if (sentBefore(conversation.id, { sender, requestId, digest })) return;
   const { images, names } = saveImages(rawImages);
   if (!message && !images.length) throw new Error(m().emptyMessage);
-  enqueue(project, { id: newId(), uuid: randomUUID(), text: message, images, names, sender, looking: onScreen, asked: true, ...(trying?.length ? { trying } : {}), ...(after && !now ? { after: true } : {}), ...(isLeadCommand(projectId, message) ? { bare: true } : {}) }, { requestId, digest, limited: true });
-  if (now && busy.has(projectId)) deliverNow(projectId);
-  else if (asked.has(projectId) && !after) settleQuestion(projectId, { answers: null, why: 'replaced' });
+  enqueue(project, conversation, { id: newId(), uuid: randomUUID(), text: message, images, names, sender, looking: onScreen, asked: true, ...(trying?.length ? { trying } : {}), ...(after && !now ? { after: true } : {}), ...(isLeadCommand(projectId, message) ? { bare: true } : {}) }, { requestId, digest, limited: true });
+  const lane = laneOf(conversation);
+  if (now && busy.has(conversation.id)) deliverNow(lane);
+  else if (asks(conversation.id) && !after) settleQuestion(lane, { answers: null, why: 'replaced' });
 }
 export function compactChat(projectId: string, sender?: PersonRef) {
   const project = getProject(projectId);
   if (!project) throw new Error(m().chatNoProject);
-  if (busy.has(projectId)) throw new Error(m().chatBusyNow);
-  if (!currentConversation(projectId).session_id) throw new Error(m().nothingToCompact);
-  enqueue(project, { text: '/compact', images: [], sender, bare: true, compact: true }, { requestId: randomUUID(), digest: '', limited: false });
+  const conversation = personConversation(projectId, sender);
+  if (busy.has(conversation.id)) throw new Error(m().chatBusyNow);
+  if (!conversation.session_id) throw new Error(m().nothingToCompact);
+  enqueue(project, conversation, { text: '/compact', images: [], sender, bare: true, compact: true }, { requestId: randomUUID(), digest: '', limited: false });
 }
-const queueChanged = (projectId: string) => announce({ type: 'chat_queue', project_id: projectId });
+const queueChanged = ({ projectId, conversationId }: Lane) => announce({ type: 'chat_queue', project_id: projectId, conversation_id: conversationId });
 interface Admitting { requestId: string; digest: string; limited: boolean }
-function enqueue(project: Project, turn: Turn, { requestId, digest, limited }: Admitting) {
-  const admission = { id: turn.id ?? newId(), project_id: project.id, conversation_id: currentConversation(project.id).id, request_id: requestId, sender: turn.sender?.id ?? '', digest, payload: payloadText(turn) };
+function enqueue(project: Project, conversation: Conversation, turn: Turn, { requestId, digest, limited }: Admitting) {
+  const admission = { id: turn.id ?? newId(), project_id: project.id, conversation_id: conversation.id, request_id: requestId, sender: turn.sender?.id ?? '', digest, payload: payloadText(turn) };
   if (!admitInput(admission, limited ? CHAT_QUEUE_MAX : null)) throw new CommandError('conflict', m().chatQueueFull(CHAT_QUEUE_MAX));
-  resumeChat(project);
+  resumeChat(project, conversation.id);
 }
-export const chatHeld = (projectId: string) => unknownInputs(currentConversation(projectId).id).length > 0;
-export function resumeChat(project: Project) {
-  if (busy.has(project.id) || chatHeld(project.id) || !queuedInputs(project.id).length) { queueChanged(project.id); return; }
-  settleRewind(project.id);
-  void drain(project);
+export const chatHeld = (conversationId: string) => unknownInputs(conversationId).length > 0;
+export function resumeChat(project: Project, conversationId: string) {
+  const conversation = getConversation(conversationId);
+  if (!conversation) return;
+  const lane = laneOf(conversation);
+  if (busy.has(conversationId) || chatHeld(conversationId) || !queuedInputs(conversationId).length) { queueChanged(lane); return; }
+  settleRewind(conversationId);
+  void drain(project, conversation);
 }
-export function shown(projectId: string, turn: Turn, leads = true) { if (turn.asked) addChat(projectId, 'user', turn.text, { images: turn.names, uuid: leads ? turn.uuid : undefined }); }
-export const chatQueue = (projectId: string) => queuedInputs(projectId).flatMap((row) => {
+export function shown(lane: Lane, turn: Turn, leads = true) { if (turn.asked) addChat(lane.projectId, 'user', turn.text, { images: turn.names, uuid: leads ? turn.uuid : undefined, conversationId: lane.conversationId }); }
+export const chatQueue = (conversationId: string) => queuedInputs(conversationId).flatMap((row) => {
   const turn = payloadOf(row);
   return turn.asked ? [{ id: row.id, text: turn.text, images: turn.names, sender: senderName(row), after: turn.after === true }] : [];
 });
-const queuedOne = (projectId: string, id: string) => queuedInputs(projectId).find((row) => row.id === id);
-export function unqueueChat(projectId: string, id: string): Pick<Turn, 'text' | 'images'> | undefined {
-  const found = queuedOne(projectId, id);
+const queuedOne = (conversationId: string, id: string) => queuedInputs(conversationId).find((row) => row.id === id);
+export function unqueueChat(lane: Lane, id: string): Pick<Turn, 'text' | 'images'> | undefined {
+  const found = queuedOne(lane.conversationId, id);
   if (!found) return undefined;
   changeInputs([found.id], { status: 'dropped' });
-  queueChanged(projectId);
+  queueChanged(lane);
   const turn = turnOf(found);
   return { text: turn.text, images: turn.images };
 }
-export function sendQueuedNow(projectId: string, id?: string): boolean {
-  const found = id === undefined ? queuedInputs(projectId)[0] : queuedOne(projectId, id);
+export function sendQueuedNow(lane: Lane, id?: string): boolean {
+  const found = id === undefined ? queuedInputs(lane.conversationId)[0] : queuedOne(lane.conversationId, id);
   if (!found) return false;
-  putInputsFirst(projectId, [found.id]);
-  queueChanged(projectId);
-  deliverNow(projectId);
+  putInputsFirst(lane.conversationId, [found.id]);
+  queueChanged(lane);
+  deliverNow(lane);
   return true;
 }
-function deliverNow(projectId: string) {
-  if (asked.has(projectId)) settleQuestion(projectId, { answers: null, why: 'replaced' });
-  else cutting.get(projectId)?.('steer');
+function deliverNow(lane: Lane) {
+  if (asks(lane.conversationId)) settleQuestion(lane, { answers: null, why: 'replaced' });
+  else cutting.get(lane.conversationId)?.('steer');
 }
-function takeLeading(projectId: string, like: Turn, steered = false): Turn[] {
-  const queue = queuedInputs(projectId);
+function takeLeading(lane: Lane, like: Turn, steered = false): Turn[] {
+  const queue = queuedInputs(lane.conversationId);
   const until = queue.findIndex((row) => { const q = payloadOf(row); return row.sender !== (like.sender?.id ?? '') || q.asked !== like.asked || (steered && q.after === true); });
   const mine = until < 0 ? queue : queue.slice(0, until);
   if (!mine.length) return [];
   changeInputs(mine.map((row) => row.id), { status: 'started' });
-  queueChanged(projectId);
+  queueChanged(lane);
   return mine.map(turnOf);
 }
 
-function turnText(project: Project, turn: Turn, before: string[], earlier = ''): string {
-  const conversation = currentConversation(project.id);
+function turnText(project: Project, at: Conversation, turn: Turn, before: string[], earlier = ''): string {
+  const conversation = getConversation(at.id) ?? at;
   const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id), mode: modeLine(conversation) });
   return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
 }
@@ -391,7 +404,7 @@ type Cut = 'steer' | 'stop';
 const cutting = new Map<string, (why: Cut) => void>();
 const stoppedAnswers = new Map<string, { cut: Cut; partial: string }>();
 const STOPPED_TAIL_CHARS = 2000;
-function keepCut(cut: Cut, { projectId, conversationId }: { projectId: string; conversationId: string }, partial: string, say: Listening['say']) {
+function keepCut(cut: Cut, { projectId, conversationId }: Lane, partial: string, say: Listening['say']) {
   const kept = partial.trim();
   if (kept) { say('agent', kept); stoppedAnswers.set(conversationId, { cut, partial: kept.slice(-STOPPED_TAIL_CHARS) }); }
   addChat(projectId, 'system', cut === 'stop' ? m().chatStopped : m().chatInterrupted, { conversationId });
@@ -402,62 +415,77 @@ function stoppedBefore(conversationId: string): string[] {
   stoppedAnswers.delete(conversationId);
   return [stopped.cut === 'stop' ? m().leadStoppedAt(stopped.partial) : m().leadCutAt(stopped.partial)];
 }
-export function showWaiting(projectId: string, tasks: WaitingTask[]) {
-  if (tasks.length && getProject(projectId)) addChat(projectId, 'waiting', JSON.stringify({ tasks }));
+export function showWaiting(projectId: string, tasks: WaitingTask[], people: string[]) {
+  if (!tasks.length || !getProject(projectId)) return;
+  const whom = people.length ? people : members().map((person) => person.id);
+  for (const personId of whom) {
+    const conversation = openedConversation(projectId, personId);
+    if (conversation) addChat(projectId, 'waiting', JSON.stringify({ tasks }), { conversationId: conversation.id });
+  }
 }
 onWaiting(showWaiting);
-onNudge((projectId, text) => { const project = getProject(projectId); if (project) enqueue(project, { text, images: [] }, { requestId: `${ENGINE_REQUEST}${randomUUID()}`, digest: '', limited: false }); });
+onNudge((conversationId, text) => {
+  const conversation = getConversation(conversationId);
+  const project = conversation && getProject(conversation.project_id);
+  if (project && conversation) enqueue(project, conversation, { text, images: [] }, { requestId: `${ENGINE_REQUEST}${randomUUID()}`, digest: '', limited: false });
+});
 
-function nextTurn(projectId: string): Turn | undefined {
-  const [row] = chatHeld(projectId) ? [] : queuedInputs(projectId);
+function nextTurn(lane: Lane): Turn | undefined {
+  const [row] = chatHeld(lane.conversationId) ? [] : queuedInputs(lane.conversationId);
   if (!row) return undefined;
   const first = turnOf(row);
-  const mine = takeLeading(projectId, first);
-  mine.forEach((turn, i) => shown(projectId, turn, i === 0));
+  const mine = takeLeading(lane, first);
+  mine.forEach((turn, i) => shown(lane, turn, i === 0));
   return { ...first, text: mine.map((q) => q.text).filter(Boolean).join('\n\n'), images: mine.flatMap((q) => q.images), looking: mine.at(-1)?.looking };
 }
 
-async function drain(project: Project) {
-  let prompt = nextTurn(project.id);
+async function drain(project: Project, conversation: Conversation) {
+  const lane = laneOf(conversation);
+  const said = { project_id: project.id, conversation_id: conversation.id };
+  let prompt = nextTurn(lane);
   while (prompt !== undefined) {
     const abort = new AbortController();
-    busy.set(project.id, abort);
-    if (prompt.sender) answering.set(project.id, prompt.sender.id); else answering.delete(project.id);
-    announce({ type: 'chat_busy', project_id: project.id, busy: true });
+    busy.set(conversation.id, abort);
+    if (prompt.sender) answering.set(conversation.id, prompt.sender.id); else answering.delete(conversation.id);
+    announce({ type: 'chat_busy', ...said, busy: true });
     let place: LeadPlace | null = null;
     try {
       place = await placeLead();
       abort.signal.throwIfAborted();
-      await answer(project, prompt, abort, place);
-      if (prompt.asked) happened('leadAnswered', { conversationId: currentConversation(project.id).id, sender: prompt.sender });
+      await answer(project, conversation, prompt, abort, place);
+      if (prompt.asked) happened('leadAnswered', { conversationId: conversation.id, sender: prompt.sender });
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
       const reason = e instanceof ConnectionRefused ? e.reason : failureOf(detail);
-      if (abort.signal.aborted) addChat(project.id, 'system', m().chatStopped);
-      else addChat(project.id, 'failure', JSON.stringify({ reason, detail }));
+      if (abort.signal.aborted) addChat(project.id, 'system', m().chatStopped, { conversationId: conversation.id });
+      else addChat(project.id, 'failure', JSON.stringify({ reason, detail }), { conversationId: conversation.id });
       if (reason === 'rate_limit' && place) void noteLimit(place.connection.id);
     }
-    changeInputs(startedInputs(project.id).map((row) => row.id), { status: 'done' });
-    prompt = nextTurn(project.id);
+    changeInputs(startedInputs(conversation.id).map((row) => row.id), { status: 'done' });
+    prompt = nextTurn(lane);
   }
-  answering.delete(project.id);
-  busy.delete(project.id);
-  announce({ type: 'chat_busy', project_id: project.id, busy: false });
+  answering.delete(conversation.id);
+  busy.delete(conversation.id);
+  announce({ type: 'chat_busy', ...said, busy: false });
 }
 
-export const answering = new Map<string, string>();
-onCutOff((personId) => { for (const [projectId, who] of answering) if (who === personId) stopChat(projectId, personId); });
+const answering = new Map<string, string>();
+onCutOff((personId) => { for (const [conversationId, who] of answering) if (who === personId) stopChat(conversationId, personId); });
 
-export function stopChat(projectId: string, cutOff?: string) {
-  const queue = queuedInputs(projectId);
+export function stopProjectChats(projectId: string) { for (const conversation of projectConversations(projectId)) stopChat(conversation.id); }
+export function stopChat(conversationId: string, cutOff?: string) {
+  const conversation = getConversation(conversationId);
+  if (!conversation) return;
+  const lane = laneOf(conversation);
+  const queue = queuedInputs(conversationId);
   changeInputs(queue.map((row) => row.id), { status: 'dropped' });
-  queueChanged(projectId);
+  queueChanged(lane);
   const back = new Map<string, Turn[]>();
   for (const row of queue.filter((one) => payloadOf(one).asked && (cutOff === undefined || one.sender !== cutOff))) back.set(row.sender, [...(back.get(row.sender) ?? []), turnOf(row)]);
-  for (const [person, turns] of back) announce({ type: 'chat_returned', project_id: projectId, person: person || null, items: turns.map((turn) => ({ text: turn.text, images: turn.images })) });
-  if (asked.has(projectId)) settleQuestion(projectId, { answers: null, why: 'stopped' });
-  const cut = cutting.get(projectId);
-  if (cut) cut('stop'); else busy.get(projectId)?.abort();
+  for (const [person, turns] of back) announce({ type: 'chat_returned', project_id: lane.projectId, conversation_id: conversationId, person: person || null, items: turns.map((turn) => ({ text: turn.text, images: turn.images })) });
+  if (asks(conversationId)) settleQuestion(lane, { answers: null, why: 'stopped' });
+  const cut = cutting.get(conversationId);
+  if (cut) cut('stop'); else busy.get(conversationId)?.abort();
 }
 
 const NOTHING_MEASURED: Measured = { total: 0, parts: [], systemTools: [], mcpTools: [], promptSections: [] };
