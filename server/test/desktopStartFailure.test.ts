@@ -20,12 +20,6 @@ test('Show details puts the server log under the sentence', () => {
   expect(notice.actions.map((action) => action.kind)).toEqual(['releases', 'quit']);
 });
 
-test('the same notice in Russian', () => {
-  const notice = startFailureNotice(DESKTOP_TEXTS.ru, newer, false);
-  expect(notice.message).toBe('Эти данные созданы более новой версией DuckDock. Установите последнюю версию.');
-  expect(notice.actions.map((action) => action.label)).toEqual(['Открыть страницу выпусков', 'Показать подробности', 'Выйти из DuckDock']);
-});
-
 test('any other failed start keeps the server log in the message', () => {
   const notice = startFailureNotice(DESKTOP_TEXTS.en, { newerData: false, log: 'boom' }, false);
   expect(notice.message).toBe('DuckDock did not start');

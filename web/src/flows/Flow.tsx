@@ -196,8 +196,8 @@ function stepAbout(t: Dict, data: StageData, agents: StepAgent[], connections: S
   const hint = kindText(t, data.kind).hint;
   const service = stepService(data, connections)?.id;
   const lacks = service ? stepLacks(describedAction(service, data.settings?.action), data.settings) : undefined;
-  if (lacks) return lacks === ACTION_GONE ? t.steps.actionGone : t.steps.fieldLacking(wordsIn(lacks.words, t.lang).label);
-  const action = actionNamed(service, data.settings?.action, t.lang);
+  if (lacks) return lacks === ACTION_GONE ? t.steps.actionGone : t.steps.fieldLacking(wordsIn(lacks.words).label);
+  const action = actionNamed(service, data.settings?.action);
   if (action) return `${shownConnection(data, connections)} · ${action}`;
   if (type?.joins) return joinSummary(t, data.settings);
   if (byAgent(type)) return agents.find((a) => a.id === data.agent_id)?.prompt.trim() || hint;

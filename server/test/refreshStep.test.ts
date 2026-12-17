@@ -6,7 +6,7 @@ import { seal } from '../src/agents/connections.js';
 import { createProject, createServiceConnection, createTask, deleteServiceConnection, openedByStep, setServiceConnection, setTask, type Stage, type Task } from '../src/db.js';
 import { freshGate, refreshStep } from '../src/hosting/refreshStep.js';
 import { evidenceValue } from '../src/flows/evidence.js';
-import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
+import { m } from '../src/platform/i18n.js';
 import { github } from '../src/services/catalog/github.js';
 import { addService } from '../src/services/serviceRegistry.js';
 import { RESULT, type StepResult } from '../src/shapes/stepResult.shared.js';
@@ -19,8 +19,6 @@ const BASE = 'main';
 const BRANCH = 'swim';
 const NUMBER = 9;
 const TEST_WITHIN_MS = 30_000;
-const before = getLanguage();
-setLanguage('en');
 
 const conclusions = new Map<string, string>();
 const headOf = (where: string, ref: string) => git(where, 'rev-parse', ref);
@@ -66,7 +64,7 @@ const seed = clone();
 commit(seed, 'README.md', 'pond\n');
 git(seed, 'push', '-q', 'origin', BASE);
 const project = createProject({ name: 'Refresh', repo_path: seed, base_branch: BASE, slots: 1 });
-afterAll(() => { setLanguage(before); deleteServiceConnection(connectionId); removeService(); void server.stop(true); for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
+afterAll(() => { deleteServiceConnection(connectionId); removeService(); void server.stop(true); for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
 
 const stage: Stage = { id: 'refresh', name: 'Refresh', agent_id: '', kind: 'refresh' };
 let made = 0;

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { listServiceConnections } from '../db.js';
 import { stepTypes } from '../flows/stepRegistry.js';
 import { commandNamed, commands, CommandError, define } from '../platform/command.js';
-import { getLanguage, m } from '../platform/i18n.js';
+import { LANGUAGE, m } from '../platform/i18n.js';
 import { services } from '../services/serviceRegistry.js';
 import { wordsIn } from '../services/services.shared.js';
 import { pluginProperties, taskActions, taskBadgesBy, taskFieldsBy } from '../fields/taskExtensions.js';
@@ -21,7 +21,7 @@ const ownerOf = (pick: (plugin: ReturnType<typeof plugins>[number]) => string[],
 
 function stepCapabilities(): Capability[] {
   return stepTypes().map((type) => ({
-    kind: 'step', id: type.id, name: type.words?.[getLanguage()]?.label ?? type.id, source: ownerOf((p) => p.steps, type.id),
+    kind: 'step', id: type.id, name: type.words?.[LANGUAGE]?.label ?? type.id, source: ownerOf((p) => p.steps, type.id),
     inputs: { type: 'object', properties: Object.fromEntries((type.settings ?? []).map((setting) => [setting.id, { type: 'string', ...(setting.pick ? { 'x-duckdock-pick': setting.pick } : {}), ...(setting.choices ? { enum: [...setting.choices] } : {}) }])), required: (type.settings ?? []).filter((one) => one.required).map((one) => one.id), ...(type.inputs ? { 'x-duckdock-inputs': type.inputs } : {}) },
     outputs: { outcomes: type.outcomes.map((one) => one.id) }, needs: [],
   }));
@@ -30,9 +30,9 @@ function stepCapabilities(): Capability[] {
 function actionCapabilities(): Capability[] {
   const connected = new Set(listServiceConnections().map((one) => one.service));
   return services().flatMap((spec) => (spec.actions ?? []).map((action): Capability => ({
-    kind: 'action', id: `${spec.id}.${action.id}`, name: `${spec.name} · ${wordsIn(action.name, getLanguage())}`, source: ownerOf((p) => p.services, spec.id), effect: action.effect ?? '',
-    inputs: { type: 'object', properties: Object.fromEntries(action.fields.map((field) => [field.id, { type: field.numeric ? 'number' : 'string', title: wordsIn(field.words, getLanguage()).label }])), required: action.fields.filter((one) => one.required).map((one) => one.id) },
-    outputs: (action.outputs ?? []).map((output) => ({ path: output.path, title: wordsIn(output.words, getLanguage()) })),
+    kind: 'action', id: `${spec.id}.${action.id}`, name: `${spec.name} · ${wordsIn(action.name)}`, source: ownerOf((p) => p.services, spec.id), effect: action.effect ?? '',
+    inputs: { type: 'object', properties: Object.fromEntries(action.fields.map((field) => [field.id, { type: field.numeric ? 'number' : 'string', title: wordsIn(field.words).label }])), required: action.fields.filter((one) => one.required).map((one) => one.id) },
+    outputs: (action.outputs ?? []).map((output) => ({ path: output.path, title: wordsIn(output.words) })),
     needs: [{ kind: 'connection', id: spec.id, met: connected.has(spec.id) }],
   })));
 }

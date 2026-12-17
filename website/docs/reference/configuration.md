@@ -98,7 +98,6 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | Key | Default | What it is |
 |---|---|---|
 | <Setting>theme</Setting> | `system` | The colour scheme of the interface for everyone of this DuckDock: `system` (follow the computer), `dark` or `light`. |
-| <Setting>language</Setting> | `ru` | Language of the interface and of what DuckDock writes: `ru` or `en`. On the first start DuckDock takes it from the language of the system. |
 | <Setting>host</Setting> | `localhost` | The name or address of the machine as people reach it. The addresses of the processes DuckDock starts for tasks are built from it. |
 | <Setting>own_step_slots</Setting> | `4` | How many of DuckDock's own steps (checks, commands, merges) run at once in one project, 1 to 32. Agents have their own limit: the project's slots. |
 | <Setting>machine_slots</Setting> | empty | How many agents run at once on this whole machine, across every project, on top of each project's slots, 1 to 64. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8. |

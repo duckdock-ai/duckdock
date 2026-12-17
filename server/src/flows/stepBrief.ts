@@ -9,7 +9,7 @@ import { PASS, recordsEvidence, skipped } from './steps.js';
 import { policyOf } from './stepPolicy.js';
 import { MINUTE_MS } from '../platform/units.js';
 import { stageAll } from '../platform/git.js';
-import { getLanguage, m } from '../platform/i18n.js';
+import { LANGUAGE, m } from '../platform/i18n.js';
 import { COMMENT } from '../shapes/taskComments.shared.js';
 import { startBrief } from '../fields/inputFiles.js';
 import { fieldsOf } from '../platform/fields.shared.js';
@@ -66,7 +66,7 @@ type BriefPlace = Pick<AgentRun['at'], 'project' | 'pipeline' | 'stage'>;
 export function taskStatement(fresh: Task, at: BriefPlace, now: number, first: boolean): string[] {
   const stated = Object.entries(readableProps(projectProperties(at.project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
   const route = first && fresh.pipeline_id ? routeLine(at.project, at.pipeline, at.stage) : '';
-  return [stated, startBrief(fresh, at.pipeline.inputs, getLanguage()), fresh.description, accepted(fresh), first ? neededBrief(fresh) : '', first ? pastAttempts(fresh, at.stage, now) : '', commentsBrief(fresh.id), outputBrief(askedOutput(at.stage), getLanguage()), route].filter(Boolean);
+  return [stated, startBrief(fresh, at.pipeline.inputs, LANGUAGE), fresh.description, accepted(fresh), first ? neededBrief(fresh) : '', first ? pastAttempts(fresh, at.stage, now) : '', commentsBrief(fresh.id), outputBrief(askedOutput(at.stage), LANGUAGE), route].filter(Boolean);
 }
 export interface Shown { turns: number; at: number }
 export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | null, shown: Shown): Promise<string> {

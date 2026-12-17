@@ -65,12 +65,10 @@ test('a question that cannot be asked does not keep DuckDock from quitting', asy
   expect(steps).toEqual(['decided', 'stop', 'final quit']);
 });
 
-test('the quit question counts tasks and lead answers apart, with Russian plurals', () => {
+test('the quit question counts tasks and lead answers apart, with plurals', () => {
   const work = (tasks: number, lead_turns: number) => ({ tasks: Array.from({ length: tasks }, (_, i) => ({ id: `t${i}`, title: `Task ${i}` })), lead_turns });
   expect(quitPromptFor(work(0, 0), DESKTOP_TEXTS.en)).toBeNull();
   expect(quitPromptFor(work(2, 1), DESKTOP_TEXTS.en)?.message).toBe('DuckDock is still working on 2 tasks and answering in 1 chat.');
   expect(quitPromptFor(work(1, 0), DESKTOP_TEXTS.en)?.message).toBe('DuckDock is still working on 1 task.');
   expect(quitPromptFor(work(0, 2), DESKTOP_TEXTS.en)).toMatchObject({ message: 'DuckDock is still answering in 2 chats.', detail: 'Quitting stops the agents mid-task.' });
-  expect(quitPromptFor(work(2, 1), DESKTOP_TEXTS.ru)?.message).toBe('DuckDock ещё работает над 2 задачами и отвечает в 1 чате.');
-  expect(quitPromptFor(work(21, 5), DESKTOP_TEXTS.ru)?.message).toBe('DuckDock ещё работает над 21 задачей и отвечает в 5 чатах.');
 });
