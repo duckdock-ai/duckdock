@@ -18,14 +18,19 @@ const ERROR_TAIL_CHARS = 600;
 const MS_PER_S = 1000;
 const WORKER = join(import.meta.dirname, 'worker.ts');
 
-interface Arm { name: string; checkout: string; seed: string | null }
+interface Arm { name: string; checkout: string; seed: string | null; mode: string }
 interface Plan { arms: Arm[]; runtimes: Runtime[]; suite: BatteryTask[]; tasks: string[]; reps: number; parallel: number; out: string; model: string; scripted: boolean }
 interface Cell { arm: Arm; runtime: Runtime; task: string; rep: number; out: string }
-const USAGE = 'usage: bun evals/src/orchestrator.ts --arms=name=/checkout[,name=/checkout] --out=evals/results/<dir> [--runtimes=duckdock,claude-code,codex] [--model=haiku] [--suite=<module>] [--scripted] [--seed=name=/seed.json] [--tasks=id,id] [--reps=2] [--parallel=2]';
+const USAGE = 'usage: bun evals/src/orchestrator.ts --arms=name=/checkout[,name=/checkout] --out=evals/results/<dir> [--runtimes=duckdock,claude-code,codex] [--model=haiku] [--suite=<module>] [--scripted] [--seed=name=/seed.json] [--mode=name=read|ask|auto] [--tasks=id,id] [--reps=2] [--parallel=2]';
 
 function seedOf(arm: string): string | null {
   const pair = (option('seed') ?? '').split(',').find((one) => one.startsWith(`${arm}=`));
   return pair ? resolve(pair.slice(arm.length + 1)) : null;
+}
+
+function modeOf(arm: string): string {
+  const pair = (option('mode') ?? '').split(',').find((one) => one.startsWith(`${arm}=`));
+  return pair ? pair.slice(arm.length + 1) : '';
 }
 
 function runtimesOf(): Runtime[] {
@@ -37,7 +42,7 @@ function runtimesOf(): Runtime[] {
 async function plan(): Promise<Plan> {
   const arms = (option('arms') ?? '').split(',').filter(Boolean).map((pair) => {
     const [name = '', checkout = ''] = pair.split('=');
-    return { name, checkout: resolve(checkout), seed: seedOf(name) };
+    return { name, checkout: resolve(checkout), seed: seedOf(name), mode: modeOf(name) };
   });
   const out = option('out');
   if (!arms.length || arms.some((arm) => !arm.name || !existsSync(arm.checkout) || (arm.seed !== null && !existsSync(arm.seed))) || !out) {
@@ -73,7 +78,7 @@ type Status = 'ok' | 'infra' | 'worker_error' | 'skipped';
 const evalEnv = () => Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && EVAL_ENV.test(entry[0])));
 
 function workerArgs(p: Plan, cell: Cell): string[] {
-  const given = { arm: cell.arm.name, checkout: cell.arm.checkout, runtime: cell.runtime, task: cell.task, rep: String(cell.rep), out: cell.out, suite: option('suite') ?? '', model: p.model, seed: cell.arm.seed ?? '' };
+  const given = { arm: cell.arm.name, checkout: cell.arm.checkout, runtime: cell.runtime, task: cell.task, rep: String(cell.rep), out: cell.out, suite: option('suite') ?? '', model: p.model, seed: cell.arm.seed ?? '', mode: cell.arm.mode };
   return [...Object.entries(given).filter(([, value]) => value !== '').map(([name, value]) => `--${name}=${value}`), ...(p.scripted ? ['--scripted'] : [])];
 }
 

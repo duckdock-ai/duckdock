@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { BatteryTask } from './battery/types.js';
-import { drive, start, type Driven } from './drive.js';
+import { drive, leadModeShape, start, type Driven, type LeadMode } from './drive.js';
 import { command, startInstance, state, watchDrafts, type Instance } from './duckdock.js';
 import { flag, option } from './lib/args.js';
 import { BASE_BRANCH, buildFixture, changedFiles, checkoutAt, git, PREPARE, refExists } from './lib/fixture.js';
@@ -25,19 +25,20 @@ const SETTLE_TIMEOUT_MS = 240_000;
 const SETTLE_POLL_MS = 5_000;
 const MS_PER_S = 1000;
 const ANSWER_CHARS = 4_000;
-const USAGE = 'usage: bun evals/src/worker.ts --arm=<name> --checkout=<dir> --runtime=<duckdock|claude-code|codex> --task=<id> --rep=<n> --out=<file.json> [--suite=<module>] [--model=<id>] [--scripted] [--seed=<seed.json>]';
+const USAGE = 'usage: bun evals/src/worker.ts --arm=<name> --checkout=<dir> --runtime=<duckdock|claude-code|codex> --task=<id> --rep=<n> --out=<file.json> [--suite=<module>] [--model=<id>] [--scripted] [--seed=<seed.json>] [--mode=<read|ask|auto>]';
 
-interface Cell { arm: string; checkout: string; runtime: Runtime; model: string; scripted: boolean; task: BatteryTask; rep: number; out: string; seed: Seed | null }
+interface Cell { arm: string; checkout: string; runtime: Runtime; model: string; scripted: boolean; task: BatteryTask; rep: number; out: string; seed: Seed | null; mode: LeadMode | null }
 
 async function parseArgs(): Promise<Cell> {
   const [arm, checkout, taskId, rep, out, seed] = ['arm', 'checkout', 'task', 'rep', 'out', 'seed'].map(option);
   const runtime = runtimeShape.safeParse(option('runtime'));
+  const mode = leadModeShape.safeParse(option('mode') ?? null);
   const task = taskId ? taskIn(await loadSuite(option('suite')), taskId) : undefined;
-  if (!arm || !checkout || !task || !rep || !out || !runtime.success) {
+  if (!arm || !checkout || !task || !rep || !out || !runtime.success || !mode.success) {
     console.error(USAGE);
     process.exit(EXIT_USAGE);
   }
-  return { arm, checkout: resolve(checkout), runtime: runtime.data, model: option('model') ?? '', scripted: flag('scripted'), task, rep: Number(rep), out: resolve(out), seed: seed ? readSeed(resolve(seed)) : null };
+  return { arm, checkout: resolve(checkout), runtime: runtime.data, model: option('model') ?? '', scripted: flag('scripted'), task, rep: Number(rep), out: resolve(out), seed: seed ? readSeed(resolve(seed)) : null, mode: mode.data };
 }
 
 const draftCalls = (driven: Driven) => driven.drafts.flatMap((one) => one.items);
@@ -123,7 +124,7 @@ async function runCell(cell: Cell, dir: string): Promise<CellRecord> {
     const projectId = await prepareProject(instance, repo, cell.task);
     if (cell.seed) await applySeed(instance, projectId, cell.seed);
     const watched = watchDrafts(instance);
-    const driven = await drive(instance, projectId, cell.task, await start(instance, projectId, cell.task), watched.drafts).finally(watched.stop);
+    const driven = await drive(instance, projectId, cell.task, await start(instance, projectId, cell.task, cell.mode), watched.drafts).finally(watched.stop);
     await settle(home, projectId);
     if ((await state(instance)).connections.some((c) => c.limited_until !== null)) throw new InfraError('the connection hit its plan limit');
     const snap = snapshot(home, projectId);

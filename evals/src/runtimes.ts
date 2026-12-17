@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MODEL_ALIASES } from '../../server/src/agents/prices.js';
-import { command, read, state, type Instance } from './duckdock.js';
+import { command, read, type Instance } from './duckdock.js';
 import { InfraError } from './lib/shell.js';
 import { SCRIPTED_MODEL } from './lib/scriptedModel.js';
 
@@ -37,9 +37,8 @@ async function anthropicConnection(instance: Instance, plan: RuntimePlan): Promi
     const { id } = await command(instance, 'connection.create', { name: 'Eval API key', runtime: ANTHROPIC_RUNTIME, auth: 'api_key', secret: plan.key }, made);
     return { id: await checked(instance, id, 'API key'), own: true };
   }
-  const local = (await state(instance)).connections.find((c) => c.runtime === ANTHROPIC_RUNTIME);
-  if (!local) throw new InfraError(`no ${ANTHROPIC_RUNTIME} connection in a fresh DuckDock`);
-  return { id: await checked(instance, local.id, ANTHROPIC_RUNTIME), own: false };
+  const { id } = await command(instance, 'connection.create', { name: 'Claude Code login', runtime: ANTHROPIC_RUNTIME, auth: 'local' }, made);
+  return { id: await checked(instance, id, ANTHROPIC_RUNTIME), own: true };
 }
 
 async function workerConnection(instance: Instance, plan: RuntimePlan, anthropic: string): Promise<string> {
