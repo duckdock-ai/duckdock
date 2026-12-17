@@ -1,7 +1,8 @@
 export type KeyName =
   | 'enter' | 'newline' | 'tab' | 'backtab' | 'escape' | 'backspace' | 'delete' | 'up' | 'down' | 'left' | 'right'
   | 'home' | 'end' | 'wordLeft' | 'wordRight' | 'deleteWord' | 'killStart' | 'killEnd' | 'interrupt' | 'eof' | 'redraw' | 'expand' | 'doIt';
-export type Key = { kind: 'key'; name: KeyName } | { kind: 'text'; text: string } | { kind: 'paste'; text: string };
+export type Key = { kind: 'key'; name: KeyName } | { kind: 'text'; text: string } | { kind: 'paste'; text: string }
+  | { kind: 'mouse'; button: number; x: number; y: number; down: boolean } | { kind: 'cursor'; row: number; column: number };
 
 const PASTE_START = '\u001b[200~';
 const PASTE_END = '\u001b[201~';
@@ -20,6 +21,18 @@ const CONTROLS: Record<string, KeyName> = {
   '\u0002': 'left', '\u0006': 'right', '\u0010': 'up', '\u000e': 'down',
 };
 const CSI_END = /[@-~]/;
+const CSI = `${ESC}[`;
+const MOUSE = /^<(\d+);(\d+);(\d+)([Mm])$/;
+const CURSOR = /^(\d+);(\d+)R$/;
+
+function reported(sequence: string): Key | null {
+  if (!sequence.startsWith(CSI)) return null;
+  const body = sequence.slice(CSI.length);
+  const mouse = MOUSE.exec(body);
+  if (mouse) return { kind: 'mouse', button: Number(mouse[1]), x: Number(mouse[2]), y: Number(mouse[3]), down: mouse[4] === 'M' };
+  const cursor = CURSOR.exec(body);
+  return cursor ? { kind: 'cursor', row: Number(cursor[1]), column: Number(cursor[2]) } : null;
+}
 
 function sequenceAt(input: string, at: number): string {
   if (input[at + 1] !== '[' && input[at + 1] !== 'O') return input.slice(at, at + 2);
@@ -51,7 +64,9 @@ export function parseKeys(input: string, pasting: string | null = null): Parsing
       if (at === input.length - 1) { keys.push({ kind: 'key', name: 'escape' }); break; }
       const sequence = sequenceAt(input, at);
       const name = SEQUENCES[sequence];
+      const report = name ? null : reported(sequence);
       if (name) keys.push({ kind: 'key', name });
+      else if (report) keys.push(report);
       at += sequence.length;
       continue;
     }

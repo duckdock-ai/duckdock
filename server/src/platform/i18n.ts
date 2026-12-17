@@ -1498,6 +1498,7 @@ const ru = {
     modeSet: (mode: string) => `Режим разговора: ${mode}.`,
     modeNotYours: 'Режим меняет только тот, чей это разговор.',
     across: { running: (n: number) => `в работе ${n}`, waiting: (n: number) => `ждут вас ${n}`, stuck: (n: number) => `застряли ${n}` },
+    scrollHint: (from: number, to: number, total: number) => `строки ${from}–${to} из ${total} · колесо — листать · Esc — назад`,
     cards: {
       done: { creates: 'Создал', changes: 'Изменил', opens: 'Открыл', writes: 'Написал в', removes: 'Убрал' } as Record<string, string>,
       one: { task: 'задачу', page: 'страницу знаний', agent: 'агента', setting: 'настройку', view: 'экран', step: 'шаг конвейера', field: 'поле' } as Record<string, string>,
@@ -2996,6 +2997,7 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     modeSet: (mode) => `Conversation mode: ${mode}.`,
     modeNotYours: 'Only the person whose conversation it is changes its mode.',
     across: { running: (n) => `running ${n}`, waiting: (n) => `waiting for you ${n}`, stuck: (n) => `stuck ${n}` },
+    scrollHint: (from, to, total) => `lines ${from}–${to} of ${total} · wheel to scroll · Esc to go back`,
     cards: {
       done: { creates: 'Created', changes: 'Changed', opens: 'Opened', writes: 'Wrote to', removes: 'Removed' },
       one: { task: 'a task', page: 'a knowledge page', agent: 'an agent', setting: 'a setting', view: 'a screen', step: 'a pipeline step', field: 'a field' },

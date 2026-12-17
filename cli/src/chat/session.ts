@@ -23,6 +23,7 @@ const AGENT_ROWS = 3;
 const THREAD_LINES = 20;
 const BACK_LINES = 6;
 const SHORT_ID = 8;
+const DO_MARK = 'do';
 const CARD_ROLES = ['action', 'proposal'];
 const PAINT: PanelPaint = { strong: theme.heading, muted: theme.muted, run: theme.bill, wait: theme.warn, stuck: theme.error };
 
@@ -44,10 +45,11 @@ export class ChatSession {
   private cards = new Map<number, string>();
   private offered: number | null = null;
   private thread: Task | null = null;
+  private marks: (string | null)[] = [];
   get lastAnswer() { return this.talk.lastAnswer; }
 
   constructor(private readonly desk: Desk, out: NodeJS.WriteStream, readonly quit: () => void) {
-    this.talk = new Talk(out, { footer: () => this.footer(), event: (event) => this.on(event), caughtUp: () => { void this.catchUp(); } });
+    this.talk = new Talk(out, { footer: () => this.footer(), event: (event) => this.on(event), caughtUp: () => { void this.catchUp(); }, clicked: (row) => this.clicked(row) });
   }
 
   get projectId() { return this.desk.project.id; }
@@ -258,12 +260,25 @@ export class ChatSession {
     for (const text of this.cards.values()) above.push(...otherLine({ id: 0, role: proposalOf(text) ? 'proposal' : 'action', text, project_id: this.projectId, ts: 0, conversation_id: this.conversation }).map((row) => cut(row, width)));
     if (this.talk.busy) above.push(this.status());
     if (this.thread) above.push(theme.muted(cut(`↳ ${w().thread.line(this.thread.title)} · ${w().thread.back}`, width)));
+    const button = this.offered !== null && !this.talk.busy ? [`  ${theme.command(`[ ${w().cards.doButton} ]`)} ${theme.muted('Ctrl+Y')}`] : [];
     const short = this.screen.height < SHORT_ROWS;
-    const panel = this.desk.work ? taskPanel(this.desk.work, this.desk.forMe, { width, rows: short ? 1 : PANEL_ROWS }, w().work, PAINT).map((row) => row.text) : [];
-    const drawn = this.talk.rows([...above, ...panel], this.asking !== null);
-    const agents = this.desk.work ? agentRows(this.desk.work.running, Date.now(), { width, rows: short ? 1 : AGENT_ROWS }, w().work, PAINT).map((row) => row.text) : [];
+    const panel = this.desk.work ? taskPanel(this.desk.work, this.desk.forMe, { width, rows: short ? 1 : PANEL_ROWS }, w().work, PAINT) : [];
+    const drawn = this.talk.rows([...above, ...button, ...panel.map((row) => row.text)], this.asking !== null);
+    const agents = this.desk.work ? agentRows(this.desk.work.running, Date.now(), { width, rows: short ? 1 : AGENT_ROWS }, w().work, PAINT) : [];
     const bar = this.desk.conversation ? [statusBar(this.desk.modeName, this.desk.conversation.mine ? w().modeKey : '', this.desk.across(), width, PAINT)] : [];
-    return { ...drawn, rows: [...drawn.rows, ...bar, ...agents] };
+    const prompt = drawn.rows.length - above.length - button.length - panel.length;
+    this.marks = [...above.map(() => null), ...button.map(() => DO_MARK), ...panel.map((row) => row.task), ...Array.from({ length: prompt }, () => null), ...bar.map(() => null), ...agents.map((row) => row.task)];
+    return { ...drawn, rows: [...drawn.rows, ...bar, ...agents.map((row) => row.text)] };
+  }
+
+  private async clicked(row: number) {
+    const mark = this.marks[row];
+    if (!mark) return;
+    if (mark === DO_MARK) { await this.doIt(); return; }
+    if (mark === this.thread?.id) return;
+    if (!this.desk.state.tasks.some((t) => t.id === mark)) await this.desk.refresh();
+    const task = this.desk.state.tasks.find((t) => t.id === mark);
+    if (task) await this.openThread(task);
   }
 
   private status(): string {
