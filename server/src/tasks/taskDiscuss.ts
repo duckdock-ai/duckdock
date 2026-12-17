@@ -42,7 +42,7 @@ export const taskDiscuss = define({
     const talked = tasks.filter((task) => results.some((r) => r.id === task.id && r.ok));
     const conversationId = threadFor(talked.length ? talked : tasks, projectId, signedBy(personOf(actor)));
     const line = m().discussLine(moverName(moveOf(actor, '')), (talked.length ? talked : tasks).map((task) => task.title));
-    noteDecided(projectId, line);
+    noteDecided(conversationId, line);
     const said = addChat(projectId, 'system', line, { conversationId });
     return { conversation_id: conversationId, line_id: said.id, results };
   },

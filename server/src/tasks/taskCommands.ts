@@ -21,7 +21,7 @@ import { skillNames } from '../db/skillNames.js';
 import type { Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { signedBy } from '../people/people.ee.js';
-import { noteDecided } from '../people/attention.js';
+import { noteTaskDecided } from '../people/attention.js';
 import { DAY_MS } from '../platform/units.js';
 import { present } from '../platform/present.shared.js';
 import { MOVER, leadMoves, personMoves } from '../shapes/taskMoves.shared.js';
@@ -429,7 +429,7 @@ export const taskArchive = define({
   run: (input, actor) => {
     const task = reach(input.id, actor);
     if (input.archived && task.status !== FINISHED) throw new CommandError('conflict', m().archiveOnlyDone);
-    if (input.archived) noteDecided(task.project_id, m().decidedArchived(task.title));
+    if (input.archived) noteTaskDecided(task, m().decidedArchived(task.title));
     return setTask(task.id, { archived: input.archived ? Date.now() : null }, false) ?? task;
   },
 });
