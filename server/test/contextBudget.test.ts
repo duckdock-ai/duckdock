@@ -1,14 +1,19 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
 import { runTools } from '../src/flows/runtools.js';
-import '../src/tasks/taskTools.js';
 import { commands } from '../src/platform/command.js';
+
+const SOURCE = join(import.meta.dir, '..', 'src');
+const LOADED_BY_THE_SERVER = /^import '\.\/(.+)';$/gm;
+for (const [, module] of readFileSync(join(SOURCE, 'index.ts'), 'utf8').matchAll(LOADED_BY_THE_SERVER)) await import(join(SOURCE, module ?? ''));
 
 const TASK_TOOLS_CHARS = 9_000;
 const COMMAND_CHARS = 1_600;
 const TOOL_CHARS = 1_000;
 
-test('the tools every task agent gets stay within their share of the context', () => {
+test('the tools every task agent of the running server gets stay within their share of the context', () => {
   const chars = runTools().reduce((sum, tool) => sum + tool.description.length + JSON.stringify(tool.inputSchema).length, 0);
   expect(chars).toBeLessThanOrEqual(TASK_TOOLS_CHARS);
   const long = runTools().filter((tool) => tool.description.length > TOOL_CHARS).map((tool) => tool.name);
