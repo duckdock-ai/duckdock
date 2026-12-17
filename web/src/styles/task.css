@@ -162,6 +162,7 @@
 .task-title { flex: none; min-height: 30px; padding-inline: var(--spacing-1); border: 0; outline: 0; background: none; color: inherit; font-size: 24px; font-weight: 700; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .task-body { flex: 1; min-height: 0; display: flex; }
 .task-col { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.task-col > .task-brief { flex: none; margin: var(--spacing-4) var(--spacing-5) 0; }
 .task-col > .account { flex: none; margin: var(--spacing-4) var(--spacing-5) 0; }
 .task-overview { flex: none; display: flex; flex-direction: column; gap: var(--spacing-5); padding: var(--spacing-4) var(--spacing-5) var(--spacing-6); min-width: 0; }
 .task-overview section { display: flex; flex-direction: column; gap: var(--spacing-2); min-width: 0; }
@@ -272,3 +273,10 @@
 .status-line-mark { color: var(--color-text-secondary); }
 .review-bar.wait-bar { border-color: var(--color-border-purple); }
 .review-bar.stopped-bar { border-color: var(--color-border-error); background: var(--color-error-muted); }
+.task-brief { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); }
+.task-brief > summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); cursor: pointer; list-style-position: outside; }
+.task-brief[open] > summary { padding-block-end: var(--spacing-2); border-block-end: var(--border-width) solid var(--color-border); }
+.task-brief > .task-doc { max-height: 60vh; overflow-y: auto; }
+.task-brief-context summary { cursor: pointer; font-size: 13px; color: var(--color-text-secondary); }
+.task-brief-context pre { max-height: 40vh; overflow: auto; margin: var(--spacing-2) 0 0; padding: var(--spacing-3); border-radius: var(--radius-element); background: var(--color-background-body); font-family: var(--font-family-code); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-brief .task-doc :is(h1, h2) { font-size: 16px; line-height: 1.4; margin-block: 0 var(--spacing-2); }
