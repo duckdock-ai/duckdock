@@ -9,6 +9,7 @@ import { listOf, readJson } from '../platform/stored.js';
 import { caseArchive } from './caseArchive.js';
 import { evalProject } from './evalCommands.js';
 import { storedCase } from './evalPrograms.js';
+import { reasonOf, resultsOf, transcriptFor } from './runResults.js';
 import { EXTRA_TRIALS, runEval, runningEvalRuns, stopEvalRun, type Arm, type ConnectionSpec } from './evalRun.js';
 
 const NOW_ARM = 'now';
@@ -109,4 +110,25 @@ export const evalRunStop = define({
   description: 'Stop a running check on the examples. Trials already finished are kept; examples not run are shown as not run.',
   input: z.object({ id: z.string() }),
   run: ({ id }, actor) => { const run = runReach(id, actor); stopEvalRun(run.id); return { ok: true }; },
+});
+
+export const evalResults = define({
+  name: 'eval.results',
+  effect: 'read',
+  description: 'The results of a check on saved examples: per example and per side (now, or before and after a proposed change) every trial with pass or fail and the reason; the share of examples that pass on each side with its 95% interval; and, with two sides, the verdict (better, same, worse or unclear) with the interval of the difference and, when unclear, about how many more examples are needed. Examples whose sides differ come first. Answer the person in one line from the verdict, in words, not numbers alone.',
+  input: z.object({ id: z.string() }),
+  run: ({ id }, actor) => { const run = runReach(id, actor); const shown = shownRun(run); return { run: shown, ...resultsOf(run, shown.arms, shown.case_ids) }; },
+});
+
+export const evalTrial = define({
+  name: 'eval.trial',
+  effect: 'read',
+  description: 'What happened in one trial of a check: the grader\'s pass or fail with the reasons, and the feed of the task in its isolated DuckDock (what the agents said and did).',
+  input: z.object({ run_id: z.string(), case_id: z.string(), arm: z.string(), rep: z.number().int() }),
+  run: ({ run_id, case_id, arm, rep }, actor) => {
+    const run = runReach(run_id, actor);
+    const trial = evalTrialsOf(run.id).find((one) => one.case_id === case_id && one.arm === arm && one.rep === rep);
+    if (!trial) throw new CommandError('not_found', m().evals.runMissing);
+    return { reasons: readJson(trial.notes, listOf(z.string()), []).map(reasonOf), error: trial.error, outcome: trial.outcome, ...transcriptFor(run, trial) };
+  },
 });

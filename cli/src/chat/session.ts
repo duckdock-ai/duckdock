@@ -343,7 +343,8 @@ export class ChatSession {
       return;
     }
     this.composer.take();
-    await this.send(text, false).catch((e) => { this.composer.putBack(text); this.fail(e); });
+    const said = parsed.kind === 'other' ? this.desk.sharedSay(parsed.name, parsed.args) ?? text : text;
+    await this.send(said, false).catch((e) => { this.composer.putBack(text); this.fail(e); });
   }
 
   private async answer(said: string) {

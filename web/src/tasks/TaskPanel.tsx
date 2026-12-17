@@ -44,7 +44,7 @@ import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
 import { Account } from './Account';
 import { TaskThread } from './TaskThread';
-import { onTaskTab, takeAskedTab, THREAD_TAB } from '../platform/taskTab';
+import { DIFF_TAB, onTaskTab, takeAskedTab, THREAD_TAB } from '../platform/taskTab';
 import { CatchUpButton, CatchUpNote } from './CatchUp';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
@@ -395,7 +395,7 @@ function TaskTabs({ tab, onTab, proposed, shots }: { tab: string; onTab: (tab: s
       <Tab value={OVERVIEW} label={t.task.tabOverview} />
       <Tab value={THREAD_TAB} label={t.task.tabChat} />
       <Tab value="report" label={t.report.tab} />
-      <Tab value="diff" label={t.task.tabDiff} />
+      <Tab value={DIFF_TAB} label={t.task.tabDiff} />
       <Tab value="run" label={t.task.tabRun} />
       <Tab value="diagrams" label={t.diagram.tab} />
       {(proposed > 0 || tab === 'knowledge') && <Tab value="knowledge" label={t.proposals.tab(proposed)} />}
