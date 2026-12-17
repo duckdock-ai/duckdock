@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createProject, listAgents } from '../src/db.js';
+import { createProject, currentConversation, listAgents } from '../src/db.js';
+import { signedBy } from '../src/people/people.ee.js';
 import '../src/agents/agentCommands.js';
 import '../src/knowledge/skillCommands.js';
 import '../src/plugins/standard/library.js';
@@ -14,7 +15,8 @@ import { onAnnounced } from '../src/platform/bus.js';
 import type { Draft } from '../src/platform/draft.shared.js';
 
 const project = createProject({ name: 'Game', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-suggest-')), base_branch: 'main', slots: 1 });
-const lead = { kind: 'lead' as const, projectId: project.id, mode: 'auto' as const, confirmed: draftConfirmed };
+const conversationId = currentConversation(project.id, signedBy()).id;
+const lead = { kind: 'lead' as const, projectId: project.id, conversationId, mode: 'auto' as const, confirmed: draftConfirmed };
 const desk: Desk = { project, turn: { text: '', images: [], asked: true }, signal: new AbortController().signal, lead, tool: plainTool };
 const operator = { kind: 'operator' as const };
 
