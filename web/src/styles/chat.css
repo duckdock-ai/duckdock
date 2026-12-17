@@ -306,3 +306,5 @@ button.link:hover { text-decoration: underline; }
 .chat-waiting-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
 .chat-waiting-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-waiting svg { flex: none; width: 14px; height: 14px; color: var(--color-text-secondary); }
+.relied-on { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--spacing-2); margin: var(--spacing-1) 0 0; color: var(--color-text-secondary); font-size: 12.5px; }
+.relied-on .link { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-emphasized); text-underline-offset: 3px; }
