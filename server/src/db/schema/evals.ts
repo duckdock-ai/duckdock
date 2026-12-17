@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { spentTokens } from './columns.js';
 import { projectId } from './projects.js';
 import { tasks } from './tasks.js';
@@ -29,3 +29,47 @@ export const evalCases = sqliteTable('eval_cases', {
 ]);
 
 export type EvalCase = typeof evalCases.$inferSelect;
+
+export const EVAL_RUN_STATES = ['running', 'done', 'stopped', 'failed'] as const;
+export type EvalRunState = (typeof EVAL_RUN_STATES)[number];
+
+export const evalRuns = sqliteTable('eval_runs', {
+    id: text().primaryKey(),
+    project_id: projectId(),
+    improvement_id: text(),
+    arms: text().notNull().default('[]'),
+    case_ids: text().notNull().default('[]'),
+    connection_id: text(),
+    model: text().notNull().default(''),
+    estimate: integer().notNull().default(0),
+    budget: integer().notNull().default(0),
+    spent: integer().notNull().default(0),
+    budget_hit: integer().notNull().default(0),
+    state: text().$type<EvalRunState>().notNull().default('running'),
+    note: text().notNull().default(''),
+    started_by: text().notNull().default(''),
+    started: integer().notNull(),
+    ended: integer(),
+}, (table) => [
+  index('eval_runs_project').on(table.project_id, table.started),
+]);
+
+export type EvalRun = typeof evalRuns.$inferSelect;
+
+export const evalTrials = sqliteTable('eval_trials', {
+    run_id: text().notNull().references(() => evalRuns.id, { onDelete: 'cascade' }),
+    case_id: text().notNull(),
+    arm: text().notNull(),
+    rep: integer().notNull(),
+    score: real().notNull(),
+    outcome: text().notNull(),
+    weighted: integer().notNull().default(0),
+    wall_s: real().notNull().default(0),
+    error: text().notNull().default(''),
+    notes: text().notNull().default('[]'),
+    record: text().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.run_id, table.case_id, table.arm, table.rep] }),
+]);
+
+export type EvalTrial = typeof evalTrials.$inferSelect;

@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import type { BatteryTask } from './battery/types.js';
 import { flag, option } from './lib/args.js';
 import { readRecord, recordShape, SKIPPED_FILE, zeroSpend } from './record.js';
-import { RUNTIMES, runtimeShape, type Runtime } from './runtimes.js';
+import { BATTERY_RUNTIMES, RUNTIMES, runtimeShape, type Runtime } from './runtimes.js';
 import { hostEnv, sh } from './lib/shell.js';
 import { loadSuite, taskIn } from './suite.js';
 
@@ -34,7 +34,7 @@ function modeOf(arm: string): string {
 }
 
 function runtimesOf(): Runtime[] {
-  const asked = (option('runtimes') ?? RUNTIMES.join(',')).split(',').filter(Boolean).map((one) => runtimeShape.safeParse(one));
+  const asked = (option('runtimes') ?? BATTERY_RUNTIMES.join(',')).split(',').filter(Boolean).map((one) => runtimeShape.safeParse(one));
   if (asked.some((one) => !one.success)) { console.error(`runtimes are ${RUNTIMES.join(', ')}`); process.exit(2); }
   return asked.flatMap((one) => (one.success ? [one.data] : []));
 }
