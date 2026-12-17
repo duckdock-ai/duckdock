@@ -611,6 +611,8 @@ gap before a merge.
   returns the task to the worker with the conflicting files; `fail` returns it with the failed checks.
 - **Timed. Proves.** The time limit, an hour unless set, counts from the moment the step started.
 - Route `conflict` to another step to give conflicts to a different agent.
+- While it waits for CI the task stays at the step without a slot and without new lines in its history. The
+  checks are read again half a minute later.
 
 #### `environment`
 

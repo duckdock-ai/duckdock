@@ -4,7 +4,7 @@ import { commitPending } from '../platform/git.js';
 import { git } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
 import { PASS } from '../shapes/pipeline.shared.js';
-import { RESULT, ends, holds, isHeld, waits, type StepResult } from '../shapes/stepResult.shared.js';
+import { RESULT, ends, holds, isHeld, waitsInPlace, type StepResult } from '../shapes/stepResult.shared.js';
 import { CHECKS_POLL_MS, checksStep, livePull } from './checksStep.js';
 import { watchLimitsOf } from './watch.js';
 import { readPull } from './github.js';
@@ -24,7 +24,7 @@ async function mergeFreshBase(task: Task, pull: PullRequestRow, stage: Stage): P
   if (refused) return holds(refused);
   const head = (await git(task.worktree ?? '', 'rev-parse', 'HEAD')).trim();
   addEvent(task.id, 'system', 'dock', m().refreshMerged(pull.base_ref, head.slice(0, SHORT_SHA)));
-  return waits(Date.now() + CHECKS_POLL_MS);
+  return waitsInPlace(Date.now() + CHECKS_POLL_MS);
 }
 
 export async function refreshStep(task: Task, stage: Stage, since: number, withinMs: number): Promise<StepResult> {
@@ -42,6 +42,7 @@ async function refreshAgainst(task: Task, stage: Stage, pull: PullRequestRow, { 
   try { await fetchBase(task, pull); } catch (e) { return holds(m().refreshFetchFailed(stage.name, said(e))); }
   if (!(await holdsBase(task))) return mergeFreshBase(task, pull, stage);
   const read = await checksStep(task, stage, since, withinMs);
+  if (read.kind === RESULT.waits) return waitsInPlace(read.until);
   if (read.kind !== RESULT.ends || read.outcome !== PASS) return read;
   return ends(PASS, { ...read, note: [m().refreshGreen(pull.base_ref), read.note].filter(Boolean).join('\n') });
 }
