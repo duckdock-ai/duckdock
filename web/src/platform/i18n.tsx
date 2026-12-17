@@ -964,6 +964,7 @@ const en: Dict = {
       field: (n) => `${n} ${pluralWord('en', n, { one: 'field', other: 'fields' })}`,
     },
     actionFor: (name) => `for ${name}`,
+    inProject: (name) => `In the project ${name}`,
     trying: (name) => `Trying "${name}": on for your messages only`, stopTrying: 'End the trial',
     slashNew: 'New conversation', slashCompact: 'Compact the conversation: the agent sums it up and goes on from the summary', slashEffort: 'Answer effort: pick a level', slashKeys: '↑↓ choose · Enter or Tab runs · Esc closes · ⌘K or Ctrl+K for all commands', slashNoAsk: 'The agents are not asking anything now', slashNothingToCopy: 'Nothing to copy yet', paletteLabel: 'Commands', paletteSkill: 'Skill', paletteRun: (name) => `Run the command ${name}: `, slashAria: 'Commands',
     effort: 'Effort', effortHint: 'Higher effort means more thorough answers, but takes longer and uses your limits faster.', effortAuto: 'Auto', effortAutoHint: 'The model decides', effortMaxHint: '3.5× or more usage', moreModels: 'More models', modelDefaultHint: 'The default model of the connection',

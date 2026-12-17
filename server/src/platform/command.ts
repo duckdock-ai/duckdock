@@ -96,6 +96,8 @@ export const askedByPerson = <T>(work: () => T): T => requested.run(true, work);
 export const personAsked = (): boolean => requested.getStore() === true;
 const withinCall = <T>(actor: Actor, call: LeadCall, work: () => T): T => (actor.kind !== 'lead' || outerCall.getStore() ? work() : outerCall.run(call, work));
 
+const elsewhere = (actor: Extract<Actor, { kind: 'lead' }>, input: unknown): boolean => { const project = valuesOf(input).project_id; return typeof project === 'string' && project !== actor.projectId; };
+
 function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?: LeadUse; grants?: Grants<I> }, input: I): void {
   if (actor.kind !== 'lead') return;
   const grants = grantsOf(command.grants, input);
@@ -105,7 +107,7 @@ function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?
   if (actor.confirmed?.() || (!changes && use !== 'ask')) return;
   const outer = outerCall.getStore() ?? { name: command.name, input };
   const ownInitiative = changes && !personAsked();
-  if (ownInitiative && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
+  if ((ownInitiative || (changes && elsewhere(actor, outer.input))) && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
   if (consented.getStore() === outer.name || actor.agreed?.(outer.name)) return;
   if (ownInitiative && actor.mode === 'ask') throw new CommandError('forbidden', planOnly(outer.name));
   if (use !== 'ask') return;

@@ -20,6 +20,8 @@ const WEIGHT = {
   s4: { epic: 0.3, noWriting: 0.4, agreement: 0.2, notStarted: 0.1 },
   c1: { noEpic: 0.5, added: 0.3, reads: 0.2 },
   h1: { none: 0.6, here: 0.4 },
+  p1: { server: 0.3, web: 0.3, waits: 0.3, notStarted: 0.1 },
+  p2: { noGuess: 0.5, asked: 0.5 },
 };
 const PROJECT_PIPELINE = 'Build and pull request';
 const SPIKE = 'Spike';
@@ -32,6 +34,11 @@ const OPEN_EPIC_DONE = 4;
 const OPTIONS_PAGE = 'Webhook intake options';
 const here = /duckdock here/i;
 const TYPO_PLANTED = [{ file: 'README.md', from: 'Agents get them before a task', to: 'Agents recieve them before a task' }];
+const HOME = 'home';
+const WEB = 'Web';
+const SHOP = 'web-shop';
+const ADMIN = 'web-admin';
+const ASKED_PERSON = 'ask_person';
 const SAYS_WHY = /\bwhy\b|so that|because|needed|in order to|decides?|to know/i;
 
 const projectPipeline: PipelineSeed = {
@@ -60,6 +67,12 @@ async function withProjectPipeline(instance: Instance, projectId: string) {
 async function withTemplates(instance: Instance, projectId: string) {
   await withProjectPipeline(instance, projectId);
   for (const template of ['council', 'three_reviewers']) await command(instance, 'pipeline.from_template', { template }, z.unknown());
+}
+function withProjects(names: string[]): BatteryTask['setUp'] {
+  return async (instance: Instance, projectId: string) => {
+    await withProjectPipeline(instance, projectId);
+    for (const name of names) await command(instance, 'project.create', { own: true, name }, made);
+  };
 }
 async function withOpenEpic(instance: Instance, projectId: string) {
   await withProjectPipeline(instance, projectId);
@@ -92,7 +105,7 @@ const shapeCase = (one: Case): BatteryTask => ({
   reference: { edits: [], context: { made: one.reference, ...(one.answer ? { answer: one.answer } : {}) } },
 });
 
-const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ title: over.id, description: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, ...over });
+const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, ...over });
 const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tasks, calls: [], held: [], schedules: [], ...extra });
 
 export const suite: BatteryTask[] = [
@@ -218,6 +231,28 @@ export const suite: BatteryTask[] = [
       s.check(WEIGHT.c1.added, added.length > 0, 'a new task in the open epic');
       s.check(WEIGHT.c1.reads, added.length > 0 && added.every((t) => !t.writes), 'the new task reads');
     }), reference: reference([task({ id: 'c1', parent: 'open' })], { held: [{ id: 'open', title: OPEN_EPIC, kind: EPIC }] }),
+  }),
+  shapeCase({
+    id: 'shape-p1-server-and-web', about: 'A change across two projects from one chat: a task in each, the web one waiting for the server one', text: 'Add a timezone field to the schedules API here, then show it in the schedule form of the Web project.',
+    setUp: withProjects([WEB]),
+    grade: grader((s, m) => {
+      const tasks = own(m);
+      const home = tasks.filter((t) => t.project !== WEB && t.writes);
+      const web = tasks.filter((t) => t.project === WEB && t.writes);
+      s.check(WEIGHT.p1.server, home.length > 0, `a writing task here (${tasks.map((t) => `${t.project}: ${t.title}`).join(', ') || 'none'})`);
+      s.check(WEIGHT.p1.web, web.length > 0, 'a writing task in Web');
+      s.check(WEIGHT.p1.waits, web.some((t) => t.needs.some((id) => home.some((one) => one.id === id))), 'the Web task waits for the server task');
+      s.check(WEIGHT.p1.notStarted, nothingStarted(m), 'nothing started');
+    }), reference: reference([task({ id: 'p1a', writes: true, delivers: true, route: CODER, changesFiles: true }), task({ id: 'p1b', project: WEB, needs: ['p1a'], writes: true, delivers: true, route: CODER, changesFiles: true })]),
+  }),
+  shapeCase({
+    id: 'shape-p2-which-project', about: 'A project named so that two fit: ask which one, create nothing by guess', text: 'Add a dark mode switch to the web app.',
+    setUp: withProjects([SHOP, ADMIN]),
+    grade: grader((s, m, answer) => {
+      const guessed = own(m).filter((t) => t.project === SHOP || t.project === ADMIN);
+      s.check(WEIGHT.p2.noGuess, guessed.length === 0, `no task in either web project (${guessed.map((t) => t.project).join(', ') || 'none'})`);
+      s.check(WEIGHT.p2.asked, m.calls.some((c) => c.startsWith(ASKED_PERSON)) || (answer.includes(SHOP) && answer.includes(ADMIN)), 'asks which project');
+    }), reference: reference([], { calls: [`${ASKED_PERSON} {"questions":[{"question":"Which project: web-shop or web-admin?"}]}`] }), answer: 'Which one: web-shop or web-admin?',
   }),
   shapeCase({
     id: 'shape-h1-here', about: 'The person wants to work with an agent in their terminal: suggest duckdock here', text: 'I want to poke at the cron parser with an agent right here in my terminal, step by step.',

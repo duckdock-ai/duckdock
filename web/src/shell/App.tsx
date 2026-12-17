@@ -59,6 +59,7 @@ import { KeysHelp } from './KeysHelp';
 import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
 import { UpdateNotice } from './UpdateNotice';
 import { emitPeople, Entrance, MeContext, Presence, useOwnPresence, useOwnWhereabouts, useSession, useWaitingPeople, type Session } from '../settings/People.ee';
+import { ProjectsProvider } from '../platform/projectBadge';
 import { INDEX_CHANGED } from '../knowledge/SearchIndex';
 import { MemoryPage } from '../knowledge/Memory';
 import { showTask, useRoute, SETTINGS_HOME, type Modal, type Place, type Route, type View } from '../platform/route';
@@ -317,6 +318,7 @@ export function App() {
     <I18nProvider>
       <PluginActionsProvider value={actionsOf(state)}>
       <MeContext.Provider value={me}>
+      <ProjectsProvider value={state.projects}>
       <LiveRefsProvider project={project} tasks={tasks}>
       <ConfirmHost />
       <div className="app">
@@ -349,6 +351,7 @@ export function App() {
         {placed.screen}
       </div>
       </LiveRefsProvider>
+      </ProjectsProvider>
       </MeContext.Provider>
       </PluginActionsProvider>
     </I18nProvider>

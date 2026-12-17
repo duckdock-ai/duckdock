@@ -5,6 +5,7 @@ import { proposalOf } from '../../../server/src/chat/proposal.shared';
 import { api, type ChatLine } from '../platform/api';
 import { chatLineId } from '../platform/chatPlace';
 import { useT } from '../platform/i18n';
+import { ProjectBadge, projectInput } from '../platform/projectBadge';
 
 export function ProposalCard({ line }: { line: ChatLine }) {
   const t = useT();
@@ -26,7 +27,7 @@ export function ProposalCard({ line }: { line: ChatLine }) {
           const result = resultOf(i);
           return (
             <li key={i} className={result && !result.ok ? 'refused' : undefined}>
-              <Text wordBreak="break-word">{item.title}</Text>
+              <span className="proposal-title"><Text wordBreak="break-word">{item.title}</Text><ProjectBadge id={projectInput(item.input)} home={line.project_id} /></span>
               {item.shown && item.shown !== item.title && <Text type="supporting" color="secondary" maxLines={2} wordBreak="break-word">{item.shown}</Text>}
               {result && !result.ok && <span className="proposal-refused">{t.chat.proposal.refused}: {result.said}</span>}
             </li>
