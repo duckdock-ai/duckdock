@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, test } from 'bun:test';
 import { z } from 'zod';
 import '../src/flows/dispatcher.js';
@@ -38,14 +39,14 @@ test('with only an OpenAI-compatible server, the lead answers on DuckDock\'s own
   const streamed: string[] = [];
   const stop = onAnnounced({ chat_draft: (event) => { for (const part of event.parts) streamed.push(part.delta); } });
   sendChat(project.id, 'What is on the board?');
-  while (chatBusy(project.id)) await new Promise((resolve) => setTimeout(resolve, 5));
+  while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve, 5));
   stop();
-  const said = listChat(project.id).map((line) => [line.role, line.role === 'tool' ? line.text.split(' ')[0] : line.text]);
+  const said = listChat(currentConversation(project.id, signedBy()).id).map((line) => [line.role, line.role === 'tool' ? line.text.split(' ')[0] : line.text]);
   expect(said).toEqual([['user', 'What is on the board?'], ['tool', 'list_tasks'], ['agent', PIECES.join('')], ['summary', expect.any(String)]]);
   expect(asked[0]?.tools).toContain('list_tasks');
   expect(asked[0]?.tools).toContain('ask_person');
   expect(asked[0]?.tools).not.toContain('Bash');
   expect(streamed.join('')).toContain('from the own');
-  expect(liveTurnOf(project.id).parts).toEqual([]);
-  expect(currentConversation(project.id).session_runtime).toBe('duckdock');
+  expect(liveTurnOf(currentConversation(project.id, signedBy()).id).parts).toEqual([]);
+  expect(currentConversation(project.id, signedBy()).session_runtime).toBe('duckdock');
 });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { addChat, changeInputs, getProject, inputOf, projectsWithQueued, pruneInputs, putInputsFirst, setChatOutcome, startedInputs, unknownInputs, type ChatInputRow } from '../db.js';
+import { addChat, changeInputs, conversationsWithQueued, getConversation, getProject, inputOf, pruneInputs, putInputsFirst, setChatOutcome, startedInputs, unknownInputs, type ChatInputRow } from '../db.js';
 import { CommandError, personOf, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { DAY_MS } from '../platform/units.js';
@@ -31,9 +31,9 @@ function markCut(rows: ChatInputRow[]) {
 export function recoverChatInputs(): void {
   pruneInputs(Date.now() - CHAT_INPUT_KEEP_DAYS * DAY_MS);
   for (const rows of byConversation(startedInputs()).values()) markCut(rows);
-  for (const projectId of projectsWithQueued()) {
-    const project = getProject(projectId);
-    if (project) resumeChat(project);
+  for (const conversationId of conversationsWithQueued()) {
+    const project = getProject(getConversation(conversationId)?.project_id ?? '');
+    if (project) resumeChat(project, conversationId);
   }
 }
 
@@ -47,8 +47,8 @@ export function resolveCutTurn(projectId: string, inputId: string, action: CutTu
   const rows = unknownInputs(row.conversation_id);
   if (action === 'retry') {
     rows.forEach((one, i) => changeInputs([one.id], { payload: JSON.stringify({ ...payloadOf(one), uuid: randomUUID(), ...(i === 0 ? { interrupted: true } : {}) }) }));
-    putInputsFirst(projectId, rows.map((one) => one.id), { status: 'queued' });
+    putInputsFirst(row.conversation_id, rows.map((one) => one.id), { status: 'queued' });
   } else changeInputs(rows.map((one) => one.id), { status: 'dropped' });
   if (row.card !== null) setChatOutcome(row.card, action === 'retry' ? CUT_TURN_OUTCOMES.retried : CUT_TURN_OUTCOMES.dropped);
-  resumeChat(project);
+  resumeChat(project, row.conversation_id);
 }

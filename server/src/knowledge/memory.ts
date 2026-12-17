@@ -1,4 +1,4 @@
-import { getMemory, getMemoryVersion, listMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal, type Source } from '../db.js';
+import { getMemory, getMemoryVersion, getTask, listMemory, placeMemory, saveMemory, type MemoryEntry, type MemoryKind, type MemoryOrigin, type Proposal, type Source } from '../db.js';
 import { propose, seenPage } from './proposals.js';
 import { collectionTable, describeCollection, pagePropsSet } from './pageProperties.js';
 import { agentActor, run } from '../platform/command.js';
@@ -114,6 +114,7 @@ const linkedOf = (projectId: string) => {
 };
 
 const pointer = (hit: KnowledgeHit) => `- [${hit.ref}] ${hit.kind}: ${hit.title}${hit.heading ? ` › ${hit.heading}` : ''}${hit.pages ? ` › ${pageLabel(hit.pages)}` : ''} (${hit.trust}) — ${plain(hit.text).replace(/\s+/g, ' ').trim().slice(0, GIST)}`;
+const viewerOf = (ctx: ToolContext): string | null => (ctx.taskId ? getTask(ctx.taskId)?.author || null : null);
 export async function foundByMeaning(projectId: string, query: string, asked: SearchAsked = {}): Promise<string> {
   const { found, note } = await searchKnowledge(projectId, query, asked);
   return [hitsText(found, query, linkedOf(projectId)) || m().memoryNothing, note].filter(Boolean).join('\n\n');
@@ -217,7 +218,7 @@ export const memoryTools: DockTool[] = [
     get inputSchema() {
       return { type: 'object' as const, properties: { query: { type: 'string', description: 'What you are looking for: words or a question, in any language. Sections that have all the words come first, then those with some of them, merged with the matches by meaning when that is set up.' }, source: { type: 'string', enum: knowledgeSources().map((x) => x.id), description: 'Search only this kind of knowledge; leave out to search all of them' } }, required: ['query'] };
     },
-    run: ({ query, source }, ctx) => foundByMeaning(ctx.projectId, String(query ?? ''), { sources: knowledgeSources().filter((x) => x.id === source).map((x) => x.id) }),
+    run: ({ query, source }, ctx) => foundByMeaning(ctx.projectId, String(query ?? ''), { sources: knowledgeSources().filter((x) => x.id === source).map((x) => x.id), viewer: viewerOf(ctx) }),
   },
   {
     name: 'memory_read',
@@ -226,7 +227,7 @@ export const memoryTools: DockTool[] = [
     run: ({ id, section }, ctx) => {
       const e = seenPage(String(id), ctx.taskId);
       const part = typeof section === 'string' && section ? section : undefined;
-      if (!e || e.project_id !== ctx.projectId) return readIndexed(ctx.projectId, String(id), part) ?? m().memoryNotFound;
+      if (!e || e.project_id !== ctx.projectId) return readIndexed(ctx.projectId, String(id), viewerOf(ctx), part) ?? m().memoryNotFound;
       return part ? readSection(e, part) : readEntry(e);
     },
   },
