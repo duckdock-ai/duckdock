@@ -2326,6 +2326,29 @@ export interface Dict {
     save: string;
     added: string;
   };
+  snooze: {
+    label: string;
+    soon: string;
+    tomorrow: string;
+    pick: string;
+    pickTitle: string;
+    pickHint: string;
+    until: string;
+    save: string;
+    cancel: string;
+    done: (when: string) => string;
+    listTitle: string;
+    nextBack: (when: string) => string;
+    backAt: (when: string) => string;
+    bringBack: string;
+    kinds: {
+      task: string;
+      pull: string;
+      notice: string;
+      page: string;
+      ask: string;
+    };
+  };
   pulls: {
     tab: string;
     filters: {

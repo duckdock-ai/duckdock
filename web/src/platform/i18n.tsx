@@ -1235,6 +1235,13 @@ const en: Dict = {
     add: 'Add a rule', addTitle: 'New rule', pattern: 'Pattern', patternHint: 'Command: the words it starts with and * (git push *). Edit: a path (src/**). Address: a name or *.domain. * alone covers the rest of the kind.',
     kind: 'Kind', effect: 'What to do', scope: 'For whom', place: 'Where', save: 'Add', added: 'The rule is added',
   },
+  snooze: {
+    label: 'Snooze', soon: 'In 2 hours', tomorrow: 'Tomorrow morning', pick: 'Pick a time…',
+    pickTitle: 'Snooze until', pickHint: 'It comes back by itself at that time.', until: 'Bring back at', save: 'Snooze', cancel: 'Cancel',
+    done: (when) => `Snoozed until ${when}`,
+    listTitle: 'Snoozed', nextBack: (when) => `next back ${when}`, backAt: (when) => `back ${when}`, bringBack: 'Bring back now',
+    kinds: { task: 'Task', pull: 'Pull request', notice: 'Notice', page: 'Knowledge page', ask: 'Question' },
+  },
   pulls: {
     tab: 'Pull requests',
     filters: { open: 'Open', review_requested: 'Waiting for me', inbox: 'Without a task', mine: 'Mine', bots: 'Bots', closed: 'Closed' },

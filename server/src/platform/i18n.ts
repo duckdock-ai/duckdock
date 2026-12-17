@@ -997,6 +997,8 @@ The version pull request may be merged only when its checks are green on a head 
   pipelineNameRequired: 'The pipeline needs a name',
   taskNeedsProjectAndTitle: 'A project and a title are required',
   taskNotFound: 'Task not found',
+  snoozeNotFound: 'Notice not found',
+  snoozeWhen: 'Snooze until a time in the future, at most thirty days ahead.',
   taskHasNoCopy: 'The task has no working copy: it has not started yet or the copy was removed.',
   fieldRequired: (title: string) => `Fill in "${title}".`,
   lackStepType: (step: string, kind: string) => `Nothing can perform the step "${step}" of kind "${kind}" now: the plugin that gives it is off or removed.`,

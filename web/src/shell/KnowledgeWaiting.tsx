@@ -2,6 +2,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { api } from '../platform/api';
 import { ask } from '../platform/confirm';
+import { SnoozeMenu } from '../platform/snoozes';
 import { useT } from '../platform/i18n';
 import { useMemoryList, type ListedPage } from '../platform/memoryList';
 import { showPage } from '../platform/route';
@@ -33,6 +34,7 @@ export function KnowledgeWaiting({ projectId, pages, notify }: { projectId: stri
               <Button size="sm" variant="secondary" label={t.memory.confirm} onClick={() => confirm(page)} />
               <ReturnPage projectId={projectId} page={page} notify={notify} />
               <Button size="sm" variant="ghost" label={t.memory.discard} onClick={() => { void discard(page); }} />
+              <SnoozeMenu target={{ kind: 'page', id: page.id }} notify={notify} />
             </span>
           </li>
         ))}

@@ -987,6 +987,8 @@ export interface Messages {
   pipelineNameRequired: string;
   taskNeedsProjectAndTitle: string;
   taskNotFound: string;
+  snoozeNotFound: string;
+  snoozeWhen: string;
   taskHasNoCopy: string;
   fieldRequired: (title: string) => string;
   lackStepType: (step: string, kind: string) => string;

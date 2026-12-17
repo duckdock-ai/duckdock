@@ -14,6 +14,7 @@ import { isHeld, reasonOf } from './decision';
 import { Account } from './Account';
 import { useT } from '../platform/i18n';
 import { sendingAccept } from '../platform/held';
+import { SnoozeMenu } from '../platform/snoozes';
 
 export const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange' | 'red' | 'blue' }> = {
   repeated: { again: true, tone: 'red' },
@@ -93,6 +94,7 @@ export function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
         <span className="ask-card-quick" onClick={(e) => e.preventDefault()}>
           {actions.accept && merge && !conflicts && <AcceptButton accepting={accepting} />}
           {againButton}
+          <SnoozeMenu target={{ kind: 'task', id: task.id, wait: kind }} notify={notify} />
           <Opener task={task} onOpen={onOpen} />
         </span>
         <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={1}>{gist(task)}</Text></span>
@@ -107,6 +109,8 @@ export function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
           {actions.accept && <AcceptButton accepting={accepting} primary />}
           <Button variant={actions.accept ? 'secondary' : 'primary'} size="sm" isDisabled={busy || !text.trim()} label={replyLabel} onClick={() => act(tellTask(task, text.trim()))} />
           {againButton}
+          <span className="spacer" />
+          <SnoozeMenu target={{ kind: 'task', id: task.id, wait: kind }} notify={notify} />
         </footer>
       </div>
     </details>
