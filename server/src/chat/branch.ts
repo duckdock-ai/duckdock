@@ -6,7 +6,7 @@ import { CommandError, define, personOf, type Actor } from '../platform/command.
 import { m } from '../platform/i18n.js';
 import { chatBusy, personConversation, sendChat } from './chat.js';
 import { signedBy } from '../people/people.ee.js';
-import { imagesNamed } from './chatTurn.js';
+import { attachedNamed } from './chatTurn.js';
 import { readJson } from '../platform/stored.js';
 
 const place = z.object({ project_id: z.string(), message_id: z.coerce.number().int() });
@@ -106,7 +106,7 @@ export const chatRetry = define({
     const prompt = listChat(conversation.id).findLast((line) => line.role === 'user' && line.uuid);
     if (!prompt) throw new CommandError('conflict', m().nothingToRetry);
     updateConversation(conversation.id, { rewound: prompt.id, resume_at: await retryPoint(project, conversation, prompt) });
-    sendChat(project.id, prompt.text, { images: imagesNamed(imagesOf(prompt)), sender: actor.kind === 'operator' ? actor.person : undefined, conversationId: conversation.id });
+    sendChat(project.id, prompt.text, { images: attachedNamed(imagesOf(prompt)), sender: actor.kind === 'operator' ? actor.person : undefined, conversationId: conversation.id });
     announce({ type: 'chat_cleared', project_id: project.id, person });
   },
 });
