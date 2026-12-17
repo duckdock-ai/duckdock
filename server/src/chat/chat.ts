@@ -38,7 +38,7 @@ import { earlierHint } from '../knowledge/history.js';
 import { knowledgeNear } from '../knowledge/nearFiles.js';
 import { openEpicsLine } from './openEpics.js';
 import { proseRulesText } from '../platform/prose.js';
-import { Turn, attachedNamed, attachedText, saveImages } from './chatTurn.js';
+import { Turn, attachedNamed, attachedText, saveImages, type ChatAttached } from './chatTurn.js';
 import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInputs.js';
 import { Looking, contextLines } from './chatLooking.js';
 import { asks, settleQuestion, type Lane } from './chatQuestions.js';
@@ -370,7 +370,7 @@ export const chatQueue = (conversationId: string) => queuedInputs(conversationId
   return turn.asked ? [{ id: row.id, text: turn.text, images: turn.names, sender: senderName(row), after: turn.after === true }] : [];
 });
 const queuedOne = (conversationId: string, id: string) => queuedInputs(conversationId).find((row) => row.id === id);
-export function unqueueChat(lane: Lane, id: string): Pick<Turn, 'text' | 'images'> | undefined {
+export function unqueueChat(lane: Lane, id: string): { text: string; images: ChatAttached[] } | undefined {
   const found = queuedOne(lane.conversationId, id);
   if (!found) return undefined;
   changeInputs([found.id], { status: 'dropped' });

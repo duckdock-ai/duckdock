@@ -19,7 +19,7 @@ function queued(id: string, text: string, images = [picture]) {
 
 test('a message taken back from the queue comes back with its text and its pictures', () => {
   queued('first', 'Look at this');
-  expect(run(chatUnqueue, { project_id: project.id, id: 'first' }, operator)).toEqual({ text: 'Look at this', images: [picture] });
+  expect(run(chatUnqueue, { project_id: project.id, id: 'first' }, operator)).toEqual({ text: 'Look at this', images: [{ ...picture, name: expect.any(String) }] });
   expect(chatQueue(currentConversation(project.id, signedBy()).id)).toEqual([]);
 });
 

@@ -58,7 +58,7 @@ async function toLead(projectId: string, text: string, actor: Actor, listener: L
   });
   const cut = () => { if (chatBusy(conversationId)) run(chatStop, { project_id: projectId }, actor); };
   try {
-    run(chatSend, { project_id: projectId, request_id: randomUUID(), text }, actor);
+    await run(chatSend, { project_id: projectId, request_id: randomUUID(), text }, actor);
     if (!chatBusy(conversationId)) finish();
     listener.signal.addEventListener('abort', cut, { once: true });
     await finished;
