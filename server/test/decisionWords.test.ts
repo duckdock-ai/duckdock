@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { git, repository } from './instance.js';
 import '../src/flows/dispatcher.js';
-import { createProject, currentConversation, getTask, listAgents, listChat, setTask } from '../src/db.js';
+import { createProject, currentConversation, getTask, listAgents, listChat, setTask, taskThreadOf } from '../src/db.js';
+import { taskDetails } from '../src/chat/leadDesk.js';
 import { echoDecision, onNudge } from '../src/people/attention.js';
 import { run } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
@@ -58,5 +59,17 @@ test('a decision leaves one plain line in the chat, and wakes the lead agent onl
   echoDecision(present(getTask(planned), 'task'), 'Accepted: planned.', true);
   expect(nudged).toHaveLength(1);
   expect(nudged[0]).toContain('propose the agents from the note');
-  expect(listChat(currentConversation(project.id, signedBy()).id).filter((line) => line.role === 'system').map((line) => line.text)).toEqual(['Accepted: plain.', 'Accepted: planned.']);
+  expect(listChat(currentConversation(project.id, signedBy()).id).filter((line) => line.role === 'system')).toEqual([]);
+  const threadOf = (taskId: string) => listChat(taskThreadOf(taskId, signedBy())?.id ?? '').filter((line) => line.role === 'system').map((line) => line.text);
+  expect(threadOf(plain)).toEqual(['Accepted: plain.']);
+  expect(threadOf(planned)).toEqual(['Accepted: planned.']);
+});
+
+test('the line of a decision stays in the thread of the task, and the lead reads it in task_details', () => {
+  const returned = waitingAt('Researcher');
+  const main = currentConversation(project.id, signedBy());
+  setTask(returned, { conversation_id: main.id }, false);
+  echoDecision(present(getTask(returned), 'task'), 'Returned to Researcher with your note: "shorter".', false);
+  expect(listChat(main.id).map((line) => line.text)).not.toContain('Returned to Researcher with your note: "shorter".');
+  expect(taskDetails(present(getTask(returned), 'task'), 5, signedBy()).thread).toEqual(['[DuckDock] Returned to Researcher with your note: "shorter".']);
 });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
-import { addChat, addNotice, closeNotices, closeSubject, deleteNoticesOf, getConversation, getNotice, currentConversation, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
+import { addChat, addNotice, closeNotices, closeSubject, deleteNoticesOf, getConversation, getNotice, openTaskThread, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { midnight, weekAgo } from '../platform/days.js';
 import { authorOnly, waitingOf } from './waiting.js';
@@ -75,8 +75,8 @@ export function takeDecided(projectId: string): string[] {
 export function echoDecision(task: Task, line: string, goesOn: boolean) {
   noteDecided(task.project_id, line);
   const own = task.conversation_id ? getConversation(task.conversation_id) : undefined;
-  const conversation = own ?? currentConversation(task.project_id, task.author || signedBy());
-  addChat(task.project_id, 'system', line, { conversationId: conversation.id });
+  const thread = openTaskThread(task, own?.person_id ?? (task.author || signedBy()));
+  addChat(task.project_id, 'system', line, { conversationId: thread.id });
   if (!own || !goesOn || !task.follow_up) return;
   setTask(task.id, { follow_up: '' }, false);
   nudge(own.id, m().leadFollowUp(line, task.follow_up, handed(task)));
