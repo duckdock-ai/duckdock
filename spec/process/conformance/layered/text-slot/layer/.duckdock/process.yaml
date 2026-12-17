@@ -1,0 +1,4 @@
+version: duckdock.process/v1
+extends: ../base@^1
+params:
+  criteria: The change has a test that failed before it

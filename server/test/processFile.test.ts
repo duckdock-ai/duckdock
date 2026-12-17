@@ -170,6 +170,8 @@ params:
     pipeline: Deliver
     exits:
       rework: Code
+project:
+  pipeline: Deliver
 pipelines:
   - name: Deliver
     steps:
@@ -209,6 +211,9 @@ permissions:
     scope: project
 `;
 
+const tagged = (text: string, tag: string) => text.replaceAll('Deliver', `Deliver ${tag}`).replaceAll('Release only', `Release ${tag}`).replaceAll('Coder base', `Coder ${tag}`);
+const layered = (tag: string, layer = LAYER('../base')) => folderOf({ 'base/.duckdock/process.yaml': tagged(LAYER_BASE, tag), [`base/.duckdock/agents/coder-${tag}.md`]: tagged(BASE_AGENT, tag), [`layer/${PROCESS}`]: tagged(layer, tag) });
+
 function folderOf(files: Record<string, string>): string {
   const folder = mkdtempSync(join(tmpdir(), 'duckdock-layer-'));
   repos.push(folder);
@@ -218,33 +223,57 @@ function folderOf(files: Record<string, string>): string {
 
 test('a layer fills the text, switch and steps parameters of a base in a folder, and every item it brings is marked as the layer\'s', async () => {
   const project = await projectNamed('Layered folder');
-  const root = folderOf({ 'base/.duckdock/process.yaml': LAYER_BASE, 'base/.duckdock/agents/coder-base.md': BASE_AGENT, [`layer/${PROCESS}`]: LAYER('../base') });
+  const root = layered('folder');
   const { resolved } = await layerAt(project, join(root, 'layer'));
-  const flow = resolved.model.pipelines.find((one) => one.name === 'Deliver');
+  const flow = resolved.model.pipelines.find((one) => one.name === 'Deliver folder');
   expect(flow?.steps.map((one) => one.name)).toEqual(['Code', 'Doubt', 'Look', 'Merge it']);
   expect(flow?.steps[1]?.policy?.off).toBe(true);
   expect(flow?.steps[2]?.settings?.criteria).toBe('Tests pass');
   expect(flow?.steps[2]?.next?.pass).toBe('Merge it');
   expect(flow?.steps[3]?.next?.changes).toBe('Code');
   expect(resolved.model.agents[0]?.prompt).toBe('Write the code. Tests pass');
-  expect(resolved.origins).toEqual(expect.objectContaining({ pipelines: ['Release only'], steps: [{ pipeline: 'Deliver', step: 'Merge it' }] }));
+  expect(resolved.origins).toEqual(expect.objectContaining({ pipelines: ['Release folder'], steps: [{ pipeline: 'Deliver folder', step: 'Merge it' }] }));
 });
 
 test('a layer that names the project\'s own repository is laid over the base on its base branch, within the contract range', async () => {
   const project = await projectNamed('Layered own');
   const repo = project.repo_path;
-  for (const [path, text] of Object.entries({ [PROCESS]: LAYER_BASE, '.duckdock/agents/coder-base.md': BASE_AGENT })) { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); }
+  for (const [path, text] of Object.entries({ [PROCESS]: tagged(LAYER_BASE, 'own'), '.duckdock/agents/coder-own.md': tagged(BASE_AGENT, 'own') })) { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); }
   Bun.spawnSync(['git', 'add', '-A'], { cwd: repo });
   Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Base'], { cwd: repo });
   Bun.spawnSync(['git', 'remote', 'add', 'origin', 'git@github.com:Acme/App.git'], { cwd: repo });
-  const own = await layerAt(project, folderOf({ [PROCESS]: LAYER('github:acme/app') }));
-  expect(own.resolved.model.pipelines.map((one) => one.name)).toEqual(['Deliver', 'Release only']);
+  const own = await layerAt(project, folderOf({ [PROCESS]: tagged(LAYER('github:acme/app'), 'own') }));
+  expect(own.resolved.model.pipelines.map((one) => one.name)).toEqual(['Deliver own', 'Release own']);
   await expect(layerAt(project, folderOf({ [PROCESS]: LAYER('github:acme/other') }))).rejects.toThrow(/github:acme\/other/);
   await expect(layerAt(project, folderOf({ [PROCESS]: LAYER('github:acme/app').replace('@^1', '@^2') }))).rejects.toThrow(/1\.2\.0/);
 });
 
 test('a layer that would widen what agents may do is refused', async () => {
   const project = await projectNamed('Layered wide');
-  const root = folderOf({ 'base/.duckdock/process.yaml': LAYER_BASE, 'base/.duckdock/agents/coder-base.md': BASE_AGENT, [`layer/${PROCESS}`]: LAYER('../base').replace('effect: deny', 'effect: allow') });
+  const root = layered('wide', LAYER('../base').replace('effect: deny', 'effect: allow'));
   await expect(layerAt(project, join(root, 'layer'))).rejects.toThrow(/git push/);
+});
+
+test('a project imported with a layer writes out only its base: no item or value of the layer reaches the exported files', async () => {
+  const project = await projectNamed('Layered export');
+  const root = layered('export');
+  const plan = await run(processImport, { project_id: project.id, layer: join(root, 'layer'), dry: true }, operator);
+  expect(plan.refused).toBeNull();
+  expect(plan.items.filter((one) => one.origin === 'layer').map((one) => one.name)).toEqual(expect.arrayContaining(['Release export', 'deny command git push *']));
+  expect(plan.items.find((one) => one.name === 'Deliver export')?.origin).toBe('both');
+  await run(processImport, { project_id: project.id, layer: join(root, 'layer') }, operator);
+  const written = Object.values(filesOf(project)).join('\n');
+  for (const leak of ['Release export', 'Merge it', 'Tests pass', 'git push', 'exit:']) expect(written).not.toContain(leak);
+  for (const kept of ['contract: 1.2.0', 'pass: point:after_pull', 'criteria: "{{params.criteria}}"', 'when: doubt', 'Write the code. {{params.criteria}}']) expect(written).toContain(kept);
+});
+
+test('a layered project raises a notice only when its sources change, and says so when the layer is gone', async () => {
+  const project = await projectNamed('Layered drift');
+  const root = layered('drifting');
+  await run(processImport, { project_id: project.id, layer: join(root, 'layer') }, operator);
+  await processDrift(project.id);
+  expect(openNoticesOf(project.id).filter((one) => one.kind === 'improvement')).toHaveLength(0);
+  rmSync(join(root, 'layer'), { recursive: true, force: true });
+  await processDrift(project.id);
+  expect(openNoticesOf(project.id).find((one) => one.kind === 'improvement')?.text).toContain(join(root, 'layer'));
 });

@@ -1,0 +1,4 @@
+version: duckdock.process/v1
+extends: ../base@^1
+params:
+  second_look: maybe
