@@ -172,7 +172,12 @@ pipelines:
         type: work
         agent: Release
         next:
+          pass: Check after the claim
+      - name: Check after the claim
+        type: check
+        next:
           pass: Publish
+          fail: Claim the release
       - name: Publish
         type: human
         next:
