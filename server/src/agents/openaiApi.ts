@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import { open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
-import { openaiTurn } from './openaiTurn.js';
+import { dataUrl, openaiTurn } from './openaiTurn.js';
 import { modelPort } from './modelPort.js';
 import { openaiSearch } from './webSearch.js';
 
@@ -18,8 +18,9 @@ export const openaiApi = sdkApi<OpenAI>({
     for await (const model of client.models.list()) if (chatModel(model.id)) ids.push(model.id);
     return ids.sort().map((id) => ({ id, name: id }));
   },
-  ask: async (client, { system, prompt }, model) => {
-    const response = await client.responses.create({ model, instructions: system, input: prompt, store: false });
+  ask: async (client, { system, prompt, images = [] }, model) => {
+    const input = images.length ? [{ role: 'user' as const, content: [{ type: 'input_text' as const, text: prompt }, ...images.map((p) => ({ type: 'input_image' as const, image_url: dataUrl(p.type, p.data), detail: 'auto' as const }))] }] : prompt;
+    const response = await client.responses.create({ model, instructions: system, input, store: false });
     return { text: response.output_text.trim(), spent: { tokens_in: response.usage?.input_tokens ?? 0, tokens_out: response.usage?.output_tokens ?? 0 } };
   },
   port: (client) => {

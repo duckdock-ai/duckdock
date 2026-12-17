@@ -41,15 +41,16 @@ const ONE_TURN = 1;
 export interface PricedAnswer { text: string; spent: Priced; model: string }
 const pricedAnswer = (answer: Answered, model: string): PricedAnswer => ({ text: answer.text, spent: pricedOf(model, answer.spent), model });
 
-async function throughRuntime(runtime: AgentRuntime, connection: Connection, { system, prompt, model }: Asked): Promise<PricedAnswer> {
+async function throughRuntime(runtime: AgentRuntime, connection: Connection, { system, prompt, model, images }: Asked): Promise<PricedAnswer> {
   let text = '';
   let answeredBy = model ? modelFor(connection, model) : '';
   let pulse: Pulse | null = null;
   const spec = {
-    cwd: tmpdir(), connectionId: connection.id, prompt, systemPrompt: system, base: 'none' as const, model: model ? modelFor(connection, model) : '',
+    cwd: tmpdir(), connectionId: connection.id, prompt, ...(images?.length ? { images } : {}), systemPrompt: system, base: 'none' as const, model: model ? modelFor(connection, model) : '',
     maxTurns: ONE_TURN, sessionId: null, keep: false, abort: new AbortController(), env: runtime.ownTools ? {} : connectionEnv(connection),
     tools: {}, builtins: [], readsOnly: true, guard: () => ({ allow: false, reason: m().deniedByPolicy }),
   };
+  if (images?.length && !runtime.meets('pictures')) throw new Error(m().picturesNotSeen(runtime.label));
   for await (const ev of runtime.start(spec)) {
     if (ev.type === 'started' && ev.model) answeredBy = ev.model;
     else if (ev.type === 'message') text = ev.text;

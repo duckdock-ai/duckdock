@@ -24,6 +24,9 @@ const MAX_LEARNING_INTERVAL = 1000;
 export const EMBED_MODEL = 'knowledge_embed_model';
 export const EMBED_CONNECTION = 'knowledge_embed_connection';
 const TERMS_MODEL = 'knowledge_terms_model';
+const PICTURES_CAP = 'knowledge_pictures_cap';
+const MAX_PICTURES_CAP = 1000;
+const DEFAULT_PICTURES_CAP = 20;
 const DOUBT_MODEL = 'doubt_model';
 export const MODEL_ROLES = { lead: { model: 'chat_model', connection: 'chat_connection' }, doubt: { model: DOUBT_MODEL, connection: 'doubt_connection' }, terms: { model: TERMS_MODEL, connection: 'knowledge_terms_connection' } } as const;
 export type ModelRole = keyof typeof MODEL_ROLES;
@@ -78,6 +81,7 @@ export const SETTINGS: Setting[] = [
   { key: IMPROVEMENT_DAYS, description: 'How many days pass between two improvement reviews of a project: an agent reads how the work went (review returns, rejections, held and failed steps, refused tools, tokens) and proposes changes to pipelines, prompts, skills and tools for a person to accept. A review runs only when tasks were worked on since the last one. 0 leaves only the review a person starts by hand.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_IMPROVEMENT_DAYS, `0 to ${MAX_IMPROVEMENT_DAYS}`), fallback: String(DEFAULT_IMPROVEMENT_DAYS) },
   { key: REMEMBER_INTERVAL, description: 'How many messages of a person in one conversation with the lead agent pass between two background reviews of that conversation (each reads only the messages since the previous one, in one short call on the model of the memory service role, by default the small model of the knowledge terms), which keep the standing facts said in it: about the person in their notes, about the project in the project knowledge. Runs in every mode of the conversation, with the rights of the person whose conversation it is; what it writes into the project knowledge waits for a person to confirm it, and the conversation shows what was kept. 0, the default, turns it off and leaves only the review a person starts by hand: like the lessons, it is background model work the person turns on.', value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_LEARNING_INTERVAL, `0 to ${MAX_LEARNING_INTERVAL}`), fallback: String(DEFAULT_REMEMBER_INTERVAL) },
   { key: TERMS_MODEL, description: 'Model of the connected agent that writes search terms for every section of a knowledge page, in Russian and English, so that a question finds a page written in other words or another language. A small model is enough. Empty turns this off.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: 'haiku' },
+  { key: PICTURES_CAP, description: `How many pictures and scanned pages of one knowledge document the pictures service model reads without asking, 0 to ${MAX_PICTURES_CAP}. A document with more waits with the estimated price until a person allows it (knowledge.document_read). Pictures already read are never read again.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_PICTURES_CAP, `0 to ${MAX_PICTURES_CAP}`), fallback: String(DEFAULT_PICTURES_CAP) },
   { key: EMBED_MODEL, description: 'Model that turns knowledge into vectors for search by meaning, as the connection names it (for example bge-m3, which finds a page written in another language than the question). Empty means search by words only. Changed with knowledge.vectors, which checks the model with a real request first.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: EMBED_CONNECTION, description: 'Connection (id) whose OpenAI-compatible API turns knowledge into vectors. A connection that is not on this machine sends the text of the knowledge to that service. Changed with knowledge.vectors.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: SETUP_LATER, description: 'Whether the first-run introduction is finished or put away: off opens it (welcome, how DuckDock works, connecting a model, the first project, the first piece of work) over the interface; on leaves only the setup list in Settings → General.', value: z.enum(['on', 'off']), fallback: 'off' },
@@ -127,6 +131,7 @@ export const machineHost = (): string => read(find(HOST));
 
 export const rememberInterval = (): number => Number(read(find(REMEMBER_INTERVAL)));
 export const termsModel = (): string => read(find(TERMS_MODEL));
+export const picturesCap = (): number => Number(read(find(PICTURES_CAP)));
 export const leadRuntime = (): string => read(find(LEAD_RUNTIME));
 export const roleRun = (role: ModelRole): { model: string; connectionId: string | null } => ({ model: read(find(MODEL_ROLES[role].model)), connectionId: read(find(MODEL_ROLES[role].connection)) || null });
 export interface RoleRun { model: string; connectionId: string | null }

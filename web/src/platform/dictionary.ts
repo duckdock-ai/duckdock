@@ -666,6 +666,7 @@ export interface Dict {
       check: string;
       writing: string;
       terms: string;
+      pictures: string;
       background: string;
     };
     taskLimit: string;
@@ -1039,6 +1040,10 @@ export interface Dict {
         about: string;
       };
       commits: {
+        name: string;
+        about: string;
+      };
+      pictures: {
         name: string;
         about: string;
       };
@@ -3573,6 +3578,23 @@ export interface Dict {
           failed: string;
           empty: string;
           too_large: string;
+        };
+        waits: string;
+        parse: {
+          parts: (n: number) => string;
+          recognized: string;
+          skipped: string;
+          reads: { picture: (chars: number) => string; scan: (chars: number) => string };
+          places: { document: () => string; page: (n: number) => string; slide: (n: number) => string; sheet: (name: string) => string; file: (name: string) => string };
+          why: { small: string; format: string; limit: string; large: string; hidden: string; outside: string; off: string; budget: string; failed: string; waiting: string };
+          waiting: (n: number, price: string) => string;
+          read: string;
+          reading: string;
+          off: string;
+          error: (why: string) => string;
+          original: string;
+          more: (n: number) => string;
+          plain: string;
         };
       };
     };

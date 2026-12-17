@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import './core.js';
 import { orm } from './connection.js';
-import { embeddingCache, knowledgeChunks, knowledgeItems, type Chunk, type KnowledgeItem, type KnowledgeSourceId } from './schema/index.js';
+import { embeddingCache, knowledgeChunks, knowledgeItems, pictureReadings, type Chunk, type KnowledgeItem, type KnowledgeSourceId, type PictureReading } from './schema/index.js';
+import type { PictureRead } from '../knowledge/documentShapes.shared.js';
 
-export type { Chunk, KnowledgeItem, KnowledgeItemState, KnowledgeSourceId } from './schema/index.js';
+export type { Chunk, KnowledgeItem, KnowledgeItemState, KnowledgeSourceId, PictureReading } from './schema/index.js';
 export { KNOWLEDGE_SOURCES } from './schema/index.js';
 export type ChunkDraft = Pick<Chunk, 'section' | 'part' | 'heading' | 'text' | 'hash'> & Partial<Pick<Chunk, 'pages' | 'flag'>>;
 export interface ChunkOwner { project_id: string; source: KnowledgeSourceId; ref: string; title: string; changed: number }
@@ -82,12 +83,18 @@ export function trimVectorCache(most: number): void {
 const itemOf = (projectId: string, source: KnowledgeSourceId, ref: string) => and(eq(knowledgeItems.project_id, projectId), eq(knowledgeItems.source, source), eq(knowledgeItems.ref, ref));
 export const knowledgeItemsOf = (projectId: string, source: KnowledgeSourceId): KnowledgeItem[] => orm.select().from(knowledgeItems).where(and(eq(knowledgeItems.project_id, projectId), eq(knowledgeItems.source, source))).orderBy(asc(knowledgeItems.ref)).all();
 export const knowledgeItem = (projectId: string, source: KnowledgeSourceId, ref: string): KnowledgeItem | undefined => orm.select().from(knowledgeItems).where(itemOf(projectId, source, ref)).get();
-export function keepKnowledgeItem(item: Omit<KnowledgeItem, 'indexed'>): void {
-  const row = { ...item, indexed: Date.now() };
+export function keepKnowledgeItem(item: Omit<KnowledgeItem, 'indexed' | 'report'> & { report?: string }): void {
+  const row = { ...item, report: item.report ?? '', indexed: Date.now() };
   orm.insert(knowledgeItems).values(row).onConflictDoUpdate({ target: [knowledgeItems.project_id, knowledgeItems.source, knowledgeItems.ref], set: row }).run();
 }
 export function dropKnowledgeItems(projectId: string, source: KnowledgeSourceId, keep: string[]): string[] {
   const gone = orm.select({ ref: knowledgeItems.ref }).from(knowledgeItems).where(and(eq(knowledgeItems.project_id, projectId), eq(knowledgeItems.source, source), keep.length ? notInArray(knowledgeItems.ref, keep) : undefined)).all().map((row) => row.ref);
   for (const ref of gone) { orm.delete(knowledgeItems).where(itemOf(projectId, source, ref)).run(); dropChunks(projectId, source, ref); }
   return gone;
+}
+
+export const pictureReading = (hash: string, read: PictureRead): PictureReading | undefined => orm.select().from(pictureReadings).where(and(eq(pictureReadings.hash, hash), eq(pictureReadings.read, read))).get();
+export function keepPictureReading(reading: Omit<PictureReading, 'at'>): void {
+  const row = { ...reading, at: Date.now() };
+  orm.insert(pictureReadings).values(row).onConflictDoUpdate({ target: [pictureReadings.hash, pictureReadings.read], set: row }).run();
 }

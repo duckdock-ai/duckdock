@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { runRecords } from './runRecords.js';
-import { getAgent, getProject, getTask, projectSpend, projectSpendByModel, projectSpentSince, spendByPerson, taskSpend, taskSpentWeighted, type Project, type Task } from '../db.js';
+import { dailyBudgetSpent, getAgent, getProject, getTask, projectSpend, projectSpendByModel, spendByPerson, weeklyBudgetSpent, taskSpend, taskSpentWeighted, type Project, type Task } from '../db.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { midnight, weekAgo } from '../platform/days.js';
@@ -18,8 +18,6 @@ function weekScore(projectId: string) {
   const scores = scoresWithin({ since: weekAgo(), until: Date.now() + 1 }, { projectId });
   return { week: sumOf(scores), ...scoreBy(scores) };
 }
-export const dailyBudgetSpent = (project: Project): boolean => project.daily_budget_tokens > 0 && projectSpentSince(project.id, midnight()) >= project.daily_budget_tokens;
-export const weeklyBudgetSpent = (project: Project): boolean => project.weekly_budget_tokens > 0 && projectSpentSince(project.id, weekAgo()) >= project.weekly_budget_tokens;
 function projectOverBudget(project: Project): string {
   if (dailyBudgetSpent(project)) return m().projectBudgetSpent(project.name, project.daily_budget_tokens);
   return weeklyBudgetSpent(project) ? m().projectWeekBudgetSpent(project.name, project.weekly_budget_tokens) : '';

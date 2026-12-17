@@ -1,9 +1,9 @@
 import type { Connection } from '../db.js';
-import type { ModelPort } from './adapters/duckdock/transcript.js';
+import type { ModelPort, Picture } from './adapters/duckdock/transcript.js';
 import type { Billed } from '../shapes/tokens.shared.js';
 import type { Searched } from './webSearch.js';
 
-export interface Asked { system: string; prompt: string; model?: string | undefined; connectionId?: string | null }
+export interface Asked { system: string; prompt: string; images?: Picture[]; model?: string | undefined; connectionId?: string | null }
 export interface Answered { text: string; spent: Billed }
 export interface ListedModel { id: string; name: string }
 export type Reached = Pick<Connection, 'auth' | 'secret' | 'base_url'>;

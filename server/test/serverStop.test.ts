@@ -33,7 +33,7 @@ function slowDocker(): { bin: string; pidFile: string } {
   const bin = mkdtempSync(join(place, 'bin-'));
   const pidFile = join(bin, 'docker.pid');
   const docker = join(bin, 'docker');
-  writeFileSync(docker, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 300\n`);
+  writeFileSync(docker, `#!/bin/sh\necho $$ > "${pidFile}.part" && mv "${pidFile}.part" "${pidFile}"\nexec sleep 300\n`);
   chmodSync(docker, EXECUTABLE);
   return { bin, pidFile };
 }
@@ -74,6 +74,24 @@ test.skipIf(process.platform === 'win32')('SIGTERM stops the programs the server
   server.kill('SIGTERM');
   expect(await Promise.race([server.exited, Bun.sleep(STOP_WAIT_MS).then(() => 'still running')])).toBe(CLEAN_EXIT);
   expect(await until(() => !alive(child), STOP_WAIT_MS)).toBe(true);
+}, TEST_MS);
+
+test.skipIf(process.platform === 'win32')('a program started while the server stops its programs is stopped too before the server exits', async () => {
+  const pidFile = join(mkdtempSync(join(place, 'late-')), 'late.pid');
+  const script = join(place, `late-${Date.now()}.ts`);
+  writeFileSync(script, [
+    `import { spawn } from 'node:child_process';`,
+    `import { writeFileSync } from 'node:fs';`,
+    `const [, , stopModule, pidPath] = process.argv;`,
+    `const { holdChild, stopServer } = await import(stopModule);`,
+    `const start = () => { const child = spawn('sleep', ['300'], { detached: true, stdio: 'ignore' }); holdChild(child); return child; };`,
+    `start().once('exit', () => { writeFileSync(pidPath, String(start().pid)); });`,
+    `await stopServer();`,
+  ].join('\n'));
+  const stopper = Bun.spawn([process.execPath, script, join(import.meta.dir, '../src/platform/serverStop.js'), pidFile], { stdout: 'ignore', stderr: 'pipe' });
+  expect(await Promise.race([stopper.exited, Bun.sleep(STOP_WAIT_MS).then(() => 'still running')])).toBe(CLEAN_EXIT);
+  const late = Number(readFileSync(pidFile, 'utf8').trim());
+  expect(await until(() => !alive(late), STOP_WAIT_MS)).toBe(true);
 }, TEST_MS);
 
 test.skipIf(process.platform === 'win32')('a server whose port is taken stops the programs it already started before it exits', async () => {

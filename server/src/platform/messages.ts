@@ -1007,7 +1007,10 @@ export interface Messages {
     hosts: string;
     askPerson: string;
     tokens: string;
+    pictures: string;
   };
+  picturesNotSeen: (runtime: string) => string;
+  documentNotWaiting: string;
   codexHookUnread: string;
   codexOutOfTurns: (max: number) => string;
   codexUnguarded: (kind: string) => string;

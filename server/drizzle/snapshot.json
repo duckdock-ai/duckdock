@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "4568ebdd-a303-4e2f-9118-794f16efe38b",
+  "id": "81e4f4dd-7571-4515-8307-e779ae7f7e44",
   "prevIds": [
-    "67536a16-5725-417a-8d85-b8ccfd6196a8"
+    "98e11e48-d34b-4e85-b579-7491bbc75e91"
   ],
   "ddl": [
     {
@@ -80,6 +80,10 @@
     },
     {
       "name": "memory_versions",
+      "entityType": "tables"
+    },
+    {
+      "name": "picture_readings",
       "entityType": "tables"
     },
     {
@@ -2164,6 +2168,16 @@
     },
     {
       "table": "knowledge_items",
+      "name": "report",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "knowledge_items",
       "name": "indexed",
       "type": "integer",
       "notNull": true,
@@ -2629,6 +2643,56 @@
       "notNull": true,
       "autoincrement": false,
       "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "picture_readings",
+      "name": "hash",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "picture_readings",
+      "name": "read",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "picture_readings",
+      "name": "model",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "picture_readings",
+      "name": "text",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "picture_readings",
+      "name": "at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -11310,6 +11374,16 @@
       "columns": [
         "memory_id",
         "version"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "picture_readings",
+      "name": "picture_readings_pk",
+      "columns": [
+        "hash",
+        "read"
       ],
       "nameExplicit": false,
       "entityType": "pks"

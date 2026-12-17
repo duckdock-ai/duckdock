@@ -5,7 +5,7 @@ import { DUCKDOCK_HOME } from '../platform/home.js';
 import { Looking } from './chatLooking.js';
 import { CommandError, type PersonRef } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { parseDocument, parserFor, type ParsedDocument } from '../knowledge/documentParsers.js';
+import { parseDocument, parserFor, textOnly, type ParsedDocument } from '../knowledge/documentParsers.js';
 import { ATTACHED_SEP, MAX_ATTACHED, MAX_ATTACHED_BYTES, PICTURE_TYPES, isAttachedName, isPictureName, safeName, shownName } from './attached.shared.js';
 
 export interface ChatImage { type: string; data: string }
@@ -54,7 +54,7 @@ async function readOne(item: unknown): Promise<unknown> {
   if (PICTURE_TYPES[type] || typeof raw.data !== 'string' || !parserFor(name, type)) return item;
   const bytes = Buffer.from(raw.data, 'base64');
   if (bytes.length > MAX_ATTACHED_BYTES) throw new CommandError('invalid', m().chatFileTooBig(name));
-  const parsed = await parseDocument(bytes, name, type);
+  const parsed = textOnly(await parseDocument(bytes, name, type));
   if (parsed.kind === 'unreadable') throw new CommandError('invalid', m().chatFileUnreadable(name, parsed.detail || parsed.reason));
   return { type: TEXT_TYPE, name, data: Buffer.from(asText(parsed)).toString('base64') };
 }
