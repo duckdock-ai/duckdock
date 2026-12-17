@@ -6,7 +6,7 @@ import { git } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
 import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 import { PASS } from '../shapes/pipeline.shared.js';
-import { RESULT, ends, holds, isHeld, waits, type Held, type StepResult } from '../shapes/stepResult.shared.js';
+import { RESULT, ends, holds, isHeld, waitsInPlace, type Held, type StepResult } from '../shapes/stepResult.shared.js';
 import { CHECKS_POLL_MS, checksStep, livePull } from './checksStep.js';
 import { readPull, type PullRead } from './github.js';
 import { asHostConnection } from './repos.js';
@@ -45,7 +45,7 @@ async function mergeFreshBase(task: Task, pull: PullRequestRow, stage: Stage): P
   const refused = await pushToPull(task, pull);
   if (refused) return holds(refused);
   addEvent(task.id, 'system', 'dock', m().refreshMerged(pull.base_ref, (await headOf(task)).slice(0, SHORT_SHA)));
-  return waits(Date.now() + CHECKS_POLL_MS);
+  return waitsInPlace(Date.now() + CHECKS_POLL_MS);
 }
 
 export interface RefreshAt { project: Project; since: number; withinMs: number }
@@ -54,6 +54,7 @@ export async function refreshStep(task: Task, stage: Stage, { project, since, wi
   if (isHeld(fetched)) return fetched;
   if (!(await holdsBase(task))) return mergeFreshBase(task, fetched.pull, stage);
   const read = await checksStep(task, stage, since, withinMs);
+  if (read.kind === RESULT.waits) return waitsInPlace(read.until);
   if (read.kind !== RESULT.ends || read.outcome !== PASS) return read;
   await noteFresh(task, project, stage, true);
   return ends(PASS, { ...read, note: [m().refreshGreen(fetched.pull.base_ref), read.note].filter(Boolean).join('\n') });

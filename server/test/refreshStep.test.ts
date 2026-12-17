@@ -103,10 +103,12 @@ test('green on an old base does not pass: the base is merged in and CI is awaite
   moveBase('other.txt', 'merged meanwhile\n');
   const first = await step(task);
   expect(first.kind).toBe(RESULT.waits);
+  expect(first.kind === RESULT.waits && first.stays).toBe(true);
   const fresh = headOf(origin, BRANCH);
   expect(fresh).not.toBe(old);
   expect(git(worktree, 'merge-base', '--is-ancestor', headOf(origin, BASE), fresh)).toBe('');
-  expect((await step(task)).kind).toBe(RESULT.waits);
+  const pending = await step(task);
+  expect(pending.kind === RESULT.waits && pending.stays).toBe(true);
   conclusions.set(fresh, 'success');
   expect(outcome(await step(task))).toBe('pass');
 }, TEST_WITHIN_MS);
