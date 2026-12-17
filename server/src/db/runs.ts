@@ -79,6 +79,7 @@ export function endRunRow(id: string, status: string, spent: Spent, model = '', 
   orm.update(runs).set({ status, ended: Date.now(), ...spentColumns(spent), ...(model ? { model } : {}), ...failure }).where(eq(runs.id, id)).run();
 }
 export const lastEndedRun = (taskId: string): RunRow | undefined => orm.select().from(runs).where(and(eq(runs.task_id, taskId), sql`${runs.ended} IS NOT NULL`)).orderBy(desc(runs.ended)).limit(1).get();
+export const firstRunStart = (taskId: string): number | undefined => orm.select({ started: runs.started }).from(runs).where(eq(runs.task_id, taskId)).orderBy(runs.started).limit(1).get()?.started;
 export function tasksFailedWith(fingerprint: string, since: number): string[] {
   const rows = orm.selectDistinct({ task: runs.task_id }).from(runs).where(and(eq(runs.fingerprint, fingerprint), gte(runs.ended, since))).all();
   return rows.map((row) => row.task).filter((taskId) => lastEndedRun(taskId)?.fingerprint === fingerprint);

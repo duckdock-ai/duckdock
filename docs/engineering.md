@@ -143,6 +143,7 @@ another direct write.
 | `models` | Model checking and the code graph |
 | `agents` | Agents, connections, runtimes and their adapters |
 | `improve` | Proposals to improve the harness itself from run signals, with their review |
+| `evals` | Eval cases made from finished tasks, runs of them on the evals cells, and their verdicts |
 | `here` | A session where one agent works in a person's folder in place, from the terminal: approvals, the turn, handing work to a task |
 | `notify` | Personal notification settings, the daily digest and the weekly review |
 | `routes` | HTTP routes, known only to the entry |
@@ -160,6 +161,7 @@ another direct write.
 | `agents` | Agents and connections |
 | `projects` | Project settings, code, review of changes |
 | `review` | Change maps, model charts, statecharts |
+| `evals` | Eval cases, runs and their results |
 | `settings` | Workspace settings |
 | `plugins` | The interface parts plugins add |
 | `styles` | DuckDock-only styles, one file per area (§5) |

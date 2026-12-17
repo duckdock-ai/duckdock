@@ -19,3 +19,4 @@ export * from './pullWatches.js';
 export * from './places.js';
 export * from './webhooks.js';
 export * from './apiTokens.js';
+export * from './evals.js';

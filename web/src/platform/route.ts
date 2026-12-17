@@ -18,7 +18,7 @@ export interface Route {
   back: string | null;
 }
 
-const VIEWS: View[] = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'code'];
+const VIEWS: View[] = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'evals', 'code'];
 const FILE_VIEW: View = 'code';
 const PAGE_VIEW: View = 'memory';
 const PAGE = 'page';
