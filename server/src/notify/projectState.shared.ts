@@ -62,6 +62,8 @@ export function acrossProjects(tasks: readonly (Counted & { project_id: string }
   const total = projects.reduce((sum, one) => ({ running: sum.running + one.running, waiting: sum.waiting + one.waiting, stuck: sum.stuck + one.stuck }), NO_COUNTS);
   return { total, projects };
 }
+export const waitingElsewhere = (tasks: readonly (Counted & { project_id: string })[], me: string | null, projectId: string): ProjectCounts[] => acrossProjects(tasks, me).projects.filter((one) => one.project_id !== projectId && one.waiting > 0);
+
 export function countWork(tasks: readonly Counted[], me: string | null, scope: Scope): WorkCounts {
   const counts = { ...NO_COUNTS };
   for (const task of tasks) {

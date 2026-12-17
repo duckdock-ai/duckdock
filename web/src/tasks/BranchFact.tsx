@@ -5,8 +5,17 @@ import { deliveredOf, type Delivered } from '../../../server/src/platform/merge.
 import { api, type Project, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
+import { middleCut } from '../platform/middleCut';
 
 const SHORT_SHA = 7;
+const BRANCH_SHOWN = 28;
+const PATH_SHOWN = 36;
+
+function WorktreePath({ path, notify }: { path: string; notify: (m: string) => void }) {
+  const t = useT();
+  const copy = () => void navigator.clipboard.writeText(path).then(() => notify(t.task.worktreeCopied));
+  return <button type="button" className="branch-path" title={`${t.task.worktreeTitle}: ${path}`} aria-label={t.task.worktreeCopy} onClick={copy}><code>{middleCut(path, PATH_SHOWN)}</code><NavIcon name="copy" /></button>;
+}
 
 function Delivery({ delivered, remote }: { delivered: Delivered; remote: string | null }) {
   const t = useT();
@@ -43,13 +52,12 @@ export function BranchFact({ task, project, notify }: { task: Task; project: Pro
   return (
     <div className="branch-fact">
       <div className="branch-line">
-        <span className="branch-chip" title={branch}><NavIcon name="branch" /><code>{branch}</code></span>
-        <button type="button" className="icon-btn tip" aria-label={t.task.branchCopy} onClick={copy}><NavIcon name="copy" /></button>
+        <button type="button" className="branch-chip" title={`${branch} · ${t.task.branchCopy}`} aria-label={t.task.branchCopy} onClick={copy}><NavIcon name="branch" /><code>{middleCut(branch, BRANCH_SHOWN)}</code></button>
         {web && <a className="icon-btn tip" href={web} target="_blank" rel="noreferrer" aria-label={t.task.branchOpen(new URL(web).hostname)}><NavIcon name="link" /></a>}
       </div>
       <Text type="supporting" color="secondary">{t.task.branchFrom(project.base_branch)}</Text>
       {delivered && delivered.after !== delivered.before && <Delivery delivered={delivered} remote={remote} />}
-      {task.worktree && <code className="branch-path" title={t.task.worktreeTitle}>{task.worktree}</code>}
+      {task.worktree && <WorktreePath path={task.worktree} notify={notify} />}
     </div>
   );
 }

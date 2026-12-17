@@ -535,7 +535,7 @@ function Work({ before, board, project, tasks, state, openTask, me, onOpen, noti
       {board
         ? <Board project={project} tasks={tasks} state={state} openTask={openTask} onOpen={onOpen} notify={notify} onAsk={onAsk} />
         : <Mine before={before} projectId={project.id} tasks={tasks.filter((x) => !x.archived)} state={state} openTask={openTask} me={me} onOpen={onOpen} notify={notify} />}
-      {task && <TaskPanel key={task.id} task={task} project={project} state={state} arriving={drawerCameWith === task.id} onArrived={() => setDrawerCameWith(DRAWER_SHOWN)} onOpen={onOpen} onClose={() => onOpen(null)} notify={notify} />}
+      {task && <TaskPanel key={task.id} task={task} project={state.projects.find((one) => one.id === task.project_id) ?? project} state={state} arriving={drawerCameWith === task.id} onArrived={() => setDrawerCameWith(DRAWER_SHOWN)} onOpen={onOpen} onClose={() => onOpen(null)} notify={notify} />}
     </div>
   );
 }
