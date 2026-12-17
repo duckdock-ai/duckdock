@@ -62,7 +62,7 @@ export type MakeTool = <S extends z.ZodRawShape>(name: string, description: stri
 export const inputProblem = (error: z.ZodError): Said => text(error.issues.map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join('; '));
 export const plainTool: MakeTool = (name, description, shape, handler) => ({
   name, description, shape,
-  handler: async (args) => { const parsed = z.object(shape).safeParse(args); return parsed.success ? handler(parsed.data) : inputProblem(parsed.error); },
+  handler: async (args) => { const parsed = z.strictObject(shape).safeParse(args); return parsed.success ? handler(parsed.data) : inputProblem(parsed.error); },
 });
 export interface Desk {
   project: Project; turn: Turn; lead: Extract<Actor, { kind: 'lead' }>; signal: AbortSignal;
