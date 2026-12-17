@@ -4,7 +4,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 
 const INSTALL = 'curl -fsSL https://raw.githubusercontent.com/duckdock-ai/duckdock/main/install.sh | sh';
 const COPIED_MS = 1600;
-const BAND = ['Task', 'Branch', 'Agent work', 'Review', 'You accept'];
+const BAND = ['You ask', 'Backlog', 'Agent work', 'Checks', 'You decide'];
 
 export function Hero({ children }: { children: ReactNode }): ReactNode {
   const [copied, setCopied] = useState(false);
@@ -18,7 +18,7 @@ export function Hero({ children }: { children: ReactNode }): ReactNode {
   return (
     <section className="hero-doc">
       <p className="hero-kicker">Documentation</p>
-      <h1>Run coding agents through tasks you accept</h1>
+      <h1>Hand work to coding agents from one chat</h1>
       <div className="hero-lede">{children}</div>
       <div className="hero-install">
         <code>{INSTALL}</code>
@@ -26,7 +26,7 @@ export function Hero({ children }: { children: ReactNode }): ReactNode {
       </div>
       <div className="hero-actions">
         <Link className="btn-ink" to="/getting-started/install/">Get started</Link>
-        <Link className="btn-ghost" to="/concepts/pipelines/">How pipelines work</Link>
+        <Link className="btn-ghost" to="/guides/main-chat/">A day in the chat</Link>
       </div>
       <img className="hero-duck" src={duck} alt="" width="120" height="124" />
       <div className="hero-band" aria-hidden="true">

@@ -11,9 +11,7 @@ import { useT } from '../platform/i18n';
 import { Improvements } from './Improvements';
 import { Problems } from './Problems';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
-import { DigestCard } from './Digest';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
-import { showTask, showView } from '../platform/route';
 import { AskList, usePermissions } from '../platform/AskCard';
 import { concerns, type Scope } from '../../../server/src/notify/projectState.shared';
 
@@ -60,8 +58,6 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
           </SegmentedControl>
         )}
       </header>
-
-      <DigestCard here={projectId} onOpen={(ref) => (ref.project_id === projectId ? onOpen(ref.id) : showTask(ref.project_id, ref.id))} onWeek={() => showView('week')} notify={notify} />
 
       {questions.length > 0 && (
         <section className="mine-part" aria-label={t.asks.forMe}>

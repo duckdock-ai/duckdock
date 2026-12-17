@@ -68,17 +68,21 @@ When the route ends, the task is `done`. A failure, a spending limit or a refuse
 
 You can move a task to any state except `running`:
 
-- drag a card to another column of the board, or change its status on the task page;
+- drag a card to another column of the board, pick "Move to …" in the menu of a card or a table row, or change
+  its status on the task page;
+- pick many tasks and move them together with the bar (see [Many tasks at once](./tasks.md#many-tasks-at-once));
 - dropping a card on In progress queues it (`ready`): the dispatcher starts it when a slot is free;
 - moving a running task stops its agent first;
 - accept, return or answer a task that waits for you; see [Review and acceptance](./review-and-acceptance.md);
-- <Label>Stop</Label> puts a running task in `blocked`, with its working copy kept.
+- <Label>Stop</Label> puts a running task in `blocked`, with its working copy kept; <Label>Stop and discuss</Label>
+  does the same and opens the task's thread with the lead agent (see [Stop and discuss](./tasks.md#stop-and-discuss)).
 
 The command behind a move is `task.update` with a `status`; behind a stop, `task.stop`.
 
 ### The lead agent
 
-By changing the status, the lead agent may only park a task in the backlog or queue it. Accepting, returning,
+By changing the status, the lead agent may only park a task in the backlog or queue it. A task it creates stays
+in the backlog until you ask it to start the task, say go, or move it yourself. Accepting, returning,
 stopping or undoing a task needs a person's yes: the lead agent asks in the chat, or proposes a decision with
 options, and the command then runs on behalf of the person who agreed. A message from the lead agent to a
 finished task does not reopen it.

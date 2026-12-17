@@ -13,7 +13,6 @@ import { reach } from './reach.js';
 import { taskApprove } from './reviewCommands.js';
 
 const governing = (task: Task): Task | undefined => governingOf(task, getTask);
-export const autonomyOf = (task: Task): Exclude<Autonomy, ''> => governing(task)?.autonomy || 'supervised';
 
 function stepsUnder(task: Task): Task[] {
   return task.kind === 'epic' ? epicTasks(task.id) : [task];

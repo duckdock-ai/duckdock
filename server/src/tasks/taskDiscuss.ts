@@ -1,12 +1,11 @@
 import { z } from 'zod';
-import { addChat, createConversation, epicTasks, movedBy, openTaskThread, setTask, updateConversation, type Status, type Task } from '../db.js';
+import { addChat, createConversation, epicTasks, movedBy, moverName, openTaskThread, setTask, updateConversation, type Status, type Task } from '../db.js';
 import { signedBy } from '../people/people.ee.js';
-import { CommandError, actorName, allows, define, personOf, type Actor } from '../platform/command.js';
-import { announce, queueChanged } from '../platform/lifecycle.js';
+import { CommandError, define, personOf, type Actor } from '../platform/command.js';
+import { queueChanged } from '../platform/lifecycle.js';
 import { m } from '../platform/i18n.js';
-import { stopRun } from '../flows/agentRun.js';
 import { noteDecided } from '../people/attention.js';
-import { STOPS_AGENT, moveOf } from './taskCommands.js';
+import { moveOf, stopRunning } from './taskCommands.js';
 import { reach } from './reach.js';
 import { eachTask, touchedTasks, type BulkResult } from './taskBulk.js';
 
@@ -17,8 +16,7 @@ function hold(task: Task, actor: Actor): void {
   if (task.kind === 'epic') throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
   const to = PARKED[task.status];
   if (!to) return;
-  if (task.status === 'running' && !allows(actor, STOPS_AGENT)) throw new CommandError('forbidden', m().roleForbids);
-  if (task.status === 'running' && stopRun(task.id)) announce('runOver', { taskId: task.id, how: 'stopped' });
+  stopRunning(task, actor);
   movedBy(task.id, moveOf(actor, m().whyDiscuss), () => setTask(task.id, { status: to, activity: '' }));
 }
 
@@ -28,12 +26,6 @@ function threadFor(tasks: Task[], projectId: string, person: string): string {
   const made = createConversation(projectId, person);
   updateConversation(made.id, { title: m().discussMany(tasks.length) });
   return made.id;
-}
-
-function whoOf(actor: Actor): string {
-  const person = personOf(actor)?.name;
-  if (actor.kind === 'lead') return person ? m().moverLeadFor(person) : m().moverLead;
-  return person ?? (actor.kind === 'operator' ? m().moverPerson : actorName(actor));
 }
 
 export const taskDiscuss = define({
@@ -49,7 +41,7 @@ export const taskDiscuss = define({
     queueChanged();
     const talked = tasks.filter((task) => results.some((r) => r.id === task.id && r.ok));
     const conversationId = threadFor(talked.length ? talked : tasks, projectId, signedBy(personOf(actor)));
-    const line = m().discussLine(whoOf(actor), (talked.length ? talked : tasks).map((task) => task.title));
+    const line = m().discussLine(moverName(moveOf(actor, '')), (talked.length ? talked : tasks).map((task) => task.title));
     noteDecided(conversationId, line);
     const said = addChat(projectId, 'system', line, { conversationId });
     return { conversation_id: conversationId, line_id: said.id, results };

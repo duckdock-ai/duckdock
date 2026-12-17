@@ -58,7 +58,55 @@ Backlog and Queued.
 built from its route: which step stands in which column, where a question or a failure goes. The same list is
 under *Task statuses* in the project settings.
 
-A message to a finished task asks first whether to re-open it: sending it starts the agent on the task again.
+#### Many tasks at once
+
+Tick the cards of the board or the rows of the table (shift-click picks a run, the box of a column or a group
+picks all of it) and a bar shows only the moves at least one of them can take: *Stop and discuss*,
+*Move to backlog*, *Stop*, *Start*, *Move to Done*, archive
+and release. Pointing at a move says how many tasks it skips and why. The menu of one card or row lists
+"Move to …" for each column a person may move it to. The command behind the bar is `tasks.update`, one result per
+task.
+
+#### Stop and discuss
+
+*Stop and discuss*, in the menu of a running or queued task and first in the bar, stops the work to
+talk it over: a running task goes to Stopped with its working copy, branch and agent session kept, a queued one
+goes back to the backlog. For one task its thread with the lead agent opens; for several, one new conversation
+does, and its first line says who stopped what. A stopped task's menu then reads *Continue*, and the
+next run goes on from the kept session. The command is `task.discuss`; the lead agent runs it when you say "stop
+that and let's talk".
+
+### The task panel
+
+A task opens on *Overview*, whatever its state:
+
+- **The route** at the top is the same small diagram the pipeline list draws, with the state of each step:
+  passed, going, waiting for a decision, failed, skipped or not reached, a ×N on a step that ran more than once,
+  and who decides at a person step. Clicking it opens *Run*.
+- **What now.** The head says what the task waits for, with its one main action, or, while it runs, which agent
+  works on which step, what it does now and for how long.
+- **The brief.** Once a step agent starts, Overview shows what it was sent, word for word: the step's
+  instructions, the description, the criteria, the comments and the limits, with the project context folded
+  under it. Before the task starts, the editable description stands there instead.
+- *Where to look*: one chip per place that has something, the report, the changes with files and
+  lines, diagrams, screenshots and runs. Each opens its tab.
+
+Below 900 pixels the wide control gives the task the whole screen.
+
+### The task's thread
+
+*Chat and events* is the one place to talk about a task. It shows, in order of time, the brief each
+step got, what its agents asked and reported, your messages and the lead agent's replies about the task. Each
+person has their own thread with the lead agent per task; nobody sees another person's.
+
+- While a step agent runs, what you write goes to that agent (`task.message`).
+- Otherwise it goes to the lead agent, in your thread, with the task in view and with your rights
+  (`task.talk`). The field's placeholder says which.
+- What waits for you on the task sits at the end of the thread and is answered there with the same buttons as
+  on *For me*: accept, return with a remark, answer the agent's question, run again, the agent's
+  access requests, and the lead agent's proposals and questions.
+- The line of your decision ("Changes applied to main (3 files)") goes into this thread. The main chat keeps
+  only the line that links to the task.
 
 ### What a task carries
 
@@ -91,8 +139,12 @@ DuckDock returns the criteria to it once; a second such report goes on along the
 
 #### Epics
 
-An epic unites the tasks of one goal. It has no route, the dispatcher does not take it, and its status follows
-its tasks: done when all are done. There is one level of nesting: an epic does not go into an epic.
+An epic unites the tasks of one goal. It has no route and the dispatcher does not take it. It stands where its
+tasks are: In progress while any of them works or waits for a person, Done when all are done, Backlog while all
+wait in the backlog or the queue, Stopped when some are stopped and none works. Its lane on the board shows done of
+total. There is one level of nesting: an epic does not go into an epic. *How it runs* on an epic holds
+for its tasks that have no setting of their own; see
+Supervised or autonomous.
 
 ### The working copy
 
@@ -132,6 +184,9 @@ is still no report, the task goes on, and the account records that there was non
 |---|---|
 | `task.create` | Create a task. |
 | `task.update` | Change its fields. |
+| `task.talk` | Write in the task's thread: to the running agent, otherwise to the lead agent in your thread. |
+| `task.discuss` | Stop running or queued tasks to talk them over, and open the thread. |
+| `task.set_autonomy` | Set how the task or epic runs: supervised or autonomous. |
 | `task.message` | Send the task's agent a message. It continues the agent's session; a task that is not running is queued. |
 | `task.steer` | Hand a running agent the messages that wait for it now, instead of after its run. See below. |
 | `task.comment` | Leave a note for the people on the task. It does not wake the agent; the agent sees recent comments the next time it starts. |
@@ -149,7 +204,7 @@ The command API.
 #### Messages while an agent works
 
 A message to a running task waits until the run ends, then the agent continues with it. An agent on
-DuckDock's own runtime can take it mid-run instead: *Send now* in the task chat (`task.steer`)
+DuckDock's own runtime can take it mid-run instead: *Send now* in the task's thread (`task.steer`)
 hands it over, and the agent reads it before its next step. What the run did not read when it ended goes back
 to the waiting messages, so nothing is lost. Claude Code and Codex agents get messages only after their run.
 
@@ -230,17 +285,21 @@ When the route ends, the task is `done`. A failure, a spending limit or a refuse
 
 You can move a task to any state except `running`:
 
-- drag a card to another column of the board, or change its status on the task page;
+- drag a card to another column of the board, pick "Move to …" in the menu of a card or a table row, or change
+  its status on the task page;
+- pick many tasks and move them together with the bar (see Many tasks at once);
 - dropping a card on In progress queues it (`ready`): the dispatcher starts it when a slot is free;
 - moving a running task stops its agent first;
 - accept, return or answer a task that waits for you; see Review and acceptance;
-- *Stop* puts a running task in `blocked`, with its working copy kept.
+- *Stop* puts a running task in `blocked`, with its working copy kept; *Stop and discuss*
+  does the same and opens the task's thread with the lead agent (see Stop and discuss).
 
 The command behind a move is `task.update` with a `status`; behind a stop, `task.stop`.
 
 #### The lead agent
 
-By changing the status, the lead agent may only park a task in the backlog or queue it. Accepting, returning,
+By changing the status, the lead agent may only park a task in the backlog or queue it. A task it creates stays
+in the backlog until you ask it to start the task, say go, or move it yourself. Accepting, returning,
 stopping or undoing a task needs a person's yes: the lead agent asks in the chat, or proposes a decision with
 options, and the command then runs on behalf of the person who agreed. A message from the lead agent to a
 finished task does not reopen it.

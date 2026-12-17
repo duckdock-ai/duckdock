@@ -8,7 +8,7 @@ export interface Work<T> { epics: EpicWork<T>[]; loose: T[]; running: T[]; waiti
 
 export interface StatePage { id: string; title: string; updated: number; task_id: string | null }
 export interface StateArea extends StatePage { pages: number }
-export const CHANGE_KINDS = ['done', 'decision', 'diagram'] as const;
+const CHANGE_KINDS = ['done', 'decision', 'diagram'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export interface StateChange { kind: ChangeKind; id: string; title: string; at: number; task_id: string | null; fresh: boolean }
 export interface StateKnowledge { plan: StatePage | null; areas: StateArea[]; decisions: StatePage[]; decisions_total: number; diagrams: StatePage[] }
@@ -29,7 +29,7 @@ export interface ProjectState extends Partial<StateWork> {
 export const WORK_KINDS = ['running', 'waiting', 'stuck'] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 export type WorkCounts = Record<WorkKind, number>;
-export const NO_COUNTS: WorkCounts = { running: 0, waiting: 0, stuck: 0 };
+const NO_COUNTS: WorkCounts = { running: 0, waiting: 0, stuck: 0 };
 export type Scope = 'mine' | 'team';
 
 export function workKindOf(task: Pick<Counted, 'status' | 'waiting'>): WorkKind | null {
