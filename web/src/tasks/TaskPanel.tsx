@@ -24,6 +24,8 @@ import { PulseNote, tokensText, tokensDetail, tokensOf, tokensCount, tookText } 
 import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
+import { FirstBrief, firstBrief, TaskBrief } from './TaskBrief';
+import { BRIEF_EVENT } from '../../../server/src/flows/stepBrief.shared';
 import { neighbour } from './shownTasks';
 import { NavIcon } from '../platform/icons';
 import { RunStrip, RunView } from './RunView';
@@ -292,11 +294,12 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
   );
 }
 
-function Overview({ task, state, editable, typed, act, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { editable: boolean; typed: string | undefined; act: Act }) {
+function Overview({ task, state, events, editable, typed, act, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { events: TaskEvent[]; editable: boolean; typed: string | undefined; act: Act }) {
   const t = useT();
+  const brief = firstBrief(events);
   return (
     <div className="task-overview">
-      <div {...fieldMark('description')}><TaskDescription task={task} editable={editable} typed={typed} notify={notify} /></div>
+      {(!brief || editable || typed !== undefined) && <div {...fieldMark('description')}><TaskDescription task={task} editable={editable} typed={typed} notify={notify} /></div>}
       <StartValues task={task} state={state} />
       <CallLinks task={task} state={state} />
       {heldBy(task, state.tasks).length > 0 && <section><h3>{t.release.holds(heldBy(task, state.tasks).length)}</h3><ReleaseTasks release={task} tasks={state.tasks} /></section>}
@@ -497,7 +500,7 @@ function TaskChat({ task, project, feed, typed, act, onStop }: { task: Task; pro
       >
         <ChatMessageList density="compact" align="top">
           {events.top}
-          {events.shown.map((e) => <Message key={e.id} e={e} statuses={statuses} />)}
+          {events.shown.map((e) => <Message key={e.id} e={e} statuses={statuses} first={e.id === firstBrief(feed.events)?.id} />)}
           {running && (
             <div className="tool-line working">
               <StatusDot variant="warning" isPulsing label={t.common.working} />
@@ -572,8 +575,8 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <Account task={task} notify={notify} />}
-          {tab === OVERVIEW && <Overview task={task} state={state} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
+          {tab === OVERVIEW && <><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
+          {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} />}
           {tab !== OVERVIEW && tab !== 'chat' && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
@@ -594,11 +597,12 @@ function ToolLine({ event }: { event: TaskEvent }) {
   return <div className="tool-line"><code>{event.text}</code>{ms === undefined ? null : <Text type="supporting" color="secondary" hasTabularNumbers>{tookText(t, ms)}</Text>}</div>;
 }
 const noteTarget = (detail: string | null | undefined) => { try { const read: unknown = JSON.parse(detail || '{}'); return typeof read === 'object' && read !== null && 'to' in read && typeof read.to === 'string' ? read.to : ''; } catch { return ''; } };
-function Message({ e, statuses }: { e: TaskEvent; statuses: ProjectStatus[] }) {
+function Message({ e, statuses, first }: { e: TaskEvent; statuses: ProjectStatus[]; first: boolean }) {
   const t = useT();
   const time = new Date(e.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
   if (e.kind === STATUS_EVENT) return <StatusLine event={e} statuses={statuses} time={time} />;
   if (e.kind === PLAN_EVENT) return <PlanList text={e.detail ?? ''} />;
+  if (e.kind === BRIEF_EVENT) return <TaskBrief event={e} open={first} />;
   if (e.kind === 'tool') return <ToolLine event={e} />;
   if (e.kind === 'tool_error') return <div className="tool-line error"><code>{e.text}</code></div>;
   if (e.kind === 'guardrail') return <div className="guard-line"><Badge variant="warning" label="Guardrail" /> <Text>{e.text}</Text></div>;

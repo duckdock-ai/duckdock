@@ -4,7 +4,8 @@ import { personKey } from '../people/notifySettings.js';
 import { notifySave, notifySettings, notifyTest } from '../notify/notifyCommands.js';
 import { digestSend, digestToday } from '../notify/digest.js';
 import { reportWeek } from '../notify/week.js';
-import { chatBusy, chatHeld, chatQueue } from '../chat/chat.js';
+import { chatBusy, chatHeld, chatQueue, personConversation } from '../chat/chat.js';
+import { signedBy } from '../people/people.ee.js';
 import { chatQuestion } from '../chat/chatQuestions.js';
 import { conversationRemember } from '../chat/remember.js';
 import { personNoteAdd, personNoteRemove, personNotesList } from '../chat/personNotes.js';
@@ -20,7 +21,10 @@ import { currentConversation, listChat, listConversations } from '../db.js';
 import { HTTP, body, command, type Env } from '../platform/http.js';
 
 export function chatRoutes(app: Hono<Env>): void {
-  app.get('/api/projects/:id/chat', (c) => c.json({ messages: listChat(c.req.param('id')), busy: chatBusy(c.req.param('id')), question: chatQuestion(c.req.param('id')), queued: chatQueue(c.req.param('id')), held: chatHeld(c.req.param('id')), rewound: currentConversation(c.req.param('id')).rewound > 0, conversation: currentConversation(c.req.param('id')).id, asides: asidesOf(c.req.param('id')), live: liveTurnOf(c.req.param('id')) }));
+  app.get('/api/projects/:id/chat', (c) => {
+    const open = personConversation(c.req.param('id'), personOf(c.get('actor')));
+    return c.json({ messages: listChat(open.id), busy: chatBusy(open.id), question: chatQuestion(open.id), queued: chatQueue(open.id), held: chatHeld(open.id), rewound: open.rewound > 0, conversation: open.id, mode: open.mode, shared: open.shared === 1, mine: open.person_id === signedBy(personOf(c.get('actor'))), asides: asidesOf(open.id), live: liveTurnOf(open.id) });
+  });
   app.post('/api/projects/:id/chat/aside', async (c) => command(c, chatAside, { ...(await body(c)), project_id: c.req.param('id') }));
   app.delete('/api/projects/:id/chat/aside/:aid', (c) => command(c, chatAsideDismiss, { project_id: c.req.param('id'), id: c.req.param('aid') }));
   app.post('/api/projects/:id/chat/compact', (c) => command(c, chatCompact, { project_id: c.req.param('id') }));
@@ -44,7 +48,11 @@ export function chatRoutes(app: Hono<Env>): void {
   app.post('/api/projects/:id/chat/stop', (c) => command(c, chatStop, { project_id: c.req.param('id') }));
   app.delete('/api/projects/:id/chat', (c) => command(c, chatClear, { project_id: c.req.param('id') }));
 
-  app.get('/api/projects/:id/conversations', (c) => c.json({ current: currentConversation(c.req.param('id')).id, busy: chatBusy(c.req.param('id')), list: listConversations(c.req.param('id'), c.req.query('q') ?? '').map(({ session_id: _s, ...x }) => ({ ...x, context: contextOf({ ...x, session_id: _s }) })) }));
+  app.get('/api/projects/:id/conversations', (c) => {
+    const person = signedBy(personOf(c.get('actor')));
+    const open = currentConversation(c.req.param('id'), person);
+    return c.json({ current: open.id, busy: chatBusy(open.id), list: listConversations(c.req.param('id'), person, c.req.query('q') ?? '').map(({ session_id: _s, ...x }) => ({ ...x, mine: x.person_id === person, context: contextOf({ ...x, session_id: _s }) })) });
+  });
   app.post('/api/projects/:id/conversations/:cid/open', (c) => command(c, conversationOpen, { project_id: c.req.param('id'), id: c.req.param('cid') }));
   app.post('/api/conversations/:cid/remember', (c) => command(c, conversationRemember, { id: c.req.param('cid') }));
   app.get('/api/person/notes', (c) => command(c, personNotesList, {}));

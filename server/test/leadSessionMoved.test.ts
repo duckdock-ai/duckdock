@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
@@ -56,7 +57,7 @@ const { modelFailure } = await import('../src/agents/providers.shared.js');
 
 const LONG_LINE_CHARS = 30_000;
 const EARLY_TURNS = 4;
-const idle = async (id: string) => { while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (projectId: string) => { const id = currentConversation(projectId, signedBy()).id; while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
 const made: { projects: string[]; connections: string[] } = { projects: [], connections: [] };
 afterAll(() => { made.projects.forEach(deleteProject); made.connections.forEach(deleteConnection); });
 const newProject = (name: string) => { const project = createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 }); made.projects.push(project.id); return project; };
@@ -64,7 +65,7 @@ const leadConnection = () => listConnections().find((c) => c.runtime === 'claude
 
 function earlierChat(name: string, turns: number, lineChars: number) {
   const project = newProject(name);
-  const conversation = currentConversation(project.id);
+  const conversation = currentConversation(project.id, signedBy());
   addChat(project.id, 'user', 'Please fix the login page.', { conversationId: conversation.id });
   for (let i = 0; i < turns; i += 1) {
     addChat(project.id, 'agent', `Step ${i}: ${'a'.repeat(lineChars)}`, { conversationId: conversation.id });
@@ -88,7 +89,7 @@ test('a conversation whose session another connection made goes on in a fresh se
   expect(lead?.prompt).toContain(SUMMARY);
   expect(lead?.prompt).toContain('Latest answer about the login page.');
   expect(seen.some((one) => one.system === SUMMARY_SYSTEM && one.prompt.includes('Please fix the login page.'))).toBe(true);
-  const lines = listChat(project.id);
+  const lines = listChat(currentConversation(project.id, signedBy()).id);
   expect(lines.filter((line) => line.role === 'system').map((line) => line.text)).toContain(m().leadSessionMoved);
   expect(lines.some((line) => line.role === 'failure')).toBe(false);
   expect(lines.at(-2)?.text).toBe('Answered.');
@@ -107,7 +108,7 @@ test('a session Claude Code no longer finds is not resumed again: the turn goes 
   expect(fresh?.prompt).toContain('Please fix the login page.');
   expect(fresh?.prompt).toContain('Latest answer about the login page.');
   expect(seen.some((one) => one.system === SUMMARY_SYSTEM)).toBe(false);
-  const lines = listChat(project.id);
+  const lines = listChat(currentConversation(project.id, signedBy()).id);
   expect(lines.some((line) => line.role === 'failure')).toBe(false);
   expect(lines.filter((line) => line.role === 'system').map((line) => line.text)).toContain(m().leadSessionMoved);
   const kept = getConversation(conversation.id)?.session_id;
@@ -121,7 +122,7 @@ test('a failed chat turn says in plain words what Claude Code reported, with its
   const project = newProject('Broken');
   sendChat(project.id, 'Break');
   await idle(project.id);
-  const failure = listChat(project.id).find((line) => line.role === 'failure');
+  const failure = listChat(currentConversation(project.id, signedBy()).id).find((line) => line.role === 'failure');
   const said = failure ? modelFailure(failure.text) : undefined;
   expect(said?.reason).toBe('unknown');
   expect(said?.detail).toBe(`${m().claudeStoppedWith('error_during_execution')}\n${BROKEN}`);

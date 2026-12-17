@@ -8,40 +8,26 @@ import type { View } from '../platform/route';
 import { chooseTheme, THEMES, useThemeChoice } from '../platform/theme';
 import { putIntroAway } from '../platform/SetupChecklist';
 import { FinishStep, type Leave } from './FirstRunFinish';
+import { afterOf, beforeOf, keptBeatOf, progressOf, STEP_BEATS, type Beat, type Needed } from './firstRunBeats';
+import { Progress, StepHead, StepPane, type StepMoves } from './FirstRunFrame';
+import { FirstRunPreview } from './FirstRunPreview';
+import { PipelineStep, useMeet } from './FirstRunPipeline';
 import { ModelStep } from './FirstRunModel';
-import { ProjectStep } from './FirstRunProject';
+import { ProjectStep, useProcessFile } from './FirstRunProject';
 import { KnowledgeStep } from './FirstRunKnowledge';
 import { Duck } from '../platform/Duck';
 
-const BEATS = ['welcome', 'model', 'project', 'knowledge', 'start'] as const;
-type Beat = (typeof BEATS)[number];
 const PLACES = ['lead', 'tasks', 'flows', 'knowledge'] as const;
 type Place = (typeof PLACES)[number];
 const PLACE_VIEW: Record<Place, View> = { lead: 'agents', tasks: 'board', flows: 'pipelines', knowledge: 'memory' };
 const PLACE_ICON: Record<Place, IconName> = { lead: 'chat', tasks: 'board', flows: 'pipelines', knowledge: 'memory' };
 const LEAVE_ANIMATION = 'intro-leave';
-export const HERO_MARK = 64;
+const HERO_MARK = 64;
 const BEAT_KEY = 'duckdock.intro-beat';
-const keptBeat = (): Beat | undefined => BEATS.find((one) => one === localStorage.getItem(BEAT_KEY));
+const keptBeat = (): Beat | undefined => keptBeatOf(localStorage.getItem(BEAT_KEY));
 const quiet = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface FirstRunProps { state: State; project: Project | undefined; onLight: (view: View | null) => void; onCreated: (id: string) => void; onLeave: (leave: Leave) => void; notify: (m: string) => void }
-
-function Beats({ beat, done, onBeat }: { beat: Beat; done: Record<Beat, boolean>; onBeat: (beat: Beat) => void }) {
-  const t = useT();
-  return (
-    <ol className="intro-beats" aria-label={t.firstRun.beatsAria}>
-      {BEATS.map((one, n) => (
-        <li key={one}>
-          <button type="button" className={`intro-beat${one === beat ? ' on' : ''}${done[one] ? ' done' : ''}`} aria-current={one === beat ? 'step' : undefined} aria-label={t.firstRun.beats[one]} onClick={() => onBeat(one)}>
-            <span className="intro-beat-mark" aria-hidden="true">{done[one] && one !== beat ? <NavIcon name="check" /> : n + 1}</span>
-            <span className="intro-beat-name">{t.firstRun.beats[one]}</span>
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 function Yours() {
   const t = useT();
@@ -92,49 +78,52 @@ function Welcome({ onBegin, onLight }: { onBegin: () => void; onLight: (view: Vi
   );
 }
 
-function StepHead({ title, line }: { title: string; line: string }) {
-  return (
-    <header className="intro-head">
-      <h1 className="intro-title small">{title}</h1>
-      <p className="intro-line">{line}</p>
-    </header>
-  );
-}
-
-function Later({ label, onClick }: { label: string; onClick: () => void }) {
-  return <footer className="intro-foot quiet"><Button variant="ghost" label={label} onClick={onClick} /></footer>;
+function useBeat(state: State, project: Project | undefined) {
+  const emptyOnly = state.setup_later && !project;
+  const [beat, setBeat] = useState<Beat>(() => keptBeat() ?? (emptyOnly ? 'project' : 'welcome'));
+  const show = (to: Beat) => { localStorage.setItem(BEAT_KEY, to); setBeat(to); };
+  const done: Record<Needed, boolean> = { model: state.connections.some((c) => c.ok), project: !!project, knowledge: !!project && (project.knowledge_globs ?? '[]') !== '[]' };
+  const moves = (from: Beat): StepMoves => ({ onBack: () => show(beforeOf(from) ?? from), onNext: () => show(afterOf(from) ?? from) });
+  return { beat, show, done, moves, emptyOnly };
 }
 
 export function FirstRun({ state, project, onLight, onCreated, onLeave, notify }: FirstRunProps) {
   const t = useT();
-  const emptyOnly = state.setup_later && !project;
-  const [beat, setBeat] = useState<Beat>(() => keptBeat() ?? (emptyOnly ? 'project' : 'welcome'));
+  const { beat, show, done, moves, emptyOnly } = useBeat(state, project);
+  const read = useProcessFile(project);
+  const meet = useMeet();
   const [leaving, setLeaving] = useState<Leave | null>(null);
-  const modelDone = state.connections.some((c) => c.ok);
-  const show = (to: Beat) => { localStorage.setItem(BEAT_KEY, to); setBeat(to); };
-  const done: Record<Beat, boolean> = { welcome: beat !== 'welcome', model: modelDone, project: !!project, knowledge: !!project && (project.knowledge_globs ?? '[]') !== '[]', start: false };
   useEffect(() => () => onLight(null), [onLight]);
-  const next = (from: Beat) => show(from === 'welcome' && !modelDone ? 'model' : from !== 'project' && from !== 'knowledge' && !project ? 'project' : from === 'project' && project ? 'knowledge' : 'start');
   const finish = (how: Leave) => { localStorage.removeItem(BEAT_KEY); putIntroAway(true).catch((e: Error) => notify(e.message)); onLeave(how); };
   const leave = (how: Leave) => {
     onLight(null);
     if (quiet()) finish(how); else setLeaving(how);
   };
   const ended = (e: AnimationEvent<HTMLElement>) => { if (leaving && e.animationName === LEAVE_ANIMATION && e.target === e.currentTarget) finish(leaving); };
+  const words = t.firstRun;
+  const n = STEP_BEATS.findIndex((one) => one === beat) + 1;
   const steps: Record<Beat, ReactNode> = {
-    welcome: <Welcome onBegin={() => next('welcome')} onLight={onLight} />,
-    model: <><StepHead title={t.firstRun.modelTitle} line={t.firstRun.modelLine} /><ModelStep connections={state.connections} onNext={() => next('model')} notify={notify} />{!modelDone && <Later label={t.firstRun.connectLater} onClick={() => next('model')} />}</>,
-    project: <><StepHead title={t.firstRun.projectTitle} line={t.firstRun.projectLine} /><ProjectStep project={project} connections={state.service_connections} notify={notify} onCreated={(id) => { onCreated(id); show('knowledge'); }} onNext={() => next('project')} />{!project && !emptyOnly && <Later label={t.firstRun.projectLater} onClick={() => show('start')} />}</>,
-    knowledge: <><StepHead title={t.firstRun.knowledgeTitle} line={t.firstRun.knowledgeLine} /><KnowledgeStep project={project} onNext={() => show('start')} notify={notify} /><Later label={t.firstRun.knowledgeLater} onClick={() => show('start')} /></>,
-    start: <FinishStep state={state} project={project} done={done} onModel={() => show('model')} onLeave={leave} notify={notify} />,
+    welcome: null,
+    model: <><StepHead n={n} title={words.modelTitle} line={words.modelLine} /><ModelStep connections={state.connections} nav={moves('model')} notify={notify} /></>,
+    project: <><StepHead n={n} title={words.projectTitle} line={words.projectLine} /><ProjectStep project={project} read={read} connections={state.service_connections} notify={notify} onCreated={onCreated} nav={moves('project')} /></>,
+    knowledge: <><StepHead n={n} title={words.knowledgeTitle} line={words.knowledgeLine} /><KnowledgeStep project={project} nav={moves('knowledge')} notify={notify} /></>,
+    pipeline: <><StepHead n={n} title={words.onboard.pipeline.title} line={words.onboard.pipeline.line} /><PipelineStep state={state} project={project} read={read} meet={meet} nav={moves('pipeline')} /></>,
+    start: <FinishStep state={state} project={project} done={done} onBeat={show} onLeave={leave} notify={notify} nav={moves('start')} />,
   };
+  if (beat === 'welcome') {
+    return (
+      <main className={`intro${leaving ? ' leaving' : ''}`} aria-label={words.aria} onAnimationEnd={ended}>
+        <div className="intro-top"><span />{<Button variant="ghost" size="sm" label={words.skip} onClick={() => leave({ view: 'mine' })} />}</div>
+        <section className="intro-column beat-welcome"><Welcome onBegin={() => show('model')} onLight={onLight} /></section>
+      </main>
+    );
+  }
   return (
-    <main className={`intro${leaving ? ' leaving' : ''}`} aria-label={t.firstRun.aria} onAnimationEnd={ended}>
-      <div className="intro-top">
-        <Beats beat={beat} done={done} onBeat={(to) => show(to)} />
-        {!emptyOnly && beat !== 'start' && <Button variant="ghost" size="sm" label={t.firstRun.skip} onClick={() => leave({ view: 'mine' })} />}
-      </div>
-      <section key={beat} className={`intro-column beat-${beat}`}>{steps[beat]}</section>
+    <main className={`intro intro-split${leaving ? ' leaving' : ''}`} aria-label={words.aria} onAnimationEnd={ended}>
+      <StepPane key={beat} top={<><Progress segments={progressOf(beat, done)} onBeat={show} />{!emptyOnly && <Button variant="ghost" size="sm" label={words.skip} onClick={() => leave({ view: 'mine' })} />}</>}>
+        {steps[beat]}
+      </StepPane>
+      <FirstRunPreview beat={beat} state={state} project={project} read={read} meet={meet} />
     </main>
   );
 }

@@ -20,6 +20,8 @@ export const chat = sqliteTable('chat', {
 export const conversations = sqliteTable('conversations', {
     id: text().primaryKey(),
     project_id: projectId(),
+    person_id: text().notNull().default(''),
+    shared: integer().notNull().default(0),
     title: text().notNull().default(''),
     session_id: text(),
     session_runtime: text().notNull().default(''),
