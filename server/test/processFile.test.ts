@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { projectCreate } from '../src/admin/projectSetup.js';
-import { processDrift, processExport, processImport } from '../src/admin/processCommands.js';
+import { processDrift, processExport, processImport, processRead } from '../src/admin/processCommands.js';
 import { agentCreate } from '../src/agents/agentCommands.js';
 import { pipelineSave, projectPipelineSet } from '../src/flows/pipelineCommands.js';
 import { permissionRuleSet } from '../src/flows/permissionCommands.js';
@@ -143,3 +143,16 @@ test('the check for CI refuses a file whose pipeline would not be published and 
   expect(`${broken.stdout.toString()}${broken.stderr.toString()}`).toContain('nope');
   for (const dir of repos) rmSync(dir, { recursive: true, force: true });
 }, CHECK_WITHIN_MS);
+
+test('the process file on the base branch is read as it is, and a repository without one reads as empty', async () => {
+  const from = await described('read');
+  const files = filesOf(from);
+  expect(await run(processRead, { project_id: from.id }, operator)).toEqual({ main: PROCESS, files: {} });
+  const repo = from.repo_path;
+  for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); }
+  Bun.spawnSync(['git', 'add', '-A'], { cwd: repo });
+  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'Process'], { cwd: repo });
+  const read = await run(processRead, { project_id: from.id }, operator);
+  expect(read.main).toBe(PROCESS);
+  expect(read.files).toEqual(files);
+});
