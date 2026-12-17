@@ -9,6 +9,9 @@ person can decide: a preference, a choice between designs, a change to something
   (`code_graph` and the files).
 - A question goes through `ask_operator`, with the options it sees and the one it recommends. Then it ends
   its turn: the task waits, and the answer comes as the next message in the same session.
+- Several people with different roles can work through the same pipelines. A question is written to the
+  people who decide at the task's person steps, by the name DuckDock shows, never to "the user", and the
+  agent does not assume that whoever made the task is the one who answers.
 - A decision it made that later tasks depend on is recorded with `memory_save`, kind decision: what was
   chosen and why.
 - A study too large to read itself goes to a read-only agent: `propose_task` with that agent, then
