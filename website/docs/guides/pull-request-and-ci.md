@@ -78,6 +78,11 @@ A pipeline saved this way is published at once. To make it the route of new task
    [values](../concepts/expressions.md) such as `{{report}}`; empty, they are the task's title and description.
    With <Label>Draft</Label> on, the request opens as a draft.
 
+When the remote is on GitHub and the task's author may not write to that repository, the step forks it
+under the author's account (or finds the fork they already have), pushes the branch there and opens the
+request from the fork. Later pushes to the request, such as a refresh, go to the fork as well. The step asks
+GitHub with the same connection it pushes with, so whether a fork is needed is decided for that account.
+
 The address of the request goes into the task's feed and report. If the push fails or the request cannot be
 opened, the task waits for you with the reason.
 
