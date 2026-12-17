@@ -1,6 +1,5 @@
 import { addEvent, type Project, type PullRequestRow, type Stage, type Task } from '../db.js';
 import { EVIDENCE_SOURCE, recordEvidence } from '../flows/evidence.js';
-import { pushToPull } from '../flows/hosting.js';
 import { commitPending } from '../platform/git.js';
 import { git } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
@@ -11,7 +10,7 @@ import { CHECKS_POLL_MS, checksStep, livePull } from './checksStep.js';
 import { readPull, type PullRead } from './github.js';
 import { asHostConnection } from './repos.js';
 import { watchLimitsOf } from './watch.js';
-import { baseHead, fetchBase, holdsBase, mergeBase } from './watchRead.js';
+import { baseHead, fetchBase, holdsBase, UP_TO_BASE, upToBase } from './watchRead.js';
 
 export const REFRESH_CONFLICT = 'conflict';
 export const FRESH_STALE = 'stale';
@@ -39,11 +38,10 @@ async function noteFresh(task: Task, project: Project, stage: Stage, passed: boo
 
 async function mergeFreshBase(task: Task, pull: PullRequestRow, stage: Stage): Promise<StepResult> {
   await commitPending(task);
-  const merged = await mergeBase(task, pull, watchLimitsOf(task));
-  if (!merged.clean && merged.held.length) return holds(m().refreshProtected(stage.name, merged.held.join(', ')));
-  if (!merged.clean) return ends(REFRESH_CONFLICT, { note: m().refreshConflict(stage.name, pull.base_ref), input: m().watchFixConflict(pull.base_ref, merged.files.join(', ')) });
-  const refused = await pushToPull(task, pull);
-  if (refused) return holds(refused);
+  const up = await upToBase(task, pull, watchLimitsOf(task));
+  if (up.kind === UP_TO_BASE.protected) return holds(m().refreshProtected(stage.name, up.files.join(', ')));
+  if (up.kind === UP_TO_BASE.conflict) return ends(REFRESH_CONFLICT, { note: m().refreshConflict(stage.name, pull.base_ref), input: m().watchFixConflict(pull.base_ref, up.files.join(', ')) });
+  if (up.kind === UP_TO_BASE.refused) return holds(up.text);
   addEvent(task.id, 'system', 'dock', m().refreshMerged(pull.base_ref, (await headOf(task)).slice(0, SHORT_SHA)));
   return waitsInPlace(Date.now() + CHECKS_POLL_MS);
 }

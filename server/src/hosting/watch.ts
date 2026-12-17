@@ -1,6 +1,6 @@
 import { addEvent, changeWatch, getTask, liveWatchOf, pullsOfTask, setTask, startWatch, taskReport, watchOf, watchPending, watchProblems, watchReacted, type PullRequestRow, type PullWatchRow, type Stage, type Task } from '../db.js';
 import { routeIfAny } from '../flows/dispatcher.js';
-import { addPushGate, pushToPull } from '../flows/hosting.js';
+import { addPushGate } from '../flows/hosting.js';
 import { git } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
 import { queueChanged, when } from '../platform/lifecycle.js';
@@ -17,7 +17,7 @@ import { allCheckRuns, allStatuses, checksVerdict } from './githubChecks.js';
 import { limitsOf, protectedOf, watchSpan, type WatchLimits } from './watchLimits.js';
 import { matchWords, replaceTemplateRules, type TemplateRule } from '../flows/permissionTemplates.js';
 import { DUCKDOCK_IDENTITY } from '../platform/gitRun.js';
-import { changedFilesSince, conflicting, failedChecks, fetchBase, mergeBase, openThreads, sameAsBase, type Found, type Seen } from './watchRead.js';
+import { changedFilesSince, conflicting, failedChecks, fetchBase, openThreads, sameAsBase, UP_TO_BASE, upToBase, type Found, type Seen } from './watchRead.js';
 
 export const FIX_OUTCOME = 'fix';
 const REACTED_KEPT = 200;
@@ -62,14 +62,12 @@ function noteTried(task: Task, problems: WatchProblem[]): WatchProblem[] {
   return problems.map((one) => (one.fixing ? { ...one, fixing: false, tried: [...one.tried, summary || m().watchTriedNothing].slice(-TRIED_KEPT) } : one));
 }
 
-export async function baseConflict(task: Task, pull: PullRequestRow, fresh: PullRead, limits: WatchLimits): Promise<Found | null> {
-  const sign = `conflict@${fresh.head.sha}`;
-  const merged = await mergeBase(task, pull, limits);
-  const found = { key: CONFLICT_KEY, sign, kind: 'conflict' as const, title: pull.base_ref, flaky: '' };
-  if (!merged.clean && merged.held.length) return { ...found, detail: merged.held.join('\n'), person: m().watchProtectedReason, files: merged.held };
-  if (!merged.clean) return { ...found, detail: merged.files.join('\n'), person: '', files: merged.files };
-  const refused = await pushToPull(task, pull);
-  if (refused) return { ...found, detail: refused, person: m().watchProtectedReason };
+export async function baseConflict(task: Task, pull: PullRequestRow, fresh: PullRead, limits: WatchLimits): Promise<Found> {
+  const found = { key: CONFLICT_KEY, sign: `conflict@${fresh.head.sha}`, kind: 'conflict' as const, title: pull.base_ref, flaky: '' };
+  const up = await upToBase(task, pull, limits);
+  if (up.kind === UP_TO_BASE.protected) return { ...found, detail: up.files.join('\n'), person: m().watchProtectedReason, files: up.files };
+  if (up.kind === UP_TO_BASE.conflict) return { ...found, detail: up.files.join('\n'), person: '', files: up.files };
+  if (up.kind === UP_TO_BASE.refused) return { ...found, detail: up.text, person: m().watchProtectedReason };
   say(task, m().watchBaseMerged(pull.base_ref));
   return { ...found, detail: '', person: '', settled: m().watchBaseMerged(pull.base_ref) };
 }
