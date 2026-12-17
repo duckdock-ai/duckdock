@@ -1,7 +1,8 @@
 import type { RunFailed } from '../db.js';
 import type { Opened } from '../places/place.js';
 import { z } from 'zod';
-import { announce } from '../platform/lifecycle.js';
+import { announce, type Lifecycle } from '../platform/lifecycle.js';
+import { stepEnds } from './flow.js';
 import { type StepType } from './steps.js';
 import { type RunOutcome } from './runtools.js';
 import { type ToolContext } from '../knowledge/memory.js';
@@ -21,7 +22,8 @@ export function untrack(taskId: string, state: Active) {
   all?.delete(state);
   if (!all?.size) active.delete(taskId);
 }
-export function dropRuns(taskId: string): boolean {
+type RunEnd = Exclude<Lifecycle['runOver']['how'], 'done'>;
+function dropRuns(taskId: string): boolean {
   const all = [...(active.get(taskId) ?? [])].filter((a) => !a.detached);
   for (const a of all) {
     a.detached = true;
@@ -29,11 +31,17 @@ export function dropRuns(taskId: string): boolean {
   }
   return all.length > 0;
 }
-export function stopRun(taskId: string): boolean {
-  if (!dropRuns(taskId)) return false;
-  announce('runOver', { taskId, how: 'stopped' });
+export function endRun(taskId: string, how: RunEnd = 'stopped'): boolean {
+  const live = dropRuns(taskId);
+  const task = getTask(taskId);
+  const waits = task?.status === 'running' && !!task.wake;
+  if (!live && !waits && how !== 'deleted') return false;
+  if (waits) setTask(taskId, { wake: null }, false);
+  if (waits && !live) stepEnds(taskId, { status: 'stopped' });
+  announce('runOver', { taskId, how });
   return true;
 }
+export const stopRun = (taskId: string): boolean => endRun(taskId);
 const listening = (taskId: string) => [...(active.get(taskId) ?? [])].filter((a) => !a.detached && a.listens);
 export const steerable = (taskId: string): boolean => listening(taskId).length > 0;
 export const steeredNow = (taskId: string): boolean => listening(taskId).some((a) => a.steered === true);
