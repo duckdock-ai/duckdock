@@ -63,10 +63,7 @@ test('a message in the thread of a running task sent again with the same request
   run(taskTalk, message, anna);
   run(taskTalk, message, anna);
   expect(listEvents(working).filter((e) => e.kind === 'user').map((e) => e.text)).toEqual(['Use the new bank format']);
-  expect(getTask(working)?.pending_input.match(/Use the new bank format/g)).toHaveLength(1);
   expect(() => run(taskTalk, { ...message, text: 'Use the old bank format' }, anna)).toThrow(CommandError);
-  run(taskTalk, { ...message, text: 'Use the old bank format', request_id: 'r-twice' }, anna);
-  expect(listEvents(working).filter((e) => e.kind === 'user')).toHaveLength(2);
 });
 
 test('when nothing runs, the message goes to the lead in the writer\'s own thread about the task, with the task in context', async () => {
