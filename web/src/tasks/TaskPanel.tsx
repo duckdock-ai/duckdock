@@ -175,7 +175,7 @@ function PanelControls({ task, wide, onWide, rail, onRail, onOpen, onClose, noti
   const step = (by: 1 | -1) => { const next = neighbour(task.id, by); if (next) { leftTasks(); onOpen(next); } };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (inDialog(e.target)) return;
+      if (e.defaultPrevented || inDialog(e.target)) return;
       if (e.key === 'Escape' && !typingIn(e.target)) onClose();
       else if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
       else if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); step(1); }
