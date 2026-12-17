@@ -44,6 +44,7 @@ function noteMove(task: Task, from: Status, given?: Mover) {
 }
 
 export const listTasks = (): Task[] => orm.select().from(tasks).orderBy(asc(tasks.updated)).all();
+export const projectTasks = (projectId: string): Task[] => orm.select().from(tasks).where(eq(tasks.project_id, projectId)).orderBy(asc(tasks.updated)).all();
 export const getTask = (id: string): Task | undefined => orm.select().from(tasks).where(eq(tasks.id, id)).get();
 export function noteReport(taskId: string, part: TaskReport) {
   const task = getTask(taskId);
