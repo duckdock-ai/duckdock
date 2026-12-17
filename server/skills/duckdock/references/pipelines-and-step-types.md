@@ -38,6 +38,7 @@ merge: DuckDock merges the task branch into the target branch, after bringing th
   - merge_title: The commit title; values such as {{report}} can be inserted.
   - merge_body: The commit text; values can be inserted.
   - merge_sync (on | off; default on): Bring the target into the task branch and run the project check again before merging.
+  - merge_through (branch | pull; default branch): branch: DuckDock merges the branch itself; pull: the service merges the task's open pull request, and only at the exact head the task checked, so a push from elsewhere stops it.
   - merge_cleanup (on | off; default off): Remove the working copy and the branch after the merge, when nothing unsaved is left.
 wait: The task waits some minutes or until a time, holding no slot, and goes on by itself. performed by dock; outcomes: pass → next
   settings:
@@ -52,6 +53,7 @@ pull: DuckDock pushes the task branch and opens a pull request, or updates the o
   - into: The branch the pull request targets; empty means the base branch.
   - pull_title: The pull request title; empty means the task title.
   - pull_body: The pull request description; empty means the task description.
+  - pull_branch: The branch the pull request comes from, such as chore/release-{{task.inputs.version}}; empty means the task branch.
   - pull_draft (on | off; default off): on: open the pull request as a draft.
 watch: DuckDock keeps the open pull request healthy until it is merged, closed or the days run out: re-runs flaky checks, sends failures and remarks to the worker, merges the base in; it never merges, approves or force-pushes. performed by dock; outcomes: pass → next, fix → author (counts as a rework round)
   settings:
@@ -61,12 +63,17 @@ watch: DuckDock keeps the open pull request healthy until it is merged, closed o
   - watch_to_person (default redesign | comment | \b(redesign|re-?architect|rethink|different approach|start over)\b, security | comment | \b(security|vulnerab|CVE-\d|injection|XSS|CSRF|leaks? (a )?secret), security | check | \b(codeql|security|secret scanning|dependency review)\b, design debate | comment | \b(I disagree|not convinced|let'?s discuss|debatable|trade-?offs?)\b): Lines of "reason | comment or check | pattern"; a match goes to a person, not to the worker.
   - watch_flaky (default ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN, socket hang up, \b(502|503|504) (Bad Gateway|Service Unavailable|Gateway Time-?out), API rate limit|rate limit exceeded, The runner has received a shutdown signal, lost communication with the server, Could not resolve host, TLS handshake timeout, No space left on device): Patterns in a failed check's log that make it worth a re-run instead of a fix.
   - watch_never: Commands the worker must not run while watching, one per line, added to merge, approve, auto-merge and force-push.
+  - watch_until (merged | green; default merged): merged: watch until the pull request is merged or closed; green: go on once the checks are green on the head and nothing waits for a fix, so that later steps can refresh and merge it.
   - watch_repeats (default 2): In how many pull requests a remark of one kind must come before the event review.repeated.
 checks: DuckDock waits for the CI checks of the task's pull request on the exact commit the task pushed; by default only the checks the branch rules require, so an optional check that fails does not fail the task; a required failure goes back to the worker. performed by dock; outcomes: pass → next, fail → author (counts as a rework round); proves the work
   settings:
   - checks_scope (required | all; default required): required: wait for the checks the branch protection and rulesets of the target branch require; all: every check of the commit.
   - checks_without_rules (all | hold; default all): When the target branch requires no checks: all waits for every check; hold stops and asks the person.
-refresh: DuckDock merges the current target branch into the task branch, pushes it to the pull request and waits for the CI checks on that new head; it passes only when the checks are green on a head that contains the current target, and merges again when the target moves meanwhile. A conflict goes back to the worker with the files; a required failure goes back to the worker. performed by dock; outcomes: pass → next, conflict → author (counts as a rework round), fail → author (counts as a rework round); proves the work
+refresh: DuckDock merges the current target branch into the task branch, pushes it to the pull request and waits for the CI checks on that new head; it passes only when the checks are green on a head that contains the current target, and merges again when the target moves meanwhile. A conflict goes back to the worker with the files; a required failure goes back to the worker. performed by dock; outcomes: pass → next, conflict → author (counts as a rework round), fail → author (counts as a rework round); records evidence: fresh; proves the work
+  settings:
+  - checks_scope (required | all; default required): required: wait for the checks the branch protection and rulesets of the target branch require; all: every check of the commit.
+  - checks_without_rules (all | hold; default all): When the target branch requires no checks: all waits for every check; hold stops and asks the person.
+fresh: A gate checked by code before a merge: DuckDock fetches the target branch and passes only when the pull request head is the commit the task made, contains the current target, and its CI checks are green. It changes nothing; otherwise it goes out by stale, which should lead to a refresh step. performed by dock; outcomes: pass → next, stale → author (counts as a rework round); records evidence: fresh
   settings:
   - checks_scope (required | all; default required): required: wait for the checks the branch protection and rulesets of the target branch require; all: every check of the commit.
   - checks_without_rules (all | hold; default all): When the target branch requires no checks: all waits for every check; hold stops and asks the person.
@@ -366,6 +373,7 @@ here; a plugin can add more through the same registry.
 | `pull` | DuckDock | Pushes the task branch and opens a pull request. | `pass` |
 | `checks` | DuckDock | Waits for the checks of the pull request. | `pass`, `fail` |
 | `watch` | DuckDock | Keeps the pull request healthy until it is merged or closed. | `pass`, `fix` |
+| `fresh` | DuckDock | Passes only when CI is green on a head that contains the current base. Checked by code. | `pass`, `stale` |
 | `refresh` | DuckDock | Merges the current base into the branch and waits for green CI on that head. | `pass`, `conflict`, `fail` |
 | `environment` | DuckDock | Refreshes the project's environments. | `pass`, `fail` |
 | `service` | DuckDock | Does a ready action in a connected service. | `pass`, `fail` |
@@ -392,6 +400,7 @@ line anywhere.
 | `changes` from `human` | The first step of the pipeline. | |
 | `fail` | The author. | A rework round and a failure. |
 | `conflict` | The author. | A rework round. |
+| `stale` from `fresh` | The author; draw it to a `refresh` step. | |
 
 #### Words used below
 
@@ -502,6 +511,7 @@ at a time, in order.
 | `merge_title`, `merge_body` | `Merge <branch>: <task>` | The commit title and text; values can be inserted, such as `{{report}}`. |
 | `merge_sync` | `on` | Bring the target in and run the project check first, so what is merged was checked. |
 | `merge_cleanup` | `off` | Remove the task's working copy and branch afterwards, only when nothing unsaved is left in it. |
+| `merge_through` | `branch` | `branch`: DuckDock merges the branch itself. `pull`: the service merges the task's open pull request at exactly the head the task checked (`merge`, `squash` or `rebase`); a push from elsewhere makes the service refuse, and the task waits for you. |
 
 - **Outcomes:** `pass`; `conflict` returns the task to its author; `fail` returns it when the check no longer
   passes after the target was brought in.
@@ -532,6 +542,7 @@ branch is only updated.
 | `pull_title` | no | The title; values can be inserted. Empty means the task's title. |
 | `pull_body` | no | The description. Empty means the task's description; `{{report}}` fits well. |
 | `pull_draft` | no | `on` opens the request as a draft. |
+| `pull_branch` | no | The branch the request comes from, such as `chore/release-{{task.inputs.version}}`. Empty: the task branch. |
 
 - **Outcomes:** `pass`. If `gh` is not found, the push fails or the request cannot be opened, the task waits
   for you.
@@ -579,6 +590,7 @@ until something changes on the request.
 | `watch_flaky` | timeouts, connection resets, runner shutdowns and the like | Patterns that make a failed check worth a re-run. |
 | `watch_never` | | Commands the worker must not run while watching, one per line: a program, its words, `-flags` and `"text"` inside an argument. They are added to the ones always refused: merge, approve, auto-merge and force-push. |
 | `watch_repeats` | `2` | In how many pull requests a remark of one kind must come before the event `review.repeated`. |
+| `watch_until` | `merged` | `merged`: watch until the request is merged or closed. `green`: end (`pass`) once the checks are green on the head and nothing waits for a fix or for you, so that `refresh`, `fresh` and `merge` can follow. While it waits it stays at the step without a slot and reads the request every half minute. |
 
 - **Outcomes:** `pass` when the watch ends; `fix` returns the task to the worker with what to fix.
 - While the watch runs, the refused commands and the protected files are deny rules of the task under *Settings → Permissions*; they are revoked when the watch ends.
@@ -587,6 +599,29 @@ until something changes on the request.
 
 Both hosting steps and the watch are shown at work in
 A pipeline through a pull request and CI.
+
+#### `fresh`
+
+*Green on fresh base* is a gate checked by code, not by an agent. Put it right before the person's decision or
+the merge. DuckDock fetches the pull request's target branch and passes only when all three hold:
+
+- the head of the pull request is the commit the task made;
+- that head contains the current head of the target;
+- its CI checks are green, read as the `checks` step reads them.
+
+It changes nothing. Otherwise it goes out by `stale` with the reason, such as "the base moved ahead and the
+branch head does not contain it". Draw `stale` to a `refresh` step, which merges the base and waits
+for CI again.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `checks_scope` | `required` | As for `checks`. |
+| `checks_without_rules` | `all` | As for `checks`. |
+
+- **Outcomes:** `pass`, `stale`.
+- Both `fresh` and `refresh` record the evidence `fresh` with the head and the base they saw. A person step's
+  criteria can require `{{evidence.fresh.status}}` equals `passed`. The evidence becomes outdated when the
+  branch changes.
 
 #### `refresh`
 

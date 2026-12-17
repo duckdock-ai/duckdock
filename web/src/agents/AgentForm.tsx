@@ -5,7 +5,7 @@ import { effortOf } from '../../../server/src/platform/effort.shared';
 import { accountName } from '../platform/ModelPick';
 import { AgentModelFields, EngineRow, EnginesMissing } from './AgentEngine';
 import { SaveBar, SettingGroup, SettingLink, SettingRow, type LinkRow } from '../platform/SettingRows';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Blob, BlobPicker, LeadRow, lookOf } from './Blob';
 import { AgentScore } from './AgentScore';
 import { KnowledgeEditor, type Mentions } from '../knowledge/KnowledgeEditor';
@@ -19,7 +19,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { api, LOCAL_PLACE, type Agent, type State } from '../platform/api';
+import { api, command, LOCAL_PLACE, type Agent, type State } from '../platform/api';
 import { placeOptions } from '../projects/ProjectPlace';
 import { useT, type Dict } from '../platform/i18n';
 import { backMark, ChangeShown, DraftNote, doorMark, draftSavedBy, fieldMark, finishedValues, saveMark, showAllNow, useDraftFill, type Owned } from '../platform/drafts';
@@ -91,7 +91,31 @@ interface Props {
   onClose?: () => void;
 }
 
-function AgentStart({ onAsk, onPick }: { onAsk?: (text: string) => void; onPick: (start: Partial<Form>) => void }) {
+interface AgentTemplate { key: string; name: string; about: string }
+function ShippedAgents({ onMade, notify }: { onMade: (agent: Agent) => void; notify: (m: string) => void }) {
+  const t = useT();
+  const [templates, setTemplates] = useState<AgentTemplate[]>([]);
+  useEffect(() => { command<AgentTemplate[]>('agent.templates').then(setTemplates).catch((e: Error) => notify(e.message)); }, [notify]);
+  const use = (key: string) => { command<Agent>('agent.from_template', { template: key }).then((made) => { notify(t.agents.saved); onMade(made); }).catch((e: Error) => notify(e.message)); };
+  if (!templates.length) return null;
+  return (
+    <section className="agent-templates" aria-label={t.agents.shipped}>
+      <Text type="label" color="secondary">{t.agents.shipped}</Text>
+      <div className="start-grid">
+        {templates.map((one) => (
+          <button type="button" key={one.key} className="start-card" onClick={() => use(one.key)}>
+            <Blob look={one.key} size={PRESET_BLOB} />
+            <b>{one.name}</b>
+            <small>{one.about}</small>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+interface StartProps { onAsk?: (text: string) => void; onPick: (start: Partial<Form>) => void; onMade: (agent: Agent) => void; notify: (m: string) => void }
+function AgentStart({ onAsk, onPick, onMade, notify }: StartProps) {
   const t = useT();
   const pick = (p: (typeof PRESETS)[number]) => { const text = t.agents.presets[p.id]; onPick({ name: p.id === BLANK ? '' : text.name, about: p.id === BLANK ? '' : text.about, read_only: p.read_only, role: p.role, browser: p.browser, prompt: text.rules, look: p.id === BLANK ? '' : p.id }); };
   return (
@@ -109,6 +133,7 @@ function AgentStart({ onAsk, onPick }: { onAsk?: (text: string) => void; onPick:
           </button>
         ))}
       </div>
+      <ShippedAgents onMade={onMade} notify={notify} />
       {PRESETS.filter((p) => p.id === BLANK).map((p) => (
         <button type="button" key={p.id} className="start-row dashed" onClick={() => pick(p)}>
           <span className="grow"><b>{t.agents.presets[p.id].name}</b><small>{t.agents.presets[p.id].about}</small></span>
@@ -309,7 +334,7 @@ export function AgentForm(props: Props) {
   };
   const remove = async () => { if (agent && await ask(t.agents.removeConfirm(agent.name), t.common.delete)) api(`/agents/${agent.id}`, 'DELETE').then(() => onDeleted?.()).catch((e: Error) => notify(e.message)); };
 
-  if (!started) return <AgentStart onAsk={onAsk} onPick={(start) => { setFormValue({ ...blank, ...start }); setStarted(true); }} />;
+  if (!started) return <AgentStart onAsk={onAsk} notify={notify} onMade={onSaved} onPick={(start) => { setFormValue({ ...blank, ...start }); setStarted(true); }} />;
   const shared: Shared = { form, set, setForm, agent, props, setTyping };
   const name = form.name.trim() || t.agents.newTitle;
   const home = () => setPart(null);

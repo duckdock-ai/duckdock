@@ -21,8 +21,9 @@ function agentFor(step: TemplateStep, agents: Agent[], given: Record<string, str
   const named = asked ? agents.find((one) => one.id === asked || one.name === asked) : undefined;
   if (asked && !named) throw new CommandError('invalid', m().templateAgentUnknown(step.id, asked));
   if (!named && step.byTask) return TASK_AGENT;
+  const byRole = step.role ? agents.find((one) => one.role === step.role) : undefined;
   const fitting = agents.find((one) => (one.read_only === 1) === (step.reads === true));
-  const agent = named ?? fitting ?? agents[0];
+  const agent = named ?? byRole ?? fitting ?? agents[0];
   if (!agent) throw new CommandError('invalid', m().noAgents);
   return agent.id;
 }
@@ -61,7 +62,7 @@ export const pipelineFromTemplate = define({
     const stages = stagesOf(template, agents ?? {});
     const edges: PipelineEdge[] = template.lines.map((one) => ({ ...one }));
     const shown = shownTemplate(template);
-    const made = createPipeline({ name: name ?? shown.name, purpose: shown.purpose, stages, edges });
+    const made = createPipeline({ name: name ?? shown.name, purpose: shown.purpose, stages, edges, ...(template.inputs ? { inputs: template.inputs } : {}) });
     publishFlow(made.id, actorName(actor));
     return getPipeline(made.id) ?? made;
   },
