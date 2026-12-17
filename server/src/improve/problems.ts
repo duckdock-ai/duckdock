@@ -132,7 +132,7 @@ const placeOf = (value: unknown): ProblemPlace => REPORTED_PLACES.find((place) =
 
 export const reportProblemTool: DockTool = {
   name: 'report_problem',
-  description: 'Tell a person that the task or the environment looks broken, without stopping: a file or service the task names is missing, a key or connection does not work, a tool fails without an error, the task contradicts itself or the project knowledge. The report goes to the person\'s For me, grouped with other reports on the same task or environment; nobody answers during this run, so go on with what you can still do. Never put a secret value or file contents in it.',
+  description: 'Tell a person, without stopping, that the task or its environment looks broken; never a secret. See duckdock-worker asking-or-deciding.md.',
   inputSchema: {
     type: 'object',
     properties: {
