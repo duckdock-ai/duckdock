@@ -1,11 +1,12 @@
 import { tokensOf, tokensCount, tokensDetail, weightedCount } from '../platform/PulseNote';
 import { addSpent } from '../../../server/src/shapes/tokens.shared';
 import { byHuman } from '../../../server/src/shapes/performers.shared';
+import { failureOutput, fixable } from '../../../server/src/shapes/fixCheck.shared';
 import { useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
-import { api, elapsed, mainWay, taskRoute, type Stage, type State, type Task } from '../platform/api';
+import { api, command, elapsed, mainWay, taskRoute, type Stage, type State, type Task } from '../platform/api';
 import { MiniRoute } from '../flows/MiniRoute';
 import { routeStates, type RouteState } from '../flows/routeStates';
 import { useT, type Dict } from '../platform/i18n';
@@ -60,6 +61,25 @@ export function RunStrip({ task, state, onOpen }: { task: Task; state: State; on
   );
 }
 
+function StepActions({ task, step, notify }: { task: Task; step: RunStep; notify: (m: string) => void }) {
+  const t = useT();
+  const again = task.status !== 'running' && !byHuman(step);
+  if (!fixable(step) && !again) return null;
+  const fix = () => {
+    command('task.message', { id: task.id, text: t.task.fixCheckText(step.name, step.note, failureOutput(step)) })
+      .then(() => notify(t.task.fixCheckSent))
+      .catch((e: Error) => notify(e.message));
+  };
+  const runFrom = () => { api(`/tasks/${task.id}/run-from`, 'POST', { step: step.node_id }).catch((e: Error) => notify(e.message)); };
+  return (
+    <div className="row">
+      {fixable(step) && <Button variant="primary" size="sm" label={t.task.fixCheck} tooltip={t.task.fixCheckHint} onClick={fix} />}
+      {again && <Button variant="ghost" size="sm" label={t.task.runFrom} onClick={runFrom} />}
+    </div>
+  );
+}
+
+const lastFailed = (steps: RunStep[]): string | undefined => steps.findLast(fixable)?.id;
 const CLOCK_TICK_MS = 5000;
 export function RunView({ task, notify }: { task: Task; notify: (m: string) => void }) {
   const t = useT();
@@ -83,7 +103,7 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
           {run.steps.map((step) => {
             const empty = !step.input && !step.output && !step.note;
             return (
-              <details key={step.id} className="run-step" open={step.status === 'held' || step.status === 'failed'}>
+              <details key={step.id} className="run-step" open={step.status === 'held' || step.status === 'failed' || (i === 0 && step.id === lastFailed(run.steps))}>
                 <summary>
                   <Text color="secondary" hasTabularNumbers>{step.seq}</Text>
                   <span className="run-step-name" title={step.name}>{step.name}</span>
@@ -91,11 +111,11 @@ export function RunView({ task, notify }: { task: Task; notify: (m: string) => v
                   <span className="spacer" />
                   {tokensOf(step) > 0 && <span title={tokensDetail(t, step)}><Text type="supporting" color="secondary" hasTabularNumbers>{tokensCount(t, tokensOf(step))}</Text></span>}
                   <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(step.started, step.ended ?? now, t)}</Text>
-                  <Badge variant={variantOf(step.status)} label={step.status === 'done' && step.outcome ? t.steps.outcomes[step.outcome] ?? step.outcome : t.task.stepStates[step.status] ?? step.status} />
+                  <Badge variant={fixable(step) ? 'red' : variantOf(step.status)} label={step.status === 'done' && step.outcome ? t.steps.outcomes[step.outcome] ?? step.outcome : t.task.stepStates[step.status] ?? step.status} />
                 </summary>
                 <div className="run-step-body">
                   {empty && <Text type="supporting" color="secondary">{t.task.stepNothing}</Text>}
-                  {i === 0 && task.status !== 'running' && !byHuman(step) && <div className="row"><Button variant="ghost" size="sm" label={t.task.runFrom} onClick={() => { api(`/tasks/${task.id}/run-from`, 'POST', { step: step.node_id }).catch((e: Error) => notify(e.message)); }} /></div>}
+                  {i === 0 && <StepActions task={task} step={step} notify={notify} />}
                   {step.input && <><Text type="label" color="secondary">{t.task.stepIn}</Text><pre>{step.input}</pre></>}
                   {step.note && <><Text type="label" color="secondary">{t.task.stepNote}</Text><pre>{step.note}</pre></>}
                   {step.output && <><Text type="label" color="secondary">{t.task.stepOut}</Text><pre>{shown(step.output)}</pre></>}
