@@ -19,6 +19,8 @@ drag the card to the queue yourself. The lead agent never writes code: it has no
 work becomes a task. See [The lead agent](../concepts/lead-agent.md) and
 [Working through the main chat](../guides/main-chat.md).
 
+![The lead agent in the chat has created a task; the task opens beside the chat in the backlog](/img/screens/lead-chat.png)
+
 ## Or create the task yourself
 
 On the board, or from the command line:
@@ -40,6 +42,8 @@ duckdock tasks myproject --status review  # the tasks that wait for you
 The board has six columns: <Label>Backlog</Label>, <Label>Queued</Label>, <Label>In progress</Label>,
 <Label>Needs you</Label>, <Label>Stopped</Label> and <Label>Done</Label>. DuckDock moves the task between them as it works; you move it
 out of <Label>Needs you</Label> with your decision. See [Statuses](../concepts/statuses.md).
+
+![A running task with its route Build, Tests, Review, Accept, Merge; Review is the current step](/img/screens/task-route.png)
 
 On a new project a task goes to one agent. A task for Coder walks this route:
 

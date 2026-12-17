@@ -76,7 +76,7 @@ published repository leaves `evals/results/` out.
   `EVAL_ANTHROPIC_API_KEY`, or else the machine's Claude Code login), `codex` on a Codex connection, and
   `openai-compatible`: DuckDock's own runtime on an OpenAI-compatible server, the address in `--base-url`
   (an API, or a local Ollama at `http://localhost:11434/v1`), the model id in `--model` and the key, when
-  the server asks for one, in `EVAL_OPENAI_API_KEY`. The
+  the server asks for one, in `EVAL_OPENAI_API_KEY`; and `connection`, a copy of a connection of the DuckDock that started the run (the file named in `EVAL_CONNECTION`, its secret in `EVAL_CONNECTION_SECRET`), which is how DuckDock checks its saved examples on whatever connection the person picks. `connection` is left out of the default list of runtimes. A suite task with an `archive` starts its project with `project.import` of that archive (knowledge and pipelines) instead of `project.create`, and the runtime is set up after the project, so the imported agents run on it too. The
   lead agent runs on the runtime under test too (`chat_runtime`, on the same connection). `--model` sets the model of the worker agents, the lead
   agent and the doubter. A runtime DuckDock reports as not available, `duckdock` without a key, or
   `openai-compatible` without `--base-url` and `--model`, is skipped: the worker exits 4, and the orchestrator stops that runtime's cells and lists it under

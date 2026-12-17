@@ -9,7 +9,7 @@ import { BASE_BRANCH, buildFixture, changedFiles, checkoutAt, git, PREPARE, refE
 import type { GradeContext } from './lib/grade.js';
 import { answerOf, leadToolCounts, lessonsOf, routeOf, runsOpen, runtimeCounts, snapshot, spendByKind, startingContexts, stepsOf, toolCounts, type Snapshot } from './metrics.js';
 import { recordShape, type CellRecord } from './record.js';
-import { MODEL_KEY, OPENAI_KEY, runtimeShape, setUpRuntime, Skipped, type Runtime } from './runtimes.js';
+import { connectionPlan, MODEL_KEY, OPENAI_KEY, runtimeShape, setUpRuntime, Skipped, type Runtime } from './runtimes.js';
 import { scriptedModel, type ScriptedModel } from './lib/scriptedModel.js';
 import { loadSuite, taskIn } from './suite.js';
 import { cellRoot } from './lib/places.js';
@@ -25,6 +25,7 @@ const SETTLE_TIMEOUT_MS = 240_000;
 const SETTLE_POLL_MS = 5_000;
 const MS_PER_S = 1000;
 const ANSWER_CHARS = 4_000;
+const ARCHIVE_PARTS = ['knowledge', 'pipelines'];
 const USAGE = 'usage: bun evals/src/worker.ts --arm=<name> --checkout=<dir> --runtime=<duckdock|claude-code|codex> --task=<id> --rep=<n> --out=<file.json> [--suite=<module>] [--model=<id>] [--scripted] [--seed=<seed.json>] [--mode=<read|ask|auto>] [--base-url=<openai-compatible server>]';
 
 interface Cell { arm: string; checkout: string; runtime: Runtime; model: string; scripted: boolean; task: BatteryTask; rep: number; out: string; seed: Seed | null; mode: LeadMode | null; baseUrl: string }
@@ -52,7 +53,9 @@ function scriptedFor(cell: Cell): ScriptedModel | null {
 }
 
 async function prepareProject(instance: Instance, repo: string, task: BatteryTask): Promise<string> {
-  const project = await command(instance, 'project.create', task.workspace === 'own' ? { own: true } : { repo_path: repo }, z.object({ id: z.string() }));
+  const project = task.archive === undefined
+    ? await command(instance, 'project.create', task.workspace === 'own' ? { own: true } : { repo_path: repo }, z.object({ id: z.string() }))
+    : (await command(instance, 'project.import', { repo_path: repo, archive: task.archive, parts: ARCHIVE_PARTS }, z.object({ project: z.object({ id: z.string() }) }))).project;
   await command(instance, 'project.update', { id: project.id, check_command: task.checkCommand, prepare_command: prepareOf(task) }, z.unknown());
   for (const page of task.knowledge) await command(instance, 'memory.save', { project_id: project.id, ...page }, z.unknown());
   for (const pipeline of task.pipelines) await command(instance, 'pipeline.save', { project_id: project.id, ...pipeline }, z.unknown());
@@ -120,8 +123,8 @@ async function runCell(cell: Cell, dir: string): Promise<CellRecord> {
   process.once('SIGTERM', interrupted);
   process.once('SIGINT', interrupted);
   try {
-    await setUpRuntime(instance, { runtime: cell.runtime, model: cell.model, key: process.env[MODEL_KEY] ?? '', scriptedUrl: scripted?.url ?? null, baseUrl: cell.baseUrl, openaiKey: process.env[OPENAI_KEY] ?? '' });
     const projectId = await prepareProject(instance, repo, cell.task);
+    await setUpRuntime(instance, { runtime: cell.runtime, model: cell.model, key: process.env[MODEL_KEY] ?? '', scriptedUrl: scripted?.url ?? null, baseUrl: cell.baseUrl, openaiKey: process.env[OPENAI_KEY] ?? '', connection: connectionPlan() });
     if (cell.seed) await applySeed(instance, projectId, cell.seed);
     const watched = watchDrafts(instance);
     const driven = await drive(instance, projectId, cell.task, await start(instance, projectId, cell.task, cell.mode), watched.drafts).finally(watched.stop);
