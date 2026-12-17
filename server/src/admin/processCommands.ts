@@ -10,6 +10,9 @@ import { when } from '../platform/lifecycle.js';
 import { manage } from '../projects/projectCommands.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import { filesAtBranch, filesInFolder, type ProcessFiles } from './processFormat.js';
+import { baseAt, resolveLayer, type Resolved } from './processLayers.js';
+import { git } from '../platform/git.js';
+import { stableJson } from '../shapes/stableJson.shared.js';
 import type { ProcessModel } from './processModel.js';
 import { yamlFormat } from './processYaml.js';
 import { processOf } from './processOf.js';
@@ -24,8 +27,25 @@ function projectOf(id: string): Project {
   return project;
 }
 
+const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function readFiles(files: ProcessFiles): ProcessModel {
-  try { return FORMAT.read(files); } catch (e) { throw new CommandError('invalid', e instanceof Error ? e.message : String(e)); }
+  try { return resolveLayer(FORMAT.read(files), null).model; } catch (e) { throw new CommandError('invalid', said(e)); }
+}
+
+const ORIGIN = 'origin';
+const ROOT_DIR = '.';
+const ownRemote = (project: Project) => git(project.repo_path, 'remote', 'get-url', ORIGIN).then((url) => url.trim(), () => '');
+const filesRef = (files: ProcessFiles) => new Bun.CryptoHasher('sha256').update(stableJson(files)).digest('hex');
+
+export interface LayerAt { resolved: Resolved; base: ProcessFiles; refs: { base: string; layer: string } }
+export async function layerAt(project: Project, folder: string): Promise<LayerAt> {
+  const files = filesInFolder(folder, FORMAT);
+  const read = FORMAT.read(files);
+  if (read.kind !== 'layer') throw new Error(m().processFile.layer.layer(m().processFile.layer.notALayer));
+  const at = baseAt(read.layer, folder, await ownRemote(project));
+  const base = at.kind === 'folder' ? filesInFolder(at.path, FORMAT) : await filesAtBranch(project.repo_path, project.base_branch, FORMAT, at.dir === ROOT_DIR ? '' : at.dir);
+  const baseRef = at.kind === 'folder' ? filesRef(base) : (await git(project.repo_path, 'rev-parse', project.base_branch)).trim();
+  return { resolved: resolveLayer(FORMAT.read(base), read.layer), base, refs: { base: baseRef, layer: filesRef(files) } };
 }
 
 export interface Applying { actor: Actor; dry: boolean; also: string[]; lenient: boolean }
@@ -95,7 +115,7 @@ export const processImport = define({
 });
 
 function changesAt(project: Project, files: ProcessFiles): { count: number; problem: string } {
-  try { return { count: planSteps(project, FORMAT.read(files), true).steps.length, problem: '' }; } catch (e) { return { count: 1, problem: e instanceof Error ? e.message : String(e) }; }
+  try { return { count: planSteps(project, resolveLayer(FORMAT.read(files), null).model, true).steps.length, problem: '' }; } catch (e) { return { count: 1, problem: said(e) }; }
 }
 
 export async function processDrift(projectId: string): Promise<void> {

@@ -13,6 +13,7 @@ import { ISOLATION } from '../shapes/isolation.shared.js';
 import { PERMISSION_TEMPLATES } from '../shapes/permissionTemplates.shared.js';
 import { stepLimits, stepPolicy } from '../flows/stepRules.js';
 import { STATUS_COLORS, TASK_STATES } from '../shapes/taskStates.shared.js';
+import { stableJson } from '../shapes/stableJson.shared.js';
 
 export const PERMISSION_SCOPES = ['project', 'step', 'agent'] as const;
 
@@ -31,7 +32,8 @@ const stepShape = z.object({
   status: nameRef('The project status, by name, that tasks are shown in while they stand on this step').optional(),
   policy: stepPolicy.strict().describe('Tries, pauses, time limit and what follows the last failed try').optional(),
   limits: stepLimits.strict().describe('What the step may reach, narrower than its agent; a step never widens it').optional(),
-  next: z.record(z.string(), z.union([z.string(), z.array(z.string()).min(1)])).describe('Where each outcome leads: a step name, done for the end, or a list of step names that run at the same time').optional(),
+  next: z.record(z.string(), z.union([z.string(), z.array(z.string()).min(1)])).describe('Where each outcome leads: a step name, done for the end, or a list of step names that run at the same time; in a base, point:<name> for the steps a layer fills in; in a layer\'s steps, exit:<name> for a way back the base declares').optional(),
+  when: nameRef('In a base: the switch parameter, by name, that turns the step on; off, tasks pass it as if it were turned off').optional(),
 }).strict();
 
 const pipelineShape = z.object({
@@ -143,6 +145,41 @@ export const processBodyShape = z.object({
   permissions: z.array(permissionShape).describe('The permission rules of the project, its steps and its agents; the whole list').optional(),
 }).strict();
 
+const aboutShape = z.string().describe('What the parameter is for, for the people who fill it').optional();
+export const PARAM_SWITCH = ['on', 'off'] as const;
+const paramShape = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('text'), default: z.string().describe('The value without a layer').optional(), about: aboutShape }).strict(),
+  z.object({ type: z.literal('switch'), default: z.enum(PARAM_SWITCH).describe('The value without a layer').optional(), about: aboutShape }).strict(),
+  z.object({
+    type: z.literal('steps'),
+    pipeline: nameRef('The pipeline of the base, by name, whose step leads to point:<name>'),
+    default: nameRef('Where point:<name> leads without a layer: done or a step of that pipeline').optional(),
+    exits: z.record(z.string(), z.string()).describe('The ways back a layer\'s steps may take, as exit:<name>, each to a step of that pipeline, by name').optional(),
+    about: aboutShape,
+  }).strict(),
+]).describe('text: a string put in place of {{params.<name>}}; switch: on or off, put in place of {{params.<name>}} or named by when; steps: the steps a layer puts at point:<name>');
+
+export const baseFields = {
+  contract: z.string().describe('The version of what a layer may hold on to: the parameters, points and names; a file with params must have it').optional(),
+  params: z.record(z.string(), paramShape).describe('What a layer may fill in, by name').optional(),
+};
+
+const extendsShape = z.union([
+  z.string().describe('<from>@<range>, or only <from>'),
+  z.object({
+    from: z.string().describe('A folder relative to the layer\'s folder, or the project\'s own repository as github:<owner>/<repo> or its address'),
+    dir: z.string().describe('The folder inside the repository that holds .duckdock').optional(),
+    range: z.string().describe('The contract versions of the base this layer takes, as a semver range').optional(),
+  }).strict(),
+]).describe('The base this file is a layer of');
+
+export const layerBodyShape = z.object({
+  extends: extendsShape,
+  params: z.record(z.string(), z.union([z.string(), z.array(stepShape).min(1)])).describe('The values of the base\'s parameters: text, on or off, or the steps of a point').optional(),
+  pipelines: z.array(pipelineShape).default([]).describe('The pipelines the layer adds'),
+  permissions: z.array(permissionShape).describe('The deny and ask rules the layer adds').optional(),
+}).strict();
+
 export type ProcessStep = z.infer<typeof stepShape>;
 export type ProcessPipeline = z.infer<typeof pipelineShape>;
 export type ProcessProject = z.infer<typeof projectShape>;
@@ -153,3 +190,9 @@ export type ProcessPlace = z.infer<typeof placeShape>;
 export type ProcessAgent = z.infer<typeof agentShape>;
 export type ProcessBody = z.infer<typeof processBodyShape>;
 export type ProcessModel = ProcessBody & { agents: ProcessAgent[] };
+export type ProcessParam = z.infer<typeof paramShape>;
+export type ProcessExtends = z.infer<typeof extendsShape>;
+export interface BaseModel extends ProcessModel { contract?: string; params?: Record<string, ProcessParam> }
+export interface LayerModel { extends: ProcessExtends; params: Record<string, string | ProcessStep[]>; pipelines: ProcessPipeline[]; permissions: ProcessPermission[]; agents: ProcessAgent[] }
+export type ProcessRead = { kind: 'base'; base: BaseModel } | { kind: 'layer'; layer: LayerModel };
+export const permissionKey = (one: ProcessPermission) => stableJson({ scope: one.scope, pipeline: one.pipeline, step: one.step, agent: one.agent, kind: one.kind, pattern: one.pattern, place: one.place });

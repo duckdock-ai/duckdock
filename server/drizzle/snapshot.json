@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "eb7eea2f-2cd1-4165-a3f0-00a10b5a3a4e",
+  "id": "d0e71051-2bbf-4e4b-b782-30431a29e576",
   "prevIds": [
-    "42ce50fe-a00a-4cb5-97d4-54d435e86ff8"
+    "c48f0c17-3db0-4287-b5f1-f8982cb2c619"
   ],
   "ddl": [
     {
@@ -5949,6 +5949,16 @@
       "notNull": false,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "start_commit",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },

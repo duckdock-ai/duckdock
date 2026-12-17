@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { m } from '../platform/i18n.js';
 import { freeSlug } from '../platform/slug.shared.js';
 import type { ProcessFiles, ProcessFormat } from './processFormat.js';
-import { agentShape, processBodyShape, type ProcessAgent, type ProcessModel } from './processModel.js';
+import { agentShape, baseFields, layerBodyShape, processBodyShape, type BaseModel, type ProcessAgent, type ProcessRead } from './processModel.js';
 
 const PROCESS_DIR = '.duckdock';
 const PROCESS_PATH = `${PROCESS_DIR}/process.yaml`;
@@ -15,7 +15,11 @@ const AGENT_FALLBACK = 'agent';
 
 const frontShape = z.record(z.string(), z.unknown());
 const versionShape = z.object({ version: z.string() }).loose();
-export const processFileShape = z.object({ version: z.literal(PROCESS_VERSION).describe('The version of this specification the file is written in') }).extend(processBodyShape.shape).strict();
+const versionField = { version: z.literal(PROCESS_VERSION).describe('The version of this specification the file is written in') };
+const baseFileShape = z.object(versionField).extend(processBodyShape.shape).extend(baseFields).strict();
+const layerFileShape = z.object(versionField).extend(layerBodyShape.shape).strict();
+export const processFileShape = z.union([baseFileShape, layerFileShape]);
+const EXTENDS_FIELD = 'extends';
 export const agentFrontShape = agentShape.omit({ prompt: true }).extend({ name: agentShape.shape.name.optional().describe('The name of the agent; left out, it is the file name. Given, the file name must be made from it') }).strict();
 const isAgentPath = (path: string) => path.startsWith(`${AGENTS_PATH}/`) && path.endsWith(AGENT_SUFFIX);
 
@@ -51,18 +55,25 @@ function agentOf(path: string, text: string): ProcessAgent {
   return read.data;
 }
 
-function read(files: ProcessFiles): ProcessModel {
+const agentsIn = (files: ProcessFiles) => Object.entries(files).filter(([path]) => isAgentPath(path)).sort(([a], [b]) => a.localeCompare(b)).map(([path, body]) => agentOf(path, body));
+
+function read(files: ProcessFiles): ProcessRead {
   const text = files[PROCESS_PATH];
   if (text === undefined) throw new Error(m().processFile.missing(PROCESS_PATH));
   const raw = yamlOf(PROCESS_PATH, text);
   const version = versionShape.safeParse(raw);
   if (!version.success) throw new Error(m().processFile.unreadable(PROCESS_PATH, m().processFile.noVersion(PROCESS_VERSION)));
   if (version.data.version !== PROCESS_VERSION) throw new Error(m().processFile.unreadable(PROCESS_PATH, m().processFile.otherVersion(version.data.version, PROCESS_VERSION)));
-  const parsed = processFileShape.safeParse(withoutExtensions(raw));
+  if (EXTENDS_FIELD in version.data) {
+    const layer = layerFileShape.safeParse(withoutExtensions(raw));
+    if (!layer.success) throw new Error(problemOf(PROCESS_PATH, layer.error));
+    const { version: _version, ...body } = layer.data;
+    return { kind: 'layer', layer: { ...body, params: body.params ?? {}, permissions: body.permissions ?? [], agents: agentsIn(files) } };
+  }
+  const parsed = baseFileShape.safeParse(withoutExtensions(raw));
   if (!parsed.success) throw new Error(problemOf(PROCESS_PATH, parsed.error));
-  const agents = Object.entries(files).filter(([path]) => isAgentPath(path)).sort(([a], [b]) => a.localeCompare(b)).map(([path, body]) => agentOf(path, body));
   const { version: _version, ...body } = parsed.data;
-  return { ...body, agents };
+  return { kind: 'base', base: { ...body, agents: agentsIn(files) } };
 }
 
 const EMPTY_ON_NEXT_LINE = /:\n\s+(\[\]|\{\})$/gm;
@@ -73,7 +84,7 @@ function agentText({ prompt, ...fields }: ProcessAgent): string {
   return `${FRONT}\n${yamlText(fields)}${FRONT}\n\n${prompt.trimEnd()}\n`;
 }
 
-function write({ agents, ...body }: ProcessModel): ProcessFiles {
+function write({ agents, ...body }: BaseModel): ProcessFiles {
   const taken = new Set<string>();
   const files: ProcessFiles = { [PROCESS_PATH]: yamlText({ version: PROCESS_VERSION, ...body }) };
   for (const agent of agents) {
