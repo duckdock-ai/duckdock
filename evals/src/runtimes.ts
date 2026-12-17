@@ -4,10 +4,13 @@ import { command, read, state, type Instance } from './duckdock.js';
 import { InfraError } from './lib/shell.js';
 import { SCRIPTED_MODEL } from './lib/scriptedModel.js';
 
-export const RUNTIMES = ['duckdock', 'claude-code', 'codex'] as const;
+export const RUNTIMES = ['duckdock', 'claude-code', 'codex', 'openai-compatible'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
 export const runtimeShape = z.enum(RUNTIMES);
 export const MODEL_KEY = 'EVAL_ANTHROPIC_API_KEY';
+export const OPENAI_KEY = 'EVAL_OPENAI_API_KEY';
+const OPENAI_COMPATIBLE = 'openai-compatible';
+const OWN_RUNTIME = 'duckdock';
 const ANTHROPIC_RUNTIME = 'claude-code';
 const LEAD_CONNECTION = 'chat_connection';
 const LEAD_MODEL = 'chat_model';
@@ -16,7 +19,7 @@ const DOUBT_MODEL = 'doubt_model';
 
 export class Skipped extends Error {}
 
-export interface RuntimePlan { runtime: Runtime; model: string; key: string; scriptedUrl: string | null }
+export interface RuntimePlan { runtime: Runtime; model: string; key: string; scriptedUrl: string | null; baseUrl: string; openaiKey: string }
 
 const agentsShape = z.object({ agents: z.array(z.object({ id: z.string(), name: z.string() })), runtimes: z.array(z.object({ id: z.string(), available: z.boolean() })) });
 const made = z.object({ id: z.string() });
@@ -42,6 +45,19 @@ async function anthropicConnection(instance: Instance, plan: RuntimePlan): Promi
   return { id: await checked(instance, local.id, ANTHROPIC_RUNTIME), own: false };
 }
 
+async function openaiConnection(instance: Instance, plan: RuntimePlan): Promise<string> {
+  const { id } = await command(instance, 'connection.create', { name: 'Eval OpenAI-compatible', runtime: OWN_RUNTIME, provider: OPENAI_COMPATIBLE, auth: 'endpoint', base_url: plan.baseUrl, models: plan.model, ...(plan.openaiKey ? { secret: plan.openaiKey } : {}) }, made);
+  return checked(instance, id, OPENAI_COMPATIBLE);
+}
+
+async function openaiCompatible(instance: Instance, plan: RuntimePlan, agents: z.infer<typeof agentsShape>['agents']): Promise<void> {
+  if (!plan.baseUrl) throw new Skipped(`the ${OPENAI_COMPATIBLE} runtime needs --base-url, the address of the server, and --model; the key, when the server asks for one, is read from ${OPENAI_KEY}`);
+  if (!plan.model) throw new Skipped(`the ${OPENAI_COMPATIBLE} runtime needs --model, a model id the server at ${plan.baseUrl} serves`);
+  const connection = await openaiConnection(instance, plan);
+  for (const agent of agents) await command(instance, 'agent.update', { id: agent.id, runtime: OWN_RUNTIME, connection_id: connection, model: plan.model }, z.unknown());
+  await command(instance, 'settings.set', { [LEAD_RUNTIME]: OWN_RUNTIME, [LEAD_CONNECTION]: connection, [LEAD_MODEL]: plan.model, [DOUBT_MODEL]: plan.model }, z.unknown());
+}
+
 async function workerConnection(instance: Instance, plan: RuntimePlan, anthropic: string): Promise<string> {
   if (plan.runtime !== 'codex') return anthropic;
   const { id } = await command(instance, 'connection.create', { name: 'Codex', runtime: 'codex' }, made);
@@ -57,6 +73,7 @@ function workerModel(plan: RuntimePlan): string {
 
 export async function setUpRuntime(instance: Instance, plan: RuntimePlan): Promise<void> {
   const seen = await read(instance, '/api/state', agentsShape);
+  if (plan.runtime === OPENAI_COMPATIBLE) return openaiCompatible(instance, plan, seen.agents);
   if (!seen.runtimes.find((one) => one.id === plan.runtime)?.available) throw new Skipped('DuckDock reports this runtime as not available on this machine');
   if (plan.runtime === 'duckdock' && !plan.scriptedUrl && !plan.key) throw new Skipped(`DuckDock's own runtime calls the model API directly and needs an Anthropic API key in ${MODEL_KEY}`);
   const anthropic = await anthropicConnection(instance, plan);

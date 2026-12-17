@@ -9,7 +9,7 @@ import { BASE_BRANCH, buildFixture, changedFiles, checkoutAt, git, PREPARE, refE
 import type { GradeContext } from './lib/grade.js';
 import { answerOf, leadToolCounts, lessonsOf, routeOf, runsOpen, runtimeCounts, snapshot, spendByKind, startingContexts, stepsOf, toolCounts, type Snapshot } from './metrics.js';
 import { recordShape, type CellRecord } from './record.js';
-import { MODEL_KEY, runtimeShape, setUpRuntime, Skipped, type Runtime } from './runtimes.js';
+import { MODEL_KEY, OPENAI_KEY, runtimeShape, setUpRuntime, Skipped, type Runtime } from './runtimes.js';
 import { scriptedModel, type ScriptedModel } from './lib/scriptedModel.js';
 import { loadSuite, taskIn } from './suite.js';
 import { cellRoot } from './lib/places.js';
@@ -25,9 +25,9 @@ const SETTLE_TIMEOUT_MS = 240_000;
 const SETTLE_POLL_MS = 5_000;
 const MS_PER_S = 1000;
 const ANSWER_CHARS = 4_000;
-const USAGE = 'usage: bun evals/src/worker.ts --arm=<name> --checkout=<dir> --runtime=<duckdock|claude-code|codex> --task=<id> --rep=<n> --out=<file.json> [--suite=<module>] [--model=<id>] [--scripted] [--seed=<seed.json>]';
+const USAGE = 'usage: bun evals/src/worker.ts --arm=<name> --checkout=<dir> --runtime=<duckdock|claude-code|codex> --task=<id> --rep=<n> --out=<file.json> [--suite=<module>] [--model=<id>] [--scripted] [--seed=<seed.json>] [--base-url=<openai-compatible server>]';
 
-interface Cell { arm: string; checkout: string; runtime: Runtime; model: string; scripted: boolean; task: BatteryTask; rep: number; out: string; seed: Seed | null }
+interface Cell { arm: string; checkout: string; runtime: Runtime; model: string; scripted: boolean; task: BatteryTask; rep: number; out: string; seed: Seed | null; baseUrl: string }
 
 async function parseArgs(): Promise<Cell> {
   const [arm, checkout, taskId, rep, out, seed] = ['arm', 'checkout', 'task', 'rep', 'out', 'seed'].map(option);
@@ -37,7 +37,7 @@ async function parseArgs(): Promise<Cell> {
     console.error(USAGE);
     process.exit(EXIT_USAGE);
   }
-  return { arm, checkout: resolve(checkout), runtime: runtime.data, model: option('model') ?? '', scripted: flag('scripted'), task, rep: Number(rep), out: resolve(out), seed: seed ? readSeed(resolve(seed)) : null };
+  return { arm, checkout: resolve(checkout), runtime: runtime.data, model: option('model') ?? '', scripted: flag('scripted'), task, rep: Number(rep), out: resolve(out), seed: seed ? readSeed(resolve(seed)) : null, baseUrl: option('base-url') ?? '' };
 }
 
 const draftCalls = (driven: Driven) => driven.drafts.flatMap((one) => one.items);
@@ -119,7 +119,7 @@ async function runCell(cell: Cell, dir: string): Promise<CellRecord> {
   process.once('SIGTERM', interrupted);
   process.once('SIGINT', interrupted);
   try {
-    await setUpRuntime(instance, { runtime: cell.runtime, model: cell.model, key: process.env[MODEL_KEY] ?? '', scriptedUrl: scripted?.url ?? null });
+    await setUpRuntime(instance, { runtime: cell.runtime, model: cell.model, key: process.env[MODEL_KEY] ?? '', scriptedUrl: scripted?.url ?? null, baseUrl: cell.baseUrl, openaiKey: process.env[OPENAI_KEY] ?? '' });
     const projectId = await prepareProject(instance, repo, cell.task);
     if (cell.seed) await applySeed(instance, projectId, cell.seed);
     const watched = watchDrafts(instance);

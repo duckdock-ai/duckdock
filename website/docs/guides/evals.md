@@ -40,6 +40,10 @@ The readout gives, per runtime and per case:
   Claude Code login of the machine.
 - `codex`: Codex. It needs the `codex` CLI to be installed and signed in. Without it this runtime is
   skipped, and the readout says so.
+- `openai-compatible`: DuckDock's own runtime on an OpenAI-compatible server: an API or a local model
+  server such as Ollama. Give its address in `--base-url` (for Ollama, `http://localhost:11434/v1`) and
+  a model id it serves in `--model`. When the server needs a key, it is read from `EVAL_OPENAI_API_KEY`.
+  Without `--base-url` and `--model` this runtime is skipped.
 
 The lead agent runs on the runtime under test too. `--model` sets the model of the task agents and of the
 lead agent; on `codex` they keep the default model of that runtime.
