@@ -6,6 +6,7 @@ import { ask } from '../platform/confirm';
 import { useT, type Dict } from '../platform/i18n';
 import { DISCUSSED, rowMoves } from './bulkPick';
 import { showChatLine } from '../platform/chatPlace';
+import { showTaskThread } from '../platform/taskTab';
 import { More } from '../platform/More';
 
 export type Act = (work: Promise<unknown>) => void;
@@ -16,7 +17,9 @@ const moved = (task: Task, status: Status) => api(`/tasks/${task.id}`, 'PATCH', 
 export interface Discussed { conversation_id: string; line_id: number; results: { id: string; ok: boolean; error?: string }[] }
 export async function discussed(tasks: Task[]): Promise<Discussed> {
   const answer = await command<Discussed>('task.discuss', { ids: tasks.map((x) => x.id) });
-  await showChatLine(tasks[0]?.project_id ?? '', answer.conversation_id, answer.line_id);
+  const [only] = tasks;
+  if (only && tasks.length === 1) showTaskThread(only.project_id, only.id);
+  else await showChatLine(only?.project_id ?? '', answer.conversation_id, answer.line_id);
   return answer;
 }
 export async function finishing(task: Task, status: Status | undefined, t: Dict): Promise<boolean> {

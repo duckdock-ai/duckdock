@@ -13,9 +13,8 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { glyphOf } from '../platform/icons';
 import type { Section } from '../platform/route';
-import { Markdown } from '@astryxdesign/core/Markdown';
-import { MARKDOWN_PARTS } from '../platform/Formula';
 import { AgentText, feedOf, type FeedItem } from './Feed';
+import { DecisionCard } from './DecisionCard';
 import { useFeedWindow } from '../platform/useFeedWindow';
 import { AnswerParts, LivePart } from './Answer';
 import { WorkingLine } from './Working';
@@ -26,8 +25,8 @@ import { keepPrompt, usePromptHistory } from './promptHistory';
 import { useAnsweredNotice } from './answered';
 import type { DraftPart } from '../../../server/src/chat/turnParts.shared';
 import { Text } from '@astryxdesign/core/Text';
-import { api, decisionOf, type ChatLine, type Project, type State, type Task } from '../platform/api';
-import { showTask } from '../platform/route';
+import { api, type ChatLine, type Project, type State, type Task } from '../platform/api';
+import { showTaskThread } from '../platform/taskTab';
 import { FollowUpLine } from './FollowUpLine';
 import { useT } from '../platform/i18n';
 import { useVoice } from './useVoice';
@@ -348,36 +347,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   );
 }
 
-function DecisionCard({ line }: { line: ChatLine }) {
-  const t = useT();
-  const [sending, setSending] = useState<number | null>(null);
-  const [error, setError] = useState('');
-  const decision = decisionOf(line);
-  if (!decision) return null;
-  const pick = (option: number) => {
-    setSending(option); setError('');
-    api(`/projects/${line.project_id}/chat/decide`, 'POST', { message_id: line.id, option })
-      .catch((e: Error) => setError(e.message)).finally(() => setSending(null));
-  };
-  const decided = decision.chosen !== null || decision.outdated === true;
-  return (
-    <div className={`ask decision${decided ? ' decided' : ''}`}>
-      <div className="decision-head"><span className="chip">{decision.outdated ? t.chat.decisionOutdated : t.chat.decision}</span><button type="button" className="link" onClick={() => showTask(line.project_id, decision.task_id)}>{t.chat.decisionTask}</button></div>
-      <Markdown density="compact" components={MARKDOWN_PARTS}>{decision.summary}</Markdown>
-      {decision.options.map((o, i) => (
-        <button type="button" key={i} className={`ask-option${decision.chosen === i ? ' on' : ''}`} disabled={decided || sending !== null} onClick={() => pick(i)}>
-          <span className="ask-mark" aria-hidden="true">{i + 1}</span>
-          <span><b>{o.label}{i === 0 && !decided ? <em className="decision-first">{t.chat.decisionAdvised}</em> : null}</b><small>{t.chat.decisionActions[o.action] ?? o.action}{o.comment ? `: ${o.comment}` : ''}</small></span>
-        </button>
-      ))}
-      {error && !decision.outdated && <span className="decision-error" role="alert">{error}</span>}
-      {decision.outdated && <Text type="supporting" color="secondary">{t.chat.decisionOutdatedHint}</Text>}
-      {decided && decision.result && <Text type="supporting" color="secondary">{decision.result}</Text>}
-    </div>
-  );
-}
-
-function FailureLine({ line, onRetry }: { line: ChatLine; onRetry?: (() => void) | undefined }) {
+export function FailureLine({ line, onRetry }: { line: ChatLine; onRetry?: (() => void) | undefined }) {
   const t = useT();
   const failure = modelFailure(line.text);
   if (!failure) return null;
@@ -426,7 +396,7 @@ function WaitingLine({ line, tasks: now }: { line: ChatLine; tasks: Task[] }) {
     <ChatSystemMessage>
       <span className="waiting-line">
         {t.chat.waitingYou(tasks.length)}
-        {tasks.map((task) => <button key={task.id} type="button" className="link" title={task.kind} onClick={() => showTask(line.project_id, task.id)}>{task.title}</button>)}
+        {tasks.map((task) => <button key={task.id} type="button" className="link" title={task.kind} onClick={() => showTaskThread(line.project_id, task.id)}>{task.title}</button>)}
       </span>
     </ChatSystemMessage>
   );

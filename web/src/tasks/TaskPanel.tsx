@@ -1,5 +1,4 @@
 import { TaskWatchers } from '../settings/People.ee';
-import { ShineText } from '../platform/ShineText';
 import { cameTo, followedLink, leftTasks, TaskTrail } from './TaskTrail';
 import { PluginGuard, useSlot } from '../platform/slots';
 import { BranchFact } from './BranchFact';
@@ -18,17 +17,12 @@ import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } fro
 import { TaskMenu, type Act } from './taskActions';
 import { AutonomyField } from './AutonomyField';
 import { sendingAccept } from '../platform/held';
-import { moverName, Said } from '../platform/Said';
-import { PlanList } from '../platform/PlanList';
-import { PLAN_EVENT } from '../../../server/src/agents/plan.shared';
-import { PulseNote, tokensText, tokensDetail, tokensOf, tokensCount, tookText } from '../platform/PulseNote';
-import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
+import { tokensText, tokensDetail, tokensOf } from '../platform/PulseNote';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
 import { TaskGlance } from './TaskGlance';
 import { NowBar } from './NowBar';
-import { FirstBrief, firstBrief, TaskBrief } from './TaskBrief';
-import { BRIEF_EVENT } from '../../../server/src/flows/stepBrief.shared';
+import { FirstBrief, firstBrief } from './TaskBrief';
 import { neighbour } from './shownTasks';
 import { NavIcon } from '../platform/icons';
 import { RunStrip, RunView } from './RunView';
@@ -43,21 +37,19 @@ import { ask } from '../platform/confirm';
 import { PropField, schemaOf, valuesOf } from '../platform/props';
 import { SkillPicker, parseSkills } from '../platform/SkillPicker';
 import { PagePicker } from '../platform/PagePicker';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { StatusMark } from '../platform/StatusMark';
-import { ChatComposer, ChatLayout, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
-import { AskList, usePermissions } from '../platform/AskCard';
-import { StatusDot } from '@astryxdesign/core/StatusDot';
+import { Account } from './Account';
+import { TaskThread } from './TaskThread';
+import { onTaskTab, takeAskedTab, THREAD_TAB } from '../platform/taskTab';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
-import { useFeedWindow } from '../platform/useFeedWindow';
-import { shownStatusOf, StatusLine } from './StatusLine';
+import { shownStatusOf } from './StatusLine';
 import { HeldBar, QuestionBar, StoppedBar } from './WaitBars';
-import { agentLine, api, tellTask, statusesOf, STATUS_EVENT, type ProjectStatus, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
+import { agentLine, api, tellTask, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
 import { MiniRoute } from '../flows/MiniRoute';
@@ -70,36 +62,6 @@ import { useTaskReplay, type TaskReplay } from './taskReplay';
 import { fieldMark, ReplayNote, typedOf, typedText } from '../platform/drafts';
 
 interface Props { task: Task; project: Project; state: State; arriving: boolean; onArrived: () => void; onOpen: (id: string) => void; onClose: () => void; notify: (m: string) => void }
-
-function TaskAsks({ task, notify }: { task: Task; notify: (m: string) => void }) {
-  const list = usePermissions(task.project_id);
-  return <AskList asks={(list?.open ?? []).filter((ask) => ask.task_id === task.id)} notify={notify} />;
-}
-function accessAsked(task: Task) {
-  const held = reportOf(task).held;
-  return task.status === 'review' && held?.asks?.length ? held : null;
-}
-export function Account({ task, notify }: { task: Task; notify: (m: string) => void }) {
-  const t = useT();
-  const { work, review } = reportOf(task);
-  const waits = accessAsked(task);
-  if (!work && !review && !waits) return null;
-  return (
-    <section className="account" aria-label={t.task.account}>
-      {waits && <div className="account-part"><Text type="label">{t.task.accountHeld}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{waits.text}</Markdown><TaskAsks task={task} notify={notify} /></div>}
-      {work && (
-        <div className="account-part account-latest">
-          <Text type="label">{t.task.accountWork(work.by)}</Text>
-          <Markdown components={MARKDOWN_PARTS}>{work.summary}</Markdown>
-          {work.unfinished && <div className="account-left"><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{work.unfinished}</Markdown></div>}
-          {work.checks.length > 0 && <ul className="account-list">{work.checks.map((c, i) => <li key={i} className={c.passed ? 'ok' : 'bad'}><span aria-hidden="true">{c.passed ? '✓' : '✗'}</span><code>{c.command}</code></li>)}</ul>}
-        </div>
-      )}
-      {review && <div className="account-part"><Text type="label">{t.task.accountReview(review.by, review.verdict === 'pass', review.findings)}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{review.summary}</Markdown></div>}
-      {(task.loops > 0 || tokensOf(task) > 0) && <Text type="supporting" color="secondary" hasTabularNumbers>{t.task.accountSpent(task.loops, tokensCount(t, tokensOf(task)))}</Text>}
-    </section>
-  );
-}
 
 function Criteria({ task, onChange }: { task: Task; onChange: (criteria: { text: string; done: boolean }[]) => void }) {
   const t = useT();
@@ -402,7 +364,8 @@ function WaitBar({ task, state, busy, act, onReview, notify }: Pick<Props, 'task
   return <HeldBar task={task} state={state} busy={busy} act={act} />;
 }
 
-function StateBar({ task, project, state, events, busy, act, onReview, notify }: Pick<Props, 'task' | 'project' | 'state' | 'notify'> & { events: TaskEvent[]; busy: boolean; act: Act; onReview: () => void }) {
+function StateBar({ shown, task, project, state, events, busy, act, onReview, notify }: Pick<Props, 'task' | 'project' | 'state' | 'notify'> & { shown: boolean; events: TaskEvent[]; busy: boolean; act: Act; onReview: () => void }) {
+  if (!shown) return null;
   if (task.status === 'review') return <WaitBar task={task} state={state} busy={busy} act={act} onReview={onReview} notify={notify} />;
   if (task.status === 'blocked') return <StoppedBar task={task} events={events} busy={busy} act={act} />;
   if (task.status === 'done') return <AcceptedBar task={task} project={project} busy={busy} act={act} />;
@@ -429,7 +392,7 @@ function TaskTabs({ tab, onTab, proposed, shots }: { tab: string; onTab: (tab: s
   return (
     <TabList value={tab} onChange={onTab} hasDivider>
       <Tab value={OVERVIEW} label={t.task.tabOverview} />
-      <Tab value="chat" label={t.task.tabChat} />
+      <Tab value={THREAD_TAB} label={t.task.tabChat} />
       <Tab value="report" label={t.report.tab} />
       <Tab value="diff" label={t.task.tabDiff} />
       <Tab value="run" label={t.task.tabRun} />
@@ -466,61 +429,6 @@ function DiffTab({ task, project, notify }: { task: Task; project: Project; noti
   return <Review source={source} base={project.base_branch} stamp={`${task.updated}`} owner={task} notify={notify} />;
 }
 
-function TaskChat({ task, project, feed, typed, act, onStop }: { task: Task; project: Project; feed: ReturnType<typeof useTaskEvents>; typed: string | undefined; act: Act; onStop: () => void }) {
-  const t = useT();
-  const inReview = task.status === 'review';
-  const running = task.status === 'running';
-  const [draft, setDraft] = useState('');
-  const send = (text: string) => {
-    const body = text.trim();
-    if (!body) return;
-    if (task.status !== 'done') { act(tellTask(task, body)); setDraft(''); return; }
-    void ask(t.moves.reopenText, t.moves.reopen).then((yes) => { if (yes) { act(tellTask(task, body)); setDraft(''); } else setDraft(body); });
-  };
-  const waiting = running && task.steers ? task.pending_input.trim() : '';
-  const events = useFeedWindow(feed.events);
-  const statuses = statusesOf(project);
-  return (
-    <div className="chat">
-      <ChatLayout
-        density="compact"
-        composer={
-          <div {...fieldMark('text')}><ChatComposer
-            density="compact"
-            onSubmit={send}
-            value={typed ?? draft}
-            onChange={setDraft}
-            isStopShown={running}
-            onStop={onStop}
-            placeholder={inReview ? (task.decides ? t.task.placeholderReview : t.task.placeholderAnswer) : running ? t.task.placeholderRunning : t.task.placeholderIdle}
-            drawer={waiting ? (
-              <div className="task-waiting">
-                <Text type="supporting" color="secondary">{task.steered ? t.task.steeredInput : t.task.waitingInput}</Text>
-                <span className="task-waiting-text" title={waiting}>{waiting}</span>
-                {!task.steered && <Button size="sm" variant="secondary" label={t.task.sendNow} onClick={() => act(api(`/tasks/${task.id}/steer`, 'POST'))} />}
-              </div>
-            ) : undefined}
-          /></div>
-        }
-      >
-        <ChatMessageList density="compact" align="top">
-          {events.top}
-          {events.shown.map((e) => <Message key={e.id} e={e} statuses={statuses} first={e.id === firstBrief(feed.events)?.id} />)}
-          {running && (
-            <div className="tool-line working">
-              <StatusDot variant="warning" isPulsing label={t.common.working} />
-              <ShineText text={task.activity || t.common.workingNow} />
-              <PulseNote pulse={task.pulse} />
-            </div>
-          )}
-          {feed.loaded && !feed.events.length && !running && <ChatSystemMessage>{t.task.emptyChat}</ChatSystemMessage>}
-          {feed.failed && <ChatSystemMessage>{t.task.feedFailed}</ChatSystemMessage>}
-        </ChatMessageList>
-      </ChatLayout>
-    </div>
-  );
-}
-
 function TabBody({ task, project, tab, onTab, shots, proposed, notify }: Pick<Props, 'task' | 'project' | 'notify'> & { tab: string; onTab: (tab: string) => void; shots: Artifact[]; proposed: number }) {
   if (tab.startsWith('plugin:')) return <PluginTabBody tab={tab} task={task} project={project} />;
   if (tab === 'shots') return <ShotsTab task={task} shots={shots} />;
@@ -541,7 +449,8 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const t = useT();
   const running = task.status === 'running';
   const epic = isEpic(task);
-  const [picked, setTab] = useState(OVERVIEW);
+  const [picked, setTab] = useState(() => takeAskedTab(task.id) ?? OVERVIEW);
+  useEffect(() => onTaskTab(task.id, setTab), [task.id]);
   const replay = useTaskReplay(task.id, OVERVIEW);
   const tab = shownTab(epic, replay, picked);
   const typed = typedOf(replay);
@@ -574,7 +483,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
         <ReplayNote replay={replay} saves notify={notify} />
         <TaskTitle task={task} editable={editable} typed={typedText(typed, 'title')} act={act} />
-        <StateBar task={task} project={project} state={state} events={feed.events} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
+        <StateBar shown={!(tab === THREAD_TAB && task.waiting)} task={task} project={project} state={state} events={feed.events} busy={busy} act={act} onReview={() => setTab('diff')} notify={notify} />
         {!epic && <RunStrip task={task} state={state} onOpen={() => setTab('run')} />}
         {!epic && <TaskTabs tab={tab} onTab={setTab} proposed={proposed} shots={shots.length} />}
       </div>
@@ -583,8 +492,8 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
           {tab === OVERVIEW && <><FirstBrief events={feed.events} />{!epic && <TaskGlance task={task} onTab={setTab} />}<Account task={task} notify={notify} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
-          {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} />}
-          {tab !== OVERVIEW && tab !== 'chat' && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
+          {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}
+          {tab !== OVERVIEW && tab !== THREAD_TAB && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
         </div>
         {rail && <section className="task-rail" aria-label={t.task.props}><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
       </div>
@@ -594,25 +503,3 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
 }
 
 const shownTab = (epic: boolean, replay: TaskReplay | null, picked: string) => (epic ? OVERVIEW : replay?.tab ?? picked);
-
-const NOTE = 'note';
-function ToolLine({ event }: { event: TaskEvent }) {
-  const t = useT();
-  const ms = detailOf(event)?.ms;
-  return <div className="tool-line"><code>{event.text}</code>{ms === undefined ? null : <Text type="supporting" color="secondary" hasTabularNumbers>{tookText(t, ms)}</Text>}</div>;
-}
-const noteTarget = (detail: string | null | undefined) => { try { const read: unknown = JSON.parse(detail || '{}'); return typeof read === 'object' && read !== null && 'to' in read && typeof read.to === 'string' ? read.to : ''; } catch { return ''; } };
-function Message({ e, statuses, first }: { e: TaskEvent; statuses: ProjectStatus[]; first: boolean }) {
-  const t = useT();
-  const time = new Date(e.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
-  if (e.kind === STATUS_EVENT) return <StatusLine event={e} statuses={statuses} time={time} />;
-  if (e.kind === PLAN_EVENT) return <PlanList text={e.detail ?? ''} />;
-  if (e.kind === BRIEF_EVENT) return <TaskBrief event={e} open={first} />;
-  if (e.kind === 'tool') return <ToolLine event={e} />;
-  if (e.kind === 'tool_error') return <div className="tool-line error"><code>{e.text}</code></div>;
-  if (e.kind === 'guardrail') return <div className="guard-line"><Badge variant="warning" label="Guardrail" /> <Text>{e.text}</Text></div>;
-  if (e.kind === NOTE) return <div className="guard-line"><Badge variant="info" label={t.task.noteTo(moverName(t, e.actor), noteTarget(e.detail))} /> <Text>{e.text}</Text></div>;
-  if (e.kind === 'system' || e.kind === SUBAGENT_EVENT) return <ChatSystemMessage>{e.text} · {time}</ChatSystemMessage>;
-  return <Said event={e} time={time} />;
-}
-
