@@ -447,8 +447,11 @@ run its own `DUCKDOCK_HOME`, so a test never opens the live data.
   `127.0.0.1` from another process, which then gets its requests (`server/test/loopbackServers.test.ts`).
 - **No sleeps to wait for a state and no retries in a test.** Wait for the event, or poll the state
   with a named timeout (`server/test/instance.ts`); a sleep is only for letting a time pass that the
-  test is about, such as a cache's time to live, and its constant says so. A test that passes only sometimes is a bug in the test or the code: find which. In CI, `scripts/test-ci.ts`
-  runs the files that failed once more only to say which failures are flaky; the job fails either way.
+  test is about, such as a cache's time to live, and its constant says so. A test that passes only sometimes is a bug in the test or the code: find which. `bun run test` and CI run
+  `scripts/test-ci.ts`: every test file in its own process, several at a time, so a file starts with only
+  what the preload made (`server/test/fileStartsClean.test.ts`) and never sees the data, modules or
+  registries another file left. The files that failed run once more only to say which failures are flaky;
+  the job fails either way.
 - **A change to the interface** is verified on a running copy with its own ports and data folder:
   long text, empty and error states, two window sizes; a screenshot or the steps taken go in the
   summary. Pure logic behind a screen (a reducer, a parser) also gets a test.

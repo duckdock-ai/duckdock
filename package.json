@@ -9,7 +9,7 @@
     "typecheck": "bun run --filter '*' typecheck",
     "start": "bun run --filter @duckdock/web build && bun run --filter '*' start",
     "lint": "bun scripts/lint-gate.mjs",
-    "test": "bun test --cwd server",
+    "test": "bun scripts/test-ci.ts",
     "check": "bun run typecheck && bun run lint && bun run dup && bun run layers && bun run versions && bun run secrets && bun run docs && bun run migrations --check && bun run schema && bun run prove:quick && bun run test",
     "schema": "bun server/src/db/proveSchema.ts",
     "hooks:install": "git config core.hooksPath .githooks",
