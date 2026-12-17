@@ -22,15 +22,15 @@ test('a person moving a task writes who, from and to into its history', () => {
   run(taskUpdate, { id: task.id, status: 'ready' }, person);
   run(taskUpdate, { id: task.id, status: 'backlog' }, person);
   expect(moves(task.id)).toEqual([
-    { from: 'backlog', to: 'ready', by: MOVER.person, why: '', skips: false, person: true },
-    { from: 'ready', to: 'backlog', by: MOVER.person, why: '', skips: false, person: true },
+    { from: 'backlog', to: 'ready', by: MOVER.person, why: '', skips: false, person: true, behalf: '' },
+    { from: 'ready', to: 'backlog', by: MOVER.person, why: '', skips: false, person: true, behalf: '' },
   ]);
 });
 
 test('a task the lead agent creates and starts is marked as the lead agent\'s, and so is the move', () => {
   const task = run(taskCreate, { project_id: project.id, title: 'From the lead', start: true, route_reason: 'small edit' }, lead);
   expect(getTask(task.id)?.origin).toBe('lead');
-  expect(moves(task.id)).toEqual([{ from: 'backlog', to: 'ready', by: MOVER.lead, why: expect.any(String), skips: false, person: false }]);
+  expect(moves(task.id)).toEqual([{ from: 'backlog', to: 'ready', by: MOVER.lead, why: expect.any(String), skips: false, person: false, behalf: '' }]);
 });
 
 test('a person cannot drop a task where only agents put it, and a drop into Done says it skips the merge', () => {

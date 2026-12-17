@@ -72,7 +72,7 @@ export function StoppedBar({ task, events, busy, act }: BarProps & { events: Tas
   const why = (byDock ? held?.text ?? '' : '') || stop?.why || '';
   const how = unstarted ? t.moves.notStartedHow : t.moves.stoppedHow;
   const time = stop ? new Date(stop.event.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' }) : '';
-  const title = !stop ? t.moves.stoppedNow : unstarted ? t.moves.notStartedTitle(time) : t.moves.stoppedTitle(time, moverName(t, stop.by));
+  const title = !stop ? t.moves.stoppedNow : unstarted ? t.moves.notStartedTitle(time) : t.moves.stoppedTitle(time, moverName(t, stop.by, stop.behalf));
   return (
     <div className="review-bar wait-bar stopped-bar" role="status">
       <div className="review-bar-text">
