@@ -10,6 +10,8 @@ import { members, mode, roles } from '../people/people.ee.js';
 import { m } from '../platform/i18n.js';
 import type { PersonRef } from '../platform/command.js';
 import { byHuman } from '../shapes/performers.shared.js';
+import { DECIDER_SETTING, deciderOf } from '../shapes/decider.shared.js';
+import { decidersOf } from '../people/deciders.js';
 import { taskApprove } from './reviewCommands.js';
 
 const named = (stage: Stage) => `"${stage.name}" (${stage.kind})`;
@@ -25,12 +27,28 @@ function decidersText(): string {
   return m().contextRoles(allowed.map((role) => role.name || role.id).join(', '), nameOf(people));
 }
 
+function stepDecidersText(stage: Stage): string {
+  const value = stage.settings?.[DECIDER_SETTING];
+  const decider = deciderOf(value);
+  if (decider.kind === 'anyone' || mode() === 'local') return decidersText();
+  const ids = decidersOf(value);
+  const people = nameOf(members().filter((one) => ids.includes(one.id)));
+  if (decider.kind === 'person') return people || m().contextGone;
+  return m().contextRoles(roles().find((role) => role.id === decider.id)?.name || decider.id, people);
+}
+
+function deciderLines(personSteps: Stage[]): string[] {
+  const byWho = new Map<string, Stage[]>();
+  for (const stage of personSteps) { const who = stepDecidersText(stage); byWho.set(who, [...(byWho.get(who) ?? []), stage]); }
+  return [...byWho].map(([who, steps]) => m().contextDeciders(steps.map(named).join(', '), who));
+}
+
 function peopleText(task: Task, pipeline: Pipeline | undefined): string {
   const author = members().find((one) => one.id === task.author);
   const personSteps = (pipeline?.stages ?? []).filter((stage) => byHuman(stepType(stage.kind)));
   return [
     author ? m().contextFor(author.name) : '',
-    personSteps.length ? m().contextDeciders(personSteps.map(named).join(', '), decidersText()) : m().contextNoPersonStep(decidersText()),
+    ...(personSteps.length ? deciderLines(personSteps) : [m().contextNoPersonStep(decidersText())]),
   ].filter(Boolean).join('\n');
 }
 
