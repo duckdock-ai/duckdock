@@ -1,5 +1,5 @@
-import { outcomeOf } from '../../../server/src/chat/turnParts.shared';
-import { stepCallOf } from '../../../server/src/chat/steps.shared';
+import { outcomeOf } from './turnParts.shared.js';
+import { stepCallOf } from './steps.shared.js';
 
 const READ_TOOL = 'memory_read';
 interface Read { id?: unknown }

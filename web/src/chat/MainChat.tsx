@@ -37,7 +37,7 @@ import { QuestionCard } from './QuestionCard';
 import { TurnSummary } from './ContextMeter';
 import { LineActions, RewoundNote, useBranching, type LineDoing } from './branching';
 import { SavedLine } from './SavedLine';
-import { pagesRead } from './reliedOn';
+import { pagesRead } from '../../../server/src/chat/reliedOn.shared';
 import { CutTurnCard } from './CutTurnCard';
 import { newRequestId, sendingOf, type Sending } from '../platform/requestId';
 import { chatLineId, useShownLine } from '../platform/chatPlace';

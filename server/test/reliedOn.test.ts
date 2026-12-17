@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { pagesRead } from '../../web/src/chat/reliedOn.js';
+import { pagesRead } from '../src/chat/reliedOn.shared.js';
 
 const call = (text: string, ok: boolean | null) => ({ text, outcome: ok === null ? '' : JSON.stringify({ ok, ms: 5, output: '' }) });
 const pages = [{ id: 'p1', title: 'Checkout decisions' }, { id: 'p2', title: 'Cart rules' }];
