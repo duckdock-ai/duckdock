@@ -9,6 +9,8 @@ The board shows the tasks of a project in columns. Each column is a **status**: 
 belong to the project. Behind every status is one of six **engine states**, and the engine decides what to do
 with a task only by its state.
 
+![The board with the columns Backlog, Queued, In progress, Needs you, Stopped and Done](/img/screens/board.png)
+
 ## The default columns
 
 A new project has one status per engine state:

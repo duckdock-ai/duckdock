@@ -21,6 +21,8 @@ a line taken on an outcome, a person step and a nested pipeline. Each tip has <L
 A pipeline reads from left to right. A step has one input on its left edge and a dot for each outcome on its
 right. The main outcome sits level with the input, so a plain chain of steps is one straight line.
 
+![The pipeline editor showing the steps Build, Tests, Review, Accept and Merge with lines back on failure](/img/screens/pipeline-editor.png)
+
 - **Add a step.** Press **N**, the **+** on the canvas, or the **+** at a free outcome, or drop a line on
   empty space. A panel of sections opens: agents, people, checks, git, services, branching, waiting,
   pipelines. Search covers every step type, including those a plugin added. Under *Services* each connection

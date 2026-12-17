@@ -14,6 +14,8 @@ Knowledge is a tree of pages. An **area** is a page at the top level: a name and
 Pages go under it. An agent sees the areas in the index and puts a new decision or note into the one that
 fits.
 
+![A decision page in the Knowledge screen, with recent pages and the tree of areas on the left](/img/screens/knowledge.png)
+
 A **diagram** is a page too: blocks, notes, groups and links with labels. Its text is the diagram in a compact
 form for an agent, so versions, search and proposals work for it as for any page. Every diagram, on a page, in a
 task or on the project's <Label>State</Label> screen, opens <Label>Full screen</Label> with zoom and pan.
