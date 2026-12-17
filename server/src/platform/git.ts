@@ -62,6 +62,8 @@ export async function ensureWorktree(project: GitProject, task: GitTask): Promis
   return { worktree, branch, made: true };
 }
 
+export const forkPointOf = async (project: Pick<GitProject, 'base_branch'>, worktree: string): Promise<string> => (await git(worktree, 'merge-base', project.base_branch, 'HEAD')).trim();
+
 export async function throwawayCopy(project: GitProject, branch: string | null, name: string): Promise<string> {
   const dir = join(TRIALS_HOME, project.id);
   mkdirSync(dir, { recursive: true });

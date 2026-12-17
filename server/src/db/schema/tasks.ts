@@ -73,6 +73,7 @@ export const tasks = sqliteTable('tasks', {
     lane: text().notNull().default(''),
     place_id: text().references((): AnySQLiteColumn => places.id, { onDelete: 'set null' }),
     placed_on: text(),
+    start_commit: text().notNull().default(''),
 });
 
 export const taskExt = sqliteTable('task_ext', {
