@@ -165,6 +165,15 @@ test('a project reads its pull requests from the host with their checks, comment
   expect((await listed('mine')).pulls.map((p) => p.number)).toEqual([10]);
 }, TEST_WITHIN_MS);
 
+test('a conversation reads every kept pull request with its head and the repository it lives in, without asking the host', async () => {
+  const before = { lists: hub.lists, graphql: hub.graphql };
+  const refs = await dock.call('pull.refs', { project_id: projectId }, z.object({ pulls: z.array(pullShape.extend({ head_sha: z.string() })), repos: z.array(z.object({ host: z.string(), site: z.string(), repo: z.string() })) }));
+  expect(refs.repos).toEqual([{ host: 'github', site: SITE, repo: 'duck/pond' }]);
+  expect(refs.pulls.toSorted((a, b) => a.number - b.number).map((p) => [p.number, p.state])).toEqual([[7, 'open'], [8, 'open'], [9, 'merged'], [10, 'open']]);
+  expect(refs.pulls.every((p) => p.head_sha.length === 40)).toBe(true);
+  expect({ lists: hub.lists, graphql: hub.graphql }).toEqual(before);
+});
+
 test('a list the host says is unchanged costs one request and changes nothing', async () => {
   const before = { lists: hub.lists, graphql: hub.graphql };
   await Bun.sleep(ANEW_AFTER_MS);

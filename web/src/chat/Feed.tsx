@@ -8,6 +8,7 @@ import { MARKDOWN_PARTS } from '../platform/Formula';
 import { useT } from '../platform/i18n';
 import type { ChatLine } from '../platform/api';
 import type { AnswerPart } from './Answer';
+import { useRefPlugins } from './LiveRefs';
 
 const FENCE = /^\s*(```|~~~)/;
 const RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
@@ -119,6 +120,7 @@ function ChatTable({ head, rows }: { head: string[]; rows: string[][] }) {
 export function AgentText({ text, past = false }: { text: string; past?: boolean }) {
   const t = useT();
   const pieces = useMemo(() => piecesOf(text), [text]);
+  const refs = useRefPlugins();
   const long = past && text.length > LONG_ANSWER_CHARS;
   const [open, setOpen] = useState(false);
   return (
@@ -126,7 +128,7 @@ export function AgentText({ text, past = false }: { text: string; past?: boolean
       <div className="agent-text-body">
         {pieces.map((piece, i) => (piece.kind === 'table'
           ? <ChatTable key={i} head={piece.head} rows={piece.rows} />
-          : <Markdown key={i} density="compact" components={CHAT_PARTS}>{piece.text}</Markdown>))}
+          : <Markdown key={i} density="compact" components={CHAT_PARTS} {...(refs ? { inlinePlugins: refs } : {})}>{piece.text}</Markdown>))}
       </div>
       {long && <Button variant="ghost" size="sm" label={open ? t.chat.tableFold : t.chat.answerWhole} onClick={() => setOpen(!open)} />}
     </div>
