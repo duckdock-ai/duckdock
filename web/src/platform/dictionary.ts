@@ -1716,6 +1716,7 @@ export interface Dict {
       field: (n: number) => string;
     };
     actionFor: (name: string) => string;
+    inProject: (name: string) => string;
     trying: (name: string) => string;
     stopTrying: string;
     slashNew: string;

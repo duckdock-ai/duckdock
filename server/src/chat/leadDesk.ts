@@ -44,7 +44,14 @@ const ISO_MINUTE_CHARS = 16;
 const FOUND_MESSAGE_CHARS = 500;
 export const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) }] });
 const propsOf = (t: Task) => { const p = getProject(t.project_id); const r = p ? readableProps(projectProperties(p), taskValues(t)) : {}; return Object.keys(r).length ? r : undefined; };
-const projectNamed = (ref: string) => listProjects().find((p) => p.id === ref) ?? listProjects().find((p) => p.name.toLowerCase() === ref.trim().toLowerCase());
+export const projectNamed = (ref: string) => listProjects().find((p) => p.id === ref) ?? listProjects().find((p) => p.name.toLowerCase() === ref.trim().toLowerCase());
+export const unknownProject = (ref: string): string => `There is no project "${ref}". The projects are: ${listProjects().map((p) => p.name).join(', ')}. When it is not clear which one the person means, ask them.`;
+export const PROJECT_FIELD = 'The project this acts on, by name or id from list_projects; omit for the home project of this chat.';
+const projectField = () => z.string().optional().describe(PROJECT_FIELD);
+export function inProject(home: Project, ref: string | undefined, work: (project: Project) => Said | Promise<Said>): Said | Promise<Said> {
+  const project = ref ? projectNamed(ref) : home;
+  return project ? work(project) : text(unknownProject(ref ?? ''));
+}
 const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
 const URGENCY: WaitKind[] = ['repeated', 'stopped', 'question', 'held', 'accept', 'start'];
@@ -75,30 +82,28 @@ export interface Desk {
 
 export function boardTools({ project, turn: { sender }, lead, tool }: Desk) {
   return [
-    tool('list_tasks', 'List the tasks of this project with their status and current activity. Archived tasks are left out unless archived is true. With view (an id from list_views) only the tasks that saved view shows.', { archived: z.boolean().optional(), view: z.string().optional(), project: z.string().optional().describe('Another project, by id or name from list_projects: its tasks are only read. Everything you change belongs to the project of this chat.') }, async ({ archived, view, project: other }) => {
-      const from = other ? projectNamed(other) : project;
-      if (!from) return text(m().chatNoProject);
+    tool('list_tasks', 'List the tasks of a project with their status and current activity. Archived tasks are left out unless archived is true. With view (an id from list_views) only the tasks that saved view shows.', { archived: z.boolean().optional(), view: z.string().optional(), project: projectField() }, async ({ archived, view, project: ref }) => inProject(project, ref, (from) => {
       const saved = view ? getView(view) : undefined;
       if (view && saved?.project_id !== from.id) return text(m().viewMissing);
       return text((saved ? tasksOfView(saved) : listTasks().filter((t) => t.project_id === from.id && !!t.archived === (archived === true))).map(brief));
-    }),
+    })),
 
-    tool('list_projects', 'The projects of this DuckDock with what each is doing: tasks by status. You work in one of them (current: true). To look into another, pass it to list_tasks; to take the person there, pass it to show — they go on in that project\'s own chat.', {}, async () =>
+    tool('list_projects', 'The projects of this DuckDock with their folder and what each is doing: tasks by status. This chat belongs to one of them (home: true): what you create without naming a project goes there. Every tool and command that works in a project takes another one by name in project; you can read the folder of every project.', {}, async () =>
       text(listProjects().map((p) => {
         const counts: Record<string, number> = {};
         for (const t of listTasks()) if (t.project_id === p.id && !t.archived) counts[t.status] = (counts[t.status] ?? 0) + 1;
-        return { id: p.id, name: p.name, ...(p.id === project.id ? { current: true } : {}), tasks: counts };
+        return { id: p.id, name: p.name, folder: p.repo_path, ...(p.id === project.id ? { home: true } : {}), tasks: counts };
       }))),
 
-    tool('list_views', 'The saved views of this project: named ways to show its tasks (layout, filter, sort) that people see as tabs over the board.', {}, async () =>
-      text(listViews().filter((v) => v.project_id === project.id).map(describeView))),
+    tool('list_views', 'The saved views of a project: named ways to show its tasks (layout, filter, sort) that people see as tabs over the board.', { project: projectField() }, async ({ project: ref }) => inProject(project, ref, (from) =>
+      text(listViews().filter((v) => v.project_id === from.id).map(describeView)))),
 
-    tool('save_view', viewSave.description, { id: z.string().optional(), name: z.string(), settings: viewSettings }, async (a) => attempt(() => run(viewSave, { ...a, project_id: project.id }, lead))),
+    tool('save_view', viewSave.description, { id: z.string().optional(), name: z.string(), settings: viewSettings, project: projectField() }, async ({ project: ref, ...a }) => inProject(project, ref, (to) => attempt(() => run(viewSave, { ...a, project_id: to.id }, lead)))),
 
-    tool('remove_view', viewRemove.description, { id: z.string() }, async ({ id }) => attempt(() => { if (getView(id)?.project_id !== project.id) return m().viewMissing; return run(viewRemove, { id }, lead); })),
+    tool('remove_view', viewRemove.description, { id: z.string() }, async ({ id }) => attempt(() => { if (!getView(id)) return m().viewMissing; return run(viewRemove, { id }, lead); })),
 
-    tool('waiting_tasks', 'The tasks of this project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept); repeated means the same step stopped for the same reason several times in a row (repeats), so doing the same again will likely not help: propose a different decision (another agent, a clearer or split task). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.', {}, async () =>
-      text(waitingFor(project.id, sender?.id))),
+    tool('waiting_tasks', 'The tasks of a project that wait for the person you are answering, the most pressing first: an agent stopped (stopped), an agent asked a question (question), DuckDock holds the task (held), work is ready to be accepted (accept); repeated means the same step stopped for the same reason several times in a row (repeats), so doing the same again will likely not help: propose a different decision (another agent, a clearer or split task). Each comes with why it waits and what was done. When asked to go through them, take one at a time: say in two or three sentences what it is and what you advise, call propose_decision for it, and go to the next one only after the person has decided or asked to skip.', { project: projectField() }, async ({ project: ref }) => inProject(project, ref, (from) =>
+      text(waitingFor(from.id, sender?.id)))),
   ];
 }
 
@@ -110,15 +115,15 @@ export function taskDetails(t: Task, events = DETAIL_EVENTS, person?: string) {
 }
 
 export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
-  const own = (id: string) => { const t = getTask(id); return t && t.project_id === project.id ? t : undefined; };
   return [
     tool('task_details', `One task: its description, route, the summary of the work, why it waits for the person when it does, the last events of its feed (agent messages, tool calls, review verdicts), each cut short, and the last lines of the thread you and the person you answer keep about it (thread), with DuckDock's lines such as the person's decision on it. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, ${DETAIL_EVENTS} unless given, up to ${MAX_DETAIL_EVENTS}.`, { id: z.string(), events: z.number().int().min(1).max(MAX_DETAIL_EVENTS).optional() }, async ({ id, events }) => {
-      const t = own(id);
+      const t = getTask(id);
       if (!t) return text(m().taskNotFound);
       return text(taskDetails(t, events, signedBy(sender)));
     }),
 
-    tool('create_task', 'Create a task for a worker agent. The description must be self-contained. It lands in the backlog and waits there until the person starts it.', {
+    tool('create_task', 'Create a task for a worker agent, in the home project of this chat or in the project you name. The description must be self-contained. It lands in the backlog and waits there until the person starts it.', {
+      project: projectField(),
       title: z.string().min(MIN_TASK_TITLE_CHARS),
       description: z.string(),
       pipeline_id: z.string().optional().describe('Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for and how it ends: take one only when its purpose fits. With agent_id too, that agent does the work steps the pipeline leaves to the agent of the task; a pipeline whose work steps name their own agents refuses another one. Omit both this and agent_id to take the pipeline of the task type, else, for a change to files, the project pipeline, and for work that changes no files, an agent that changes none.'),
@@ -133,13 +138,13 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       criteria: z.array(z.string()).optional().describe('Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.'),
       follow_up: z.string().optional().describe('When this task does only part of what the person asked: what you will do with its result to finish the request (for example: write the two skills from this study). The chat shows that you will continue, and the person can cancel it. DuckDock brings you back once with the result when the task is accepted. Leave it out when the task is the whole request: you hear about it with the person\'s next message.'),
       pages: z.array(z.string()).optional().describe('Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.'),
-    }, async (a) => {
+    }, async (a) => inProject(project, a.project, (to) => {
       if (a.kind !== 'epic' && a.changes_files === undefined) return text(m().changesFilesNeeded);
       try {
-        const made = run(taskCreate, { project_id: project.id, title: a.title, description: a.description, pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
-        return text({ ...brief(made), pipeline: getPipeline(made.pipeline_id)?.name });
+        const made = run(taskCreate, { project_id: to.id, title: a.title, description: a.description, pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
+        return text({ ...brief(made), ...(to.id === project.id ? {} : { project: to.name }), pipeline: getPipeline(made.pipeline_id)?.name });
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
-    }),
+    })),
 
     tool('update_task', 'Change a task: title, description, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.', {
       id: z.string(), title: z.string().optional(), description: z.string().optional(), status: z.enum(['backlog', 'ready']).optional(),
@@ -184,33 +189,33 @@ export function memoryTools({ project, lead, tool }: Desk) {
       const found = searchConversations(project.id, viewer, query);
       return text(found.length ? found.map((f) => ({ conversation: f.title || f.conversation_id, when: new Date(f.ts).toISOString().slice(0, ISO_MINUTE_CHARS), who: f.role === 'user' ? 'operator' : 'you', text: f.text.slice(0, FOUND_MESSAGE_CHARS) })) : m().memoryNothing);
     }),
-    tool('memory_search', 'Search what the project knows: the knowledge pages, the documents of the repository, past tasks and earlier conversations, by words and, when search by meaning is set up, by meaning. A finding names its id, whether it is a rule, a note or history, and the section or page that matched.', { query: z.string(), source: z.enum(KNOWLEDGE_SOURCES).optional().describe('Search only this kind of knowledge') }, async ({ query, source }) => text(await foundByMeaning(project.id, query, { sources: source ? [source] : [], viewer }))),
-    tool('memory_read', 'Read one finding in full by its id: a knowledge page (after its text come the entries under it, the entries it links to and the entries that link to it), a document of the repository, a past task or an earlier conversation. Pass section to read only that part. A picture of the repository comes with its description, the text read from it and the picture itself.', { id: z.string(), section: z.string().optional() }, async ({ id, section }) => {
+    tool('memory_search', 'Search what a project knows: the knowledge pages, the documents of the repository, past tasks and earlier conversations, by words and, when search by meaning is set up, by meaning. A finding names its id, whether it is a rule, a note or history, and the section or page that matched.', { query: z.string(), source: z.enum(KNOWLEDGE_SOURCES).optional().describe('Search only this kind of knowledge'), project: projectField() }, async ({ query, source, project: ref }) => inProject(project, ref, async (from) => text(await foundByMeaning(from.id, query, { sources: source ? [source] : [], viewer })))),
+    tool('memory_read', 'Read one finding in full by its id: a knowledge page (after its text come the entries under it, the entries it links to and the entries that link to it), a document of the repository, a past task or an earlier conversation. Pass section to read only that part. A picture of the repository comes with its description, the text read from it and the picture itself.', { id: z.string(), section: z.string().optional(), project: projectField() }, async ({ id, section, project: ref }) => inProject(project, ref, async (from) => {
       const e = getMemory(id);
-      if (e && e.project_id === project.id) return text(section ? readSection(e, section) : readEntry(e));
-      const found = readIndexed(project.id, id, viewer, section);
-      return found === null ? text(m().memoryNotFound) : said(await withOriginalPicture(project.id, id, found));
-    }),
+      if (e && e.project_id === from.id) return text(section ? readSection(e, section) : readEntry(e));
+      const found = readIndexed(from.id, id, viewer, section);
+      return found === null ? text(m().memoryNotFound) : said(await withOriginalPicture(from.id, id, found));
+    })),
     tool('memory_move', 'Put a memory entry under another entry, or at the top level when parent is omitted.', { id: z.string(), parent: z.string().optional() }, async ({ id, parent }) => {
       const e = getMemory(id);
-      if (!e || e.project_id !== project.id) return text(m().memoryNotFound);
+      if (!e) return text(m().memoryNotFound);
       return attempt(() => { run(memoryPlace, { id: e.id, parent_id: parent ?? null }, lead); return `moved ${e.id}`; });
     }),
-    tool('memory_outline', 'List the sections of a memory entry: ids, headings, sizes, first lines. Use before editing a long entry.', { id: z.string() }, async ({ id }) => {
+    tool('memory_outline', 'List the sections of a memory entry: ids, headings, sizes, first lines. Use before editing a long entry.', { id: z.string(), project: projectField() }, async ({ id, project: ref }) => inProject(project, ref, (from) => {
       const e = getMemory(id);
-      return text(e && e.project_id === project.id ? outline(e) : outlineIndexed(project.id, id) ?? m().memoryNotFound);
-    }),
-    tool('memory_edit_section', 'Rewrite one section of a memory entry (the plan included) and leave the rest untouched. Prefer this to memory_save for an existing entry. `section` is an id from memory_outline; to add a section omit it and pass `heading`.', {
-      id: z.string(), section: z.string().optional(), heading: z.string().optional(), body: z.string(),
-    }, async ({ id, section, heading, body }) => attempt(() => run(memorySection, { project_id: project.id, id, section, heading, body }, lead))),
-    tool('memory_save', 'Write to the project memory, which every agent of the project is given before its task. kind "plan": the single project plan, saving replaces it, so send the whole text. kind "decision": what was chosen and why. kind "diagram": a drawing of blocks, notes, groups and links, such as a state chart; make it with an empty body and fill it with diagram_edit. kind "area": a named place for pages on one subject (a service, a part of the product); its body says in a line or two what belongs there, and pages are put into it with parent. Before saving a decision or a note look at the areas in the index and put it into the one it belongs to. kind "note": a fact about the project that is costly to rediscover. Pass id to rewrite an entry.', {
-      kind: z.enum(['plan', 'decision', 'note', 'area', 'diagram']), title: z.string(), body: z.string().describe('Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>). A formula is TeX: $…$ inside a line, $$…$$ on lines of its own.'), id: z.string().optional(), parent: z.string().optional().describe('For a new entry: id of the entry to put it under'),
-    }, async ({ kind, title, body, id, parent }) => attempt(() => {
-      const saved = run(memorySave, { project_id: project.id, id, kind, title, body, parent_id: parent, force: true }, lead);
-      return `saved ${saved.id}; link to it as [${saved.title}](${pageLink(project.id, saved.id)})`;
+      return text(e && e.project_id === from.id ? outline(e) : outlineIndexed(from.id, id) ?? m().memoryNotFound);
     })),
+    tool('memory_edit_section', 'Rewrite one section of a memory entry (the plan included) and leave the rest untouched. Prefer this to memory_save for an existing entry. `section` is an id from memory_outline; to add a section omit it and pass `heading`.', {
+      id: z.string(), section: z.string().optional(), heading: z.string().optional(), body: z.string(), project: projectField(),
+    }, async ({ id, section, heading, body, project: ref }) => inProject(project, ref, (to) => attempt(() => run(memorySection, { project_id: to.id, id, section, heading, body }, lead)))),
+    tool('memory_save', 'Write to the project memory, which every agent of the project is given before its task. kind "plan": the single project plan, saving replaces it, so send the whole text. kind "decision": what was chosen and why. kind "diagram": a drawing of blocks, notes, groups and links, such as a state chart; make it with an empty body and fill it with diagram_edit. kind "area": a named place for pages on one subject (a service, a part of the product); its body says in a line or two what belongs there, and pages are put into it with parent. Before saving a decision or a note look at the areas in the index and put it into the one it belongs to. kind "note": a fact about the project that is costly to rediscover. Pass id to rewrite an entry.', {
+      kind: z.enum(['plan', 'decision', 'note', 'area', 'diagram']), title: z.string(), body: z.string().describe('Markdown. To link another entry write [its title](/p/<project id>/memory?page=<entry id>). A formula is TeX: $…$ inside a line, $$…$$ on lines of its own.'), id: z.string().optional(), parent: z.string().optional().describe('For a new entry: id of the entry to put it under'), project: projectField(),
+    }, async ({ kind, title, body, id, parent, project: ref }) => inProject(project, ref, (to) => attempt(() => {
+      const saved = run(memorySave, { project_id: to.id, id, kind, title, body, parent_id: parent, force: true }, lead);
+      return `saved ${saved.id}; link to it as [${saved.title}](${pageLink(to.id, saved.id)})`;
+    }))),
     tool('diagram_edit', `${diagramEdit.description} A new diagram is made with memory_save, kind "diagram" and an empty body.`, diagramEditShape, async (a) => attempt(() => {
-      if (getMemory(a.id)?.project_id !== project.id) return m().memoryNotFound;
+      if (!getMemory(a.id)) return m().memoryNotFound;
       return run(diagramEdit, a, lead).body;
     })),
   ];
@@ -218,12 +223,12 @@ export function memoryTools({ project, lead, tool }: Desk) {
 
 export function workflowTools({ project, tool }: Desk) {
   return [
-    tool('list_workflow', 'How this project works: its statuses (board columns), its pipelines step by step with where each outcome leads, and the step types a pipeline can be built from. Read it before proposing or changing a workflow; propose the change with draft (project.statuses for the statuses, pipeline.save for a pipeline).', {}, async () => text({
-      statuses: describeStatuses(projectStatuses(getProject(project.id) ?? project)),
-      default_pipeline: getProject(project.id)?.pipeline_id ?? null,
+    tool('list_workflow', 'How a project works: its statuses (board columns), its pipelines step by step with where each outcome leads, and the step types a pipeline can be built from. Read it before proposing or changing a workflow; propose the change with draft (project.statuses for the statuses, pipeline.save for a pipeline).', { project: projectField() }, async ({ project: ref }) => inProject(project, ref, (given) => { const from = getProject(given.id) ?? given; return text({
+      statuses: describeStatuses(projectStatuses(from)),
+      default_pipeline: from.pipeline_id,
       pipelines: listPipelines().map(describePipeline),
       step_types: describeStepTypes(),
-    })),
+    }); })),
   ];
 }
 

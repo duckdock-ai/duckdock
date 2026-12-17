@@ -433,7 +433,10 @@ Known gaps, kept here so nobody mistakes them for the pattern. Each is a follow-
 ## 12. Tests and what verified means
 
 Tests live in `server/test/` and run with `bun run test`; the preload `server/test/home.ts` gives every
-run its own `DUCKDOCK_HOME`, so a test never opens the live data.
+run its own `DUCKDOCK_HOME`, so a test never opens the live data. The preload is named in both
+`server/bunfig.toml` and the root `bunfig.toml`, so `bun test` from either folder gets it, and under a test
+run (`NODE_ENV=test`) `server/src/platform/home.ts` refuses the default `~/.duckdock` with a reason
+(`server/test/testsNeverTouchLiveHome.test.ts`).
 
 - **A fix comes with a test that fails before it.** Write the test from the reported failure, see it
   fail on the old code, then fix. A test written after the fix and never seen failing proves nothing.

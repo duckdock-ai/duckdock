@@ -5,6 +5,6 @@ import { m } from '../platform/i18n.js';
 export function reach(id: string, actor: Actor): Task {
   if (actor.kind === 'agent') throw new CommandError('forbidden', m().agentsDoNotChangeTasks);
   const task = getTask(id);
-  if (!task || (actor.kind === 'lead' && task.project_id !== actor.projectId)) throw new CommandError('not_found', m().taskNotFound);
+  if (!task) throw new CommandError('not_found', m().taskNotFound);
   return task;
 }
