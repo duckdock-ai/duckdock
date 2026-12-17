@@ -11,6 +11,7 @@ import { FinishStep, type Leave } from './FirstRunFinish';
 import { afterOf, beforeOf, keptBeatOf, progressOf, STEP_BEATS, type Beat, type Needed } from './firstRunBeats';
 import { Progress, StepHead, StepPane, type StepMoves } from './FirstRunFrame';
 import { FirstRunPreview } from './FirstRunPreview';
+import { PipelineStep, useMeet } from './FirstRunPipeline';
 import { ModelStep } from './FirstRunModel';
 import { ProjectStep, useProcessFile } from './FirstRunProject';
 import { KnowledgeStep } from './FirstRunKnowledge';
@@ -90,6 +91,7 @@ export function FirstRun({ state, project, onLight, onCreated, onLeave, notify }
   const t = useT();
   const { beat, show, done, moves, emptyOnly } = useBeat(state, project);
   const read = useProcessFile(project);
+  const meet = useMeet();
   const [leaving, setLeaving] = useState<Leave | null>(null);
   useEffect(() => () => onLight(null), [onLight]);
   const finish = (how: Leave) => { localStorage.removeItem(BEAT_KEY); putIntroAway(true).catch((e: Error) => notify(e.message)); onLeave(how); };
@@ -105,6 +107,7 @@ export function FirstRun({ state, project, onLight, onCreated, onLeave, notify }
     model: <><StepHead n={n} title={words.modelTitle} line={words.modelLine} /><ModelStep connections={state.connections} nav={moves('model')} notify={notify} /></>,
     project: <><StepHead n={n} title={words.projectTitle} line={words.projectLine} /><ProjectStep project={project} read={read} connections={state.service_connections} notify={notify} onCreated={onCreated} nav={moves('project')} /></>,
     knowledge: <><StepHead n={n} title={words.knowledgeTitle} line={words.knowledgeLine} /><KnowledgeStep project={project} nav={moves('knowledge')} notify={notify} /></>,
+    pipeline: <><StepHead n={n} title={words.onboard.pipeline.title} line={words.onboard.pipeline.line} /><PipelineStep state={state} project={project} read={read} meet={meet} nav={moves('pipeline')} /></>,
     start: <FinishStep state={state} project={project} done={done} onBeat={show} onLeave={leave} notify={notify} nav={moves('start')} />,
   };
   if (beat === 'welcome') {
@@ -120,7 +123,7 @@ export function FirstRun({ state, project, onLight, onCreated, onLeave, notify }
       <StepPane key={beat} top={<><Progress segments={progressOf(beat, done)} onBeat={show} />{!emptyOnly && <Button variant="ghost" size="sm" label={words.skip} onClick={() => leave({ view: 'mine' })} />}</>}>
         {steps[beat]}
       </StepPane>
-      <FirstRunPreview beat={beat} state={state} project={project} read={read} />
+      <FirstRunPreview beat={beat} state={state} project={project} read={read} meet={meet} />
     </main>
   );
 }

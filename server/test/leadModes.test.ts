@@ -1,3 +1,5 @@
+import { currentConversation } from '../src/db.js';
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +17,7 @@ const project = createProject({ name: 'Modes', repo_path: repo, base_branch: 'ma
 const operator = { kind: 'operator' as const };
 
 function conversationIn(mode?: LeadMode): Conversation {
-  const conversation = openConversation(project.id);
+  const conversation = openConversation(project.id, signedBy());
   if (mode) updateConversation(conversation.id, { mode });
   return { ...conversation, mode: mode ?? conversation.mode };
 }
@@ -25,11 +27,11 @@ function leadTool(conversation: Conversation, name: string) {
   return (args: Record<string, unknown>) => present(tools.find((one) => one.name === name), name).run(args);
 }
 const titled = (title: string) => listTasks().filter((one) => one.project_id === project.id && one.title === title);
-const proposals = () => listChat(project.id).filter((line) => line.role === 'proposal');
+const proposals = () => listChat(currentConversation(project.id, signedBy()).id).filter((line) => line.role === 'proposal');
 const task = (title: string) => ({ title, description: 'From the chat.', changes_files: false, route_reason: 'It only reads.' });
 
 test('a new conversation starts in Discuss, where the lead only reads and proposes', () => {
-  expect(openConversation(project.id).mode).toBe('read');
+  expect(openConversation(project.id, signedBy()).mode).toBe('read');
 });
 
 test('in Discuss the changes of one turn come as one proposal and nothing is done', async () => {
@@ -51,9 +53,9 @@ test('Do it runs the proposal once and leaves a card for what it did', async () 
   expect(titled('Fix the header')).toHaveLength(1);
   expect(titled('Fix the footer')).toHaveLength(1);
   expect(titled('Fix the header')[0]?.status).toBe('backlog');
-  const after = proposalOf(present(listChat(project.id).find((one) => one.id === line.id), 'line').text);
+  const after = proposalOf(present(listChat(currentConversation(project.id, signedBy()).id).find((one) => one.id === line.id), 'line').text);
   expect(after?.done?.results.every((result) => result.ok)).toBe(true);
-  expect(listChat(project.id).filter((one) => one.role === 'action').map((one) => actionOf(one.text)?.title)).toEqual(['Fix the header', 'Fix the footer']);
+  expect(listChat(currentConversation(project.id, signedBy()).id).filter((one) => one.role === 'action').map((one) => actionOf(one.text)?.title)).toEqual(['Fix the header', 'Fix the footer']);
   await expect(Promise.resolve().then(() => run(proposalRun, { project_id: project.id, message_id: line.id }, operator))).rejects.toBeInstanceOf(CommandError);
   expect(titled('Fix the header')).toHaveLength(1);
 });

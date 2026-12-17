@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { markRead } from '../people/attention.js';
-import { compactChat, sendChat, sendQueuedNow, stopChat, unqueueChat } from './chat.js';
+import { compactChat, personConversation, sendChat, sendQueuedNow, stopChat, unqueueChat } from './chat.js';
 import { answerChat, chatQuestion, dismissQuestion } from './chatQuestions.js';
 import { looking } from './chatLooking.js';
 import { CUT_TURN_ACTIONS, resolveCutTurn } from './chatRecovery.js';
 import { askAside, asideIn } from './aside.js';
-import { CommandError, define, forbiddenText, isPerson, LEAD_MODES } from '../platform/command.js';
-import { clearChat, currentConversation, deleteConversation, getConversation, openConversation, updateConversation } from '../db.js';
+import { CommandError, define, forbiddenText, isPerson, LEAD_MODES, personOf, type Actor } from '../platform/command.js';
+import { clearChat, deleteConversation, getConversation, openConversation, seesConversation, updateConversation } from '../db.js';
+import { signedBy } from '../people/people.ee.js';
+import type { Lane } from './chatQuestions.js';
 import { decide } from '../tasks/decisions.js';
 import { m } from '../platform/i18n.js';
 
@@ -22,6 +24,13 @@ function refusing<T>(code: 'invalid' | 'conflict', work: () => T): T {
 }
 
 const MAX_TRYING = 4;
+const laneFor = (projectId: string, actor: Actor): Lane => ({ projectId, conversationId: personConversation(projectId, personOf(actor)).id });
+function ownConversation(id: string, actor: Actor) {
+  const conversation = getConversation(id);
+  if (!conversation || !seesConversation(conversation, signedBy(personOf(actor)))) throw new CommandError('not_found', m().conversationMissing);
+  if (conversation.person_id !== signedBy(personOf(actor))) throw new CommandError('forbidden', m().conversationNotYours);
+  return conversation;
+}
 
 export const chatSend = define({
   name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; after: true keeps it for the next turn without stepping into this one; now: true interrupts the turn so the agent reads it at once. request_id is chosen by the sender once per message: sending again with the same request_id and the same message adds nothing, and with another message is refused.',
@@ -37,8 +46,8 @@ export const chatSend = define({
 export const chatUnqueue = define({
   name: 'chat.unqueue', lead: 'never', effect: 'write', description: 'Take back a message that waits for the lead agent to reach it, before it is delivered. Answers with its text and pictures.',
   input: z.object({ project_id: z.string(), id: z.string() }),
-  run: (input) => {
-    const taken = unqueueChat(input.project_id, input.id);
+  run: (input, actor) => {
+    const taken = unqueueChat(laneFor(input.project_id, actor), input.id);
     if (taken === undefined) throw new CommandError('conflict', m().alreadyDelivered);
     return taken;
   },
@@ -47,8 +56,8 @@ export const chatUnqueue = define({
 export const chatSendNow = define({
   name: 'chat.send_now', lead: 'never', effect: 'write', description: 'Deliver a message waiting in the queue now: it goes first, and the turn the lead agent is working on is interrupted so the agent reads it at once, keeping the work done so far. Without id, the first waiting message.',
   input: z.object({ project_id: z.string(), id: z.string().optional() }),
-  run: (input) => {
-    if (!sendQueuedNow(input.project_id, input.id)) throw new CommandError('conflict', m().alreadyDelivered);
+  run: (input, actor) => {
+    if (!sendQueuedNow(laneFor(input.project_id, actor), input.id)) throw new CommandError('conflict', m().alreadyDelivered);
   },
 });
 
@@ -67,16 +76,17 @@ export const chatCompact = define({
 export const chatAnswer = define({
   name: 'chat.answer', lead: 'never', effect: 'write', description: 'Answer the questions the lead agent asked with choices: the text of each question to the chosen label or to your own words. A question left without an answer is passed to the agent as skipped.',
   input: z.object({ project_id: z.string(), id: z.string(), answers: z.record(z.string(), z.unknown()).optional() }),
-  run: (input) => {
-    if (chatQuestion(input.project_id)?.id !== input.id) throw new CommandError('conflict', m().questionClosed);
-    refusing('conflict', () => answerChat(input.project_id, input.id, input.answers));
+  run: (input, actor) => {
+    const lane = laneFor(input.project_id, actor);
+    if (chatQuestion(lane.conversationId)?.id !== input.id) throw new CommandError('conflict', m().questionClosed);
+    refusing('conflict', () => answerChat(lane, input.id, input.answers));
   },
 });
 
 export const chatDismiss = define({
   name: 'chat.dismiss_question', lead: 'never', effect: 'write', description: 'Put aside the questions the lead agent asked, without answering: the agent goes on by its own judgement and says what it assumed.',
   input: z.object({ project_id: z.string(), id: z.string() }),
-  run: (input) => { refusing('conflict', () => dismissQuestion(input.project_id, input.id)); },
+  run: (input, actor) => { refusing('conflict', () => dismissQuestion(laneFor(input.project_id, actor), input.id)); },
 });
 
 export const chatDecide = define({
@@ -88,40 +98,42 @@ export const chatDecide = define({
 export const chatStop = define({
   name: 'chat.stop', lead: 'never', effect: 'write', description: 'Stop the answer the lead agent of a project is writing. What it wrote so far stays in the chat, marked as stopped, and its next turn is told so. Nothing runs by itself after a stop: every message of a person still waiting in the queue goes back into that person\'s input field with its pictures, as chat.unqueue does; service messages in the queue are dropped.',
   input: z.object({ project_id: z.string() }),
-  run: (input) => { stopChat(input.project_id); },
+  run: (input, actor) => { stopChat(laneFor(input.project_id, actor).conversationId); },
 });
 
 export const chatClear = define({
   name: 'chat.clear', lead: 'never', effect: 'write', description: 'Start a new conversation with the lead agent of a project. The earlier one stays in the list of conversations.',
   input: z.object({ project_id: z.string() }),
-  run: (input) => { stopChat(input.project_id); clearChat(input.project_id); },
+  run: (input, actor) => { stopChat(laneFor(input.project_id, actor).conversationId); clearChat(input.project_id, signedBy(personOf(actor))); },
 });
 
 export const conversationOpen = define({
   name: 'conversation.open', effect: 'write', description: 'Open an earlier conversation of a project in its chat.',
   input: z.object({ project_id: z.string(), id: z.string() }),
-  run: (input) => {
-    stopChat(input.project_id);
-    if (getConversation(input.id)?.project_id !== input.project_id) throw new CommandError('not_found', m().conversationMissing);
-    return openConversation(input.project_id, input.id);
+  run: (input, actor) => {
+    const person = signedBy(personOf(actor));
+    const conversation = getConversation(input.id);
+    if (conversation?.project_id !== input.project_id || !seesConversation(conversation, person)) throw new CommandError('not_found', m().conversationMissing);
+    return openConversation(input.project_id, person, input.id);
   },
 });
 
 export const conversationUpdate = define({
-  name: 'conversation.update', effect: 'write', description: 'Rename a conversation, put it into the archive and take it back, or set how much the lead agent may do in it (mode): read — only look, ask — ask the person before every change, auto — work on its own and ask only before what removes something or belongs to the person.',
-  input: z.object({ id: z.string(), mode: z.enum(LEAD_MODES).optional(), title: z.string().transform((s) => s.trim().slice(0, MAX_CONVERSATION_TITLE_CHARS)).optional(), archived: z.boolean().optional() }),
+  name: 'conversation.update', effect: 'write', description: 'Change a conversation of the person: rename it, put it into the archive and take it back, share it with everyone in the project or keep it to themselves (shared), or set how much the lead agent may do in it (mode): read — Discuss, it reads and proposes; ask — Plan, it proposes every change as a draft; auto — Do, it works on its own and asks only before what removes something or belongs to the person. Only the person whose conversation it is changes it.',
+  input: z.object({ id: z.string(), mode: z.enum(LEAD_MODES).optional(), title: z.string().transform((s) => s.trim().slice(0, MAX_CONVERSATION_TITLE_CHARS)).optional(), archived: z.boolean().optional(), shared: z.boolean().optional() }),
   run: (input, actor) => {
-    if (input.mode !== undefined && !isPerson(actor)) throw new CommandError('forbidden', forbiddenText());
-    updateConversation(input.id, { ...(input.title === undefined ? {} : { title: input.title }), ...(input.archived === undefined ? {} : { archived: input.archived ? 1 : 0 }), ...(input.mode === undefined ? {} : { mode: input.mode }) });
+    if ((input.mode !== undefined || input.shared !== undefined) && !isPerson(actor)) throw new CommandError('forbidden', forbiddenText());
+    ownConversation(input.id, actor);
+    updateConversation(input.id, { ...(input.title === undefined ? {} : { title: input.title }), ...(input.archived === undefined ? {} : { archived: input.archived ? 1 : 0 }), ...(input.mode === undefined ? {} : { mode: input.mode }), ...(input.shared === undefined ? {} : { shared: input.shared ? 1 : 0 }) });
   },
 });
 
 export const conversationDelete = define({
   name: 'conversation.delete', effect: 'destructive', description: 'Delete a conversation with all its messages. This cannot be undone.',
   input: z.object({ id: z.string() }),
-  run: (input) => {
-    const conversation = getConversation(input.id);
-    if (conversation && currentConversation(conversation.project_id).id === conversation.id) stopChat(conversation.project_id);
+  run: (input, actor) => {
+    ownConversation(input.id, actor);
+    stopChat(input.id);
     deleteConversation(input.id);
   },
 });

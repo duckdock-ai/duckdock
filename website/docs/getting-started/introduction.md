@@ -7,8 +7,8 @@ description: The first run of DuckDock walks you through a model, a project, kno
 # The introduction
 
 The first time DuckDock opens, with no project yet, it shows an introduction over the working area. After the
-welcome come four steps: <Label>Model</Label>, <Label>Project</Label>, <Label>Knowledge</Label> and
-<Label>Ready</Label>. Each step is a short column on the left (the step, one line of explanation, the controls,
+welcome come five steps: <Label>Model</Label>, <Label>Project</Label>, <Label>Knowledge</Label>,
+<Label>Pipeline</Label> and <Label>Ready</Label>. Each step is a short column on the left (the step, one line of explanation, the controls,
 <Label>Back</Label> and <Label>Next</Label>) with a live preview on the right that shows what is already set up:
 the connected models, the project and its process file, the documents agents will read. Below 1024 pixels the
 preview moves under the step.
@@ -84,7 +84,18 @@ The documents of the repository agents can search (the README and `docs/` in eve
 search terms a small model writes for them, and search by meaning with a model on this machine. The preview
 lists the documents that will be read, and after <Label>Next</Label> the ones that were read.
 
-## 5. Ready
+## 5. Meet your pipeline
+
+The preview shows a pipeline on the canvas, read-only: the pipeline of the project when it has one (for example
+from the process file), otherwise a small example, since a new project gives each task to one agent and the
+lead agent builds a pipeline when the work needs steps. A short tour points at its parts, moving the canvas to
+each one: <Label>Ducks do the work</Label>, <Label>Each step has an agent and instructions</Label>,
+<Label>Transitions follow outcomes</Label>, <Label>Here you decide</Label> and <Label>Pipelines nest</Label>.
+Each tip has <Label>Next</Label> and <Label>Skip</Label>; <Label>Show the tips again</Label> replays it.
+<Label>Process file</Label> shows the same process as the file in the repository, read-only, or as it would be
+written when the repository has none.
+
+## 6. Ready
 
 <Label>DuckDock is ready</Label> lists what was checked: <Label>Model connected</Label>, <Label>Project</Label>,
 <Label>Knowledge indexed</Label> and <Label>Git host reachable</Label>. <Label>Test</Label> sends a real request

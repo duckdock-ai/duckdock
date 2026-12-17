@@ -1,7 +1,7 @@
 import { leftoversList, leftoversRemove } from '../projects/leftovers.js';
 import { spendOfAgent, spendOfProject, spendOfTask, spendOfPeople } from '../projects/budget.js';
 import type { Hono } from 'hono';
-import { stopChat } from '../chat/chat.js';
+import { stopProjectChats } from '../chat/chat.js';
 import { getProject } from '../db.js';
 import { listSnapshots, trackedFiles } from '../platform/git.js';
 import { readFile } from 'node:fs/promises';
@@ -37,7 +37,7 @@ async function sentFile(c: Ctx) {
 export function projectRoutes(app: Hono<Env>): void {
   app.post('/api/projects/:id/files', uploaded);
   app.get('/api/projects/:id/files/:file', sentFile);
-  onProjectDelete(stopChat);
+  onProjectDelete(stopProjectChats);
 
   app.get('/api/fs', (c) => command(c, sourceFolders, { path: c.req.query('path') }));
   app.post('/api/fs/pick', async (c) => command(c, sourcePick, await body(c)));

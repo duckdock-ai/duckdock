@@ -10,6 +10,7 @@ export interface StreamEntities { task: unknown; event: unknown; message: unknow
 export interface Shown { project_id: string; person: string | null; view: PanelView; task: string | null; section?: Section; item?: string }
 type Nothing = Record<never, never>;
 interface InProject { project_id: string }
+interface InConversation { project_id: string; conversation_id: string }
 interface InHere { session_id: string }
 
 export type ChangedArea = 'connections' | 'projects';
@@ -31,14 +32,14 @@ export interface StreamEvents<E extends StreamEntities> {
   conversations: InProject;
   chat: { message: E['message'] };
   chat_update: { message: E['message'] };
-  chat_busy: InProject & { busy: boolean };
-  chat_queue: InProject;
-  chat_returned: InProject & { person: string | null; items: { text: string; images: { type: string; data: string }[] }[] };
-  chat_aside: InProject;
-  chat_cleared: InProject;
-  chat_draft: InProject & { tool: string; pulse: Pulse | null; status: TurnStatus; parts: DraftDelta[] };
-  chat_step: InProject & { line: number; ok: boolean; ms: number };
-  chat_question: InProject & { question: ChatQuestion | null };
+  chat_busy: InConversation & { busy: boolean };
+  chat_queue: InConversation;
+  chat_returned: InConversation & { person: string | null; items: { text: string; images: { type: string; data: string }[] }[] };
+  chat_aside: InConversation;
+  chat_cleared: InProject & { person: string };
+  chat_draft: InConversation & { tool: string; pulse: Pulse | null; status: TurnStatus; parts: DraftDelta[] };
+  chat_step: InConversation & { line: number; ok: boolean; ms: number };
+  chat_question: InConversation & { question: ChatQuestion | null };
   flow_edit: { by: string; pipeline: E['pipeline']; was: E['pipeline'] | null };
   here_line: InHere & { line: HereLineShown };
   here_step: InHere & { line: number; ok: boolean; output: string };
@@ -51,6 +52,11 @@ export interface StreamEvents<E extends StreamEntities> {
   pulls: Nothing;
   asks: InProject;
 }
+export const conversationOf = (event: object): string | null => {
+  if ('conversation_id' in event && typeof event.conversation_id === 'string') return event.conversation_id;
+  const message = 'message' in event && typeof event.message === 'object' && event.message !== null ? event.message : null;
+  return message && 'conversation_id' in message && typeof message.conversation_id === 'string' ? message.conversation_id : null;
+};
 export type StreamKind = keyof StreamEvents<StreamEntities>;
 export type StreamEventOf<E extends StreamEntities, K extends StreamKind> = { type: K } & StreamEvents<E>[K];
 export type StreamEvent<E extends StreamEntities> = { [K in StreamKind]: StreamEventOf<E, K> }[StreamKind];

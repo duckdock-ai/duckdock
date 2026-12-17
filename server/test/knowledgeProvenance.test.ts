@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
 import { addChat, createProject, createTask, currentConversation, getMemory, lineSaid, listChat, listMemoryVersions } from '../src/db.js';
 import { run, type Actor } from '../src/platform/command.js';
@@ -11,7 +12,7 @@ import { rememberInterval } from '../src/settings/config.js';
 
 const project = createProject({ name: 'Provenance', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 const operator: Actor = { kind: 'operator' };
-const conversation = currentConversation(project.id);
+const conversation = currentConversation(project.id, signedBy());
 const asked = addChat(project.id, 'user', 'The researcher must stay read-only.', { conversationId: conversation.id, uuid: 'turn-1' });
 const lead: Actor = { kind: 'lead', projectId: project.id, conversationId: conversation.id, mode: 'auto', message: () => lineSaid(conversation.id, 'turn-1') };
 
@@ -24,14 +25,14 @@ test('a page the lead agent saves in a chat names that conversation and message,
   expect(listed?.source).toMatchObject({ origin: 'lead', conversation: { id: conversation.id, message_id: asked.id }, task: null });
 
   showSaved(project.id, conversation.id, 'lead', started);
-  const line = listChat(project.id).findLast((l) => l.role === 'knowledge');
+  const line = listChat(currentConversation(project.id, signedBy()).id).findLast((l) => l.role === 'knowledge');
   expect(line && savedOf(line.text)).toEqual({ by: 'lead', pages: [{ id: page.id, title: 'Researcher agent is read-only' }], notes: [], tokens: 0 });
 });
 
 test('a turn that saved nothing adds no line', () => {
-  const before = listChat(project.id).length;
+  const before = listChat(currentConversation(project.id, signedBy()).id).length;
   expect(showSaved(project.id, conversation.id, 'lead', Date.now() + 1)).toBeUndefined();
-  expect(listChat(project.id)).toHaveLength(before);
+  expect(listChat(currentConversation(project.id, signedBy()).id)).toHaveLength(before);
 });
 
 test('discarding a lead change brings back the text a person confirmed, and a page no person confirmed goes away', () => {

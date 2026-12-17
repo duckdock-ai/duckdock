@@ -1,3 +1,5 @@
+import { currentConversation } from '../src/db.js';
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
 import { addChat, addEvent, addNotice, createProject, createTask, listChat, listEvents, setChatText } from '../src/db.js';
 import { redacted } from '../src/platform/redact.js';
@@ -64,10 +66,10 @@ test('the task feed, chat lines and notices are stored with the keys hidden', ()
   addEvent(task.id, 'tool', 'worker', `Bash: echo ${key}`, { detail: `output ${key}` });
   const event = listEvents(task.id).at(-1);
   expect([event?.text, event?.detail]).toEqual([`Bash: echo ${HIDDEN_KEY}`, `output ${HIDDEN_KEY}`]);
-  const line = addChat(project.id, 'agent', `the token is ${key}`);
+  const line = addChat(project.id, 'agent', `the token is ${key}`, { conversationId: currentConversation(project.id, signedBy()).id });
   expect(line.text).toBe(`the token is ${HIDDEN_KEY}`);
   setChatText(line.id, `now ${key}`);
-  expect(listChat(project.id).find((one) => one.id === line.id)?.text).toBe(`now ${HIDDEN_KEY}`);
+  expect(listChat(currentConversation(project.id, signedBy()).id).find((one) => one.id === line.id)?.text).toBe(`now ${HIDDEN_KEY}`);
   const notice = addNotice({ project_id: project.id, task_id: task.id, subject: task.id, kind: 'stopped', title: `failed with ${key}`, text: `error: bad credentials ${key}`, people: [] });
   expect([notice.title, notice.text]).toEqual([`failed with ${HIDDEN_KEY}`, `error: bad credentials ${HIDDEN_KEY}`]);
 });

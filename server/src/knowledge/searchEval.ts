@@ -16,6 +16,8 @@ import { git } from '../platform/gitRun.js';
 import { parseJson } from '../platform/stored.js';
 import { m } from '../platform/i18n.js';
 
+const EVAL_PERSON = 'eval';
+
 openDatabase();
 
 const GROUP = ['short', 'long', 'pdf', 'history'] as const;
@@ -79,10 +81,10 @@ const empty = (): Tally => ({ first: 0, top: 0, reciprocal: 0, chars: 0, asked: 
 const share = (part: number, all: number) => (all ? `${((part / all) * PERCENT).toFixed(0)}%` : '-');
 
 async function scoreOne(projectId: string, question: Question): Promise<Tally> {
-  const { found, note } = await searchKnowledge(projectId, question.ask, { limit: SHOWN });
+  const { found, note } = await searchKnowledge(projectId, question.ask, { limit: SHOWN, viewer: EVAL_PERSON });
   if (note) throw new Error(note);
   const place = placeOf(found, question.answer);
-  const chars = (await foundByMeaning(projectId, question.ask)).length;
+  const chars = (await foundByMeaning(projectId, question.ask, { viewer: EVAL_PERSON })).length;
   return { first: place === 0 ? 1 : 0, top: place >= 0 && place < TOP ? 1 : 0, reciprocal: place >= 0 ? 1 / (place + 1) : 0, chars, asked: 1, missed: place >= 0 ? [] : [question.ask] };
 }
 
@@ -154,7 +156,7 @@ function loadHistory(projectId: string): void {
     setTask(task.id, { status: 'done', report: JSON.stringify({ work: { by: 'worker', ts: Date.now(), summary: t.summary, checks: [], criteria: [], unfinished: '' }, ...(t.review ? { review: { by: 'reviewer', ts: Date.now(), verdict: t.review.verdict, summary: t.review.summary, findings: 1 } } : {}) }) });
   }
   for (const c of history.conversations) {
-    const conversation = createConversation(projectId);
+    const conversation = createConversation(projectId, EVAL_PERSON);
     updateConversation(conversation.id, { title: c.title });
     for (const turn of c.turns) { addChat(projectId, 'user', turn.person, { conversationId: conversation.id }); addChat(projectId, 'agent', turn.lead, { conversationId: conversation.id }); }
   }

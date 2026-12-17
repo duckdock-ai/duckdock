@@ -1,4 +1,4 @@
-export const BEATS = ['welcome', 'model', 'project', 'knowledge', 'start'] as const;
+export const BEATS = ['welcome', 'model', 'project', 'knowledge', 'pipeline', 'start'] as const;
 export type Beat = (typeof BEATS)[number];
 export const STEP_BEATS = BEATS.filter((beat) => beat !== 'welcome');
 export const NEEDED = ['model', 'project', 'knowledge'] as const;
