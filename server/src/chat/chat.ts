@@ -59,7 +59,7 @@ export const personConversation = (projectId: string, person?: PersonRef): Conve
 
 import { outsideReach } from './leadReach.js';
 import { dockSkillsDir, listSkills } from '../knowledge/skills.js';
-import { DUCKDOCK_SKILL } from '../knowledge/skills.shared.js';
+import { CATCH_UP_SKILL, DUCKDOCK_SKILL } from '../knowledge/skills.shared.js';
 import { leadCacheTtl, plainOf } from '../shapes/tokens.shared.js';
 
 const LEAD_AGENT = 'Lead';
@@ -88,8 +88,11 @@ const leadSelfKnowledge = (skill: string, tool: string) => `How DuckDock itself 
 const LEAD_MEMORY = 'The project memory (memory_search, memory_read, memory_save) is given to every agent of the project before its task. When you and the operator settle something — a plan, a design, a rule — record it: the whole plan with kind "plan", a single decision with kind "decision". Do not wait to be asked, and do not record the conversation itself. Plans and notes live in the project memory, never as Markdown files in the repository, unless the operator asks for a file. The project memory and the notes about the person come at the start of a message when they are new to the conversation or have changed; the latest version sent is the true one.';
 const LEAD_ABOUT_PERSON = 'The notes about the person (about_person_add, about_person_remove) are what you remember about the one you talk to between conversations: how to address and answer them, their role, their standing preferences. Record it when the person says such a thing about themselves; what is about the project goes to the project memory, not here.';
 export const asidePrompt = (question: string) => `This is a side question from the person during the conversation. Answer it briefly from what the conversation already holds. Do not call tools, do not continue the work and do not change anything.\n\nQuestion: ${question}`;
-const selfKnowledge = () => (listSkills().some((skill) => skill.enabled && skill.name === DUCKDOCK_SKILL) ? leadSelfKnowledge(DUCKDOCK_SKILL, LEAD_SKILL_TOOL) : '');
-export const leadSystemPrompt = (project: Pick<Project, 'name' | 'base_branch'>): string => [leadPrompt(project.name, project.base_branch), selfKnowledge(), LEAD_MEMORY, LEAD_ABOUT_PERSON, proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
+const skillOn = (name: string) => listSkills().some((skill) => skill.enabled && skill.name === name);
+const selfKnowledge = () => (skillOn(DUCKDOCK_SKILL) ? leadSelfKnowledge(DUCKDOCK_SKILL, LEAD_SKILL_TOOL) : '');
+const leadCatchUp = (skill: string, tool: string) => `When the person asks you to catch them up on a task (bring them up to date on it, see whether it is still needed, or the task header's catch-up button sends that), load the skill ${skill} with ${tool} and follow it.`;
+const catchUpKnowledge = () => (skillOn(CATCH_UP_SKILL) ? leadCatchUp(CATCH_UP_SKILL, LEAD_SKILL_TOOL) : '');
+export const leadSystemPrompt = (project: Pick<Project, 'name' | 'base_branch'>): string => [leadPrompt(project.name, project.base_branch), selfKnowledge(), catchUpKnowledge(), LEAD_MEMORY, LEAD_ABOUT_PERSON, proseRulesText(), m().replyIn].filter(Boolean).join('\n\n');
 const leadTtlNow = (conversationId: string) => leadCacheTtl(lastTurnAt(conversationId), Date.now());
 
 const denied = (reason: string): GuardVerdict => ({ allow: false, reason });

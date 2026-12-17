@@ -38,6 +38,7 @@ test('a lead tool call reads as a sentence that names the task', () => {
   expect(stepSaid(`command {"name":"task.update","input":{"id":"${TASK_ID}","status":"backlog"}}`)).toMatchObject({ kind: 'parked', task: TASK_ID });
   expect(stepSaid('create_task {"title":"Swim"}', `{"id":"${TASK_ID}","title":"Swim"}`)).toMatchObject({ kind: 'created', task: TASK_ID });
   expect(stepSaid('Read {"file_path":"a.ts"}')).toBeNull();
+  expect(stepSaid(`command {"name":"task.drop","input":{"id":"${TASK_ID}","reason":"Done in #9"}}`, '{"dropped":true,"problems":[]}')).toMatchObject({ kind: 'dropped', task: TASK_ID });
   expect(stepSaid(`update_task {"id":"${TASK_ID}","status":"ready"}`, 'Not done: this conversation is in Discuss')).toMatchObject({ kind: 'proposed', task: TASK_ID });
   expect(stepSaid(`update_task {"id":"${TASK_ID}","status":"ready"}`, 'The task is running.')).toBeNull();
 });

@@ -138,6 +138,7 @@ export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by
   kept_branch?: string;
   return_label?: string;
   archived?: number | null;
+  catch_up?: string; catch_up_at?: number | null;
   author?: string; author_name?: string;
   waiting?: { kind: WaitKind; people: string[] } | null;
   decides?: boolean;

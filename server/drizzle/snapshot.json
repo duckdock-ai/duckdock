@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9e2d739d-be92-438a-a9cc-d8c88acfc5a9",
+  "id": "fa53372f-8123-417c-81af-ce4120f8878e",
   "prevIds": [
-    "10d5c0b1-4e29-4aff-87f7-76562d947bf6"
+    "9e2d739d-be92-438a-a9cc-d8c88acfc5a9"
   ],
   "ddl": [
     {
@@ -5817,6 +5817,26 @@
     {
       "table": "tasks",
       "name": "archived",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "catch_up",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "catch_up_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
