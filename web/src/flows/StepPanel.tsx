@@ -38,7 +38,7 @@ type SetStep = (f: Partial<StageData>) => void;
 function earlierStep(t: Dict, data: StageData, state: State): EarlierStep {
   const action = describedAction(serviceOf(data, state), data.settings?.action);
   const asked = fieldsOf(formOf(data.settings?.output ?? ''), t.lang).map((field) => ({ path: `data.${field.id}`, label: field.title }));
-  return { name: data.name, outputs: [...(action?.outputs ?? []).map((output) => ({ path: output.path, label: wordsIn(output.words, t.lang) })), ...asked] };
+  return { name: data.name, outputs: [...(action?.outputs ?? []).map((output) => ({ path: output.path, label: wordsIn(output.words) })), ...asked] };
 }
 
 function TypePick({ data, set }: { data: StageData; set: SetStep }) {

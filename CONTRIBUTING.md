@@ -33,7 +33,7 @@ DuckDock that may be running on your machine for real work.
 - `REVIEW.md` — what a reviewer flags and what a reviewer leaves alone.
 
 The ones people trip on most: a change to data is a command, never a line in a route; every string a
-person sees is in both dictionaries, Russian and English; no `any`; nothing hardcoded.
+person sees goes through the English dictionary, never a literal; no `any`; nothing hardcoded.
 
 ## Before a pull request
 

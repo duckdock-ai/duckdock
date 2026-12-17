@@ -1,11 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { leadSystemPrompt } from '../src/chat/chat.js';
 import { runSystemPrompt } from '../src/flows/agentStart.js';
-import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 
-const before = getLanguage();
-beforeAll(() => setLanguage('en'));
-afterAll(() => setLanguage(before));
 const noContract = { doubt: false, marks: false };
 const WHEN = ['states and transitions', 'flows between services', 'architecture'];
 

@@ -39,8 +39,8 @@ function useOptions(asked: OptionsAsked): Loaded | null {
 interface FieldProps { field: ActionField; value: string; put: (value: string) => void }
 interface Worded2 { label: string; hint: string | undefined; example: string | undefined }
 export type FieldWords = (field: ActionField) => Worded2;
-export function serviceWords(language: 'en' | 'ru'): FieldWords {
-  return (field) => { const words = wordsIn(field.words, language); return { label: words?.label ?? field.id, hint: words?.hint, example: words?.example }; };
+export function serviceWords(): FieldWords {
+  return (field) => { const words = wordsIn(field.words); return { label: words?.label ?? field.id, hint: words?.hint, example: words?.example }; };
 }
 
 function PlainField({ field, value, put, words }: FieldProps & { words: Worded2 }) {
@@ -55,23 +55,22 @@ function typedControl(field: ActionField, words: Worded2) {
 }
 
 function ChoiceControl({ field, words, value, onChange }: { field: ActionField; words: Worded2; value: string; onChange: (value: string) => void }) {
-  const t = useT();
-  const options = (field.choices ?? []).map((choice) => ({ value: choice.value, label: wordsIn(choice.words, t.lang) }));
+  const options = (field.choices ?? []).map((choice) => ({ value: choice.value, label: wordsIn(choice.words) }));
   return <Selector label={words.label} isLabelHidden hasClear value={value || null} options={options} onChange={(v) => onChange(v ?? '')} />;
 }
 
 interface Named { id: string; name: Worded<string>; group?: Worded<string> }
 interface Section { type: 'section'; title: string; options: Option[] }
 const TITLE_JOIN = ' · ';
-function partOptions<T extends Named>(part: Part, items: T[], language: 'en' | 'ru'): (Option | Section)[] {
-  const option = (one: T) => ({ value: refTo(part.product, one.id), label: wordsIn(one.name, language) });
-  const groups = [...new Set(items.flatMap((one) => (one.group ? [wordsIn(one.group, language)] : [])))];
+function partOptions<T extends Named>(part: Part, items: T[]): (Option | Section)[] {
+  const option = (one: T) => ({ value: refTo(part.product, one.id), label: wordsIn(one.name) });
+  const groups = [...new Set(items.flatMap((one) => (one.group ? [wordsIn(one.group)] : [])))];
   const loose = items.filter((one) => !one.group).map(option);
-  const grouped = groups.map((group): Section => ({ type: 'section', title: [part.name, group].filter(Boolean).join(TITLE_JOIN), options: items.filter((one) => one.group && wordsIn(one.group, language) === group).map(option) }));
+  const grouped = groups.map((group): Section => ({ type: 'section', title: [part.name, group].filter(Boolean).join(TITLE_JOIN), options: items.filter((one) => one.group && wordsIn(one.group) === group).map(option) }));
   if (!part.name || !loose.length) return [...loose, ...grouped];
   return [{ type: 'section', title: part.name, options: loose }, ...grouped];
 }
-export const offeredOptions = <T extends Named>(service: string | undefined, language: 'en' | 'ru', pick: (part: Part) => T[]) => partsOf(service).flatMap((part) => partOptions(part, pick(part), language));
+export const offeredOptions = <T extends Named>(service: string | undefined, pick: (part: Part) => T[]) => partsOf(service).flatMap((part) => partOptions(part, pick(part)));
 
 type LabelOf = (fieldId: string) => string;
 interface ListProps { field: ActionField; list: string; service: string | undefined; product: string | undefined; data: Settings; put: (value: string) => void; labelOf: LabelOf; words: Worded2 }
@@ -117,8 +116,7 @@ function FormField({ field, form }: { field: ActionField; form: FormProps & { la
 }
 
 export function FieldsForm(props: FormProps) {
-  const t = useT();
-  const words = props.words ?? serviceWords(t.lang);
+  const words = props.words ?? serviceWords();
   const labelOf: LabelOf = (id) => { const found = props.fields.find((one) => one.id === id); return found ? words(found).label : id; };
   return <>{props.fields.map((field) => <FormField key={`${props.data.settings?.connection}:${field.id}`} field={field} form={{ ...props, labelOf, words }} />)}</>;
 }
@@ -127,7 +125,7 @@ interface ActionProps { shared: { label: string; description: string | undefined
 export function ActionPick({ shared, data, set, state }: ActionProps) {
   const t = useT();
   const service = serviceOf(data, state);
-  const options = offeredOptions<ServiceAction>(service, t.lang, (part) => part.surface?.actions ?? []);
+  const options = offeredOptions<ServiceAction>(service, (part) => part.surface?.actions ?? []);
   const action = describedAction(service, shared.value);
   const put = (key: string, value: string) => set({ settings: { ...data.settings, [key]: value } });
   return (

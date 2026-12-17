@@ -21,11 +21,11 @@ const ROLE_MARK = '#';
 const COLOUR_MARK = '@';
 const LEAD_SEED = 'lead';
 const ROLE_GEAR: { role: RegExp; gear: DuckGear }[] = [
-  { role: /review|ревью|провер/i, gear: 'glasses' },
-  { role: /code|build|dev|кодер|разраб|строит/i, gear: 'headphones' },
-  { role: /test|qa|тест/i, gear: 'hardhat' },
-  { role: /research|analy|исслед|аналит/i, gear: 'cap' },
-  { role: /keep|doc|writ|хран|док|пис/i, gear: 'bow' },
+  { role: /review/i, gear: 'glasses' },
+  { role: /code|build|dev/i, gear: 'headphones' },
+  { role: /test|qa/i, gear: 'hardhat' },
+  { role: /research|analy/i, gear: 'cap' },
+  { role: /keep|doc|writ/i, gear: 'bow' },
 ];
 const FNV = { start: 2166136261, step: 16777619 };
 const MIX = { add: 0x6d2b79f5, shiftA: 15, shiftB: 7, shiftC: 14, or: 61, span: 4294967296 };

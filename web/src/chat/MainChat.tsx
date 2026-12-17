@@ -147,7 +147,6 @@ interface ToolsProps { context: ReturnType<typeof useChatContext>; voice: Return
 function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsProps) {
   const t = useT();
   const { dictation, talk } = voice;
-  const voiceItem = (lang: string, label: string) => ({ label: `${voice.voice === lang ? '✓ ' : ''}${label}`, onClick: () => voice.setVoice(lang) });
   return (
     <>
       <DropdownMenu
@@ -160,7 +159,6 @@ function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsP
           { label: t.services.title, onClick: () => onSettings('services') },
           { label: t.settings.skills, onClick: () => onSettings('skills') },
           { label: t.settings.project, onClick: () => onSettings('project') },
-          { type: 'section', title: t.chat.voiceLanguage, items: [voiceItem('', t.chat.voiceAuto), voiceItem('ru-RU', 'Русский'), voiceItem('en-US', 'English')] },
         ]}
       />
       <ChatDictationButton dictation={dictation} label={t.chat.dictate} isHiddenWhenUnsupported />

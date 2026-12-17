@@ -1,37 +1,35 @@
-const ruOne = (n: number) => new Intl.PluralRules('ru').select(n) === 'one';
+export interface DesktopText {
+  open: string;
+  checkUpdates: string;
+  checking: string;
+  current: string;
+  downloading: (version: string, percent: number) => string;
+  updateAvailable: (version: string) => string;
+  download: string;
+  restartToUpdate: (version: string) => string;
+  updateFailed: string;
+  quit: string;
+  serverFailedTitle: string;
+  serverFailedDetail: (log: string) => string;
+  newerData: string;
+  openReleases: string;
+  showDetails: string;
+  chooseFolder: string;
+  serverStoppedTitle: string;
+  serverStoppedDetail: string;
+  serverLogTail: string;
+  serverLogEmpty: string;
+  restartServer: string;
+  restartingServer: string;
+  openLog: string;
+  stillWorking: (tasks: number, chats: number) => string;
+  moreTasks: (count: number) => string;
+  quitStopsAgents: string;
+  keepRunning: string;
+  quitAnyway: string;
+}
 
-const ru = {
-  open: 'Открыть DuckDock',
-  checkUpdates: 'Проверить обновления',
-  checking: 'Проверяю обновления…',
-  current: 'Установлена последняя версия',
-  downloading: (version: string, percent: number) => `Загружаю ${version}: ${percent}%`,
-  updateAvailable: (version: string) => `Доступно обновление ${version}`,
-  download: 'Скачать',
-  restartToUpdate: (version: string) => `Перезапустить и обновить до ${version}`,
-  updateFailed: 'Не удалось проверить обновления',
-  quit: 'Выйти из DuckDock',
-  serverFailedTitle: 'DuckDock не запустился',
-  serverFailedDetail: (log: string) => `Сервер DuckDock не ответил. Последние строки журнала:\n\n${log}`,
-  newerData: 'Эти данные созданы более новой версией DuckDock. Установите последнюю версию.',
-  openReleases: 'Открыть страницу выпусков',
-  showDetails: 'Показать подробности',
-  chooseFolder: 'Выбрать папку',
-  serverStoppedTitle: 'Сервер DuckDock остановился',
-  serverStoppedDetail: 'DuckDock перестал работать в фоне. Перезапустите его, чтобы продолжить: задачи и настройки на месте.',
-  serverLogTail: 'Последние строки журнала сервера',
-  serverLogEmpty: 'Сервер ничего не записал перед остановкой.',
-  restartServer: 'Перезапустить',
-  restartingServer: 'Перезапускаю…',
-  openLog: 'Открыть журнал',
-  stillWorking: (tasks: number, chats: number) => `DuckDock ещё ${[tasks ? `работает над ${tasks} ${ruOne(tasks) ? 'задачей' : 'задачами'}` : '', chats ? `отвечает в ${chats} ${ruOne(chats) ? 'чате' : 'чатах'}` : ''].filter(Boolean).join(' и ')}.`,
-  moreTasks: (count: number) => `и ещё ${count}`,
-  quitStopsAgents: 'Если выйти, агенты остановятся посреди работы.',
-  keepRunning: 'Не выходить',
-  quitAnyway: 'Всё равно выйти',
-};
-
-const en: typeof ru = {
+const en: DesktopText = {
   open: 'Open DuckDock',
   checkUpdates: 'Check for updates',
   checking: 'Checking for updates…',
@@ -62,5 +60,5 @@ const en: typeof ru = {
   quitAnyway: 'Quit anyway',
 };
 
-export type DesktopText = typeof ru;
-export const DESKTOP_TEXTS = { ru, en } as const;
+export type DesktopLanguage = 'en';
+export const DESKTOP_TEXTS: Record<DesktopLanguage, DesktopText> = { en };

@@ -36,16 +36,13 @@ const FAILED: StepOutcome = { id: 'fail', to: 'author', rework: true, failure: t
 
 const DECISION_NAMES: StepSetting[] = [
   { id: 'decider', pick: 'decider', does: 'Who decides at this step: empty for anyone in the project, role:<role id> for the people of a role, person:<person id> for one person. Only they accept or return the task here, and it waits in their For me.', words: {
-    ru: { label: 'Кто решает', hint: 'Только эти люди принимают или возвращают задачу на этом шаге, и она ждёт у них в «Ко мне». Пусто: любой в проекте.', example: 'Роль «Ревьюеры»' },
     en: { label: 'Who decides', hint: 'Only these people accept or return the task at this step, and it waits in their For me. Empty: anyone in the project.', example: 'The Reviewers role' },
   } },
   { id: 'form', pick: 'form', does: 'A decision form: fields the person fills in when accepting, which later steps read.' },
   { id: 'accept', does: 'The name of the accepting button.', words: {
-    ru: { label: 'Название решения «принять»', hint: 'Что написано на кнопке, которой человек пропускает задачу дальше. Пусто: «Принять».', example: 'Одобрить релиз' },
     en: { label: 'Name of the accepting decision', hint: 'What the button that lets the task go on says. Empty: "Accept".', example: 'Approve the release' },
   } },
   { id: 'back', does: 'The name of the returning button.', words: {
-    ru: { label: 'Название решения «вернуть»', hint: 'Что написано на кнопке, которой человек возвращает задачу с замечанием. Пусто: «Вернуть с замечанием».', example: 'Отклонить' },
     en: { label: 'Name of the returning decision', hint: 'What the button that sends the task back with a remark says. Empty: "Return with a remark".', example: 'Reject' },
   } },
   { id: 'criteria', pick: 'checks', does: 'The decision criteria: checks over the evidence and the task\'s values, such as {{evidence.check.status}} equals passed, that must hold to accept; without the evidence a criterion is not met.' },

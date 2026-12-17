@@ -5,13 +5,13 @@ import { chatBanner } from '../lib/banner.js';
 import { isLoopback, place, serverUrl } from '../lib/env.js';
 import { Expected } from '../lib/output.js';
 import { release } from '../lib/version.js';
-import { chat, language, listen, runCommand, state, type Event, type Project, type State } from '../chat/client.js';
+import { chat, listen, runCommand, state, type Event, type Project, type State } from '../chat/client.js';
 import { Desk } from '../chat/desk.js';
 import { inTerminal } from '../chat/terminal.js';
 import { Stream } from '../chat/markdown.js';
 import { ChatSession } from '../chat/session.js';
 import { ink, otherLine, personLine, stepLine } from '../chat/view.js';
-import { useLanguage, w } from '../chat/words.js';
+import { w } from '../chat/words.js';
 
 const LEAD_RUNTIME = 'claude-code';
 const CONNECTION_SETTING = 'chat_connection';
@@ -50,7 +50,6 @@ async function connectionName(first: State): Promise<string> {
 }
 
 async function opened(wanted: string | undefined, ask: boolean): Promise<Desk> {
-  useLanguage(await language());
   const first = await state();
   const desk = new Desk(await chosenProject(first.projects, wanted, ask), first);
   await desk.loadModels();

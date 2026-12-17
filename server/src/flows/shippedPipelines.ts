@@ -64,7 +64,7 @@ const codePrWatch: PipelineTemplate = {
 
 const CHOICE_FORM = JSON.stringify({
   type: 'object',
-  properties: { choice: { type: 'string', title: 'Chosen option', 'x-duckdock-words': { ru: { title: 'Выбранный вариант' } } }, why: { type: 'string', title: 'Why', 'x-duckdock-widget': 'long', 'x-duckdock-words': { ru: { title: 'Почему' } } } },
+  properties: { choice: { type: 'string', title: 'Chosen option' }, why: { type: 'string', title: 'Why', 'x-duckdock-widget': 'long' } },
   required: ['choice'],
 });
 const decision: PipelineTemplate = {
@@ -125,7 +125,7 @@ const workWithPrs: PipelineTemplate = {
   ],
 };
 
-const VERSION_FORM = { type: 'object', properties: { version: { type: 'string', title: 'Version', pattern: '^\\d+\\.\\d+\\.\\d+$', 'x-duckdock-words': { ru: { title: 'Версия' } } } }, required: ['version'] };
+const VERSION_FORM = { type: 'object', properties: { version: { type: 'string', title: 'Version', pattern: '^\\d+\\.\\d+\\.\\d+$' } }, required: ['version'] };
 const release: PipelineTemplate = {
   key: 'release',
   inputs: VERSION_FORM,

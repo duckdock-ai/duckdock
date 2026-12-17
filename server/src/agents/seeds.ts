@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { LANGUAGES, m, messagesIn, type Messages } from '../platform/i18n.js';
+import { m, type Messages } from '../platform/i18n.js';
 
 export const SEEDS = ['coder', 'reviewer', 'researcher'] as const;
 export type Seed = (typeof SEEDS)[number];
@@ -31,8 +31,7 @@ export const SEEDED: Record<Seed, Seeded> = {
 export const promptHash = (text: string): string => createHash('sha256').update(text).digest('hex');
 export const seedPrompt = (seed: Seed): string => SEEDED[seed].prompt(m());
 export const seedOf = (raw: string): Seed | undefined => SEEDS.find((seed) => seed === raw);
-const currentHashes = (seed: Seed): string[] => LANGUAGES.map((language) => promptHash(SEEDED[seed].prompt(messagesIn(language))));
-export const seededFromCurrent = (seed: Seed, hash: string): boolean => currentHashes(seed).includes(hash);
+export const seededFromCurrent = (seed: Seed, hash: string): boolean => promptHash(seedPrompt(seed)) === hash;
 export const shippedPrompt = (seed: Seed, prompt: string, seeded: Record<Seed, Seeded> = SEEDED): boolean => {
   const hash = promptHash(prompt);
   return seeded[seed].shipped.includes(hash) || seededFromCurrent(seed, hash);

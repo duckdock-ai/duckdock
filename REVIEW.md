@@ -15,7 +15,7 @@ The nearest one wins. A `REVIEW.md` holds only what a reviewer needs: what to fl
 
 - A change to data made outside a command (`server/src/platform/command.ts`), or a rule placed in an HTTP route,
   a tool or the interface. `docs/engineering.md` §1.
-- A person-visible string outside the dictionaries, or present in one language only. §5.
+- A person-visible string outside the dictionary. §5.
 - `any`; an `as` that does not directly follow the check proving it (§8: the reason is that check, not
   a comment, since code carries none); `JSON.parse`, an HTTP body, a tool input or an environment
   variable used without a schema. §6, §8.
