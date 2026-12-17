@@ -43,8 +43,10 @@ import { newRequestId } from '../platform/requestId';
 import { ChatColumn } from '../chat/ChatColumn';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
-import { Mine, waitingOnMe } from './Mine';
+import { Mine } from './Mine';
+import { waitingOnMe } from './forMe';
 import { WaitingForYou } from './WaitingForYou';
+import { AcrossProjects } from './AcrossProjects';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
 import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
@@ -319,6 +321,7 @@ export function App() {
   const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
   const introView = <FirstRun state={state} project={project} onLight={intro.setLit} onCreated={selectProject} onLeave={intro.leave} notify={notify} />;
   const fromRail = intro.fromRail;
+  const across = <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} />;
 
   return (
     <I18nProvider language={language}>
@@ -335,9 +338,9 @@ export function App() {
           onView={fromRail((id: View) => (id === 'customize' ? openSettings('services') : setView(id)))}
         />
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
-        {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} waiting={<WaitingForYou tasks={tasks} me={me} projectId={project.id} onOpen={() => go({ view: 'mine' })} />} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
+        {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} waiting={<WaitingForYou tasks={tasks} me={me} projectId={project.id} onOpen={() => go({ view: 'mine' })} />} across={chatOnly ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (
-          <Panel notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
+          <Panel across={across} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
               <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
             </ScreenGuard>
@@ -362,9 +365,9 @@ export function App() {
 interface PanelProps {
   state: State; project: Project | undefined; layout: Layout | null; onLayout: (next: Layout) => void;
   tabs: View[]; view: View; onPick: (view: View) => void; onClose: (view: View) => void; follow: boolean; onFollow: (on: boolean) => void;
-  notify: Notify; notes: ReactNode; children: ReactNode;
+  notify: Notify; notes: ReactNode; children: ReactNode; across: ReactNode;
 }
-function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, follow, onFollow, notify, notes, children }: PanelProps) {
+function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, onClose, follow, onFollow, notify, notes, children }: PanelProps) {
   const t = useT();
   const labels = viewLabels(t);
   const label = (v: View) => (isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : labels[v]);
@@ -373,6 +376,7 @@ function Panel({ state, project, layout, onLayout, tabs, view, onPick, onClose, 
     <div className="shell-main">
       {project && layout && (
         <PanelBar follow={follow} onFollow={onFollow} layout={layout} onLayout={onLayout} tabs={tabs} view={view} label={label} iconOf={iconOf} onPick={onPick} onClose={onClose}>
+          {across}
           <PluginSlot name="header-right" />
           {layout === 'panel' && <EnvironmentMarks state={state} project={project} notify={notify} />}
           <Presence running={runningBy(state.tasks)} viewName={(v) => { const known = PANEL_VIEWS.find((one) => one === v); return known ? labels[known] : isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : v; }} />

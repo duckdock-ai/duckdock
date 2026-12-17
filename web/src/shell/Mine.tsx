@@ -25,6 +25,7 @@ import { DigestCard } from './Digest';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
 import { showTask, showView } from '../platform/route';
 import { AskList, usePermissions } from '../platform/AskCard';
+import { concerns, type Scope } from './forMe';
 
 const RECENT_MS = 604_800_000;
 const RECENT_TICK_MS = 3_600_000;
@@ -41,12 +42,6 @@ const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange'
 const URGENCY = Object.keys(WAIT_ACTIONS);
 const urgency = (task: Task) => URGENCY.indexOf(task.waiting?.kind ?? '');
 
-export type Scope = 'mine' | 'team';
-const concerns = (task: Task, me: string | null, scope: Scope): boolean => {
-  if (!me || scope === 'team') return true;
-  if (task.waiting) return !task.waiting.people.length || task.waiting.people.includes(me);
-  return !task.author || task.author === me;
-};
 
 export function useForMe(tasks: Task[], me: string | null, projectId: string, scope: Scope = 'mine') {
   const own = tasks.filter((task) => task.kind !== 'epic' && concerns(task, me, scope));
@@ -56,8 +51,6 @@ export function useForMe(tasks: Task[], me: string | null, projectId: string, sc
   const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && (!me || !ask.person || ask.person === me || scope === 'team'));
   return { own, needs, pages, pulls, questions, waits: needs.length + pages.length + pulls.length + questions.length };
 }
-
-export const waitingOnMe = (tasks: Task[], me: string | null): number => tasks.filter((task) => !task.archived && task.kind !== 'epic' && task.waiting && concerns(task, me, 'mine')).length;
 
 interface CardProps { task: Task; isFirst: boolean; isOpen: boolean; onOpen: (id: string) => void; notify: (m: string) => void }
 
