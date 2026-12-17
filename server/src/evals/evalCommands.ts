@@ -51,7 +51,7 @@ async function checkNow(row: EvalCase, project: Project): Promise<void> {
 
 function unready(row: EvalCase): string {
   if (!row.start_commit) return m().evals.noStart;
-  const commands = checksOf(row).flatMap((check) => (check.kind === 'command' ? [check] : []));
+  const commands = checksOf(row).flatMap((check) => (check.kind === 'command' && !check.info ? [check] : []));
   if (!commands.length) return m().evals.noCommandCheck;
   return commands.some((check) => !check.command) ? m().evals.noCommand : '';
 }
@@ -99,7 +99,7 @@ export const evalCaseUpdate = define({
     id: z.string(),
     title: z.string().trim().min(1).max(MAX_TEXT_CHARS).optional(),
     request: z.string().trim().min(1).max(MAX_TEXT_CHARS).optional(),
-    checks: z.array(z.union([pathCheckShape, commandCheckShape.pick({ kind: true, name: true, command: true })])).min(1).max(MAX_CHECKS).optional().describe('Every check: a command check passes when the shell command exits 0 in the finished tree; a path check counts the calls of a tool in the recorded run (main check for what the lead agent did, optional for code; prefer not_called for dangerous actions and never copy the exact steps of the reference, another good path would fail)'),
+    checks: z.array(z.union([pathCheckShape, commandCheckShape.pick({ kind: true, name: true, info: true, command: true })])).min(1).max(MAX_CHECKS).optional().describe('Every check: a command check passes when the shell command exits 0 in the finished tree; a path check counts the calls of a tool in the recorded run (main check for what the lead agent did, optional for code; prefer not_called for dangerous actions and never copy the exact steps of the reference, another good path would fail)'),
     rubric: z.array(z.string().trim().min(1)).max(MAX_RUBRIC).optional(),
   }),
   run: ({ id, title, request, checks, rubric }, actor) => {

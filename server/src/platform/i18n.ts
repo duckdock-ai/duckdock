@@ -1440,6 +1440,8 @@ const ru = {
     runInterrupted: 'Проверку прервал перезапуск DuckDock',
     noTiedExamples: 'Нет готовых примеров на тех конвейерах и агентах, которые меняет это предложение: сохраните подходящие задачи как примеры',
     judged: (after: number, before: number, of: number, low: number, high: number) => `После — проходят ${after} из ${of} примеров, до — ${before} из ${of}; разница от ${low} до ${high} п.п. (95%).`,
+    regraded: 'Пересчитано по сохранённым прогонам, без новых запусков агентов',
+    regradeBroken: (said: string) => `Пересчитать не удалось: ${said}`,
   },
 
   improveUnsure: (confidence: number) => `агент не уверен, что это поможет (${confidence})`,
@@ -3063,6 +3065,8 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     runInterrupted: 'A restart of DuckDock stopped the check',
     noTiedExamples: 'There are no ready examples on the pipelines and agents this proposal changes: save fitting tasks as examples',
     judged: (after: number, before: number, of: number, low: number, high: number) => `After: ${after} of ${of} examples pass, before: ${before} of ${of}; the difference is ${low} to ${high} points (95%).`,
+    regraded: 'Re-graded from stored runs, with no new agent runs',
+    regradeBroken: (said: string) => `Re-grading failed: ${said}`,
   },
 
   improveUnsure: (confidence) => `the agent is not sure it helps (${confidence})`,

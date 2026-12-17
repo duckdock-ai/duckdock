@@ -17,6 +17,7 @@ function Verdict({ results }: { results: Results }) {
       {results.run.state === 'running' && <Text type="supporting" color="secondary">{t.evals.verdict.running}</Text>}
       <Text size="lg" weight="semibold">{head}</Text>
       <Text color="secondary">{facts.join(' · ')}</Text>
+      {results.run.note && <Text type="supporting" color="secondary">{results.run.note}</Text>}
     </section>
   );
 }
@@ -54,7 +55,7 @@ function TrialDialog({ runId, opened, onClose, notify }: { runId: string; opened
           <Text type="supporting" weight="semibold" color="secondary">{t.evals.reasons}</Text>
           <ul className="eval-reasons">
             {opened.trial.reasons.map((reason) => (
-              <li key={reason.text}><StatusDot variant={reason.passed ? 'success' : 'error'} label={reason.passed ? t.evals.trialPassed : t.evals.trialFailed} /><Text>{reason.text}</Text></li>
+              <li key={reason.text}><StatusDot variant={reason.info ? 'neutral' : reason.passed ? 'success' : 'error'} label={reason.passed ? t.evals.trialPassed : t.evals.trialFailed} /><Text>{reason.info ? `${reason.text} · ${t.evals.infoMark}` : reason.text}</Text></li>
             ))}
             {opened.trial.error && <li><StatusDot variant="neutral" label={t.evals.trialInfra} /><Text>{opened.trial.error}</Text></li>}
           </ul>
@@ -108,6 +109,7 @@ export function EvalResults({ runId, state, onBack, notify }: { runId: string; s
         <span><Button size="sm" variant="ghost" label={t.evals.back} onClick={onBack} /></span>
         {results && <Text size="xl" weight="semibold">{t.evals.checkOf(whenOf(t, results.run.started))}</Text>}
         {results && <Text color="secondary">{[results.run.model, results.run.started_by].filter(Boolean).join(' · ')}</Text>}
+        {results && results.run.state !== 'running' && <span><Button size="sm" variant="secondary" label={t.evals.regrade} onClick={() => { command('eval.regrade', { id: runId }).catch((e: Error) => notify(e.message)); }} /></span>}
       </header>
       {results && <Verdict results={results} />}
       {results && <section className="evals-panel"><ResultTable results={results} onOpen={setOpened} /></section>}

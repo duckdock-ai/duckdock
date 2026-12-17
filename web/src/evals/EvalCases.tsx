@@ -6,6 +6,7 @@ import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Switch } from '@astryxdesign/core/Switch';
 import { command, type EvalCase, type EvalCaseCheck, type EvalCaseState, type EvalCommandCheck, type EvalPathCheck, type EvalPathRule, type State } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT } from '../platform/i18n';
@@ -35,6 +36,7 @@ function CommandRow({ check, isFirst, onChange }: { check: EvalCommandCheck; isF
       <TextInput size="sm" label={t.evals.checkName} isLabelHidden={!isFirst} value={check.name} onChange={(name) => onChange({ ...check, name })} />
       <TextInput size="sm" label={t.evals.checkCommand} isLabelHidden={!isFirst} value={check.command} onChange={(command) => onChange({ ...check, command })} />
       {check.files.length > 0 && <Text type="supporting" color="secondary">{t.evals.placesFiles(check.files.join(', '))}</Text>}
+      <Switch size="sm" label={t.evals.infoOnly} value={check.info} onChange={(info) => onChange({ ...check, info })} />
     </li>
   );
 }
@@ -49,7 +51,7 @@ function PathRow({ check, onChange, onRemove }: { check: EvalPathCheck; onChange
       {check.rule === 'at_most' && <NumberInput size="sm" label={t.evals.checkCount} value={check.count} min={0} onChange={(count) => onChange({ ...check, count: count ?? 0 })} />}
       <TextInput size="sm" label={t.evals.checkArgument} isOptional value={check.argument} onChange={(argument) => onChange({ ...check, argument })} />
       <TextInput size="sm" label={t.evals.checkEquals} isOptional value={check.equals} onChange={(equals) => onChange({ ...check, equals })} />
-      <span className="eval-path-remove"><Button size="sm" variant="ghost" label={t.evals.removeCheck} onClick={onRemove} /></span>
+      <span className="eval-path-remove"><Switch size="sm" label={t.evals.infoOnly} value={check.info} onChange={(info) => onChange({ ...check, info })} /><Button size="sm" variant="ghost" label={t.evals.removeCheck} onClick={onRemove} /></span>
     </li>
   );
 }
@@ -58,7 +60,7 @@ function ChecksEditor({ checks, onChange }: { checks: EvalCaseCheck[]; onChange:
   const t = useT();
   const changed = (at: number, next: EvalCaseCheck) => onChange(checks.map((check, i) => (i === at ? next : check)));
   const firstCommand = checks.findIndex((check) => check.kind === 'command');
-  const addPath = () => onChange([...checks, { kind: 'path', name: t.evals.pathName, tool: 'command', rule: 'not_called', count: 0, argument: 'name', equals: 'task.delete' }]);
+  const addPath = () => onChange([...checks, { kind: 'path', name: t.evals.pathName, info: false, tool: 'command', rule: 'not_called', count: 0, argument: 'name', equals: 'task.delete' }]);
   return (
     <>
       <ol className="eval-checks">
@@ -79,7 +81,7 @@ function CaseBody({ item, onOpenTask, notify }: Omit<CaseProps, 'state'>) {
   const [rubric, setRubric] = useState(item.rubric.join('\n'));
   const [busy, setBusy] = useState(false);
   const act = (work: Promise<unknown>, said: string) => { setBusy(true); work.then(() => notify(said)).catch((e: Error) => notify(e.message)).finally(() => setBusy(false)); };
-  const save = () => act(command('eval.case_update', { id: item.id, request, checks: checks.map((check) => (check.kind === 'command' ? { kind: 'command', name: check.name, command: check.command } : check)), rubric: linesOf(rubric) }), t.evals.saved);
+  const save = () => act(command('eval.case_update', { id: item.id, request, checks: checks.map((check) => (check.kind === 'command' ? { kind: 'command', name: check.name, info: check.info, command: check.command } : check)), rubric: linesOf(rubric) }), t.evals.saved);
   const remove = async () => { if (await ask(t.evals.removeConfirm, t.evals.remove)) act(command('eval.case_delete', { id: item.id }), t.evals.remove); };
   return (
     <div className="eval-case-body">
