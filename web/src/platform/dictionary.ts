@@ -543,6 +543,19 @@ export interface Dict {
     feed: string;
     noFeed: string;
     notRunCell: string;
+    check: string;
+    checkTitle: string;
+    checkHint: string;
+    connection: string;
+    model: string;
+    modelAny: string;
+    about: (cost: string, examples: number) => string;
+    budget: string;
+    budgetTokens: (amount: string) => string;
+    start: string;
+    started: string;
+    checking: string;
+    details: string;
   };
   week: {
     tab: string;

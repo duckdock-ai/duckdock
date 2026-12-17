@@ -1424,6 +1424,8 @@ export interface Messages {
     runMissing: string;
     connectionMissing: string;
     runInterrupted: string;
+    noTiedExamples: string;
+    judged: (after: number, before: number, of: number, low: number, high: number) => string;
     regraded: string;
     regradeBroken: (said: string) => string;
   };

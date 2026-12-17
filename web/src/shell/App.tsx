@@ -440,7 +440,7 @@ function ProjectScreen({ project, tasks, state, route, go, notify }: { project: 
   const { view } = route;
   if (view === 'state') return <StatePage key={project.id} project={project} tasks={tasks} state={state} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
   if (view === 'week') return <WeekPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
-  if (view === 'evals') return <EvalsPage key={project.id} project={project} state={state} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
+  if (view === 'evals') return <EvalsPage key={project.id} project={project} state={state} shown={route.item} onShow={(item) => go({ item })} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'memory') return <MemoryPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'pulls') return <PullRequests key={project.id} project={project} tasks={tasks} connect={(onClose) => <HostDialog service="github" site="" own={false} onClose={onClose} notify={notify} />} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
   return <ReviewPage key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;

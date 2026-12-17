@@ -438,6 +438,14 @@ const en: Dict = {
     trialTitle: (title: string, arm: string, rep: number) => `${title} · ${arm} · run ${rep}`,
     reasons: 'Why', feed: 'What happened', noFeed: 'There is no record of this run',
     notRunCell: 'not run',
+    check: 'Check',
+    checkTitle: 'Check: did it get better',
+    checkHint: 'The examples tied to what the proposal changes are replayed as they are now and with the change. Once each at first, again only where before and after differ.',
+    connection: 'Connection', model: 'Model', modelAny: 'the connection’s own',
+    about: (cost: string, examples: number) => `About ${cost}: ${examples} ${examples === 1 ? 'example' : 'examples'} before and after`,
+    budget: 'Spend at most, $', budgetTokens: (amount: string) => `At most ${amount}`,
+    start: 'Start the check', started: 'The check is running',
+    checking: 'Checking…', details: 'Details',
   },
 
   week: {
@@ -1169,7 +1177,7 @@ const en: Dict = {
     accept: 'Accept', acceptNoEval: 'Accept without eval', reject: 'Reject',
     reasonLabel: 'Why you reject it', reasonPlaceholder: 'The reason is kept, and this change is not proposed again',
     evals: { none: '', needed: 'Waits for evals', better: 'evals: better', same: 'evals: same', worse: 'evals: worse' },
-    evalHint: 'A change to prompts, skills or tools is first judged by the evals battery on real tasks. You can accept without it; then it is your call.',
+    evalHint: 'A change to prompts, skills or tools is first checked on your examples: “Check” replays them before and after and records the answer. You can accept without it; then it is your call.',
     decided: (n) => `Decided · ${n}`,
     states: { open: 'Open', accepted: 'Accepted', rejected: 'Rejected', failed: 'Did not apply' },
     decidedBy: (who) => `decided by ${who}`,

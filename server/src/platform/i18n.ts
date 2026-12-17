@@ -1446,6 +1446,8 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     runMissing: 'There is no such check',
     connectionMissing: 'There is no working model connection to run the check on',
     runInterrupted: 'A restart of DuckDock stopped the check',
+    noTiedExamples: 'There are no ready examples on the pipelines and agents this proposal changes: save fitting tasks as examples',
+    judged: (after: number, before: number, of: number, low: number, high: number) => `After: ${after} of ${of} examples pass, before: ${before} of ${of}; the difference is ${low} to ${high} points (95%).`,
     regraded: 'Re-graded from stored runs, with no new agent runs',
     regradeBroken: (said: string) => `Re-grading failed: ${said}`,
   },

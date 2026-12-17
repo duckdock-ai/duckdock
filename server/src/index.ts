@@ -44,6 +44,7 @@ import './admin/processCommands.js';
 import './improve/improvements.js';
 import { recoverEvalChecks } from './evals/evalCommands.js';
 import { recoverEvalRuns } from './evals/runCommands.js';
+import './evals/checkCommands.js';
 import './evals/regradeCommands.js';
 import './improve/problems.js';
 import { IMPROVE_SWEEP_MS, sweepImprovements } from './improve/review.js';
