@@ -4,9 +4,12 @@ import { Text } from '@astryxdesign/core/Text';
 import { api, type KnowledgeProposal } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { diffLines } from '../platform/diffLines';
+import { DiagramView } from '../knowledge/Diagram';
+import { NO_PLACES } from '../knowledge/useDiagram';
 
 const STATUS_COLOR: Record<KnowledgeProposal['status'], string> = { open: 'blue', accepted: 'green', rejected: 'gray' };
 const STALE_COLOR = 'orange';
+const DIAGRAM_KIND = 'diagram';
 
 export function TaskKnowledge({ taskId, projectId, stamp, notify }: { taskId: string; projectId: string; stamp: string; notify: (m: string) => void }) {
   const t = useT();
@@ -37,6 +40,7 @@ export function TaskKnowledge({ taskId, projectId, stamp, notify }: { taskId: st
           </header>
           {p.reason && <Text type="supporting">{p.reason}</Text>}
           {p.stale && <Text type="supporting" color="secondary">{t.proposals.staleHint}</Text>}
+          {p.kind === DIAGRAM_KIND && <div className="proposal-diagram"><DiagramView page={{ id: p.id, body: p.body, layout: NO_PLACES }} notify={notify} /></div>}
           <div className="memory-diff"><pre>{diffLines(p.current, p.body).filter((c, i, all) => c.sign !== ' ' || all[i - 1]?.sign !== ' ' || all[i + 1]?.sign !== ' ').map((c, i) => <span key={i} className={c.sign === '+' ? 'add' : c.sign === '-' ? 'del' : ''}>{c.sign} {c.text}{'\n'}</span>)}</pre></div>
         </section>
       ))}

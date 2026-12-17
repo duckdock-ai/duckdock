@@ -131,6 +131,7 @@
 .proposal > header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-2); min-width: 0; }
 .proposal-rejected .memory-diff { opacity: 0.5; }
 .proposal .memory-diff pre { max-height: 320px; overflow: auto; }
+.proposal-diagram > .diagram { flex: none; height: 360px; min-height: 0; }
 .proposal-page { color: var(--color-text-primary); font-weight: 600; }
 .task-report { flex: 1; min-height: 0; overflow-y: auto; padding: var(--spacing-3) var(--spacing-4); display: flex; flex-direction: column; gap: var(--spacing-3); }
 .report-part { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); min-width: 0; }

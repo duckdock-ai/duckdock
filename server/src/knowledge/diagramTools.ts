@@ -1,13 +1,14 @@
 import { z } from 'zod';
-import { getMemory, taskDiagrams } from '../db.js';
+import { taskDiagrams } from '../db.js';
 import { CommandError } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { changeDiagram, diagramEdit, diagramOps, makeDiagram } from './diagramCommands.js';
+import { changeDiagram, diagramEdit, diagramOps, editedBody, makeDiagram } from './diagramCommands.js';
+import { propose, seenPage } from './proposals.js';
 import type { DockTool, ToolContext } from './memory.js';
 
 const OPS = { type: 'array', items: { type: 'object' }, description: 'Operations in order, each an object with "op": add, change, remove, link, unlink, mark, unmark or key.' };
 const made = z.object({ title: z.string().trim().min(1), ops: diagramOps.default([]) });
-const edited = z.object({ id: z.string(), ops: diagramOps.min(1) });
+const edited = z.object({ id: z.string(), ops: diagramOps.min(1), reason: z.string().trim().optional() });
 
 function attempt(work: () => string): string {
   try { return work(); } catch (e) {
@@ -36,13 +37,15 @@ export const diagramTools: DockTool[] = [
   {
     name: 'diagram_edit',
     roles: ['work'],
-    description: `Change a diagram of this task by operations. A diagram of the project knowledge that the task did not make is read with memory_read and is not changed from a task. ${diagramEdit.description}`,
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, ops: OPS }, required: ['id', 'ops'] },
+    description: `Change a diagram by operations; a project diagram this task did not draw changes as a proposal of the task. ${diagramEdit.description}`,
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, ops: OPS, reason: { type: 'string', description: 'Why a project diagram should change' } }, required: ['id', 'ops'] },
     run: (args, ctx) => inTask(ctx, (taskId) => {
-      const { id, ops } = edited.parse(args);
-      const page = getMemory(id);
-      if (!page || page.kind !== 'diagram' || page.task_id !== taskId) return m().diagramNotOfTask(taskDiagrams(taskId).map((d) => d.id));
-      return changeDiagram(page, ops, { author: ctx.author, origin: 'agent' }).body;
+      const { id, ops, reason } = edited.parse(args);
+      const page = seenPage(id, taskId);
+      if (!page || page.kind !== 'diagram' || page.project_id !== ctx.projectId) return m().diagramNotOfTask(taskDiagrams(taskId).map((d) => d.id));
+      if (page.task_id === taskId) return changeDiagram(page, ops, { author: ctx.author, origin: 'agent' }).body;
+      const proposal = propose({ projectId: ctx.projectId, taskId, author: ctx.author, id: page.id, kind: 'diagram', title: page.title, body: editedBody(page, ops), ...(reason ? { reason } : {}) });
+      return `${m().memoryProposed(page.id, page.title)}\n${proposal.body}`;
     }),
   },
 ];
