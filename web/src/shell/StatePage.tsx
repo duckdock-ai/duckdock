@@ -14,6 +14,7 @@ import { agoText } from '../platform/PullRow';
 import { showPage, showView } from '../platform/route';
 import { StatusMark } from '../platform/StatusMark';
 import { TitledPart } from '../platform/TitledPart';
+import { GoalCard } from '../chat/LeadGoal';
 
 const TICK_MS = 30_000;
 const SHOWN_PARTS: StatePart[] = ['knowledge', 'changes'];
@@ -60,6 +61,7 @@ export function StatePage({ project, tasks, state, onOpenTask, notify }: Props) 
         </span>
         {work.total > 0 && <span className="state-overall"><ProgressBar label={t.projectState.overall} isLabelHidden value={work.done} max={work.total} variant={work.done === work.total ? 'success' : 'accent'} /></span>}
       </header>
+      {(state.goals ?? []).filter((goal) => goal.project_id === project.id).map((goal) => <GoalCard key={goal.id} goal={goal} notify={notify} />)}
       {work.total > 0 && <Counts counts={counts} done={work.done} total={work.total} />}
       <div className="state-grid">
         <div className="state-column">

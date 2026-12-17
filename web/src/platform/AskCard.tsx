@@ -19,6 +19,7 @@ import { ruleLink, type AskReason } from '../../../server/src/flows/askReason.sh
 
 const NOTE_ROWS = 2;
 const PAUSE = 'pause';
+const SEARCH = 'search';
 const ONCE = 'once';
 const REMEMBERING = new Set(['project', 'always']);
 const ACTIVE_MARK = 'data-ask-active';
@@ -92,7 +93,7 @@ function KeyHints({ buttons, kind }: { buttons: AskButtons; kind: string }) {
 function ScopeButton({ ask, here, scopes, busy, onPick }: { ask: AskShown; here: string; scopes: string[]; busy: string | null; onPick: (choice: string) => void }) {
   const t = useT();
   const label = (choice: string) => named(t.asks.here, choice, choiceLabel(t, ask, choice));
-  const items = scopes.map((choice) => ({ label: label(choice), description: named(t.asks.scopeHints, choice, '') + (REMEMBERING.has(choice) && ask.patterns.length ? ` · ${t.asks.keeps(ask.patterns.join(', '))}` : ''), onClick: () => onPick(choice) }));
+  const items = scopes.map((choice) => ({ label: label(choice), description: named(t.asks.scopeHints, choice, '') + (REMEMBERING.has(choice) && ask.patterns.length ? ` · ${t.asks.keeps(ask.kind === SEARCH ? t.asks.anySearch : ask.patterns.join(', '))}` : ''), onClick: () => onPick(choice) }));
   const button = <Button size="sm" variant="secondary" label={label(here)} isLoading={busy === here} isDisabled={busy !== null} onClick={() => onPick(here)} />;
   if (scopes.length < 2) return button;
   return (
@@ -153,7 +154,7 @@ export function AskCard({ ask, notify, isActive }: CardProps) {
         <Fact label={t.asks.risk}>{ask.risk}</Fact>
         <Fact label={t.asks.why}>{ask.why === ask.subject ? '' : ask.why}</Fact>
         <Fact label={t.asks.where}>{ask.place}</Fact>
-        <Fact label={t.asks.pattern}>{remembers ? ask.patterns.join(', ') : ''}</Fact>
+        <Fact label={t.asks.pattern}>{remembers ? (ask.kind === SEARCH ? t.asks.anySearch : ask.patterns.join(', ')) : ''}</Fact>
         <AskReasonLine reason={ask.reason} projectId={ask.project_id} />
       </div>
       {!remembers && !pause && <Text type="supporting" color="secondary">{t.asks.neverRemembered}</Text>}

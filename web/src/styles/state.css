@@ -3,6 +3,11 @@
 .state-top { display: flex; align-items: flex-end; gap: var(--spacing-4); flex-wrap: wrap; }
 .state-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .state-overall { flex: 0 1 260px; min-width: 160px; padding-bottom: var(--spacing-1); }
+.state-goal { display: flex; flex-direction: column; gap: var(--spacing-3); padding: var(--spacing-4); border-radius: var(--radius-container); border: var(--border-width) solid var(--color-border-emphasized); background: var(--color-background-card); }
+.state-goal > header { display: flex; align-items: flex-start; gap: var(--spacing-3); }
+.state-goal-head { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.state-goal-facts { display: flex; flex-wrap: wrap; gap: var(--spacing-2) var(--spacing-6); }
+.state-goal-facts > span { display: flex; flex-direction: column; gap: 2px; }
 .state-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--spacing-3); }
 .state-count { display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-1); padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .state-count:hover { background: var(--color-background-card); border-color: var(--color-border-emphasized); }
