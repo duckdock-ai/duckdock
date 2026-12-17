@@ -49,19 +49,20 @@ export const parseParts = (raw: unknown): Set<Part> => {
 const quiet = (p: Promise<string>) => p.then((s) => s.trim()).catch(() => '');
 const withoutLogin = (url: string) => url.replace(/^(\w+:\/\/)[^@/]+@/, '$1');
 
-export async function exportProject(projectId: string, parts: Set<Part>): Promise<ProjectArchive> {
+export interface Focus { pipelineId: string | null }
+export async function exportProject(projectId: string, parts: Set<Part>, focus?: Focus): Promise<ProjectArchive> {
   const project = getProject(projectId);
   if (!project) throw new Error('project not found');
   const tasks = parts.has('tasks') ? readRows('tasks', 'project_id', [project.id]) : [];
   const taskIds = tasks.map((t) => String(t.id));
-  const pipelineIds = new Set([project.pipeline_id, ...tasks.map((t) => t.pipeline_id as string | null)].filter(Boolean) as string[]);
+  const pipelineIds = new Set(focus ? [focus.pipelineId ?? ''] : [project.pipeline_id, ...tasks.map((t) => t.pipeline_id as string | null)].filter(Boolean) as string[]);
   const pipelines = parts.has('pipelines') ? listPipelines().filter((p) => pipelineIds.has(p.id)) : [];
   const agentIds = new Set((parts.has('pipelines') ? [...pipelines.flatMap((p) => p.stages.map((s) => s.agent_id)), ...tasks.map((t) => t.agent_id as string | null)] : []).filter(Boolean) as string[]);
   const memory = parts.has('knowledge') ? readRows('memory', 'project_id', [project.id]) : [];
   return {
     format: 'duckdock-project', version: 1, exported: Date.now(),
     project: {
-      id: project.id, name: project.name, base_branch: project.base_branch, slots: project.slots, check_command: project.check_command, prepare_command: project.prepare_command, pipeline_id: project.pipeline_id,
+      id: project.id, name: project.name, base_branch: project.base_branch, slots: project.slots, check_command: project.check_command, prepare_command: project.prepare_command, pipeline_id: focus ? focus.pipelineId : project.pipeline_id,
       remote: withoutLogin(await quiet(git(project.repo_path, 'config', '--get', 'remote.origin.url'))),
       base_commit: await quiet(git(project.repo_path, 'rev-parse', project.base_branch)),
     },
