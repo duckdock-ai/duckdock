@@ -144,7 +144,7 @@ export interface Machine { load: number; cpus: number; mem_total: number; mem_fr
 export interface Runtime { id: string; label: string; available: boolean; install: string }
 export const engineLabel = (runtimes: Runtime[], id: string) => runtimes.find((r) => r.id === id)?.label ?? id;
 export const agentLine = (agent: Pick<Agent, 'role' | 'runtime'>, runtimes: Runtime[]) => [agent.role, engineLabel(runtimes, agent.runtime)].filter(Boolean).join(' · ');
-export interface KnowledgeProposal { id: string; task_id: string; memory_id: string | null; title: string; body: string; reason: string; author: string; status: 'open' | 'accepted' | 'rejected'; current: string; stale: boolean }
+export interface KnowledgeProposal { id: string; task_id: string; memory_id: string | null; kind: string; title: string; body: string; reason: string; author: string; status: 'open' | 'accepted' | 'rejected'; current: string; stale: boolean }
 export interface Trigger { id: string; project_id: string; name: string; cron: string; title: string; description: string; pipeline_id: string | null; agent_id: string | null; enabled: boolean; next: number | null; last_fired: number | null; last_task: string | null; connection: string; event: string; inputs: Record<string, string>; problem: string; watching: boolean }
 export interface WebhookDelivery { id: number; delivery: string; received: number; outcome: string; kind: string; task_id: string | null }
 export interface Webhook { id: string; project_id: string; name: string; title: string; description: string; pipeline_id: string | null; agent_id: string | null; created: number; rotated: number; path: string; deliveries: WebhookDelivery[] }

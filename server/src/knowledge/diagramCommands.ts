@@ -55,8 +55,10 @@ const refused = <T>(work: () => T): T => {
   }
 };
 
+export const editedBody = (page: Pick<MemoryEntry, 'body'>, ops: DiagramOp[]): string => refused(() => printDiagram(applyOps(parseDiagram(page.body), ops)));
+
 export function changeDiagram(page: MemoryEntry, ops: DiagramOp[], by: Signed): MemoryEntry {
-  const body = refused(() => printDiagram(applyOps(parseDiagram(page.body), ops)));
+  const body = editedBody(page, ops);
   return saveMemory({ id: page.id, project_id: page.project_id, kind: 'diagram', title: page.title, body, ...by });
 }
 

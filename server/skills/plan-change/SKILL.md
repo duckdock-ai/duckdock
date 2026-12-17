@@ -21,6 +21,10 @@ A plan is not prose. It is the list of declarations you will add and change, whi
 
 If the step asks for a plan or a design and not for code, stop after `plan_change`: write no product code. Report in a few lines what shape you chose, what you decided against and why, and what you are unsure about. The person reads the map and your report and either accepts or sends it back.
 
+## Draw the shape when it has one
+
+If the change has states and transitions, flows between services or parts, or a piece of architecture, the plan includes its diagram. Look for an existing one with `memory_search` first. Update it with `diagram_edit` when the plan changes what it shows: a project diagram changes as a proposal the person reviews with the plan. Draw a new one with `diagram_create` only when none shows this part. Name the diagram in your report.
+
 ## When you go on to write the code
 
 Follow the plan. If the code shows the plan was wrong, call `plan_change` again with the corrected plan before you go further, and say in the report what changed and why. Do not leave a plan that the code no longer follows.
