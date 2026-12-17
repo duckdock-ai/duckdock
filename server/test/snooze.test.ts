@@ -5,6 +5,7 @@ import { nextWake, snoozedNow, snoozeItem } from '../src/notify/snooze.shared.js
 import { repository, startInstance, type Instance } from './instance.js';
 
 const HOUR_MS = 3_600_000;
+const START_WITHIN_MS = 60_000;
 const MONTH_AND_A_DAY_MS = 31 * 24 * HOUR_MS;
 const made = z.object({ id: z.string() });
 const snoozedShape = z.array(z.object({ kind: z.string(), id: z.string(), wait: z.string(), title: z.string(), until: z.number() }));
@@ -18,7 +19,7 @@ beforeAll(async () => {
   dock = await startInstance();
   const projectId = (await dock.call('project.create', { repo_path: repo, name: 'Pond' }, made)).id;
   taskId = (await dock.call('task.create', { project_id: projectId, title: 'Teach the ducks to swim', changes_files: true }, made)).id;
-});
+}, START_WITHIN_MS);
 
 afterAll(async () => {
   await dock.stop();

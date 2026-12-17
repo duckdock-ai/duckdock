@@ -1831,6 +1831,9 @@ export interface Dict {
       openedView: (view: string) => string;
       listed: () => string;
       proposed: () => string;
+      caughtUp: () => string;
+      dropped: () => string;
+      refreshed: () => string;
     };
     stepReads: (n: number) => string;
     stepSearches: (n: number) => string;
@@ -2589,6 +2592,10 @@ export interface Dict {
     undoConfirm: (base: string) => string;
     undoneTitle: (base: string) => string;
     undoneHow: string;
+    catchUp: string;
+    catchUpHint: string;
+    catchUpAsk: string;
+    catchUpTitle: string;
     tabOverview: string;
     props: string;
     propsHide: string;

@@ -1,7 +1,7 @@
 import { NOT_DONE } from './proposal.shared.js';
 import { stepCallOf } from './steps.shared.js';
 
-export const SAID_KINDS = ['started', 'parked', 'changed', 'created', 'wrote', 'read', 'opened', 'openedView', 'listed', 'proposed'] as const;
+export const SAID_KINDS = ['started', 'parked', 'changed', 'created', 'wrote', 'read', 'opened', 'openedView', 'listed', 'proposed', 'caughtUp', 'dropped', 'refreshed'] as const;
 export type SaidKind = (typeof SAID_KINDS)[number];
 export interface StepSaid { kind: SaidKind; task: string; title: string; view: string }
 
@@ -25,7 +25,7 @@ function reader(input: string) {
   };
 }
 
-const COMMAND_TOOLS: Record<string, string> = { 'task.update': 'update_task', 'task.create': 'create_task', 'task.message': 'message_task' };
+const COMMAND_TOOLS: Record<string, string> = { 'task.update': 'update_task', 'task.create': 'create_task', 'task.message': 'message_task', 'task.catch_up': 'task_details', 'task.catch_up_note': 'catch_up_note', 'task.drop': 'drop_task', 'pull.refresh': 'refresh_pull' };
 
 function commandCall(input: string): { name: string; input: string } | null {
   const { fields } = fieldsOf(input);
@@ -42,6 +42,9 @@ function saidOf(name: string, field: (key: string) => string, made: string): Ste
   if (name === 'message_task') return said('wrote', field('id'));
   if (name === 'task_details') return said('read', field('id'));
   if (name === 'list_tasks') return said('listed');
+  if (name === 'catch_up_note') return said('caughtUp', field('id'));
+  if (name === 'drop_task') return said('dropped', field('id'));
+  if (name === 'refresh_pull') return said('refreshed', field('task_id'));
   if (name === 'show') return field('task') ? said('opened', field('task')) : said('openedView', '', '', field('view'));
   return null;
 }
@@ -49,7 +52,7 @@ function saidOf(name: string, field: (key: string) => string, made: string): Ste
 const MADE_ID = /"id":"([0-9a-f]+)"/;
 
 const ANSWERED_WITH_DATA = /^\s*[[{]/;
-const WRITES: ReadonlySet<SaidKind> = new Set(['started', 'parked', 'changed', 'created', 'wrote']);
+const WRITES: ReadonlySet<SaidKind> = new Set(['started', 'parked', 'changed', 'created', 'wrote', 'caughtUp', 'dropped', 'refreshed']);
 
 export function stepSaid(text: string, output: string | null = null): StepSaid | null {
   const call = stepCallOf(text);

@@ -57,6 +57,8 @@ export const tasks = sqliteTable('tasks', {
     needs: text().notNull().default('[]'),
     props: text().notNull().default('{}'),
     archived: integer(),
+    catch_up: text().notNull().default(''),
+    catch_up_at: integer(),
     author: text().notNull().default(''),
     wake: integer(),
     release_id: text().references((): AnySQLiteColumn => tasks.id, { onDelete: 'set null' }),

@@ -8,6 +8,7 @@ const RETURNED = 'changes';
 const FAILED_OUTCOMES = ['fail', 'conflict'];
 const ACCEPTING: readonly string[] = ['accepted', 'overridden', 'auto_accepted'];
 const WORK_KIND = 'work';
+const DROPPED = 'dropped';
 const AGENT_DAYS = 30;
 
 const stepFailed = (step: Pick<ScoredStep, 'status' | 'outcome'>): boolean => step.status === 'failed' || FAILED_OUTCOMES.includes(step.outcome ?? '');
@@ -18,6 +19,7 @@ function endingOf(task: Task, decided: Decision[], steps: ScoredStep[]): Ending 
   const last = decided[0];
   const lastStep = steps.at(-1);
   const stepAt = lastStep?.ended ?? task.updated;
+  if (last?.kind === DROPPED) return null;
   if (last?.kind === 'undone') return { outcome: 'undone', at: last.ts, overridden: false };
   if (task.status === 'blocked' && lastStep && stepFailed(lastStep)) return { outcome: 'failed', at: stepAt, overridden: false };
   if (last && ACCEPTING.includes(last.kind)) return { outcome: 'accepted', at: last.ts, overridden: last.kind === 'overridden' };
