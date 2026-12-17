@@ -12,3 +12,5 @@ Review the change of the task as `REVIEW.md` says, with `docs/engineering.md` as
   validation at the edges, no hardcoded limits, a test that failed before a fix.
 - A feature pull request never edits `CHANGELOG.md`; release notes are written in the version pull request.
 - Say what is wrong, where and why, and what would fix it. Pass only what you would merge yourself.
+
+{{params.review_criteria}}

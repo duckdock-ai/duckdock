@@ -184,7 +184,7 @@ export function resolveLayer(read: ProcessRead, layer: LayerModel | null): Resol
   const joined: ProcessModel = { ...flat, ...(layer ? merged(base, layer, points.pipelines) : { pipelines: points.pipelines }) };
   for (const name of textsOf(joined).flatMap(placeholders)) if (params[name]?.type !== 'text' && params[name]?.type !== 'switch') layerFails(m().processFile.layer.unknownPlaceholder(name));
   const filled = mapTexts(joined, (text) => text.replace(PARAM, (_whole, name: string) => textValue(params, given, name)));
-  const switched = { ...filled, pipelines: filled.pipelines.map((flow) => ({ ...flow, steps: flow.steps.map((step) => turnedOff(step, (name) => textValue(params, given, name))) })) };
+  const switched = { ...filled, agents: filled.agents.map((agent) => ({ ...agent, prompt: agent.prompt.trimEnd() })), pipelines: filled.pipelines.map((flow) => ({ ...flow, steps: flow.steps.map((step) => turnedOff(step, (name) => textValue(params, given, name))) })) };
   const outside = markedAt(switched, '');
   if (outside) layerFails(m().processFile.layer.paramOutside(outside));
   const origins = layer ? { pipelines: layer.pipelines.map((flow) => flow.name), agents: layer.agents.map((agent) => agent.name), permissions: layer.permissions, steps: points.steps, params: given } : null;
@@ -194,7 +194,7 @@ export function resolveLayer(read: ProcessRead, layer: LayerModel | null): Resol
 function restored(raw: string, now: string, values: (name: string) => string): string {
   const names = placeholders(raw);
   if (!names.length) return now;
-  if (now === raw.replace(PARAM, (_whole, name: string) => values(name))) return raw;
+  if (now.trimEnd() === raw.replace(PARAM, (_whole, name: string) => values(name)).trimEnd()) return raw;
   return names.reduce((text, name) => { const value = values(name); return value ? text.split(value).join(`{{params.${name}}}`) : text; }, now);
 }
 

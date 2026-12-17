@@ -20,7 +20,7 @@ export const PERMISSION_SCOPES = ['project', 'step', 'agent'] as const;
 const name = (what: string) => z.string().trim().min(1).describe(what);
 const nameRef = (what: string) => z.string().trim().min(1).describe(what);
 
-const stepShape = z.object({
+export const stepShape = z.object({
   name: name('The name of the step, unique within its pipeline; other steps lead to it by this name'),
   type: z.string().describe('The step type, by its id: work, review, check, human, command, merge, push, pull, join, take, or a type a plugin adds'),
   agent: nameRef('The agent that performs the step, by name, or $task for the agent chosen for the task; only for steps an agent performs').optional(),
@@ -93,7 +93,7 @@ const ruleShape = z.object({
   off: z.boolean().default(false).describe('A rule that is kept but does not run'),
 }).strict();
 
-const permissionShape = z.object({
+export const permissionShape = z.object({
   kind: z.string().describe('What the rule is about: command, tool, host, edit, app, or a kind a plugin adds'),
   pattern: z.string().trim().min(1).describe('What it matches, in the form of its kind'),
   effect: z.enum(RULE_EFFECTS).describe('allow, ask or deny; deny anywhere wins, then ask, then allow'),
