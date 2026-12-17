@@ -20,6 +20,8 @@ import { AnswerParts, LivePart } from './Answer';
 import { WorkingLine } from './Working';
 import { JumpLatest, StickyPrompt } from './Navigation';
 import { ModeSwitch, modeNamed, useLeadMode } from './ModeSwitch';
+import { ContextPanel } from './ContextPanel';
+import { useWidthOf } from './contextShown';
 import { CommandsPalette, usePaletteKeys } from './CommandsPalette';
 import type { SlashDeps } from './slashActions';
 import { useConversation, type Conversation, type Queued, type Taken } from './conversation';
@@ -305,6 +307,8 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   const mention = useMention(draft, setDraft, context);
   const lead = useLeadMode(project.id, chat.conversation, notify);
   const [palette, setPalette] = useState(false);
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
+  useWidthOf(row);
   usePaletteKeys(setPalette);
   const slashDeps: SlashDeps = {
     t, projectId: project.id, conversationId: chat.conversation, path: chat.path, tasks, setDraft, notify, post: (text) => void post(text, []),
@@ -320,6 +324,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   const talkState = waveMode ? { speaking: t.chat.voiceSpeaking, thinking: t.chat.voiceThinking, listening: t.chat.voiceListening }[waveMode] : '';
 
   return (
+    <div className="mainchat-row" ref={setRow}>
     <div className="mainchat" onKeyDownCapture={(e) => { slash.onKey(e); if (!e.defaultPrevented) mention.onKey(e); cycleMode(e); history.onKey(e); queue.onKey(e, talk); }} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}>
       <ChatLayout
         key={chat.conversation}
@@ -360,6 +365,8 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
       <CommandsPalette isOpen={palette} onClose={() => setPalette(false)} deps={slashDeps} />
       <QuoteSelection onQuote={(text) => setDraft((d) => `${d.trim() ? `${d.trimEnd()}\n\n` : ''}${quoted(text)}`)} />
       <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => { addFiles(e.target.files ?? []); e.target.value = ''; }} />
+    </div>
+    <ContextPanel project={project} state={dock} me={me} lines={chat.lines} mode={lead.mode} tasks={tasks} onCompose={setDraft} notify={notify} />
     </div>
   );
 }

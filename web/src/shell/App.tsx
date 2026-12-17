@@ -31,7 +31,7 @@ import { FirstRun } from './FirstRun';
 import { INTRO_AGAIN } from '../platform/SetupChecklist';
 import type { Leave } from './FirstRunFinish';
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
-import { AgentPointer, pointAt } from '../platform/AgentPointer';
+import { AgentPointer, pointAt, POINTED } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
 import { NEW_ITEM, placeOf, type DraftPlace, type DraftShown } from '../../../server/src/platform/draft.shared';
 import { DraftCard, draftArrived, MissedNote, missReplay, replay, replaying, watchMissed } from '../platform/drafts';
@@ -79,7 +79,6 @@ import { TaskPanel } from '../tasks/TaskPanel';
 
 const TOAST_MS = 7000;
 const SHOW = 'duckdock-show';
-const POINTED = 'duckdock-pointed';
 const DRAFTED = 'duckdock-drafted';
 function pointAtFlow(flow: Pipeline) {
   const first = flow.stages[0];

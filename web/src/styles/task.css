@@ -289,3 +289,13 @@
 .task-glance-more { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now-bar { align-items: center; gap: var(--spacing-3); }
 .thread-waits { display: flex; flex-direction: column; gap: var(--spacing-2); margin-block: var(--spacing-2); }
+.task-context { display: flex; flex-direction: column; gap: var(--spacing-4); padding-block-end: var(--spacing-4); margin-block-end: var(--spacing-3); border-block-end: var(--border-width) solid var(--color-border); }
+.ctx-route { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1); margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.ctx-route > li { display: inline-flex; align-items: center; gap: var(--spacing-1); max-width: 100%; color: var(--color-text-secondary); font-size: 12.5px; }
+.ctx-route > li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px var(--spacing-1-5); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-full); }
+.ctx-route > li + li::before { content: '→'; color: var(--color-text-secondary); }
+.ctx-route > li.past > span { color: var(--color-text-primary); }
+.ctx-route > li.now > span { color: var(--color-text-primary); border-color: var(--color-border-blue); background: var(--color-background-blue); font-weight: 600; }
+.ctx-links { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); font-size: 13px; }
+.ctx-inline { display: inline-flex; align-items: baseline; gap: var(--spacing-2); min-width: 0; }
+.ctx-tag { display: inline-flex; padding: 0 var(--spacing-1-5); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-full); }

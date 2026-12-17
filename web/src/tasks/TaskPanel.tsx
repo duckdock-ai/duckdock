@@ -44,6 +44,7 @@ import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
 import { Account } from './Account';
 import { TaskThread } from './TaskThread';
+import { TaskContext } from './TaskContext';
 import { DIFF_TAB, onTaskTab, takeAskedTab, THREAD_TAB } from '../platform/taskTab';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
@@ -505,7 +506,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}
           {tab !== OVERVIEW && tab !== THREAD_TAB && <TabBody task={task} project={project} tab={tab} onTab={setTab} shots={shots} proposed={proposed} notify={notify} />}
         </div>
-        {rail && <section className="task-rail" aria-label={t.task.props}><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
+        {rail && <section className="task-rail" aria-label={t.task.props}><TaskContext task={task} state={state} shots={shots.length} onTab={setTab} /><TaskProps task={task} project={project} state={state} act={act} notify={notify} /></section>}
       </div>
     </aside>
     </FileScopeProvider>

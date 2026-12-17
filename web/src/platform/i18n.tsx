@@ -1243,6 +1243,20 @@ const ru = {
     add: 'Добавить правило', addTitle: 'Новое правило', pattern: 'Шаблон', patternHint: 'Команда: слова начала и * (git push *). Правка: путь (src/**). Адрес: имя или *.домен. * один — для всего остального этого вида.',
     kind: 'Вид', effect: 'Что делать', scope: 'Для кого', place: 'Где', save: 'Добавить', added: 'Правило добавлено',
   },
+  taskContext: {
+    workplace: 'Где идёт работа', worktree: 'Копия', noWorktree: 'ещё нет', branch: 'Ветка', agent: 'Агент', place: 'Место', route: 'Маршрут', oneAgent: (name: string) => `Один агент: ${name}`,
+    brief: 'Бриф', briefSkills: 'Бриф и навыки', openBrief: 'Что получил агент',
+    results: 'Результат', report: 'Отчёт', changes: (added: number, removed: number) => `Изменения +${added} −${removed}`, changesPlain: 'Изменения', shots: (n: number) => `Скриншоты: ${n}`, diagrams: 'Схемы',
+  },
+  chatContext: {
+    title: 'Контекст разговора', toggle: 'Панель контекста', close: 'Закрыть панель',
+    environment: 'Окружение', project: 'Проект', folder: 'Папка', branch: 'Ветка', model: 'Модель', mode: 'Режим', setGoal: 'Поставить цель',
+    instructions: 'Инструкции', add: 'Добавить', addHint: 'Попросить главного агента добавить правило для агентов', addRule: 'Добавь правило для агентов этого проекта: ',
+    kb: (kb: number) => `${kb} КБ`, layer: (layer: string) => `слой ${layer}`, noRules: 'В репозитории нет AGENTS.md и файла процесса.',
+    memory: 'Память', open: 'Открыть', noPlan: 'Плана пока нет.', decisions: 'решений', diagrams: 'схем', stale: 'устарело',
+    connectors: 'Подключения', connected: (n: number) => `Подключено: ${n}`,
+    outputs: 'Что получилось', nothingYet: 'В этом разговоре пока ничего не сделано.', reportOf: (title: string) => `Отчёт: ${title}`,
+  },
   pulls: {
     tab: 'Pull requests',
     filters: { open: 'Открытые', review_requested: 'Ждут меня', inbox: 'Без задачи', mine: 'Мои', bots: 'Боты', closed: 'Закрытые' },
@@ -3919,6 +3933,20 @@ const en: Dict = {
     withdrawn: 'closed without an answer: the task no longer waited for it', unanswered: 'No answer',
     add: 'Add a rule', addTitle: 'New rule', pattern: 'Pattern', patternHint: 'Command: the words it starts with and * (git push *). Edit: a path (src/**). Address: a name or *.domain. * alone covers the rest of the kind.',
     kind: 'Kind', effect: 'What to do', scope: 'For whom', place: 'Where', save: 'Add', added: 'The rule is added',
+  },
+  taskContext: {
+    workplace: 'Where the work runs', worktree: 'Copy', noWorktree: 'not yet', branch: 'Branch', agent: 'Agent', place: 'Place', route: 'Route', oneAgent: (name) => `One agent: ${name}`,
+    brief: 'Brief', briefSkills: 'Brief and skills', openBrief: 'What the agent was sent',
+    results: 'Results', report: 'Report', changes: (added, removed) => `Changes +${added} −${removed}`, changesPlain: 'Changes', shots: (n) => `${n} ${n === 1 ? 'screenshot' : 'screenshots'}`, diagrams: 'Diagrams',
+  },
+  chatContext: {
+    title: 'Conversation context', toggle: 'Context panel', close: 'Close the panel',
+    environment: 'Environment', project: 'Project', folder: 'Folder', branch: 'Branch', model: 'Model', mode: 'Mode', setGoal: 'Set a goal',
+    instructions: 'Instructions', add: 'Add', addHint: 'Ask the lead agent to add a rule for the agents', addRule: 'Add a rule for the agents of this project: ',
+    kb: (kb) => `${kb} KB`, layer: (layer) => `layer ${layer}`, noRules: 'The repository has no AGENTS.md and no process file.',
+    memory: 'Memory', open: 'Open', noPlan: 'No plan yet.', decisions: 'decisions', diagrams: 'diagrams', stale: 'stale',
+    connectors: 'Connectors', connected: (n) => `${n} connected`,
+    outputs: 'Outputs', nothingYet: 'Nothing made in this conversation yet.', reportOf: (title) => `Report: ${title}`,
   },
   pulls: {
     tab: 'Pull requests',

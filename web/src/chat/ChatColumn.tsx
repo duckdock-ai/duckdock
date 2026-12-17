@@ -13,6 +13,7 @@ import { Resizer } from '../platform/Resizer';
 import type { Section } from '../platform/route';
 import { LeadBlob } from '../agents/Blob';
 import { GoalStrip, projectGoals } from './LeadGoal';
+import { ContextToggle } from './ContextPanel';
 
 const LEAD_SIZE = 24;
 interface ChatColumnProps {
@@ -36,6 +37,7 @@ export function ChatColumn({ me, project, state, tasks, onSettings, notify, onPa
         <span className="chat-title"><LeadBlob size={LEAD_SIZE} busy={working} still /><Text weight="semibold">{t.chat.tab}</Text></span>
         <Conversations key={project.id} projectId={project.id} notify={notify} />
         {across}
+        <ContextToggle />
         {onPanel && <button type="button" className="icon-btn" aria-label={t.app.panelOpen} title={t.app.panelOpen} onClick={onPanel}><NavIcon name="split" /></button>}
         {onHide && <button type="button" className="icon-btn tip chat-hide" aria-label={t.chat.hide} onClick={onHide}><NavIcon name="collapse" /></button>}
       </div>
