@@ -13,14 +13,18 @@ import { HTTP, body, command, storedContent, type Ctx, type Env } from '../platf
 import { MemoryConflict } from '../knowledge/memory.js';
 import { diagramArrange, diagramEdit, diagramRestore } from '../knowledge/diagramCommands.js';
 import { assistRewrite, fileSave, memoryPlace, memoryConfirm, memoryDiscard, memoryRemove, memorySave } from '../knowledge/memoryCommands.js';
+import { isAttachedName, isPictureName, shownName } from '../chat/attached.shared.js';
+
+const ATTACHED_TEXT_TYPE = 'text/plain; charset=utf-8';
 import { areaPropertiesSet, pagePropsSet } from '../knowledge/pageProperties.js';
 
 const KEPT_A_DAY = 'private, max-age=86400';
 const KEPT_AN_HOUR = 'private, max-age=3600';
 
-async function picture(c: Ctx, dir: () => string, name: string): Promise<Response> {
-  if (!isFileName(name)) return c.notFound();
-  try { return c.body(await readFile(join(dir(), name)), HTTP.ok, storedContent(fileType(name), name, KEPT_A_DAY)); } catch { return c.notFound(); }
+async function picture(c: Ctx, dir: () => string, name: string, named = isFileName): Promise<Response> {
+  if (!named(name)) return c.notFound();
+  const type = isPictureName(name) ? fileType(name) : ATTACHED_TEXT_TYPE;
+  try { return c.body(await readFile(join(dir(), name)), HTTP.ok, storedContent(type, shownName(name), KEPT_A_DAY)); } catch { return c.notFound(); }
 }
 
 export function knowledgeRoutes(app: Hono<Env>): void {
@@ -49,7 +53,7 @@ export function knowledgeRoutes(app: Hono<Env>): void {
 
   app.post('/api/files', async (c) => command(c, fileSave, await body(c)));
   app.get('/api/files/:name', (c) => picture(c, filesDir, c.req.param('name')));
-  app.get('/api/chat-images/:name', (c) => picture(c, chatImagesDir, c.req.param('name')));
+  app.get('/api/chat-images/:name', (c) => picture(c, chatImagesDir, c.req.param('name'), isAttachedName));
 
   app.post('/api/assist/rewrite', async (c) => command(c, assistRewrite, await body(c)));
 
