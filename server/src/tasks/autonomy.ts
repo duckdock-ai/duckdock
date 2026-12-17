@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { AUTONOMIES, addEvent, epicTasks, getTask, setTask, taskReport, type Autonomy, type Task } from '../db.js';
+import { AUTONOMIES, addEvent, epicTasks, getTask, listTasks, setTask, taskReport, type Autonomy, type Task } from '../db.js';
 import { CommandError, define, personOf, run, type Actor } from '../platform/command.js';
-import { when } from '../platform/lifecycle.js';
 import { m } from '../platform/i18n.js';
 import { personStage, personSteps } from '../flows/dispatcher.js';
 import { gateOf } from '../flows/gate.js';
+import { afterRules } from '../flows/rules.js';
 import { mayDecide } from '../people/deciders.js';
 import { actingFor, signedBy } from '../people/people.ee.js';
 import { DECIDER_SETTING } from '../shapes/decider.shared.js';
@@ -42,7 +42,10 @@ export const taskSetAutonomy = define({
   touches: ({ id }) => [{ kind: 'task', id, act: 'changes' }],
 });
 
-const passesAlone = (task: Task): boolean => !!personStage(task) && !taskReport(task).held && gateOf(task).state !== 'unsatisfied';
+function passesAlone(task: Task): boolean {
+  const gate = gateOf(task);
+  return !!personStage(task) && !taskReport(task).held && !gate.holds.length && gate.state !== 'unsatisfied';
+}
 
 async function goOnAlone(taskId: string): Promise<void> {
   const task = getTask(taskId);
@@ -56,4 +59,10 @@ async function goOnAlone(taskId: string): Promise<void> {
   }
 }
 
-when('waitsForPerson', ({ taskId }) => { void goOnAlone(taskId); });
+afterRules('task.waits', goOnAlone);
+
+export function goOnAloneAtStart(): void {
+  for (const task of listTasks().filter((one) => one.status === 'review')) {
+    void goOnAlone(task.id).catch((e: unknown) => console.error('duckdock autonomy failed:', e instanceof Error ? e.message : String(e)));
+  }
+}
