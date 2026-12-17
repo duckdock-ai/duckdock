@@ -29,9 +29,19 @@ export function listConversations(projectId: string, personId: string, query = '
   const said = (id: string, word: string) => !!orm.select({ id: chat.id }).from(chat).where(and(eq(chat.conversation_id, id), SPOKEN, containsWord(word))).limit(1).get();
   return rows.filter((c) => words.every((w) => c.title.toLowerCase().includes(w) || said(c.id, w)));
 }
-export function createConversation(projectId: string, personId: string): Conversation {
+export function createConversation(projectId: string, personId: string, taskId: string | null = null): Conversation {
   const now = Date.now();
-  return orm.insert(conversations).values({ id: newId(), project_id: projectId, person_id: personId, created: now, updated: now }).returning().get();
+  return orm.insert(conversations).values({ id: newId(), project_id: projectId, person_id: personId, created: now, updated: now, task_id: taskId }).returning().get();
+}
+export const taskThreadOf = (taskId: string, personId: string): Conversation | undefined =>
+  orm.select().from(conversations).where(and(eq(conversations.task_id, taskId), eq(conversations.person_id, personId))).orderBy(desc(conversations.updated)).limit(1).get();
+export function openTaskThread(task: { id: string; project_id: string; title: string }, personId: string): Conversation {
+  const found = taskThreadOf(task.id, personId);
+  if (found) return found;
+  const made = createConversation(task.project_id, personId, task.id);
+  setConversation(made.id, { title: titleOf(task.title) });
+  announce({ type: 'conversations', project_id: task.project_id });
+  return getConversation(made.id) ?? made;
 }
 function adoptLooseLines(projectId: string, into: Conversation) {
   const loose = and(eq(chat.project_id, projectId), isNull(chat.conversation_id));
@@ -51,7 +61,7 @@ export function currentConversation(projectId: string, personId: string): Conver
 export function openedConversation(projectId: string, personId: string): Conversation | undefined {
   const open = getConversation(getSetting(currentKey(projectId, personId)) ?? '');
   if (open && open.project_id === projectId && seesConversation(open, personId)) return open;
-  return orm.select().from(conversations).where(and(eq(conversations.project_id, projectId), eq(conversations.person_id, personId), eq(conversations.archived, 0))).orderBy(desc(conversations.updated)).limit(1).get();
+  return orm.select().from(conversations).where(and(eq(conversations.project_id, projectId), eq(conversations.person_id, personId), eq(conversations.archived, 0), isNull(conversations.task_id))).orderBy(desc(conversations.updated)).limit(1).get();
 }
 export function openConversation(projectId: string, personId: string, id?: string): Conversation {
   const next = id ? getConversation(id) : createConversation(projectId, personId);

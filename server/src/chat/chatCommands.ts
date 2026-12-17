@@ -24,13 +24,19 @@ function refusing<T>(code: 'invalid' | 'conflict', work: () => T): T {
 }
 
 const MAX_TRYING = 4;
-const laneFor = (projectId: string, actor: Actor): Lane => ({ projectId, conversationId: personConversation(projectId, personOf(actor)).id });
 function ownConversation(id: string, actor: Actor) {
   const conversation = getConversation(id);
   if (!conversation || !seesConversation(conversation, signedBy(personOf(actor)))) throw new CommandError('not_found', m().conversationMissing);
   if (conversation.person_id !== signedBy(personOf(actor))) throw new CommandError('forbidden', m().conversationNotYours);
   return conversation;
 }
+function laneFor(projectId: string, actor: Actor, conversationId?: string): Lane {
+  if (!conversationId) return { projectId, conversationId: personConversation(projectId, personOf(actor)).id };
+  const conversation = ownConversation(conversationId, actor);
+  if (conversation.project_id !== projectId) throw new CommandError('not_found', m().conversationMissing);
+  return { projectId, conversationId: conversation.id };
+}
+const inThread = z.string().optional().describe('The conversation it is in, when it is not the open one: a thread about a task.');
 
 export const chatSend = define({
   name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; after: true keeps it for the next turn without stepping into this one; now: true interrupts the turn so the agent reads it at once. request_id is chosen by the sender once per message: sending again with the same request_id and the same message adds nothing, and with another message is refused.',
@@ -45,9 +51,9 @@ export const chatSend = define({
 
 export const chatUnqueue = define({
   name: 'chat.unqueue', lead: 'never', effect: 'write', description: 'Take back a message that waits for the lead agent to reach it, before it is delivered. Answers with its text and pictures.',
-  input: z.object({ project_id: z.string(), id: z.string() }),
+  input: z.object({ project_id: z.string(), conversation_id: inThread, id: z.string() }),
   run: (input, actor) => {
-    const taken = unqueueChat(laneFor(input.project_id, actor), input.id);
+    const taken = unqueueChat(laneFor(input.project_id, actor, input.conversation_id), input.id);
     if (taken === undefined) throw new CommandError('conflict', m().alreadyDelivered);
     return taken;
   },
@@ -55,9 +61,9 @@ export const chatUnqueue = define({
 
 export const chatSendNow = define({
   name: 'chat.send_now', lead: 'never', effect: 'write', description: 'Deliver a message waiting in the queue now: it goes first, and the turn the lead agent is working on is interrupted so the agent reads it at once, keeping the work done so far. Without id, the first waiting message.',
-  input: z.object({ project_id: z.string(), id: z.string().optional() }),
+  input: z.object({ project_id: z.string(), conversation_id: inThread, id: z.string().optional() }),
   run: (input, actor) => {
-    if (!sendQueuedNow(laneFor(input.project_id, actor), input.id)) throw new CommandError('conflict', m().alreadyDelivered);
+    if (!sendQueuedNow(laneFor(input.project_id, actor, input.conversation_id), input.id)) throw new CommandError('conflict', m().alreadyDelivered);
   },
 });
 
@@ -75,9 +81,9 @@ export const chatCompact = define({
 
 export const chatAnswer = define({
   name: 'chat.answer', lead: 'never', effect: 'write', description: 'Answer the questions the lead agent asked with choices: the text of each question to the chosen label or to your own words. A question left without an answer is passed to the agent as skipped.',
-  input: z.object({ project_id: z.string(), id: z.string(), answers: z.record(z.string(), z.unknown()).optional() }),
+  input: z.object({ project_id: z.string(), conversation_id: inThread, id: z.string(), answers: z.record(z.string(), z.unknown()).optional() }),
   run: (input, actor) => {
-    const lane = laneFor(input.project_id, actor);
+    const lane = laneFor(input.project_id, actor, input.conversation_id);
     if (chatQuestion(lane.conversationId)?.id !== input.id) throw new CommandError('conflict', m().questionClosed);
     refusing('conflict', () => answerChat(lane, input.id, input.answers));
   },
@@ -85,8 +91,8 @@ export const chatAnswer = define({
 
 export const chatDismiss = define({
   name: 'chat.dismiss_question', lead: 'never', effect: 'write', description: 'Put aside the questions the lead agent asked, without answering: the agent goes on by its own judgement and says what it assumed.',
-  input: z.object({ project_id: z.string(), id: z.string() }),
-  run: (input, actor) => { refusing('conflict', () => dismissQuestion(laneFor(input.project_id, actor), input.id)); },
+  input: z.object({ project_id: z.string(), conversation_id: inThread, id: z.string() }),
+  run: (input, actor) => { refusing('conflict', () => dismissQuestion(laneFor(input.project_id, actor, input.conversation_id), input.id)); },
 });
 
 export const chatDecide = define({
@@ -97,8 +103,8 @@ export const chatDecide = define({
 
 export const chatStop = define({
   name: 'chat.stop', lead: 'never', effect: 'write', description: 'Stop the answer the lead agent of a project is writing. What it wrote so far stays in the chat, marked as stopped, and its next turn is told so. Nothing runs by itself after a stop: every message of a person still waiting in the queue goes back into that person\'s input field with its pictures, as chat.unqueue does; service messages in the queue are dropped.',
-  input: z.object({ project_id: z.string() }),
-  run: (input, actor) => { stopChat(laneFor(input.project_id, actor).conversationId); },
+  input: z.object({ project_id: z.string(), conversation_id: inThread }),
+  run: (input, actor) => { stopChat(laneFor(input.project_id, actor, input.conversation_id).conversationId); },
 });
 
 export const chatClear = define({

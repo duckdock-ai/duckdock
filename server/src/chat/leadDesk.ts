@@ -30,6 +30,7 @@ import { memoryPlace, memorySave, memorySection } from '../knowledge/memoryComma
 import { improvementPropose, proposalShape } from '../improve/improvements.js';
 import { listModels } from '../agents/models.js';
 import { Turn } from './chatTurn.js';
+import { threadSaid } from './threadContext.js';
 
 const DETAIL_EVENTS = 5;
 const MAX_DETAIL_EVENTS = 50;
@@ -98,18 +99,19 @@ export function boardTools({ project, turn: { sender }, lead, tool }: Desk) {
 }
 
 const clipped = (said: string, limit: number) => (said.length > limit ? `${said.slice(0, limit)}…` : said);
-export function taskDetails(t: Task, events = DETAIL_EVENTS) {
+export function taskDetails(t: Task, events = DETAIL_EVENTS, person?: string) {
   const { held, work, review } = taskReport(t);
-  return { ...brief(t), description: clipped(t.description, DETAIL_TEXT_CHARS), pipeline: getPipeline(t.pipeline_id)?.name, summary: work?.summary, unfinished: work?.unfinished || undefined, waits: waitingOf(t)?.kind, why: held?.text, review: review ? `${review.verdict}: ${review.summary}` : undefined, events: listEvents(t.id).slice(-events).map((e) => `[${e.kind}] ${e.actor}: ${clipped(e.text.replace(/\s+/g, ' '), DETAIL_EVENT_CHARS)}`) };
+  const thread = person ? threadSaid(t.id, person) : [];
+  return { ...(thread.length ? { thread } : {}), ...brief(t), description: clipped(t.description, DETAIL_TEXT_CHARS), pipeline: getPipeline(t.pipeline_id)?.name, summary: work?.summary, unfinished: work?.unfinished || undefined, waits: waitingOf(t)?.kind, why: held?.text, review: review ? `${review.verdict}: ${review.summary}` : undefined, events: listEvents(t.id).slice(-events).map((e) => `[${e.kind}] ${e.actor}: ${clipped(e.text.replace(/\s+/g, ' '), DETAIL_EVENT_CHARS)}`) };
 }
 
-export function taskTools({ project, lead, tool }: Desk) {
+export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
   const own = (id: string) => { const t = getTask(id); return t && t.project_id === project.id ? t : undefined; };
   return [
-    tool('task_details', `One task: its description, route, the summary of the work, why it waits for the person when it does, and the last events of its feed (agent messages, tool calls, review verdicts), each cut short. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, ${DETAIL_EVENTS} unless given, up to ${MAX_DETAIL_EVENTS}.`, { id: z.string(), events: z.number().int().min(1).max(MAX_DETAIL_EVENTS).optional() }, async ({ id, events }) => {
+    tool('task_details', `One task: its description, route, the summary of the work, why it waits for the person when it does, the last events of its feed (agent messages, tool calls, review verdicts), each cut short, and the last messages of the thread you and the person you answer keep about it (thread). Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, ${DETAIL_EVENTS} unless given, up to ${MAX_DETAIL_EVENTS}.`, { id: z.string(), events: z.number().int().min(1).max(MAX_DETAIL_EVENTS).optional() }, async ({ id, events }) => {
       const t = own(id);
       if (!t) return text(m().taskNotFound);
-      return text(taskDetails(t, events));
+      return text(taskDetails(t, events, signedBy(sender)));
     }),
 
     tool('create_task', 'Create a task for a worker agent. The description must be self-contained. It lands in the backlog and waits there until the person starts it.', {

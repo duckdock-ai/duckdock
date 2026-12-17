@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addChat, createConversation, epicTasks, getConversation, movedBy, seesConversation, setTask, updateConversation, type Status, type Task } from '../db.js';
+import { addChat, createConversation, epicTasks, movedBy, openTaskThread, setTask, updateConversation, type Status, type Task } from '../db.js';
 import { signedBy } from '../people/people.ee.js';
 import { CommandError, actorName, allows, define, personOf, type Actor } from '../platform/command.js';
 import { announce, queueChanged } from '../platform/lifecycle.js';
@@ -24,11 +24,9 @@ function hold(task: Task, actor: Actor): void {
 
 function threadFor(tasks: Task[], projectId: string, person: string): string {
   const [only] = tasks;
-  const own = tasks.length === 1 && only?.conversation_id ? getConversation(only.conversation_id) : undefined;
-  if (own && !own.archived && seesConversation(own, person)) return own.id;
+  if (only && tasks.length === 1) return openTaskThread(only, person).id;
   const made = createConversation(projectId, person);
-  updateConversation(made.id, { title: tasks.length === 1 && only ? only.title : m().discussMany(tasks.length) });
-  if (only && tasks.length === 1 && !own) setTask(only.id, { conversation_id: made.id }, false);
+  updateConversation(made.id, { title: m().discussMany(tasks.length) });
   return made.id;
 }
 
@@ -41,7 +39,7 @@ function whoOf(actor: Actor): string {
 export const taskDiscuss = define({
   name: 'task.discuss',
   effect: 'write',
-  description: 'Stop tasks to talk them over with the person: a running task is stopped and keeps its worktree, branch and session; a queued one goes back to the backlog; the others stay where they are. Opens one thread for them with a first line saying why, and answers its conversation_id and one result per id. Moving a task back to the queue (task.update status "ready") continues it from where it stopped.',
+  description: 'Stop tasks to talk them over with the person: a running task is stopped and keeps its worktree, branch and session; a queued one goes back to the backlog; the others stay where they are. Opens one thread for them with a first line saying why (for one task, the thread this person keeps about it), and answers its conversation_id and one result per id. Moving a task back to the queue (task.update status "ready") continues it from where it stopped.',
   input: z.object({ ids: z.array(z.string()).min(1).max(MAX_DISCUSSED).describe('Ids of the tasks to stop and talk over, all from one project.') }),
   run: (input, actor): { conversation_id: string; line_id: number; results: BulkResult[] } => {
     const tasks = [...new Set(input.ids)].map((id) => reach(id, actor));
