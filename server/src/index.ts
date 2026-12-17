@@ -97,6 +97,7 @@ import './flows/tryRun.js';
 import './tasks/taskNotes.js';
 import './tasks/taskRestart.js';
 import './tasks/taskBulk.js';
+import './tasks/taskDiscuss.js';
 import './flows/moveTasks.js';
 import './flows/flowRunCommands.js';
 import './flows/permissionCommands.js';
