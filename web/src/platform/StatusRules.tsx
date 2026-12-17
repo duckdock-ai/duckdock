@@ -3,8 +3,10 @@ import { mainWay, projectFlow, statusesOf, stepType, type Agent, type Project, t
 import { useT, type Dict } from './i18n';
 import { stepStatus } from '../../../server/src/shapes/taskStates.shared';
 import { TASK_AGENT } from '../../../server/src/shapes/steps.shared';
+import { DECIDER_SETTING, deciderWord, NO_DECIDER_NAMES, type DeciderNames } from '../../../server/src/shapes/decider.shared';
+import { deciderWords } from './deciderNames';
 
-interface RouteStep { id: string; name: string; kind: string; status?: string; agent_id?: string }
+interface RouteStep { id: string; name: string; kind: string; status?: string; agent_id?: string; settings?: Record<string, string> }
 
 const idleIn = (project: Pick<Project, 'idle_steps'>) => (step: RouteStep) => !project.idle_steps?.includes(step.kind);
 export const agentSteps = (agent: Agent | undefined, project: Pick<Project, 'idle_steps'>): RouteStep[] => (agent?.route ?? []).filter(idleIn(project));
@@ -17,13 +19,13 @@ function projectSteps(project: Project, state: State): RouteStep[] {
 
 const performerOf = (step: RouteStep) => stepType(step.kind)?.performer;
 
-export function stepWord(t: Dict, step: RouteStep, agents: Agent[]): string {
+export function stepWord(t: Dict, step: RouteStep, agents: Agent[], names: DeciderNames): string {
   const performer = performerOf(step);
-  if (performer === 'human') return t.moves.youStep;
+  if (performer === 'human') return deciderWord(deciderWords(t), step.settings?.[DECIDER_SETTING], names);
   if (performer === 'agent') return agents.find((a) => a.id === step.agent_id)?.name ?? (step.agent_id === TASK_AGENT ? t.steps.taskAgent : step.name);
   return step.name;
 }
-export const routeText = (t: Dict, steps: RouteStep[], agents: Agent[]) => steps.map((step) => stepWord(t, step, agents)).join(' → ');
+export const routeText = (t: Dict, steps: RouteStep[], agents: Agent[], names: DeciderNames) => steps.map((step) => stepWord(t, step, agents, names)).join(' → ');
 
 const named = (statuses: ProjectStatus[], state: Status, t: Dict) => statuses.find((s) => s.state === state)?.name ?? t.status[state].title;
 function stepStatusName(statuses: ProjectStatus[], step: RouteStep, t: Dict): string {
@@ -37,7 +39,7 @@ export function ruleSentences(t: Dict, project: Project, state: State): string[]
     const performer = performerOf(step);
     const status = stepStatusName(statuses, step, t);
     if (performer === 'human') return t.moves.rulePerson(step.name, status);
-    if (performer === 'agent') return t.moves.ruleAgent(step.name, stepWord(t, step, state.agents), status);
+    if (performer === 'agent') return t.moves.ruleAgent(step.name, stepWord(t, step, state.agents, NO_DECIDER_NAMES), status);
     return t.moves.ruleDock(step.name, status);
   });
   return [t.moves.ruleStart(name('ready'), name('running')), ...steps, t.moves.ruleDone(name('done')), t.moves.ruleAsk(name('review')), t.moves.ruleFail(name('blocked')), t.moves.ruleYou(name('backlog'), name('ready'), name('blocked'), name('done'))];

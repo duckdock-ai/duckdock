@@ -21,6 +21,8 @@ import { taskMark } from './shownTasks';
 import { Epics, EpicChip } from './Epics';
 import { performerText } from '../flows/Flow';
 import { AutonomyMark } from './AutonomyField';
+import { useDeciderNames } from '../platform/deciderNames';
+import type { DeciderNames } from '../../../server/src/shapes/decider.shared';
 import { OptionChip, schemaOf, TYPE, valuesOf, type Property } from '../platform/props';
 import { TaskTable, type TableView } from './TaskTable';
 import { SkillPicker } from '../platform/SkillPicker';
@@ -424,29 +426,30 @@ function CardPulls({ task }: { task: Task }) {
   return pulls.length ? <div className="card-meta card-pulls">{pulls.map((pull) => <PullChip key={pull.id} pull={pull} />)}</div> : null;
 }
 
-function routeOwner(t: Dict, task: Task, state: State): string {
+function routeOwner(t: Dict, task: Task, state: State, names: DeciderNames): string {
   const { stage, agent } = taskRoute(task, state);
   if (agent) return `${agent.name} · ${engineLabel(state.runtimes, agent.runtime)}`;
-  return stage ? performerText(t, stage, state.agents) : t.board.withoutAgent;
+  return stage ? performerText(t, stage, state.agents, names) : t.board.withoutAgent;
 }
 
-function soloRoute(t: Dict, task: Task, state: State): string {
+function soloRoute(t: Dict, task: Task, state: State, names: DeciderNames): string {
   const { agent } = taskRoute(task, state);
   const project = state.projects.find((p) => p.id === task.project_id);
   if (!agent || !project || task.called_by) return '';
-  return routeText(t, agentSteps(agent, project).map((step) => ({ ...step, agent_id: agent.id })), state.agents);
+  return routeText(t, agentSteps(agent, project).map((step) => ({ ...step, agent_id: agent.id })), state.agents, names);
 }
 
 function CardRoute({ task, state }: { task: Task; state: State }) {
   const t = useT();
+  const names = useDeciderNames();
   const { pipeline, stage, agent } = taskRoute(task, state);
   const inPipeline = pipeline && showsStep(task.status);
-  const route = pipeline ? '' : soloRoute(t, task, state);
+  const route = pipeline ? '' : soloRoute(t, task, state, names);
   return (
     <div className="card-meta">
       {inPipeline && stage ? <Badge variant={stepType(stage.kind)?.performer === 'human' ? 'purple' : 'blue'} label={stage.name} /> : null}
       {agent && (inPipeline || !pipeline) && <Blob look={lookOf(agent)} size={16} busy={task.status === 'running'} saying={task.activity} />}
-      <span className="card-route" title={route || undefined}><Text type="supporting" color="secondary" maxLines={1}>{pipeline && !inPipeline ? pipeline.name : route || routeOwner(t, task, state)}</Text></span>
+      <span className="card-route" title={route || undefined}><Text type="supporting" color="secondary" maxLines={1}>{pipeline && !inPipeline ? pipeline.name : route || routeOwner(t, task, state, names)}</Text></span>
     </div>
   );
 }
@@ -582,12 +585,13 @@ function startOf(project: Project, state: State, shows: SavedView | null, fallba
   return { types, first: types.find((o) => o.id === shown)?.id ?? types[0]?.id ?? '', routeOf };
 }
 
-function routeLine(t: Dict, project: Project, state: State, route: string, worker: string): string {
+function routeLine(t: Dict, at: { project: Project; state: State; names: DeciderNames }, route: string, worker: string): string {
+  const { project, state, names } = at;
   const { pipeline_id, agent_id } = routeBody(route);
-  if (agent_id) { const agent = state.agents.find((a) => a.id === agent_id); return agent ? routeText(t, agentSteps(agent, project).map((step) => ({ ...step, agent_id: agent.id })), state.agents) : ''; }
+  if (agent_id) { const agent = state.agents.find((a) => a.id === agent_id); return agent ? routeText(t, agentSteps(agent, project).map((step) => ({ ...step, agent_id: agent.id })), state.agents, names) : ''; }
   const flow = projectFlow({ pipeline_id: pipeline_id ?? null }, state);
   const steps = flow ? mainWay(flow).filter((step) => !project.idle_steps?.includes(step.kind)).map((step) => (worker && takesTaskAgent(step) ? { ...step, agent_id: worker } : step)) : [];
-  return routeText(t, steps, state.agents);
+  return routeText(t, steps, state.agents, names);
 }
 
 const leavesWorker = (state: State, route: string): boolean => !!projectFlow({ pipeline_id: routeBody(route).pipeline_id ?? null }, state)?.stages.some(takesTaskAgent);
@@ -625,11 +629,12 @@ function TaskBadges({ task }: { task: Task }) {
 interface RouteChoiceProps { project: Project; state: State; options: { value: string; label: string }[]; route: string; worker: string; onPick: (route: string) => void }
 function RouteChoice({ project, state, options, route, worker, onPick }: RouteChoiceProps) {
   const t = useT();
+  const names = useDeciderNames();
   const [choosing, setChoosing] = useState(false);
   if (choosing) return <Selector label={t.board.route} options={options} value={route} onChange={(v) => v && onPick(v)} />;
   return (
     <div className="row">
-      <Text type="supporting" color="secondary">{t.board.goesThrough(routeLine(t, project, state, route, worker) || (options.find((o) => o.value === route)?.label ?? '—'))}</Text>
+      <Text type="supporting" color="secondary">{t.board.goesThrough(routeLine(t, { project, state, names }, route, worker) || (options.find((o) => o.value === route)?.label ?? '—'))}</Text>
       {options.length > 1 && <Button variant="ghost" size="sm" label={t.board.changeRoute} onClick={() => setChoosing(true)} />}
     </div>
   );

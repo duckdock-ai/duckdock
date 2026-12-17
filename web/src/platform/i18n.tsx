@@ -911,7 +911,7 @@ const ru = {
     addProject: 'Добавить проект',
   },
   moves: {
-    dock: 'DuckDock', lead: 'Главный агент', leadFor: (person: string) => `Главный агент за ${person}`, you: 'Вы', youStep: 'вы', noMerge: 'без слияния', notMerged: 'не влито', closedHow: 'Чтобы влить изменения, перенесите задачу в «В очереди»: агент продолжит, и она снова дойдёт до вашего шага.',
+    dock: 'DuckDock', lead: 'Главный агент', leadFor: (person: string) => `Главный агент за ${person}`, you: 'Вы', noMerge: 'без слияния', notMerged: 'не влито', closedHow: 'Чтобы влить изменения, перенесите задачу в «В очереди»: агент продолжит, и она снова дойдёт до вашего шага.',
     agentsMove: 'Сюда задачи переносят агенты', agentsMoveHint: 'DuckDock ставит задачу сюда, когда начинается её шаг',
     doneSkips: (branch: string) => `Задача станет готовой, но её изменения не попадут в основную ветку: они останутся в ветке ${branch}. Чтобы влить их, примите задачу на вашем шаге.`, doneSkipsConfirm: 'Закрыть без слияния',
     byLead: 'от главного агента', byLeadHint: 'Эту задачу создал главный агент',
@@ -1379,13 +1379,12 @@ const ru = {
     noChanges: 'Изменений пока нет.',
     diffFailed: (message: string) => `Не удалось получить изменения: ${message}`,
     placeholderReview: 'Что исправить? Задача вернётся агенту с этим комментарием',
-    placeholderAnswer: 'Ответьте агенту: он продолжит с вашим ответом',
     placeholderRunning: 'Агент занят: сообщение уйдёт следующим ходом',
     waitingInput: 'Ждёт конца запуска',
     steeredInput: 'Агент прочитает перед следующим шагом',
     sendNow: 'Отправить сейчас',
-    placeholderIdle: 'Сообщение агенту. Отправка запустит его в работу',
-    emptyChat: 'Агент ещё не работал над задачей. Напишите ему или перетащите задачу в «В очереди».',
+    placeholderLead: 'Спросите главного агента об этой задаче',
+    emptyChat: 'Здесь вся переписка по задаче: ваши сообщения, ответы главного агента, бриф каждого шага и вопросы и отчёты её агентов. Пока здесь пусто: спросите главного агента о задаче.',
     feedFailed: 'Не удалось загрузить ленту задачи: нет связи с сервером DuckDock.',
     binaryFile: '(бинарный файл или только смена прав)',
   },
@@ -1685,7 +1684,7 @@ const ru = {
     none: 'Пока ничего. Скажите агенту о себе в разговоре или запишите сами.',
     add: 'Новый факт о себе', addHint: 'Например: отвечай коротко, без вступлений', remember: 'Запомнить', forget: 'Забыть',
     used: (used: number, limit: number) => `Занято ${used} из ${counted('ru', limit, { one: 'знака', few: 'знаков', many: 'знаков', other: 'знака' })}`,
-    pace: 'Разбор разговора', paceHint: 'После стольких ваших сообщений агент в фоне перечитывает разговор и запоминает сказанное: о вас — сюда, о проекте — в «Знания». Идёт только в разговоре, где агент действует сам. Записанное в «Знания» ждёт вашего подтверждения, а разговор показывает, что сохранено. По умолчанию выключено.',
+    pace: 'Разбор разговора', paceHint: 'После стольких ваших сообщений агент в фоне перечитывает разговор и запоминает сказанное: о вас — сюда, о проекте — в «Знания». Идёт в любом режиме разговора и сохраняет только то, на что есть права у владельца разговора. Записанное в «Знания» ждёт вашего подтверждения, а разговор показывает, что сохранено. По умолчанию выключено.',
     every: (n: number) => `Каждые ${counted('ru', n, { one: 'сообщение', few: 'сообщения', many: 'сообщений', other: 'сообщения' })}`, byHand: 'Выключено, только по запросу',
   },
   skillInstall: {
@@ -2275,7 +2274,7 @@ const ru = {
     codeFailed: (message: string) => `Не удалось разобрать JSON: ${message}`,
   },
   steps: {
-    decider: { anyone: 'Любой в проекте', role: (name: string) => `Роль «${name}»`, person: (name: string) => name, onePerson: 'Решает один человек' },
+    decider: { anyone: 'Любой в проекте', role: (name: string) => `Роль «${name}»`, person: (name: string) => name, word: { anyone: 'любой', role: (name: string) => `роль «${name}»`, onePerson: 'один человек' } },
     modelTool: {
       ready: (checker: string, version: string, java: number) => `${checker} ${version} установлен, Java ${java}. Проверка моделей готова.`,
       missing: (checker: string, version: string) => `${checker} не установлен. DuckDock скачает версию ${version} в свою папку и сверит файл с контрольной суммой.`,
@@ -2304,7 +2303,7 @@ const ru = {
       pull: { label: 'Запрос на слияние', full: 'Запрос на слияние: DuckDock отправляет ветку задачи и открывает запрос', hint: 'DuckDock отправляет ветку задачи и открывает запрос на слияние на GitHub через программу gh. Если запрос уже открыт, ветка просто обновляется.', name: 'Запрос на слияние' },
       watch: { label: 'Присмотр за PR', full: 'Присмотр за pull request: DuckDock держит запрос здоровым, пока его не сольют', hint: 'Пока запрос открыт, задача ждёт и не тратит токены. Упали проверки — DuckDock читает лог и даёт агенту исправить или перезапускает проверку со случайной причиной. Пришли замечания от тех, кто может писать в репозиторий — агент отвечает и исправляет. Конфликт с базой — DuckDock вливает базу в ветку. Никогда не сливает, не одобряет и не делает force-push. Заканчивается, когда запрос слит или закрыт, по времени или когда вы остановите.', name: 'Присмотр за pull request' },
       checks: { label: 'Проверки CI', full: 'Проверки CI: задача ждёт проверок запроса на слияние', hint: 'Задача ждёт, пока закончатся проверки запроса на слияние, и не занимает слот. Не прошли — возвращается исполнителю со списком.', name: 'Проверки CI' },
-      human: { label: 'Человек', full: 'Человек: решаете вы', hint: 'Задача ждёт вас: принять или вернуть с комментарием.', name: 'Ваше решение' },
+      human: { label: 'Человек', full: 'Человек: решает человек', hint: 'Задача ждёт решения: принять или вернуть с комментарием.', name: 'Ваше решение' },
     } as Record<string, { label: string; full: string; hint: string; name: string }>,
     outcomes: { pass: 'дальше', changes: 'замечания', fail: 'не прошла', conflict: 'конфликт', no: 'нет', error: 'ошибка', no_answer: 'нет ответа', else: 'иначе', fix: 'исправить' } as Record<string, string>,
     settings: {
@@ -3504,7 +3503,7 @@ const en: Dict = {
     addProject: 'Add project',
   },
   moves: {
-    dock: 'DuckDock', lead: 'Lead agent', leadFor: (person) => `Lead agent for ${person}`, you: 'You', youStep: 'you', noMerge: 'no merge', notMerged: 'not merged', closedHow: 'To merge the changes, move the task to Queued: the agent goes on and it reaches your step again.',
+    dock: 'DuckDock', lead: 'Lead agent', leadFor: (person) => `Lead agent for ${person}`, you: 'You', noMerge: 'no merge', notMerged: 'not merged', closedHow: 'To merge the changes, move the task to Queued: the agent goes on and it reaches your step again.',
     agentsMove: 'Agents move tasks here', agentsMoveHint: 'DuckDock places a task here when its step starts',
     doneSkips: (branch) => `The task becomes done, but its changes do not reach the base branch: they stay on the branch ${branch}. To merge them, accept the task at your step.`, doneSkipsConfirm: 'Finish without merging',
     byLead: 'by the lead agent', byLeadHint: 'The lead agent created this task',
@@ -3972,13 +3971,12 @@ const en: Dict = {
     noChanges: 'No changes yet.',
     diffFailed: (message) => `Could not load the changes: ${message}`,
     placeholderReview: 'What should be fixed? The task goes back to the agent with this comment',
-    placeholderAnswer: 'Answer the agent: it goes on with your answer',
     placeholderRunning: 'The agent is busy: your message will be delivered on its next turn',
     waitingInput: 'Waits for the run to end',
     steeredInput: 'The agent reads it before its next step',
     sendNow: 'Send now',
-    placeholderIdle: 'Message the agent. Sending starts it working',
-    emptyChat: 'No agent has worked on this task yet. Send a message or drag the task to “Queued”.',
+    placeholderLead: 'Ask the lead agent about this task',
+    emptyChat: 'This is the whole conversation about the task: your messages, the lead agent\'s replies, the brief each step got and what its agents ask or report. Nothing here yet: ask the lead about the task.',
     feedFailed: 'Could not load the task feed: no connection to the DuckDock server.',
     binaryFile: '(binary file or mode change only)',
   },
@@ -4278,7 +4276,7 @@ const en: Dict = {
     none: 'Nothing yet. Tell the agent about yourself in a conversation, or write it down here.',
     add: 'A new fact about you', addHint: 'For example: answer briefly, without preamble', remember: 'Remember', forget: 'Forget',
     used: (used, limit) => `${used} of ${counted('en', limit, { one: 'character', other: 'characters' })} used`,
-    pace: 'Review of a conversation', paceHint: 'After this many of your messages the agent rereads the conversation in the background and keeps what was said: about you here, about the project in Knowledge. It runs only in a conversation where the agent acts on its own. What it writes into Knowledge waits for your confirmation, and the conversation shows what was kept. Off by default.',
+    pace: 'Review of a conversation', paceHint: 'After this many of your messages the agent rereads the conversation in the background and keeps what was said: about you here, about the project in Knowledge. It runs in every mode of the conversation and saves only what the owner of the conversation has the right to. What it writes into Knowledge waits for your confirmation, and the conversation shows what was kept. Off by default.',
     every: (n) => `Every ${counted('en', n, { one: 'message', other: 'messages' })}`, byHand: 'Off, only on request',
   },
   skillInstall: {
@@ -4868,7 +4866,7 @@ const en: Dict = {
     codeFailed: (message) => `Could not parse JSON: ${message}`,
   },
   steps: {
-    decider: { anyone: 'Anyone in the project', role: (name) => `The ${name} role`, person: (name) => name, onePerson: 'One person decides' },
+    decider: { anyone: 'Anyone in the project', role: (name) => `The ${name} role`, person: (name) => name, word: { anyone: 'anyone', role: (name) => `the ${name} role`, onePerson: 'one person' } },
     modelTool: {
       ready: (checker, version, java) => `${checker} ${version} is installed, Java ${java}. Model checking is ready.`,
       missing: (checker, version) => `${checker} is not installed. DuckDock downloads version ${version} into its own folder and verifies the file against a checksum.`,
@@ -4897,7 +4895,7 @@ const en: Dict = {
       pull: { label: 'Pull request', full: 'Pull request: DuckDock pushes the task branch and opens a request', hint: 'DuckDock pushes the task branch and opens a pull request on GitHub through the gh program. If one is already open, the branch is just updated.', name: 'Pull request' },
       watch: { label: 'Watch the PR', full: 'Watch the pull request: DuckDock keeps it healthy until it is merged', hint: 'While the request is open the task waits and spends no tokens. When checks fail, DuckDock reads the log and gives the agent the fix, or re-runs a check whose log shows a passing cause. When people who can write to the repository leave remarks, the agent answers and fixes. When the base conflicts, DuckDock merges the base into the branch. It never merges, approves or force-pushes. It ends when the request is merged or closed, when time is up, or when you stop it.', name: 'Watch the pull request' },
       checks: { label: 'CI checks', full: 'CI checks: the task waits for the checks of the pull request', hint: 'The task waits until the checks of the pull request finish and holds no slot. If they fail, it goes back to the worker with the list.', name: 'CI checks' },
-      human: { label: 'Person', full: 'Person: you decide', hint: 'The task waits for you: accept it, or return it with a comment.', name: 'Your decision' },
+      human: { label: 'Person', full: 'Person: a person decides', hint: 'The task waits for a decision: accept it, or return it with a comment.', name: 'Your decision' },
     },
     outcomes: { pass: 'next', changes: 'remarks', fail: 'failed', conflict: 'conflict', no: 'no', error: 'error', no_answer: 'no answer', else: 'otherwise', fix: 'fix' },
     settings: {

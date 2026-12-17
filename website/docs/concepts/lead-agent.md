@@ -117,8 +117,9 @@ The lead agent remembers two kinds of facts between conversations. Facts about t
 It writes them when you say something worth keeping. It can also reread a conversation in the background:
 <Label>Review of a conversation</Label> in the same place sets how many of your messages pass between two
 reviews. It is off by default (<Setting>chat_memory_interval</Setting> is `0`), because it is model work you
-did not ask for. When it is on, it runs only in a conversation in <Label>Do</Label> mode, in one short call
-on the small model of the knowledge search terms. What it keeps shows as a line in the conversation, and what
+did not ask for. When it is on, it runs in every mode, <Label>Discuss</Label> and <Label>Plan</Label> too, in one short
+call on the small model of the knowledge search terms. It saves with the rights of the person whose conversation
+it is, so it never writes what that person could not. What it keeps shows as a line in the conversation, and what
 it writes to Knowledge waits for your confirmation. The command `conversation.remember` runs it by hand.
 
 ## Talking while it works

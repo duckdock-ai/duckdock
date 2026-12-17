@@ -16,6 +16,7 @@ import { OPEN_LINK_PATH } from '../../../server/src/platform/request.shared';
 import { ask } from '../platform/confirm';
 import { LicenseCard, teamsOn, useLicense } from './License';
 import { useT, type Dict } from '../platform/i18n';
+import { PEOPLE_EVENT } from '../platform/deciderNames';
 import { MachineEntrance, type MachineOpen } from './MachineEntrance';
 
 export interface Session { mode: 'local' | 'shared'; signed_in: boolean; waiting?: boolean; person: { id: string; name: string } | null; manage: boolean; open?: MachineOpen }
@@ -27,7 +28,6 @@ interface LogEntry { id: number; ts: number; by: string; action: string; subject
 interface Invite { id: string; role: string; note: string; created: number; expires: number }
 interface People { mode: Session['mode']; roles: Role[]; people: Person[]; invites: Invite[]; log: LogEntry[] }
 const EFFECTS = ['read', 'write', 'destructive'];
-const PEOPLE_EVENT = 'duckdock-people';
 const JOIN_PATH = '/join/';
 const linkCode = () => (window.location.pathname.startsWith(OPEN_LINK_PATH) ? decodeURIComponent(window.location.pathname.slice(OPEN_LINK_PATH.length)) : '');
 const WAIT_POLL_MS = 4000;

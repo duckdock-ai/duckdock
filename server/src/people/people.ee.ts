@@ -102,6 +102,7 @@ export const admittedPerson = (id: string): PersonRef | undefined => admitted(st
 export const roleIdOf = (personId: string): string | null => store.person(personId)?.role ?? null;
 const NO_RIGHTS: Omit<PersonRef, 'id'> = { name: '', effects: [], manage: false };
 export const actingFor = (id: string): PersonRef => { const person = store.person(id); return (person && ref(person)) || { id, ...NO_RIGHTS }; };
+export const ownerRights = (id: string): PersonRef | undefined => (mode() === 'local' ? undefined : actingFor(id));
 export function personByKey(key: string): PersonRef | undefined {
   const id = key ? store.keyOwner(hash(key)) : undefined;
   return id ? admitted(store.person(id)) : undefined;
