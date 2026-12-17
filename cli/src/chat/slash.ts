@@ -1,5 +1,9 @@
+import { SLASH_LIST } from '../../../server/src/chat/slashList.shared.js';
+
 export const SLASH = ['help', 'tasks', 'task', 'board', 'approve', 'return', 'new', 'mode', 'do', 'model', 'settings', 'status', 'copy', 'quit'] as const;
 export type SlashName = (typeof SLASH)[number];
+export const TERMINAL_ONLY: SlashName[] = SLASH.filter((name) => !SLASH_LIST.some((one) => one.name === name));
+export const SLASH_NAMES: string[] = [...SLASH_LIST.map((one) => one.name), ...TERMINAL_ONLY];
 const ALIASES: Record<string, SlashName> = { exit: 'quit', q: 'quit', clear: 'new', '?': 'help' };
 const TAKES_TASK: SlashName[] = ['task', 'approve', 'return'];
 const TAKES_MODEL: SlashName[] = ['model'];
@@ -32,7 +36,7 @@ export function candidates(line: string, known: Known): string[] {
   const space = line.indexOf(' ');
   if (space < 0) {
     const word = line.slice(1).toLowerCase();
-    return SLASH.filter((s) => s.startsWith(word)).map((s) => `/${s}`);
+    return SLASH_NAMES.filter((s) => s.startsWith(word)).map((s) => `/${s}`);
   }
   const parsed = parseSlash(line);
   if (parsed.kind !== 'slash' || line.slice(space + 1).includes(' ')) return [];

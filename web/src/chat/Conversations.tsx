@@ -9,6 +9,7 @@ import { conversationsFor, searched, type Found } from './conversationSearch';
 
 interface Conversation { id: string; title: string; updated: number; created: number; archived: number; shared: number; mine: boolean; messages: number; context: ContextFill | null }
 const SEARCH_DELAY_MS = 200;
+export const OPEN_CONVERSATIONS = 'duckdock-open-conversations';
 
 export function Conversations({ projectId, notify }: { projectId: string; notify: (m: string) => void }) {
   const t = useT();
@@ -42,6 +43,7 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
     return () => { window.removeEventListener('duckdock-conversations', again); off(); };
   }, [load, query, projectId]);
   useEffect(() => { const timer = setTimeout(() => void load(query), SEARCH_DELAY_MS); return () => clearTimeout(timer); }, [query, load]);
+  useEffect(() => { const show = () => setOpen(true); window.addEventListener(OPEN_CONVERSATIONS, show); return () => window.removeEventListener(OPEN_CONVERSATIONS, show); }, []);
   useEffect(() => {
     if (!open) return;
     const away = (ev: MouseEvent) => { if (!box.current?.contains(ev.target as Node)) setOpen(false); };
