@@ -6,7 +6,7 @@ import { type PersonRef } from '../platform/command.js';
 import { Looking } from './chatLooking.js';
 
 export interface ChatImage { type: string; data: string }
-export interface Turn { id?: string; uuid?: string; bare?: boolean; text: string; images: ChatImage[]; names?: string[]; sender?: PersonRef; looking?: Looking; asked?: boolean; trying?: string[]; after?: boolean; compact?: boolean; interrupted?: boolean }
+export interface Turn { id?: string; uuid?: string; bare?: boolean; text: string; images: ChatImage[]; names?: string[]; sender?: PersonRef; looking?: Looking; asked?: boolean; trying?: string[]; after?: boolean; compact?: boolean; interrupted?: boolean; goal?: string }
 const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const TYPE_OF_EXTENSION = new Map(Object.entries(IMAGE_TYPES).map(([type, ext]) => [ext, type]));
 const MAX_IMAGES = 6;

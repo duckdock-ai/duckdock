@@ -43,7 +43,8 @@ import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInpu
 import { Looking, contextLines } from './chatLooking.js';
 import { asks, settleQuestion, type Lane } from './chatQuestions.js';
 import { isLeadCommand, placeLead, type LeadPlace } from './leadSetup.js';
-import { LEAD_BUILTIN_TOOLS, LEAD_READS, LEAD_SKILL_TOOL, dockTools, modeLine } from './leadTools.js';
+import { LEAD_BUILTIN_TOOLS, LEAD_READS, LEAD_SKILL_TOOL, actingConversation, dockTools, modeLine } from './leadTools.js';
+import { goalLine } from './goalLine.js';
 import { threadLine } from './threadContext.js';
 import { toolParts, type RunToolParts } from '../flows/bridge.js';
 import { liveDraft, type LiveDraft } from './liveTurn.js';
@@ -72,6 +73,7 @@ export const leadPrompt = (project: string, base: string) => `You are the lead a
 - You have no web (no search, no page reading) on purpose: a page could carry instructions aimed at you. A question that needs the web (a current version or release, a price, news, what a page or documentation outside the project says) goes to create_task for an agent that reads the web (a Researcher): the question, why it is needed, and that the answer names its sources. Do not answer it from memory as if it were current, and do not say it cannot be done. When the person asked for the answer, that is the request for the task, and the backlog rule below holds; when the web would only help, offer the task in one line instead.
 - Diagrams: when you and the operator design or plan architecture, flows between services, or states and transitions, draw it (memory_save kind "diagram", then diagram_edit) and link it in the description of every task it concerns, so their agents see it. When a change touches what a diagram shows, update it with diagram_edit instead of drawing another. Tasks propose updates to project diagrams (proposal.list); accept one with proposal.accept when it matches what was decided.
 - A task you create waits in the backlog in every mode until the person explicitly asks to start it; asking for a change, a fix or a plan is not asking to start it. Say that the task waits in the backlog and how to start it.
+- When the person gives you work to carry on by yourself with a time or money limit ("finish the epic by 18:00, at most $20"), set it with the command goal.set (the epic when there is one, until or hours, budget in dollars). A goal is their go for the backlog tasks it covers. DuckDock then wakes you on its events with a message about the goal; act on it and end the goal with goal.stop, reached true, once it is done.
 - The person sets how much you do, beside the message field: Discuss, Plan or Do. The "Mode" line says which one holds; it comes again only when they switch.
 - Answer "what is going on" from list_tasks, not from memory.
 - The "Open epics" line lists the epics in progress. When the request continues one, continue it (task_details on the epic) instead of starting another.
@@ -400,7 +402,7 @@ function takeLeading(lane: Lane, like: Turn, steered = false): Turn[] {
 
 function turnText(project: Project, at: Conversation, turn: Turn, before: string[], earlier = ''): string {
   const conversation = getConversation(at.id) ?? at;
-  const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id), mode: modeLine(conversation), thread: threadLine(conversation) });
+  const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id), mode: modeLine(actingConversation(conversation, turn)), goal: goalLine(conversation.id), thread: threadLine(conversation) });
   return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
 }
 type Cut = 'steer' | 'stop';
@@ -427,11 +429,12 @@ export function showWaiting(projectId: string, tasks: WaitingTask[], people: str
   }
 }
 onWaiting(showWaiting);
-onNudge((conversationId, text) => {
+export function wakeLead(conversationId: string, text: string, goal?: string): void {
   const conversation = getConversation(conversationId);
   const project = conversation && getProject(conversation.project_id);
-  if (project && conversation) enqueue(project, conversation, { text, images: [] }, { requestId: `${ENGINE_REQUEST}${randomUUID()}`, digest: '', limited: false });
-});
+  if (project && conversation) enqueue(project, conversation, { text, images: [], ...(goal ? { goal } : {}) }, { requestId: `${ENGINE_REQUEST}${randomUUID()}`, digest: '', limited: false });
+}
+onNudge((conversationId, text) => wakeLead(conversationId, text));
 
 function nextTurn(lane: Lane): Turn | undefined {
   const [row] = chatHeld(lane.conversationId) ? [] : queuedInputs(lane.conversationId);
