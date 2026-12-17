@@ -3,6 +3,7 @@ import { open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
 import { openaiTurn } from './openaiTurn.js';
 import { modelPort } from './modelPort.js';
+import { openaiSearch } from './webSearch.js';
 
 const NOT_CHAT_PREFIXES = ['babbage', 'davinci', 'computer-use', 'dall-e', 'text-embedding', 'tts', 'whisper', 'omni-moderation', 'sora'];
 const NOT_CHAT_PARTS = ['-image', '-transcribe', '-diarize', '-tts', '-realtime'];
@@ -25,4 +26,5 @@ export const openaiApi = sdkApi<OpenAI>({
     const own = client.withOptions({ maxRetries: 0 });
     return modelPort({ baseUrl: own.baseURL }, (request, output, quiet, shape) => openaiTurn(own, request, output, quiet, shape));
   },
+  search: (client, query, model, signal) => openaiSearch(client.withOptions({ maxRetries: 0 }), query, model, signal),
 });
