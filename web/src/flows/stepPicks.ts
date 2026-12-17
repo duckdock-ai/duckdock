@@ -48,8 +48,8 @@ export function customItem(t: Dict, connection: ServiceConnection): PickItem {
 export function actionItems(t: Dict, connection: ServiceConnection): PickItem[] {
   const icon = serviceSpec(connection.service)?.icon;
   return partsOf(connection.service).flatMap((part) => (part.surface?.actions ?? []).map((action): PickItem => {
-    const name = wordsIn(action.name, t.lang);
-    const group = [part.name, action.group ? wordsIn(action.group, t.lang) : ''].filter(Boolean).join(' · ');
+    const name = wordsIn(action.name);
+    const group = [part.name, action.group ? wordsIn(action.group) : ''].filter(Boolean).join(' · ');
     return { type: 'action', key: `action:${connection.id}:${refTo(part.product, action.id)}`, icon, group, label: name, hint: '', picked: { kind: SERVICE_STEP, name, settings: { ...connected(connection), action: refTo(part.product, action.id) } } };
   }));
 }

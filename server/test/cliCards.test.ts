@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { actionLines, proposalLines, proposalOutcome } from '../../cli/src/chat/view.js';
-import { useLanguage } from '../../cli/src/chat/words.js';
 
-useLanguage('en');
 const items = (n: number) => Array.from({ length: n }, (_, i) => ({ command: 'task.create', title: `Task ${i + 1}`, id: `id${i + 1}abcdef` }));
 
 describe('lead cards in the terminal', () => {

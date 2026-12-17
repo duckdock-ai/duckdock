@@ -5,11 +5,8 @@ import { alwaysLoaded, leadToolList } from '../src/chat/leadTools.js';
 import { plainTool, type Desk } from '../src/chat/leadDesk.js';
 import { setSkillEnabled } from '../src/knowledge/skills.js';
 import { DUCKDOCK_SKILL } from '../src/knowledge/skills.shared.js';
-import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 
-const before = getLanguage();
-beforeAll(() => setLanguage('en'));
-afterAll(() => { setLanguage(before); setSkillEnabled(DUCKDOCK_SKILL, true); });
+afterAll(() => { setSkillEnabled(DUCKDOCK_SKILL, true); });
 
 const project = createProject({ name: 'Skillful', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 const desk: Desk = { project, turn: { text: '', images: [] }, signal: new AbortController().signal, lead: { kind: 'lead', projectId: project.id }, tool: plainTool };

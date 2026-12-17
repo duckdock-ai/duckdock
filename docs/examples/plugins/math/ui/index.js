@@ -8,7 +8,6 @@
   const h = React.createElement;
   const words = {
     en: { title: 'Math', lead: 'Work out an expression. Agents use the same calculator through their evaluate tool.', field: 'Expression', go: 'Work out', history: 'History', none: 'Nothing worked out yet.', tab: 'Math', perTurn: 'Tokens per turn', outShare: 'Output share of tokens, %', worked: 'worked out' },
-    ru: { title: 'Математика', lead: 'Посчитайте выражение. Агенты пользуются тем же калькулятором через инструмент evaluate.', field: 'Выражение', go: 'Посчитать', history: 'История', none: 'Пока ничего не считали.', tab: 'Математика', perTurn: 'Токенов на ход', outShare: 'Доля исходящих токенов, %', worked: 'посчитано' },
   };
   const useWords = () => words[useLanguage()] ?? words.en;
   const shown = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(4).replace(/0+$/, ''));

@@ -5,7 +5,7 @@ import { addSpend, zeroSpend, type Spend } from './record.js';
 import type { ToolCall } from './lib/grade.js';
 
 const MS_PER_S = 1000;
-const ROUTE_EVENT = /chosen by|выбрал/;
+const ROUTE_EVENT = /chosen by/;
 const RETURNING = ['changes', 'conflict', 'fail', 'failed'];
 const REVIEWING = ['review', 'group'];
 

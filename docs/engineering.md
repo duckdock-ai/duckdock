@@ -68,9 +68,11 @@ another direct write.
    `server/src/flows/runtools.ts`, `{ kind: 'external', name }` in `server/src/chat/operator.ts`.
    A command the lead agent may run needs no tool of its own: the `command` tool reaches every command
    in the registry.
-3. **i18n.** Add every new string to both dictionaries: `server/src/platform/i18n.ts` (`ru`, `en`) for server
-   messages and prompts, `web/src/platform/i18n.tsx` (`ru`, `en`) for the interface. `en` is typed as
-   `typeof ru`, so a missing key fails the type check.
+3. **i18n.** User-visible strings go through the English dictionary; no literals in components. Server
+   messages and prompts are in `server/src/platform/i18n.ts`, typed by `Messages`
+   (`server/src/platform/messages.ts`); the interface is in `web/src/platform/i18n.tsx`, typed by `Dict`
+   (`web/src/platform/dictionary.ts`). A new key goes into the type and the dictionary, so a missing one
+   fails the type check. Another language is one more dictionary of the same type in the registry.
 4. **UI.** Take the component from Astryx (`@astryxdesign/core/<Name>`, see `web/AGENTS.md`; run
    `bunx astryx component <Name>` in `web` to read its props). Layout and DuckDock-only pieces go in
    `web/src/styles/` (one file per area of the interface, listed in `index.css`), written with Astryx tokens (`var(--spacing-2)`, `var(--color-border)`).
@@ -198,8 +200,7 @@ Avoided:
 - **Classes for logic.** The only classes are errors that carry a meaning the caller tests with
   `instanceof`: `CommandError`, `MemoryConflict`, `MergeConflict`. Everything else is functions.
 - **Inheritance**, beyond `extends Error`.
-- **Mutable state shared across modules.** No exported `let`, no exported mutable `Map`. The workspace
-  language in `server/src/platform/i18n.ts` is private and changed through `setLanguage`.
+- **Mutable state shared across modules.** No exported `let`, no exported mutable `Map`.
 - **Rules in the interface.** The interface shows the refusal; it does not re-implement the check.
 - **Agents talking to each other directly** — they exchange work through tasks and project memory.
 
@@ -365,7 +366,7 @@ Tool answers are short plain text that tells the agent what to do next (`'Record
 
    CI runs the same steps as parallel jobs in `.github/workflows/check.yml`; the one required check is
    **All checks pass**.
-2. Every new user-visible string exists in `ru` and `en`, on the side that shows it.
+2. Every new user-visible string is in the English dictionary, on the side that shows it.
 3. Every change to data goes through a command, or the summary says why it could not.
 4. Nothing outside the task changed: no drive-by refactoring, no renamed public names, no reformatting.
    Work found on the way is proposed as a separate task.

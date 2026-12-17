@@ -5,7 +5,7 @@ import { filterSuggestionItems } from '@blocknote/core';
 import { FormulaButton, blocksFromMarkdown, formulaItems, insertFormula, knowledgeSchema, turnTypedFormula } from './formulaBlocks';
 import { AssistBox, AssistButton, type AssistTarget } from './Assist';
 import { BlockNoteView } from '@blocknote/mantine';
-import { en, ru } from '@blocknote/core/locales';
+import { en } from '@blocknote/core/locales';
 import { useT } from '../platform/i18n';
 import { api } from '../platform/api';
 import '@blocknote/mantine/style.css';
@@ -39,7 +39,7 @@ const TEXT_BLOCKS = ['paragraph', 'heading', 'bulletListItem', 'numberedListItem
 export function EditorBody({ value, onChange, onDirty = () => {}, compact = false, flat = false, mentions, notify }: { mentions?: Mentions; value: string; onChange: (markdown: string) => void; onDirty?: (dirty: boolean) => void; compact?: boolean; flat?: boolean; notify: (message: string) => void }) {
   const dark = useDark();
   const t = useT();
-  const editor = useCreateBlockNote({ schema: knowledgeSchema, dictionary: t.time.locale === 'ru' ? ru : en, uploadFile: (file) => uploadPicture(file, latest.current.notify) }, [t.time.locale]);
+  const editor = useCreateBlockNote({ schema: knowledgeSchema, dictionary: en, uploadFile: (file) => uploadPicture(file, latest.current.notify) }, []);
   const base = useRef<Baseline>({ original: '', rendered: '' });
   const emitted = useRef<string | null>(null);
   const loading = useRef(false);

@@ -119,7 +119,7 @@ export const blocksFromMarkdown = (editor: KnowledgeEditor, markdown: string) =>
 
 export function formulaItems(editor: KnowledgeEditor, words: { formulaBlock: string; formulaBlockHint: string; formulaInline: string; formulaInlineHint: string }) {
   const group = editor.dictionary.slash_menu.code_block.group;
-  const aliases = ['math', 'equation', 'formula', 'latex', 'tex', 'katex', 'формула', 'уравнение'];
+  const aliases = ['math', 'equation', 'formula', 'latex', 'tex', 'katex'];
   return [
     { title: words.formulaBlock, subtext: words.formulaBlockHint, aliases, group, icon: <span className="tex-icon">∑</span>, onItemClick: () => { insertOrUpdateBlockForSlashMenu(editor, { type: EQUATION }); } },
     { title: words.formulaInline, subtext: words.formulaInlineHint, aliases, group, icon: <span className="tex-icon">√x</span>, onItemClick: () => insertFormula(editor) },
