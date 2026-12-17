@@ -24,6 +24,8 @@ import { PulseNote, tokensText, tokensDetail, tokensOf, tokensCount, tookText } 
 import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
+import { TaskGlance } from './TaskGlance';
+import { NowBar } from './NowBar';
 import { FirstBrief, firstBrief, TaskBrief } from './TaskBrief';
 import { BRIEF_EVENT } from '../../../server/src/flows/stepBrief.shared';
 import { neighbour } from './shownTasks';
@@ -404,6 +406,7 @@ function StateBar({ task, project, state, events, busy, act, onReview, notify }:
   if (task.status === 'done') return <AcceptedBar task={task} project={project} busy={busy} act={act} />;
   const returned = reportOf(task).decided?.kind === 'returned';
   if (returned && (task.status === 'ready' || task.status === 'running')) return <DecidedBar task={task} />;
+  if (task.status === 'running') return <NowBar task={task} state={state} />;
   if (task.kind !== 'epic' && (task.status === 'backlog' || task.status === 'ready')) return <StartBar task={task} busy={busy} act={act} />;
   return null;
 }
@@ -536,7 +539,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const t = useT();
   const running = task.status === 'running';
   const epic = isEpic(task);
-  const [picked, setTab] = useState(running ? 'chat' : OVERVIEW);
+  const [picked, setTab] = useState(OVERVIEW);
   const replay = useTaskReplay(task.id, OVERVIEW);
   const tab = shownTab(epic, replay, picked);
   const typed = typedOf(replay);
@@ -575,7 +578,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
+          {tab === OVERVIEW && <><FirstBrief events={feed.events} />{!epic && <TaskGlance task={task} onTab={setTab} />}<Account task={task} notify={notify} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} />}

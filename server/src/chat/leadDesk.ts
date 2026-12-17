@@ -112,7 +112,7 @@ export function taskTools({ project, lead, tool }: Desk) {
       return text(taskDetails(t, events));
     }),
 
-    tool('create_task', 'Create a task for a worker agent. The description must be self-contained. With start=true the task is queued at once; otherwise it stays in the backlog.', {
+    tool('create_task', 'Create a task for a worker agent. The description must be self-contained. It lands in the backlog and waits there until the person starts it.', {
       title: z.string().min(MIN_TASK_TITLE_CHARS),
       description: z.string(),
       pipeline_id: z.string().optional().describe('Route through this pipeline instead of one agent. list_agents shows every pipeline with what it is for and how it ends: take one only when its purpose fits. With agent_id too, that agent does the work steps the pipeline leaves to the agent of the task; a pipeline whose work steps name their own agents refuses another one. Omit both this and agent_id to take the pipeline of the task type, else, for a change to files, the project pipeline, and for work that changes no files, an agent that changes none.'),
@@ -120,7 +120,7 @@ export function taskTools({ project, lead, tool }: Desk) {
       type: z.string().optional().describe('Task type, an option of the project property Type (for example task, bug, small, research). A type may carry its own pipeline.'),
       agent_id: z.string().optional().describe('The one agent that does the task: the usual route. Pick it by use_when in list_agents; an agent that changes no files works in the project folder without a branch, and its result is accepted with nothing to merge.'),
       changes_files: z.boolean().optional().describe(`${CHANGES_FILES} Required for every task but an epic.`),
-      start: z.boolean().optional(),
+      start: z.boolean().optional().describe('Queue the task at once. Only when the person explicitly asked to start it now (go, start it); leave it out otherwise, and the task waits in the backlog.'),
       needs: z.array(z.string()).optional().describe('Ids of tasks that must be done before this one starts'),
       kind: z.enum(['task', 'epic']).optional().describe('epic: a goal that holds tasks; nobody runs it and it closes when its tasks do. Create the epic first, then its tasks with parent_id.'),
       parent_id: z.string().optional().describe('Id of the epic this task is part of'),
@@ -135,7 +135,7 @@ export function taskTools({ project, lead, tool }: Desk) {
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
     }),
 
-    tool('update_task', 'Change a task: title, description, or move it. status "ready" queues it for agents, "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.', {
+    tool('update_task', 'Change a task: title, description, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.', {
       id: z.string(), title: z.string().optional(), description: z.string().optional(), status: z.enum(['backlog', 'ready']).optional(),
       props: z.record(z.string(), z.unknown()).optional().describe('Task properties to set, by name, e.g. {"Priority": "High"}; null clears one. list_tasks shows the current values.'),
       needs: z.array(z.string()).optional().describe('Ids of the tasks this one waits for: the whole list, [] frees it. A queued task starts only when all of them are done.'),
