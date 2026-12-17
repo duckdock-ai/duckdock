@@ -21,7 +21,7 @@ export function addEvent(taskId: string, kind: string, actor: string, text: stri
   return event;
 }
 
-export interface Mover { by: string; why: string; skips?: boolean; person?: boolean }
+export interface Mover { by: string; why: string; skips?: boolean; person?: boolean; behalf?: string }
 const movers = new Map<string, Mover>();
 export function movedBy<T>(taskId: string, mover: Mover, work: () => T): T {
   if (movers.has(taskId)) return work();
@@ -36,8 +36,9 @@ function noteMove(task: Task, from: Status, given?: Mover) {
   const skips = mover.skips === true;
   const person = mover.person === true;
   const names = m().statusNames;
-  const who = mover.by === MOVER.dock ? m().moverDock : mover.by === MOVER.lead ? m().moverLead : mover.by === MOVER.person ? m().moverPerson : mover.by;
-  addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips, person }) });
+  const lead = mover.behalf ? m().moverLeadFor(mover.behalf) : m().moverLead;
+  const who = mover.by === MOVER.dock ? m().moverDock : mover.by === MOVER.lead ? lead : mover.by === MOVER.person ? m().moverPerson : mover.by;
+  addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips, person, ...(mover.behalf ? { behalf: mover.behalf } : {}) }) });
   told('taskMoved', { taskId: task.id, from, to: task.status, by: mover.by });
 }
 

@@ -68,33 +68,3 @@ export function TaskContext({ children, ...doing }: Doing & { children: ReactNod
   const { items } = useTaskActions(doing);
   return <ContextMenu items={items} label={t.task.actions} menuWidth={TASK_MENU_WIDTH}>{children}</ContextMenu>;
 }
-
-export function BulkBar({ tasks, act, notify, onClear, more }: { tasks: Task[]; act: Act; notify: (m: string) => void; onClear: () => void; more?: ReactNode }) {
-  const t = useT();
-  const live = tasks.filter((x) => !x.archived);
-  const groups = {
-    start: live.filter((x) => x.status === 'backlog' && !isEpic(x)),
-    unqueue: live.filter((x) => x.status === 'ready'),
-    archive: live.filter((x) => x.status === 'done'),
-    restore: tasks.filter((x) => !!x.archived),
-  };
-  const each = (list: Task[], work: (task: Task) => Promise<unknown>) => () => act(Promise.all(list.map(work)));
-  const remove = async () => {
-    if (!await ask(t.task.bulkDeleteConfirm(tasks.length), t.common.delete)) return;
-    act(Promise.all(tasks.map(removed)).then((gone) => { if (gone.some((r) => r.snapshot)) notify(t.task.deletedKept); onClear(); }));
-  };
-  const offer = (label: string, list: Task[], work: (task: Task) => Promise<unknown>) => list.length > 0 && <Button key={label} size="sm" label={`${label} · ${list.length}`} onClick={each(list, work)} />;
-  return (
-    <div className="bulk-bar" role="toolbar" aria-label={t.task.bulkSelected(tasks.length)}>
-      <b>{t.task.bulkSelected(tasks.length)}</b>
-      {offer(t.task.quickStart, groups.start, (x) => moved(x, 'ready'))}
-      {offer(t.task.quickUnqueue, groups.unqueue, (x) => moved(x, 'backlog'))}
-      {offer(t.task.archive, groups.archive, (x) => archived(x, true))}
-      {offer(t.task.restore, groups.restore, (x) => archived(x, false))}
-      {more}
-      <Button size="sm" variant="ghost" label={`${t.common.delete} · ${tasks.length}`} onClick={() => void remove()} />
-      <span className="spacer" />
-      <Button size="sm" variant="ghost" label={t.task.bulkClear} onClick={onClear} />
-    </div>
-  );
-}
