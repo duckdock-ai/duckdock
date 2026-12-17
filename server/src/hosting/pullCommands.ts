@@ -4,13 +4,14 @@ import { CommandError, define, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { mode } from '../people/people.ee.js';
 import { viewerOf, visibleConnections } from '../services/connectionOwner.js';
-import { PULL_FILTERS, isLive, livesFirst, type PullFilter, type PullList, type PullSetup, type PullShown, type PullWaiting } from '../shapes/pulls.shared.js';
+import { PULL_FILTERS, isLive, livesFirst, type PullFilter, type PullList, type PullRefs, type PullSetup, type PullShown, type PullWaiting } from '../shapes/pulls.shared.js';
 import { GITHUB } from './github.js';
 import { reposOf } from './repos.js';
 import { syncProject } from './sync.js';
 import { takePull } from './take.js';
 import { pullSetupSteps } from './pullSetup.js';
 
+const ORIGIN = 'origin';
 const loginsOf = (viewer: string): string[] => [...new Set(visibleConnections(viewer).filter((c) => c.service === GITHUB && c.ok && c.account).map((c) => c.account))];
 
 async function projectPulls(projectId: string): Promise<{ rows: PullRequestRow[]; places: { site: string; repo: string }[] }> {
@@ -41,6 +42,20 @@ export const pullList = define({
     const pulls = livesFirst(rows.map(shownPull)).filter((pull) => FILTERS[filter](pull, logins));
     const syncs = places.map((place) => { const sync = syncOf(place); return { repo: place.repo, polled: sync?.polled ?? null, problem: sync?.problem ?? '', limited_until: sync?.rate_reset ?? null }; });
     return { pulls, syncs, logins };
+  },
+});
+
+export const pullRefs = define({
+  name: 'pull.refs',
+  effect: 'read',
+  description: 'What a conversation needs to show references to pull requests, commits and tasks as live chips: every pull request DuckDock keeps for the repositories a project pushes to, open and closed, with its state and checks, and those repositories with their host, the one named origin first. Reads only what DuckDock already keeps; the host is not asked.',
+  input: z.object({ project_id: z.string() }),
+  run: async ({ project_id }): Promise<PullRefs> => {
+    const project = getProject(project_id);
+    if (!project) throw new CommandError('not_found', m().taskNeedsProjectAndTitle);
+    const found = (await reposOf(project)).sort((a, b) => Number(b.remote === ORIGIN) - Number(a.remote === ORIGIN));
+    const repos = [...new Map(found.map((one) => [`${one.site} ${one.repo}`, { host: one.host, site: one.site, repo: one.repo }])).values()];
+    return { pulls: pullsIn(repos).map(shownPull), repos };
   },
 });
 

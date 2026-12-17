@@ -25,7 +25,7 @@ const PAGE = 'page';
 const MODALS: Modal[] = ['project'];
 const PROJECT = 'project';
 const SCOPE = { project: 'p', settings: 'settings', customize: 'customize' } as const;
-const WITH_ITEM: View[] = ['agents', 'pipelines', 'settings', 'customize'];
+const WITH_ITEM: View[] = ['agents', 'pipelines', 'settings', 'customize', 'evals'];
 const TASK_VIEW: View = 'board';
 const RUN_VIEW: View = 'pipelines';
 const TASK_VIEWS: View[] = ['mine', TASK_VIEW];
@@ -95,6 +95,7 @@ export const showRule = (project: string, rule: string | null) => showPlace({ vi
 export const showProjectSettings = (project: string) => showPlace({ view: 'settings', section: 'project', project, item: null });
 export const showPage = (project: string, page: string) => showPlace({ project, view: PAGE_VIEW, item: page, task: null });
 export const showView = (view: View, item?: string) => showPlace({ view, ...(item ? { item } : {}), ...(parse().project ? { project: parse().project } : {}) });
+export const showEvalRun = (project: string, run: string) => showPlace({ project, view: 'evals', item: run, task: null });
 export const showPipeline = (id: string, run?: string) => showPlace({ view: RUN_VIEW, item: id, run: run ?? null, task: null, ...(parse().project ? { project: parse().project } : {}) });
 
 export function useRoute(): [Route, (change: Partial<Route>, replace?: boolean) => void] {

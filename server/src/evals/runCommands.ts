@@ -59,7 +59,12 @@ export async function startEvalRun(asked: Asked): Promise<EvalRun> {
 }
 
 export const runArms = (run: EvalRun): Arm[] => readJson(run.arms, listOf(armShape), []).map((arm) => ({ name: arm.name, seed: arm.seed }));
-export const shownRun = (run: EvalRun) => ({ ...run, arms: runArms(run).map((arm) => arm.name), case_ids: readJson(run.case_ids, listOf(z.string()), []), trials: evalTrialsOf(run.id).length, dollars: catalogPrice(run.model) ? { estimate: dollarsOf(run.estimate), budget: dollarsOf(run.budget), spent: dollarsOf(run.spent) } : null });
+export function shownRun(run: EvalRun) {
+  const arms = runArms(run).map((arm) => arm.name);
+  const caseIds = readJson(run.case_ids, listOf(z.string()), []);
+  const { compared, shares, not_run } = resultsOf(run, arms, caseIds);
+  return { ...run, arms, case_ids: caseIds, trials: evalTrialsOf(run.id).length, answer: { compared, shares, not_run }, dollars: catalogPrice(run.model) ? { estimate: dollarsOf(run.estimate), budget: dollarsOf(run.budget), spent: dollarsOf(run.spent) } : null };
+}
 const runReach = (id: string, actor: Actor): EvalRun => {
   const run = getEvalRun(id);
   if (!run) throw new CommandError('not_found', m().evals.runMissing);
@@ -117,7 +122,7 @@ export const evalResults = define({
   effect: 'read',
   description: 'The results of a check on saved examples: per example and per side (now, or before and after a proposed change) every trial with pass or fail and the reason; the share of examples that pass on each side with its 95% interval; and, with two sides, the verdict (better, same, worse or unclear) with the interval of the difference and, when unclear, about how many more examples are needed. Examples whose sides differ come first. Answer the person in one line from the verdict, in words, not numbers alone.',
   input: z.object({ id: z.string() }),
-  run: ({ id }, actor) => { const run = runReach(id, actor); const shown = shownRun(run); return { run: shown, ...resultsOf(run, shown.arms, shown.case_ids) }; },
+  run: ({ id }, actor) => { const run = runReach(id, actor); const shown = shownRun(run); return { ...resultsOf(run, shown.arms, shown.case_ids), run: shown }; },
 });
 
 export const evalTrial = define({
