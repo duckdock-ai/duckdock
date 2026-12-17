@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import { NO_KEY, open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
-import { chatCompat, openaiChatTurns, withoutThinking, type ChatCompat, type ChatStreams } from './openaiChatTurn.js';
+import { chatCompat, imagePart, openaiChatTurns, withoutThinking, type ChatCompat, type ChatStreams } from './openaiChatTurn.js';
 import { modelPort } from './modelPort.js';
 
 interface ChatClient { sdk: OpenAI; compat: ChatCompat }
@@ -21,8 +21,9 @@ export const openaiChatApi = sdkApi<ChatClient>({
     for await (const model of sdk.models.list()) ids.push(model.id);
     return ids.sort().map((id) => ({ id, name: id }));
   },
-  ask: async ({ sdk, compat }, { system, prompt }, model) => {
-    const response = await sdk.chat.completions.create({ model, messages: [{ role: compat.developerRole ? 'developer' : 'system', content: system }, { role: 'user', content: prompt }] });
+  ask: async ({ sdk, compat }, { system, prompt, images = [] }, model) => {
+    const content = images.length ? [{ type: 'text' as const, text: prompt }, ...images.map((p) => imagePart(p.type, p.data))] : prompt;
+    const response = await sdk.chat.completions.create({ model, messages: [{ role: compat.developerRole ? 'developer' : 'system', content: system }, { role: 'user', content }] });
     const text = withoutThinking(response.choices[0]?.message.content ?? '').trim();
     return { text, spent: { tokens_in: response.usage?.prompt_tokens ?? 0, tokens_out: response.usage?.completion_tokens ?? 0 } };
   },

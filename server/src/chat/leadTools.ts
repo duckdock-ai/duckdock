@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { addChat, getTask, lineSaid, listAgents, listProjects, noteSkillLoaded, type Project } from '../db.js';
+import type { ToolReply } from '../agents/adapters/types.js';
 import type { SharedTool } from '../flows/bridge.js';
 import { m } from '../platform/i18n.js';
 import { askedByPerson, commandNamed, commands, consentedTo, personAsked, ConsentNeeded, LEAD_MODES, ProposeInstead, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
@@ -216,7 +217,7 @@ async function answered<A>(at: Asked, handler: (args: A) => Promise<Said>, args:
 }
 
 const jsonObject = z.object({ type: z.literal('object'), properties: z.record(z.string(), z.unknown()), required: z.array(z.string()).optional() }).loose();
-const saidText = (said: { content: { text: string }[] }) => said.content.map((part) => part.text).join('\n');
+const saidText = (said: Said): ToolReply => { const joined = said.content.map((part) => part.text).join('\n'); return said.pictures?.length ? { text: joined, pictures: said.pictures } : joined; };
 export const sharedLeadTool = (tool: LeadTool): SharedTool => ({
   name: tool.name, description: tool.description, loaded: alwaysLoaded(tool.name),
   inputSchema: jsonObject.parse(z.toJSONSchema(z.object(tool.shape), { io: 'input' })),

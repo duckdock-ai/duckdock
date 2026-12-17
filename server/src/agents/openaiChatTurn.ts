@@ -6,6 +6,7 @@ import type { Answer, Message, Part, Stop, ToolDecl, TurnEvent, TurnRequest, Usa
 import { chatEffort, UNKNOWN_SHAPE, type ModelShape } from './modelEffort.js';
 import type { ShapedTurn } from './modelPort.js';
 import { unguarded, type Quiet } from './modelRetry.js';
+import { dataUrl } from './openaiTurn.js';
 import { textCallBlock, textToolCalls, textToolResponse, textToolsPrompt } from './textToolCalls.js';
 
 export interface ChatCompat {
@@ -47,8 +48,7 @@ type ToolResult = Extract<Part, { type: 'tool_result' }>;
 type ToolCall = Extract<Part, { type: 'tool_call' }>;
 interface Shaping { compat: ChatCompat; textual: boolean; names: Map<string, string> }
 
-const dataUrl = (type: string, data: string) => `data:${type};base64,${data}`;
-const imagePart = (type: string, data: string): ChatCompletionContentPart => ({ type: 'image_url', image_url: { url: dataUrl(type, data) } });
+export const imagePart = (type: string, data: string): ChatCompletionContentPart => ({ type: 'image_url', image_url: { url: dataUrl(type, data) } });
 const resultText = (r: ToolResult) => (r.isError ? `Error: ${r.text}` : r.text);
 
 function toolMessage(r: ToolResult, shaping: Shaping): ToolMessage {

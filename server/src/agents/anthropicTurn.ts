@@ -22,7 +22,7 @@ type ImageType = (typeof IMAGE_TYPES)[number];
 const imageType = (type: string): ImageType | undefined => IMAGE_TYPES.find((t) => t === type);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function imageParam(type: string, data: string): ContentBlockParam[] {
+export function imageParam(type: string, data: string): ContentBlockParam[] {
   const media = imageType(type);
   return media ? [{ type: 'image', source: { type: 'base64', media_type: media, data } }] : [];
 }

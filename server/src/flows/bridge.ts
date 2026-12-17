@@ -2,7 +2,7 @@ import { Server, WebStandardStreamableHTTPServerTransport } from '@modelcontextp
 import { DUCKDOCK_SERVER } from '../platform/toolServer.js';
 import { randomBytes } from 'node:crypto';
 import type { Context } from 'hono';
-import type { NativeTool, ToolSpec } from '../agents/adapters/types.js';
+import type { NativeTool, ToolReply, ToolSpec } from '../agents/adapters/types.js';
 import { memoryTools, type DockTool, type ToolContext } from '../knowledge/memory.js';
 import { diagramTools } from '../knowledge/diagramTools.js';
 import { modelTools, processTools, runTools, serviceTools, type SlowTool } from './runtools.js';
@@ -54,13 +54,14 @@ const jsonProperties = z.record(z.string(), z.json());
 
 export interface McpTool<Who = string> extends Omit<NativeTool, 'run'> {
   loaded?: boolean;
-  run(args: Record<string, unknown>, who: Who): string | Promise<string>;
+  run(args: Record<string, unknown>, who: Who): ToolReply | Promise<ToolReply>;
 }
 
 const ALWAYS_LOAD = 'anthropic/alwaysLoad';
 const loadedMeta = (loaded: boolean | undefined) => (loaded ? { _meta: { [ALWAYS_LOAD]: true } } : {});
 const annotationsOf = (effect: McpTool['effect']) => (effect ? { annotations: { readOnlyHint: effect === 'read', destructiveHint: effect === 'destructive', openWorldHint: false } } : {});
 const said = (text: string, isError = false) => ({ content: [{ type: 'text' as const, text }], ...(isError ? { isError } : {}) });
+const replied = (reply: ToolReply) => (typeof reply === 'string' ? said(reply) : { content: [{ type: 'text' as const, text: reply.text }, ...reply.pictures.map((p) => ({ type: 'image' as const, data: p.data, mimeType: p.type }))] });
 
 function mcpServer<Who>(tools: McpTool<Who>[], who: Who, name: string): Server {
   const server = new Server({ name, version: SERVER_VERSION }, { capabilities: { tools: {} } });
@@ -68,7 +69,7 @@ function mcpServer<Who>(tools: McpTool<Who>[], who: Who, name: string): Server {
   server.setRequestHandler('tools/call', async (request) => {
     const tool = tools.find((t) => t.name === request.params.name);
     if (!tool) return said(`unknown tool ${request.params.name}`, true);
-    try { return said(await tool.run(request.params.arguments ?? {}, who)); }
+    try { return replied(await tool.run(request.params.arguments ?? {}, who)); }
     catch (e) { return said(e instanceof Error ? e.message : String(e), true); }
   });
   return server;

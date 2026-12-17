@@ -7,6 +7,7 @@ import './core.js';
 import { orm } from './connection.js';
 import { getTask, setTask } from './tasks.js';
 import { addSpent } from '../shapes/tokens.shared.js';
+import { midnight, weekAgo } from '../platform/days.js';
 import { RUN_KIND, events, prompts, runs, tasks, type TaskEvent } from './schema/index.js';
 import { createHash } from 'node:crypto';
 
@@ -109,6 +110,9 @@ const SUM_COUNTED = sql<number>`COALESCE(SUM(${runs.tokens_in} - ${runs.cache_re
 export const spendByPerson = (since: number): PersonSpend[] => orm.select({ person_id: runs.person_id, runs: COUNT, tokens: SUM_COUNTED, cached: SUM_READ }).from(runs).where(gte(runs.started, since)).groupBy(runs.person_id).having(gt(SUM_ALL, 0)).orderBy(desc(SUM_COUNTED)).all();
 export const taskSpentWeighted = (taskId: string): number => orm.select({ tokens: SUM_WEIGHTED }).from(runs).where(eq(runs.task_id, taskId)).get()?.tokens ?? 0;
 export const projectSpentSince = (projectId: string, since: number): number => orm.select({ tokens: SUM_WEIGHTED }).from(runs).where(and(eq(runs.project_id, projectId), gte(runs.started, since))).get()?.tokens ?? 0;
+type Budgeted = { id: string; daily_budget_tokens: number; weekly_budget_tokens: number };
+export const dailyBudgetSpent = (project: Budgeted): boolean => project.daily_budget_tokens > 0 && projectSpentSince(project.id, midnight()) >= project.daily_budget_tokens;
+export const weeklyBudgetSpent = (project: Budgeted): boolean => project.weekly_budget_tokens > 0 && projectSpentSince(project.id, weekAgo()) >= project.weekly_budget_tokens;
 export function markRunsInterrupted(): void {
   orm.update(runs).set({ status: 'interrupted', ended: Date.now() }).where(eq(runs.status, 'running')).run();
 }

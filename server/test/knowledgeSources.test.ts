@@ -85,11 +85,11 @@ test('a change on the main branch is found after the next refresh, and a removed
 });
 
 test('a format a plugin reads is indexed like the built-in ones', async () => {
-  const forget = registerDocumentParser({ id: 'test.csv', name: 'CSV', extensions: ['.csv'], mimeTypes: ['text/csv'], parse: async (bytes) => ({ kind: 'markdown', text: new TextDecoder().decode(bytes).replaceAll(',', ' ') }) });
+  const forget = registerDocumentParser({ id: 'test.org', name: 'Org notes', extensions: ['.org'], mimeTypes: ['text/org'], parse: async (bytes) => ({ kind: 'markdown', text: new TextDecoder().decode(bytes).replaceAll('*', '#') }) });
   try {
-    const project = createProject({ name: 'Plugin format', repo_path: repoWith({ 'docs/prices.csv': 'green tea,12 EUR\nblack tea,9 EUR' }), base_branch: 'main', slots: 1 });
+    const project = createProject({ name: 'Plugin format', repo_path: repoWith({ 'docs/prices.org': '* Prices\ngreen tea costs 12 EUR\nblack tea costs 9 EUR' }), base_branch: 'main', slots: 1 });
     await run(knowledgeDocuments, { project_id: project.id, globs: ['docs/**'] }, operator);
-    expect(await search(project.id, 'green tea price')).toContain('[docs/prices.csv]');
+    expect(await search(project.id, 'green tea price')).toContain('[docs/prices.org]');
   } finally { forget(); }
 });
 

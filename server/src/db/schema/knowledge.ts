@@ -2,6 +2,7 @@ import { type AnySQLiteColumn, blob, index, integer, primaryKey, real, sqliteTab
 import { tasks } from './tasks.js';
 import { projectId } from './projects.js';
 import type { MemoryOrigin } from '../../knowledge/pageSource.shared.js';
+import type { PictureRead } from '../../knowledge/documentShapes.shared.js';
 
 export const MEMORY_KINDS = ['plan', 'decision', 'note', 'area', 'diagram', 'gotcha', 'standard'] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
@@ -145,9 +146,20 @@ export const knowledgeItems = sqliteTable('knowledge_items', {
     detail: text().notNull().default(''),
     pages: integer().notNull().default(0),
     chars: integer().notNull().default(0),
+    report: text().notNull().default(''),
     indexed: integer().notNull(),
 }, (table) => [
   primaryKey({ columns: [table.project_id, table.source, table.ref] }),
+]);
+
+export const pictureReadings = sqliteTable('picture_readings', {
+    hash: text().notNull(),
+    read: text().$type<PictureRead>().notNull(),
+    model: text().notNull().default(''),
+    text: text().notNull().default(''),
+    at: integer().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.hash, table.read] }),
 ]);
 
 
@@ -166,5 +178,6 @@ export type SkillChange = typeof skillChanges.$inferSelect;
 export type SkillUsage = typeof skillUsage.$inferSelect;
 export type Chunk = typeof knowledgeChunks.$inferSelect;
 export type KnowledgeItem = typeof knowledgeItems.$inferSelect;
+export type PictureReading = typeof pictureReadings.$inferSelect;
 export type MemoryEntry = typeof memory.$inferSelect;
 export type MemoryVersion = typeof memoryVersions.$inferSelect;

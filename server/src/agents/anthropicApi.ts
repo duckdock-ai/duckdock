@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NO_KEY, open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
-import { anthropicTurn } from './anthropicTurn.js';
+import { anthropicTurn, imageParam } from './anthropicTurn.js';
 import type { ModelPlace } from './modelLimits.js';
 import { modelPort } from './modelPort.js';
 import { providerAt } from './modelCatalog.js';
@@ -24,8 +24,9 @@ export const anthropicApi = sdkApi<Anthropic>({
     for await (const model of client.models.list()) models.push({ id: model.id, name: model.display_name || model.id, created: Date.parse(model.created_at) || 0 });
     return models.sort((a, b) => b.created - a.created).map(({ id, name }) => ({ id, name }));
   },
-  ask: async (client, { system, prompt }, model) => {
-    const response = await client.messages.create({ model, max_tokens: MAX_ANSWER_TOKENS, system, messages: [{ role: 'user', content: prompt }] });
+  ask: async (client, { system, prompt, images = [] }, model) => {
+    const content = images.length ? [...images.flatMap((p) => imageParam(p.type, p.data)), { type: 'text' as const, text: prompt }] : prompt;
+    const response = await client.messages.create({ model, max_tokens: MAX_ANSWER_TOKENS, system, messages: [{ role: 'user', content }] });
     if (response.stop_reason === 'refusal') throw new Error(response.stop_details?.explanation ?? 'refusal');
     const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('').trim();
     const usage = response.usage;

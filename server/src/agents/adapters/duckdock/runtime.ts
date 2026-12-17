@@ -39,7 +39,7 @@ export const BASE_PROMPT = [
 export function nativeTool(tool: NativeTool): LoopTool {
   return {
     name: tool.name, guardName: `${DUCKDOCK_TOOL}${tool.name}`, description: tool.description, inputSchema: tool.inputSchema, input: anyInput, parallel: tool.effect === 'read', deferred: tool.loaded === false,
-    run: async (input) => ({ text: await tool.run(input) }),
+    run: async (input) => { const reply = await tool.run(input); return typeof reply === 'string' ? { text: reply } : reply; },
   };
 }
 

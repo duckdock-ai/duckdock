@@ -26,6 +26,9 @@ import { CHANGES_FILES, taskCreate, taskMessage, taskUpdate } from '../tasks/tas
 import { ENDS_SAID, pipelineEnds } from '../flows/ends.js';
 import { foundByMeaning, outline, readSection } from '../knowledge/memory.js';
 import { outlineIndexed, readIndexed } from '../knowledge/sources.js';
+import { withOriginalPicture } from '../knowledge/documents.js';
+import type { Picture } from '../agents/adapters/duckdock/transcript.js';
+import type { ToolReply } from '../agents/adapters/types.js';
 import { memoryPlace, memorySave, memorySection } from '../knowledge/memoryCommands.js';
 import { improvementPropose, proposalShape } from '../improve/improvements.js';
 import { listModels } from '../agents/models.js';
@@ -63,7 +66,8 @@ function waitingFor(projectId: string, personId: string | undefined) {
 
 export const attempt = async (work: () => unknown) => { try { return text(await work()); } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; } };
 
-export type Said = ReturnType<typeof text>;
+export interface Said { content: { type: 'text'; text: string }[]; pictures?: Picture[] }
+const said = (reply: ToolReply): Said => (typeof reply === 'string' ? text(reply) : { ...text(reply.text), pictures: reply.pictures });
 export interface LeadTool { name: string; description: string; shape: z.ZodRawShape; handler: (args: Record<string, unknown>) => Promise<Said> }
 export type MakeTool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, handler: (args: z.infer<z.ZodObject<S>>) => Promise<Said>) => LeadTool;
 export const inputProblem = (error: z.ZodError): Said => text(error.issues.map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`).join('; '));
@@ -187,10 +191,11 @@ export function memoryTools({ project, lead, tool }: Desk) {
       return text(found.length ? found.map((f) => ({ conversation: f.title || f.conversation_id, when: new Date(f.ts).toISOString().slice(0, ISO_MINUTE_CHARS), who: f.role === 'user' ? 'operator' : 'you', text: f.text.slice(0, FOUND_MESSAGE_CHARS) })) : m().memoryNothing);
     }),
     tool('memory_search', 'Search what a project knows: the knowledge pages, the documents of the repository, past tasks and earlier conversations, by words and, when search by meaning is set up, by meaning. A finding names its id, whether it is a rule, a note or history, and the section or page that matched.', { query: z.string(), source: z.enum(KNOWLEDGE_SOURCES).optional().describe('Search only this kind of knowledge'), project: projectField() }, async ({ query, source, project: ref }) => inProject(project, ref, async (from) => text(await foundByMeaning(from.id, query, { sources: source ? [source] : [], viewer })))),
-    tool('memory_read', 'Read one finding in full by its id: a knowledge page (after its text come the entries under it, the entries it links to and the entries that link to it), a document of the repository, a past task or an earlier conversation. Pass section to read only that part.', { id: z.string(), section: z.string().optional(), project: projectField() }, async ({ id, section, project: ref }) => inProject(project, ref, (from) => {
+    tool('memory_read', 'Read one finding in full by its id: a knowledge page (after its text come the entries under it, the entries it links to and the entries that link to it), a document of the repository, a past task or an earlier conversation. Pass section to read only that part. A picture of the repository comes with its description, the text read from it and the picture itself.', { id: z.string(), section: z.string().optional(), project: projectField() }, async ({ id, section, project: ref }) => inProject(project, ref, async (from) => {
       const e = getMemory(id);
       if (e && e.project_id === from.id) return text(section ? readSection(e, section) : readEntry(e));
-      return text(readIndexed(from.id, id, viewer, section) ?? m().memoryNotFound);
+      const found = readIndexed(from.id, id, viewer, section);
+      return found === null ? text(m().memoryNotFound) : said(await withOriginalPicture(from.id, id, found));
     })),
     tool('memory_move', 'Put a memory entry under another entry, or at the top level when parent is omitted.', { id: z.string(), parent: z.string().optional() }, async ({ id, parent }) => {
       const e = getMemory(id);
