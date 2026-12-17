@@ -57,7 +57,6 @@ export const SETTING_MARKS: SettingMark[] = [
   { mark: 'snapshots', section: 'project', part: SETTING_PARTS.snapshots, label: (t) => t.settings.snapshotsTitle },
   { mark: 'export', section: 'project', part: SETTING_PARTS.export, label: (t) => t.settings.exportTitle },
   { mark: 'remove', section: 'project', part: SETTING_PARTS.remove, label: (t) => t.settings.removeProject },
-  { mark: 'language', section: 'general', label: (t) => t.app.language },
   { mark: 'theme', section: 'general', label: (t) => t.settings.theme },
   { mark: 'draft_pace', section: 'general', label: (t) => t.drafts.pace },
   { mark: 'updates', section: 'general', label: (t) => t.updates.title },

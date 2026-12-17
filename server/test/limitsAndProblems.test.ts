@@ -14,14 +14,12 @@ import type { AgentRun } from '../src/flows/agentRun.js';
 import { problemList, problemResolve } from '../src/improve/problems.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 import { run } from '../src/platform/command.js';
-import { getLanguage, messagesIn, setLanguage } from '../src/platform/i18n.js';
+import { m } from '../src/platform/i18n.js';
 import '../src/tasks/taskTools.js';
 
 const operator = { kind: 'operator' } as const;
-const before = getLanguage();
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-limits-'));
-beforeAll(() => setLanguage('en'));
-afterAll(() => { setLanguage(before); rmSync(repo, { recursive: true, force: true }); });
+afterAll(() => { rmSync(repo, { recursive: true, force: true }); });
 const project = createProject({ name: 'Limits', repo_path: repo, base_branch: 'main', slots: 1 });
 const work: ToolContext = { projectId: project.id, taskId: null, author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome() };
 
@@ -82,9 +80,6 @@ test('report_problem is loaded for every role, answers the same every time, and 
 
 test('the lead agent and the workers are told when delegating pays off, not a fixed number of files', () => {
   expect(leadPrompt('Example', 'main')).not.toMatch(/1[ ,]500/);
-  for (const language of ['en', 'ru'] as const) {
-    const words = messagesIn(language);
-    expect(words.workTools).not.toMatch(/one or two files|один-два файла/);
-  }
-  expect(messagesIn('en').workTools).toContain('only when it is a separate question');
+  expect(m().workTools).not.toMatch(/one or two files/);
+  expect(m().workTools).toContain('only when it is a separate question');
 });

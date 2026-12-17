@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { RunningTask, StateWork } from '../src/notify/projectState.shared.js';
 import { agentRows, statusBar, taskPanel } from '../../cli/src/chat/panel.js';
-import { useLanguage, w } from '../../cli/src/chat/words.js';
+import { w } from '../../cli/src/chat/words.js';
 
-useLanguage('en');
 const plain = { strong: (t: string) => t, muted: (t: string) => t, run: (t: string) => t, wait: (t: string) => t, stuck: (t: string) => t };
 const MINUTE = 60_000;
 const brief = (id: string, title: string, status: StateWork['loose'][number]['status'], waits: string | null = null) => ({ id, title, status, waits });

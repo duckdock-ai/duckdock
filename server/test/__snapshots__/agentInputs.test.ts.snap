@@ -1,6 +1,6 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`what a task agent is handed after a step is English whatever language people use, and changes only with its snapshot 1`] = `
+exports[`what a task agent is handed after a step changes only with its snapshot 1`] = `
 {
   "call": "The called task "Child" (t1) stopped or was archived. See its events.",
   "check": 

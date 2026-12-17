@@ -21,7 +21,7 @@ import type { Filter } from '../../../server/src/shapes/viewFilter.shared';
 import type { NotifySettings } from '../../../server/src/people/notify.shared';
 import type { Digest, Week } from '../../../server/src/notify/report.shared';
 import type { Notice } from '../../../server/src/shapes/notice.shared';
-import { currentDict, type Dict, type Language } from './i18n';
+import { currentDict, type Dict } from './i18n';
 import { HOUR_MS, MINUTE_MS, SECOND_MS } from './units';
 import { reachServer, ServerUnreachable } from './reach';
 
@@ -91,9 +91,9 @@ export function describedAction(serviceId: string | undefined, value: string | u
   const ref = refOf(value);
   return surfaceFor(serviceId, ref.product)?.actions?.find((one) => one.id === ref.id);
 }
-export function actionNamed(serviceId: string | undefined, value: string | undefined, language: 'en' | 'ru'): string | undefined {
+export function actionNamed(serviceId: string | undefined, value: string | undefined): string | undefined {
   const found = describedAction(serviceId, value);
-  return found && wordsIn(found.name, language);
+  return found && wordsIn(found.name);
 }
 export interface PipelineEdge { from: string; to: string; on: string }
 export interface Point { x: number; y: number }
@@ -185,7 +185,7 @@ export interface Described { author: string; homepage: string; repository: strin
 export interface PluginShown { described?: Described; ui?: PluginUi | null; id: string; name: string; version: string; source: 'core' | 'folder' | 'part'; state: 'on' | 'off' | 'failed'; error: string; about: string; steps: string[]; performs: string[]; services: string[]; commands: string[]; tools: string[]; hooks: string[]; tasks?: string[]; formats?: string[]; needs?: { kind: 'plugin' | 'connection'; id: string; met: boolean }[]; settings: boolean; log?: { at: number; text: string }[] }
 export interface DesktopUpdatePreferences { automatic: boolean; preview: boolean }
 export interface KeptSetting { key: string; kept: string; value: string }
-export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[]; plugins?: PluginShown[]; plugins_folder?: string; services?: ServiceSpec[]; products?: ProductSpec[]; service_connections: ServiceConnection[]; processes?: TaskProcess[]; environments?: Environment[]; triggers?: Trigger[]; goals?: LeadGoal[]; proposals?: { id: string; task_id: string }[]; notice_kinds: string[]; notice_channels: string[]; projects: Project[]; agents: Agent[]; tasks: Task[]; pipelines: Pipeline[]; flows?: Record<string, FlowVersionGraph>; runtimes: Runtime[]; language: Language; language_chosen: boolean; theme?: string; chat_model: string; chat_effort: string; setup_later: boolean; kept_settings?: KeptSetting[]; desktop_updates: DesktopUpdatePreferences; connections: Connection[]; tool_servers: ToolServer[]; step_types: StepTypeInfo[]; views?: SavedView[]; evidence_kinds?: EvidenceKind[]; places?: PlaceShown[] }
+export interface State { task_actions?: TaskAction[]; spend_today: AgentSpend[]; plugins?: PluginShown[]; plugins_folder?: string; services?: ServiceSpec[]; products?: ProductSpec[]; service_connections: ServiceConnection[]; processes?: TaskProcess[]; environments?: Environment[]; triggers?: Trigger[]; goals?: LeadGoal[]; proposals?: { id: string; task_id: string }[]; notice_kinds: string[]; notice_channels: string[]; projects: Project[]; agents: Agent[]; tasks: Task[]; pipelines: Pipeline[]; flows?: Record<string, FlowVersionGraph>; runtimes: Runtime[]; theme?: string; chat_model: string; chat_effort: string; setup_later: boolean; kept_settings?: KeptSetting[]; desktop_updates: DesktopUpdatePreferences; connections: Connection[]; tool_servers: ToolServer[]; step_types: StepTypeInfo[]; views?: SavedView[]; evidence_kinds?: EvidenceKind[]; places?: PlaceShown[] }
 
 export type PlaceState = 'ok' | 'unreachable' | 'unknown';
 export interface PlaceShown { id: string; name: string; kind: string; settings: Record<string, unknown>; state: PlaceState; checked: number | null; detail: string | null }
@@ -208,7 +208,7 @@ export const UNREACHABLE_EVENT = 'duckdock-unreachable';
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await reachServer(() => fetch(`/api${path}`, {
     method,
-    headers: { [REQUEST_HEADER]: '1', 'accept-language': currentDict().lang, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { [REQUEST_HEADER]: '1', ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   })).catch((error: unknown) => {
     if (error instanceof ServerUnreachable) window.dispatchEvent(new Event(UNREACHABLE_EVENT));

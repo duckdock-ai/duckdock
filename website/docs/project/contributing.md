@@ -72,7 +72,7 @@ Each system's package is built on that system. `desktop/README.md` has the detai
 The ones people trip on most:
 
 - a change to data is a named command, never a line in a route or in the interface;
-- every string a person sees is in both dictionaries, Russian and English;
+- every string a person sees goes through the English dictionary, never a literal;
 - input from outside (HTTP bodies, tool inputs, `JSON.parse`, the environment) is validated with zod;
 - no `any`, nothing hardcoded: limits and timeouts are named constants;
 - no comments in code: names say what, `docs/architecture.md` says why.

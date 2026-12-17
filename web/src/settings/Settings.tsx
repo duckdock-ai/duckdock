@@ -34,7 +34,7 @@ import { settingsParts } from '../platform/settingsParts';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { api, services, noticeRules, type DesktopUpdatePreferences, type KeptSetting, type NoticeRules, type PlaceShown, type Project, type State, statusesOf, type ProjectStatus } from '../platform/api';
-import { LANGUAGES, useT, type Dict, type Language } from '../platform/i18n';
+import { useT, type Dict } from '../platform/i18n';
 import { chooseDraftPace, DRAFT_PACES, usePaceChoice } from '../platform/drafts';
 import { AccountsPanel } from '../projects/Accounts';
 import { PeoplePanel, type Session } from './People.ee';
@@ -61,8 +61,8 @@ import { EXTENSIONS, extensionOf } from '../../../server/src/platform/screens.sh
 
 type Open = (section: Section, part: ProjectPart | null) => void;
 interface Props {
-  state: State; project: Project | undefined; section: Place; item: string | null; language: Language;
-  onOpen: (section: Place, item: string | null) => void; onProject: (id: string) => void; onLanguage: (v: string | null) => void; onClose: () => void; notify: (m: string) => void;
+  state: State; project: Project | undefined; section: Place; item: string | null;
+  onOpen: (section: Place, item: string | null) => void; onProject: (id: string) => void; onClose: () => void; notify: (m: string) => void;
   session: Session; onSession: () => void;
 }
 
@@ -79,7 +79,7 @@ function searchEntries(t: Dict, state: State, project: Project | undefined, open
   ];
 }
 
-export function SettingsPage({ state, project, section, item, language, session, onSession, onOpen, onProject, onLanguage, onClose, notify }: Props) {
+export function SettingsPage({ state, project, section, item, session, onSession, onOpen, onProject, onClose, notify }: Props) {
   const t = useT();
   const theme = useThemeChoice();
   useLanding(`${section}:${item ?? ''}`);
@@ -87,7 +87,7 @@ export function SettingsPage({ state, project, section, item, language, session,
   const search = searchEntries(t, state, project, open, onProject);
   const home: Crumb = { label: t.settings.title, open: () => onOpen(SETTINGS_HOME, null) };
   if (section === SETTINGS_HOME) {
-    return <SettingsFrame trail={[]} title={t.settings.title} lead={t.settings.homeLead} search={search}><AppHome state={state} language={language} open={open} onProject={onProject} /></SettingsFrame>;
+    return <SettingsFrame trail={[]} title={t.settings.title} lead={t.settings.homeLead} search={search}><AppHome state={state} open={open} onProject={onProject} /></SettingsFrame>;
   }
   if (section === 'project') {
     if (!project) return <SettingsFrame trail={[home, { label: t.settings.projectSettings }]} title={t.settings.projectSettings} search={search}><Text color="secondary">{t.settings.noProject}</Text></SettingsFrame>;
@@ -95,7 +95,7 @@ export function SettingsPage({ state, project, section, item, language, session,
   }
   return (
     <SettingsFrame trail={[home, { label: sectionTitle(t, section) }]} title={sectionTitle(t, section)} lead={t.settings.leads[section] ?? ''} search={search}>
-      {section === 'general' && <GeneralSettings language={language} theme={theme} updates={state.desktop_updates} places={state.places ?? []} onLanguage={onLanguage} notify={notify} />}
+      {section === 'general' && <GeneralSettings theme={theme} updates={state.desktop_updates} places={state.places ?? []} notify={notify} />}
       {section === 'notifications' && <NotificationSettings state={state} notify={notify} />}
       {section === 'people' && <PeoplePanel session={session} notify={notify} onSession={onSession} />}
       {section === 'accounts' && <><AccountsPanel notify={notify} /><ApiTokens notify={notify} /></>}
@@ -119,11 +119,10 @@ function VersionNote({ open }: { open: Open }) {
   );
 }
 
-function AppHome({ state, language, open, onProject }: { state: State; language: Language; open: Open; onProject: (id: string) => void }) {
+function AppHome({ state, open, onProject }: { state: State; open: Open; onProject: (id: string) => void }) {
   const t = useT();
   const broken = state.connections.some((c) => c.checked && !c.ok);
   const meta: Partial<Record<Section, ReactNode>> = {
-    general: LANGUAGES.find((one) => one.value === language)?.label,
     models: broken ? <StatusDot variant="error" label={t.connections.failed} /> : undefined,
   };
   const groups: HomeGroup[] = APP_GROUPS.map((group) => ({
@@ -151,12 +150,11 @@ function DraftPaceChoice() {
   return <Selector label={t.drafts.pace} isLabelHidden options={DRAFT_PACES.map((value) => ({ value, label: t.drafts.paces[value] }))} value={pace} onChange={(v) => { const chosen = DRAFT_PACES.find((one) => one === v); if (chosen) chooseDraftPace(chosen); }} />;
 }
 
-function GeneralSettings({ language, theme, updates, places, onLanguage, notify }: { language: Language; theme: ReturnType<typeof useThemeChoice>; updates: DesktopUpdatePreferences; places: PlaceShown[]; onLanguage: (v: string | null) => void; notify: (m: string) => void }) {
+function GeneralSettings({ theme, updates, places, notify }: { theme: ReturnType<typeof useThemeChoice>; updates: DesktopUpdatePreferences; places: PlaceShown[]; notify: (m: string) => void }) {
   const t = useT();
   return (
     <>
       <SettingGroup title={t.settings.lookTitle}>
-        <SettingRow mark="language" label={t.app.language} hint={t.settings.languageDescription}><Selector label={t.app.language} isLabelHidden options={LANGUAGES} value={language} onChange={onLanguage} /></SettingRow>
         <SettingRow mark="draft_pace" label={t.drafts.pace} hint={t.drafts.paceHint}><DraftPaceChoice /></SettingRow>
         <SettingRow mark="theme" label={t.settings.theme} hint={t.settings.themeDescription}><Selector label={t.settings.theme} isLabelHidden options={THEMES.map((value) => ({ value, label: t.settings.themes[value] }))} value={theme} onChange={(v) => { if (v) chooseTheme(v as ThemeChoice); }} /></SettingRow>
       </SettingGroup>

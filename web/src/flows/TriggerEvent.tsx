@@ -13,12 +13,12 @@ export const eventOfDraft = (state: State, d: EventDraft): ServiceEvent | undefi
 
 export function useEventValues(event: ServiceEvent | undefined): ValueItems {
   const t = useT();
-  return (onPick) => [{ type: 'section', title: t.triggers.eventValues, id: 'event', items: (event?.outputs ?? []).map((output) => ({ label: wordsIn(output.words, t.lang), description: eventPlace(output.path), onClick: () => onPick(eventPlace(output.path)) })) }];
+  return (onPick) => [{ type: 'section', title: t.triggers.eventValues, id: 'event', items: (event?.outputs ?? []).map((output) => ({ label: wordsIn(output.words), description: eventPlace(output.path), onClick: () => onPick(eventPlace(output.path)) })) }];
 }
 
 export function EventStart({ state, draft, set }: { state: State; draft: EventDraft; set: (fields: Partial<EventDraft>) => void }) {
   const t = useT();
-  const eventsOf = (id: string | undefined) => offeredOptions<ServiceEvent>(id, t.lang, (part) => part.surface?.events ?? []);
+  const eventsOf = (id: string | undefined) => offeredOptions<ServiceEvent>(id, (part) => part.surface?.events ?? []);
   const able = state.service_connections.filter((c) => eventsOf(c.service).length > 0);
   const service = serviceOfConnection(state, draft.connection);
   const events = eventsOf(service);
