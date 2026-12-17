@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
-import { createServiceConnection, getDelivery, notifyStore, setDelivery, deliveriesOf, type Delivery } from '../src/db.js';
+import { createServiceConnection, deleteServiceConnection, getDelivery, notifyStore, setDelivery, deliveriesOf, type Delivery } from '../src/db.js';
 import { seal } from '../src/agents/connections.js';
 import { slack } from '../src/services/catalog/chats.js';
 import { addService } from '../src/services/serviceRegistry.js';
@@ -40,6 +40,7 @@ beforeAll(() => {
 afterAll(() => {
   for (let at = 1; at <= subjects; at += 1) settle(`deliveries:${at}`);
   setLanguage(before);
+  deleteServiceConnection(connection);
   removeService();
   void chat.stop(true);
 });
