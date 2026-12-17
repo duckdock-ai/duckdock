@@ -6,7 +6,7 @@ import { parseJson } from '../platform/stored.js';
 import { noteDecided } from '../people/attention.js';
 import { actionCards } from './actionCards.js';
 import { seenConversation } from './conversationAccess.js';
-import type { ProposalItem, ProposalResult } from './proposal.shared.js';
+import { NOT_DONE, type ProposalItem, type ProposalResult } from './proposal.shared.js';
 
 export const MAX_PROPOSAL_ITEMS = 20;
 export const PERSON_ASKED = 'person_asked';
@@ -17,8 +17,8 @@ const stored = z.object({ items: z.array(item), done: z.object({ at: z.number(),
 export interface ProposalPlace { projectId: string; conversationId: string; turn: object }
 const openOfTurn = new WeakMap<object, number>();
 
-const proposedText = (title: string, count: number) => `Not done: this conversation is in Discuss, where you only read and propose. "${title}" was put on the proposal card in the chat (${count} ${count === 1 ? 'change' : 'changes'} on it); the person runs it with Do it. If the person's message asked for this change, call it again with their words in ${PERSON_ASKED}. Otherwise say in a sentence or two what you propose and why, and do not try another way.`;
-const fullText = `Not done: the proposal card of this turn already holds ${MAX_PROPOSAL_ITEMS} changes. Say what else you would do in words.`;
+const proposedText = (title: string, count: number) => `${NOT_DONE} this conversation is in Discuss, where you only read and propose. "${title}" was put on the proposal card in the chat (${count} ${count === 1 ? 'change' : 'changes'} on it); the person runs it with Do it. If the person's message asked for this change, call it again with their words in ${PERSON_ASKED}. Otherwise say in a sentence or two what you propose and why, and do not try another way.`;
+const fullText = `${NOT_DONE} the proposal card of this turn already holds ${MAX_PROPOSAL_ITEMS} changes. Say what else you would do in words.`;
 
 export function proposeChange(place: ProposalPlace, change: ProposalItem): string {
   const open = openOfTurn.get(place.turn);

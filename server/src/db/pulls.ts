@@ -81,7 +81,7 @@ const counts = z.object({ passed: z.number(), failed: z.number(), running: z.num
 const among = <T extends string>(list: readonly T[], value: string, fallback: T): T => list.find((one) => one === value) ?? fallback;
 export const shownPull = (row: PullRequestRow): PullShown => ({
   id: row.id, host: row.host, repo: row.repo, number: row.number, title: row.title, url: row.url, author: row.author, author_bot: row.author_bot === 1,
-  state: among(PULL_STATES, row.state, 'open'), head_ref: row.head_ref, base_ref: row.base_ref, fork: !!row.head_repo && row.head_repo.toLowerCase() !== row.repo.toLowerCase(), can_modify: row.can_modify === 1,
+  state: among(PULL_STATES, row.state, 'open'), head_ref: row.head_ref, head_sha: row.head_sha, base_ref: row.base_ref, fork: !!row.head_repo && row.head_repo.toLowerCase() !== row.repo.toLowerCase(), can_modify: row.can_modify === 1,
   labels: readJson(row.labels, names, []), review: among(REVIEW_STATES, row.review, ''), review_requested: readJson(row.review_requested, names, []),
   checks: among(CHECK_STATES, row.checks, ''), checks_counts: readJson(row.checks_counts, counts, NO_CHECKS), comments: row.comments, threads_open: row.threads_open, mergeable: row.mergeable,
   additions: row.additions, deletions: row.deletions, files: row.files, task_id: row.task_id, origin: among(PULL_ORIGINS, row.origin, 'outside'), host_created: row.host_created, host_updated: row.host_updated,
