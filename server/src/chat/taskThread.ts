@@ -17,7 +17,7 @@ export const taskTalk = define({
   run: (input, actor): { to: 'agent' | 'lead'; conversation_id: string | null } => {
     const task = reach(input.id, actor);
     if (task.status === 'running') {
-      run(taskMessage, { id: task.id, text: input.text }, actor);
+      run(taskMessage, { id: task.id, text: input.text, request_id: input.request_id }, actor);
       return { to: 'agent', conversation_id: null };
     }
     const sender = personOf(actor);

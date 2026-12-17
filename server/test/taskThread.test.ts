@@ -57,6 +57,15 @@ test('while a step agent runs, a message in the thread goes to that agent as a t
   expect(run(taskThread, { id: working }, anna)).toEqual({ messages: [], busy: false, conversation: '' });
 });
 
+test('a message in the thread of a running task sent again with the same request id reaches its agent once, and a different one with that id is refused', () => {
+  const working = made('Retry the payout export', 'running');
+  const message = { id: working, text: 'Use the new bank format', request_id: 'r-once' };
+  run(taskTalk, message, anna);
+  run(taskTalk, message, anna);
+  expect(listEvents(working).filter((e) => e.kind === 'user').map((e) => e.text)).toEqual(['Use the new bank format']);
+  expect(() => run(taskTalk, { ...message, text: 'Use the old bank format' }, anna)).toThrow(CommandError);
+});
+
 test('when nothing runs, the message goes to the lead in the writer\'s own thread about the task, with the task in context', async () => {
   const waiting = made('Pick the fee rounding', 'review');
   const answer = run(taskTalk, { id: waiting, text: 'What is it waiting for?', request_id: 'r2' }, anna);

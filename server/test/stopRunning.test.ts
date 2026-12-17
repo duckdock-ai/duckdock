@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
-import { createPipeline, createProject, createTask, getTask, setTask, type Task } from '../src/db.js';
+import '../src/flows/dispatcher.js';
+import { createPipeline, createProject, createTask, getTask, liveWatchOf, openedByStep, setTask, startWatch, type Task } from '../src/db.js';
 import { stopRun, track, untrack, type Active } from '../src/flows/agentRun.js';
+import { startWatching } from '../src/hosting/watch.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { when } from '../src/platform/lifecycle.js';
 import { taskStop, taskUpdate } from '../src/tasks/taskCommands.js';
@@ -12,6 +14,8 @@ const anna: Actor = { kind: 'operator', person: { id: 'anna', name: 'Anna', effe
 const boris: Actor = { kind: 'operator', person: { id: 'boris', name: 'Boris', effects: ['read', 'write'], manage: false } };
 const ended: { taskId: string; how: string }[] = [];
 when('runOver', (event) => { ended.push(event); });
+startWatching();
+const HOUR_MS = 3_600_000;
 const live: [string, Active][] = [];
 afterEach(() => {
   for (const [taskId, state] of live.splice(0)) untrack(taskId, state);
@@ -25,6 +29,11 @@ function working(title: string, more: Partial<Task> = {}): { task: Task; run: Ac
   track(task.id, state);
   live.push([task.id, state]);
   return { task: getTask(task.id) ?? task, run: state };
+}
+
+function waiting(title: string, more: Partial<Task> = {}): Task {
+  const task = createTask({ project_id: project.id, title, ...more });
+  return setTask(task.id, { status: 'running', wake: Date.now() + HOUR_MS, ...more }, false) ?? task;
 }
 
 const stops: [string, (task: Task, actor: Actor) => unknown][] = [
@@ -59,12 +68,30 @@ test('a person whose role may not stop agents cannot stop a running task by movi
   expect(getTask(task.id)?.status).toBe('running');
 });
 
-test('a running task with no live run is moved without a run-over event', () => {
-  const task = createTask({ project_id: project.id, title: 'Waiting on a call' });
-  setTask(task.id, { status: 'running' }, false);
+test('task.stop on a task waiting in place moves it to blocked, ends its watch and says once that its run is over', () => {
+  const task = waiting('Waits on a watch');
+  const pull = openedByStep({ site: 'https://github.com', repo: 'duck/stops', host: 'github', number: 1, url: 'https://github.com/duck/stops/pull/1', head_ref: 'swim', title: task.title }, task.id);
+  startWatch(task.id, pull.id, Date.now() + HOUR_MS);
+  expect(run(taskStop, { id: task.id }, anna)).toEqual({ stopped: true });
+  expect(getTask(task.id)?.status).toBe('blocked');
+  expect(liveWatchOf(task.id)).toBeUndefined();
+  expect(ended).toEqual([{ taskId: task.id, how: 'stopped' }]);
+});
+
+test('a task waiting in place that a person moves back and queues again says its run is over and does not sleep until its old wake', () => {
+  const task = waiting('Waits on a join');
   run(taskUpdate, { id: task.id, status: 'backlog' }, anna);
-  expect(getTask(task.id)?.status).toBe('backlog');
-  expect(ended).toEqual([]);
+  run(taskUpdate, { id: task.id, status: 'ready' }, anna);
+  expect(ended).toEqual([{ taskId: task.id, how: 'stopped' }]);
+  expect(getTask(task.id)?.wake).toBeNull();
+});
+
+test('stopping a task waiting for a task it called stops the called task too', () => {
+  const caller = waiting('Waits on a called task');
+  const called = waiting('Called and waiting', { called_by: caller.id });
+  run(taskStop, { id: caller.id }, anna);
+  expect(getTask(called.id)?.status).toBe('blocked');
+  expect(ended).toContainEqual({ taskId: called.id, how: 'stopped' });
 });
 
 test('a step that stops a task of its own, such as a called or a forked one, says too that its run is over', () => {
