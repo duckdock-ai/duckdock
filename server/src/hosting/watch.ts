@@ -1,21 +1,23 @@
 import { addEvent, changeWatch, getTask, liveWatchOf, pullsOfTask, setTask, startWatch, taskReport, watchOf, watchPending, watchProblems, watchReacted, type PullRequestRow, type PullWatchRow, type Stage, type Task } from '../db.js';
 import { routeIfAny } from '../flows/dispatcher.js';
-import { addPushGate, pushToPull } from '../flows/hosting.js';
+import { addPushGate } from '../flows/hosting.js';
 import { git } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
 import { queueChanged, when } from '../platform/lifecycle.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import type { WatchEnd, WatchProblem } from '../shapes/pullWatch.shared.js';
 import { isLive } from '../shapes/pulls.shared.js';
-import { ends, holds, waits, type StepResult } from '../shapes/stepResult.shared.js';
+import { ends, holds, waits, waitsInPlace, type StepResult } from '../shapes/stepResult.shared.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { GITHUB, readPull, type HostConnection, type PullRead } from './github.js';
 import { replyToThread, rerunJob, resolveThread } from './githubWatch.js';
 import { actingConnection, asHostConnection } from './repos.js';
+import { CHECKS_POLL_MS } from './checksStep.js';
+import { allCheckRuns, allStatuses, checksVerdict } from './githubChecks.js';
 import { limitsOf, protectedOf, watchSpan, type WatchLimits } from './watchLimits.js';
 import { matchWords, replaceTemplateRules, type TemplateRule } from '../flows/permissionTemplates.js';
 import { DUCKDOCK_IDENTITY } from '../platform/gitRun.js';
-import { changedFilesSince, conflicting, failedChecks, fetchBase, mergeBase, openThreads, sameAsBase, type Found, type Seen } from './watchRead.js';
+import { changedFilesSince, conflicting, failedChecks, fetchBase, openThreads, sameAsBase, UP_TO_BASE, upToBase, type Found, type Seen } from './watchRead.js';
 
 export const FIX_OUTCOME = 'fix';
 const REACTED_KEPT = 200;
@@ -34,7 +36,7 @@ function currentWatch(task: Task, pull: PullRequestRow, limits: WatchLimits): Pu
   const had = watchOf(task.id);
   if (had && had.ended === null && had.pull_id === pull.id) return had;
   const fresh = beginWatch(task, pull, limits);
-  say(task, m().watchStarted(pull.number, limits.days));
+  say(task, (limits.untilGreen ? m().watchStartedGreen : m().watchStarted)(pull.number, limits.days));
   return fresh;
 }
 
@@ -60,14 +62,12 @@ function noteTried(task: Task, problems: WatchProblem[]): WatchProblem[] {
   return problems.map((one) => (one.fixing ? { ...one, fixing: false, tried: [...one.tried, summary || m().watchTriedNothing].slice(-TRIED_KEPT) } : one));
 }
 
-async function baseConflict(task: Task, pull: PullRequestRow, fresh: PullRead, limits: WatchLimits): Promise<Found | null> {
-  const sign = `conflict@${fresh.head.sha}`;
-  const merged = await mergeBase(task, pull, limits);
-  const found = { key: CONFLICT_KEY, sign, kind: 'conflict' as const, title: pull.base_ref, flaky: '' };
-  if (!merged.clean && merged.held.length) return { ...found, detail: merged.held.join('\n'), person: m().watchProtectedReason, files: merged.held };
-  if (!merged.clean) return { ...found, detail: merged.files.join('\n'), person: '', files: merged.files };
-  const refused = await pushToPull(task, pull);
-  if (refused) return { ...found, detail: refused, person: m().watchProtectedReason };
+async function baseConflict(task: Task, pull: PullRequestRow, fresh: PullRead, limits: WatchLimits): Promise<Found> {
+  const found = { key: CONFLICT_KEY, sign: `conflict@${fresh.head.sha}`, kind: 'conflict' as const, title: pull.base_ref, flaky: '' };
+  const up = await upToBase(task, pull, limits);
+  if (up.kind === UP_TO_BASE.protected) return { ...found, detail: up.files.join('\n'), person: m().watchProtectedReason, files: up.files };
+  if (up.kind === UP_TO_BASE.conflict) return { ...found, detail: up.files.join('\n'), person: '', files: up.files };
+  if (up.kind === UP_TO_BASE.refused) return { ...found, detail: up.text, person: m().watchProtectedReason };
   say(task, m().watchBaseMerged(pull.base_ref));
   return { ...found, detail: '', person: '', settled: m().watchBaseMerged(pull.base_ref) };
 }
@@ -106,6 +106,13 @@ function fixInput(fix: Found[], limits: WatchLimits): string {
   return [m().watchFixLead(limits.protectedFiles.join(', ')), ...parts].join('\n\n');
 }
 
+async function greenNow(seen: Seen, problems: WatchProblem[]): Promise<boolean> {
+  if (problems.some((one) => one.handed) || conflicting(seen.fresh)) return false;
+  const sha = seen.fresh.head.sha;
+  const verdict = checksVerdict('all', await allCheckRuns(seen.c, seen.pull.repo, sha).catch(() => []), await allStatuses(seen.c, seen.pull.repo, sha).catch(() => []));
+  return verdict.kind === 'pass';
+}
+
 export async function watchStep(task: Task, stage: Stage): Promise<StepResult> {
   const limits = limitsOf(stage.settings ?? {});
   const pull = watchedPull(task);
@@ -127,6 +134,7 @@ export async function watchStep(task: Task, stage: Stage): Promise<StepResult> {
   const conflict = conflicting(fresh) && !seen.reacted.includes(`conflict@${fresh.head.sha}`) ? await baseConflict(task, pull, fresh, limits) : null;
   for (const one of [...checks.found, ...(await openThreads(seen)), ...(conflict ? [conflict] : [])]) await reactTo(task, seen, one, at);
   changeWatch(task.id, { problems: at.problems, reacted: at.reacted.slice(-REACTED_KEPT) });
+  if (!at.fix.length && limits.untilGreen) return (await greenNow(seen, at.problems)) ? ended(task, stage, 'green') : waitsInPlace(Math.min(w.until, Date.now() + CHECKS_POLL_MS));
   if (!at.fix.length) return waits(w.until);
   setTask(task.id, { loops: 0 }, false);
   return ends(FIX_OUTCOME, { input: fixInput(at.fix, limits), note: m().watchSentFix(stage.name, at.fix.length) });

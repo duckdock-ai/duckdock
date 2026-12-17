@@ -1,6 +1,6 @@
 import type { CheckCounts, CheckState } from './pulls.shared.js';
 
-export const WATCH_ENDS = ['merged', 'closed', 'time', 'stopped'] as const;
+export const WATCH_ENDS = ['merged', 'closed', 'time', 'stopped', 'green'] as const;
 export type WatchEnd = (typeof WATCH_ENDS)[number];
 export const PROBLEM_KINDS = ['check', 'thread', 'conflict', 'files'] as const;
 export type ProblemKind = (typeof PROBLEM_KINDS)[number];
@@ -26,7 +26,8 @@ export interface WatchShown {
   waits_for_word: boolean;
 }
 
-export const WATCH_SETTINGS = { days: 'watch_days', pushes: 'watch_pushes', protectedFiles: 'watch_protected', toPerson: 'watch_to_person', flaky: 'watch_flaky', never: 'watch_never', repeats: 'watch_repeats' } as const;
+export const WATCH_SETTINGS = { days: 'watch_days', pushes: 'watch_pushes', protectedFiles: 'watch_protected', toPerson: 'watch_to_person', flaky: 'watch_flaky', never: 'watch_never', repeats: 'watch_repeats', until: 'watch_until' } as const;
+export const WATCH_UNTIL = ['merged', 'green'] as const;
 
 export const WATCH_DEFAULTS = {
   days: '7',

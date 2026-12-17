@@ -1,10 +1,11 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { seal } from '../src/agents/connections.js';
 import { createProject, createServiceConnection, createTask, deleteServiceConnection, openedByStep, setServiceConnection, setTask, type Stage, type Task } from '../src/db.js';
-import { refreshStep } from '../src/hosting/refreshStep.js';
+import { freshGate, refreshStep } from '../src/hosting/refreshStep.js';
+import { evidenceValue } from '../src/flows/evidence.js';
 import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
 import { github } from '../src/services/catalog/github.js';
 import { addService } from '../src/services/serviceRegistry.js';
@@ -82,7 +83,8 @@ function branchTask(file = 'swim.txt'): { task: Task; worktree: string } {
   return { task: { ...created, worktree, branch: BRANCH }, worktree };
 }
 const moveBase = (file: string, text: string) => { commit(seed, file, text); git(seed, 'push', '-q', 'origin', BASE); };
-const step = (task: Task) => refreshStep(task, stage, Date.now(), 60_000);
+const step = (task: Task) => refreshStep(task, stage, { project, since: Date.now(), withinMs: 60_000 });
+const gate = (task: Task) => freshGate(task, project, { ...stage, id: 'fresh', name: 'Fresh', kind: 'fresh' });
 const outcome = (done: StepResult) => (done.kind === RESULT.ends ? done.outcome : done.kind);
 beforeEach(() => { conclusions.clear(); });
 
@@ -136,4 +138,38 @@ test('red CI on the fresh head fails the step back to the worker', async () => {
   const { task, worktree } = branchTask();
   conclusions.set(headOf(worktree, 'HEAD'), 'failure');
   expect(outcome(await step(task))).toBe('fail');
+}, TEST_WITHIN_MS);
+
+test('the gate passes green on a fresh base and records it as evidence', async () => {
+  const { task, worktree } = branchTask();
+  conclusions.set(headOf(worktree, 'HEAD'), 'success');
+  expect(outcome(await gate(task))).toBe('pass');
+  expect(evidenceValue(task.id, 'fresh.status')).toBe('passed');
+}, TEST_WITHIN_MS);
+
+test('the gate catches green on an old base without changing the branch', async () => {
+  const { task, worktree } = branchTask();
+  const old = headOf(worktree, 'HEAD');
+  conclusions.set(old, 'success');
+  moveBase('later.txt', 'merged after the checks\n');
+  const done = await gate(task);
+  expect(outcome(done)).toBe('stale');
+  expect(done.kind === RESULT.ends && done.note).toContain(m().freshBaseMoved('Fresh', BASE));
+  expect(headOf(origin, BRANCH)).toBe(old);
+  expect(evidenceValue(task.id, 'fresh.status')).toBe('failed');
+}, TEST_WITHIN_MS);
+
+test('the gate does not pass while CI on the head still runs', async () => {
+  const { task } = branchTask();
+  expect(outcome(await gate(task))).toBe('stale');
+}, TEST_WITHIN_MS);
+
+test('a conflict in files only a person changes is held for a person and the merge is undone', async () => {
+  const { task, worktree } = branchTask('AGENTS.md');
+  const old = headOf(worktree, 'HEAD');
+  moveBase('AGENTS.md', 'the base says otherwise\n');
+  const done = await step(task);
+  expect(done.kind === RESULT.holds && done.text).toBe(m().refreshProtected('Refresh', 'AGENTS.md'));
+  expect(existsSync(join(worktree, '.git', 'MERGE_HEAD'))).toBe(false);
+  expect(headOf(origin, BRANCH)).toBe(old);
 }, TEST_WITHIN_MS);
