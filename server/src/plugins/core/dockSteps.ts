@@ -29,6 +29,7 @@ import { CHECK_TIMEOUT_MS, checkFailedInput, policyOf, runCheck } from '../../fl
 import type { RunsAt } from '../../agents/adapters/types.js';
 import { folderConfinement } from '../../flows/confinement.js';
 import { watchStep } from '../../hosting/watch.js';
+import { refreshStep } from '../../hosting/refreshStep.js';
 import { EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
 import { EVIDENCE_KIND } from '../../shapes/evidence.shared.js';
 
@@ -199,6 +200,13 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
     run: ({ task, stage }) => {
       awake(task, m().checksReading(stage.name));
       return checksStep(task, stage, stepStarted(task.id), policyOf(stage).timeoutMs || CHECKS_WITHIN_MS);
+    },
+  },
+  [STEP.refresh]: {
+    inWorktree: true,
+    run: ({ task, stage }) => {
+      awake(task, m().refreshReading(stage.name));
+      return refreshStep(getTask(task.id) ?? task, stage, stepStarted(task.id), policyOf(stage).timeoutMs || CHECKS_WITHIN_MS);
     },
   },
   [STEP.watch]: {

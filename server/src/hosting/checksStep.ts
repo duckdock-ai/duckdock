@@ -1,10 +1,10 @@
-import { changePull, pullsOfTask, type PullRequestRow, type Stage, type Task } from '../db.js';
+import { changePull, pullsOfTask, type PullRequestRow, type ServiceConnection, type Stage, type Task } from '../db.js';
 import { checksFailedInput } from '../flows/hosting.js';
 import { git } from '../platform/gitRun.js';
 import { HTTP } from '../platform/http.js';
 import { m } from '../platform/i18n.js';
 import { isLive, type CheckState as PullChecks } from '../shapes/pulls.shared.js';
-import { ends, holds, waits, type StepResult } from '../shapes/stepResult.shared.js';
+import { ends, holds, isHeld, waits, type Held, type StepResult } from '../shapes/stepResult.shared.js';
 import { readPull } from './github.js';
 import { ChecksUnread, allCheckRuns, allStatuses, checksVerdict, requiredChecks, type ChecksVerdict, type SeenCheck } from './githubChecks.js';
 import { actingConnection, asHostConnection } from './repos.js';
@@ -62,11 +62,18 @@ async function readChecks(task: Task, stage: Stage, at: Reading): Promise<StepRe
   return settled(stage, verdict, ruled) ?? later(stage, at, waitingFor(verdict.required) || listed(verdict.required));
 }
 
-export async function checksStep(task: Task, stage: Stage, since: number, withinMs: number): Promise<StepResult> {
+export interface LivePull { pull: PullRequestRow; acting: ServiceConnection }
+export function livePull(task: Task, stage: Stage): LivePull | Held {
   const pull = pullsOfTask(task.id).find(isLive);
   if (!pull) return holds(m().checksNoPull(stage.name));
   const acting = actingConnection(pull.host, pull.site, task);
-  if (!acting) return holds(m().checksNoConnection(stage.name, pull.site));
+  return acting ? { pull, acting } : holds(m().checksNoConnection(stage.name, pull.site));
+}
+
+export async function checksStep(task: Task, stage: Stage, since: number, withinMs: number): Promise<StepResult> {
+  const live = livePull(task, stage);
+  if (isHeld(live)) return live;
+  const { pull, acting } = live;
   const at: Reading = { c: asHostConnection(acting), pull, since, withinMs };
   try { return await readChecks(task, stage, at); }
   catch (e) {
