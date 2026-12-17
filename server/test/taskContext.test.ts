@@ -9,6 +9,7 @@ import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 import { END, PASS, START } from '../src/shapes/pipeline.shared.js';
+import { DECIDER_SETTING } from '../src/shapes/decider.shared.js';
 import '../src/tasks/taskTools.js';
 
 const ACCESS = 'access';
@@ -75,6 +76,32 @@ test('task_context names who the task is for and who decides at its person steps
   expect(shared).not.toContain('Vera');
   expect(shared).toContain('not to "the user"');
   for (const one of people) expect(shared).not.toContain(one.id);
+  setSetting(ACCESS, before.access);
+});
+
+test('task_context names the decider each person step sets, and falls back to the rights only for a step open to anyone', async () => {
+  setSetting(ACCESS, 'shared');
+  const stepped = createPipeline({
+    name: 'Named deciders',
+    stages: [
+      { id: 'boris', name: 'Boris signs', kind: 'human', agent_id: '', settings: { [DECIDER_SETTING]: 'person:person-boris' } },
+      { id: 'viewers', name: 'Viewers look', kind: 'human', agent_id: '', settings: { [DECIDER_SETTING]: 'role:viewer' } },
+      { id: 'open', name: 'Anyone decides', kind: 'human', agent_id: '', settings: {} },
+    ],
+    edges: [{ from: START, to: 'boris', on: PASS }, { from: 'boris', to: 'viewers', on: PASS }, { from: 'viewers', to: 'open', on: PASS }, { from: 'open', to: END, on: PASS }],
+  });
+  const named = createTask({ project_id: project.id, title: 'Named', pipeline_id: stepped.id });
+  const said = await (async () => {
+    const tool = runToolsOf({ ...ctx, taskId: named.id }).find((one) => one.name === 'task_context');
+    return tool?.run({}, { ...ctx, taskId: named.id }) ?? '';
+  })();
+  const lineOf = (step: string) => said.split('\n').find((line) => line.includes(`"${step}"`)) ?? '';
+  expect(lineOf('Boris signs')).toContain('Boris');
+  expect(lineOf('Boris signs')).not.toContain('owner, member');
+  expect(lineOf('Viewers look')).toContain('Vera');
+  expect(lineOf('Viewers look')).not.toContain('Anna');
+  expect(lineOf('Anyone decides')).toContain('owner, member');
+  for (const one of people) expect(said).not.toContain(one.id);
   setSetting(ACCESS, before.access);
 });
 

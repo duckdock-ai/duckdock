@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
-import { CommandError, define, personOf, type Actor, type Listed } from '../platform/command.js';
+import { CommandError, define, personOf, type Actor, type Listed, type PersonRef } from '../platform/command.js';
 import { getConversation, seesConversation } from '../db.js';
 import { signedBy } from '../people/people.ee.js';
 import type { Draft, DraftItem } from '../platform/draft.shared.js';
@@ -14,7 +14,7 @@ const DRAFT_ID_CHARS = 8;
 const MAX_SUMMARY_CHARS = 1500;
 export const MAX_DRAFT_ITEMS = 12;
 
-interface Open { draft: Draft; lane: Lane; question: string; saved: string | null; answer: string | null; skipped: Set<number> }
+interface Open { draft: Draft; lane: Lane; question: string; saved: string | null; answer: string | null; skipped: Set<number>; pressedBy?: PersonRef | undefined }
 const opened = new Map<string, Open>();
 const confirmedRun = new AsyncLocalStorage<true>();
 export const draftConfirmed = (): boolean => confirmedRun.getStore() === true;
@@ -37,11 +37,12 @@ export const draftItem = ({ command, input, title }: Change): DraftItem => {
 };
 
 function saveAll(desk: Desk, open: Open, commands: Listed[]) {
+  const lead = open.pressedBy ? { ...desk.lead, behalf: open.pressedBy } : desk.lead;
   const results = open.draft.items.map((item, i) => {
     const command = commands[i];
     if (!command || open.skipped.has(i)) return { title: item.title, saved: false };
     try {
-      return { title: item.title, saved: true, result: confirmedRun.run(true, () => command.run(item.input, desk.lead)) };
+      return { title: item.title, saved: true, result: confirmedRun.run(true, () => command.run(item.input, lead)) };
     } catch (e) {
       if (e instanceof CommandError) return { title: item.title, saved: false, refused: e.message };
       throw e;
@@ -72,6 +73,7 @@ function settled(projectId: string, id: string, actor: Actor, settle: (open: Ope
   const viewer = signedBy(personOf(actor));
   const open = [...opened.values()].find((one) => one.draft.id === id && one.lane.projectId === projectId && seesConversation(getConversation(one.lane.conversationId) ?? { person_id: '', shared: 0 }, viewer));
   if (!open) throw new CommandError('conflict', m().draftClosed);
+  open.pressedBy = personOf(actor);
   settle(open);
   settleQuestion(open.lane, { answers: { [open.question]: open.answer ?? m().draftSave } });
 }
