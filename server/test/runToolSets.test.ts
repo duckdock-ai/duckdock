@@ -8,6 +8,7 @@ import type { Skill } from '../src/knowledge/skills.js';
 import '../src/tasks/taskTools.js';
 import { m } from '../src/platform/i18n.js';
 import '../src/improve/problems.js';
+import { errorText } from './errorText.js';
 
 const base: ToolContext = { projectId: 'p', taskId: 't', author: 'Coder', readOnly: false, role: 'work', outcome: emptyOutcome() };
 const reviewer: ToolContext = { ...base, readOnly: true, role: 'review' };
@@ -38,7 +39,7 @@ test('what a step asks for leaves the loaded tools as they are: the knowledge st
 
 test('the knowledge step may call the memory writers it names although it only reads code', async () => {
   const knowledge: ToolContext = { ...reviewer, stepTools: stepType(STEP.knowledge)?.tools ?? [] };
-  const answerOf = async (ctx: ToolContext) => { try { return String(await runToolsOf(ctx).find((tool) => tool.name === 'memory_save')?.run({}, ctx)); } catch (e) { return e instanceof Error ? e.message : String(e); } };
+  const answerOf = async (ctx: ToolContext) => { try { return String(await runToolsOf(ctx).find((tool) => tool.name === 'memory_save')?.run({}, ctx)); } catch (e) { return errorText(e); } };
   const refusal = m().toolOfOtherStep('memory_save', 'submit_review');
   expect(await answerOf(reviewer)).toBe(refusal);
   expect(await answerOf(knowledge)).not.toBe(refusal);

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { STATUSES } from '../db.js';
-import { CommandError, define, type Actor } from '../platform/command.js';
+import { CommandError, define, type Actor, type Touch } from '../platform/command.js';
 import { taskArchive, taskUpdate } from './taskCommands.js';
 
 const MAX_BULK_TASKS = 500;
@@ -8,15 +8,22 @@ const MAX_BULK_TASKS = 500;
 export interface BulkResult { id: string; ok: boolean; error?: string }
 type BulkInput = z.infer<typeof tasksUpdate.input>;
 
-function applyOne(id: string, input: BulkInput, actor: Actor): BulkResult {
+export function eachTask(id: string, work: () => void): BulkResult {
   try {
-    if (input.archived !== undefined) taskArchive.run({ id, archived: input.archived }, actor);
-    if (input.status !== undefined) taskUpdate.run({ id, status: input.status }, actor);
+    work();
     return { id, ok: true };
   } catch (e) {
     if (e instanceof CommandError) return { id, ok: false, error: e.message };
     throw e;
   }
+}
+export const touchedTasks = (results: BulkResult[]): Touch[] => results.filter((r) => r.ok).map((r) => ({ kind: 'task', id: r.id, act: 'changes' }));
+
+function applyOne(id: string, input: BulkInput, actor: Actor): BulkResult {
+  return eachTask(id, () => {
+    if (input.archived !== undefined) taskArchive.run({ id, archived: input.archived }, actor);
+    if (input.status !== undefined) taskUpdate.run({ id, status: input.status }, actor);
+  });
 }
 
 export const tasksUpdate = define({
@@ -29,5 +36,5 @@ export const tasksUpdate = define({
     status: z.enum(STATUSES).optional(),
   }).refine((patch) => patch.archived !== undefined || patch.status !== undefined, 'give archived or status'),
   run: (input, actor): { results: BulkResult[] } => ({ results: [...new Set(input.ids)].map((id) => applyOne(id, input, actor)) }),
-  touches: (_, { results }) => results.filter((r) => r.ok).map((r) => ({ kind: 'task', id: r.id, act: 'changes' })),
+  touches: (_, { results }) => touchedTasks(results),
 });
