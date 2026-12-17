@@ -110,8 +110,8 @@ findings follow the access to the project.
 
 ### Documents of the repository
 
-Documents stay in the repository and are read from the main branch: nothing is copied into knowledge. Turn them
-on in <Label>Knowledge</Label> → search, in the Knowledge step of the first run, or with the command `knowledge.documents` and
+Documents stay in the repository and are read from the main branch: nothing is copied into knowledge. The first run turns them on by
+itself; otherwise turn them on in <Label>Knowledge</Label> → search or with the command `knowledge.documents` and
 a list of globs (README and `docs/` by default). `AGENTS.md` and `CLAUDE.md` are never taken: agents get them
 as rules already. A file is read again only when its content on the main branch changes: when DuckDock
 starts, when a task starts and when a task is done.
@@ -119,7 +119,7 @@ starts, when a task starts and when a task is done.
 Markdown and text, PDF and Word (DOCX) are read out of the box; a [plugin](./skills-and-plugins.md) adds other
 formats with `api.documentParser`. A Word document is read as plain text. A PDF keeps its page numbers, so a finding cites the page (`section p12:
 page 12`). A scanned PDF without a text layer, an encrypted file or one over 20 MB is listed as left out, with
-the reason, in <Label>Knowledge</Label> → search and in the first run.
+the reason, in <Label>Knowledge</Label> → search.
 
 ### Knowledge about the files an agent touches
 

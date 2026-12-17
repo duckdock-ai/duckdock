@@ -151,6 +151,7 @@ export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by
   archived?: number | null;
   author?: string; author_name?: string;
   waiting?: { kind: WaitKind; people: string[] } | null;
+  hosting?: boolean;
   decides?: boolean;
   evidence?: EvidenceShown[];
   gate?: TaskGate;
