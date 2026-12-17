@@ -31,11 +31,11 @@ function dropRuns(taskId: string): boolean {
   }
   return all.length > 0;
 }
-export function endRun(taskId: string, how: RunEnd = 'stopped'): boolean {
+export function endRun(taskId: string, how: RunEnd = 'stopped', whole = how === 'deleted'): boolean {
   const live = dropRuns(taskId);
   const task = getTask(taskId);
   const waits = task?.status === 'running' && !!task.wake;
-  if (!live && !waits && how !== 'deleted') return false;
+  if (!live && !waits && !whole) return false;
   if (waits) setTask(taskId, { wake: null }, false);
   if (waits && !live) stepEnds(taskId, { status: 'stopped' });
   announce('runOver', { taskId, how });

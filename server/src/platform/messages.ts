@@ -466,6 +466,13 @@ export interface Messages {
   pullSyncRefused: (status: number) => string;
   pullSyncFailed: (error: string) => string;
   pullNotFound: string;
+  dropNoConnection: (repo: string, number: number) => string;
+  dropNotClosed: (repo: string, number: number) => string;
+  dropComment: (reason: string) => string;
+  dropped: (reason: string) => string;
+  dropAlready: string;
+  commentNotPosted: (repo: string, number: number) => string;
+  refreshNoPull: string;
   pullNotLive: string;
   pullHasTask: string;
   pullForkLocked: string;
@@ -1258,7 +1265,7 @@ export interface Messages {
   decisionsArea: string;
   decisionsAreaAbout: string;
   decisionWhat: string;
-  decisionKindWord: Record<'accepted' | 'overridden' | 'returned' | 'undone' | 'auto_accepted', string>;
+  decisionKindWord: Record<'accepted' | 'overridden' | 'returned' | 'undone' | 'auto_accepted' | 'dropped', string>;
   decisionWho: string;
   decisionWhy: string;
   decisionEvidence: string;

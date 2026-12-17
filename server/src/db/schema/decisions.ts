@@ -2,7 +2,7 @@ import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { projectId } from './projects.js';
 import { tasks } from './tasks.js';
 
-export const DECISION_KINDS = ['accepted', 'overridden', 'returned', 'undone', 'auto_accepted'] as const;
+export const DECISION_KINDS = ['accepted', 'overridden', 'returned', 'undone', 'auto_accepted', 'dropped'] as const;
 export type DecisionKind = (typeof DECISION_KINDS)[number];
 export const DECIDER_KINDS = ['person', 'lead', 'rule'] as const;
 export type DeciderKind = (typeof DECIDER_KINDS)[number];

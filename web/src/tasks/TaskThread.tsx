@@ -22,6 +22,7 @@ import { ShineText } from '../platform/ShineText';
 import { useFeedWindow } from '../platform/useFeedWindow';
 import { TaskAsks } from './Account';
 import { NeedCard } from './NeedCard';
+import { Hint, useHint } from '../platform/Hint';
 import { StatusLine } from './StatusLine';
 import { firstBrief, TaskBrief } from './TaskBrief';
 import type { Act } from './taskActions';
@@ -129,10 +130,11 @@ export function TaskThread({ task, project, feed, typed, act, onStop, notify }: 
       .catch((e: Error) => { setDraft(body); throw e; }));
   };
   const stopLead = () => { api(`/projects/${project.id}/chat/stop`, 'POST', { project_id: project.id, conversation_id: thread.conversation }).catch((e: Error) => notify(e.message)); };
+  const hint = useHint('thread');
   const quiet = feed.loaded && !feed.events.length && !lead.length && task.status !== 'running';
   return (
     <div className="chat">
-      <ChatLayout density="compact" composer={<ThreadComposer task={task} thread={thread} value={typed ?? draft} onChange={setDraft} onSend={send} act={act} onStop={onStop} onStopLead={stopLead} />}>
+      <ChatLayout density="compact" composer={<>{hint.shown && <Hint id="thread" onDismiss={hint.dismiss} />}<ThreadComposer task={task} thread={thread} value={typed ?? draft} onChange={setDraft} onSend={send} act={act} onStop={onStop} onStopLead={stopLead} /></>}>
         <ChatMessageList density="compact" align="top" isStreaming={thread.busy}>
           {entries.top}
           {entries.shown.map((entry) => (entry.kind === 'event'

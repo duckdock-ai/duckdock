@@ -28,8 +28,8 @@ import { StatePage } from './StatePage';
 import { PULLS_CHANGED, PullRequests } from '../projects/PullRequests';
 import { GettingStarted } from './GettingStarted';
 import { FirstRun } from './FirstRun';
-import { INTRO_AGAIN } from '../platform/SetupChecklist';
-import type { Leave } from './FirstRunFinish';
+import { INTRO_AGAIN, useSetupOpen } from '../platform/SetupChecklist';
+import type { Leave } from './FirstRun';
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { AgentPointer, pointAt } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
@@ -237,14 +237,13 @@ function useAgentShows(me: string | null, open: (shown: Shown) => void, notify: 
 
 function useIntro(state: State | null, project: Project | undefined, go: Go, setLayout: (next: Layout) => void) {
   const [left, setLeft] = useState(false);
-  const [lit, setLit] = useState<View | null>(null);
   const again = useCallback(() => setLeft(false), []);
   useEffect(() => { window.addEventListener(INTRO_AGAIN, again); return () => window.removeEventListener(INTRO_AGAIN, again); }, [again]);
   const open = !!state && !left && (!project || !state.setup_later);
-  const leave = (how: Leave) => { setLeft(true); if (how.chat) setLayout('split'); go({ view: how.view, task: how.task ?? null }); };
-  const fromRail = <T,>(act: (value: T) => void) => (value: T) => { setLeft(true); setLit(null); act(value); };
+  const leave = (how: Leave) => { setLeft(true); if (how.chat) setLayout('split'); go({ ...(how.project ? { project: how.project } : {}), view: how.view, task: how.task ?? null }); };
+  const fromRail = <T,>(act: (value: T) => void) => (value: T) => { setLeft(true); act(value); };
   const stage = (shell: ReactNode, intro: ReactNode) => (open ? intro : shell);
-  return { lit: open ? lit : null, open, setLit, leave, fromRail, again, stage };
+  return { open, leave, fromRail, again, stage };
 }
 
 function useProject(state: State | null, route: Route, go: Go): { project: Project | undefined; tasks: Task[] } {
@@ -311,7 +310,7 @@ export function App() {
   const chatOnly = side === 'chat';
   const placed = placeNotes(notes, chatOnly, intro.open);
   const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
-  const introView = <FirstRun state={state} project={project} onLight={intro.setLit} onCreated={selectProject} onLeave={intro.leave} notify={notify} />;
+  const introView = <FirstRun state={state} project={project} onCreated={selectProject} onLeave={intro.leave} notify={notify} />;
   const fromRail = intro.fromRail;
   const across = <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} />;
 
@@ -326,7 +325,7 @@ export function App() {
 
         <div className="frame">
         <Rail
-          state={state} project={project} view={view} lit={intro.lit} counts={{ live: tasks.filter((x) => x.status === 'running').length, mine: waitingOnMe(awake, me) }} layout={side} onLayout={setLayout}
+          state={state} project={project} view={view} counts={{ live: tasks.filter((x) => x.status === 'running').length, mine: waitingOnMe(awake, me) }} layout={side} onLayout={setLayout}
           notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={fromRail(openSettings)}
           onView={fromRail((id: View) => (id === 'customize' ? openSettings('services') : setView(id)))}
         />
@@ -385,11 +384,11 @@ function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, o
 
 type RailCounts = Partial<Record<PanelView, number>>;
 
-function RailButton({ item, plugins, view, lit, counts, labels, onView }: { item: NavItem; plugins: PluginShown[]; view: View; lit: View | null; counts: RailCounts; labels: Record<PanelView, string>; onView: (view: View) => void }) {
+function RailButton({ item, plugins, view, counts, labels, onView }: { item: NavItem; plugins: PluginShown[]; view: View; counts: RailCounts; labels: Record<PanelView, string>; onView: (view: View) => void }) {
   const built = RAIL_VIEWS.find((one) => one === item.view) ?? partView(item.view);
   if (built) {
     return (
-      <button className={`${view === built ? 'active' : ''}${lit === built ? ' lit' : ''}`} aria-current={view === built ? 'page' : undefined} aria-label={labels[built]} onClick={() => onView(built)}>
+      <button className={view === built ? 'active' : ''} aria-current={view === built ? 'page' : undefined} aria-label={labels[built]} onClick={() => onView(built)}>
         <NavIcon name={built} />{!!counts[built] && <span className="bell-count">{counts[built]}</span>}
       </button>
     );
@@ -409,19 +408,20 @@ function RailButton({ item, plugins, view, lit, counts, labels, onView }: { item
 }
 
 interface RailProps {
-  state: State; project: Project | undefined; view: View; lit: View | null; counts: RailCounts;
+  state: State; project: Project | undefined; view: View; counts: RailCounts;
    layout: Layout | null; onLayout: (next: Layout) => void;
   notices: Notice[]; waitingPeople: number;
   onView: (view: View) => void; onSettings: (section: Place) => void; onNotice: (notice: Notice) => void; onProject: (id: string) => void; onAddProject: () => void;
 }
-function Rail({ state, project, view, lit, counts, layout, onLayout, notices, waitingPeople, onView, onSettings, onNotice, onProject, onAddProject }: RailProps) {
+function Rail({ state, project, view, counts, layout, onLayout, notices, waitingPeople, onView, onSettings, onNotice, onProject, onAddProject }: RailProps) {
   const t = useT();
   const labels = viewLabels(t);
   const brokenConnection = state.connections.some((c) => c.checked && !c.ok);
+  const setupOpen = useSetupOpen(setupStamp(state));
   return (
     <nav className="rail" aria-label={t.app.navAria}>
       {project && <ProjectSwitch state={state} project={project} onSelect={onProject} onAdd={onAddProject} />}
-      {railItems(RAIL_VIEWS, state.plugins ?? []).map((item) => <RailButton key={item.view} item={item} plugins={state.plugins ?? []} view={view} lit={lit} counts={counts} labels={labels} onView={onView} />)}
+      {railItems(RAIL_VIEWS, state.plugins ?? []).map((item) => <RailButton key={item.view} item={item} plugins={state.plugins ?? []} view={view} counts={counts} labels={labels} onView={onView} />)}
       <PluginSlot name="rail" />
       <span className="spacer" />
       {layout && (
@@ -430,9 +430,10 @@ function Rail({ state, project, view, lit, counts, layout, onLayout, notices, wa
       <UpdateEntry />
       <ThemeButton />
       <NoticeBell notices={notices} state={state} onOpen={onNotice} />
-      <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : SETTINGS_HOME)}>
+      <button className={view === 'settings' ? 'active' : ''} aria-current={view === 'settings' ? 'page' : undefined} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : setupOpen ? 'general' : SETTINGS_HOME)}>
         <NavIcon name="settings" />{brokenConnection && <span className="rail-flag"><StatusDot variant="error" label={t.connections.failed} /></span>}
         {!brokenConnection && waitingPeople > 0 && <span className="bell-count">{waitingPeople}</span>}
+        {!brokenConnection && !waitingPeople && setupOpen > 0 && <span className="rail-flag"><StatusDot variant="warning" label={t.setup.notReady(setupOpen)} /></span>}
       </button>
     </nav>
   );

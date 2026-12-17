@@ -306,6 +306,11 @@ button.link:hover { text-decoration: underline; }
 .chat-waiting-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
 .chat-waiting-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-waiting svg { flex: none; width: 14px; height: 14px; color: var(--color-text-secondary); }
+.first-asks { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
+.first-steps { display: flex; flex-direction: column; gap: var(--spacing-1); width: 100%; padding-top: var(--spacing-2); border-top: var(--border-width) solid var(--color-border); }
+.first-step { display: flex; align-items: center; gap: var(--spacing-2); min-height: 28px; }
+.first-step-text { flex: 1; min-width: 0; }
+.first-step > svg { flex: none; width: 14px; height: 14px; color: var(--color-success); }
 .chat-file { display: inline-flex; align-items: center; gap: var(--spacing-1); max-width: 240px; height: 32px; padding: 0 var(--spacing-2); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-inner); background: var(--color-background-surface); color: inherit; font: inherit; font-size: 12.5px; text-decoration: none; cursor: pointer; }
 button.chat-file:hover, button.chat-file:focus-visible { border-color: var(--color-error); outline: none; }
 a.chat-file:hover { border-color: var(--color-border-emphasized); }

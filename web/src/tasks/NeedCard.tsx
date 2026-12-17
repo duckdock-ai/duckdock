@@ -12,6 +12,7 @@ import { ReasonForm } from './DecisionBar';
 import { GateLine } from './GateLine';
 import { isHeld, reasonOf } from './decision';
 import { Account } from './Account';
+import { HostNeed } from './HostNeed';
 import { useT } from '../platform/i18n';
 import { sendingAccept } from '../platform/held';
 import { SnoozeMenu } from '../platform/snoozes';
@@ -102,6 +103,7 @@ export function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
       <div className="ask-card-body">
         {kind === 'repeated' && <RepeatedNote task={task} />}
         <Account task={task} notify={notify} />
+        <HostNeed task={task} notify={notify} />
         {actions.accept && <AcceptNotes task={task} merge={merge} />}
         {actions.accept && <HeldNotes task={task} accepting={accepting} onDone={() => setReasoning(false)} />}
         <TextArea label={words.reply} isLabelHidden placeholder={words.placeholder} value={text} onChange={setText} rows={2} />

@@ -1,65 +1,57 @@
 import { useCallback, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
+import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
-import type { Way } from '../../../server/src/shapes/ways.shared';
 import { CUSTOM_PROVIDER } from '../../../server/src/agents/providers.shared';
-import { LeadBlob } from '../agents/Blob';
+import type { Way } from '../../../server/src/shapes/ways.shared';
 import { api, type Connection } from '../platform/api';
 import { NavIcon } from '../platform/icons';
 import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
 import { complete, draftFor, isFailure, nameOf, saveAndCheck, useOffered, WayChoice, WayFields, type Done, type Draft, type Offered } from '../settings/Models';
 import { ModelChips } from './ModelChips';
-import { Decoded } from './Decoded';
-import { StepNav, type StepMoves } from './FirstRunFrame';
+import { quickWayOf } from './firstRunScreens';
+import { IntroRow, type RowState } from './IntroRow';
 
 type Notify = (m: string) => void;
-type Phase = { at: 'pick' } | { at: 'form'; offered: Offered; draft?: Draft } | { at: 'checking'; offered: Offered } | { at: 'done'; offered: Offered; draft: Draft; done: Done };
-const CHECKING_DUCK = 44;
+type Phase = { at: 'pick' } | { at: 'form'; offered: Offered; draft?: Draft } | { at: 'checking'; offered: Offered } | { at: 'failed'; offered: Offered; draft: Draft; done: Done };
 
 const foundLine = (t: Dict, p: Offered) => (p.account?.signedIn ? t.firstRun.foundLogin(p.name) : p.found ? t.firstRun.foundServer(p.name) : p.env_key ? t.firstRun.foundEnv(p.env_key) : '');
 const wayLine = (t: Dict, p: Offered, way: Way) => (way === 'local' && p.account && !p.account.installed ? t.firstRun.wayNotInstalled(t.models.ways[way].label) : t.models.ways[way].label);
 const pitchOf = (t: Dict, p: Offered) => (p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => wayLine(t, p, way)).join(' · '));
 const firstWay = (p: Offered): Way => (p.account?.signedIn && p.ways.includes('local') ? 'local' : p.ways.find((way) => way !== 'local') ?? p.ways[0] ?? 'local');
 
-function ProviderRow({ offered, found, featured, onPick, n }: { offered: Offered; found: string; featured: boolean; onPick: () => void; n: number }) {
-  const t = useT();
-  return (
-    <button type="button" className={`intro-provider${featured ? ' featured' : ''}`} style={{ animationDelay: `calc(${n} * var(--intro-stagger))` }} onClick={onPick}>
-      <ServiceIcon icon={offered.icon} name={nameOf(t, offered)} />
-      <span className="intro-provider-text">
-        <span className="intro-provider-name">{nameOf(t, offered)}{featured && <span className="intro-quick">{t.firstRun.recommended}</span>}</span>
-        <span className="intro-provider-pitch">{found || pitchOf(t, offered)}</span>
-      </span>
-      <NavIcon name="next" />
-    </button>
-  );
+async function quickDraft(t: Dict, offered: Offered, way: Way): Promise<Draft> {
+  const draft = { ...draftFor(t, offered, way), from_env: way === 'api_key' };
+  if (way !== 'endpoint') return draft;
+  const ids = await api<string[]>('/model-endpoints/models', 'POST', { base_url: draft.base_url, secret: '' });
+  return { ...draft, models: ids.join(', ') };
 }
 
-function Picker({ offered, onPick }: { offered: Offered[]; onPick: (p: Offered) => void }) {
+function ProviderRow({ offered, line, state, onPick }: { offered: Offered; line: string; state: RowState; onPick: () => void }) {
+  const t = useT();
+  const name = nameOf(t, offered);
+  return <IntroRow glyph={<ServiceIcon icon={offered.icon} name={name} />} name={name} line={state.busy ? t.firstRun.checking(name) : line} state={state} onPick={onPick} />;
+}
+
+function Providers({ offered, onPick }: { offered: Offered[]; onPick: (p: Offered) => void }) {
   const t = useT();
   const [all, setAll] = useState(false);
-  const found = offered.filter((p) => foundLine(t, p));
-  const rest = offered.filter((p) => !foundLine(t, p));
-  const main = rest.filter((p) => p.popular);
-  const more = rest.filter((p) => !p.popular);
-  const shown = [...main, ...(all ? more : [])];
+  const main = offered.filter((p) => p.popular);
+  const more = offered.filter((p) => !p.popular);
   return (
-    <div className="intro-providers" role="list" aria-label={t.firstRun.providersAria}>
-      {found.length > 0 && <span className="intro-overline">{t.firstRun.found}</span>}
-      {found.map((p, i) => <ProviderRow key={p.id} offered={p} found={foundLine(t, p)} featured={i === 0} n={i} onPick={() => onPick(p)} />)}
-      {found.length > 0 && <span className="intro-rule" aria-hidden="true" />}
-      {shown.map((p, i) => <ProviderRow key={p.id} offered={p} found="" featured={false} n={found.length + i} onPick={() => onPick(p)} />)}
+    <>
+      {[...main, ...(all ? more : [])].map((p, i) => <ProviderRow key={p.id} offered={p} line={pitchOf(t, p)} state={{ use: '', featured: false, busy: false, isDisabled: false, n: i }} onPick={() => onPick(p)} />)}
       {more.length > 0 && (
         <button type="button" className="intro-more" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? t.firstRun.fewerProviders : t.firstRun.otherProviders}<NavIcon name={all ? 'up' : 'down'} />
         </button>
       )}
-    </div>
+    </>
   );
 }
 
-function KeyForm({ offered, kept, made, locked, onBack, onCheck, onAccount, notify }: { offered: Offered; kept: Draft | undefined; made: string | null; locked: boolean; onBack: () => void; onCheck: (draft: Draft) => void; onAccount: () => void; notify: Notify }) {
+function KeyForm({ offered, kept, onBack, onCheck, onAccount, notify }: { offered: Offered; kept: Draft | undefined; onBack: () => void; onCheck: (draft: Draft) => void; onAccount: () => void; notify: Notify }) {
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => kept ?? draftFor(t, offered, firstWay(offered)));
   const set = useCallback((f: Partial<Draft>) => setDraft((d) => ({ ...d, ...f })), []);
@@ -71,8 +63,8 @@ function KeyForm({ offered, kept, made, locked, onBack, onCheck, onAccount, noti
         <ServiceIcon icon={offered.icon} name={nameOf(t, offered)} />
         <Text weight="semibold" size="lg">{nameOf(t, offered)}</Text>
       </div>
-      {!locked && <WayChoice ways={offered.ways} draft={draft} set={set} />}
-      <WayFields offered={offered} draft={draft} set={set} kept={false} saved={made ?? undefined} plain onAccount={onAccount} notify={notify} />
+      <WayChoice ways={offered.ways} draft={draft} set={set} />
+      <WayFields offered={offered} draft={draft} set={set} kept={false} plain onAccount={onAccount} notify={notify} />
       <div className="intro-form-foot">
         <Text type="supporting" color="secondary">{t.models.testNote}</Text>
         <Button type="submit" variant="primary" label={t.firstRun.connectAndCheck} isDisabled={!ready} />
@@ -100,72 +92,58 @@ function Failed({ done, onFix, onOther }: { done: Done; onFix: () => void; onOth
   );
 }
 
-function Connected({ name, detail }: { name: string; detail: string }) {
-  const t = useT();
-  return (
-    <div className="intro-moment">
-      <span className="intro-success" aria-hidden="true"><NavIcon name="check" /></span>
-      <Decoded text={t.firstRun.connected(name)} />
-      <Text type="supporting" color="secondary">{t.firstRun.replied}</Text>
-      {detail && <code className="intro-reply">{detail}</code>}
-    </div>
-  );
-}
-
-function Working({ connections, onAnother }: { connections: Connection[]; onAnother: () => void }) {
+function Working({ connections, onNext }: { connections: Connection[]; onNext: () => void }) {
   const t = useT();
   return (
     <div className="intro-card intro-working">
       <span className="intro-overline">{t.firstRun.working}</span>
       <div className="intro-chips"><ModelChips connections={connections} /></div>
-      <div className="intro-actions">
-        <Button variant="secondary" label={t.firstRun.another} onClick={onAnother} />
-      </div>
+      <div className="intro-actions"><Button variant="primary" label={t.firstRun.next} onClick={onNext} /></div>
     </div>
   );
 }
 
-function ModelBody({ connections, notify }: { connections: Connection[]; notify: Notify }) {
+function useConnect(onConnected: () => void, notify: Notify) {
   const t = useT();
-  const [offered, reload] = useOffered();
   const [phase, setPhase] = useState<Phase>({ at: 'pick' });
-  const [made, setMade] = useState<{ id: string; fresh: boolean } | null>(null);
-  const [adding, setAdding] = useState(false);
-  const working = connections.filter((c) => c.ok);
-  const check = (target: Offered, draft: Draft) => {
-    setPhase({ at: 'checking', offered: target });
-    const reuse = made && (made.fresh || connections.find((c) => c.id === made.id)?.auth === draft.way) ? made.id : null;
-    saveAndCheck(draft, target, reuse, (id) => setMade({ id, fresh: true }))
-      .then((done) => setPhase({ at: 'done', offered: target, draft, done }))
-      .catch((e: Error) => { notify(e.message); setPhase({ at: 'form', offered: target, draft }); });
+  const [made, setMade] = useState<string | null>(null);
+  const check = (offered: Offered, draft: Draft) => {
+    setPhase({ at: 'checking', offered });
+    saveAndCheck(draft, offered, made, setMade)
+      .then((done) => { if (done.ok) { setPhase({ at: 'pick' }); onConnected(); } else setPhase({ at: 'failed', offered, draft, done }); })
+      .catch((e: Error) => { notify(e.message); setPhase({ at: 'form', offered, draft }); });
+  };
+  const quick = (offered: Offered, way: Way) => {
+    setPhase({ at: 'checking', offered });
+    quickDraft(t, offered, way).then((draft) => check(offered, draft)).catch(() => setPhase({ at: 'form', offered }));
   };
   const other = () => {
-    const drop = made?.fresh ? made.id : null;
+    if (made) void api(`/connections/${made}`, 'DELETE').catch((e: Error) => notify(e.message));
     setMade(null);
     setPhase({ at: 'pick' });
-    if (drop) void api(`/connections/${drop}`, 'DELETE').catch((e: Error) => notify(e.message));
   };
-  if (phase.at === 'done' && phase.done.ok) return <Connected name={nameOf(t, phase.offered)} detail={phase.done.detail} />;
-  if (phase.at === 'done') return <Failed done={phase.done} onFix={() => setPhase({ at: 'form', offered: phase.offered, draft: phase.draft })} onOther={other} />;
-  if (phase.at === 'checking') return <div className="intro-card intro-checking" role="status"><LeadBlob size={CHECKING_DUCK} busy saying="" /><span><Text weight="semibold">{t.firstRun.checking(nameOf(t, phase.offered))}</Text><Text type="supporting" color="secondary">{t.firstRun.checkingNote}</Text></span></div>;
-  if (phase.at === 'form') return <KeyForm key={phase.offered.id} offered={phase.offered} kept={phase.draft} made={made?.id ?? null} locked={!!made?.fresh} onBack={other} onCheck={(draft) => check(phase.offered, draft)} onAccount={reload} notify={notify} />;
-  if (working.length && !adding) return <Working connections={working} onAnother={() => setAdding(true)} />;
-  if (!offered) return <Text color="secondary">{t.common.loading}</Text>;
-  const pick = (p: Offered) => {
-    const waiting = connections.find((c) => c.provider === p.id && !c.ok);
-    setMade(waiting ? { id: waiting.id, fresh: false } : null);
-    setPhase({ at: 'form', offered: p });
-  };
-  return <Picker offered={offered} onPick={pick} />;
+  return { phase, setPhase, check, quick, other };
 }
 
-export function ModelStep({ connections, nav, notify }: { connections: Connection[]; nav: StepMoves; notify: Notify }) {
+export function ModelScreen({ connections, onNext, notify }: { connections: Connection[]; onNext: () => void; notify: Notify }) {
   const t = useT();
-  const done = connections.some((c) => c.ok);
+  const [offered, reload] = useOffered();
+  const { phase, setPhase, check, quick, other } = useConnect(onNext, notify);
+  const [more, setMore] = useState(false);
+  const working = connections.filter((c) => c.ok);
+  if (phase.at === 'failed') return <Failed done={phase.done} onFix={() => setPhase({ at: 'form', offered: phase.offered, draft: phase.draft })} onOther={other} />;
+  if (phase.at === 'form') return <KeyForm key={phase.offered.id} offered={phase.offered} kept={phase.draft} onBack={other} onCheck={(draft) => check(phase.offered, draft)} onAccount={reload} notify={notify} />;
+  if (working.length && phase.at === 'pick') return <Working connections={working} onNext={onNext} />;
+  if (!offered) return <span className="intro-wait"><Spinner size="sm" /><Text color="secondary">{t.firstRun.looking}</Text></span>;
+  const found = offered.filter((p) => quickWayOf(p));
+  const checking = phase.at === 'checking' ? phase.offered.id : '';
+  const pick = (p: Offered) => { const way = quickWayOf(p); if (way) quick(p, way); else setPhase({ at: 'form', offered: p }); };
   return (
-    <>
-      <ModelBody connections={connections} notify={notify} />
-      <StepNav nav={{ onBack: nav.onBack, onLater: done ? null : nav.onNext, next: done ? { label: t.firstRun.onboard.next, onClick: nav.onNext } : null }} />
-    </>
+    <div className="intro-card intro-rows" role="list" aria-label={t.firstRun.providersAria}>
+      {found.length > 0 && <span className="intro-overline">{t.firstRun.found}</span>}
+      {found.map((p, i) => <ProviderRow key={p.id} offered={p} line={foundLine(t, p)} state={{ use: t.firstRun.use, featured: i === 0, busy: checking === p.id, isDisabled: !!checking, n: i }} onPick={() => pick(p)} />)}
+      {found.length > 0 && !more && <button type="button" className="intro-more" aria-expanded={false} onClick={() => setMore(true)}>{t.firstRun.otherWays}<NavIcon name="down" /></button>}
+      {(found.length === 0 || more) && <Providers offered={offered.filter((p) => !found.includes(p))} onPick={pick} />}
+    </div>
   );
 }
