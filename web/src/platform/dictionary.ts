@@ -423,6 +423,8 @@ export interface Dict {
     epicEmpty: string;
     doneFold: (n: number) => string;
     loose: string;
+    elsewhere: string;
+    elsewhereHint: string;
     noWork: string;
     agents: string;
     agentsNone: string;
@@ -2481,6 +2483,7 @@ export interface Dict {
     epicAdd: string;
     epicAddHint: string;
     epicDone: (done: number, all: number) => string;
+    epicInProject: (project: string, done: number, all: number) => string;
     propCriteria: string;
     criterionAdd: string;
     criterionHint: string;

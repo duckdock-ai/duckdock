@@ -2,9 +2,9 @@ import type { TaskState } from '../shapes/taskStates.shared.js';
 
 export interface TaskWaiting { kind: string; people: string[] }
 export interface Counted { status: string; kind?: string | undefined; archived?: number | null | undefined; waiting?: TaskWaiting | null | undefined; author?: string | undefined }
-export interface WorkTask extends Counted { id: string; title: string; status: TaskState; parent_id?: string | null | undefined; updated: number }
+export interface WorkTask extends Counted { id: string; title: string; status: TaskState; parent_id?: string | null | undefined; project_id?: string | undefined; updated: number }
 export interface EpicWork<T> { epic: T; done: number; total: number; tasks: T[] }
-export interface Work<T> { epics: EpicWork<T>[]; loose: T[]; running: T[]; waiting: T[]; stuck: T[]; done: number; total: number }
+export interface Work<T> { epics: EpicWork<T>[]; elsewhere: EpicWork<T>[]; loose: T[]; running: T[]; waiting: T[]; stuck: T[]; done: number; total: number }
 
 export interface StatePage { id: string; title: string; updated: number; task_id: string | null }
 export interface StateArea extends StatePage { pages: number }
@@ -15,10 +15,13 @@ export interface StateKnowledge { plan: StatePage | null; areas: StateArea[]; de
 export interface RunningTask { id: string; title: string; agent: string; step: string; activity: string; since: number | null }
 export const STATE_PARTS = ['work', 'knowledge', 'changes'] as const;
 export type StatePart = (typeof STATE_PARTS)[number];
+export interface StateTask { id: string; title: string; status: TaskState; waits: string | null; project?: string }
+export interface StateEpic { id: string; title: string; state: TaskState; done: number; total: number; project?: string; tasks: StateTask[] }
 export interface StateWork {
   counts: { running: number; waiting: number; stuck: number; done: number; total: number };
-  epics: { id: string; title: string; state: TaskState; done: number; total: number; tasks: { id: string; title: string; status: TaskState; waits: string | null }[] }[];
-  loose: { id: string; title: string; status: TaskState; waits: string | null }[];
+  epics: StateEpic[];
+  elsewhere: StateEpic[];
+  loose: StateTask[];
   running: RunningTask[]; waiting: { id: string; title: string; waits: string | null }[]; stuck: { id: string; title: string }[];
 }
 export interface ProjectState extends Partial<StateWork> {
@@ -79,16 +82,23 @@ const isDone = (task: WorkTask) => task.status === 'done';
 const isEpicTask = (task: WorkTask) => task.kind === 'epic';
 const ofKind = (kind: WorkKind) => (task: WorkTask) => workKindOf(task) === kind;
 
-export function workOf<T extends WorkTask>(all: readonly T[]): Work<T> {
+const epicOf = <T extends WorkTask>(epic: T, members: readonly T[]): EpicWork<T> => {
+  const own = members.filter((task) => task.parent_id === epic.id).sort(byAttention);
+  return { epic, done: own.filter(isDone).length, total: own.length, tasks: own };
+};
+const finishedLast = <T extends WorkTask>(a: EpicWork<T>, b: EpicWork<T>) => Number(a.total > 0 && a.done === a.total) - Number(b.total > 0 && b.done === b.total) || b.epic.updated - a.epic.updated;
+
+export function workOf<T extends WorkTask>(all: readonly T[], projectId?: string): Work<T> {
   const live = all.filter((task) => !task.archived);
-  const tasks = live.filter((task) => !isEpicTask(task));
-  const epics = live.filter(isEpicTask).map((epic) => {
-    const own = tasks.filter((task) => task.parent_id === epic.id).sort(byAttention);
-    return { epic, done: own.filter(isDone).length, total: own.length, tasks: own };
-  }).sort((a, b) => Number(a.total > 0 && a.done === a.total) - Number(b.total > 0 && b.done === b.total) || b.epic.updated - a.epic.updated);
-  const epicIds = new Set(epics.map((one) => one.epic.id));
+  const here = (task: T) => projectId === undefined || task.project_id === projectId;
+  const every = live.filter((task) => !isEpicTask(task));
+  const tasks = every.filter(here);
+  const epics = live.filter((task) => isEpicTask(task) && here(task)).map((epic) => epicOf(epic, every)).sort(finishedLast);
+  const elsewhere = live.filter((task) => isEpicTask(task) && !here(task)).map((epic) => epicOf(epic, tasks)).filter((one) => one.total > 0).sort(finishedLast);
+  const epicIds = new Set([...epics, ...elsewhere].map((one) => one.epic.id));
   return {
     epics,
+    elsewhere,
     loose: tasks.filter((task) => !task.parent_id || !epicIds.has(task.parent_id)).sort(byAttention),
     running: tasks.filter(ofKind('running')),
     waiting: tasks.filter(ofKind('waiting')).sort(byAttention),
