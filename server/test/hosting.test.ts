@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { z } from 'zod';
@@ -13,7 +13,9 @@ const HOSTING_TOOL = `#!/bin/sh
 case "$1 $2" in
   "--version ") echo "gh stand-in" ;;
   "pr view") [ -f "$HOSTING_STATE/open" ] && printf '{"url":"${PULL_URL}","state":"OPEN"}' || exit 1 ;;
-  "pr create") touch "$HOSTING_STATE/open"; echo "${PULL_URL}" ;;
+  "pr create") touch "$HOSTING_STATE/open"; echo "$@" > "$HOSTING_STATE/created"; echo "${PULL_URL}" ;;
+  "repo view") printf '{"viewerPermission":"READ"}' ;;
+  "api -X") echo "duck-fork/pond" ;;
   *) exit 2 ;;
 esac
 `;
@@ -96,6 +98,24 @@ test('the branch is pushed, a pull request is opened and passing checks let the 
   expect(waiting.stage_id).toBe(stageIds.Accept ?? '');
   expect(waiting.pulls).toMatchObject([{ number: 1, repo: 'duck/pond', url: PULL_URL, checks: 'passing', checks_counts: { passed: 2, skipped: 0 }, origin: 'step', state: 'open' }]);
   expect(git(remote, 'branch', '--list', 'duckdock/*')).toContain('goes-out');
+}, TEST_WITHIN_MS);
+
+test('a person who may not write to the repository gets the branch pushed to their fork and the pull request opened from it', async () => {
+  rmSync(join(state, 'open'), { force: true });
+  const hosts = mkdtempSync(join(tmpdir(), 'duckdock-github-'));
+  for (const slug of ['duck/pond', 'duck-fork/pond']) git(hosts, 'init', '-q', '--bare', `${slug}.git`);
+  const contributor = repository({ 'README.md': 'A repository a contributor cannot push to\n' });
+  git(contributor, 'config', `url.${hosts}/.insteadOf`, 'https://github.com/');
+  git(contributor, 'remote', 'add', 'origin', 'https://github.com/duck/pond.git');
+  const project = await dock.call('project.create', { repo_path: contributor, name: 'Contributor' }, projectShape);
+  const flow = await dock.call('pipeline.save', { project_id: project.id, name: 'From a fork', steps: [{ name: 'Change', type: 'command', settings: { command: "date +%s%N > MADE.txt && git add -A && git -c user.name=Test -c user.email=test@example.invalid commit -qm 'Made'" } }, { name: 'Pull request', type: 'pull' }, { name: 'Accept', type: 'human' }] }, pipelineShape);
+  const task = await dock.call('task.create', { project_id: project.id, title: 'From the fork', pipeline: flow.id, start: true }, taskShape);
+  await taskAt(task.id, (t) => t.status === 'review', 'the task to reach the person');
+  expect(git(join(hosts, 'duck-fork/pond.git'), 'branch', '--list')).toContain('from-the-fork');
+  expect(git(join(hosts, 'duck/pond.git'), 'branch', '--list')).toBe('');
+  expect(readFileSync(join(state, 'created'), 'utf8')).toContain('--repo duck/pond --head duck-fork:duckdock/');
+  rmSync(hosts, { recursive: true, force: true });
+  rmSync(contributor, { recursive: true, force: true });
 }, TEST_WITHIN_MS);
 
 test('while a check is still running the task waits without a slot', async () => {
