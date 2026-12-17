@@ -6,12 +6,14 @@ import type { ChatLine } from '../platform/api';
 import { chatLineId } from '../platform/chatPlace';
 import { useT } from '../platform/i18n';
 import { AgentText } from './Feed';
-import { Steps } from './Steps';
+import { failedSteps, runningStep, StepLines, workedMs, workedTime } from './Steps';
+import { Spinner } from '@astryxdesign/core/Spinner';
+import { keyOf, shownOf, type PartOf, type WorkGroup } from './worked';
 import { PlanList } from '../platform/PlanList';
 import { ActionCard } from './ActionCard';
 import { ProposalCard } from './ProposalCard';
 
-export type AnswerPart = { kind: 'text' | 'thinking' | 'plan' | 'action' | 'proposal'; line: ChatLine } | { kind: 'steps'; id: number; lines: ChatLine[] };
+export type AnswerPart = PartOf<ChatLine>;
 const THINKING_PREVIEW_LINES = 3;
 
 function Thinking({ text, live = false }: { text: string; live?: boolean }) {
@@ -31,7 +33,7 @@ function Thinking({ text, live = false }: { text: string; live?: boolean }) {
 
 interface PartsShown { running: boolean; past: boolean; root: string }
 function Part({ part, running, past, root }: PartsShown & { part: AnswerPart }) {
-  if (part.kind === 'steps') return <Steps lines={part.lines} running={running} root={root} />;
+  if (part.kind === 'steps') return <StepLines lines={part.lines} running={running} root={root} />;
   if (part.kind === 'plan') return <PlanList text={part.line.text} />;
   if (part.kind === 'action') return <ActionCard line={part.line} />;
   if (part.kind === 'proposal') return <ProposalCard line={part.line} />;
@@ -44,6 +46,45 @@ export function LivePart({ part }: { part: DraftPart }) {
   return <div className="answer-text"><AgentText text={settledMarkdown(part.text)} /></div>;
 }
 
+const linesOf = (parts: AnswerPart[]) => parts.flatMap((part) => (part.kind === 'steps' ? part.lines : [part.line]));
+const toolLinesOf = (parts: AnswerPart[]) => parts.flatMap((part) => (part.kind === 'steps' ? part.lines : []));
+
+function WorkedHead({ parts, going }: { parts: AnswerPart[]; going: boolean }) {
+  const t = useT();
+  const tools = toolLinesOf(parts);
+  const failed = failedSteps(tools, going);
+  const now = going ? runningStep(tools, true) : undefined;
+  return (
+    <>
+      {going && <Spinner size="sm" shade="subtle" aria-hidden="true" />}
+      <b>{going ? t.chat.workingNow : t.chat.worked(workedTime(workedMs(linesOf(parts)), t))}</b>
+      {now && <code>{[now.name, now.target].filter(Boolean).join(' ')}</code>}
+      {failed > 0 && <span className="steps-failed">{t.chat.stepsFailed(failed)}</span>}
+    </>
+  );
+}
+
+function Worked({ group, going, ...shown }: PartsShown & { group: WorkGroup<ChatLine>; going: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {group.parts.length > 0 && (
+        <div className="steps worked">
+          <button type="button" className="steps-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <WorkedHead parts={group.parts} going={going} />
+            <span className={`steps-fold${open ? ' open' : ''}`} aria-hidden="true"><Icon icon="chevronRight" size="xsm" color="inherit" /></span>
+          </button>
+          {open && <div className="steps-list">{group.parts.map((part) => <Part key={keyOf(part)} part={part} {...shown} running={going} />)}</div>}
+        </div>
+      )}
+      {group.cards.map((part) => <Part key={keyOf(part)} part={part} {...shown} />)}
+    </>
+  );
+}
+
 export function AnswerParts({ parts, ...shown }: PartsShown & { parts: AnswerPart[] }) {
-  return parts.map((part) => <Part key={part.kind === 'steps' ? `steps:${part.id}` : `${part.kind}:${part.line.id}`} part={part} {...shown} />);
+  const groups = shownOf(parts);
+  return groups.map((one, i) => (one.kind === 'work'
+    ? <Worked key={one.key} group={one} going={shown.running && i === groups.length - 1} {...shown} />
+    : <Part key={keyOf(one.part)} part={one.part} {...shown} />));
 }
