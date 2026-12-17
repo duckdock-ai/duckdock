@@ -20,6 +20,7 @@ import { filteredTasks, filterFields, listOf } from './filterFields';
 import { taskMark } from './shownTasks';
 import { Epics, EpicChip } from './Epics';
 import { performerText } from '../flows/Flow';
+import { AutonomyMark } from './AutonomyField';
 import { OptionChip, schemaOf, TYPE, valuesOf, type Property } from '../platform/props';
 import { TaskTable, type TableView } from './TaskTable';
 import { SkillPicker } from '../platform/SkillPicker';
@@ -538,6 +539,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag, pick }: { 
       <div className="card-title">
         {pick && <CardPick task={task} pick={pick} />}
         <StatusMark status={task.status} stalled={stalled} label={stalled ? t.common.noActivity : shownStatusOf(t, state.projects.find((p) => p.id === task.project_id), task)} />
+        <AutonomyMark task={task} tasks={state.tasks} />
         <Text weight="medium" wordBreak="break-word">{task.title}</Text>
         <TaskWatchers taskId={task.id} />
         <TaskQuick menuOnly task={task} act={act} notify={notify} onOpen={onOpen} />

@@ -8,6 +8,7 @@ import { PropValue, sortKey, valuesOf, type Property } from '../platform/props';
 import { RecordTable, type Column, type RowGroups, type TableSort } from '../platform/RecordTable';
 import { TaskQuick, type Act } from './taskActions';
 import { StatusMark } from '../platform/StatusMark';
+import { AutonomyMark } from './AutonomyField';
 import type { Picks } from '../platform/pickRange';
 
 export type TableView = TableSort;
@@ -25,7 +26,7 @@ export function TaskTable({ tasks, schema, statuses, state, view, onView, openTa
     const when = (ts: number) => new Date(ts).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const step = (task: Task) => { const { pipeline, stage, agent } = taskRoute(task, state); return isEpic(task) ? '' : <span className="step-cell">{agent && <Blob look={lookOf(agent)} size={STEP_BLOB} busy={task.status === 'running'} />}{stage?.name ?? (pipeline ? pipeline.name : agent?.name ?? '')}</span>; };
     return [
-      { id: 'title', name: t.table.task, key: (x) => x.title.toLowerCase(), className: (x) => `title${x.parent_id ? ' in-epic' : ''}${isEpic(x) ? ' epic' : ''}`, cell: (x) => <div><StatusMark status={shownState(x)} label={t.status[shownState(x)].title} /><span title={x.title}>{x.title}</span></div> },
+      { id: 'title', name: t.table.task, key: (x) => x.title.toLowerCase(), className: (x) => `title${x.parent_id ? ' in-epic' : ''}${isEpic(x) ? ' epic' : ''}`, cell: (x) => <div><StatusMark status={shownState(x)} label={t.status[shownState(x)].title} /><AutonomyMark task={x} tasks={state.tasks} /><span title={x.title}>{x.title}</span></div> },
       { id: 'status', name: t.table.status, key: (x) => { const shown = taskStatus(x, statuses); return shown ? statuses.indexOf(shown) : statuses.length; }, cell: (x) => { const progress = isEpic(x) ? epicProgress(x, state.tasks.filter((one) => !one.archived)) : null; return <span className={`chip chip-${taskStatus(x, statuses)?.color ?? 'gray'}`} title={progress ? t.board.epicFollows(progress.done, progress.tasks.length) : undefined}>{taskStatus(x, statuses)?.name ?? t.status[shownState(x)].title}</span>; } },
       { id: 'step', name: t.table.step, dim: true, cell: step },
       ...schema.map((p): Column<Task> => ({ id: p.id, name: p.name, minor: true, key: (x) => sortKey(p, valuesOf(x)[p.id]), cell: (x) => <PropValue prop={p} value={valuesOf(x)[p.id]} /> })),

@@ -8,12 +8,11 @@ import { gateOf } from '../flows/gate.js';
 import { mayDecide } from '../people/deciders.js';
 import { actingFor, signedBy } from '../people/people.ee.js';
 import { DECIDER_SETTING } from '../shapes/decider.shared.js';
+import { AUTONOMOUS, governingOf } from '../shapes/autonomy.shared.js';
 import { reach } from './reach.js';
 import { taskApprove } from './reviewCommands.js';
 
-const AUTONOMOUS: Autonomy = 'autonomous';
-const epicOf = (task: Task): Task | undefined => (task.parent_id ? getTask(task.parent_id) : undefined);
-const governing = (task: Task): Task | undefined => (task.autonomy ? task : epicOf(task)?.autonomy ? epicOf(task) : undefined);
+const governing = (task: Task): Task | undefined => governingOf(task, getTask);
 export const autonomyOf = (task: Task): Exclude<Autonomy, ''> => governing(task)?.autonomy || 'supervised';
 
 function stepsUnder(task: Task): Task[] {

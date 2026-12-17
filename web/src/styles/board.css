@@ -32,6 +32,9 @@
 .status-mark.running { color: var(--color-warning); }
 .status-mark.running { animation: spark-turn 2.4s steps(12) infinite, spark-breathe 1.6s ease-in-out infinite; }
 .status-mark.stalled, .status-mark.blocked { color: var(--color-error); }
+.autonomy-mark { flex: none; display: inline-flex; margin-top: 3px; margin-inline-start: calc(-1 * var(--spacing-1)); color: var(--color-text-secondary); }
+.autonomy-mark svg { width: 14px; height: 14px; }
+.task-table td.title .autonomy-mark { margin-top: 0; overflow: visible; }
 .status-mark.review { color: var(--color-text-purple); }
 .status-mark.review .pupil:is([data-moment], :hover) { animation: pupil-look 3.2s ease-in-out; }
 .status-mark.done { color: var(--color-success); }
