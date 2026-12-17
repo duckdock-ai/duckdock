@@ -91,6 +91,7 @@ const finished = (id: string) => until(async () => { const task = await taskOf(i
 const decidedOf = (task: { report: string }) => reportShape.parse(JSON.parse(task.report));
 const taskBranches = () => git(repo, 'branch', '--list', 'duckdock/*');
 const chatLines = async () => (await dock.get(`/api/projects/${projectId}/chat`, chatShape)).messages.filter((one) => one.role === 'system').map((one) => one.text);
+const threadLines = async (id: string) => (await dock.call('task.thread', { id }, chatShape)).messages.filter((one) => one.role === 'system').map((one) => one.text);
 
 test('a first run brings three worker agents and no pipeline, and a new project has no default pipeline', async () => {
   const state = await dock.get('/api/state', stateShape);
@@ -113,7 +114,8 @@ test.if(sandboxReady())('a read-only agent works without a branch and its result
   expect(decidedOf(done).decided?.text).toContain('Nothing to merge');
   expect(taskBranches()).toBe('');
   expect(git(repo, 'log', '--oneline', 'main')).not.toContain('Merge');
-  expect(await chatLines()).toContainEqual(expect.stringContaining(`Accepted: "${RESEARCH}"`));
+  expect(await threadLines(task.id)).toContainEqual(expect.stringContaining(`Accepted: "${RESEARCH}"`));
+  expect(await chatLines()).not.toContainEqual(expect.stringContaining(`Accepted: "${RESEARCH}"`));
 }, TEST_WITHIN_MS);
 
 test('a coder that changes nothing leaves no copy and no branch, and its result is accepted plainly', async () => {
@@ -136,7 +138,8 @@ test('a coder with changes waits for Apply changes, and applying merges them int
   const done = await finished(task.id);
   await until(async () => (decidedOf((await taskOf(task.id)) ?? done).decided?.text.startsWith('Changes applied') ? true : undefined), WAIT_MS, 'the merge to be told');
   expect(git(repo, 'show', 'main:greeting.txt')).toBe('hello');
-  expect(await chatLines()).toContainEqual(expect.stringContaining('Changes applied to main (1 file)'));
+  expect(await threadLines(task.id)).toContainEqual(expect.stringContaining('Changes applied to main (1 file)'));
+  expect(await chatLines()).not.toContainEqual(expect.stringContaining('Changes applied to main (1 file)'));
 }, TEST_WITHIN_MS);
 
 test('returning a task with a note tells which agent got it back', async () => {

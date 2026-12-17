@@ -108,7 +108,7 @@ export function taskDetails(t: Task, events = DETAIL_EVENTS, person?: string) {
 export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
   const own = (id: string) => { const t = getTask(id); return t && t.project_id === project.id ? t : undefined; };
   return [
-    tool('task_details', `One task: its description, route, the summary of the work, why it waits for the person when it does, the last events of its feed (agent messages, tool calls, review verdicts), each cut short, and the last messages of the thread you and the person you answer keep about it (thread). Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, ${DETAIL_EVENTS} unless given, up to ${MAX_DETAIL_EVENTS}.`, { id: z.string(), events: z.number().int().min(1).max(MAX_DETAIL_EVENTS).optional() }, async ({ id, events }) => {
+    tool('task_details', `One task: its description, route, the summary of the work, why it waits for the person when it does, the last events of its feed (agent messages, tool calls, review verdicts), each cut short, and the last lines of the thread you and the person you answer keep about it (thread), with DuckDock's lines such as the person's decision on it. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, ${DETAIL_EVENTS} unless given, up to ${MAX_DETAIL_EVENTS}.`, { id: z.string(), events: z.number().int().min(1).max(MAX_DETAIL_EVENTS).optional() }, async ({ id, events }) => {
       const t = own(id);
       if (!t) return text(m().taskNotFound);
       return text(taskDetails(t, events, signedBy(sender)));
