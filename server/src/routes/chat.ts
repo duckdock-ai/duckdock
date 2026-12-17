@@ -67,7 +67,7 @@ export function chatRoutes(app: Hono<Env>): void {
   app.get('/api/digest', (c) => command(c, digestToday, {}));
   app.post('/api/digest/send', (c) => command(c, digestSend, {}));
   app.get('/api/projects/:id/week', (c) => command(c, reportWeek, { project_id: c.req.param('id'), weeks_ago: c.req.query('weeks_ago') ?? 0 }));
-  app.get('/api/projects/:id/state', (c) => command(c, reportState, { project_id: c.req.param('id') }));
+  app.get('/api/projects/:id/state', (c) => command(c, reportState, { project_id: c.req.param('id'), parts: c.req.query('parts')?.split(',') }));
   app.get('/api/notices', (c) => c.json(notices(personKey(personOf(c.get('actor'))))));
   app.post('/api/notices/read', async (c) => command(c, noticeRead, await body(c)));
 }
