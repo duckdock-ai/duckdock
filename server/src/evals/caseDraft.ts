@@ -13,9 +13,9 @@ const DATED = (day: string) => `This task is set on ${day}; take that as today.`
 const ISO_DAY_CHARS = 10;
 
 export const PATH_RULES = ['not_called', 'called', 'at_most'] as const;
-export const commandCheckShape = z.object({ kind: z.literal('command').default('command'), name: z.string().trim().min(1), command: z.string().trim(), files: z.record(z.string(), z.string()).default({}) });
+export const commandCheckShape = z.object({ kind: z.literal('command').default('command'), name: z.string().trim().min(1), info: z.boolean().default(false).describe('Info only: the result shows but does not count in the verdict, for a new check not yet trusted'), command: z.string().trim(), files: z.record(z.string(), z.string()).default({}) });
 export const pathCheckShape = z.object({
-  kind: z.literal('path'), name: z.string().trim().min(1), tool: z.string().trim().min(1).describe('The tool whose calls are counted in the recorded run, as it appears in the task feed (Bash, Edit, memory_save) or a lead agent tool (command)'),
+  kind: z.literal('path'), name: z.string().trim().min(1), info: z.boolean().default(false), tool: z.string().trim().min(1).describe('The tool whose calls are counted in the recorded run, as it appears in the task feed (Bash, Edit, memory_save) or a lead agent tool (command)'),
   rule: z.enum(PATH_RULES).describe('not_called: no matching call; called: at least one; at_most: no more than count'), count: z.number().int().min(0).default(0),
   argument: z.string().trim().default('').describe('Only calls whose input has this argument…'), equals: z.string().default('').describe('…equal to this value'),
 });
@@ -55,8 +55,8 @@ function requestOf(task: Task, startedAt: number): string {
 
 function checksFor(project: Project, tests: Record<string, string>): CaseCheck[] {
   const command = project.check_command.trim();
-  const touched: CaseCheck[] = Object.keys(tests).length ? [{ kind: 'command', name: m().evals.testsCheck, command, files: tests }] : [];
-  return [...touched, { kind: 'command', name: m().evals.projectCheck, command, files: {} }];
+  const touched: CaseCheck[] = Object.keys(tests).length ? [{ kind: 'command', name: m().evals.testsCheck, info: false, command, files: tests }] : [];
+  return [...touched, { kind: 'command', name: m().evals.projectCheck, info: false, command, files: {} }];
 }
 
 export async function draftFromTask(project: Project, task: Task): Promise<CaseDraft> {

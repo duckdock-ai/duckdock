@@ -52,3 +52,4 @@
 .eval-feed > li.agent { background: var(--color-background-surface); border: var(--border-width) solid var(--color-border); }
 .eval-checks > li.eval-path { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--spacing-3); border-radius: var(--radius-inner); background: var(--color-background-card); }
 .eval-checks > li.eval-path > .eval-path-remove { grid-column: 1 / -1; justify-self: end; }
+.eval-checks > li.eval-path > .eval-path-remove { display: flex; align-items: center; gap: var(--spacing-3); }

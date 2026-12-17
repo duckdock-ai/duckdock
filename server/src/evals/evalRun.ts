@@ -27,10 +27,10 @@ const stoppers = new Map<string, AbortController>();
 export const runningEvalRuns = (): string[] => [...stoppers.keys()];
 export const stopEvalRun = (id: string): boolean => { const stopper = stoppers.get(id); stopper?.abort(); return !!stopper; };
 
-const folderOf = (run: EvalRun) => evalsHome('runs', run.id);
+export const folderOf = (run: EvalRun) => evalsHome('runs', run.id);
 export const transcriptOf = (run: EvalRun, file: string): string => join(folderOf(run), `${file}.transcript.json`);
 
-function ingest(run: EvalRun): number {
+export function ingest(run: EvalRun): number {
   const folder = folderOf(run);
   for (const file of readdirSync(folder)) {
     const named = RECORD.exec(file);

@@ -1438,6 +1438,8 @@ const ru = {
     runMissing: 'Такой проверки нет',
     connectionMissing: 'Нет рабочего подключения к модели: проверке не на чем идти',
     runInterrupted: 'Проверку прервал перезапуск DuckDock',
+    regraded: 'Пересчитано по сохранённым прогонам, без новых запусков агентов',
+    regradeBroken: (said: string) => `Пересчитать не удалось: ${said}`,
   },
 
   improveUnsure: (confidence: number) => `агент не уверен, что это поможет (${confidence})`,
@@ -3059,6 +3061,8 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     runMissing: 'There is no such check',
     connectionMissing: 'There is no working model connection to run the check on',
     runInterrupted: 'A restart of DuckDock stopped the check',
+    regraded: 'Re-graded from stored runs, with no new agent runs',
+    regradeBroken: (said: string) => `Re-grading failed: ${said}`,
   },
 
   improveUnsure: (confidence) => `the agent is not sure it helps (${confidence})`,

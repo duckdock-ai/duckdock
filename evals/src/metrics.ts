@@ -11,9 +11,9 @@ const REVIEWING = ['review', 'group'];
 
 const runRow = z.object({ id: z.string(), task_id: z.string(), agent_name: z.string(), runtime: z.string(), kind: z.string(), status: z.string(), started: z.number(), ended: z.number().nullable(), tokens_in: z.number(), tokens_out: z.number(), cache_read: z.number(), cache_write: z.number(), cache_write_hour: z.number(), weighted: z.number() });
 const taskRow = z.object({ id: z.string(), title: z.string(), status: z.string(), pipeline_id: z.string().nullable(), turns: z.number(), branch: z.string().nullable(), worktree: z.string().nullable(), report: z.string(), delivered: z.string() });
-const eventRow = z.object({ task_id: z.string(), run_id: z.string().nullable(), ts: z.number(), kind: z.string(), actor: z.string(), text: z.string(), detail: z.string() });
+export const eventRow = z.object({ task_id: z.string(), run_id: z.string().nullable(), ts: z.number(), kind: z.string(), actor: z.string(), text: z.string(), detail: z.string() });
 const stepRow = z.object({ task_id: z.string().nullable(), seq: z.number(), name: z.string(), kind: z.string(), status: z.string(), outcome: z.string().nullable(), output: z.string(), started: z.number(), ended: z.number().nullable() });
-const chatRow = z.object({ id: z.number(), role: z.string(), text: z.string(), ts: z.number() });
+export const chatRow = z.object({ id: z.number(), role: z.string(), text: z.string(), ts: z.number() });
 const pipelineRow = z.object({ id: z.string(), name: z.string() });
 const toolDetail = z.object({ tool: z.string() });
 const contextRow = z.object({ kind: z.string(), agent_name: z.string(), started: z.number(), context: z.string() });
