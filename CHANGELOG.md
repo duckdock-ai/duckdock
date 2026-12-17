@@ -5,6 +5,40 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+## 0.1.6 — 2026-12-17
+
+### New
+
+- In Discuss and Plan, what you ask for in so many words is done at once: "create a task for this" makes the task
+  in the backlog with no card to press. The lead agent's own ideas still come as a card.
+- Pipelines can work with pull requests the way a careful maintainer does: a Refresh step brings the branch up to
+  the base and waits for CI on the new head, and a gate lets a merge through only when CI is green on a head that
+  contains the current base. New built-in agents, Integrator and Release, come with narrow rights, and there are
+  "Work with PRs" and "Release" pipeline templates. DuckDock's own process now lives in `.duckdock` in its
+  repository.
+- "Stop and discuss" is one click, beside Stop in For me and in the task header. The line across projects lists the
+  running, stuck and waiting tasks of each project, and each opens. A new conversation starts without asking.
+- The terminal chat (`duckdock`) shows the project's live tasks above the prompt, the mode (Shift+Tab) and the work
+  across projects below it, and the running agents. It shows the lead agent's cards, opens a task's thread with
+  `/task <id>`, and works with the mouse.
+- A question that needs the web goes to a research task: the lead agent hands it to the Researcher and asks for
+  sources, instead of answering from memory. The Researcher answers from the pages it reads and names each source.
+
+### Changed
+
+- For me shows only what waits for you. The daily digest stays a notification; opening it shows the Week page.
+- Commands and the lead agent's tools refuse a field they don't have and name the real ones, instead of dropping it.
+
+### Fixed
+
+- When the DuckDock server isn't running, the page says so and how to start it, instead of a sign-in error.
+- Stopping a task always closes everything its run owns: a waiting PR watch, called tasks, processes and its place.
+- Autonomy waits for the rules, so a risk hold keeps an autonomous task; a task waiting in review is picked up after a
+  restart.
+- On DuckDock's own runtime, a task agent can open the app it starts in its browser, and its screenshots show in the
+  task.
+- Compacting the chat compacts the open conversation.
+
 ## 0.1.5 — 2026-12-17
 
 ### New
