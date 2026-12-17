@@ -58,7 +58,7 @@ export const state = () => api<State>('/state');
 export const models = () => api<ModelOption[]>('/chat/models');
 export const runCommand = <T>(name: string, input: Record<string, unknown>) => api<{ output: T }>(`/commands/${encodeURIComponent(name)}`, 'POST', input).then((r) => r.output);
 export const signedPerson = () => api<{ person: { id: string } | null }>('/session').then((s) => s.person?.id ?? null, () => null);
-const workOf = ({ counts, epics, loose, running, waiting, stuck }: ProjectState): StateWork | null => (counts && epics && loose && running && waiting && stuck ? { counts, epics, loose, running, waiting, stuck } : null);
+const workOf = ({ counts, epics, elsewhere, loose, running, waiting, stuck }: ProjectState): StateWork | null => (counts && epics && elsewhere && loose && running && waiting && stuck ? { counts, epics, elsewhere, loose, running, waiting, stuck } : null);
 export const projectWork = (projectId: string) => api<ProjectState>(`/projects/${encodeURIComponent(projectId)}/state?parts=work`).then(workOf);
 
 function eventsOf(block: string): Event[] {

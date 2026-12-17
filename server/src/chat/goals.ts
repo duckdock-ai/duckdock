@@ -31,7 +31,7 @@ type Ended = Exclude<GoalStatus, 'active'>;
 
 const scopeOf = (goal: Pick<LeadGoal, 'project_id' | 'epic_id'>): Task[] =>
   (goal.epic_id ? epicTasks(goal.epic_id) : projectTasks(goal.project_id).filter((task) => task.kind !== 'epic' && !task.archived));
-const covers = (goal: Pick<LeadGoal, 'project_id' | 'epic_id'>, task: Task): boolean => task.project_id === goal.project_id && (!goal.epic_id || task.parent_id === goal.epic_id);
+const covers = (goal: Pick<LeadGoal, 'project_id' | 'epic_id'>, task: Task): boolean => (goal.epic_id ? task.parent_id === goal.epic_id : task.project_id === goal.project_id);
 
 function clockToday(hours: number, minutes: number, now: number): number {
   const at = new Date(now);
@@ -72,7 +72,7 @@ function reportOf(goal: LeadGoal, why: string): string {
   const scope = scopeOf(goal);
   const ids = new Set(scope.map((task) => task.id));
   const now = Date.now();
-  const done = finishedWithin({ since: goal.started, until: now + 1 }, goal.project_id).filter((one) => ids.has(one.id)).map((one) => one.title);
+  const done = finishedWithin({ since: goal.started, until: now + 1 }, goal.epic_id ? undefined : goal.project_id).filter((one) => ids.has(one.id)).map((one) => one.title);
   const left = scope.filter((task) => task.status !== 'done').map((task) => m().goal.leftTask(task.title, m().statusNames[task.status]));
   const decisions = scope.flatMap((task) => { const waits = waitingOf(task); return waits ? [m().goal.decision(task.title, m().waitKinds[waits.kind])] : []; });
   const minutes = Math.round((now - goal.started) / MINUTE_MS);
