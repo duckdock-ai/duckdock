@@ -494,6 +494,14 @@ The direction is one way and explicit. DuckDock never applies the files by itsel
 
 A key that shows up in what an agent or a command prints is hidden before DuckDock stores or shows it: every line of the task feed (tool calls and their output, failures), every chat line and the live draft of the lead agent, notices, the refusal text of a command, the output of a process as people read it, and the log. One module does it (`server/src/platform/redact.ts`) from rules kept as data in `server/src/platform/secretShapes.shared.ts`: the shapes of provider keys and tokens (also used by the secrets step of the gate), a private key block, a signed token, and a value after a name such as token, secret, password or key when it looks random. A hash, a commit id, a UUID, a path and a plain word stay. The key is replaced by `[hidden key]`. What an agent itself reads from a tool is left whole: an agent that reads a file and writes it back would otherwise write the placeholder over the real value.
 
+## Examples: did it get better
+
+A person saves a finished task that went well as an example (`server/src/evals/`, the commands `eval.*`), and a change to a pipeline, an agent's instructions or a skill is checked on the examples before it is accepted. Nothing here is a second runner: the examples are a suite of the evals battery (`evals/src/cases/`), checked by its grader check and run by its orchestrator and worker in a separate DuckDock per trial, started by the server as a child process.
+
+- An example replays its task from the commit it started from (`tasks.start_commit`) with no way to the answer: the cell's repository is a `git archive` of that commit in a fresh `git init`, so it holds no later commit, no task branch and no pull request; the project's knowledge and pipelines come through an export of the project taken as of the moment the task's first run started (`archiveAsOf` in `server/src/evals/caseArchive.ts`): pages written later or by the task itself are left out, and a page edited later is rolled back to its version at that moment.
+- The checks are commands that pass or fail with the tail of their output as the reason; the tests the merged change touched are placed into the tree before they run. A new or edited example checks itself: it must fail without the change and pass with it, twice; one that passes only once is unsteady and left out of checks. The acceptance criteria are kept as a rubric; no model judges by them in this slice.
+- A check costs money, so it never starts by itself. Its price is shown first (`eval.estimate`: what the example tasks spent, priced at the chosen model), it stops starting examples at its budget, it runs one trial per example and adds trials only where the before and after differ.
+
 ## What we do not do
 
 - A board does not get its own statuses and its own tasks: it is a view of the shared tasks.

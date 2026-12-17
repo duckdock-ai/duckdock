@@ -1,14 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { MODEL_ALIASES } from '../../server/src/agents/prices.js';
 import { command, read, type Instance } from './duckdock.js';
 import { InfraError } from './lib/shell.js';
 import { SCRIPTED_MODEL } from './lib/scriptedModel.js';
 
-export const RUNTIMES = ['duckdock', 'claude-code', 'codex', 'openai-compatible'] as const;
+export const RUNTIMES = ['duckdock', 'claude-code', 'codex', 'openai-compatible', 'connection'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
 export const runtimeShape = z.enum(RUNTIMES);
 export const MODEL_KEY = 'EVAL_ANTHROPIC_API_KEY';
 export const OPENAI_KEY = 'EVAL_OPENAI_API_KEY';
+export const CONNECTION_FILE = 'EVAL_CONNECTION';
+export const CONNECTION_SECRET = 'EVAL_CONNECTION_SECRET';
+const OWN_CONNECTION = 'connection';
+export const BATTERY_RUNTIMES: readonly Runtime[] = RUNTIMES.filter((runtime) => runtime !== OWN_CONNECTION);
 const OPENAI_COMPATIBLE = 'openai-compatible';
 const OWN_RUNTIME = 'duckdock';
 const ANTHROPIC_RUNTIME = 'claude-code';
@@ -19,7 +24,16 @@ const DOUBT_MODEL = 'doubt_model';
 
 export class Skipped extends Error {}
 
-export interface RuntimePlan { runtime: Runtime; model: string; key: string; scriptedUrl: string | null; baseUrl: string; openaiKey: string }
+const connectionShape = z.object({ name: z.string(), runtime: z.string(), auth: z.string(), provider: z.string().default(''), base_url: z.string().default(''), models: z.string().default(''), agent_runtime: z.string() });
+export type ConnectionPlan = z.infer<typeof connectionShape> & { secret: string };
+
+export function connectionPlan(): ConnectionPlan | null {
+  const file = process.env[CONNECTION_FILE];
+  if (!file) return null;
+  return { ...connectionShape.parse(JSON.parse(readFileSync(file, 'utf8'))), secret: process.env[CONNECTION_SECRET] ?? '' };
+}
+
+export interface RuntimePlan { runtime: Runtime; model: string; key: string; scriptedUrl: string | null; baseUrl: string; openaiKey: string; connection: ConnectionPlan | null }
 
 const agentsShape = z.object({ agents: z.array(z.object({ id: z.string(), name: z.string() })), runtimes: z.array(z.object({ id: z.string(), available: z.boolean() })) });
 const made = z.object({ id: z.string() });
@@ -70,8 +84,19 @@ function workerModel(plan: RuntimePlan): string {
   return plan.model;
 }
 
+async function ownConnection(instance: Instance, plan: RuntimePlan, agents: z.infer<typeof agentsShape>['agents']): Promise<void> {
+  const given = plan.connection;
+  if (!given) throw new Skipped(`the ${OWN_CONNECTION} runtime needs ${CONNECTION_FILE}, a file with the connection to copy, and its secret in ${CONNECTION_SECRET} when it has one`);
+  const { secret, agent_runtime: runtime, ...fields } = given;
+  const { id } = await command(instance, 'connection.create', { ...fields, ...(secret ? { secret } : {}) }, made);
+  await checked(instance, id, given.name);
+  for (const agent of agents) await command(instance, 'agent.update', { id: agent.id, runtime, connection_id: id, ...(plan.model ? { model: plan.model } : {}) }, z.unknown());
+  await command(instance, 'settings.set', { [LEAD_RUNTIME]: runtime, [LEAD_CONNECTION]: id, ...(plan.model ? { [LEAD_MODEL]: plan.model, [DOUBT_MODEL]: plan.model } : {}) }, z.unknown());
+}
+
 export async function setUpRuntime(instance: Instance, plan: RuntimePlan): Promise<void> {
   const seen = await read(instance, '/api/state', agentsShape);
+  if (plan.runtime === OWN_CONNECTION) return ownConnection(instance, plan, seen.agents);
   if (plan.runtime === OPENAI_COMPATIBLE) return openaiCompatible(instance, plan, seen.agents);
   if (!seen.runtimes.find((one) => one.id === plan.runtime)?.available) throw new Skipped('DuckDock reports this runtime as not available on this machine');
   if (plan.runtime === 'duckdock' && !plan.scriptedUrl && !plan.key) throw new Skipped(`DuckDock's own runtime calls the model API directly and needs an Anthropic API key in ${MODEL_KEY}`);

@@ -1427,6 +1427,11 @@ const ru = {
     flaky: (scores: string, notes: string) => `Влитое изменение то проходит, то нет (баллы ${scores}): тест нестабилен. Пример не участвует в проверках, пока это не исправить.\n${notes}`,
     checkBroken: (said: string) => `Проверку не удалось провести: ${said}`,
     checkInterrupted: 'Проверку прервал перезапуск DuckDock. Запустите её снова',
+    noReadyExamples: 'Нет готовых примеров: сохраните законченную задачу как пример и дождитесь, пока он проверит себя',
+    runBusy: 'Проверка на примерах в этом проекте уже идёт',
+    runMissing: 'Такой проверки нет',
+    connectionMissing: 'Нет рабочего подключения к модели: проверке не на чем идти',
+    runInterrupted: 'Проверку прервал перезапуск DuckDock',
   },
 
   improveUnsure: (confidence: number) => `агент не уверен, что это поможет (${confidence})`,
@@ -3036,6 +3041,11 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     flaky: (scores: string, notes: string) => `The merged change passes one time and fails the other (scores ${scores}): the test is unsteady. The example stays out of checks until that is fixed.\n${notes}`,
     checkBroken: (said: string) => `The check could not run: ${said}`,
     checkInterrupted: 'A restart of DuckDock stopped the check. Run it again',
+    noReadyExamples: 'There are no ready examples: save a finished task as an example and let it check itself',
+    runBusy: 'A check on the examples of this project is already running',
+    runMissing: 'There is no such check',
+    connectionMissing: 'There is no working model connection to run the check on',
+    runInterrupted: 'A restart of DuckDock stopped the check',
   },
 
   improveUnsure: (confidence) => `the agent is not sure it helps (${confidence})`,

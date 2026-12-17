@@ -333,6 +333,12 @@ const ru = {
     save: 'Сохранить и проверить', checkAgain: 'Проверить снова', remove: 'Удалить пример', removeConfirm: 'Удалить этот пример? Прошлые проверки сохранят свои итоги.',
     saved: 'Пример сохранён, DuckDock его проверяет', made: 'Сохранено как пример, DuckDock его проверяет', openTask: 'Открыть задачу',
     makeCase: 'Сохранить как пример',
+    runs: 'Проверки', runsHint: 'Каждая проверка повторяет примеры в отдельном DuckDock на выбранной модели и смотрит, проходят ли они.',
+    runStates: { running: 'Идёт', done: 'Готово', stopped: 'Остановлена', failed: 'Не удалась' },
+    runLine: (examples: number, trials: number) => `${examples} ${pluralWord('ru', examples, { one: 'пример', few: 'примера', many: 'примеров', other: 'примера' })} · ${trials} ${pluralWord('ru', trials, { one: 'прогон', few: 'прогона', many: 'прогонов', other: 'прогона' })}`,
+    spentOf: (spent: string, budget: string) => `потрачено ${spent} из ${budget}`,
+    budgetHit: 'остановлена бюджетом',
+    stop: 'Остановить',
   },
 
   week: {
@@ -3003,6 +3009,12 @@ const en: Dict = {
     save: 'Save and check', checkAgain: 'Check again', remove: 'Delete example', removeConfirm: 'Delete this example? Past checks keep their results.',
     saved: 'Example saved, DuckDock is checking it', made: 'Saved as an example, DuckDock is checking it', openTask: 'Open task',
     makeCase: 'Save as an example',
+    runs: 'Checks', runsHint: 'Each check replays the examples in a separate DuckDock on the chosen model and sees whether they pass.',
+    runStates: { running: 'Running', done: 'Done', stopped: 'Stopped', failed: 'Failed' },
+    runLine: (examples: number, trials: number) => `${examples} ${examples === 1 ? 'example' : 'examples'} · ${trials} ${trials === 1 ? 'run' : 'runs'}`,
+    spentOf: (spent: string, budget: string) => `spent ${spent} of ${budget}`,
+    budgetHit: 'stopped by the budget',
+    stop: 'Stop',
   },
 
   week: {
