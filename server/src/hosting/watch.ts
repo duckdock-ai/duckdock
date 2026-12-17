@@ -62,7 +62,7 @@ function noteTried(task: Task, problems: WatchProblem[]): WatchProblem[] {
   return problems.map((one) => (one.fixing ? { ...one, fixing: false, tried: [...one.tried, summary || m().watchTriedNothing].slice(-TRIED_KEPT) } : one));
 }
 
-async function baseConflict(task: Task, pull: PullRequestRow, fresh: PullRead, limits: WatchLimits): Promise<Found | null> {
+export async function baseConflict(task: Task, pull: PullRequestRow, fresh: PullRead, limits: WatchLimits): Promise<Found | null> {
   const sign = `conflict@${fresh.head.sha}`;
   const merged = await mergeBase(task, pull, limits);
   const found = { key: CONFLICT_KEY, sign, kind: 'conflict' as const, title: pull.base_ref, flaky: '' };

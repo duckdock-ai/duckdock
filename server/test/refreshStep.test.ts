@@ -3,7 +3,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { seal } from '../src/agents/connections.js';
-import { createProject, createServiceConnection, createTask, deleteServiceConnection, openedByStep, setServiceConnection, setTask, type Stage, type Task } from '../src/db.js';
+import { existsSync } from 'node:fs';
+import { createProject, createServiceConnection, createTask, deleteServiceConnection, listEvents, openedByStep, pullsOfTask, setServiceConnection, setTask, type Stage, type Task } from '../src/db.js';
+import { baseConflict } from '../src/hosting/watch.js';
+import type { PullRead } from '../src/hosting/github.js';
+import { limitsOf } from '../src/hosting/watchLimits.js';
 import { freshGate, refreshStep } from '../src/hosting/refreshStep.js';
 import { evidenceValue } from '../src/flows/evidence.js';
 import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
@@ -128,7 +132,7 @@ test('a base that moves again while CI runs is merged again before anything pass
 test('a conflict with the base goes back to the worker with the files', async () => {
   const { task, worktree } = branchTask('shared.txt');
   conclusions.set(headOf(worktree, 'HEAD'), 'success');
-  moveBase('shared.txt', 'the base says otherwise\n');
+  moveBase('shared.txt', `the base says otherwise ${made}\n`);
   const done = await step(task);
   expect(outcome(done)).toBe('conflict');
   expect(done.kind === RESULT.ends && done.input).toContain('shared.txt');
@@ -162,4 +166,89 @@ test('the gate catches green on an old base without changing the branch', async 
 test('the gate does not pass while CI on the head still runs', async () => {
   const { task } = branchTask();
   expect(outcome(await gate(task))).toBe('stale');
+}, TEST_WITHIN_MS);
+
+const history = (task: Task) => listEvents(task.id).map((one) => one.text).join('\n');
+const merging = (worktree: string) => existsSync(join(worktree, '.git', 'MERGE_HEAD'));
+const pushElsewhere = () => {
+  const other = clone();
+  git(other, 'checkout', '-q', BRANCH);
+  commit(other, 'elsewhere.txt', 'pushed by someone else\n');
+  git(other, 'push', '-q', 'origin', BRANCH);
+  return headOf(origin, BRANCH);
+};
+
+test('a clean merge of the base is pushed without force and said in the history', async () => {
+  const { task, worktree } = branchTask();
+  const old = headOf(worktree, 'HEAD');
+  moveBase('calm.txt', 'calm water\n');
+  expect((await step(task)).kind).toBe(RESULT.waits);
+  const pushed = headOf(origin, BRANCH);
+  expect(git(worktree, 'merge-base', '--is-ancestor', old, pushed)).toBe('');
+  expect(history(task)).toContain(m().refreshMerged(BASE, pushed.slice(0, 7)));
+}, TEST_WITHIN_MS);
+
+test('a conflict in files only a person changes is held for a person and the merge is undone', async () => {
+  const { task, worktree } = branchTask('AGENTS.md');
+  const old = headOf(worktree, 'HEAD');
+  moveBase('AGENTS.md', `the base says otherwise ${made}\n`);
+  const done = await step(task);
+  expect(done.kind).toBe(RESULT.holds);
+  expect(done.kind === RESULT.holds && done.text).toBe(m().refreshProtected('Refresh', 'AGENTS.md'));
+  expect(merging(worktree)).toBe(false);
+  expect(headOf(origin, BRANCH)).toBe(old);
+}, TEST_WITHIN_MS);
+
+test('a refused push is held with the reason and never forced over the branch', async () => {
+  const { task } = branchTask();
+  moveBase('ripple.txt', 'ripple\n');
+  const theirs = pushElsewhere();
+  const done = await step(task);
+  expect(done.kind).toBe(RESULT.holds);
+  expect(done.kind === RESULT.holds && done.text).toContain(REPO);
+  expect(headOf(origin, BRANCH)).toBe(theirs);
+}, TEST_WITHIN_MS);
+
+const watchPull = (task: Task) => pullsOfTask(task.id)[0] ?? (() => { throw new Error('no pull'); })();
+const freshOf = (worktree: string): PullRead => ({ head: { sha: headOf(worktree, 'HEAD') } }) as PullRead;
+const watchBase = (task: Task, worktree: string) => baseConflict(task, { ...watchPull(task), base_ref: BASE }, freshOf(worktree), limitsOf());
+
+test('the watch merges a clean base, pushes without force and settles the conflict', async () => {
+  const { task, worktree } = branchTask();
+  const old = headOf(worktree, 'HEAD');
+  moveBase('reeds.txt', 'reeds\n');
+  const found = await watchBase(task, worktree);
+  expect(found).toMatchObject({ key: 'conflict', sign: `conflict@${old}`, kind: 'conflict', title: BASE, detail: '', person: '', settled: m().watchBaseMerged(BASE) });
+  expect(git(worktree, 'merge-base', '--is-ancestor', old, headOf(origin, BRANCH))).toBe('');
+  expect(git(worktree, 'merge-base', '--is-ancestor', headOf(origin, BASE), headOf(origin, BRANCH))).toBe('');
+  expect(history(task)).toContain(m().watchBaseMerged(BASE));
+}, TEST_WITHIN_MS);
+
+test('the watch sends a conflict with the base to the agent with the files', async () => {
+  const { task, worktree } = branchTask('shared.txt');
+  moveBase('shared.txt', `the base says otherwise ${made}\n`);
+  const found = await watchBase(task, worktree);
+  expect(found).toMatchObject({ key: 'conflict', kind: 'conflict', title: BASE, detail: 'shared.txt', person: '', files: ['shared.txt'] });
+  expect(found?.settled).toBeUndefined();
+}, TEST_WITHIN_MS);
+
+test('the watch hands a conflict in files only a person changes to the person and undoes the merge', async () => {
+  const { task, worktree } = branchTask('AGENTS.md');
+  const old = headOf(worktree, 'HEAD');
+  moveBase('AGENTS.md', `the base says otherwise ${made}\n`);
+  const found = await watchBase(task, worktree);
+  expect(found).toMatchObject({ detail: 'AGENTS.md', person: m().watchProtectedReason, files: ['AGENTS.md'] });
+  expect(merging(worktree)).toBe(false);
+  expect(headOf(origin, BRANCH)).toBe(old);
+}, TEST_WITHIN_MS);
+
+test('the watch hands a refused push to the person and never forces the branch', async () => {
+  const { task, worktree } = branchTask();
+  moveBase('lily.txt', 'lily\n');
+  const theirs = pushElsewhere();
+  const found = await watchBase(task, worktree);
+  expect(found?.person).toBe(m().watchProtectedReason);
+  expect(found?.detail).toContain(REPO);
+  expect(found?.settled).toBeUndefined();
+  expect(headOf(origin, BRANCH)).toBe(theirs);
 }, TEST_WITHIN_MS);
