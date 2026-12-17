@@ -7,7 +7,7 @@ import { unguarded, type Quiet } from './modelRetry.js';
 import { openaiEffort, UNKNOWN_SHAPE, type ModelShape } from './modelEffort.js';
 
 const toolInput = z.record(z.string(), z.unknown());
-const dataUrl = (type: string, data: string) => `data:${type};base64,${data}`;
+export const dataUrl = (type: string, data: string) => `data:${type};base64,${data}`;
 
 function userItems(parts: Part[]): ResponseInputItem[] {
   const results: ResponseInputItem[] = parts.flatMap((p) => (p.type === 'tool_result' ? [{ type: 'function_call_output' as const, call_id: p.id, output: p.isError ? `Error: ${p.text}` : p.text }] : []));

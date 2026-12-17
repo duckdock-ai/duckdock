@@ -27,8 +27,10 @@ export interface NativeTool {
   effect?: 'read' | 'write' | 'destructive';
   loaded?: boolean;
   inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] };
-  run(args: Record<string, unknown>): string | Promise<string>;
+  run(args: Record<string, unknown>): ToolReply | Promise<ToolReply>;
 }
+export type ToolReply = string | { text: string; pictures: Picture[] };
+export const replyText = (reply: ToolReply): string => (typeof reply === 'string' ? reply : reply.text);
 
 export interface Inbox { take(): Steered[] }
 
@@ -146,7 +148,7 @@ export function handleAgentEvent<C>(handlers: AgentEventHandlers<C>, ev: AgentEv
   }
 }
 
-export const RUNTIME_NEEDS = ['guard', 'turnLimit', 'subagentLimit', 'readOnly', 'isolation', 'hosts', 'askPerson', 'tokens'] as const;
+export const RUNTIME_NEEDS = ['guard', 'turnLimit', 'subagentLimit', 'readOnly', 'isolation', 'hosts', 'askPerson', 'tokens', 'pictures'] as const;
 export type RuntimeNeed = typeof RUNTIME_NEEDS[number];
 export const SANDBOXED_NEEDS: ReadonlySet<RuntimeNeed> = new Set(['isolation', 'readOnly', 'hosts']);
 export interface RuntimeCommand { name: string; description: string; hint: string }

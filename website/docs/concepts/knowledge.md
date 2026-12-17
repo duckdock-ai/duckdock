@@ -116,10 +116,41 @@ a list of globs (README and `docs/` by default). `AGENTS.md` and `CLAUDE.md` are
 as rules already. A file is read again only when its content on the main branch changes: when DuckDock
 starts, when a task starts and when a task is done.
 
-Markdown and text, PDF and Word (DOCX) are read out of the box; a [plugin](./skills-and-plugins.md) adds other
-formats with `api.documentParser`. A Word document is read as plain text. A PDF keeps its page numbers, so a finding cites the page (`section p12:
-page 12`). A scanned PDF without a text layer, an encrypted file or one over 20 MB is listed as left out, with
-the reason, in <Label>Knowledge</Label> → search.
+These formats are read out of the box; a [plugin](./skills-and-plugins.md) adds others with `api.documentParser`:
+
+| Format | How it is read |
+|---|---|
+| Markdown and text (`.md`, `.txt`, `.rst`, `.adoc`) | As written; headings become the sections of the search. |
+| PDF | Page by page, so a finding cites the page (`section p12: page 12`). A scanned page is read by the pictures model. |
+| Word (`.docx`) | As plain text, with its pictures read by the pictures model. |
+| Excel (`.xlsx`) and CSV (`.csv`, `.tsv`) | Every sheet becomes a table under its name, up to 2,000 rows and 60 columns. |
+| PowerPoint (`.pptx`) | Slide by slide, in the order of the deck: the title, the text, the tables, the pictures and the speaker notes. |
+| HTML (`.html`) | Headings, lists, tables and code; scripts, navigation and hidden text are left out. |
+| Pictures and screenshots (`.png`, `.jpg`, `.gif`, `.webp`) | A description and the text in the picture, written by the pictures model. |
+
+An encrypted file or one over 20 MB is listed as left out, with the reason.
+
+#### Pictures and scanned pages
+
+Pictures are read by a model that sees pictures, once: when the document is added or changes. The model writes what
+the picture shows and every word in it, or the text of a scanned page, and that text is searched like any other. A
+picture that was read once is never read again, in any project. The original stays in the repository: an agent
+that reads a picture with `memory_read` gets the description and the picture itself, and
+<Label>Knowledge</Label> → search opens it.
+
+Reading pictures is paid background work, so it is off until you choose a model for it: <Label>Settings</Label> →
+<Label>Service models</Label> → <Label>Pictures</Label> (the role `pictures` of `serviceModel.set`). It runs
+through your connections and counts in the spend of the project and of the connection; when the budget of the
+project or the connection is spent, it stops and goes on later. A document with more pictures and scanned pages
+than <Setting>knowledge_pictures_cap</Setting> (20) waits with the estimated price until you press
+<Label>Read them</Label> (`knowledge.document_read`).
+
+#### How a document was read
+
+In <Label>Knowledge</Label> → search every document opens to show how it was read: its parts and pages, what the
+pictures model read, and what was left out and why: a picture too small or in a format a model does not take, a
+sheet cut at the limit, hidden text of a page, pictures a page only links to, no pictures model, a spent budget, a
+failed reading, or pictures waiting for your yes.
 
 ### Knowledge about the files an agent touches
 

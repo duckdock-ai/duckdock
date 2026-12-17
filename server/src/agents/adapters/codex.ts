@@ -195,7 +195,10 @@ function launchOf(spec: RunSpec, args: string[], env: Record<string, string>, pl
   return { ...launch, ...throughPlace(spec.at, launch, { interactive: false, env: madeNames(launch.env), cwd: spec.cwd }) };
 }
 
-const codexMeets = (need: RuntimeNeed): boolean => (need === 'guard' ? Bun.which('curl') !== null : !SANDBOXED_NEEDS.has(need) || sandboxReady());
+const codexMeets = (need: RuntimeNeed): boolean => {
+  if (need === 'pictures') return false;
+  return need === 'guard' ? Bun.which('curl') !== null : !SANDBOXED_NEEDS.has(need) || sandboxReady();
+};
 
 export const codex: AgentRuntime = {
   id: 'codex',

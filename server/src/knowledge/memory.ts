@@ -9,6 +9,8 @@ import { linkedPages, pageLink } from './links.shared.js';
 import { gist, joinSections, mergeSections, splitSections } from './sections.shared.js';
 import { hitsText, plain, searchKnowledge, wordsOf, type KnowledgeHit, type SearchAsked } from './search.js';
 import { knowledgeSources, outlineIndexed, pageLabel, readIndexed, registerSource } from './sources.js';
+import { withOriginalPicture } from './documents.js';
+import type { ToolReply } from '../agents/adapters/types.js';
 import { m } from '../platform/i18n.js';
 import type { RunOutcome } from '../flows/runtools.js';
 
@@ -208,7 +210,7 @@ export interface DockTool {
   roles?: RunRole[];
   description: string;
   inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] };
-  run(args: Record<string, unknown>, ctx: ToolContext): string | Promise<string>;
+  run(args: Record<string, unknown>, ctx: ToolContext): ToolReply | Promise<ToolReply>;
 }
 
 
@@ -223,12 +225,12 @@ export const memoryTools: DockTool[] = [
   },
   {
     name: 'memory_read',
-    description: 'Read a finding by its id: a knowledge page, a document of the repository, a past task or an earlier conversation. For a long one call memory_outline first and pass `section` to read only the part you need.',
+    description: 'Read a finding by its id: a knowledge page, a document of the repository, a past task or an earlier conversation. For a long one call memory_outline first and pass `section` to read only the part you need. A picture of the repository comes with its description, the text read from it and the picture itself.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The id in brackets from memory_search, the index or the start of the task' }, section: { type: 'string', description: 'Section id from memory_outline or memory_search' } }, required: ['id'] },
     run: ({ id, section }, ctx) => {
       const e = seenPage(String(id), ctx.taskId);
       const part = typeof section === 'string' && section ? section : undefined;
-      if (!e || e.project_id !== ctx.projectId) return readIndexed(ctx.projectId, String(id), viewerOf(ctx), part) ?? m().memoryNotFound;
+      if (!e || e.project_id !== ctx.projectId) { const found = readIndexed(ctx.projectId, String(id), viewerOf(ctx), part); return found === null ? m().memoryNotFound : withOriginalPicture(ctx.projectId, String(id), found); }
       return part ? readSection(e, part) : readEntry(e);
     },
   },

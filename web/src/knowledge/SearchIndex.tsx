@@ -114,7 +114,7 @@ function SearchSetup({ projectId, status, onClose, notify }: { projectId: string
       <DialogHeader title={words.title} subtitle={words.about} onOpenChange={onClose} />
       <div className="form-body">
         <IndexFacts status={status} />
-        <SearchDocuments projectId={projectId} notify={notify} />
+        <SearchDocuments projectId={projectId} notify={notify} stamp={status} />
         {offered?.length
           ? <Selector label={words.termsModel} description={words.termsHint} options={modelOptions(offered, terms, words.termsOff)} value={terms} onChange={(v) => setTerms(v ?? '')} />
           : <TextInput label={words.termsModel} description={words.termsHint} placeholder="haiku" value={terms} onChange={(v) => setTerms(v.trim())} />}

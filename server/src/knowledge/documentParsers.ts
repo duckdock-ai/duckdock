@@ -1,19 +1,13 @@
 import { extname } from 'node:path';
+import { docxParser } from './docxParser.js';
+import { htmlParser } from './htmlParser.js';
+import { pdfParser } from './pdfParser.js';
+import { pictureParser } from './pictureFiles.js';
+import { csvParser, sheetParser } from './sheetParsers.js';
+import { slideParser } from './slideParser.js';
+import { messageOf, PICTURE_MARK, unreadable, type DocumentParser, type DocumentPicture, type ParsedDocument, type ReadDocument, type Where } from './documentShapes.shared.js';
 
-export const UNREADABLE = ['no_text', 'encrypted', 'failed', 'empty', 'too_large'] as const;
-export type Unreadable = (typeof UNREADABLE)[number];
-export interface DocumentPage { page: number; text: string }
-export type ParsedDocument =
-  | { kind: 'markdown'; text: string }
-  | { kind: 'pages'; pages: DocumentPage[] }
-  | { kind: 'unreadable'; reason: Unreadable; detail: string };
-export interface DocumentParser {
-  id: string;
-  name: string;
-  extensions: string[];
-  mimeTypes: string[];
-  parse(bytes: Uint8Array, name: string): Promise<ParsedDocument>;
-}
+export * from './documentShapes.shared.js';
 
 const parsers = new Map<string, DocumentParser>();
 const EXTENSION = /^\.[a-z0-9]+$/;
@@ -35,56 +29,50 @@ export function parserFor(name: string, mimeType = ''): DocumentParser | undefin
   return documentParsers().find((p) => p.extensions.includes(ext) || (!!mimeType && p.mimeTypes.includes(mimeType)));
 }
 
-const unreadable = (reason: Unreadable, detail = ''): ParsedDocument => ({ kind: 'unreadable', reason, detail });
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const hasText = (parsed: ReadDocument) => (parsed.kind === 'markdown' ? !!parsed.text.replace(PICTURE_MARK, '').trim() : parsed.pages.some((p) => p.text.trim()));
+
 export async function parseDocument(bytes: Uint8Array, name: string, mimeType = ''): Promise<ParsedDocument> {
   const parser = parserFor(name, mimeType);
   if (!parser) return unreadable('failed', `no reader for ${extname(name) || name}`);
   try {
     const parsed = await parser.parse(bytes, name);
-    if (parsed.kind === 'markdown' && !parsed.text.trim()) return unreadable('empty');
-    if (parsed.kind === 'pages' && !parsed.pages.some((p) => p.text.trim())) return unreadable('empty');
+    if (parsed.kind !== 'unreadable' && !hasText(parsed) && !parsed.pictures?.length) return unreadable('empty');
     return parsed;
   } catch (e) {
     return unreadable('failed', messageOf(e));
   }
 }
 
-registerDocumentParser({
+const placeLabel = (where: Where): string => (where.at === 'page' ? `on page ${where.n}` : where.at === 'slide' ? `on slide ${where.n}` : where.name);
+const pictureBlock = (picture: DocumentPicture, text: string) => (picture.read === 'scan' ? text : `Picture ${placeLabel(picture.where)}:\n${text}`);
+
+export function placePictures(parsed: ReadDocument, readings: (string | null)[]): ReadDocument {
+  const pictures = parsed.pictures ?? [];
+  const blockOf = (index: number) => { const picture = pictures[index]; const text = readings[index]; return picture && text ? pictureBlock(picture, text) : ''; };
+  if (parsed.kind === 'markdown') {
+    const marked = new Set([...parsed.text.matchAll(PICTURE_MARK)].map((found) => Number(found[1])));
+    const placed = parsed.text.replace(PICTURE_MARK, (_, index: string) => blockOf(Number(index)));
+    const rest = pictures.flatMap((_, index) => (marked.has(index) ? [] : [blockOf(index)])).filter(Boolean);
+    return { ...parsed, text: [placed.trim(), ...rest.map((block) => `## ${block.replace(/:\n/, '\n\n')}`)].filter(Boolean).join('\n\n') };
+  }
+  const pages = parsed.pages.map((page) => {
+    const blocks = pictures.flatMap((picture, index) => (picture.where.at === 'page' && picture.where.n === page.page ? [blockOf(index)] : [])).filter(Boolean);
+    return { ...page, text: [page.text, ...blocks].filter(Boolean).join('\n\n') };
+  });
+  return { ...parsed, pages };
+}
+
+export function textOnly(parsed: ParsedDocument): ParsedDocument {
+  if (parsed.kind === 'unreadable') return parsed;
+  const placed = placePictures(parsed, []);
+  return hasText(placed) ? placed : unreadable('no_text');
+}
+
+const TEXT_PARSER: DocumentParser = {
   id: 'text',
   name: 'Markdown and plain text',
   extensions: ['.md', '.markdown', '.mdx', '.txt', '.rst', '.adoc'],
   mimeTypes: ['text/markdown', 'text/plain'],
   parse: async (bytes) => ({ kind: 'markdown', text: new TextDecoder().decode(bytes) }),
-});
-
-const MIN_LETTERS_PER_PAGE = 20;
-const ENCRYPTED = 'PasswordException';
-const lineOf = (items: object[]) => items.map((item) => ('str' in item && typeof item.str === 'string' ? `${item.str}${'hasEOL' in item && item.hasEOL === true ? '\n' : ''}` : '')).join('');
-async function pdfPages(bytes: Uint8Array): Promise<ParsedDocument> {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const loading = pdfjs.getDocument({ data: new Uint8Array(bytes), disableFontFace: true, useSystemFonts: false });
-  try {
-    const doc = await loading.promise;
-    const pages: DocumentPage[] = [];
-    for (let n = 1; n <= doc.numPages; n++) {
-      const content = await (await doc.getPage(n)).getTextContent();
-      pages.push({ page: n, text: lineOf(content.items).replace(/[ \t]+\n/g, '\n').trim() });
-    }
-    const letters = pages.reduce((sum, p) => sum + (p.text.match(/\p{L}/gu)?.length ?? 0), 0);
-    if (letters < MIN_LETTERS_PER_PAGE * pages.length) return unreadable('no_text', String(pages.length));
-    return { kind: 'pages', pages };
-  } catch (e) {
-    return e instanceof Error && e.name === ENCRYPTED ? unreadable('encrypted') : unreadable('failed', messageOf(e));
-  } finally {
-    await loading.destroy();
-  }
-}
-registerDocumentParser({ id: 'pdf', name: 'PDF', extensions: ['.pdf'], mimeTypes: ['application/pdf'], parse: pdfPages });
-
-async function docxText(bytes: Uint8Array): Promise<ParsedDocument> {
-  const mammoth = await import('mammoth');
-  const extracted = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
-  return { kind: 'markdown', text: extracted.value.replace(/\n{3,}/g, '\n\n').trim() };
-}
-registerDocumentParser({ id: 'docx', name: 'Word (DOCX)', extensions: ['.docx'], mimeTypes: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'], parse: docxText });
+};
+for (const parser of [TEXT_PARSER, pdfParser, docxParser, sheetParser, csvParser, slideParser, htmlParser, pictureParser]) registerDocumentParser(parser);

@@ -1,3 +1,4 @@
+import { replyText } from '../src/agents/adapters/types.js';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,7 +47,7 @@ const contextNow = async (): Promise<string> => {
   const tool = runToolsOf(ctx).find((one) => one.name === 'task_context');
   if (!tool) throw new Error('a task agent has no task_context');
   expect(tool.loaded).toBe(true);
-  return tool.run({}, ctx);
+  return replyText(await tool.run({}, ctx));
 };
 
 test('task_context gives the ground truth of the task: brief, route and step, epic, done work, references and knowledge', async () => {
@@ -91,7 +92,7 @@ test('task_context names the decider each person step sets, and falls back to th
   const named = createTask({ project_id: project.id, title: 'Named', pipeline_id: stepped.id });
   const said = await (async () => {
     const tool = runToolsOf({ ...ctx, taskId: named.id }).find((one) => one.name === 'task_context');
-    return tool?.run({}, { ...ctx, taskId: named.id }) ?? '';
+    return tool ? replyText(await tool.run({}, { ...ctx, taskId: named.id })) : '';
   })();
   const lineOf = (step: string) => said.split('\n').find((line) => line.includes(`"${step}"`)) ?? '';
   expect(lineOf('Boris signs')).toContain('Boris');
