@@ -285,6 +285,7 @@ function usePerson(session: Session | null, where: { project_id: string; view: s
 }
 
 const NO_ACTIONS: TaskAction[] = [];
+const REPORT_NOTICES: string[] = ['budget', 'digest'];
 const actionsOf = (state: State): TaskAction[] => state.task_actions ?? NO_ACTIONS;
 
 export function App() {
@@ -306,7 +307,7 @@ export function App() {
   const setView = (next: View) => { withPanel(); go({ view: next, task: null }); };
   const openSettings = (section: Place) => { withPanel(); go({ view: section === SETTINGS_HOME ? 'settings' : sectionView(section), section, item: null, task: null }); };
   const [tabs, closeTab] = useTabs(project?.id, view);
-  const openNotice = (notice: Notice) => (notice.task_id ? showTask(notice.project_id, notice.task_id) : go({ ...(notice.project_id ? { project: notice.project_id } : {}), view: notice.kind === 'budget' ? 'week' : 'mine', task: null }));
+  const openNotice = (notice: Notice) => (notice.task_id ? showTask(notice.project_id, notice.task_id) : go({ ...(notice.project_id ? { project: notice.project_id } : {}), view: REPORT_NOTICES.includes(notice.kind) ? 'week' : 'mine', task: null }));
   const notices = useNotices(me, openNotice, (n) => `${t.notices.kinds[n.kind] ?? n.kind}: ${n.title}`);
   useTabSignal(unreadOf(notices).length);
   usePlugins(state?.plugins ?? NO_PLUGINS, notify);

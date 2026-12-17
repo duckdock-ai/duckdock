@@ -13,10 +13,7 @@ notification settings decide how you hear about them.
 
 Open <Label>For me</Label> on the rail. From top to bottom:
 
-1. **<Label>Digest</Label>.** A summary of the last 24 hours (see [The daily digest](#the-daily-digest)), with
-   <Label>Week</Label> to open the [Week view](./week.md), <Label>Set up</Label> for your settings and
-   <Label>Send to me</Label> to get it now.
-2. **<Label>Waiting for you</Label>.** One card per task that needs you, with the answer inside the card:
+1. **<Label>Waiting for you</Label>.** One card per task that needs you, with the answer inside the card:
 
    | Card | What you do |
    |---|---|
@@ -32,18 +29,21 @@ Open <Label>For me</Label> on the rail. From top to bottom:
    [watch](../concepts/step-types.md#watch) handed you with what it tried (<Label>Give back to the watch</Label>
    once you dealt with it), and a watched request that is green and waits for your merge.
 
-3. **<Label>Knowledge waiting for confirmation</Label>.** See [below](#knowledge-waiting-for-confirmation).
-4. **<Label>Problems agents reported</Label>.** What task agents marked as broken in their task or in the
+2. **<Label>Knowledge waiting for confirmation</Label>.** See [below](#knowledge-waiting-for-confirmation).
+3. **<Label>Problems agents reported</Label>.** What task agents marked as broken in their task or in the
    environment while they went on working, one group per task and one for the environment of the project; the
    same report is counted in one line. <Label>Dealt with</Label> closes a group. See
    [Reporting a broken task or environment](../concepts/agents-and-connections.md#reporting-a-broken-task-or-environment).
-5. **<Label>Harness improvements</Label>.** Proposals to change pipelines, prompts, skills or tools. See
+4. **<Label>Harness improvements</Label>.** Proposals to change pipelines, prompts, skills or tools. See
    [Improving the harness](./improvements.md).
-6. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**.
+5. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**.
 
 When people sign in to DuckDock, <Label>Whose tasks</Label> at the top switches between <Label>Mine</Label>
 (tasks you posted) and <Label>The whole team</Label>. When nothing waits, the page says so: the agents manage by
 themselves.
+
+The page holds only what needs you. What changed over the days is on <Label>State</Label> on the rail and in the
+[Week view](./week.md); the [daily digest](#the-daily-digest) comes through your channels.
 
 <Label>Open the task</Label> on a card shows the full report and the diff before you decide.
 
@@ -143,6 +143,6 @@ See
 | `notify.settings` | Your notification settings. |
 | `notify.save` | Change them. |
 | `notify.test` | Send a test message to your chat. |
-| `digest.today` | The digest of the last 24 hours, as the For me page shows it. |
+| `digest.today` | The digest of the last 24 hours. |
 | `digest.send` | Send the digest now through your channels. |
 | `memory.confirm`, `memory.discard` | Confirm or discard a page an agent wrote. |
