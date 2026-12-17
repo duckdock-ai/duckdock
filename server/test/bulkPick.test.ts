@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { bulkOffers, type BulkTask } from '../../web/src/tasks/bulkPick.js';
+import { bulkOffers, rowMoves, type BulkTask } from '../../web/src/tasks/bulkPick.js';
 import { pickRange } from '../../web/src/platform/pickRange.js';
 import { personMoves, type TaskState } from '../src/shapes/taskMoves.shared.js';
 
@@ -32,4 +32,11 @@ test('nothing is offered that no picked task can take', () => {
   expect(offer([task('b', 'backlog')], 'archive')).toBeUndefined();
   expect(offer([task('x', 'done', { archived: 1 })], 'backlog')).toBeUndefined();
   expect(offer([task('x', 'done', { archived: 1 })], 'restore')?.ready.map((x) => x.id)).toEqual(['x']);
+});
+
+test('a task row offers the same moves the board lets a person drag it to, and none for an epic or an archived task', () => {
+  expect(rowMoves(task('r', 'running'), personMoves)).toEqual(['backlog', 'blocked', 'done']);
+  expect(rowMoves(task('q', 'ready'), personMoves)).toEqual(['backlog', 'done']);
+  expect(rowMoves(task('e', 'backlog', { kind: 'epic' }), personMoves)).toEqual([]);
+  expect(rowMoves(task('a', 'done', { archived: 1 }), personMoves)).toEqual([]);
 });
