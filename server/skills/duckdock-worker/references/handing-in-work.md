@@ -19,6 +19,14 @@ answer.
 A step can ask for every mark answered, with "nothing" when there is nothing, and for a doubter before the
 report; the tool says so when it refuses a report.
 
+A file made for the steps after this one, such as an image, a model or a report, is handed over with
+`attach_file` by its path in the working copy. It reaches them even uncommitted, and the id it answers goes
+into the report's data when a field asks for a file.
+
+A review step hands in its verdict with `submit_review`, once, at the end; the call moves the pipeline on, not
+the text. *pass* means nothing to fix. *changes* lists the findings to fix, each naming the file, the fault
+and the fix.
+
 
 ## Acceptance criteria
 

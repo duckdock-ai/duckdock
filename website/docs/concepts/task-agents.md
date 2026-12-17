@@ -38,6 +38,14 @@ answer.
 A step can ask for every mark answered, with "nothing" when there is nothing, and for a doubter before the
 report; the tool says so when it refuses a report.
 
+A file made for the steps after this one, such as an image, a model or a report, is handed over with
+`attach_file` by its path in the working copy. It reaches them even uncommitted, and the id it answers goes
+into the report's data when a field asks for a file.
+
+A review step hands in its verdict with `submit_review`, once, at the end; the call moves the pipeline on, not
+the text. *pass* means nothing to fix. *changes* lists the findings to fix, each naming the file, the fault
+and the fix.
+
 ## Asking or deciding {#asking-or-deciding}
 
 The agent decides what the task, the code and the knowledge can settle, and asks a person only what only a
@@ -54,9 +62,20 @@ person can decide: a preference, a choice between designs, a change to something
   chosen and why.
 - A study too large to read itself goes to a read-only agent: `propose_task` with that agent, then
   `block_task` with kind task to wait for its answer.
-- Work outside the task is proposed with `propose_task`, not done.
-- When it cannot go on for another reason, `block_task` says why: another task must end first, a person must
-  give access, or something outside is down for a while.
+- Work outside the task is proposed with `propose_task`, not done. The description is self-contained: what,
+  where, how to check, and why. The proposed task waits in the backlog unless agents may start tasks in the
+  project; `same_epic` puts it into the epic of the current task.
+- When it cannot go on for another reason, `block_task` says why and ends the turn. With kind *task*, another
+  task must end first (`task_id`), and the task resumes in the same session with that task's result, or why it
+  failed. With *access*, a person must give access, a key or a tool. With *later*, something outside is down,
+  and the task comes back within the minutes given, a day at most. A question for a person is never a block:
+  it goes through `ask_operator`.
+- `ask_operator` is not for what the code can tell: the agent reads the code, or proposes a study.
+- When the task or its environment looks broken, `report_problem` tells a person without stopping: a file or
+  service the task names is missing, a key or connection does not work, a tool fails without an error, the
+  task contradicts itself or the project knowledge. The report goes to the person's *For me*, grouped with
+  other reports on the same task or environment. Nobody answers during the run, so the agent goes on with
+  what it can still do. A report never holds a secret value or the contents of a file.
 
 ## Project knowledge {#project-knowledge}
 
