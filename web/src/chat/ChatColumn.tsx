@@ -12,6 +12,7 @@ import { ModelMenu } from './ModelMenu';
 import { Resizer } from '../platform/Resizer';
 import type { Section } from '../platform/route';
 import { LeadBlob } from '../agents/Blob';
+import { GoalStrip, projectGoals } from '../shell/LeadGoal';
 
 const LEAD_SIZE = 24;
 interface ChatColumnProps {
@@ -38,7 +39,7 @@ export function ChatColumn({ me, project, state, tasks, onSettings, notify, onPa
         {onPanel && <button type="button" className="icon-btn" aria-label={t.app.panelOpen} title={t.app.panelOpen} onClick={onPanel}><NavIcon name="split" /></button>}
         {onHide && <button type="button" className="icon-btn tip chat-hide" aria-label={t.chat.hide} onClick={onHide}><NavIcon name="collapse" /></button>}
       </div>
-      {waiting}
+      <div className="chat-strips">{waiting}<GoalStrip goals={projectGoals(state, project.id, me)} notify={notify} /></div>
       <PluginSlot name="chat:top" props={{ project }} />
       <MainChat key={project.id} me={me} project={project} state={state} tasks={tasks} onSettings={onSettings} notify={notify} onBusy={setWorking} />
       <PluginSlot name="chat:bottom" props={{ project }} />
