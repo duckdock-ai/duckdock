@@ -29,8 +29,8 @@ const POSITION = /^(end|(after|before):[a-z][a-z0-9.-]*)$/;
 const MAX_SLOTS = 40;
 const uiTab = z.object({
   view: z.string().regex(VIEW_NAME),
-  title: z.object({ en: z.string().min(1).max(MAX_NAME_CHARS), ru: z.string().min(1).max(MAX_NAME_CHARS).optional() }),
-  tag: z.object({ en: z.string().min(1).max(MAX_TAG_CHARS), ru: z.string().min(1).max(MAX_TAG_CHARS).optional() }).optional(),
+  title: z.object({ en: z.string().min(1).max(MAX_NAME_CHARS) }),
+  tag: z.object({ en: z.string().min(1).max(MAX_TAG_CHARS) }).optional(),
   icon: z.string().max(MAX_ICON_CHARS).optional(),
   position: z.string().regex(POSITION).default('end'),
   override: z.string().regex(VIEW_NAME).optional(),

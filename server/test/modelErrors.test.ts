@@ -12,15 +12,11 @@ import type { AgentEvent } from '../src/agents/adapters/types.js';
 import { tmpdir } from 'node:os';
 import { isOverflow } from '../src/agents/adapters/duckdock/compaction.js';
 import { ModelError, ModelLimited, type ModelErrorKind, type ModelPort } from '../src/agents/adapters/duckdock/transcript.js';
-import { getLanguage, setLanguage, type Language } from '../src/platform/i18n.js';
 import { anthropicError, anthropicStreamError, drained, fakeModel, turnRequest, type Reply } from './fakeModel.js';
 
 const OUTPUT = 1000;
 const HOUR_S = 3600;
 const MS = 1000;
-const before = getLanguage();
-beforeAll(() => setLanguage('en'));
-afterAll(() => setLanguage(before));
 
 const ONCE = { ...RETRY_TIMING, retries: 0 };
 const turnAt = (url: string) => {
@@ -73,31 +69,23 @@ test('a provider that cannot be reached is a network failure', async () => {
   if (error instanceof ModelError) expect(error.kind).toBe('network');
 });
 
-test('an OpenAI context error is an overflow the compaction recognises in every language', () => {
+test('an OpenAI context error is an overflow the compaction recognises', () => {
   const sdk = OpenAI.APIError.generate(400, { error: { message: 'Your input exceeds the context window of this model.', type: 'invalid_request_error', code: 'context_length_exceeded' } }, undefined, new Headers());
-  for (const language of ['ru', 'en'] satisfies Language[]) {
-    setLanguage(language);
-    const error = modelErrorOf(sdk);
-    expect(error?.kind).toBe('context_overflow');
-    expect(isOverflow(error)).toBe(true);
-  }
-  setLanguage('en');
+  const error = modelErrorOf(sdk);
+  expect(error?.kind).toBe('context_overflow');
+  expect(isOverflow(error)).toBe(true);
 });
 
-test('the feed text of an account failure still marks the connection the same way in both languages', async () => {
+test('the feed text of an account failure still marks the connection', async () => {
   const expected: [Reply, string][] = [
     [anthropicError(401, 'authentication_error', 'invalid x-api-key'), 'rejected'],
     [anthropicError(400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API.'), 'billing'],
     [anthropicError(429, 'rate_limit_error', 'rate limited'), 'rate_limit'],
   ];
-  for (const language of ['ru', 'en'] satisfies Language[]) {
-    setLanguage(language);
-    for (const [reply, failure] of expected) {
-      const error = await failureFrom(reply);
-      expect(error instanceof Error ? failureOf(error.message) : '').toBe(failure);
-    }
+  for (const [reply, failure] of expected) {
+    const error = await failureFrom(reply);
+    expect(error instanceof Error ? failureOf(error.message) : '').toBe(failure);
   }
-  setLanguage('en');
 });
 
 test('a finished run and a failed check are judged by the kind of the model failure, and an overload that outlasted retries is no limit', async () => {

@@ -69,7 +69,7 @@ import { sectionView, type PanelView } from '../../../server/src/platform/screen
 import { deliver, received, type Shown, type StreamHandlers } from '../../../server/src/platform/stream.shared';
 import { screenHeld } from '../platform/unsaved';
 import { personBusy, personTouched } from '../platform/attention';
-import { dictionaries, I18nProvider, useT, type Dict, type Language } from '../platform/i18n';
+import { currentDict, I18nProvider, useT, type Dict } from '../platform/i18n';
 import { ProjectDialog } from '../projects/Modals';
 import { HostDialog, hostsView } from '../settings/HostOffer';
 import { PipelineEditor } from '../flows/PipelineEditor';
@@ -127,31 +127,10 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
 type Go = (change: Partial<Route>, replace?: boolean) => void;
 type Notify = (text: string, act?: () => void) => void;
 const RAIL_VIEWS = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'evals', 'customize'] as const;
-const LANGUAGE_KEY = 'duckdock-language';
-const browserLocale = (): string => navigator.languages[0] ?? navigator.language;
-const browserLanguage = (): Language => (browserLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en');
-function rememberedLanguage(): Language {
-  const kept = localStorage.getItem(LANGUAGE_KEY);
-  if (kept === 'en' || kept === 'ru') return kept;
-  return browserLanguage();
-}
-function useBrowserLanguage(state: State | null, session: Session | null, notify: Notify) {
-  const following = state !== null && !state.language_chosen && session?.manage === true;
-  const spoken = state?.language;
-  useEffect(() => {
-    if (following && spoken !== browserLanguage()) api('/commands/language.follow', 'POST', { locale: browserLocale() }).catch((e: Error) => notify(e.message));
-  }, [following, spoken, notify]);
-}
 function useServerTheme(state: State | null) {
   const theme = state?.theme;
   useEffect(() => { if (theme) showTheme(theme); }, [theme]);
 }
-function languageOf(state: State | null): Language {
-  if (!state) return rememberedLanguage();
-  if (!state.language_chosen) return browserLanguage();
-  return state.language === 'en' ? 'en' : 'ru';
-}
-
 function useToast() {
   const [toast, setToast] = useState<{ text: string; act?: () => void } | null>(null);
   const notify: Notify = useCallback((text, act) => { setToast({ text, act }); setTimeout(() => setToast(null), TOAST_MS); }, []);
@@ -206,18 +185,18 @@ function usePanelLayout(openTask: string | null) {
   return { layout, setLayout, withPanel };
 }
 
-function useAgentShows(me: string | null, language: Language, open: (shown: Shown) => void, notify: Notify, withPanel: () => void): [boolean, (on: boolean) => void] {
+function useAgentShows(me: string | null, open: (shown: Shown) => void, notify: Notify, withPanel: () => void): [boolean, (on: boolean) => void] {
   const [follow, setFollow] = useFollow();
   const onShow = useEffectEvent((shown: Shown) => {
     if (shown.person && shown.person !== me) return;
-    const words = dictionaries[language];
+    const words = currentDict();
     if (follow && !screenHeld() && !personBusy(WORK_AREA)) pointAt({ kind: shown.task ? 'task' : 'view', id: shown.task ?? shown.view, act: 'opens', shownFirst: true, go: () => open(shown), ...(shown.task ? {} : { text: words.pointer.opens(words.chat.agent, viewLabels(words)[shown.view]) }) });
     else notify(words.app.agentShows(viewLabels(words)[shown.view]), () => open(shown));
   });
   const onPoint = useEffectEvent((at: Pointed) => {
     if (at.person && at.person !== me) return;
     const free = follow && (replaying() || (!screenHeld() && !personBusy(WORK_AREA)));
-    const words = dictionaries[language];
+    const words = currentDict();
     const replayed = replayOf(at);
     if (replayed) {
       const { place } = replayed;
@@ -239,7 +218,7 @@ function useAgentShows(me: string | null, language: Language, open: (shown: Show
     const place = shown.draft ? placeOf(shown.draft) : null;
     if (!shown.draft) return;
     if (!place) { withPanel(); return; }
-    const words = dictionaries[language];
+    const words = currentDict();
     const go = () => open({ project_id: shown.project_id, person: shown.person, task: null, ...place });
     if (free) pointAt({ kind: 'view', id: place.view, act: 'opens', shownFirst: true, go, text: words.pointer.opens(words.chat.agent, viewLabels(words)[place.view]) });
     else notify(words.drafts.shows(words.chat.agent), go);
@@ -308,12 +287,8 @@ export function App() {
   const [session, reloadSession, unreachable] = useSession();
   const { me, signedIn, waitingPeople } = usePerson(session, whereOf(route));
   const { state, load, online } = useServerState(signedIn, notify, reloadSession);
-  const language = languageOf(state);
-  useBrowserLanguage(state, session, notify);
   useServerTheme(state);
-  const loaded = state !== null;
-  useEffect(() => { if (loaded) localStorage.setItem(LANGUAGE_KEY, language); }, [loaded, language]);
-  const t = dictionaries[language];
+  const t = currentDict();
   const { project, tasks } = useProject(state, route, go);
   const awake = useAwakeTasks(tasks);
   const setModal = (next: Modal) => go({ modal: next });
@@ -326,10 +301,10 @@ export function App() {
   useTabSignal(unreadOf(notices).length);
   usePlugins(state?.plugins ?? NO_PLUGINS, notify);
   const intro = useIntro(state, project, go, setLayout);
-  const [follow, setFollow] = useAgentShows(me, language, (shown) => { withPanel(); go({ ...(shown.project_id ? { project: shown.project_id } : {}), view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) }); }, notify, withPanel);
+  const [follow, setFollow] = useAgentShows(me, (shown) => { withPanel(); go({ ...(shown.project_id ? { project: shown.project_id } : {}), view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) }); }, notify, withPanel);
 
   const gate = gateScreen({ session, unreachable, loaded: state !== null, retry: reloadSession, onIn: () => { void reloadSession(); void load(); } });
-  if (gate || !state || !session) return <I18nProvider language={language}>{gate}</I18nProvider>;
+  if (gate || !state || !session) return <I18nProvider>{gate}</I18nProvider>;
 
   const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); go({ project: id, task: null, modal: null }); };
   const side = project ? layout : null;
@@ -341,12 +316,12 @@ export function App() {
   const across = <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} />;
 
   return (
-    <I18nProvider language={language}>
+    <I18nProvider>
       <PluginActionsProvider value={actionsOf(state)}>
       <MeContext.Provider value={me}>
       <LiveRefsProvider project={project} tasks={tasks}>
       <ConfirmHost />
-      <div className="app" key={language}>
+      <div className="app">
         {!online && <div className="offline" role="alert">{t.app.offline(<code>duckdock server start</code>)}</div>}
 
         <div className="frame">
@@ -390,7 +365,7 @@ interface PanelProps {
 function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, onClose, follow, onFollow, notify, notes, children }: PanelProps) {
   const t = useT();
   const labels = viewLabels(t);
-  const label = (v: View) => (isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : labels[v]);
+  const label = (v: View) => (isPluginView(v) ? viewTitle(state.plugins ?? [], v) : labels[v]);
   const iconOf = (v: View): IconName | undefined => { const icon = isPluginView(v) ? tabOf(state.plugins ?? [], v)?.tab.icon : v; return isIconName(icon) ? icon : undefined; };
   return (
     <div className="shell-main">
@@ -399,7 +374,7 @@ function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, o
           {across}
           <PluginSlot name="header-right" />
           {layout === 'panel' && <EnvironmentMarks state={state} project={project} notify={notify} />}
-          <Presence running={runningBy(state.tasks)} viewName={(v) => { const known = PANEL_VIEWS.find((one) => one === v); return known ? labels[known] : isPluginView(v) ? viewTitle(state.plugins ?? [], v, t.lang) : v; }} />
+          <Presence running={runningBy(state.tasks)} viewName={(v) => { const known = PANEL_VIEWS.find((one) => one === v); return known ? labels[known] : isPluginView(v) ? viewTitle(state.plugins ?? [], v) : v; }} />
         </PanelBar>
       )}
       <div className="panel-body work-area" onPointerDownCapture={personTouched} onKeyDownCapture={personTouched} onWheelCapture={personTouched}><PluginSlot name={`${view}:top`} /><DraftCard notify={notify} />{children}<PluginSlot name={`${view}:bottom`} /></div>
@@ -411,7 +386,6 @@ function Panel({ across, state, project, layout, onLayout, tabs, view, onPick, o
 type RailCounts = Partial<Record<PanelView, number>>;
 
 function RailButton({ item, plugins, view, lit, counts, labels, onView }: { item: NavItem; plugins: PluginShown[]; view: View; lit: View | null; counts: RailCounts; labels: Record<PanelView, string>; onView: (view: View) => void }) {
-  const t = useT();
   const built = RAIL_VIEWS.find((one) => one === item.view) ?? partView(item.view);
   if (built) {
     return (
@@ -421,10 +395,10 @@ function RailButton({ item, plugins, view, lit, counts, labels, onView }: { item
     );
   }
   const shown = pluginView(item.view);
-  const title = viewTitle(plugins, shown, t.lang);
+  const title = viewTitle(plugins, shown);
   const tab = tabOf(plugins, shown)?.tab;
   const icon = tab?.icon;
-  const tag = tab ? tabTag(tab, t.lang) : '';
+  const tag = tab ? tabTag(tab) : '';
   const label = tag ? `${title} · ${tag}` : title;
   return (
     <button className={view === shown ? 'active' : ''} aria-current={view === shown ? 'page' : undefined} aria-label={label} title={label} onClick={() => onView(shown)}>
@@ -489,10 +463,6 @@ function pluginScreen(plugins: PluginShown[], view: View, page: PageProps, gone:
 function Screen({ state, project, tasks, route, go, session, notify, onSession, onView, onAsk, onAddProject, intro, onIntro }: ScreenProps) {
   const { view } = route;
   const t = useT();
-  const language = languageOf(state);
-  const selectLanguage = (v: string | null) => {
-    if (v && (v !== language || !state.language_chosen)) api('/settings', 'PATCH', { language: v }).catch((e) => notify(e.message));
-  };
   const plugged = pluginScreen(state.plugins ?? [], view, { state, project, tasks, file: route.file, onFile: (file) => go({ file }, true), copy: route.copy, onCopy: (copy) => go({ copy, file: null }, true), notify }, t.plugins.viewGone);
   if (plugged) return plugged;
   const own = project && <ProjectScreen project={project} tasks={tasks} state={state} route={route} go={go} notify={notify} />;
@@ -501,9 +471,9 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
   if (view === 'settings') {
     return (
       <SettingsPage
-        state={state} project={project} section={route.section} item={route.item} language={language}
+        state={state} project={project} section={route.section} item={route.item}
         session={session} onSession={onSession}
-        onOpen={(section, item) => go({ section, item })} onProject={(id) => { localStorage.setItem('duckdock.project', id); go({ project: id, section: 'project', task: null }); }} onLanguage={selectLanguage} onClose={() => onView('mine')} notify={notify}
+        onOpen={(section, item) => go({ section, item })} onProject={(id) => { localStorage.setItem('duckdock.project', id); go({ project: id, section: 'project', task: null }); }} onClose={() => onView('mine')} notify={notify}
       />
     );
   }

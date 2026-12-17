@@ -4,9 +4,9 @@ export const PROSE_RULE_IDS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'] as cons
 export type ProseRule = (typeof PROSE_RULE_IDS)[number];
 export interface ProseFinding { rule: ProseRule; excerpt: string }
 
-const FILLER = /\b(seamless(?:ly)?|robust|leverag(?:e|es|ed|ing)|delv(?:e|es|ing)|crucial|comprehensive|cutting[- ]edge|game[- ]chang(?:er|ing)|state[- ]of[- ]the[- ]art|unlock(?:s|ing)? the power|elevat(?:e|es|ing)|empower(?:s|ing)?)\b|бесшовн\p{L}*|передов\p{L}* решени\p{L}*|раскры\p{L}* потенциал/giu;
-const NOT_JUST = /\bnot (?:just|only|merely) [^.,;]{1,60}, but\b|(?<!\p{L})не просто [^.,;]{1,60}, а(?!\p{L})|(?<!\p{L})не только [^.,;]{1,60}, но и(?!\p{L})/giu;
-const VAGUE = /\b(?:significantly|dramatically|greatly|much) (?:faster|better|smaller|slower)\b|(?<!\p{L})значительно (?:быстрее|лучше|меньше)(?!\p{L})/giu;
+const FILLER = /\b(seamless(?:ly)?|robust|leverag(?:e|es|ed|ing)|delv(?:e|es|ing)|crucial|comprehensive|cutting[- ]edge|game[- ]chang(?:er|ing)|state[- ]of[- ]the[- ]art|unlock(?:s|ing)? the power|elevat(?:e|es|ing)|empower(?:s|ing)?)\b/giu;
+const NOT_JUST = /\bnot (?:just|only|merely) [^.,;]{1,60}, but\b/giu;
+const VAGUE = /\b(?:significantly|dramatically|greatly|much) (?:faster|better|smaller|slower)\b/giu;
 const EXCERPT_CHARS = 60;
 const MAX_FINDINGS = 7;
 

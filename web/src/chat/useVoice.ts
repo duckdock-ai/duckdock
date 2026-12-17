@@ -7,7 +7,7 @@ import { spokenReply } from './spokenReply';
 const SPEECH_PAUSE = 1400;
 const SPOKEN_CHARS = 220;
 const LISTEN_AGAIN_MS = 350;
-const VOICE_KEY = 'duckdock.voice';
+const VOICE_LANG = 'en-US';
 
 export function speakable(markdown: string): string[] {
   const plain = markdown
@@ -35,8 +35,6 @@ interface VoiceOptions {
 
 export function useVoice({ conversation, busy, onPhrase, onPause, notify }: VoiceOptions) {
   const t = useT();
-  const [voice, setVoiceState] = useState(localStorage.getItem(VOICE_KEY) ?? '');
-  const setVoice = (lang: string) => { localStorage.setItem(VOICE_KEY, lang); setVoiceState(lang); };
   const [talk, setTalk] = useState(false);
   const [speaking, setSpeaking] = useState(0);
   const pause = useRef(0);
@@ -44,7 +42,7 @@ export function useVoice({ conversation, busy, onPhrase, onPause, notify }: Voic
   useEffect(() => { pauseEnd.current = onPause; });
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const dictation = useSpeechRecognition({
-    lang: voice || (t.time.locale === 'ru' ? 'ru-RU' : 'en-US'), continuous: true, interimResults: true,
+    lang: VOICE_LANG, continuous: true, interimResults: true,
     onTranscript: (_, isFinal) => { if (!isFinal) window.clearTimeout(pause.current); },
     onResult: (phrase) => {
       onPhrase(phrase);
@@ -54,15 +52,14 @@ export function useVoice({ conversation, busy, onPhrase, onPause, notify }: Voic
   });
   const { isListening, start, stop, abort } = dictation;
   const say = useCallback((text: string) => {
-    const lang = voice || (/[а-яё]/i.test(text) ? 'ru-RU' : 'en-US');
     for (const part of speakable(text)) {
       const u = new SpeechSynthesisUtterance(part);
-      u.lang = lang;
+      u.lang = VOICE_LANG;
       u.onend = u.onerror = () => setSpeaking((n) => Math.max(0, n - 1));
       setSpeaking((n) => n + 1);
       window.speechSynthesis.speak(u);
     }
-  }, [voice]);
+  }, []);
   useEffect(() => {
     if (!talk) return;
     return onChat((s) => { const reply = spokenReply(s, conversation); if (reply !== null) say(reply); });
@@ -85,5 +82,5 @@ export function useVoice({ conversation, busy, onPhrase, onPause, notify }: Voic
     window.clearTimeout(pause.current);
     if (isListening) { if (talk) abort(); else stop(); }
   };
-  return { voice, setVoice, talk, toggleTalk, speaking, canSpeak, dictation, stopHearing };
+  return { talk, toggleTalk, speaking, canSpeak, dictation, stopHearing };
 }

@@ -308,6 +308,11 @@ button.link:hover { text-decoration: underline; }
 .chat-waiting svg { flex: none; width: 14px; height: 14px; color: var(--color-text-secondary); }
 .relied-on { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--spacing-2); margin: var(--spacing-1) 0 0; color: var(--color-text-secondary); font-size: 12.5px; }
 .relied-on .link { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-emphasized); text-underline-offset: 3px; }
+.chat-file { display: inline-flex; align-items: center; gap: var(--spacing-1); max-width: 240px; height: 32px; padding: 0 var(--spacing-2); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-inner); background: var(--color-background-surface); color: inherit; font: inherit; font-size: 12.5px; text-decoration: none; cursor: pointer; }
+button.chat-file:hover, button.chat-file:focus-visible { border-color: var(--color-error); outline: none; }
+a.chat-file:hover { border-color: var(--color-border-emphasized); }
+.chat-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-file-size { flex: none; color: var(--color-text-secondary); }
 
 .ref-chip { display: inline-flex; align-items: center; gap: var(--spacing-1); max-width: 100%; padding: 0 var(--spacing-1-5); margin-inline: 1px; vertical-align: baseline; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-full); background: var(--color-background-surface); color: var(--color-text-primary); font: inherit; font-size: 0.88em; line-height: 1.6; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .ref-chip:hover, .ref-chip:focus-visible { background: var(--color-overlay-hover); text-decoration: none; }

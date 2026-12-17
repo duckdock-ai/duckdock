@@ -37,7 +37,7 @@ opens [Updates](./updates.md).
 
 | Group | What it holds |
 |---|---|
-| <Label>Look</Label> | <Label>Language</Label> of the interface and of what DuckDock writes, and <Label>Theme</Label>. |
+| <Label>Look</Label> | <Label>Theme</Label>. |
 | <Label>Updates</Label> | The version, <Label>Check for updates</Label>, <Label>Check automatically</Label> and <Label>Get preview versions</Label>. See [Updates](./updates.md). |
 | <Label>Lead agent</Label> | What the lead agent remembers about you. |
 | <Label>Execution places</Label> | Where task agents run: this machine or a Docker container, <Label>Agents on this machine reach the model through DuckDock</Label>, and <Label>Sockets open to agents</Label>. See [Running in a Docker container](../concepts/isolation.md#running-in-a-docker-container). |

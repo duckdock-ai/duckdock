@@ -216,13 +216,13 @@ api.service({
   lists: [{ id: 'boards', path: '/api/boards', items: 'boards', value: 'id', label: 'name' }],
   actions: [{
     id: 'card',
-    name: { en: 'Create a card', ru: 'Создать карточку' },
+    name: { en: 'Create a card' },
     method: 'POST',
     path: '/api/boards/{board}/cards',
     body: '{"title":"{title}"}',
     fields: [
-      { id: 'board', required: true, list: 'boards', words: { en: { label: 'Board' }, ru: { label: 'Доска' } } },
-      { id: 'title', required: true, words: { en: { label: 'Title' }, ru: { label: 'Заголовок' } } },
+      { id: 'board', required: true, list: 'boards', words: { en: { label: 'Board' } } },
+      { id: 'title', required: true, words: { en: { label: 'Title' } } },
     ],
   }],
 });
@@ -234,7 +234,7 @@ api.service({
 | `auth` | How a request is signed: headers by a template, basic, or a key in the address. |
 | `test` | The request that proves a connection works. The address of the service is taken from it, or from `base`. |
 | `lists` | What a field can be picked from: a path, where the rows are in the answer, and which keys are the value and the label. `needs` names the fields that must be filled first. |
-| `actions` | Ready actions: method, path, body and the fields they are filled from, each with its words in both languages. A value is escaped by where it lands, path or JSON body. |
+| `actions` | Ready actions: method, path, body and the fields they are filled from, each with its words. A value is escaped by where it lands, path or JSON body. |
 
 A service can also describe `events`, and every one of them becomes a way to start a pipeline:
 
@@ -312,7 +312,7 @@ When one sign-in opens several products, describe the account once with `api.ser
 `api.product({ id, account, name, base, scopes, actions, lists, events })`. A product has no connection form:
 it uses the connection of its account, and the sign-in asks for the `scopes` of all its products together.
 
-Words need `en`; `ru` is taken from `en` when it is missing. When the plugin is turned off the service leaves
+Words need `en`. When the plugin is turned off the service leaves
 the catalogue; its connections stay stored and a step that uses one waits for a person with the reason.
 
 ## A command
@@ -388,13 +388,13 @@ the same command. A badge is computed for each task when the board is drawn.
 export default {
   id: 'estimates',
   register(api) {
-    api.taskField({ id: 'points', name: { en: 'Points', ru: 'Очки' }, type: 'number' });
+    api.taskField({ id: 'points', name: { en: 'Points' }, type: 'number' });
     api.command({
       name: 'estimates.double', effect: 'write', description: 'Double the points of a task.',
       input: api.z.object({ task_id: api.z.string() }),
       run: ({ task_id }) => ({ doubled: task_id }),
     });
-    api.taskAction({ id: 'double', label: { en: 'Double the points', ru: 'Удвоить очки' }, command: 'estimates.double' });
+    api.taskAction({ id: 'double', label: { en: 'Double the points' }, command: 'estimates.double' });
     api.taskBadge({ id: 'big', compute: (task) => (JSON.parse(task.props || '{}')['estimates.points'] > 5 ? { text: 'big', tone: 'red' } : null) });
   },
 };
@@ -639,7 +639,7 @@ Declare it in `plugin.json`:
 "ui": {
   "entry": "ui/index.js",
   "css": "ui/style.css",
-  "tab": { "view": "math", "title": { "en": "Math", "ru": "Математика" }, "icon": "code", "position": "after:code" },
+  "tab": { "view": "math", "title": { "en": "Math" }, "icon": "code", "position": "after:code" },
   "slots": ["task:tab", "render:calc", "status"]
 }
 ```
@@ -647,7 +647,7 @@ Declare it in `plugin.json`:
 - `entry` and `css` live in the plugin's `ui` folder; DuckDock serves only that folder, and only while the plugin is on.
 - `tab.view` is the plugin's id, or starts with `<id>.`. `position` is `end`, `after:<view>` or `before:<view>`.
   `override: "<built-in view>"` replaces that page instead of adding a tab; `hidden: true` registers the page without a tab.
-  `tag: { "en": "beta", "ru": "бета" }` puts a small mark on the tab in the rail and in its hint (up to 12 characters).
+  `tag: { "en": "beta" }` puts a small mark on the tab in the rail and in its hint (up to 12 characters).
 - When you change a file in `ui`, the open DuckDock reloads the plugin's interface by itself.
 
 The script needs no build step. It takes React and everything else from `window.__DUCKDOCK_PLUGIN_SDK__` and

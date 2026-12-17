@@ -4,7 +4,7 @@ import { agentTakeDefaultPrompt } from '../src/agents/agentCommands.js';
 import { newerPrompt, refreshSeededPrompts } from '../src/agents/seededPrompts.js';
 import { promptHash, SEEDED } from '../src/agents/seeds.js';
 import { CommandError, run } from '../src/platform/command.js';
-import { LANGUAGES, m, messagesIn } from '../src/platform/i18n.js';
+import { m } from '../src/platform/i18n.js';
 import { REPORT_LIST_ITEMS } from '../src/flows/runtools.js';
 
 const OLD = 'You investigate a question the way the first version said.';
@@ -50,11 +50,8 @@ test('Update puts the newer default in place of an edited prompt, and only a per
 });
 
 test('the Researcher is told to keep its report short, and an install with the earlier default gets the new one', () => {
-  for (const language of LANGUAGES) {
-    const words = messagesIn(language);
-    expect(words.seedResearcher).toContain(String(REPORT_LIST_ITEMS));
-    expect(words.seedResearcher).toContain('"url"');
-  }
+  expect(m().seedResearcher).toContain(String(REPORT_LIST_ITEMS));
+  expect(m().seedResearcher).toContain('"url"');
   expect(SEEDED.researcher.shipped).toContain('449f13a1b83b9dbdb31bd3c82a5bdf558d52ee7b3f743eb3ce2cfad77040d49d');
   expect(SEEDED.researcher.shipped).toContain('b6fe025135127a3774cf0537310cc6abda18a9a3bc45a096b7808dc44182cd80');
   expect(SEEDED.researcher.shipped).toContain('970c8f886f06ea7928b9ac36dbb38dd8b5721337c16e4bd6b991e26f61bd539d');

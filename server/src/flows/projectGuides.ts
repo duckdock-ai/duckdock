@@ -10,7 +10,7 @@ export const ADR_FOLDER = join('docs', 'adr');
 const ADR_FILE = /^\d{3,}-[\w.-]+\.md$/;
 const MAX_ADRS = 40;
 const HEADING = /^#\s+(.+)$/m;
-const STATUS = /^(?:status|статус)\s*:\s*(.+)$/im;
+const STATUS = /^status\s*:\s*(.+)$/im;
 
 export const guideName = (agentName: string) => `${agentName.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')}.md`;
 

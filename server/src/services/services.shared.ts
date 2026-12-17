@@ -7,9 +7,9 @@ export interface ServiceTest { method: 'GET' | 'POST'; url: string; body?: strin
 export const ACTION_EFFECTS = ['read', 'write', 'destructive'] as const;
 export type ActionEffect = (typeof ACTION_EFFECTS)[number];
 export type ActionMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-export interface Worded<T> { en: T; ru?: T }
-export const worded = <T>(en: T, ru: T): Worded<T> => ({ en, ru });
-export const wordsIn = <T>(words: Worded<T>, language: 'en' | 'ru'): T => words[language] ?? words.en;
+export interface Worded<T> { en: T }
+export const worded = <T>(en: T): Worded<T> => ({ en });
+export const wordsIn = <T>(words: Worded<T>): T => words.en;
 export interface FieldWords { label: string; hint?: string; example?: string }
 export interface FieldChoice { value: string; words: Worded<string> }
 export interface ActionField { id: string; words: Worded<FieldWords>; required?: boolean; long?: boolean; whole?: boolean; numeric?: boolean; json?: boolean; list?: string; choices?: FieldChoice[] }

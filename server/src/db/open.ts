@@ -1,7 +1,6 @@
 import { backupDatabase } from './backup.js';
 import { openConnection } from './connection.js';
 import { migrate } from './migrate.js';
-import { loadLanguage } from './settings.js';
 
 const onOpen: (() => void)[] = [];
 export const whenOpened = (start: () => void): void => { onOpen.push(start); };
@@ -13,6 +12,5 @@ export function openDatabase(): void {
   client.exec('PRAGMA busy_timeout = 5000');
   client.exec('PRAGMA foreign_keys = ON');
   migrate(client, backupDatabase);
-  loadLanguage();
   for (const start of onOpen) start();
 }

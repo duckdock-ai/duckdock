@@ -91,7 +91,7 @@ describe('command output and answers to a question', () => {
     expect(lines.join('\n')).toContain(m().cli.here.undoTitle(3));
     expect(lines.filter((line) => /^ {2}[+~-] /.test(line))).toEqual(['  ~ a.ts', '  + new.ts', '  - b.ts']);
     expect(plain(undoLines([], 80))).toEqual([`  ${m().cli.here.undoNothing}`]);
-    expect(['y', 'Yes', 'да'].every(confirmsUndo)).toBe(true);
+    expect(['y', 'Yes'].every(confirmsUndo)).toBe(true);
     expect(['', 'n', 'undo it later'].some(confirmsUndo)).toBe(false);
   });
 });
