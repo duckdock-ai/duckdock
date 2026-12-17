@@ -119,6 +119,51 @@ interface Command<I, O> {
 
 Project rules live in commands: "only through the pipeline", "a pipeline that tasks are going through cannot be changed", "the plan is changed by the operator and the lead agent". So they cannot be bypassed from any entry.
 
+### Undo, redo and the trash
+
+Every command that changes data is recorded in one place, `run` in `server/src/platform/command.ts`:
+a command whose effect is not `read`, run outside another command, opens a **recording** (an
+`AsyncLocalStorage` that follows the command through its awaits). Storage does the rest without knowing
+any feature (`server/src/db/changes.ts`):
+
+- At open, a temporary trigger on every table writes the old and new row of each insert, update and
+  delete into a temporary log, but only while a flag row says a recording is writing. Tables without a
+  primary key, with a binary column (derived indexes) or virtual ones are left out.
+- `client.query` is wrapped: a statement that writes, run inside a recording, raises the flag with the
+  recording's id and lowers it after. JavaScript is single-threaded and `bun:sqlite` is synchronous, so a
+  statement's log rows always belong to the recording that ran it, also when several async commands
+  interleave. A rolled-back transaction rolls its log rows back too.
+- When the command finishes, its log rows become one row of `changes`: per row the key, a label (its
+  title or name), and `before → after` of the fields that changed. Timestamps (`updated`, `changed`,
+  `heartbeat`, `last_used`) do not count as a change. Inserts and updates of history tables (chat,
+  events, runs, notices and similar) are not undone; their deletes are kept, so a restored task comes
+  back with its history. A failed command records nothing.
+- Lifecycle announcements run outside the recording (`announce` in `server/src/platform/lifecycle.ts`):
+  what the engine does in answer, such as the dispatcher starting a task, is not part of the person's change.
+
+`change.undo` (`server/src/admin/changeCommands.ts`) puts `before` back: a changed field gets its old
+value, an added row goes away, a deleted row comes back, in reverse order, in one transaction with
+foreign keys checked at the end. First it compares every recorded `after` with the row now; any
+difference refuses the undo with the field, its value now, and who changed it since (the later recorded
+change that touched it, or "DuckDock or an agent" when none did). The undo is itself a recorded change
+(`kind: 'undo'`, `reverts`), so `change.redo` is the undo of an undo, and an undo can be refused the same
+way. A person's undo stack is their own changes (`by`, from `actorKey`; the lead agent's is its conversation): undo takes the latest one not
+undone, redo the latest undo with no new change of theirs after it. Undoing someone else's change needs
+the right to make it (`allows` for its effect); a task agent and a rule only undo their own. The lead
+agent reaches all of it through the command registry.
+
+The **trash** is the recorded changes of destructive commands that deleted rows. Restoring is
+`change.undo` with the id. `trash.empty` and the 30-day limit (`CHANGES_KEPT_DAYS`) forget a change and
+announce `rowsForgotten`, so an area deletes what lives outside the database only then: the input files
+of a deleted task go when its deletion is forgotten, not when the task is deleted. An undo that brings
+rows back announces `rowsRestored`; a task that was running when it was deleted has no agent any more,
+so `server/src/flows/recovery.ts` puts it back in the queue the way it does after a restart.
+
+The interface reads the id and summary of the change a request made from the `x-duckdock-change`
+headers (`noteChange` in `server/src/platform/http.ts`), shows them with an Undo button, and sends
+Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z outside text fields to `change.undo` and `change.redo`
+(`web/src/shell/Undo.tsx`).
+
 ### Pipeline step
 
 A pipeline is a graph of steps. A step has a **type** from the registry (`server/src/flows/steps.ts`): who performs it (an agent, DuckDock itself, a person) and with which **outcomes** the step can end. An edge leads out of a step by an outcome. The dispatcher only interprets the graph: it starts the performer of the current step and follows the edge of its outcome (`settle` in `dispatcher.ts`). It knows nothing about review, the check or the person.

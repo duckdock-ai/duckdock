@@ -12,7 +12,7 @@ value on the right; a row opens its section.
 
 | Group | Rows |
 |---|---|
-| *You and this DuckDock* | *General* (the row shows the language) and *Notifications*. |
+| *You and this DuckDock* | *General* (the row shows the language), *Notifications* and *Trash* (see Undo, redo and the trash). |
 | *Projects* | One row per project, with its folder and base branch. It opens the project's settings. |
 | *People and access* | *People*, *Accounts* and *Permissions* (see Permissions and questions). |
 | *Models and extensions* | *Models* (a red mark when a connection fails), *Connections*, *Skills* and *Plugins*. |

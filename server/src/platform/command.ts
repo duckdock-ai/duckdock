@@ -160,16 +160,57 @@ function runNamed<I, O>(command: Command<I, O>, input: unknown, actor: Actor): O
   return run(command, input, actor);
 }
 
+export type ChangeKind = 'do' | 'undo' | 'redo';
+export interface Recording { id: number; command: string; effect: Effect; actor: Actor; kind: ChangeKind; reverts: number | null; open: boolean }
+export interface ChangeNote { id: number | null; summary: string }
+const recording = new AsyncLocalStorage<Recording>();
+const noting = new AsyncLocalStorage<ChangeNote>();
+let recordings = 0;
+let keep: (done: Recording) => ChangeNote | null = () => null;
+export const onRecorded = (store: (done: Recording) => ChangeNote | null): void => { keep = store; };
+export const recordingNow = (): Recording | undefined => { const now = recording.getStore(); return now?.open ? now : undefined; };
+export const outsideRecording = <T>(work: () => T): T => recording.exit(work);
+export const notingChange = <T>(note: ChangeNote, work: () => T): T => noting.run(note, work);
+export function reverting(id: number, kind: Exclude<ChangeKind, 'do'>): void {
+  const now = recordingNow();
+  if (now) { now.reverts = id; now.kind = kind; }
+}
+export function actorKey(a: Actor): string {
+  if (a.kind === 'operator') return a.person ? `person:${a.person.id}` : 'operator';
+  if (a.kind === 'lead') return `lead:${a.conversationId ?? a.projectId}`;
+  if (a.kind === 'rule') return `rule:${a.ruleId}`;
+  return `${a.kind}:${a.name}`;
+}
+
+function closed(done: Recording, ok: boolean): void {
+  done.open = false;
+  if (!ok) return;
+  const note = keep(done);
+  const asked = noting.getStore();
+  if (note && asked) Object.assign(asked, note);
+}
+
+function recorded<O>(done: Recording, work: () => O): O {
+  let output: O;
+  try { output = recording.run(done, work); } catch (e) { closed(done, false); throw e; }
+  if (!(output instanceof Promise)) { closed(done, true); return output; }
+  output.then(() => closed(done, true), () => closed(done, false));
+  return output;
+}
+
 export function run<I, O>(command: Command<I, O>, input: unknown, actor: Actor): O {
   const parsed = command.input.safeParse(input);
   if (!parsed.success) throw new CommandError('invalid', inputProblem(command, input) ?? command.name);
   if (!allows(actor, command.effect)) throw new CommandError('forbidden', forbids());
   leadDrafted(actor, command);
   ruleMay(actor, command);
-  return withinCall(actor, { name: command.name, input: parsed.data }, () => {
+  const work = () => withinCall(actor, { name: command.name, input: parsed.data }, () => {
     leadMay(actor, command, parsed.data);
     const output = command.run(parsed.data, actor);
     if (command.touches) touched(actor, command.touches(parsed.data, output), { command: command.name, input: valuesOf(parsed.data) });
     return output;
   });
+  if (command.effect === 'read' || recordingNow()) return work();
+  recordings += 1;
+  return recorded({ id: recordings, command: command.name, effect: command.effect, actor, kind: 'do', reverts: null, open: true }, work);
 }

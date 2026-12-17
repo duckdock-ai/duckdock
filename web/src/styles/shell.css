@@ -4,6 +4,9 @@
 
 .missed-note { position: fixed; bottom: var(--spacing-5); left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: var(--spacing-2); max-width: 80vw; padding: var(--spacing-2) var(--spacing-2) var(--spacing-2) var(--spacing-4); border: var(--border-width) solid var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-popover); box-shadow: var(--shadow-med); }
 .toast { position: fixed; bottom: var(--spacing-5); left: 50%; transform: translateX(-50%); z-index: 1000; max-width: 80vw; padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) solid var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-popover); color: var(--color-text-primary); box-shadow: var(--shadow-med); font: inherit; cursor: pointer; }
+.toast-action { display: flex; align-items: center; gap: var(--spacing-3); padding-block: var(--spacing-2); cursor: default; }
+.toast-action > span { min-width: 0; }
+.toast-action > button { flex: none; }
 .held-note { position: fixed; bottom: var(--spacing-5); left: 50%; transform: translateX(-50%); z-index: 1001; max-width: min(80vw, 560px); display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) solid var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-popover); color: var(--color-text-primary); box-shadow: var(--shadow-med); overflow: hidden; }
 .missed-note > :not(.agent-dot) { flex: none; }
 .missed-note > :nth-child(2) { flex: 1 1 auto; min-width: 0; }

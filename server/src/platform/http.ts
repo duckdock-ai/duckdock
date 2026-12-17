@@ -1,7 +1,8 @@
 import { redacted } from './redact.js';
 import type { Context, Next } from 'hono';
 import { z } from 'zod';
-import { CommandError, run, type Actor, type Command } from './command.js';
+import { CHANGE_HEADER, CHANGE_SUMMARY_HEADER } from './changeNote.shared.js';
+import { CommandError, notingChange, run, type Actor, type ChangeNote, type Command } from './command.js';
 
 export interface Env { Variables: { actor: Actor } }
 export type Ctx = Context<Env>;
@@ -24,6 +25,15 @@ const Fields = z.record(z.string(), z.unknown());
 export async function body(c: Ctx): Promise<Record<string, unknown>> {
   const fields = Fields.safeParse(await c.req.json().catch(() => ({})));
   return fields.success ? fields.data : {};
+}
+
+export async function noteChange(c: Context, next: Next): Promise<void> {
+  if (c.req.method === 'GET') return next();
+  const note: ChangeNote = { id: null, summary: '' };
+  await notingChange(note, next);
+  if (note.id === null) return;
+  c.res.headers.set(CHANGE_HEADER, String(note.id));
+  c.res.headers.set(CHANGE_SUMMARY_HEADER, encodeURIComponent(note.summary));
 }
 
 export async function command<I, O>(c: Ctx, cmd: Command<I, O>, input: unknown) {

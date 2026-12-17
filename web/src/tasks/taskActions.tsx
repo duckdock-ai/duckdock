@@ -39,7 +39,7 @@ export function useTaskActions({ task, act, notify, onOpen, onGone }: Doing): { 
   const open = onOpen ? () => onOpen(task.id) : null;
   const remove = async () => {
     if (!await ask(t.task.deleteConfirm, t.common.delete)) return;
-    act(removed(task).then((r) => { if (r.snapshot) notify(t.task.deletedKept); onGone?.(); }));
+    act(removed(task).then(() => onGone?.()));
   };
   const byStatus: Record<Status, Item | null> = {
     backlog: { label: t.task.quickStart, onClick: () => act(moved(task, 'ready')) },

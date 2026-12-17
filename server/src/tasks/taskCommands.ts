@@ -8,7 +8,7 @@ import { queueChanged } from '../platform/lifecycle.js';
 import { flowOf, runEnds, taskRuns } from '../flows/flow.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import { COMMENT } from '../shapes/taskComments.shared.js';
-import { forgetInputFiles, knownFiles } from '../fields/inputFiles.js';
+import { knownFiles } from '../fields/inputFiles.js';
 import { changesFilesAt, stepType } from '../flows/steps.js';
 import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps } from '../fields/properties.js';
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
@@ -476,7 +476,7 @@ export function archiveOld(now = Date.now()) {
 export const taskDelete = define({
   name: 'task.delete',
   effect: 'destructive',
-  description: 'Delete a task with its worktree. Work the worktree holds is kept as a snapshot for 30 days.',
+  description: 'Delete a task with its worktree. The task goes to the trash (trash.list) and change.undo brings it back for 30 days; work the worktree held is kept as a snapshot for 30 days.',
   input: z.object({ id: z.string() }),
   run: async (input, actor): Promise<{ snapshot: boolean }> => {
     if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandError('forbidden', m().onlyPersonDeletes);
@@ -486,7 +486,6 @@ export const taskDelete = define({
     const project = sharesCopy(task) ? undefined : getProject(task.project_id);
     const snapshot = project ? await snapshotWorktree(project, task).catch((e: unknown) => { throw new CommandError('conflict', m().snapshotFailed(e instanceof Error ? e.message : String(e))); }) : false;
     if (project) await removeWorktree(project, task).catch(() => {});
-    forgetInputFiles(task);
     deleteTask(task.id);
     queueChanged();
     return { snapshot };

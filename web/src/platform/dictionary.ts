@@ -2102,6 +2102,8 @@ export interface Dict {
     nextTask: string;
     closeTask: string;
     searchSettings: string;
+    undo: string;
+    redo: string;
     findFile: string;
   };
   asks: {
@@ -2789,6 +2791,24 @@ export interface Dict {
     asChosen: string;
     on: (place: string) => string;
     subscription: string;
+  };
+  changes: {
+    undo: string;
+    redo: string;
+  };
+  trash: {
+    title: string;
+    count: (count: number) => string;
+    empty: string;
+    emptyAll: string;
+    restore: string;
+    forget: string;
+    confirmAll: (count: number) => string;
+    confirmOne: (label: string) => string;
+    deletedBy: (name: string, when: string) => string;
+    rows: (count: number) => string;
+    restored: (label: string) => string;
+    emptied: string;
   };
   leftovers: {
     title: string;

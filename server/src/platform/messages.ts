@@ -838,6 +838,9 @@ export interface Messages {
   stepCutTooOften: (step: string, times: number) => string;
   stepResumedAfterRestart: (step: string) => string;
   resumedAfterRestart: string;
+  whyRestored: string;
+  stepResumedAfterRestore: (step: string) => string;
+  resumedAfterRestore: string;
   denyRepeat: (times: number) => string;
   repeatNote: (tool: string, times: number) => string;
   repeatWarn: (times: number, limit: number) => string;
@@ -866,6 +869,27 @@ export interface Messages {
   decidedArchived: (title: string) => string;
   decidedReturned: (note: string, agent: string) => string;
   notAtPersonStep: string;
+  changes: {
+    created: (label: string) => string;
+    deleted: (label: string) => string;
+    changed: (fields: string, label: string) => string;
+    more: (first: string, count: number) => string;
+    undone: (what: string) => string;
+    redone: (what: string) => string;
+    nothingToUndo: string;
+    nothingToRedo: string;
+    missing: string;
+    alreadyUndone: string;
+    notYours: string;
+    blocked: (reasons: string) => string;
+    fieldChangedBy: (field: string, label: string, now: string, by: string, when: string) => string;
+    fieldChanged: (field: string, label: string, now: string) => string;
+    gone: (label: string) => string;
+    back: (label: string) => string;
+    linked: (reason: string) => string;
+    emptyIsPersons: string;
+    empty: string;
+  };
   goal: {
     needsLimit: string;
     badTime: (said: string) => string;

@@ -15,7 +15,7 @@ value on the right; a row opens its section.
 
 | Group | Rows |
 |---|---|
-| <Label>You and this DuckDock</Label> | <Label>General</Label> (the row shows the language) and <Label>Notifications</Label>. |
+| <Label>You and this DuckDock</Label> | <Label>General</Label> (the row shows the language), <Label>Notifications</Label> and <Label>Trash</Label> (see [Undo, redo and the trash](./undo-and-trash.md)). |
 | <Label>Projects</Label> | One row per project, with its folder and base branch. It opens the project's settings. |
 | <Label>People and access</Label> | <Label>People</Label>, <Label>Accounts</Label> and <Label>Permissions</Label> (see [Permissions and questions](../concepts/permissions.md)). |
 | <Label>Models and extensions</Label> | <Label>Models</Label> (a red mark when a connection fails), <Label>Connections</Label>, <Label>Skills</Label> and <Label>Plugins</Label>. |
