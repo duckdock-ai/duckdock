@@ -9,10 +9,15 @@ There are two ways to give the agents work: tell the lead agent in the chat, or 
 
 ## Ask the lead agent
 
-Open the project and write what you want done. The lead agent reads the project, creates a task, gives it to the
-agent that fits (Coder for a change, Researcher for a question, Reviewer for a check) and says why in its answer.
-It never writes code itself: it has no file writes and no shell, so any work becomes a task. See
-[The lead agent](../concepts/lead-agent.md).
+Open the project and write what you want done; a screenshot pasted into the message works too. The lead agent
+reads the project, creates a task, gives it to the agent that fits (Coder for a change, Researcher for a question,
+Reviewer for a check) and says why in its answer. In <Label>Discuss</Label>, the mode a new conversation starts in,
+the task comes as a proposal first and <Label>Do it</Label> creates it.
+
+The task waits in the backlog. Asking for a fix is not asking to start: write "go" when you want it to run, or
+drag the card to the queue yourself. The lead agent never writes code: it has no file writes and no shell, so any
+work becomes a task. See [The lead agent](../concepts/lead-agent.md) and
+[Working through the main chat](../guides/main-chat.md).
 
 ## Or create the task yourself
 
@@ -22,7 +27,8 @@ On the board, or from the command line:
 duckdock task create --project myproject --title "Fix the date format in the report" --description "…" --start
 ```
 
-Without `--start` the task lands in the backlog. With it, the task is queued at once.
+Without `--start` the task lands in the backlog. With it, the task is queued at once. A task you create on the
+board or from a terminal is yours to start; only the lead agent waits for your go.
 
 ## Watch it go
 
@@ -49,8 +55,14 @@ On a new project a task goes to one agent. A task for Coder walks this route:
    with the output.
 3. The task waits for you.
 
-The new-task form and the card show this route in one line, "Coder → Project check → you → Merge"; a step
-that has nothing to do (the check, when the project has no check command) is left out of it.
+The new-task form and the card show this route in one line, "Coder → Project check → anyone → Merge", naming who
+decides at the person step; a step that has nothing to do (the check, when the project has no check command) is
+left out of it.
+
+Open the task while it runs. It opens on <Label>Overview</Label>: the route as a small diagram with the state of
+each step, the brief the agent was sent at its step, and <Label>Where to look</Label> once there is a report,
+changes, diagrams, screenshots or runs. The head says which agent works on which step and for how long. See
+[The task panel](../concepts/tasks.md#the-task-panel).
 
 If Coder finishes without changing any file, DuckDock removes the copy and the branch, and the task waits for you
 with "No changes to the code. Read the result and accept it."
@@ -75,10 +87,13 @@ The button says what your decision does:
   and the line above the button says where its branch is kept.
 - <Label>Return with a remark</Label>, and the task goes back to its agent with your words.
 
+You can decide in the task's <Label>Chat and events</Label> tab too: what waits for you sits at the end of the
+task's thread and is answered there.
+
 After you decide, a line at the bottom of the window gives you five seconds: <Label>Undo</Label> takes the
 decision back, <Label>Now</Label> sends it at once. Then the task panel says what happened and what follows,
-such as "Changes applied to main (3 files)" or "Returned to Coder with your note", and the same line appears in the
-chat with the lead agent.
+such as "Changes applied to main (3 files)" or "Returned to Coder with your note", and the same line goes into the
+task's thread, where you can talk it over with the lead agent.
 
 After a merge the task panel offers <Label>Undo</Label> once more: it takes the task's changes out of the base
 branch with a commit of its own, and keeps the task's branch.
@@ -95,11 +110,17 @@ duckdock run task.approve id=<task id>
 ## Where to watch from
 
 The <Label>For me</Label> page on the rail shows what waits for you across the project: questions, work to
-accept, decisions, stopped tasks, knowledge to confirm. You can answer right on the card. The bell and your
-notification settings decide how you hear about it. See
-[For me and notifications](../using/for-me-and-notifications.md).
+accept, decisions, stopped tasks, knowledge to confirm. You can answer right on the card. Above the chat,
+<Label>Waiting for you: 1</Label> counts the same and opens it. The bell and your notification settings decide how
+you hear about it. See [For me and notifications](../using/for-me-and-notifications.md).
+
+The <Label>State</Label> screen of the project shows the whole picture at once: epics and their tasks, what each
+agent does now, what waits for a person, the project knowledge and what changed in the last seven days. With
+several projects, the line in the header counts what runs, what waits for you and what is stuck in all of them.
+See [Projects](../concepts/projects.md#the-state-of-a-project).
 
 ## Next
 
+- [Working through the main chat](../guides/main-chat.md) follows a day of work through the lead agent.
 - [Agents and routes](../concepts/agents-and-routes.md) explains how a task gets its agent and its route.
 - [Step types](../concepts/step-types.md) lists every step a pipeline can contain.

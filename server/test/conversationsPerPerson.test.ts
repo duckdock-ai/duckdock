@@ -2,7 +2,11 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createProject, currentConversation, getConversation, listChat, listConversations, listTasks, peopleStore, searchConversations, updateConversation, type Conversation } from '../src/db.js';
+import { createProject, currentConversation, getConversation, getTask, listChat, listConversations, listTasks, peopleStore, searchConversations, setTask, taskThreadOf, updateConversation, type Conversation } from '../src/db.js';
+import { mailbox } from '../src/chat/mailbox.js';
+import { echoDecision } from '../src/people/attention.js';
+import { taskCreate } from '../src/tasks/taskCommands.js';
+import { taskDiscuss } from '../src/tasks/taskDiscuss.js';
 import { m } from '../src/platform/i18n.js';
 import { dockTools } from '../src/chat/leadTools.js';
 import { proposalRun } from '../src/chat/proposals.js';
@@ -16,6 +20,8 @@ const ann: PersonRef = { id: 'person-ann', name: 'Ann', effects: ['read', 'write
 const ben: PersonRef = { id: 'person-ben', name: 'Ben', effects: ['read'], manage: false };
 peopleStore.savePerson({ id: ann.id, name: ann.name, role: 'owner', created: 1, last_seen: 0, disabled: 0, pending: 0 });
 peopleStore.savePerson({ id: ben.id, name: ben.name, role: 'viewer', created: 2, last_seen: 0, disabled: 0, pending: 0 });
+const cal: PersonRef = { id: 'person-cal', name: 'Cal', effects: ['read', 'write'], manage: false };
+peopleStore.savePerson({ id: cal.id, name: cal.name, role: 'member', created: 3, last_seen: 0, disabled: 0, pending: 0 });
 const as = (person: PersonRef): Actor => ({ kind: 'operator', person });
 
 function leadTool(conversation: Conversation, sender: PersonRef | undefined, name: string) {
@@ -70,6 +76,49 @@ test('Do it on a proposal runs with the rights of the person who presses it', as
   const card = present(listChat(annTalk.id).findLast((line) => line.role === 'proposal'), 'proposal');
   await expect(Promise.resolve().then(() => run(proposalRun, { project_id: project.id, message_id: card.id }, as(ben)))).rejects.toThrow(m().roleForbids);
   expect(titled('Proposed in Ann\'s chat')).toHaveLength(0);
+});
+
+test('Do it on a proposal in a conversation the person cannot see is refused and runs nothing', async () => {
+  const annTalk = currentConversation(project.id, ann.id);
+  run(conversationUpdate, { id: annTalk.id, mode: 'read', shared: false }, as(ann));
+  await leadTool({ ...annTalk, mode: 'read' }, ann, 'create_task')(task('Secret plan'));
+  const card = present(listChat(annTalk.id).findLast((line) => line.role === 'proposal'), 'proposal');
+  await expect(Promise.resolve().then(() => run(proposalRun, { project_id: project.id, message_id: card.id }, as(cal)))).rejects.toThrow(m().chatProposalMissing);
+  expect(titled('Secret plan')).toHaveLength(0);
+});
+
+test('what Do it did reaches the lead of the conversation the proposal is in, not the first lead to take a turn', async () => {
+  const annTalk = currentConversation(project.id, ann.id);
+  const calTalk = currentConversation(project.id, cal.id);
+  run(conversationUpdate, { id: annTalk.id, mode: 'read', shared: false }, as(ann));
+  await leadTool({ ...annTalk, mode: 'read' }, ann, 'create_task')(task('Ann\'s plan'));
+  const card = present(listChat(annTalk.id).findLast((line) => line.role === 'proposal'), 'proposal');
+  await run(proposalRun, { project_id: project.id, message_id: card.id }, as(ann));
+  expect(mailbox(project.id, calTalk).join('')).not.toContain('Ann\'s plan');
+  expect(mailbox(project.id, annTalk).join('')).toContain('Done: "Ann\'s plan"');
+});
+
+test('stop and discuss tells only the lead of the thread it opens', async () => {
+  const annTalk = currentConversation(project.id, ann.id);
+  const calTalk = currentConversation(project.id, cal.id);
+  const id = run(taskCreate, { project_id: project.id, title: 'Talk it over' }, as(ann)).id;
+  const { conversation_id } = run(taskDiscuss, { ids: [id] }, as(ann));
+  expect(mailbox(project.id, calTalk).join('')).not.toContain('Talk it over');
+  expect(mailbox(project.id, annTalk).join('')).not.toContain('Talk it over');
+  const thread = present(getConversation(conversation_id), 'thread');
+  expect(mailbox(project.id, thread).join('')).toContain('Talk it over');
+});
+
+test('a decision on a task reaches the conversation the task came from and its thread, nobody else', () => {
+  const annTalk = currentConversation(project.id, ann.id);
+  const calTalk = currentConversation(project.id, cal.id);
+  const id = run(taskCreate, { project_id: project.id, title: 'Decided one' }, as(ann)).id;
+  setTask(id, { conversation_id: annTalk.id }, false);
+  echoDecision(present(getTask(id), 'task'), 'Accepted: "Decided one".', false);
+  expect(mailbox(project.id, calTalk).join('')).not.toContain('Decided one');
+  expect(mailbox(project.id, annTalk).join('')).toContain('Decided one');
+  const thread = present(taskThreadOf(id, ann.id), 'thread');
+  expect(mailbox(project.id, thread).join('')).toContain('Decided one');
 });
 
 test('what a person says reaches only the people who see that conversation', () => {

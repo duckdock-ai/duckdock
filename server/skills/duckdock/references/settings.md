@@ -323,6 +323,25 @@ everywhere.
 Deleting a project does not touch your disk. What DuckDock kept on its side is listed by the command
 `leftovers.list` and removed, one record at a time, with `leftovers.remove`.
 
+### The state of a project
+
+*State* on the rail answers "where are we" without asking anyone:
+
+- four counts at the top: running, waiting for a person, stuck, and done of total; each opens its place;
+- *Where the work is*: every epic with done of total and its tasks, the ones someone has to act on
+  first, done tasks folded away, and the tasks in no epic;
+- *Agents now*: each running task with its agent, step, time and what it does;
+- *Waiting for a person*: what is stuck or waits, and for what;
+- *What exists*: the plan, the knowledge areas with their pages, the latest decisions and the diagrams;
+- *What changed* in the last seven days: tasks done, decisions made, diagrams drawn or updated.
+
+Every row opens its place, and a diagram opens full screen. Ask the lead agent "where are we?" and it answers
+from the same data (`report.state`) and opens the screen beside the chat.
+
+With several projects, one line in the header counts over all of them: running, waiting for you and stuck. A
+count that is zero is left out, and the line disappears when all are. It opens a list by project, and each count
+opens its place in that project.
+
 ### Settings
 
 Project settings are changed in *Settings › Project*, grouped into *Basics*,

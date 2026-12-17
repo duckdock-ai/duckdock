@@ -1,5 +1,5 @@
 import { signedBy } from '../src/people/people.ee.js';
-import { currentConversation } from '../src/db.js';
+import { currentConversation, updateConversation } from '../src/db.js';
 import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +10,7 @@ import '../src/knowledge/skillCommands.js';
 import { leadPrompt } from '../src/chat/chat.js';
 import { draftConfirmed, draftDiscard, draftSave, openDraft, propose } from '../src/chat/drafts.js';
 import { plainTool, type Desk } from '../src/chat/leadDesk.js';
-import { commandNamed, CommandError, run } from '../src/platform/command.js';
+import { commandNamed, CommandError, run, type Effect } from '../src/platform/command.js';
 import { onAnnounced } from '../src/platform/bus.js';
 import { shownDraftKeys, type Draft } from '../src/platform/draft.shared.js';
 import { projectPartOf } from '../src/platform/settingPlaces.shared.js';
@@ -146,4 +146,23 @@ test('a drafted agent says whether it may reach the internet, and the person can
 test('the lead reads that hosts are added and removed by name', () => {
   expect(projectUpdate.description).toContain('hosts (names to add');
   expect(projectUpdate.description).toContain('remove_hosts');
+});
+
+test('a draft in a shared conversation saves with the rights of the person who presses Save, not of its owner', async () => {
+  const ann = { id: 'person-ann', name: 'Ann', effects: ['read', 'write', 'destructive'] as Effect[], manage: true };
+  const cal = { id: 'person-cal', name: 'Cal', effects: ['read', 'write'] as Effect[], manage: false };
+  const annTalk = currentConversation(project.id, ann.id);
+  updateConversation(annTalk.id, { shared: 1 });
+  const annDesk: Desk = { ...desk, turn: { text: '', images: [], asked: true, sender: ann }, lead: { ...lead, conversationId: annTalk.id, behalf: ann } };
+  const command = commandNamed('skill.create');
+  if (!command) throw new Error('skill.create is not registered');
+  const shown: Draft[] = [];
+  const stop = onAnnounced({ draft: (event) => { if (event.draft) shown.push(event.draft); } });
+  const answer = propose(annDesk, 'A skill', [{ command, input: { name: 'pressed-by-cal', description: 'Use it', instructions: 'Do it.' }, title: 'pressed-by-cal' }]);
+  stop();
+  const draft = shown[0];
+  if (!draft) throw new Error('no draft was shown');
+  run(draftSave, { project_id: project.id, id: draft.id, items: [{ take: true }] }, { kind: 'operator', person: cal });
+  expect(JSON.stringify(await answer)).toContain('"saved":false');
+  expect(JSON.stringify(commandNamed('skill.list')?.run({}, operator))).not.toContain('pressed-by-cal');
 });

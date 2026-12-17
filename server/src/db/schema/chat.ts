@@ -15,6 +15,7 @@ export const chat = sqliteTable('chat', {
     outcome: text().notNull().default(''),
 }, (table) => [
   index('chat_project').on(table.project_id, table.id),
+  index('chat_conversation').on(table.conversation_id, table.id),
 ]);
 
 export const conversations = sqliteTable('conversations', {
