@@ -32,11 +32,17 @@ export function addressees(task: Pick<Task, 'author'>, to: Audience[]): string[]
   return [...ids];
 }
 
+let stepDeciders: (task: Task) => string[] = () => [];
+export function onStepDeciders(fn: typeof stepDeciders) { stepDeciders = fn; }
+const AT_PERSON_STEP: readonly WaitKind[] = ['accept', 'held'];
+
 export function waitingOf(task: Task): Waiting | null {
   if (task.status !== 'review' && task.status !== 'blocked' && task.status !== 'backlog') return null;
   const report = taskReport(task);
   const rule = WAITS.find((w) => w.when(task, report));
-  return rule ? { kind: rule.kind, people: addressees(task, rule.to) } : null;
+  if (!rule) return null;
+  const named = AT_PERSON_STEP.includes(rule.kind) && mode() !== 'local' ? stepDeciders(task) : [];
+  return { kind: rule.kind, people: named.length ? named : addressees(task, rule.to) };
 }
 
 export const authorOnly = (task: Pick<Task, 'author'>): string[] => addressees(task, ['author']);
