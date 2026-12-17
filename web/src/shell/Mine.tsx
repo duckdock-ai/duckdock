@@ -48,6 +48,15 @@ const concerns = (task: Task, me: string | null, scope: Scope): boolean => {
   return !task.author || task.author === me;
 };
 
+export function useForMe(tasks: Task[], me: string | null, projectId: string, scope: Scope = 'mine') {
+  const own = tasks.filter((task) => task.kind !== 'epic' && concerns(task, me, scope));
+  const needs = own.filter((task) => task.waiting).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
+  const pages = useWaitingPages(projectId);
+  const pulls = usePullWaits(projectId);
+  const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && (!me || !ask.person || ask.person === me || scope === 'team'));
+  return { own, needs, pages, pulls, questions, waits: needs.length + pages.length + pulls.length + questions.length };
+}
+
 export const waitingOnMe = (tasks: Task[], me: string | null): number => tasks.filter((task) => !task.archived && task.kind !== 'epic' && task.waiting && concerns(task, me, 'mine')).length;
 
 interface CardProps { task: Task; isFirst: boolean; isOpen: boolean; onOpen: (id: string) => void; notify: (m: string) => void }
@@ -143,13 +152,8 @@ interface Props {
 export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, notify }: Props) {
   const t = useT();
   const [scope, setScope] = useState<Scope>('mine');
-  const own = tasks.filter((task) => task.kind !== 'epic' && concerns(task, me, scope));
-  const needs = own.filter((task) => task.waiting).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
+  const { own, needs, pages, pulls, questions, waits } = useForMe(tasks, me, projectId, scope);
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
-  const pages = useWaitingPages(projectId);
-  const pulls = usePullWaits(projectId);
-  const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && (!me || !ask.person || ask.person === me || scope === 'team'));
-  const waits = needs.length + pages.length + pulls.length + questions.length;
   const now = useNow(RECENT_TICK_MS);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
 
