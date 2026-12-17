@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, setSystemTime, test } from 'bun:test';
 import '../src/flows/dispatcher.js';
 import { leadOptions } from './leadRun.js';
@@ -16,7 +17,7 @@ test('the lead agent keeps listings out of its prefix and asks for the one-hour 
   for (const kept of ['list_tasks', 'create_task', 'task_details', 'command']) expect(alwaysLoaded(kept)).toBe(true);
   const ttl = () => { const options = leadOptions(project); return typeof options.settings === 'object' ? options.settings.promptCacheTtl : undefined; };
   expect(ttl()).toBe('5m');
-  addChat(project.id, 'summary', JSON.stringify({ ms: 1, steps: 0, tokens: 1 }));
+  addChat(project.id, 'summary', JSON.stringify({ ms: 1, steps: 0, tokens: 1 }), { conversationId: currentConversation(project.id, signedBy()).id });
   expect(ttl()).toBe('5m');
   setSystemTime(new Date(Date.now() + LEAD_HOUR_AFTER_MS + 1));
   expect(ttl()).toBe('1h');

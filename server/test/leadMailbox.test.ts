@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, jest, test } from 'bun:test';
 import '../src/flows/dispatcher.js';
 import { createProject, currentConversation, getTask, listChat, noteReport, setTask, updateConversation } from '../src/db.js';
@@ -17,7 +18,7 @@ watchAttention();
 afterAll(() => { jest.useRealTimers(); });
 
 const made = (title: string) => run(taskCreate, { project_id: project.id, title }, { kind: 'operator' }).id;
-const conversation = () => currentConversation(project.id);
+const conversation = () => currentConversation(project.id, signedBy());
 
 test('a task DuckDock holds shows the person a line and starts no turn of the lead agent', () => {
   jest.useFakeTimers();
@@ -75,7 +76,7 @@ const studied = (title: string, followUp?: string) => {
 test('a task the lead delegated with a follow-up brings it back once with the result, and the chat says it will', async () => {
   nudged.length = 0;
   const id = studied('Study src', 'write the two skills from this study');
-  expect(listChat(project.id).some((line) => line.role === 'follow_up' && line.text.includes(id))).toBe(true);
+  expect(listChat(currentConversation(project.id, signedBy()).id).some((line) => line.role === 'follow_up' && line.text.includes(id))).toBe(true);
   await run(taskApprove, { id }, { kind: 'operator' });
   expect(nudged).toHaveLength(1);
   expect(nudged[0]).toContain('write the two skills from this study');

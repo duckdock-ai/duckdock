@@ -17,14 +17,14 @@ const PASSAGE_LEAD_PART = 3;
 const RANK_DAMPING = 60;
 
 export interface KnowledgeHit { source: KnowledgeSourceId; ref: string; title: string; kind: string; section: string; heading: string; text: string; pages: string; trust: Trust; stamp: string; flag: string; score: number }
-export interface SearchAsked { limit?: number; sources?: KnowledgeSourceId[] }
+export interface SearchAsked { limit?: number; sources?: KnowledgeSourceId[]; viewer?: string | null }
 
 export const wordsOf = (text: string): string[] => [...new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])];
 const stem = (word: string) => `"${word.length >= STEM_LONG_WORD_CHARS ? word.slice(0, -STEM_LONG_ENDING_CHARS) : word.length >= STEM_WORD_CHARS ? word.slice(0, -1) : word}"*`;
 export const plain = (text: string): string => text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 
-function hitOf(chunk: Chunk): KnowledgeHit | null {
-  const shown = knowledgeSource(chunk.source)?.hit(chunk);
+function hitOf(chunk: Chunk, viewer: string | null): KnowledgeHit | null {
+  const shown = knowledgeSource(chunk.source)?.hit(chunk, viewer);
   return shown ? { source: chunk.source, ref: chunk.ref, title: chunk.title, section: chunk.section, heading: chunk.heading, text: chunk.text, pages: chunk.pages, flag: chunk.flag, score: 0, ...shown } : null;
 }
 const placeKey = (c: Pick<Chunk, 'source' | 'ref' | 'section'>) => `${c.source}\u0000${c.ref}\u0000${c.section}`;
@@ -66,7 +66,7 @@ export async function searchKnowledge(projectId: string, query: string, asked: S
   if (embedderOn() && query.trim()) {
     try { lists.push(await meaningList(projectId, query, limit, sources)); } catch (e) { note = m().searchWordsOnly(e instanceof Error ? e.message : String(e)); }
   }
-  const ranked = fused(lists).flatMap(({ chunk, score }) => { const hit = hitOf(chunk); return hit ? [{ ...hit, score }] : []; });
+  const ranked = fused(lists).flatMap(({ chunk, score }) => { const hit = hitOf(chunk, asked.viewer ?? null); return hit ? [{ ...hit, score }] : []; });
   return { found: ranked.slice(0, limit), note };
 }
 

@@ -13,6 +13,7 @@ import { draftConfirmed, MAX_DRAFT_ITEMS, propose, type Change } from './drafts.
 import { ASK_TOOL } from './turnSteps.js';
 import { PLAN_TOOLS } from '../agents/plan.js';
 import { asking } from './chatQuestions.js';
+import { actingFor } from '../people/people.ee.js';
 import { listSkills, readSkill } from '../knowledge/skills.js';
 import { Desk, MakeTool, inputProblem, type LeadTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 
@@ -154,10 +155,10 @@ const ASK_DESCRIPTION = 'Ask the person you are answering when you need their ch
 function askTool({ project, turn, signal, tool, lead }: Desk) {
   return tool(ASK_TOOL, ASK_DESCRIPTION, askShape, async (input) => {
     if (!turn.asked) return text(m().showNobody);
-    const { answers, why } = await asking(project.id, input, signal);
+    const { answers, why } = await asking({ projectId: project.id, conversationId: lead.conversationId ?? '' }, input, signal);
     if (!answers) return text(m().unanswered[why ?? 'stopped']);
     const said = Object.entries(answers).map(([question, answer]) => `${question}\n→ ${answer}`).join('\n\n');
-    addChat(project.id, 'user', said, lead.conversationId ? { conversationId: lead.conversationId } : {});
+    if (lead.conversationId) addChat(project.id, 'user', said, { conversationId: lead.conversationId });
     return text(said);
   });
 }
@@ -204,6 +205,6 @@ export const leadToolList = (desk: Desk) => [...boardTools(desk), ...taskTools(d
 export function dockTools(project: Project, turn: Turn, signal: AbortSignal, conversation: Conversation): SharedTool[] {
   const { sender } = turn;
   const agreed = (command: string) => leadAllowed(placeOf({ project, turn, signal }, conversation.id), command);
-  const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: sender, mode: modeOf(conversation), agreed, confirmed: draftConfirmed, did: actionCards(project.id, conversation.id), message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
+  const desk: Desk = { project, turn, signal, lead: { kind: 'lead', projectId: project.id, conversationId: conversation.id, behalf: sender ?? actingFor(conversation.person_id), mode: modeOf(conversation), agreed, confirmed: draftConfirmed, did: actionCards(project.id, conversation.id), message: () => (turn.uuid ? lineSaid(conversation.id, turn.uuid) : undefined) }, tool: askingTool({ project, turn, signal, conversation }) };
   return leadToolList(desk).map(sharedLeadTool);
 }

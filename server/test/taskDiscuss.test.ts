@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createConversation, getChatMessage, createProject, getConversation, getTask, listEvents, setTask, type Status } from '../src/db.js';
+import { createConversation, currentConversation, getChatMessage, createProject, getConversation, getTask, listEvents, setTask, type Status } from '../src/db.js';
+import { chatBusy, chatQueue } from '../src/chat/chat.js';
 import { CommandError, run, type Actor } from '../src/platform/command.js';
 import { taskCreate, taskUpdate } from '../src/tasks/taskCommands.js';
 import { taskDiscuss } from '../src/tasks/taskDiscuss.js';
@@ -38,7 +39,7 @@ test('stop and discuss halts the run but keeps its session, opens a thread that 
 });
 
 test('a task that already has a thread with the lead is discussed there', () => {
-  const thread = createConversation(project.id);
+  const thread = createConversation(project.id, 'anna');
   const working = made('Tune the alerts', 'running');
   setTask(working, { conversation_id: thread.id }, false);
   expect(run(taskDiscuss, { ids: [working] }, anna).conversation_id).toBe(thread.id);
@@ -59,4 +60,24 @@ test('a selection is talked over in one thread; a queued task goes back to the b
 test('tasks of two projects are not talked over in one thread, and an empty list is refused', () => {
   expect(() => run(taskDiscuss, { ids: [made('Here', 'running'), made('There', 'running', other.id)] }, anna)).toThrow(CommandError);
   expect(() => run(taskDiscuss, { ids: [] }, anna)).toThrow(CommandError);
+});
+
+test('the thread belongs to the person who pressed stop and discuss, and someone else\'s private thread is not reused', () => {
+  const working = made('Pick the fee rounding', 'running');
+  const annas = run(taskDiscuss, { ids: [working] }, anna);
+  expect(getConversation(annas.conversation_id)?.person_id).toBe('anna');
+  const borisThread = run(taskDiscuss, { ids: [working] }, boris);
+  expect(borisThread.conversation_id).not.toBe(annas.conversation_id);
+  expect(getConversation(borisThread.conversation_id)?.person_id).toBe('boris');
+  expect(getTask(working)?.conversation_id).toBe(annas.conversation_id);
+  expect(run(taskDiscuss, { ids: [working] }, anna).conversation_id).toBe(annas.conversation_id);
+});
+
+test('a discussion thread is a lead conversation of its own, with its own turn and queue', () => {
+  const current = currentConversation(project.id, 'anna').id;
+  const working = made('Check the retry budget', 'ready');
+  const thread = run(taskDiscuss, { ids: [working] }, anna).conversation_id;
+  expect(thread).not.toBe(current);
+  expect(chatBusy(thread)).toBe(false);
+  expect(chatQueue(thread)).toEqual([]);
 });

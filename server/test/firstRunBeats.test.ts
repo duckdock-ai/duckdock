@@ -5,6 +5,8 @@ test('every step goes on to the next one and back to the one before, done or not
   expect(afterOf('welcome')).toBe('model');
   expect(afterOf('model')).toBe('project');
   expect(afterOf('project')).toBe('knowledge');
+  expect(afterOf('knowledge')).toBe('pipeline');
+  expect(afterOf('pipeline')).toBe('start');
   expect(afterOf('start')).toBeNull();
   expect(beforeOf('model')).toBe('welcome');
   expect(beforeOf('welcome')).toBeNull();
@@ -31,4 +33,19 @@ test('the model setup is the effort of the lead agent: higher quality thinks har
   expect(modelSetupOf('low')).toBe('cost');
   expect(modelSetupOf('')).toBeNull();
   expect(modelSetupOf('max')).toBeNull();
+});
+
+test('the tour points at a step that works, one with an agent, a line taken on an outcome, a person step and a nested pipeline, and at the whole pipeline when there is none', async () => {
+  const { tourTargets, TOUR } = await import('../../web/src/shell/pipelineTour.js');
+  expect(TOUR).toEqual(['steps', 'agent', 'outcomes', 'person', 'nested']);
+  const stages = [{ id: 'code', kind: 'work', agent_id: 'a1' }, { id: 'check', kind: 'check', agent_id: '' }, { id: 'look', kind: 'review', agent_id: 'a2' }, { id: 'decide', kind: 'human', agent_id: '' }];
+  const edges = [{ from: '__start', to: 'code', on: 'pass' }, { from: 'code', to: 'check', on: 'pass' }, { from: 'check', to: 'code', on: 'fail' }, { from: 'check', to: 'look', on: 'pass' }];
+  expect(tourTargets({ stages, edges })).toEqual({
+    steps: { node: 'code' },
+    agent: { node: 'look' },
+    outcomes: { line: { from: 'check', to: 'code', on: 'fail' } },
+    person: { node: 'decide' },
+    nested: null,
+  });
+  expect(tourTargets({ stages: [{ id: 'sub', kind: 'call', agent_id: '' }], edges: [] })).toEqual({ steps: null, agent: null, outcomes: null, person: null, nested: { node: 'sub' } });
 });
