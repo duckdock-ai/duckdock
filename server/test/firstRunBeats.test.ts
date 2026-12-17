@@ -36,7 +36,7 @@ test('the model setup is the effort of the lead agent: higher quality thinks har
 });
 
 test('the tour points at a step that works, one with an agent, a line taken on an outcome, a person step and a nested pipeline, and at the whole pipeline when there is none', async () => {
-  const { tourTargets, TOUR } = await import('../../web/src/shell/pipelineTour.js');
+  const { tourTargets, TOUR } = await import('../../web/src/flows/tourTargets.js');
   expect(TOUR).toEqual(['steps', 'agent', 'outcomes', 'person', 'nested']);
   const stages = [{ id: 'code', kind: 'work', agent_id: 'a1' }, { id: 'check', kind: 'check', agent_id: '' }, { id: 'look', kind: 'review', agent_id: 'a2' }, { id: 'decide', kind: 'human', agent_id: '' }];
   const edges = [{ from: '__start', to: 'code', on: 'pass' }, { from: 'code', to: 'check', on: 'pass' }, { from: 'check', to: 'code', on: 'fail' }, { from: 'check', to: 'look', on: 'pass' }];
