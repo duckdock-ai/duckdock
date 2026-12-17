@@ -63,7 +63,8 @@ import { PORT_TAKEN_EXIT, forgetListening, noteListening } from './platform/list
 import { DUCKDOCK_HOME } from './platform/home.js';
 import { stopOnSignals, stopServer, whenServerStops } from './platform/serverStop.js';
 import { keepLog } from './admin/logfile.js';
-import { arrive, prepareLocalKey, settleOwner } from './people/people.ee.js';
+import { arrive, prepareLocalKey, settleOwner, signedBy } from './people/people.ee.js';
+import { mayWatch } from './chat/watching.js';
 import { recoverDeliveries, watchChatDelivery } from './notify/deliveries.js';
 import { watchDigests } from './notify/digest.js';
 import { PROJECT_CHANNELS, LEAD_RULES, rulesOf, watchAttention } from './people/attention.js';
@@ -106,7 +107,7 @@ import './flows/templateCommands.js';
 import './flows/trialCommands.js';
 import { taskLearn } from './flows/learning.js';
 import { upgradeTaskTypes } from './tasks/taskTypes.js';
-import { CommandError, run } from './platform/command.js';
+import { CommandError, personOf, run } from './platform/command.js';
 import { archiveOld, expireOldSnapshots, taskArchive, taskCreate, taskDelete, taskMessage, taskRunFrom, taskSteer, tasksArchiveDone, taskStop, taskUpdate } from './tasks/taskCommands.js';
 import { flowChanged, flowOf, flowsInUse, taskRuns, upgradeFlowVersions } from './flows/flow.js';
 import { taskDiff } from './platform/git.js';
@@ -261,7 +262,8 @@ app.get('/api/stream', (c) =>
     const cutOff = new Promise<void>((resolve) => { cut = resolve; });
     const leave = actor.kind === 'operator' && actor.person ? arrive(actor.person.id, cut) : undefined;
     const write = (event: object) => { void stream.writeSSE({ data: JSON.stringify(event) }); };
-    const unwatch = onEvery((event) => write(event.type === 'task' ? { ...event, task: shown(event.task) } : event));
+    const viewer = signedBy(personOf(actor));
+    const unwatch = onEvery((event) => { if (mayWatch(event, viewer)) write(event.type === 'task' ? { ...event, task: shown(event.task) } : event); });
     const sendPing = () => { void stream.writeSSE({ event: 'ping', data: '' }); };
     sendPing();
     const ping = setInterval(sendPing, STREAM_PING_MS);

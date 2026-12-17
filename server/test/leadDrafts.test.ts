@@ -1,3 +1,5 @@
+import { signedBy } from '../src/people/people.ee.js';
+import { currentConversation } from '../src/db.js';
 import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +17,8 @@ import { projectPartOf } from '../src/platform/settingPlaces.shared.js';
 import { projectUpdate } from '../src/projects/projectCommands.js';
 
 const project = createProject({ name: 'Drafts', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-drafts-')), base_branch: 'main', slots: 1 });
-const lead = { kind: 'lead' as const, projectId: project.id, mode: 'auto' as const, confirmed: draftConfirmed };
+const conversationId = currentConversation(project.id, signedBy()).id;
+const lead = { kind: 'lead' as const, projectId: project.id, conversationId, mode: 'auto' as const, confirmed: draftConfirmed };
 const desk: Desk = {
   project, turn: { text: '', images: [], asked: true }, signal: new AbortController().signal, lead,
   tool: plainTool,
@@ -43,12 +46,12 @@ test('the lead cannot save what belongs to the person without a draft', () => {
 test('a draft opens the agent form and saves nothing until the person saves it', async () => {
   const { answer, draft } = proposed('Reviewer one');
   expect(draft.items[0]?.place).toEqual({ view: 'agents', item: 'new' });
-  expect(openDraft(project.id)?.id).toBe(draft.id);
+  expect(openDraft(conversationId)?.id).toBe(draft.id);
   expect(listAgents().some((a) => a.name === 'Reviewer one')).toBe(false);
   run(draftSave, { project_id: project.id, id: draft.id, items: [{ take: true, input: { ...draft.items[0]?.input, name: 'Reviewer two' } }] }, operator);
   await answer;
   expect(listAgents().find((a) => a.name === 'Reviewer two')?.read_only).toBe(1);
-  expect(openDraft(project.id)).toBeNull();
+  expect(openDraft(conversationId)).toBeNull();
 });
 
 test('a discarded draft leaves nothing behind', async () => {

@@ -45,7 +45,7 @@ export function turnSteps(projectId: string, conversationId: string, say: (role:
       const ms = Date.now() - step.started;
       const output = redacted(said);
       setChatOutcome(step.line, JSON.stringify({ ok, ms, output: output.slice(0, STEP_OUTPUT_CHARS), cut: Math.max(0, output.length - STEP_OUTPUT_CHARS) }));
-      announce({ type: 'chat_step', project_id: projectId, line: step.line, ok, ms });
+      announce({ type: 'chat_step', project_id: projectId, conversation_id: conversationId, line: step.line, ok, ms });
     },
   };
 }

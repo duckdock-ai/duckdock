@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1ef091d6-ced3-4fc4-9f20-17826d3e8fa0",
+  "id": "d8d7e109-21da-4aae-95bc-cef4bf9f409e",
   "prevIds": [
-    "4d235b1e-ed8e-4890-bac0-03c83aadca03"
+    "1ef091d6-ced3-4fc4-9f20-17826d3e8fa0"
   ],
   "ddl": [
     {
@@ -1225,6 +1225,26 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "conversations",
+      "name": "person_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "conversations",
+      "name": "shared",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
       "generated": null,
       "entityType": "columns"
     },

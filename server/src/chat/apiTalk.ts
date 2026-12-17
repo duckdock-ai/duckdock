@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getAgent, getProject, getTask, listAgents, listProjects, type Status } from '../db.js';
 import { onAnnounced } from '../platform/bus.js';
-import { CommandError, run, type Actor } from '../platform/command.js';
+import { CommandError, personOf, run, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { taskCreate } from '../tasks/taskCommands.js';
-import { chatBusy, chatHeld } from './chat.js';
+import { chatBusy, chatHeld, personConversation } from './chat.js';
 import { chatSend, chatStop } from './chatCommands.js';
 import { replyPieces } from './replyPieces.js';
 
@@ -41,24 +41,25 @@ export function talkTo(target: Target, text: string, actor: Actor, listener: Lis
 }
 
 async function toLead(projectId: string, text: string, actor: Actor, listener: Listener): Promise<string> {
-  if (chatBusy(projectId) || chatHeld(projectId)) throw new CommandError('conflict', m().apiLeadBusy);
+  const conversationId = personConversation(projectId, personOf(actor)).id;
+  if (chatBusy(conversationId) || chatHeld(conversationId)) throw new CommandError('conflict', m().apiLeadBusy);
   const reply = replyPieces();
   let failure = '';
   let finish = () => {};
   const finished = new Promise<void>((resolve) => { finish = resolve; });
   const stop = onAnnounced({
-    chat_draft: (event) => { if (event.project_id === projectId) reply.drafted(event.parts).forEach(listener.piece); },
+    chat_draft: (event) => { if (event.conversation_id === conversationId) reply.drafted(event.parts).forEach(listener.piece); },
     chat: ({ message }) => {
-      if (message.project_id !== projectId) return;
+      if (message.conversation_id !== conversationId) return;
       if (message.role === 'agent') reply.said(message.text).forEach(listener.piece);
       else if (message.role === 'failure') failure = readJson(message.text, Failure, { detail: message.text }).detail;
     },
-    chat_busy: (event) => { if (event.project_id === projectId && !event.busy) finish(); },
+    chat_busy: (event) => { if (event.conversation_id === conversationId && !event.busy) finish(); },
   });
-  const cut = () => { if (chatBusy(projectId)) run(chatStop, { project_id: projectId }, actor); };
+  const cut = () => { if (chatBusy(conversationId)) run(chatStop, { project_id: projectId }, actor); };
   try {
     run(chatSend, { project_id: projectId, request_id: randomUUID(), text }, actor);
-    if (!chatBusy(projectId)) finish();
+    if (!chatBusy(conversationId)) finish();
     listener.signal.addEventListener('abort', cut, { once: true });
     await finished;
   } finally {

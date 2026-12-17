@@ -193,7 +193,7 @@ export const tellTask = (task: Pick<Task, 'id' | 'decides'>, text: string) => (t
 export const moveTaskTo = (task: Pick<Task, 'id'>, status: Status) => api<Task>(`/tasks/${task.id}`, 'PATCH', { status });
 export { AGENTS_ONLY, MOVER, personMoves, readMove, STATUS_EVENT, type StatusMove } from '../../../server/src/shapes/taskMoves.shared';
 
-export interface ChatLine { id: number; project_id: string; ts: number; role: 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up' | 'interrupted' | 'action' | 'proposal'; text: string; images: string; uuid?: string | null; outcome: string }
+export interface ChatLine { id: number; project_id: string; conversation_id?: string | null; ts: number; role: 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up' | 'interrupted' | 'action' | 'proposal'; text: string; images: string; uuid?: string | null; outcome: string }
 export interface Decision { task_id: string; summary: string; options: { label: string; action: string; comment: string }[]; chosen: number | null; result: string | null; outdated?: boolean }
 export function decisionOf(line: ChatLine): Decision | null {
   try {

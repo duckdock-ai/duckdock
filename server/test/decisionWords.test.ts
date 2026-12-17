@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +22,7 @@ const waitingAt = (agent: string) => {
   setTask(task.id, { status: 'review', stage_id: '$human' }, false);
   return task.id;
 };
-const offer = (taskId: string, action: string) => propose(project.id, { task_id: taskId, summary: 'The work is ready.', options: [{ label: 'Go', action }] });
+const offer = (taskId: string, action: string) => propose(project.id, currentConversation(project.id, signedBy()).id, { task_id: taskId, summary: 'The work is ready.', options: [{ label: 'Go', action }] });
 const copyOf = (taskId: string, change: boolean) => {
   const branch = `duckdock/${taskId}`;
   const worktree = join(copies, taskId);
@@ -49,13 +50,13 @@ test('a decision leaves one plain line in the chat, and wakes the lead agent onl
   const nudged: string[] = [];
   onNudge((_, text) => { nudged.push(text); });
   const plain = waitingAt('Researcher');
-  setTask(plain, { conversation_id: currentConversation(project.id).id }, false);
+  setTask(plain, { conversation_id: currentConversation(project.id, signedBy()).id }, false);
   echoDecision(present(getTask(plain), 'task'), 'Accepted: plain.', true);
   expect(nudged).toEqual([]);
   const planned = waitingAt('Researcher');
-  setTask(planned, { conversation_id: currentConversation(project.id).id, follow_up: 'propose the agents from the note' }, false);
+  setTask(planned, { conversation_id: currentConversation(project.id, signedBy()).id, follow_up: 'propose the agents from the note' }, false);
   echoDecision(present(getTask(planned), 'task'), 'Accepted: planned.', true);
   expect(nudged).toHaveLength(1);
   expect(nudged[0]).toContain('propose the agents from the note');
-  expect(listChat(project.id).filter((line) => line.role === 'system').map((line) => line.text)).toEqual(['Accepted: plain.', 'Accepted: planned.']);
+  expect(listChat(currentConversation(project.id, signedBy()).id).filter((line) => line.role === 'system').map((line) => line.text)).toEqual(['Accepted: plain.', 'Accepted: planned.']);
 });
