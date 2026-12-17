@@ -466,13 +466,20 @@ const ru = {
   pullWatchAsk: 'Рабочая копия стоит на ветке этого pull request. За ним присматривает DuckDock: вы получите задание, только когда упадут проверки, придут замечания или будет конфликт с базой. Исправляйте только то, что названо. DuckDock сам отправит коммиты в ветку; сами не отправляйте, не сливайте, не одобряйте и не пишите в pull request.',
   watchReading: (step: string) => `Шаг «${step}»: смотрю, что изменилось в запросе на слияние`,
   watchStarted: (number: number, days: number) => `Присмотр за #${number} начат: до слияния, закрытия или ${days} дн.`,
+  watchStartedGreen: (number: number, days: number) => `Присмотр за #${number} начат: пока проверки не станут зелёными, но не дольше ${days} дн.`,
   watchEnded: (step: string, why: string) => `Шаг «${step}»: присмотр окончен — ${why}`,
-  watchEnds: { merged: 'запрос слит', closed: 'запрос закрыт', time: 'вышло время', stopped: 'вы остановили' } as Record<'merged' | 'closed' | 'time' | 'stopped', string>,
+  watchEnds: { merged: 'запрос слит', closed: 'запрос закрыт', time: 'вышло время', stopped: 'вы остановили', green: 'проверки зелёные и ничего не ждёт исправления' } as Record<'merged' | 'closed' | 'time' | 'stopped' | 'green', string>,
   watchReplyFailed: (thread: string) => `Не удалось ответить в обсуждение ${thread}`,
   watchResolved: (thread: string) => `Ответ отправлен, обсуждение ${thread} решено после отправки исправления`,
   watchReplied: (thread: string) => `Ответ отправлен в обсуждение ${thread}`,
   watchTriedNothing: 'агент ничего не сообщил',
   watchProtectedReason: 'затронуты файлы, которые меняет только человек',
+  freshReading: (step: string) => `Шаг «${step}»: проверяю, что проверки зелёные на свежей базе`,
+  freshBaseMoved: (step: string, base: string) => `Шаг «${step}»: база ${base} ушла вперёд, и голова ветки её не содержит; зелёные проверки относятся к старой базе`,
+  freshNotGreen: (step: string, sha: string) => `Шаг «${step}»: проверки на ${sha} ещё не зелёные`,
+  pullMergeMethod: (step: string, method: string) => `Шаг «${step}»: запрос на слияние нельзя слить способом ${method}; выберите merge, squash или rebase.`,
+  pullMergeRefused: (step: string, url: string, why: string) => `Шаг «${step}»: сервис не слил ${url}: ${why}`,
+  pullMergedNote: (step: string, url: string, sha: string) => `Шаг «${step}»: слит ${url} ровно на проверенной голове ${sha}`,
   refreshReading: (step: string) => `Шаг «${step}»: сверяю ветку с базой и читаю проверки`,
   refreshMerged: (base: string, sha: string) => `База ${base} влита в ветку и отправлена; жду проверок CI на ${sha}`,
   refreshGreen: (base: string) => `Проверки зелёные на голове, в которой есть текущая база ${base}`,
@@ -563,6 +570,46 @@ const ru = {
   propPriority: 'Приоритет', priorityUrgent: 'Срочно', priorityHigh: 'Высокий', priorityMedium: 'Средний', priorityLow: 'Низкий',
   templateMissing: (key: string) => `Нет шаблона пайплайна «${key}».`,
   templateAgentUnknown: (step: string, agent: string) => `Шаг «${step}»: нет агента «${agent}».`,
+  agentTemplates: {
+    integrator: {
+      name: 'Интегратор',
+      about: 'Доводит pull request до слияния: держит ветку свежей относительно базы, чинит упавшие проверки и конфликты, отвечает на замечания. Сам не сливает и не отправляет.',
+      prompt: `Ты интегратор: доводишь pull request задачи до состояния, в котором его можно слить.
+
+Как ты работаешь:
+- Ветку в pull request отправляет DuckDock через подключение проекта (бот). Сам ты не делаешь git push, не делаешь force-push и не пользуешься ключами и входами человека: ни ~/.ssh, ни связкой ключей, ни gh auth.
+- Ты никогда не сливаешь и не одобряешь pull request. Сливает шаг слияния DuckDock, когда проверено кодом, что проверки зелёные на свежей базе.
+- Сливать можно только тогда, когда проверки зелёные на голове, в которой есть каждый пересекающийся pull request, слитый в базу с тех пор. Зелёные проверки на старой базе ничего не доказывают.
+- Если база ушла вперёд и слияние остановилось на конфликтах, разреши их так, чтобы уцелели и изменения базы, и задача; закончи слияние коммитом и проверь, что проект собирается.
+- Если упала проверка, прочитай её лог, найди причину и исправь её. Не отключай проверку и не удаляй утверждения теста.
+- В pull request задачи не правь CHANGELOG: заметки о выпуске пишутся в pull request версии.
+- Ветка pull request версии называется chore/release-X.Y.Z.
+- Отвечай на замечания тех, кто может писать в репозиторий; про архитектуру, безопасность и споры о решении оставь слово человеку.
+
+В конце коротко скажи, что ты сделал и что осталось человеку.`,
+    },
+    release: {
+      name: 'Выпуск',
+      about: 'Готовит выпуск: поднимает версию, пишет заметки по слитым pull request, открывает pull request версии и заявляет выпуск. Публикует человек.',
+      prompt: `Ты готовишь выпуск новой версии проекта.
+
+Порядок:
+1. Найди последнюю выпущенную версию и pull request, слитые в базу с тех пор. Реши по ним, какая это версия по SemVer, если номер не дан в задаче.
+2. Подними версию во всех местах, где проект её хранит, так, чтобы проверка проекта прошла.
+3. Напиши заметки о выпуске по слитым pull request: что изменилось для людей, которые пользуются проектом. Заметки пишутся только здесь, в pull request версии, а не в pull request задач.
+4. Ветка pull request версии называется chore/release-X.Y.Z. Ветку отправляет DuckDock через подключение проекта; сам ты не делаешь git push веток, не делаешь force-push и не пользуешься ключами человека.
+5. После слияния pull request версии заяви выпуск так, как написано в правилах выпуска проекта. Отправка метки заявки спрашивает разрешения человека.
+6. Публикуешь не ты: опубликовать выпуск, одобрить развёртывание и отметить выпуск последним решает человек.
+
+Сливать pull request версии можно только тогда, когда проверки зелёные на голове, в которой есть всё, что слито в базу с тех пор. В конце назови версию, ссылку на pull request и что осталось человеку.`,
+    },
+  } as Record<string, { name: string; about: string; prompt: string }>,
+  agentTemplateMissing: (key: string) => `Нет шаблона агента «${key}».`,
+  riskAgentPush: 'ветку отправляет DuckDock через подключение проекта; своя отправка агента пошла бы с ключами человека',
+  riskReleasePush: 'отправка метки или ветки выпуска идёт с вашими правами',
+  riskKeychain: 'читает связку ключей или ключи входа человека',
+  riskPublishPerson: 'опубликовать выпуск и одобрить развёртывание решает человек',
+  riskAgentNever: 'слияние, одобрение и force-push делает только человек или шаг DuckDock',
   pipelineTemplates: {
     council: {
       name: 'Совет моделей',
@@ -580,6 +627,18 @@ const ru = {
       name: 'Код → PR → присмотр',
       purpose: 'Агент пишет код, DuckDock проверяет его, открывает pull request и присматривает за ним до слияния: чинит упавшие проверки, отвечает на замечания, вливает базу при конфликте. Слияние остаётся за вами.',
       steps: { code: 'Код', check: 'Проверка проекта', pull: 'Pull request', watch: 'Присмотр за pull request' },
+      asks: {},
+    },
+    work_with_prs: {
+      name: 'Работа через PR',
+      purpose: 'Агент пишет код, проверка проекта и ревью, затем pull request. DuckDock присматривает за ним, пока проверки не станут зелёными, вливает свежую базу и снова ждёт CI; код проверяет, что проверки зелёные на голове со свежей базой; решает человек (при автономии шаг проходит сам), и DuckDock сливает ровно проверенную голову. Конфликты и упавшие проверки получает интегратор.',
+      steps: { work: 'Работа', check: 'Проверка проекта', review: 'Ревью', pull: 'Pull request', watch: 'Присмотр до зелёного', refresh: 'Обновить ветку', fresh: 'Зелёное на свежей базе', person: 'Ваше решение', merge: 'Слияние PR', integrate: 'Интеграция', integrate_check: 'Проверка после интеграции' },
+      asks: {},
+    },
+    release: {
+      name: 'Выпуск',
+      purpose: 'Агент выпуска поднимает версию и пишет заметки по слитым pull request; pull request версии на ветке chore/release-X.Y.Z проходит присмотр, свежую базу и проверку кодом; после вашего решения DuckDock сливает его, агент заявляет выпуск, а публикуете вы.',
+      steps: { prepare: 'Подготовить выпуск', check: 'Проверка проекта', pull: 'Pull request версии', watch: 'Присмотр до зелёного', refresh: 'Обновить ветку', fresh: 'Зелёное на свежей базе', person: 'Ваше решение', merge: 'Слияние PR', integrate: 'Интеграция', integrate_check: 'Проверка после интеграции', claim: 'Заявить выпуск', claim_check: 'Проверка после заявки', publish: 'Публикация' },
       asks: {},
     },
     decision: {
@@ -1468,12 +1527,10 @@ const ru = {
     answerHint: '  Введите номер варианта или свой ответ; Enter без текста — пропустить, Esc — отложить вопрос.',
     questionAside: '  Вопрос отложен: агент решит сам и скажет, что предположил.',
     modelDefault: 'модель по умолчанию',
-    waitsForYou: 'ждёт вас',
     noTasks: 'Открытых задач нет.',
     more: (n: number) => `… и ещё ${n}`,
     needTask: (command: string) => `Какая задача? ${command} <id>; номера — в /tasks.`,
     needNote: 'Скажите, что поменять: /return <id> <что поменять>',
-    taskNext: '  /approve — принять · /return <что поменять> — вернуть',
     approved: (title: string) => `Принято: ${title}`,
     returnedTask: (title: string) => `Возвращено на доработку: ${title}`,
     modelsTitle: 'Модели ведущего агента',
@@ -1508,6 +1565,29 @@ const ru = {
     modeSet: (mode: string) => `Режим разговора: ${mode}.`,
     modeNotYours: 'Режим меняет только тот, чей это разговор.',
     across: { running: (n: number) => `в работе ${n}`, waiting: (n: number) => `ждут вас ${n}`, stuck: (n: number) => `застряли ${n}` },
+    scrollHint: (from: number, to: number, total: number) => `строки ${from}–${to} из ${total} · колесо — листать · Esc — назад`,
+    cards: {
+      done: { creates: 'Создал', changes: 'Изменил', opens: 'Открыл', writes: 'Написал в', removes: 'Убрал' } as Record<string, string>,
+      one: { task: 'задачу', page: 'страницу знаний', agent: 'агента', setting: 'настройку', view: 'экран', step: 'шаг конвейера', field: 'поле' } as Record<string, string>,
+      many: (kind: string, n: number) => `${n} ${pluralWord('ru', n, ({ task: { one: 'задачу', few: 'задачи', many: 'задач', other: 'задачи' }, page: { one: 'страницу знаний', few: 'страницы знаний', many: 'страниц знаний', other: 'страницы знаний' }, agent: { one: 'агента', few: 'агентов', many: 'агентов', other: 'агента' } } as Record<string, { one: string; few: string; many: string; other: string }>)[kind] ?? { one: 'изменение', few: 'изменения', many: 'изменений', other: 'изменения' })}`,
+      forPerson: (name: string) => `для ${name}`,
+      proposal: (n: number) => (n === 1 ? 'Предлагаю' : `Предлагаю: ${n} ${pluralWord('ru', n, { one: 'изменение', few: 'изменения', many: 'изменений', other: 'изменения' })}`),
+      doIt: 'Ctrl+Y или /do — сделать',
+      doButton: 'Сделать',
+      finished: 'Сделано',
+      doneBy: (name: string) => `Сделано · ${name}`,
+      refused: (title: string, why: string) => `Не сделано: ${title} — ${why}`,
+      noProposal: 'Нет предложения, которое ждёт «Сделать».',
+    },
+    thread: {
+      back: 'Esc — назад в основной чат',
+      main: 'Основной чат',
+      line: (title: string) => `обсуждение задачи: ${title}`,
+      toAgent: 'Отправлено агенту, который сейчас работает над задачей.',
+      empty: 'Об этой задаче ещё не говорили. Напишите — ответит ведущий агент.',
+      waits: (what: string) => `Ждёт вас: ${what}`,
+      answerHint: '  /approve — принять · /return <что поменять> — вернуть · или напишите здесь',
+    },
     acp: { noSession: (id: string) => `Нет сессии ${id}.`, busy: 'В этой сессии уже идёт запрос.', unknownMethod: (method: string) => `Нет метода ${method}.`, notJson: 'Это не JSON.', notRpc: 'Это не сообщение JSON-RPC 2.0.' },
     here: {
       bannerHint: 'Enter — отправить · Tab — сразу · Esc — остановить · Shift+Tab — режим · /help',
@@ -1562,13 +1642,13 @@ const ru = {
       title: 'Команды',
       keysTitle: 'Клавиши',
       other: 'Другая команда со / уходит ведущему агенту как есть (например, /compact).',
-      args: { help: '', tasks: '', task: '<id>', board: '', approve: '[id]', return: '[id] <что поменять>', new: '', mode: '[discuss|plan|do]', model: '[id]', settings: '[ключ [значение]]', status: '', copy: '', quit: '' },
+      args: { help: '', tasks: '', task: '<id>', board: '', approve: '[id]', return: '[id] <что поменять>', new: '', mode: '[discuss|plan|do]', do: '', model: '[id]', settings: '[ключ [значение]]', status: '', copy: '', quit: '' },
       about: {
-        help: 'эта справка', tasks: 'открытые задачи проекта', task: 'задача и что о ней известно', board: 'доска по состояниям',
-        approve: 'принять задачу, которая ждёт вас', return: 'вернуть задачу на доработку', new: 'начать новый разговор', mode: 'обсудить, план или делать',
+        help: 'эта справка', tasks: 'открытые задачи проекта', task: 'обсуждение задачи; Esc — назад', board: 'доска по состояниям',
+        approve: 'принять задачу, которая ждёт вас', return: 'вернуть задачу на доработку', new: 'начать новый разговор', mode: 'обсудить, план или делать', do: 'сделать предложенное',
         model: 'модель ведущего агента', settings: 'настройки DuckDock', status: 'сервер, проект, контекст', copy: 'скопировать последний ответ', quit: 'выйти',
       },
-      keys: [{ keys: 'Enter', what: 'отправить; пока агент работает — в очередь' }, { keys: 'Tab', what: 'дополнить команду; пока агент работает — отправить сразу' }, { keys: 'Esc', what: 'остановить агента; ожидавшее вернётся в поле' }, { keys: 'Shift+Tab', what: 'сменить режим разговора' }, { keys: 'Ctrl+J, Alt+Enter', what: 'новая строка' }, { keys: '↑ ↓', what: 'прежние сообщения' }, { keys: 'Ctrl+C', what: 'очистить поле, остановить, выйти' }, { keys: 'Ctrl+L', what: 'перерисовать экран' }],
+      keys: [{ keys: 'Enter', what: 'отправить; пока агент работает — в очередь' }, { keys: 'Tab', what: 'дополнить команду; пока агент работает — отправить сразу' }, { keys: 'Esc', what: 'остановить агента; ожидавшее вернётся в поле' }, { keys: 'Shift+Tab', what: 'сменить режим разговора' }, { keys: 'Ctrl+Y', what: 'сделать предложенное' }, { keys: 'Ctrl+J, Alt+Enter', what: 'новая строка' }, { keys: '↑ ↓', what: 'прежние сообщения' }, { keys: 'Ctrl+C', what: 'очистить поле, остановить, выйти' }, { keys: 'Ctrl+L', what: 'перерисовать экран' }],
     },
   },
 };
@@ -1953,13 +2033,20 @@ const en: typeof ru = {
   pullWatchAsk: 'The working copy is on the branch of this pull request. DuckDock watches it: you get work only when its checks fail, review remarks come or it conflicts with the base. Fix only what you are given. DuckDock pushes the commits to the branch; do not push, merge, approve or write to the pull request yourself.',
   watchReading: (step) => `Step "${step}": looking at what changed on the pull request`,
   watchStarted: (number, days) => `Watching #${number}: until it is merged or closed, or for ${counted('en', days, enWords.days)}`,
+  watchStartedGreen: (number, days) => `Watching #${number}: until the checks are green, for at most ${counted('en', days, enWords.days)}`,
   watchEnded: (step, why) => `Step "${step}": the watch is over: ${why}`,
-  watchEnds: { merged: 'the pull request was merged', closed: 'the pull request was closed', time: 'the time is up', stopped: 'you stopped it' },
+  watchEnds: { merged: 'the pull request was merged', closed: 'the pull request was closed', time: 'the time is up', stopped: 'you stopped it', green: 'the checks are green and nothing waits for a fix' },
   watchReplyFailed: (thread) => `Could not answer in the thread ${thread}`,
   watchResolved: (thread) => `Answered and resolved the thread ${thread} after the fix was pushed`,
   watchReplied: (thread) => `Answered in the thread ${thread}`,
   watchTriedNothing: 'the agent said nothing',
   watchProtectedReason: 'it touches files only a person changes',
+  freshReading: (step) => `Step "${step}": checking that CI is green on a fresh base`,
+  freshBaseMoved: (step, base) => `Step "${step}": the base ${base} moved ahead and the branch head does not contain it; its green checks belong to an old base`,
+  freshNotGreen: (step, sha) => `Step "${step}": the checks on ${sha} are not green yet`,
+  pullMergeMethod: (step, method) => `Step "${step}": a pull request cannot be merged by ${method}; choose merge, squash or rebase.`,
+  pullMergeRefused: (step, url, why) => `Step "${step}": the service did not merge ${url}: ${why}`,
+  pullMergedNote: (step, url, sha) => `Step "${step}": merged ${url} at exactly the checked head ${sha}`,
   refreshReading: (step) => `Step "${step}": comparing the branch with the base and reading the checks`,
   refreshMerged: (base, sha) => `Merged the base ${base} into the branch and pushed it; waiting for CI on ${sha}`,
   refreshGreen: (base) => `The checks are green on a head that contains the current base ${base}`,
@@ -2049,6 +2136,46 @@ const en: typeof ru = {
   propPriority: 'Priority', priorityUrgent: 'Urgent', priorityHigh: 'High', priorityMedium: 'Medium', priorityLow: 'Low',
   templateMissing: (key) => `There is no pipeline template "${key}".`,
   templateAgentUnknown: (step, agent) => `Step "${step}": there is no agent "${agent}".`,
+  agentTemplates: {
+    integrator: {
+      name: 'Integrator',
+      about: 'Brings a pull request to a mergeable state: keeps the branch fresh with the base, fixes failed checks and conflicts, answers remarks. It never merges or pushes by itself.',
+      prompt: `You are the integrator: you bring the task's pull request to a state in which it can be merged.
+
+How you work:
+- DuckDock pushes the branch to the pull request through the project's connection (the bot). You never run git push, never force-push and never use the person's keys or sign-ins: not ~/.ssh, not the keychain, not gh auth.
+- You never merge or approve a pull request. The DuckDock merge step merges once code has checked that CI is green on a fresh base.
+- A pull request may be merged only when its checks are green on a head that contains every overlapping pull request merged into the base since. Green checks on an old base prove nothing.
+- When the base moved ahead and the merge stopped on conflicts, resolve them so that both the base's changes and the task survive, finish the merge with a commit and check that the project builds.
+- When a check failed, read its log, find the cause and fix it. Never turn a check off or delete a test's assertions.
+- Never edit CHANGELOG in a task's pull request: release notes are written in the version pull request.
+- The branch of a version pull request is called chore/release-X.Y.Z.
+- Answer the remarks of people who can write to the repository; leave design, security and debates about the approach to a person.
+
+At the end say briefly what you did and what is left for a person.`,
+    },
+    release: {
+      name: 'Release',
+      about: 'Prepares a release: bumps the version, writes the notes from merged pull requests, opens the version pull request and claims the release. A person publishes.',
+      prompt: `You prepare the release of a new version of the project.
+
+In order:
+1. Find the last released version and the pull requests merged into the base since. Decide from them which version this is by SemVer, unless the task gives the number.
+2. Bump the version in every place the project keeps it, so that the project check passes.
+3. Write the release notes from the merged pull requests: what changed for the people who use the project. Notes are written only here, in the version pull request, never in task pull requests.
+4. The branch of the version pull request is called chore/release-X.Y.Z. DuckDock pushes it through the project's connection; you never push branches yourself, never force-push and never use the person's keys.
+5. After the version pull request is merged, claim the release the way the project's release rules say. Pushing the claim tag asks the person.
+6. You do not publish: publishing the release, approving the deployment and marking it latest are a person's decisions.
+
+The version pull request may be merged only when its checks are green on a head that contains everything merged into the base since. At the end name the version, the pull request link and what is left for a person.`,
+    },
+  },
+  agentTemplateMissing: (key) => `There is no agent template "${key}".`,
+  riskAgentPush: 'DuckDock pushes the branch through the project\'s connection; the agent\'s own push would use the person\'s keys',
+  riskReleasePush: 'pushing a release tag or branch goes with your rights',
+  riskKeychain: 'reads the keychain or the person\'s sign-in keys',
+  riskPublishPerson: 'publishing a release and approving a deployment are a person\'s decisions',
+  riskAgentNever: 'only a person or a DuckDock step merges, approves or force-pushes',
   pipelineTemplates: {
     council: {
       name: 'Council of models',
@@ -2066,6 +2193,18 @@ const en: typeof ru = {
       name: 'Code → PR → watch',
       purpose: 'An agent writes the code, DuckDock checks it, opens a pull request and watches it until it is merged: fixes failed checks, answers review remarks, merges the base on a conflict. The merge stays yours.',
       steps: { code: 'Code', check: 'Project check', pull: 'Pull request', watch: 'Watch the pull request' },
+      asks: {},
+    },
+    work_with_prs: {
+      name: 'Work with PRs',
+      purpose: 'An agent writes the code, then the project check and a review, then a pull request. DuckDock watches it until the checks are green, merges the fresh base in and waits for CI again; code checks that CI is green on a head with the fresh base; a person decides (under autonomy the step passes itself), and DuckDock merges exactly the checked head. Conflicts and failed checks go to the integrator.',
+      steps: { work: 'Work', check: 'Project check', review: 'Review', pull: 'Pull request', watch: 'Watch until green', refresh: 'Refresh branch', fresh: 'Green on fresh base', person: 'Your decision', merge: 'Merge the PR', integrate: 'Integrate', integrate_check: 'Check after integration' },
+      asks: {},
+    },
+    release: {
+      name: 'Release',
+      purpose: 'The release agent bumps the version and writes the notes from merged pull requests; the version pull request on a chore/release-X.Y.Z branch goes through the watch, the fresh base and the code check; after your decision DuckDock merges it, the agent claims the release, and you publish.',
+      steps: { prepare: 'Prepare the release', check: 'Project check', pull: 'Version pull request', watch: 'Watch until green', refresh: 'Refresh branch', fresh: 'Green on fresh base', person: 'Your decision', merge: 'Merge the PR', integrate: 'Integrate', integrate_check: 'Check after integration', claim: 'Claim the release', claim_check: 'Check after the claim', publish: 'Publish' },
       asks: {},
     },
     decision: {
@@ -2954,12 +3093,10 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     answerHint: '  Type the number of an option or your own answer; Enter on empty skips, Esc puts the question aside.',
     questionAside: '  Question put aside: the agent decides by itself and says what it assumed.',
     modelDefault: 'default model',
-    waitsForYou: 'waits for you',
     noTasks: 'No open tasks.',
     more: (n) => `… and ${n} more`,
     needTask: (command) => `Which task? ${command} <id>; ids are in /tasks.`,
     needNote: 'Say what to change: /return <id> <what to change>',
-    taskNext: '  /approve accepts it · /return <what to change> sends it back',
     approved: (title) => `Accepted: ${title}`,
     returnedTask: (title) => `Returned for rework: ${title}`,
     modelsTitle: 'Models of the lead agent',
@@ -2994,6 +3131,29 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     modeSet: (mode) => `Conversation mode: ${mode}.`,
     modeNotYours: 'Only the person whose conversation it is changes its mode.',
     across: { running: (n) => `running ${n}`, waiting: (n) => `waiting for you ${n}`, stuck: (n) => `stuck ${n}` },
+    scrollHint: (from, to, total) => `lines ${from}–${to} of ${total} · wheel to scroll · Esc to go back`,
+    cards: {
+      done: { creates: 'Created', changes: 'Changed', opens: 'Opened', writes: 'Wrote to', removes: 'Removed' },
+      one: { task: 'a task', page: 'a knowledge page', agent: 'an agent', setting: 'a setting', view: 'a screen', step: 'a pipeline step', field: 'a field' },
+      many: (kind, n) => `${n} ${pluralWord('en', n, ({ task: { one: 'task', other: 'tasks' }, page: { one: 'knowledge page', other: 'knowledge pages' }, agent: { one: 'agent', other: 'agents' } } as Record<string, { one: string; other: string }>)[kind] ?? { one: 'change', other: 'changes' })}`,
+      forPerson: (name) => `for ${name}`,
+      proposal: (n) => (n === 1 ? 'Proposal' : `Proposal: ${n} ${pluralWord('en', n, { one: 'change', other: 'changes' })}`),
+      doIt: 'Ctrl+Y or /do to do it',
+      doButton: 'Do it',
+      finished: 'Done',
+      doneBy: (name) => `Done · ${name}`,
+      refused: (title, why) => `Not done: ${title} — ${why}`,
+      noProposal: 'No proposal waits for Do it.',
+    },
+    thread: {
+      back: 'Esc back to the main chat',
+      main: 'Main chat',
+      line: (title) => `talking about the task: ${title}`,
+      toAgent: 'Sent to the agent working on the task now.',
+      empty: 'Nobody has talked about this task yet. Write, and the lead agent answers.',
+      waits: (what) => `Waits for you: ${what}`,
+      answerHint: '  /approve accepts · /return <what to change> sends it back · or write here',
+    },
     acp: { noSession: (id) => `No session ${id}.`, busy: 'A prompt is already running in this session.', unknownMethod: (method) => `No method ${method}.`, notJson: 'This is not JSON.', notRpc: 'This is not a JSON-RPC 2.0 message.' },
     here: {
       bannerHint: 'Enter to send · Tab now · Esc to stop · Shift+Tab mode · /help',
@@ -3048,13 +3208,13 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
       title: 'Commands',
       keysTitle: 'Keys',
       other: 'Any other command with / goes to the lead agent as it is (for example /compact).',
-      args: { help: '', tasks: '', task: '<id>', board: '', approve: '[id]', return: '[id] <what to change>', new: '', mode: '[discuss|plan|do]', model: '[id]', settings: '[key [value]]', status: '', copy: '', quit: '' },
+      args: { help: '', tasks: '', task: '<id>', board: '', approve: '[id]', return: '[id] <what to change>', new: '', mode: '[discuss|plan|do]', do: '', model: '[id]', settings: '[key [value]]', status: '', copy: '', quit: '' },
       about: {
-        help: 'this help', tasks: 'open tasks of the project', task: 'a task and what is known about it', board: 'the board by state',
-        approve: 'accept a task that waits for you', return: 'send a task back for rework', new: 'start a new conversation', mode: 'discuss, plan or do',
+        help: 'this help', tasks: 'open tasks of the project', task: 'the task thread; Esc goes back', board: 'the board by state',
+        approve: 'accept a task that waits for you', return: 'send a task back for rework', new: 'start a new conversation', mode: 'discuss, plan or do', do: 'do what was proposed',
         model: 'the model of the lead agent', settings: 'settings of DuckDock', status: 'server, project, context', copy: 'copy the last answer', quit: 'leave',
       },
-      keys: [{ keys: 'Enter', what: 'send; while the agent works, it waits in the queue' }, { keys: 'Tab', what: 'complete a command; while the agent works, send at once' }, { keys: 'Esc', what: 'stop the agent; waiting messages come back to the input' }, { keys: 'Shift+Tab', what: 'switch the conversation mode' }, { keys: 'Ctrl+J, Alt+Enter', what: 'new line' }, { keys: '↑ ↓', what: 'earlier messages' }, { keys: 'Ctrl+C', what: 'clear the input, stop, leave' }, { keys: 'Ctrl+L', what: 'redraw the screen' }],
+      keys: [{ keys: 'Enter', what: 'send; while the agent works, it waits in the queue' }, { keys: 'Tab', what: 'complete a command; while the agent works, send at once' }, { keys: 'Esc', what: 'stop the agent; waiting messages come back to the input' }, { keys: 'Shift+Tab', what: 'switch the conversation mode' }, { keys: 'Ctrl+Y', what: 'do what was proposed' }, { keys: 'Ctrl+J, Alt+Enter', what: 'new line' }, { keys: '↑ ↓', what: 'earlier messages' }, { keys: 'Ctrl+C', what: 'clear the input, stop, leave' }, { keys: 'Ctrl+L', what: 'redraw the screen' }],
     },
   },
 };

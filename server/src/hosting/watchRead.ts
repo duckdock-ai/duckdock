@@ -1,4 +1,5 @@
 import type { PullRequestRow, Task } from '../db.js';
+import { pushToPull } from '../flows/hosting.js';
 import { asDuckDock, git, gitWith } from '../platform/gitRun.js';
 import { NO_ACCESS, remoteAccess } from '../services/hostAccess.js';
 import type { ProblemKind } from '../shapes/pullWatch.shared.js';
@@ -62,7 +63,8 @@ export async function openThreads(seen: Seen): Promise<Found[]> {
 
 export const conflicting = (fresh: PullRead): boolean => fresh.mergeable === false || fresh.mergeable_state === DIRTY;
 
-export type BaseMerge = { clean: true } | { clean: false; files: string[]; held: string[] };
+export const UP_TO_BASE = { merged: 'merged', conflict: 'conflict', protected: 'protected', refused: 'refused' } as const;
+export type UpToBase = { kind: typeof UP_TO_BASE.merged } | { kind: typeof UP_TO_BASE.conflict | typeof UP_TO_BASE.protected; files: string[] } | { kind: typeof UP_TO_BASE.refused; text: string };
 const baseRef = (task: Task): string => `refs/duckdock/base/${task.id}`;
 export async function fetchBase(task: Task, pull: PullRequestRow): Promise<void> {
   const from = `${pull.site}/${pull.repo}.git`;
@@ -79,18 +81,20 @@ export async function holdsBase(task: Task): Promise<boolean> {
 
 export const baseHead = (task: Task): Promise<string> => git(task.worktree ?? '', 'rev-parse', baseRef(task)).then((sha) => sha.trim());
 
-export async function mergeBase(task: Task, pull: PullRequestRow, limits: WatchLimits): Promise<BaseMerge> {
+export async function upToBase(task: Task, pull: PullRequestRow, limits: WatchLimits): Promise<UpToBase> {
   const worktree = task.worktree ?? '';
   await fetchBase(task, pull);
   try {
     await gitWith(worktree, asDuckDock, ['merge', '--no-edit', baseRef(task)]);
-    return { clean: true };
   } catch {
     const files = (await git(worktree, ...CONFLICTED)).split('\n').map((line) => line.trim()).filter(Boolean);
     const held = protectedOf(files, limits);
-    if (held.length) await git(worktree, 'merge', '--abort').catch(() => '');
-    return { clean: false, files, held };
+    if (!held.length) return { kind: UP_TO_BASE.conflict, files };
+    await git(worktree, 'merge', '--abort').catch(() => '');
+    return { kind: UP_TO_BASE.protected, files: held };
   }
+  const refused = await pushToPull(task, pull);
+  return refused ? { kind: UP_TO_BASE.refused, text: refused } : { kind: UP_TO_BASE.merged };
 }
 
 export async function changedFilesSince(task: Task, sha: string): Promise<string[]> {

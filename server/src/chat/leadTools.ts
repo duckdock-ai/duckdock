@@ -182,7 +182,7 @@ export const LEAD_BUILTIN_TOOLS = [...LEAD_READS, 'ToolSearch', ...PLAN_TOOLS];
 const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) => ({
   name, description, shape,
   handler: async (args) => {
-    const parsed = z.object(shape).safeParse(args);
+    const parsed = z.strictObject(shape).safeParse(args);
     if (!parsed.success) return inputProblem(parsed.error);
     try { return await handler(parsed.data); } catch (e) {
       if (e instanceof ProposeInstead) return proposeCall(proposalPlace(at.project, at.turn, at.conversation.id), e.command, e.input);
