@@ -44,6 +44,8 @@ import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, s
 import { Board } from '../tasks/Board';
 import { newRequestId } from '../platform/requestId';
 import { ChatColumn } from '../chat/ChatColumn';
+import { LiveRefsProvider } from '../chat/LiveRefs';
+import { viewLabels } from '../platform/viewLabels';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
 import { Mine } from './Mine';
@@ -52,6 +54,7 @@ import { WaitingForYou } from './WaitingForYou';
 import { AcrossProjects } from './AcrossProjects';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
+import { KeysHelp } from './KeysHelp';
 import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
 import { UpdateNotice } from './UpdateNotice';
 import { emitPeople, Entrance, MeContext, Presence, useOwnPresence, useOwnWhereabouts, useSession, useWaitingPeople, type Session } from '../settings/People.ee';
@@ -122,7 +125,6 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
 type Go = (change: Partial<Route>, replace?: boolean) => void;
 type Notify = (text: string, act?: () => void) => void;
 const RAIL_VIEWS = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'evals', 'customize'] as const;
-const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, state: t.projectState.tab, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, pulls: t.pulls.tab, evals: t.evals.tab, code: t.code.tab, customize: t.app.tabCustomize });
 const LANGUAGE_KEY = 'duckdock-language';
 const browserLocale = (): string => navigator.languages[0] ?? navigator.language;
 const browserLanguage = (): Language => (browserLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en');
@@ -338,6 +340,7 @@ export function App() {
     <I18nProvider language={language}>
       <PluginActionsProvider value={actionsOf(state)}>
       <MeContext.Provider value={me}>
+      <LiveRefsProvider project={project} tasks={tasks}>
       <ConfirmHost />
       <div className="app" key={language}>
         {!online && <div className="offline" role="alert">{t.app.offline(<code>duckdock server start</code>)}</div>}
@@ -362,11 +365,13 @@ export function App() {
 
         {modal === 'project' && <ProjectDialog connections={state.service_connections} hosts={hostsView(state.service_connections, notify)} onClose={() => setModal(null)} onCreated={selectProject} />}
         <AgentPointer />
+        <KeysHelp />
         <HeldAction tasks={state.tasks} notify={notify} />
         <PluginSlot name="overlay" />
         <UpdateNotice preferences={state.desktop_updates} />
         {placed.screen}
       </div>
+      </LiveRefsProvider>
       </MeContext.Provider>
       </PluginActionsProvider>
     </I18nProvider>
@@ -462,7 +467,7 @@ function ProjectScreen({ project, tasks, state, route, go, notify }: { project: 
   const { view } = route;
   if (view === 'state') return <StatePage key={project.id} project={project} tasks={tasks} state={state} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
   if (view === 'week') return <WeekPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
-  if (view === 'evals') return <EvalsPage key={project.id} project={project} state={state} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
+  if (view === 'evals') return <EvalsPage key={project.id} project={project} state={state} shown={route.item} onShow={(item) => go({ item })} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'memory') return <MemoryPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'pulls') return <PullRequests key={project.id} project={project} tasks={tasks} connect={(onClose) => <HostDialog service="github" site="" own={false} onClose={onClose} notify={notify} />} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
   return <ReviewPage key={project.id} project={project} tasks={tasks} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;

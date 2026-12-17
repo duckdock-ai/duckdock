@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { addEvalCase, dropEvalCase, evalCasesOf, getEvalCase, getProject, getTask, listEvalCasesIn, setEvalCase, type EvalCase, type EvalCaseState, type Project } from '../db.js';
 import { CommandError, define, type Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { checksOf, checkShape, draftFromTask, rubricOf } from './caseDraft.js';
+import { checksOf, commandCheckShape, draftFromTask, pathCheckShape, rubricOf } from './caseDraft.js';
 import { graderCheck, storedCase, type CheckOutcome } from './evalPrograms.js';
 
 const MAX_TEXT_CHARS = 20_000;
@@ -25,7 +25,7 @@ const reach = (id: string, actor: Actor): { row: EvalCase; project: Project } =>
 
 export const shownCase = (row: EvalCase) => {
   const { reference, checks: _checks, rubric: _rubric, ...rest } = row;
-  return { ...rest, checks: checksOf(row).map(({ name, command, files }) => ({ name, command, files: Object.keys(files) })), rubric: rubricOf(row), reference_files: [...reference.matchAll(FILE_HEADER)].flatMap((found) => found[1] ?? []) };
+  return { ...rest, checks: checksOf(row).map((check) => (check.kind === 'path' ? check : { ...check, files: Object.keys(check.files) })), rubric: rubricOf(row), reference_files: [...reference.matchAll(FILE_HEADER)].flatMap((found) => found[1] ?? []) };
 };
 
 const running = new Set<string>();
@@ -51,7 +51,9 @@ async function checkNow(row: EvalCase, project: Project): Promise<void> {
 
 function unready(row: EvalCase): string {
   if (!row.start_commit) return m().evals.noStart;
-  return checksOf(row).some((check) => !check.command) ? m().evals.noCommand : '';
+  const commands = checksOf(row).flatMap((check) => (check.kind === 'command' && !check.info ? [check] : []));
+  if (!commands.length) return m().evals.noCommandCheck;
+  return commands.some((check) => !check.command) ? m().evals.noCommand : '';
 }
 
 function startCheck(row: EvalCase, project: Project): EvalCase {
@@ -92,20 +94,20 @@ export const evalCaseList = define({
 export const evalCaseUpdate = define({
   name: 'eval.case_update',
   effect: 'write',
-  description: 'Change an eval case: its title, the request the agent gets (remove hints the agent would not have had), its checks (name and shell command; a check keeps the files it places by its name) and its rubric. The case checks itself again afterwards.',
+  description: 'Change an eval case: its title, the request the agent gets (remove hints the agent would not have had), its checks (a command check: name and shell command, and it keeps the files it places by its name; a path check: name, tool, rule, count, argument and equals) and its rubric. The case checks itself again afterwards.',
   input: z.object({
     id: z.string(),
     title: z.string().trim().min(1).max(MAX_TEXT_CHARS).optional(),
     request: z.string().trim().min(1).max(MAX_TEXT_CHARS).optional(),
-    checks: z.array(checkShape.pick({ name: true, command: true })).min(1).max(MAX_CHECKS).optional(),
+    checks: z.array(z.union([pathCheckShape, commandCheckShape.pick({ kind: true, name: true, info: true, command: true })])).min(1).max(MAX_CHECKS).optional().describe('Every check: a command check passes when the shell command exits 0 in the finished tree; a path check counts the calls of a tool in the recorded run (main check for what the lead agent did, optional for code; prefer not_called for dangerous actions and never copy the exact steps of the reference, another good path would fail)'),
     rubric: z.array(z.string().trim().min(1)).max(MAX_RUBRIC).optional(),
   }),
   run: ({ id, title, request, checks, rubric }, actor) => {
     const { row, project } = reach(id, actor);
-    const kept = new Map(checksOf(row).map((check) => [check.name, check.files]));
+    const kept = new Map(checksOf(row).flatMap((check) => (check.kind === 'command' ? [[check.name, check.files] as const] : [])));
     const changed = setEvalCase(id, {
       ...(title ? { title } : {}), ...(request ? { request } : {}), ...(rubric ? { rubric: JSON.stringify(rubric) } : {}),
-      ...(checks ? { checks: JSON.stringify(checks.map((check) => ({ ...check, files: kept.get(check.name) ?? {} }))) } : {}),
+      ...(checks ? { checks: JSON.stringify(checks.map((check) => (check.kind === 'path' ? check : { ...check, files: kept.get(check.name) ?? {} }))) } : {}),
     }) ?? row;
     return shownCase(startCheck(changed, project));
   },

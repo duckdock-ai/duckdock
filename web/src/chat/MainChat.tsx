@@ -19,7 +19,9 @@ import { useFeedWindow } from '../platform/useFeedWindow';
 import { AnswerParts, LivePart } from './Answer';
 import { WorkingLine } from './Working';
 import { JumpLatest, StickyPrompt } from './Navigation';
-import { ModeSwitch } from './ModeSwitch';
+import { ModeSwitch, modeNamed, useLeadMode } from './ModeSwitch';
+import { CommandsPalette, usePaletteKeys } from './CommandsPalette';
+import type { SlashDeps } from './slashActions';
 import { useConversation, type Conversation, type Queued, type Taken } from './conversation';
 import { keepPrompt, usePromptHistory } from './promptHistory';
 import { useAnsweredNotice } from './answered';
@@ -29,6 +31,7 @@ import { api, type ChatLine, type Project, type State, type Task } from '../plat
 import { showTaskThread } from '../platform/taskTab';
 import { FollowUpLine } from './FollowUpLine';
 import { useT, type Dict } from '../platform/i18n';
+import { inComposer } from '../platform/keys';
 import { useVoice } from './useVoice';
 import { draftKey, keepDraft, QuoteSelection, quoted, SaidText, useUnsent } from './composing';
 import { Asides } from './Asides';
@@ -300,6 +303,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   function send(text: string, how: How = {}) {
     const whole = text.trim();
     if (!whole && !images.length) return;
+    if (!images.length && slash.run(whole)) return;
     voice.stopHearing();
     if (talk) chat.setBusy(true);
     keepPrompt(project.id, whole);
@@ -311,13 +315,25 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   const asked = useDraftAsked();
   useEffect(() => { const taken = asked ? takeDraft() : ''; if (taken) setDraft(taken); }, [asked, setDraft]);
   const mention = useMention(draft, setDraft, context);
-  const slash = useSlash(draft, setDraft, project.id, chat.conversation, notify);
+  const lead = useLeadMode(project.id, chat.conversation, notify);
+  const [palette, setPalette] = useState(false);
+  usePaletteKeys(setPalette);
+  const slashDeps: SlashDeps = {
+    t, projectId: project.id, conversationId: chat.conversation, path: chat.path, tasks, setDraft, notify, post: (text) => void post(text, []),
+    lastAnswer: () => chat.lines.findLast((line) => line.role === 'agent')?.text ?? '',
+    rewind: () => { const line = chat.lines.findLast((one) => one.role === 'user'); if (line) void branching.rewind(line); },
+    takeQueued: () => { const last = chat.queued.at(-1); if (last) queue.actions.onCancel(last.id); },
+    setMode: (word) => { const mode = modeNamed(t, word); if (mode) lead.pick(mode); else lead.cycle(); },
+    openPalette: () => setPalette(true),
+  };
+  const slash = useSlash(draft, slashDeps);
+  const cycleMode = (e: KeyboardEvent) => { if (!e.defaultPrevented && e.key === 'Tab' && e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inComposer(e.target)) { e.preventDefault(); lead.cycle(); } };
   const waveMode: WaveMode | null = !talk ? null : voice.speaking > 0 ? 'speaking' : busy ? 'thinking' : 'listening';
   const drawerShown = [modeHint.shown, trial, waveMode, images.length, hasPicks(mention.found, slash.found), hasContext(context), chat.rewound, chat.asides.length].some(Boolean);
   const talkState = waveMode ? { speaking: t.chat.voiceSpeaking, thinking: t.chat.voiceThinking, listening: t.chat.voiceListening }[waveMode] : '';
 
   return (
-    <div className="mainchat" onKeyDownCapture={(e) => { slash.onKey(e); if (!e.defaultPrevented) mention.onKey(e); history.onKey(e); queue.onKey(e, talk); }} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}>
+    <div className="mainchat" onKeyDownCapture={(e) => { slash.onKey(e); if (!e.defaultPrevented) mention.onKey(e); cycleMode(e); history.onKey(e); queue.onKey(e, talk); }} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}>
       <ChatLayout
         key={chat.conversation}
         density="compact"
@@ -346,7 +362,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
               </>
             ) : undefined}
             footerActions={<ComposerTools context={context} voice={voice} onAttach={() => picker.current?.click()} onAside={() => setDraft((d) => (d.startsWith(ASIDE_WORD) ? d : `${ASIDE_WORD}${d}`))} onSettings={onSettings} />}
-            headerActions={<ModeSwitch projectId={project.id} conversation={chat.conversation} notify={notify} />}
+            headerActions={<ModeSwitch lead={lead} conversation={chat.conversation} />}
           />
         }
       >
@@ -355,6 +371,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
       <div className={`chat-under${talk ? ' talking' : ''}`} aria-live="polite">
         {talkState && <Text type="supporting" color="secondary" maxLines={1}>{talkState}</Text>}
       </div>
+      <CommandsPalette isOpen={palette} onClose={() => setPalette(false)} deps={slashDeps} />
       <QuoteSelection onQuote={(text) => setDraft((d) => `${d.trim() ? `${d.trimEnd()}\n\n` : ''}${quoted(text)}`)} />
       <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => { addFiles(e.target.files ?? []); e.target.value = ''; }} />
     </div>

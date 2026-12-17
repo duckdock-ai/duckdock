@@ -61,6 +61,11 @@
 .improve-decided li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--spacing-3); align-items: baseline; }
 .improve-decided li > :nth-child(3) { grid-column: 2; }
 .improve-failed { color: var(--color-text-error); }
+.improve-check { display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-inner); border-inline-start: 3px solid var(--color-border-emphasized); background: var(--color-background-card); }
+.improve-check.better { border-inline-start-color: var(--color-text-green); }
+.improve-check.worse { border-inline-start-color: var(--color-text-red); }
+.improve-check.unclear { border-inline-start-color: var(--color-text-orange); }
+.improve-check-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mine-knowledge { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); }
 .mine-knowledge li { display: flex; align-items: center; gap: var(--spacing-3); padding: var(--spacing-2) var(--spacing-3); min-width: 0; }
 .mine-knowledge li + li { border-top: var(--border-width) solid var(--color-border); }

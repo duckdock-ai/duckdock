@@ -25,6 +25,7 @@ export interface PullShown {
   author_bot: boolean;
   state: PullState;
   head_ref: string;
+  head_sha: string;
   base_ref: string;
   fork: boolean;
   can_modify: boolean;
@@ -45,6 +46,8 @@ export interface PullShown {
   host_updated: number;
 }
 
+export interface RepoShown { host: string; site: string; repo: string }
+export interface PullRefs { pulls: PullShown[]; repos: RepoShown[] }
 export interface PullSyncShown { repo: string; polled: number | null; problem: string; limited_until: number | null }
 export interface PullList { pulls: PullShown[]; syncs: PullSyncShown[]; logins: string[] }
 export interface PullRemoteStep { kind: 'remote'; folder: string; others: { remote: string; host: string }[]; add: string; create: string }

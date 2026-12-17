@@ -40,7 +40,10 @@ export interface Improvement {
   reason: string; result: string; decided_by: string | null; decided: number | null; run_id: string | null; created: number;
 }
 export type EvalCaseState = 'checking' | 'ready' | 'draft' | 'flaky';
-export interface EvalCaseCheck { name: string; command: string; files: string[] }
+export type EvalPathRule = 'not_called' | 'called' | 'at_most';
+export interface EvalCommandCheck { kind: 'command'; name: string; info: boolean; command: string; files: string[] }
+export interface EvalPathCheck { kind: 'path'; name: string; info: boolean; tool: string; rule: EvalPathRule; count: number; argument: string; equals: string }
+export type EvalCaseCheck = EvalCommandCheck | EvalPathCheck;
 export interface EvalCase {
   id: string; project_id: string; task_id: string | null; title: string; request: string; start_commit: string; started_at: number; checks: EvalCaseCheck[]; rubric: string[]; reference_files: string[];
   pipeline_id: string | null; agent_id: string | null; weighted: number; state: EvalCaseState; check_note: string; created: number; updated: number;
@@ -49,7 +52,15 @@ export type EvalRunState = 'running' | 'done' | 'stopped' | 'failed';
 export interface EvalRun {
   id: string; project_id: string; improvement_id: string | null; arms: string[]; case_ids: string[]; connection_id: string | null; model: string; estimate: number; budget: number; spent: number;
   budget_hit: number; state: EvalRunState; note: string; started_by: string; started: number; ended: number | null; trials: number; dollars: { estimate: number; budget: number; spent: number } | null;
+  answer: { compared: EvalCompared | null; shares: Record<string, EvalShare>; not_run: number };
 }
+export interface EvalReason { passed: boolean; text: string; info: boolean }
+export interface EvalShownTrial { rep: number; score: number; passed: boolean; outcome: string; infra: boolean; error: string; reasons: EvalReason[]; weighted: number }
+export interface EvalShare { value: number; low: number; high: number; passed: number; of: number }
+export interface EvalCompared { value: number; low: number; high: number; verdict: 'better' | 'same' | 'worse' | 'unclear'; cases: number; more: number }
+export interface EvalResults { run: EvalRun; cases: { id: string; title: string; arms: Record<string, EvalShownTrial[]>; differs: boolean }[]; shares: Record<string, EvalShare>; compared: EvalCompared | null; not_run: number }
+export interface EvalTranscript { reasons: EvalReason[]; error: string; outcome: string; events: { kind: string; actor: string; text: string }[] }
+export interface EvalEstimate { cases: number; arms: number; weighted: number; dollars: number | null; budget_weighted: number; budget_dollars: number | null; connection_id: string; model: string }
 export interface ImprovementReview { summary: string; proposed: string[]; skipped: { title: string; why: string }[]; tokens: number }
 export interface Project { place_id?: string | null; release?: string; notify?: string; analysis_task?: string | null; id: string; name: string; repo_path: string; base_branch: string; slots: number; pipeline_id: string | null; isolation?: string; permission_template?: string; agents_start?: string; repo_settings?: string; hosts?: string; commands?: string; carried?: string; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; knowledge_globs?: string; process_source?: string; check_command: string; prepare_command: string; gate?: string; risk_paths?: string; icon: string; links: string; properties: string; statuses?: string; archive_days?: number; idle_steps?: string[] }
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
