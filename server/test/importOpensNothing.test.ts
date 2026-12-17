@@ -14,8 +14,7 @@ test('importing every server module opens no database and creates nothing in the
   const home = mkdtempSync(join(tmpdir(), 'duckdock-no-home-'));
   const script = join(mkdtempSync(join(tmpdir(), 'duckdock-imports-')), 'imports.ts');
   writeFileSync(script, modules().map((path) => `await import(${JSON.stringify(join(SOURCE, path))});`).join('\n'));
-  const { DUCKDOCK_HOME: _home, ...env } = process.env;
-  const ran = Bun.spawnSync([process.execPath, script], { env: { ...env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0' }, cwd: home, stdout: 'pipe', stderr: 'pipe' });
+  const ran = Bun.spawnSync([process.execPath, script], { env: { ...process.env, HOME: home, DUCKDOCK_HOME: join(home, 'data'), BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0' }, cwd: home, stdout: 'pipe', stderr: 'pipe' });
   const made = readdirSync(home, { recursive: true, encoding: 'utf8' }).map((path) => relative(home, join(home, path)));
   rmSync(home, { recursive: true, force: true });
   rmSync(join(script, '..'), { recursive: true, force: true });
