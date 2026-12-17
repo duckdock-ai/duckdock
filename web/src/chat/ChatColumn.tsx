@@ -8,7 +8,6 @@ import { Conversations } from './Conversations';
 import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { MainChat } from './MainChat';
-import { ModeMenu } from './ModeMenu';
 import { ModelMenu } from './ModelMenu';
 import { Resizer } from '../platform/Resizer';
 import type { Section } from '../platform/route';
@@ -39,7 +38,7 @@ export function ChatColumn({ me, project, state, tasks, onSettings, notify, onPa
       <PluginSlot name="chat:top" props={{ project }} />
       <MainChat key={project.id} me={me} project={project} state={state} tasks={tasks} onSettings={onSettings} notify={notify} onBusy={setWorking} />
       <PluginSlot name="chat:bottom" props={{ project }} />
-      {footer(<><ModelMenu model={state.chat_model} effort={state.chat_effort} notify={notify} /><ModeMenu key={project.id} projectId={project.id} notify={notify} /></>)}
+      {footer(<ModelMenu model={state.chat_model} effort={state.chat_effort} notify={notify} />)}
       <Resizer name="chat" edge="end" initial={400} min={280} max={900} />
     </section>
     </FileScopeProvider>
