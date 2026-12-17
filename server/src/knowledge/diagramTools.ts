@@ -37,8 +37,8 @@ export const diagramTools: DockTool[] = [
   {
     name: 'diagram_edit',
     roles: ['work'],
-    description: `Change a diagram by operations. A diagram of this task changes at once. A project diagram this task did not make is not changed from here: the change becomes a proposal on the task's Knowledge tab, and further edits build on it; a person or the lead accepts it, or it lands when the task is done. ${diagramEdit.description}`,
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, ops: OPS, reason: { type: 'string', description: 'For a project diagram: one line on why it should change' } }, required: ['id', 'ops'] },
+    description: `Change a diagram by operations; a project diagram this task did not draw changes as a proposal of the task. ${diagramEdit.description}`,
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, ops: OPS, reason: { type: 'string', description: 'Why a project diagram should change' } }, required: ['id', 'ops'] },
     run: (args, ctx) => inTask(ctx, (taskId) => {
       const { id, ops, reason } = edited.parse(args);
       const page = seenPage(id, taskId);
