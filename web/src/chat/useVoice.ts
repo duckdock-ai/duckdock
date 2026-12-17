@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSpeechRecognition } from '@astryxdesign/core/Chat';
 import { onChat } from '../platform/api';
 import { useT } from '../platform/i18n';
+import { spokenReply } from './spokenReply';
 
 const SPEECH_PAUSE = 1400;
 const SPOKEN_CHARS = 220;
@@ -25,14 +26,14 @@ export function speakable(markdown: string): string[] {
 }
 
 interface VoiceOptions {
-  projectId: string;
+  conversation: string;
   busy: boolean;
   onPhrase: (phrase: string) => void;
   onPause: () => void;
   notify: (m: string) => void;
 }
 
-export function useVoice({ projectId, busy, onPhrase, onPause, notify }: VoiceOptions) {
+export function useVoice({ conversation, busy, onPhrase, onPause, notify }: VoiceOptions) {
   const t = useT();
   const [voice, setVoiceState] = useState(localStorage.getItem(VOICE_KEY) ?? '');
   const setVoice = (lang: string) => { localStorage.setItem(VOICE_KEY, lang); setVoiceState(lang); };
@@ -64,8 +65,8 @@ export function useVoice({ projectId, busy, onPhrase, onPause, notify }: VoiceOp
   }, [voice]);
   useEffect(() => {
     if (!talk) return;
-    return onChat((s) => { if (s.type === 'chat' && s.message.project_id === projectId && s.message.role === 'agent') say(s.message.text); });
-  }, [talk, projectId, say]);
+    return onChat((s) => { const reply = spokenReply(s, conversation); if (reply !== null) say(reply); });
+  }, [talk, conversation, say]);
   const quiet = () => { window.clearTimeout(pause.current); if (canSpeak) window.speechSynthesis.cancel(); setSpeaking(0); };
   const toggleTalk = () => {
     quiet();

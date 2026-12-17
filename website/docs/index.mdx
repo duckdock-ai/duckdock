@@ -2,22 +2,35 @@
 slug: /
 title: DuckDock documentation
 sidebar_label: Introduction
-description: DuckDock is a desktop app and self-hosted server for handing work to AI coding agents. Each task goes to an agent, code changes happen in a copy of their own, and you decide what lands.
+description: DuckDock is a desktop app and self-hosted server for handing work to AI coding agents from one chat. Tasks wait for your go, every step stays in sight, code changes happen in a copy of their own, and you decide what lands.
 hide_title: true
 hide_table_of_contents: true
 ---
 
 <Hero>
-  DuckDock is a desktop app and self-hosted server for handing work to AI coding agents. You describe a task, an
-  agent does it, and the result waits for you. A task that changes code works in a git worktree of its own, so
-  nothing reaches your code until you apply it. It runs on your machine with Claude Code, Codex, an API key or a
-  local model.
+  DuckDock is a desktop app and self-hosted server for handing work to AI coding agents. You say what you need in
+  the chat, the lead agent turns it into tasks, and every task, step and decision stays in sight. A task that
+  changes code works in a git worktree of its own, so nothing reaches your code until you apply it. It runs on
+  your machine with Claude Code, Codex, an API key or a local model.
 </Hero>
 
 ## How work goes
 
-Every piece of work is a task. A new DuckDock comes with three agents and no pipeline, and the lead agent in the
-chat gives each task to the one that fits:
+DuckDock keeps the moving parts out of your way and the work in view. Everything you can do in the interface,
+the lead agent in the chat can do for you, through the same commands.
+
+1. **Say it in the chat.** Write what you need, or paste a screenshot of the bug. Each conversation has a mode
+   above the message field: <Label>Discuss</Label>, where the lead agent proposes and <Label>Do it</Label> runs
+   the proposal once; <Label>Plan</Label>, where every change comes as a filled form you save; and
+   <Label>Do</Label>, where it acts and asks only before removing something and before your decisions.
+2. **Tasks wait in the backlog.** The lead agent creates the tasks and gives each to the agent that fits. They
+   start when you say go, not before.
+3. **An agent does the work.** It knows it works inside DuckDock: it reads its task as DuckDock holds it, knows
+   its route and who decides, hands in a report and keeps the project knowledge.
+4. **You decide in the task's thread.** Each task has its own thread with the lead agent. What the agent asked and
+   reported, your questions about the task and the decision waiting for you are in one place, answered in place.
+
+A new DuckDock comes with three agents and no pipeline:
 
 | Agent | What it does |
 |---|---|
@@ -34,15 +47,30 @@ A task for Coder walks these steps, called ducks in the interface:
   <Step by="DuckDock" name="Merge" kind="merge" />
 </Route>
 
-1. You ask the lead agent in the chat, or create a task on the board.
-2. Coder works in a copy of its own. The project's check command runs on the result.
-3. The task waits for you. You read the report and the diff, then press <Label>Apply changes</Label> or send it
-   back with a note.
-4. DuckDock merges the applied work into the base branch. An agent cannot merge.
+Coder works in a copy of its own, the project's check command runs on the result, and the task waits for you.
+Press <Label>Apply changes</Label> or send it back with a note; DuckDock merges what you applied. An agent cannot
+merge. A question for Researcher or a check by Reviewer needs no copy and no merge: you read the result and press
+<Label>Accept result</Label>. When a task needs more steps, such as a second agent's review, a pull request or
+CI, build a pipeline with the lead agent or draw one in the editor.
 
-A question for Researcher or a check by Reviewer needs no copy and no merge: the agent reads the project folder,
-and you read the result and press <Label>Accept result</Label>. When a task needs more steps, such as a review by
-a second agent, a pull request or CI, build a pipeline with the lead agent or draw one in the editor.
+## See where things are
+
+- **The task Overview.** The route as a small diagram with the state of every step and who decides at a person
+  step, the brief the agent was actually sent, and the places that have something to read: report, changes,
+  diagrams, screenshots, runs.
+- **The project State screen.** Epics and their tasks, what each agent does now, what waits for a person, what
+  the project knowledge holds and what changed this week, on one screen.
+- **One line across projects.** Running, waiting for you and stuck, over every project, in the header.
+- **Diagrams full screen.** Every diagram opens full screen with zoom and pan. When a task makes a project
+  diagram stale, it proposes the update, drawn next to the change, for you to accept.
+
+## Hand off what is clear, keep what matters
+
+A clear, well-planned task or a whole epic can run <Label>Autonomous</Label>: its person steps are passed on
+behalf of whoever set it, and a person is called only when a check fails, the criteria are not met or a step has
+no way on. Everything else stays <Label>Supervised</Label>, and a person step can name who decides it: anyone in
+the project, a role or one person. When something looks wrong, <Label>Stop and discuss</Label> stops the work,
+keeps it, and opens the task's thread to talk it over; <Label>Continue</Label> picks it up again.
 
 ## Start here
 
@@ -51,7 +79,10 @@ a second agent, a pull request or CI, build a pipeline with the lead agent or dr
     The desktop app for macOS, Windows and Linux, or one command on macOS and Linux.
   </Card>
   <Card to="/getting-started/introduction/" kicker="Getting started" title="The introduction" tone="orange">
-    Connect a model, add a project and start the first work in a couple of minutes.
+    Connect a model and add a project, with a live preview of what is set up and a short tour of a pipeline.
+  </Card>
+  <Card to="/guides/main-chat/" kicker="Guides" title="Working through the main chat" tone="orange">
+    A day through the lead agent: a bug into the backlog, saying go, reviewing in the task's thread, a release.
   </Card>
   <Card to="/getting-started/ask-the-agent/" kicker="Getting started" title="Set it up by talking" tone="orange">
     Tell the lead agent what you want. It shows a draft of every change and saves it only when you say yes.
@@ -59,8 +90,8 @@ a second agent, a pull request or CI, build a pipeline with the lead agent or dr
   <Card to="/concepts/agents-and-routes/" kicker="Concepts" title="Agents and routes" tone="mint">
     Coder, Reviewer and Researcher, how the lead agent picks one, and the route a task walks without a pipeline.
   </Card>
-  <Card to="/concepts/statuses/" kicker="Concepts" title="Statuses" tone="mint">
-    The columns of the board and who moves a task from one to the next.
+  <Card to="/concepts/tasks/" kicker="Concepts" title="Tasks" tone="mint">
+    The task Overview, its thread with the lead agent, how a task moves, and stopping work to talk it over.
   </Card>
   <Card to="/concepts/pipelines/" kicker="Concepts" title="Pipelines" tone="mint">
     Routes of several steps, when one agent is not enough.
@@ -78,14 +109,15 @@ a second agent, a pull request or CI, build a pipeline with the lead agent or dr
 
 ## What you get
 
-- **Agents first.** Three agents to start with, each task goes to one of them, and the task says why.
+- **Agents first.** Three agents to start with, each task goes to one of them, and the task says why. Every task
+  agent is taught how to work inside DuckDock and can ask for the ground truth of its task.
 - **Its own copy of the code.** A task that changes code gets its own git worktree and branch. Reviewer and
   Researcher only read, so their tasks need no copy.
 - **You decide what lands.** Read the report, the diff and the checks, then apply the changes or return them with
   a note. Nothing merges without you.
-- **A lead agent that shows its work.** It reads the project, creates tasks and reports back. When it wants to
-  change an agent, a skill, a pipeline or a project setting, it shows a draft and saves nothing until you say yes.
-  It never writes code itself. See [The lead agent](./concepts/lead-agent.md) and [Drafts](./concepts/drafts.md).
+- **A lead agent that shows its work.** It reads the project, creates tasks and reports back, in your own
+  conversations and in a thread per task. When it wants to change an agent, a skill, a pipeline or a project
+  setting, it shows a draft and saves nothing until you say yes. It never writes code itself. See [The lead agent](./concepts/lead-agent.md) and [Drafts](./concepts/drafts.md).
 - **Project knowledge.** Decisions, rules and notes that agents read before a task and search while they work.
   Every page shows where it came from, and what an agent wrote waits for a person to confirm it.
 - **Pipelines when you want them.** Steps for agents, your check command, review, a person's decision, merge,
@@ -93,7 +125,8 @@ a second agent, a pull request or CI, build a pipeline with the lead agent or dr
 - **Your model.** Claude Code or Codex signed in on this machine, an API key, OpenRouter, an OpenAI-compatible
   server, or a local model in Ollama or LM Studio.
 - **Only decisions reach you.** The <Label>For me</Label> page holds what waits for you, with the answer inside
-  each card. The bell, a system notification or a chat message tell you about it.
+  each card, and the same card waits in the task's thread. A line above the chat counts it; the bell, a system
+  notification or a chat message tell you about it.
 - **Guard rails.** Agents' shells run in a sandbox of the operating system, write only to their task's copy,
   and reach a new host only when you allow it. See [Isolation](./concepts/isolation.md).
 - **Tokens you can read.** New, cached and output tokens are counted apart for every run, task and day. See

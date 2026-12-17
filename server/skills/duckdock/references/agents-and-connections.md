@@ -338,12 +338,29 @@ this connection.
 
 ## The lead agent
 
-The lead agent is the agent you talk to in the chat of a project. It reads the project, creates tasks, gives
-each one to an agent or a pipeline and tells you how things stand. It never writes code. Work that changes
+The lead agent is the agent you talk to in the chat beside every screen of a project. It reads the project,
+creates tasks, gives each one to an agent or a pipeline and tells you how things stand. Everything you can do in
+the interface it can do through the same commands, so you can run your work from the chat; see
+Working through the main chat. It never writes code. Work that changes
 files, or that takes a lot of reading, becomes a task for a task agent.
 
 A task the lead agent creates goes to the backlog and waits there, whatever the mode. It starts when you ask the
 lead agent to start it, say go, or move it yourself.
+
+### Your conversations and a task's thread
+
+Each person has their own conversations with the lead agent in each project. Others see one only when its owner
+shares it (*Share with everyone in the project* in the list of conversations), and the lead agent acts
+with the rights of the person it answers, never more. Two people can talk to it at the same time.
+
+Besides the main chat, each person has one thread with the lead agent per task: the task's
+*Chat and events* tab. There the lead agent answers about that task with the task in view, what waits
+for you on the task is answered in place, and the line of your decision lands. The main chat keeps a link to the
+task. See The task's thread.
+
+When the lead agent changes several things of one kind in one answer, they share one card in the chat:
+"Created 4 tasks", the titles, and *Open*. In a shared conversation the card names the person it
+acted for.
 
 ### What it can do
 
@@ -411,8 +428,9 @@ Task events never start the lead agent. A finished task, an agent's question or 
 a single token of the lead agent.
 
 - **A line in the chat.** When a task starts waiting for you, the chat gets a short line,
-  "A task waits for you:", with links to the tasks. Lines that arrive within a few seconds are gathered into
-  one.
+  "A task waits for you:", with links that open each task on its thread. Lines that arrive within a few seconds
+  are gathered into one. Above the chat, *Waiting for you: 1* counts everything that waits for you
+  and opens *For me*.
 - **A mailbox for your next message.** When you write next, the lead agent gets a short note from DuckDock
   before your words: which tasks changed state since its last answer, and what you decided about them in the
   meantime (accepted, returned, archived). It is told the person already sees them, and it reads a task in

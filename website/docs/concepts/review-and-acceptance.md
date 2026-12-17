@@ -60,8 +60,9 @@ label and <Label>Return with a remark</Label>.
 
 After you press the accepting button there are five seconds to undo it. Then the task panel says what happened
 and what follows, in one line: "Accepted: … Nothing to merge; the task is done", "Changes applied to main
-(3 files)", "Returned to Coder with your note". The same line goes into the chat with the lead agent, into the
-conversation the task came from. It costs no model turn; only when you asked the lead agent to go on once the task
+(3 files)", "Returned to Coder with your note". The same line goes into the task's thread, its
+<Label>Chat and events</Label> tab, of the person whose conversation the task came from (or of its author); the
+main chat keeps only the line that links to the task. It costs no model turn; only when you asked the lead agent to go on once the task
 is accepted does the accepted result bring it back, once, to propose the next step.
 
 ## Supervised or autonomous
@@ -108,11 +109,12 @@ A task waits for a person for one of these reasons: an agent's question, accepta
 could not go further, an agent asking to reach an internet host, an agent whose actions were refused again and
 again (see [Agents and routes](./agents-and-routes.md#when-an-agent-is-refused-again-and-again)), or a stop. The
 <Label>For me</Label> page shows what is waiting as cards with the decision inside,
-so you can answer or accept right there.
+so you can answer or accept right there. The same card sits at the end of the task's thread, on its
+<Label>Chat and events</Label> tab, and is answered there with the same buttons.
 
 You accept or return a task only where a person decides: at a person step, or when an agent that changes
 nothing has finished. When the agent asked a question or stopped at a limit, the task shows
-<Label>The agent waits for your answer</Label>: write your answer in the task chat and the agent goes on
+<Label>The agent waits for your answer</Label>: write your answer in the task's thread and the agent goes on
 with it. `task.approve` and `task.reject` refuse such a task, and your words reach the agent through
 `task.message`.
 

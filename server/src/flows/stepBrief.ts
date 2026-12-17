@@ -62,7 +62,7 @@ export function routeLine(project: Project, pipeline: Pick<Pipeline, 'name' | 's
   }
   return m().stepRoute(stage.name, stage.kind, pipeline.name, after.join(' → '));
 }
-export type BriefPlace = Pick<AgentRun['at'], 'project' | 'pipeline' | 'stage'>;
+type BriefPlace = Pick<AgentRun['at'], 'project' | 'pipeline' | 'stage'>;
 export function taskStatement(fresh: Task, at: BriefPlace, now: number, first: boolean): string[] {
   const stated = Object.entries(readableProps(projectProperties(at.project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
   const route = first && fresh.pipeline_id ? routeLine(at.project, at.pipeline, at.stage) : '';

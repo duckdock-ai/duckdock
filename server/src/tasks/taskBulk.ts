@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { STATUSES } from '../db.js';
 import { CommandError, define, type Actor, type Touch } from '../platform/command.js';
-import { taskArchive, taskUpdate } from './taskCommands.js';
+import { queueChanged } from '../platform/lifecycle.js';
+import { changeTask, taskArchive } from './taskCommands.js';
 
 const MAX_BULK_TASKS = 500;
 
@@ -22,7 +23,7 @@ export const touchedTasks = (results: BulkResult[]): Touch[] => results.filter((
 function applyOne(id: string, input: BulkInput, actor: Actor): BulkResult {
   return eachTask(id, () => {
     if (input.archived !== undefined) taskArchive.run({ id, archived: input.archived }, actor);
-    if (input.status !== undefined) taskUpdate.run({ id, status: input.status }, actor);
+    if (input.status !== undefined) changeTask({ id, status: input.status }, actor);
   });
 }
 
@@ -35,6 +36,10 @@ export const tasksUpdate = define({
     archived: z.boolean().optional(),
     status: z.enum(STATUSES).optional(),
   }).refine((patch) => patch.archived !== undefined || patch.status !== undefined, 'give archived or status'),
-  run: (input, actor): { results: BulkResult[] } => ({ results: [...new Set(input.ids)].map((id) => applyOne(id, input, actor)) }),
+  run: (input, actor): { results: BulkResult[] } => {
+    const results = [...new Set(input.ids)].map((id) => applyOne(id, input, actor));
+    if (input.status !== undefined) queueChanged();
+    return { results };
+  },
   touches: (_, { results }) => touchedTasks(results),
 });

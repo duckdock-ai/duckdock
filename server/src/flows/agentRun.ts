@@ -1,6 +1,7 @@
 import type { RunFailed } from '../db.js';
 import type { Opened } from '../places/place.js';
 import { z } from 'zod';
+import { announce } from '../platform/lifecycle.js';
 import { type StepType } from './steps.js';
 import { type RunOutcome } from './runtools.js';
 import { type ToolContext } from '../knowledge/memory.js';
@@ -20,13 +21,18 @@ export function untrack(taskId: string, state: Active) {
   all?.delete(state);
   if (!all?.size) active.delete(taskId);
 }
-export function stopRun(taskId: string) {
-  const all = [...(active.get(taskId) ?? [])];
+export function dropRuns(taskId: string): boolean {
+  const all = [...(active.get(taskId) ?? [])].filter((a) => !a.detached);
   for (const a of all) {
     a.detached = true;
     a.abort.abort();
   }
   return all.length > 0;
+}
+export function stopRun(taskId: string): boolean {
+  if (!dropRuns(taskId)) return false;
+  announce('runOver', { taskId, how: 'stopped' });
+  return true;
 }
 const listening = (taskId: string) => [...(active.get(taskId) ?? [])].filter((a) => !a.detached && a.listens);
 export const steerable = (taskId: string): boolean => listening(taskId).length > 0;

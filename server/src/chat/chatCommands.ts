@@ -6,7 +6,8 @@ import { looking } from './chatLooking.js';
 import { CUT_TURN_ACTIONS, resolveCutTurn } from './chatRecovery.js';
 import { askAside, asideIn } from './aside.js';
 import { CommandError, define, forbiddenText, isPerson, LEAD_MODES, personOf, type Actor } from '../platform/command.js';
-import { clearChat, deleteConversation, getConversation, openConversation, seesConversation, updateConversation } from '../db.js';
+import { clearChat, deleteConversation, openConversation, updateConversation } from '../db.js';
+import { ownConversation, seenConversation } from './conversationAccess.js';
 import { signedBy } from '../people/people.ee.js';
 import type { Lane } from './chatQuestions.js';
 import { decide } from '../tasks/decisions.js';
@@ -24,12 +25,6 @@ function refusing<T>(code: 'invalid' | 'conflict', work: () => T): T {
 }
 
 const MAX_TRYING = 4;
-function ownConversation(id: string, actor: Actor) {
-  const conversation = getConversation(id);
-  if (!conversation || !seesConversation(conversation, signedBy(personOf(actor)))) throw new CommandError('not_found', m().conversationMissing);
-  if (conversation.person_id !== signedBy(personOf(actor))) throw new CommandError('forbidden', m().conversationNotYours);
-  return conversation;
-}
 function laneFor(projectId: string, actor: Actor, conversationId?: string): Lane {
   if (!conversationId) return { projectId, conversationId: personConversation(projectId, personOf(actor)).id };
   const conversation = ownConversation(conversationId, actor);
@@ -117,10 +112,8 @@ export const conversationOpen = define({
   name: 'conversation.open', effect: 'write', description: 'Open an earlier conversation of a project in its chat.',
   input: z.object({ project_id: z.string(), id: z.string() }),
   run: (input, actor) => {
-    const person = signedBy(personOf(actor));
-    const conversation = getConversation(input.id);
-    if (conversation?.project_id !== input.project_id || !seesConversation(conversation, person)) throw new CommandError('not_found', m().conversationMissing);
-    return openConversation(input.project_id, person, input.id);
+    if (seenConversation(input.id, actor)?.project_id !== input.project_id) throw new CommandError('not_found', m().conversationMissing);
+    return openConversation(input.project_id, signedBy(personOf(actor)), input.id);
   },
 });
 

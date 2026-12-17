@@ -6,9 +6,8 @@ import { m } from '../platform/i18n.js';
 import { flowOf } from '../flows/flow.js';
 import { byHuman } from '../shapes/performers.shared.js';
 import { stepType } from '../flows/steps.js';
-import { stopRun } from '../flows/agentRun.js';
 import { reach } from './reach.js';
-import { moveOf } from './taskCommands.js';
+import { moveOf, stopRunning } from './taskCommands.js';
 
 export const taskRestartAt = define({
   name: 'task.restart_at',
@@ -20,7 +19,7 @@ export const taskRestartAt = define({
     const stages = flowOf(task)?.stages ?? [];
     const stage = stages.find((one) => one.name.toLowerCase() === step.toLowerCase());
     if (!stage) throw new CommandError('invalid', m().restartNoStep(step, stages.map((one) => one.name).join(', ')));
-    if (task.status === 'running') stopRun(task.id);
+    stopRunning(task, actor);
     const person = byHuman(stepType(stage.kind));
     movedBy(task.id, moveOf(actor, ''), () => setTask(task.id, { stage_id: stage.id, status: person ? 'review' : 'ready', activity: '', wake: null, pending_input: '', ...(rounds === 'reset' ? { loops: 0 } : {}) }));
     addEvent(task.id, 'system', 'dock', m().restartedAt(actorName(actor), stage.name));
