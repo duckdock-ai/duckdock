@@ -77,6 +77,15 @@
 .mine-knowledge .page-source { flex-wrap: nowrap; max-width: 100%; min-width: 0; }
 .mine-knowledge .page-source > span { flex: none; white-space: nowrap; }
 .mine-knowledge .page-source .link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mine-recent li { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
+.mine-recent li > button { flex: 1; min-width: 0; }
+.where-chip { flex: none; display: inline-flex; align-items: center; gap: var(--spacing-1); max-width: 260px; padding: 2px var(--spacing-2); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); color: var(--color-text-secondary); font-size: 12px; text-decoration: none; white-space: nowrap; }
+.where-chip code, .where-chip .where-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.where-chip svg { width: 13px; height: 13px; flex: none; }
+a.where-chip:hover { border-color: var(--color-border-emphasized); color: var(--color-text-primary); }
+.where-chip.pull.merged svg { color: var(--color-text-purple); }
+.where-chip.pull.open svg, .where-chip.merged svg { color: var(--color-text-success); }
+.where-chip.pull.closed svg { color: var(--color-text-error); }
 .snoozed-head { display: flex; align-items: center; gap: var(--spacing-2); min-height: 32px; padding: 0 var(--spacing-1); margin-inline: calc(-1 * var(--spacing-1)); border: 0; border-radius: var(--radius-element); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .snoozed-head:hover, .snoozed-head:focus-visible { background: var(--color-overlay-hover); }
 .snoozed-next { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

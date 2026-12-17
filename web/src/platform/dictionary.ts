@@ -2325,6 +2325,7 @@ export interface Dict {
     needs: string;
     going: string;
     recent: string;
+    where: { pullTitle: (n: number) => string; merged: (into: string, files: number) => string };
     needsEmpty: string;
     empty: string;
     ask: string;

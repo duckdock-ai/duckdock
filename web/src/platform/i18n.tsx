@@ -1275,6 +1275,7 @@ const en: Dict = {
     heading: (count) => `Waiting for you: ${count}`,
     headingClear: 'Nothing waits for you',
     needs: 'Waiting for you', going: 'Going on now', recent: 'Finished recently',
+    where: { pullTitle: (n: number) => `Pull request #${n}`, merged: (into: string, files: number) => `merged into ${into}, ${files} ${files === 1 ? 'file' : 'files'}` },
     needsEmpty: 'The agents manage by themselves. When your answer or decision is needed, it will show up here.',
     empty: 'No tasks yet. Say in the chat what needs doing: the agent will ask what it needs and post the task.',
     ask: 'Post a task', details: 'Open the task', quickAccept: 'Accept',
