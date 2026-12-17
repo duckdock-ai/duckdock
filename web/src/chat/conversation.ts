@@ -4,7 +4,7 @@ import { api, onChat, type ChatLine, type ChatQuestion } from '../platform/api';
 import type { Aside } from './Asides';
 
 export interface Queued { id: string; text: string; images: string[]; sender: string; after: boolean }
-export interface Taken { text: string; images: { type: string; data: string }[] }
+export interface Taken { text: string; images: { type: string; data: string; name?: string }[] }
 interface Fetched { messages: ChatLine[]; busy: boolean; question?: ChatQuestion | null; queued?: Queued[]; held?: boolean; rewound?: boolean; conversation?: string; asides?: Aside[]; live?: LiveTurn }
 
 const SETTLED_ROLES = new Set<string>(['agent', 'thinking']);
