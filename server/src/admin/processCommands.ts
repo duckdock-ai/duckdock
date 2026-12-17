@@ -48,6 +48,17 @@ export const processExport = define({
   run: ({ project_id }) => ({ files: FORMAT.write(processOf(projectOf(project_id))) }),
 });
 
+export const processRead = define({
+  name: 'process_file.read',
+  effect: 'read',
+  description: `The process files as they are committed on the base branch of the project's repository under ${FORMAT.dir}, by path, and the path of the main file. Empty files when the repository has none: process_file.import then has nothing to bring in.`,
+  input: z.object({ project_id: z.string() }),
+  run: async ({ project_id }) => {
+    const project = projectOf(project_id);
+    return { main: FORMAT.main, files: await filesAtBranch(project.repo_path, project.base_branch, FORMAT) };
+  },
+});
+
 export const processWrite = define({
   name: 'process_file.write',
   effect: 'write',

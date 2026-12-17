@@ -58,6 +58,7 @@ export const tasks = sqliteTable('tasks', {
     wake: integer(),
     release_id: text().references((): AnySQLiteColumn => tasks.id, { onDelete: 'set null' }),
     named_status: text().notNull().default(''),
+    epic_state: text().$type<Status>(),
     delivered: text().notNull().default(''),
     inputs: text().notNull().default('{}'),
     called_by: text(),
