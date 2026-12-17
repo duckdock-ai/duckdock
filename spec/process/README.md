@@ -71,6 +71,10 @@ Rules for the files:
 | `rule_sets` | list of strings | left out | The rule sets applied to the project, by shipped key (`solo`, `team`, `many_projects`, `make_it_a_check`, `system_problems`) or by the name a person gave a set. |
 | `rules` | list | left out | The project's own rules, section 4.6. |
 | `permissions` | list | left out | The permission rules, section 4.7. |
+| `contract` | string | left out | A base's version for its layers, section 8. Required when `params` is given. |
+| `params` | map | left out | What a layer may fill in, section 8. |
+
+A file with the field `extends` is a layer, not a base. It holds other fields, section 8.
 
 ### 4.1 `project`
 
@@ -142,7 +146,8 @@ A step:
 | `status` | string, optional | The project status, by name, that tasks show while on this step. |
 | `policy` | object, optional | `tries` (1–5), `wait_seconds`, `timeout_minutes`, `on_fail` (`stop`, `pass` or `error`), `answer_hours`, `alone`, and `off` (the step is kept but passed by). |
 | `limits` | object, optional | Narrows what the step may reach: `files` (`read`), `network` (`local`), `browser` (`off`), `tools` (tool server slugs; `[]` means none), and `subagents`. A step never widens what its agent may reach. |
-| `next` | map, optional | Where each outcome leads: a step name, `done` for the end, or a list of step names that run at the same time and meet at a `join`. An outcome left out goes to the next step in order (`pass`) or back to the nearest step that changes code (a returning outcome). |
+| `next` | map, optional | Where each outcome leads: a step name, `done` for the end, or a list of step names that run at the same time and meet at a `join`. An outcome left out goes to the next step in order (`pass`) or back to the nearest step that changes code (a returning outcome). In a base, `point:<name>` leads to the steps a layer puts there (section 8). |
+| `when` | string, optional | In a base: the `switch` parameter, by name, that turns the step on. When it is `off`, the step is kept and passed by, as with `policy.off`. |
 
 ### 4.5 `places`
 
@@ -247,7 +252,41 @@ any refusal. It needs no running DuckDock, so CI can run it.
   fail the check.
 - A step type that is not built in fails the check, as it would fail to publish.
 
-## 7. Examples
+## 8. Layers
+
+A base is an ordinary process file that declares `contract` and `params`. A layer is a process folder
+whose `.duckdock/process.yaml` has `extends`. A layer fills the base's parameters and adds its own
+pipelines, agents and `deny` or `ask` rules. Reading a base with a layer gives one ordinary process,
+which is imported as in section 6.
+
+### 8.1 Parameters of a base
+
+Each entry of `params` is a parameter, by name:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | `text` \| `switch` \| `steps` | What the layer gives: a string, `on` or `off`, or a list of steps. |
+| `default` | string, optional | The value without a layer. For `text` it is `""`; for `switch`, `off`; for `steps`, `done` or a step of `pipeline`. |
+| `about` | string, optional | What the parameter is for. |
+| `pipeline` | string | For `steps`: the base's pipeline, by name, with the point. |
+| `exits` | map, optional | For `steps`: the ways back, each a name and a step of `pipeline`. A layer's step leads to one as `exit:<name>`. |
+
+### 8.2 Fields of a layer
+
+| Field | Type | Meaning |
+|---|---|---|
+| `version` | string | `duckdock.process/v1`. |
+| `extends` | string \| object | The base: `<from>@<range>`, or `from`, `dir` and `range`. |
+| `params` | map, optional | The values of the base's parameters. |
+| `pipelines` | list | Pipelines the layer adds, section 4.4. |
+| `permissions` | list, optional | `deny` and `ask` rules the layer adds, section 4.7. |
+
+`from` is a folder relative to the layer's folder, or the project's own repository as
+`github:<owner>/<repo>` or its address. `dir` is the folder inside it that holds `.duckdock/`, `.` by
+default. `range` is a semver range that the base's `contract` must fall in. The layer's agents are its
+`.duckdock/agents/` files.
+
+## 9. Examples
 
 `examples/` holds complete, valid process folders. DuckDock's tests import each one.
 `conformance/valid/` holds more valid cases. Each case in `conformance/invalid/` holds a

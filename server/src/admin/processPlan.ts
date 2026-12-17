@@ -12,7 +12,7 @@ import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { projectUpdate } from '../projects/projectCommands.js';
 import { stableJson } from '../shapes/stableJson.shared.js';
-import type { ProcessAgent, ProcessModel, ProcessPermission, ProcessPipeline, ProcessRule, ProcessStep } from './processModel.js';
+import { permissionKey, type ProcessAgent, type ProcessModel, type ProcessPermission, type ProcessPipeline, type ProcessRule, type ProcessStep } from './processModel.js';
 import {
   agentOf, appliedSets, namedPick, namesFor, ownRules, permissionsOf, pipelineOf, pipelinesOf, agentsOf, processOf, projectsUsing, publishedFlow, setNameOf, type Names,
 } from './processOf.js';
@@ -270,7 +270,6 @@ function ruleSteps(ctx: Ctx): { removals: PlanStep[]; additions: PlanStep[] } {
   return { removals, additions };
 }
 
-const permissionKey = (one: ProcessPermission) => stableJson({ scope: one.scope, pipeline: one.pipeline, step: one.step, agent: one.agent, kind: one.kind, pattern: one.pattern, place: one.place });
 const permissionName = (one: ProcessPermission) => `${one.effect} ${one.kind} ${one.pattern}`;
 
 function scopeId(ctx: Ctx, one: ProcessPermission): string {
