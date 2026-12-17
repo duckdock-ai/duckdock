@@ -7,10 +7,11 @@ import { createProject, forgetSetting, getSetting, getTask, peopleStore, setSett
 import { until } from './instance.js';
 import { pipelineSave } from '../src/flows/pipelineCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
-import { autonomyOf, taskSetAutonomy } from '../src/tasks/autonomy.js';
+import { present } from '../src/platform/present.shared.js';
+import { taskSetAutonomy } from '../src/tasks/autonomy.js';
+import { autonomousBy } from '../src/shapes/autonomy.shared.js';
 import { run, type Actor, type PersonRef } from '../src/platform/command.js';
 import { m } from '../src/platform/i18n.js';
-import { present } from '../src/platform/present.shared.js';
 
 const project = createProject({ name: 'Autonomy rights', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-autonomy-')), base_branch: 'main', slots: 1 });
 const kept = getSetting('roles');
@@ -25,6 +26,7 @@ const rita: PersonRef = { id: 'autonomy-rita', name: 'Rita', effects: ['read', '
 peopleStore.savePerson({ id: ann.id, name: ann.name, role: 'member', created: 1, last_seen: 0, disabled: 0, pending: 0 });
 peopleStore.savePerson({ id: rita.id, name: rita.name, role: 'reviewer', created: 2, last_seen: 0, disabled: 0, pending: 0 });
 const as = (person: PersonRef): Actor => ({ kind: 'operator', person });
+const autonomyOf = (id: string) => { const task = present(getTask(id), 'task'); return autonomousBy(task, getTask) ? 'autonomous' : 'supervised'; };
 
 const reviewed = run(pipelineSave, { project_id: project.id, name: 'Reviewed alone', purpose: 'A reviewer decides.', steps: [{ name: 'Review', type: 'human', settings: { decider: 'role:reviewer' } }] }, as(rita));
 const made = (title: string, more: Record<string, unknown> = {}) => run(taskCreate, { project_id: project.id, title, pipeline: reviewed.id, ...more }, as(ann));
@@ -32,11 +34,11 @@ const made = (title: string, more: Record<string, unknown> = {}) => run(taskCrea
 test('only someone who may decide every person step of the route sets a task to run on its own', () => {
   const task = made('Ship the notes');
   expect(() => run(taskSetAutonomy, { id: task.id, autonomy: 'autonomous' }, as(ann))).toThrow(m().autonomyNotYours('Review', 'Ship the notes'));
-  expect(autonomyOf(present(getTask(task.id), 'task'))).toBe('supervised');
+  expect(autonomyOf(task.id)).toBe('supervised');
   run(taskSetAutonomy, { id: task.id, autonomy: 'autonomous' }, as(rita));
   expect(getTask(task.id)).toMatchObject({ autonomy: 'autonomous', autonomy_by: rita.id });
   run(taskSetAutonomy, { id: task.id, autonomy: 'supervised' }, as(ann));
-  expect(autonomyOf(present(getTask(task.id), 'task'))).toBe('supervised');
+  expect(autonomyOf(task.id)).toBe('supervised');
 });
 
 test('an epic set to run on its own carries its tasks, unless a task says otherwise', () => {
@@ -46,10 +48,10 @@ test('an epic set to run on its own carries its tasks, unless a task says otherw
   expect(() => run(taskSetAutonomy, { id: epic.id, autonomy: 'autonomous' }, as(ann))).toThrow(m().autonomyNotYours('Review', 'Write the changelog'));
   run(taskSetAutonomy, { id: epic.id, autonomy: 'autonomous' }, as(rita));
   run(taskSetAutonomy, { id: own.id, autonomy: 'supervised' }, as(rita));
-  expect(autonomyOf(present(getTask(inside.id), 'task'))).toBe('autonomous');
-  expect(autonomyOf(present(getTask(own.id), 'task'))).toBe('supervised');
+  expect(autonomyOf(inside.id)).toBe('autonomous');
+  expect(autonomyOf(own.id)).toBe('supervised');
   run(taskSetAutonomy, { id: own.id, autonomy: 'inherit' }, as(rita));
-  expect(autonomyOf(present(getTask(own.id), 'task'))).toBe('autonomous');
+  expect(autonomyOf(own.id)).toBe('autonomous');
 });
 
 test('the lead sets it with the rights of the person it acts for and leaves a card of the change', () => {
