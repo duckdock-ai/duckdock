@@ -6,7 +6,7 @@ export interface Work<T> { epics: EpicWork<T>[]; loose: T[]; running: T[]; waiti
 
 export interface StatePage { id: string; title: string; updated: number; task_id: string | null }
 export interface StateArea extends StatePage { pages: number }
-export const CHANGE_KINDS = ['done', 'decision', 'diagram'] as const;
+const CHANGE_KINDS = ['done', 'decision', 'diagram'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export interface StateChange { kind: ChangeKind; id: string; title: string; at: number; task_id: string | null; fresh: boolean }
 export interface StateKnowledge { plan: StatePage | null; areas: StateArea[]; decisions: StatePage[]; decisions_total: number; diagrams: StatePage[] }
@@ -23,7 +23,7 @@ export interface ProjectState {
 const ATTENTION: readonly TaskState[] = ['blocked', 'review', 'running', 'ready', 'backlog', 'done'];
 const byAttention = (a: WorkTask, b: WorkTask) => ATTENTION.indexOf(a.status) - ATTENTION.indexOf(b.status) || b.updated - a.updated;
 const isDone = (task: WorkTask) => task.status === 'done';
-export const isStuck = (task: Pick<WorkTask, 'status'>): boolean => task.status === 'blocked';
+const isStuck = (task: Pick<WorkTask, 'status'>): boolean => task.status === 'blocked';
 export const waitsForPerson = (task: Pick<WorkTask, 'status' | 'waits'>): boolean => task.waits !== null && !isStuck(task);
 const isEpicTask = (task: WorkTask) => task.kind === 'epic';
 

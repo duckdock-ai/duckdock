@@ -12,7 +12,7 @@ const isWork = (task: Counted) => !task.archived && task.kind !== 'epic';
 export const waitingOnMe = (tasks: Counted[], me: string | null): number => tasks.filter((task) => isWork(task) && task.waiting && concerns(task, me, 'mine')).length;
 
 export interface ProjectCounts { project_id: string; running: number; waiting: number; stuck: number }
-export const NO_COUNTS = { running: 0, waiting: 0, stuck: 0 };
+const NO_COUNTS = { running: 0, waiting: 0, stuck: 0 };
 
 export function acrossProjects(tasks: Counted[], me: string | null): { total: Omit<ProjectCounts, 'project_id'>; projects: ProjectCounts[] } {
   const by = new Map<string, ProjectCounts>();

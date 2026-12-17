@@ -47,7 +47,7 @@ function Message({ e, statuses, first }: { e: TaskEvent; statuses: ProjectStatus
   return <Said event={e} time={time} />;
 }
 
-export interface TaskFeed { events: TaskEvent[]; loaded: boolean; failed: boolean }
+interface TaskFeed { events: TaskEvent[]; loaded: boolean; failed: boolean }
 type Entry = { kind: 'event'; ts: number; key: string; e: TaskEvent } | ({ kind: 'lead' } & ThreadItem);
 interface Talked { to: 'agent' | 'lead'; conversation_id: string | null }
 

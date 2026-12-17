@@ -12,7 +12,7 @@ const CHANGES_DAYS = 7;
 const LISTED_DECISIONS = 8;
 const LISTED_DIAGRAMS = 12;
 const LISTED_CHANGES = 24;
-export const STATE_VIEW = 'state';
+const STATE_VIEW = 'state';
 
 const pageOf = (entry: MemoryEntry): StatePage => ({ id: entry.id, title: entry.title, updated: entry.updated, task_id: entry.task_id });
 const newestFirst = (a: { updated: number }, b: { updated: number }) => b.updated - a.updated;
