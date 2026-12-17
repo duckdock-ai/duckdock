@@ -12,7 +12,13 @@ Pages go under it. An agent sees the areas in the index and puts a new decision 
 fits.
 
 A **diagram** is a page too: blocks, notes, groups and links with labels. Its text is the diagram in a compact
-form for an agent, so versions, search and proposals work for it as for any page.
+form for an agent, so versions, search and proposals work for it as for any page. Every diagram, on a page, in a
+task or on the project's *State* screen, opens *Full screen* with zoom and pan.
+
+A task keeps the diagrams it draws. When its change makes a project diagram stale, the task agent edits that
+diagram, and the edit becomes a proposal of the task: its Knowledge tab draws the proposed diagram above the text
+diff. A person or the lead agent accepts it, or it lands with the task. See
+Task agents.
 
 ### What an agent gets
 

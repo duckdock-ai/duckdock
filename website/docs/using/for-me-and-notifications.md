@@ -11,7 +11,9 @@ notification settings decide how you hear about them.
 
 ## The For me page
 
-Open <Label>For me</Label> on the rail. From top to bottom:
+Open <Label>For me</Label> on the rail, or press <Label>Waiting for you: 1</Label> above the chat, which counts the
+same and is hidden when nothing waits. The same cards also sit at the end of each task's thread, on its
+<Label>Chat and events</Label> tab. From top to bottom:
 
 1. **<Label>Waiting for you</Label>.** One card per task that needs you, with the answer inside the card:
 

@@ -9,7 +9,6 @@ export function deciderOf(value: unknown): Decider {
   if (value.startsWith(PERSON) && value.length > PERSON.length) return { kind: 'person', id: value.slice(PERSON.length) };
   return { kind: 'anyone' };
 }
-export const deciderValue = (decider: Decider): string => (decider.kind === 'anyone' ? '' : `${decider.kind === 'role' ? ROLE : PERSON}${decider.id}`);
 
 export interface DeciderWords { anyone: string; role: (name: string) => string; onePerson: string; roles: Record<string, string> }
 export interface DeciderNames { roles: { id: string; name: string }[]; people: { id: string; name: string; disabled?: number }[] }

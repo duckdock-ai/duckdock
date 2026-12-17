@@ -24,7 +24,7 @@ What DuckDock is, in four rows:
 
 | Row | What it is |
 |---|---|
-| <Label>Lead agent</Label> | Tell it what you need in your own words. It splits the work into tasks, starts them and sets DuckDock up for you. |
+| <Label>Lead agent</Label> | Tell it what you need in your own words. It splits the work into tasks, keeps them in the backlog until you say go, and sets DuckDock up for you. |
 | <Label>Tasks</Label> | Each piece of work is a card on the board. An agent that changes code works in a separate copy, so your files stay as they are. |
 | <Label>Pipelines of ducks</Label> | The steps a task goes through when one agent is not enough: write the code, check it, review, merge. You choose where your approval is needed. |
 | <Label>Project knowledge</Label> | Notes about your project that agents read before they start: decisions, rules, lessons. |
@@ -108,7 +108,8 @@ open pull requests, read issues and clone private repositories. The steps are in
 <Label>Default model setup</Label> picks how hard the lead agent thinks: <Label>Higher quality</Label> sets its
 effort to high, <Label>Lower cost</Label> to low. It is the same effort as in the model menu of the chat.
 
-<Label>Open the project</Label> closes the introduction and opens the board with the lead agent beside it.
+<Label>Open the project</Label> closes the introduction and opens the board with the lead agent beside it. From
+there, [Working through the main chat](../guides/main-chat.md) walks through a day of work in the chat.
 
 ## Coming back to it
 
@@ -123,3 +124,4 @@ The same list is printed by [`duckdock setup`](./setup.md) on the command line.
 
 - [First project](./first-project.md): the check and prepare commands every task relies on.
 - [First task](./first-task.md): follow a task through its pipeline and accept it.
+- [Working through the main chat](../guides/main-chat.md): a day of work through the lead agent.
