@@ -1,6 +1,7 @@
 import { canvasOptions } from '../platform/canvas';
 import { useDark } from '../platform/theme';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import { FullScreen } from '../platform/FullScreen';
 import { More } from '../platform/More';
 import { Background, ConnectionMode, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { Button } from '@astryxdesign/core/Button';
@@ -103,11 +104,9 @@ function useNaming(nodes: DiagramNode[]) {
   return { naming, setNaming, nameSoon };
 }
 
-function useFits(full: boolean, layout: string) {
+function useFits(layout: string) {
   const { fitView } = useReactFlow();
   const afterTidy = useRef(false);
-  const fitted = useRef(full);
-  useEffect(() => { if (fitted.current === full) return; fitted.current = full; void fitView(FIT); }, [full, fitView]);
   useEffect(() => {
     if (!afterTidy.current || layout !== NO_PLACES) return;
     afterTidy.current = false;
@@ -116,10 +115,11 @@ function useFits(full: boolean, layout: string) {
   return () => { afterTidy.current = true; };
 }
 
-interface View { asText: boolean; full: boolean; help: boolean; allTones: boolean; dragging: boolean }
+interface View { asText: boolean; help: boolean; allTones: boolean; dragging: boolean }
 
-interface CornerProps { editable: boolean; view: View; setView: (work: (v: View) => View) => void; onTidy: () => void; onSave: (as: 'svg' | 'png') => void }
-function Corner({ editable, view, setView, onTidy, onSave }: CornerProps) {
+interface Full { full: boolean; onFull: (full: boolean) => void }
+interface CornerProps extends Full { editable: boolean; setView: (work: (v: View) => View) => void; onTidy: () => void; onSave: (as: 'svg' | 'png') => void }
+function Corner({ editable, full, onFull, setView, onTidy, onSave }: CornerProps) {
   const t = useT();
   return (
     <Panel position="top-right" className="dg-corner">
@@ -134,7 +134,7 @@ function Corner({ editable, view, setView, onTidy, onSave }: CornerProps) {
           { label: t.diagram.keysHelp, onClick: () => setView((v) => ({ ...v, help: !v.help })) },
         ]}
       />
-      <button type="button" className="dg-sign" title={view.full ? t.diagram.small : t.diagram.full} aria-label={view.full ? t.diagram.small : t.diagram.full} onClick={() => setView((v) => ({ ...v, full: !v.full }))}><Sign d={view.full ? SIGNS.small : SIGNS.full} /></button>
+      <button type="button" className="dg-sign" title={full ? t.diagram.small : t.diagram.full} aria-label={full ? t.diagram.small : t.diagram.full} aria-pressed={full} onClick={() => onFull(!full)}><Sign d={full ? SIGNS.small : SIGNS.full} /></button>
     </Panel>
   );
 }
@@ -163,7 +163,7 @@ function useMenu({ hands, surface, setNaming, onTidy }: MenuNeeds): { asked: Ask
 }
 
 interface Props { page: DiagramPage; onChanged?: (() => Promise<unknown>) | undefined; notify: (m: string) => void }
-function Canvas({ page, onChanged, notify }: Props) {
+function Canvas({ page, onChanged, notify, full, onFull }: Props & Full) {
   const canvasMode = useDark() ? 'dark' : 'light';
   const t = useT();
   const editable = !!onChanged;
@@ -171,7 +171,7 @@ function Canvas({ page, onChanged, notify }: Props) {
   const { diagram } = drawn;
   const shown = useShown(drawn, editable);
   const surface = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>({ asText: false, full: false, help: false, allTones: false, dragging: false });
+  const [view, setView] = useState<View>({ asText: false, help: false, allTones: false, dragging: false });
   const [tool, setTool] = useState<Tool | null>(null);
   const [fitsAtFirst] = useState(diagram.items.length > 0);
   const moving = shown.nodes.filter((n) => n.dragging);
@@ -180,8 +180,8 @@ function Canvas({ page, onChanged, notify }: Props) {
   const pulled = (nodes: DiagramNode[]) => (nodes.filter((n) => n.dragging).length === 1 ? nodes.map((n) => (n.dragging ? { ...n, position: linedUp(drawn, n).position } : n)) : nodes);
   const { naming, setNaming, nameSoon } = useNaming(shown.nodes);
   const [legendAt, setLegendAt] = useState<LegendAt>(null);
-  const fitAfterTidy = useFits(view.full, page.layout);
-  const leave = () => { if (tool) setTool(null); else if (view.full) setView((v) => ({ ...v, full: false })); else shown.choose([]); };
+  const fitAfterTidy = useFits(page.layout);
+  const leave = () => { if (tool) setTool(null); else if (full) onFull(false); else shown.choose([]); };
   const hands = useHands({ drawn, edit, shown, surface, setNaming, nameSoon, undo, redo, leave });
   const { items, place, run, pointOf } = hands;
   const onTidy = () => { fitAfterTidy(); void tidy(); };
@@ -239,10 +239,10 @@ function Canvas({ page, onChanged, notify }: Props) {
   };
   const asking = (e: Pointed, on: NonNullable<Asked>['on']) => { if (editable) menu.asking(e, on); };
 
-  if (view.asText) return <div className={`diagram as-text${view.full ? ' full' : ''}`}><div className="dg-bar"><Button size="sm" label={t.diagram.asCanvas} onClick={() => setView((v) => ({ ...v, asText: false }))} /></div><pre className="dg-text">{page.body || t.diagram.empty}</pre></div>;
+  if (view.asText) return <div className={`diagram as-text${full ? ' full' : ''}`}><div className="dg-bar"><Button size="sm" label={t.diagram.asCanvas} onClick={() => setView((v) => ({ ...v, asText: false }))} /></div><pre className="dg-text">{page.body || t.diagram.empty}</pre></div>;
   return (
     <DiagramActs.Provider value={acts}>
-      <div className={`diagram${view.full ? ' full' : ''}`}>
+      <div className={`diagram${full ? ' full' : ''}`}>
         <div className={`dg-canvas${tool ? ' placing' : ''}`} ref={surface} role="application" aria-label={t.diagram.canvas} tabIndex={-1} onKeyDown={onKey} onDoubleClick={onDouble}>
           <ReactFlow proOptions={canvasOptions}
             nodes={shown.nodes} edges={shown.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} forceColorMode={canvasMode} fitView={fitsAtFirst} fitViewOptions={FIT} minZoom={MIN_ZOOM} connectionMode={ConnectionMode.Loose} connectionRadius={CONNECT_REACH} snapToGrid snapGrid={[GRID, GRID]}
@@ -270,7 +270,7 @@ function Canvas({ page, onChanged, notify }: Props) {
             <Controls showInteractive={false} />
             {diagram.items.length >= MINIMAP_FROM && <MiniMap pannable zoomable />}
             {editable && <Palette tool={tool} setTool={setTool} can={{ undo: !!undo, redo: !!redo }} run={run} />}
-            <Corner editable={editable} view={view} setView={setView} onTidy={onTidy} onSave={(as) => { if (surface.current) void savePicture(surface.current, drawn, `diagram-${page.id}`, as); }} />
+            <Corner editable={editable} full={full} onFull={onFull} setView={setView} onTidy={onTidy} onSave={(as) => { if (surface.current) void savePicture(surface.current, drawn, `diagram-${page.id}`, as); }} />
             {editable && <SelectionBar diagram={diagram} ids={items} show={items.length > 0 && !naming && !view.dragging} edit={edit} run={run} onMark={(n) => setLegendAt({ mark: n })} />}
             <GuideLines guides={guides} />
             {view.help && <KeysHelp editable={editable} />}
@@ -285,5 +285,12 @@ function Canvas({ page, onChanged, notify }: Props) {
 }
 
 export function DiagramView(props: Props) {
-  return <ReactFlowProvider><Canvas key={props.page.id} {...props} /></ReactFlowProvider>;
+  const t = useT();
+  const [full, setFull] = useState(false);
+  return (
+    <>
+      <ReactFlowProvider><Canvas key={props.page.id} {...props} full={false} onFull={setFull} /></ReactFlowProvider>
+      <FullScreen isOpen={full} onClose={() => setFull(false)} label={t.diagram.canvas}><ReactFlowProvider><Canvas key={props.page.id} {...props} full onFull={setFull} /></ReactFlowProvider></FullScreen>
+    </>
+  );
 }
