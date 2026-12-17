@@ -360,6 +360,20 @@ When the lead agent changes several things of one kind in one answer, they share
 "Created 4 tasks", the titles, and *Open*. In a shared conversation the card names the person it
 acted for.
 
+### Several projects from one chat
+
+A conversation belongs to the project you started it in, its home project, but the lead agent works across
+every project of DuckDock from it. Ask "change the schedules API in server, then show it in web" and it creates a
+task in each project, the web one waiting for the server one, without you switching projects.
+
+- Everything it creates or changes goes to the home project unless it names another one. Every tool and command
+  that works in a project takes the project by name.
+- A name it does not know is refused with the list of projects; when two projects could fit, it asks you which.
+- Every card, proposal and draft about another project carries that project's name, so you see where a change
+  lands before and after it is made.
+- In *Discuss* a task in another project always comes as a proposal card, even when you asked for
+  it: you press *Do it* once you see the project is right.
+
 ### What it can do
 
 The lead agent works through the same named commands as the interface. Each command has one rule for it:
@@ -404,8 +418,10 @@ DuckDock's own runtime. On Codex it answers without streaming and takes your nex
 
 ### What it reads
 
-The lead agent reads only the project. Its file tools (`Read`, `Grep`, `Glob`) are refused for any path
-outside the project folder; it is told to propose a task instead, and a Researcher reads that place for you.
+The lead agent reads the folders of DuckDock's projects: its home project's and every other project's. Its file
+tools (`Read`, `Grep`, `Glob`) are refused for any path outside them; it is told to propose a task instead, and a
+Researcher reads that place for you. With more than one project, the start of a conversation names every project
+with its folder.
 It has no shell, no file writes, no web access and no sub-agents.
 
 To know DuckDock itself, it reads the built-in skill `duckdock` with `skill_read`: a map of references about
@@ -415,8 +431,8 @@ themselves, so they say what this version of DuckDock does. Turn the skill off u
 agent's prompt stops pointing to it.
 
 Its own turns are kept short on purpose. Every step it takes sends the whole conversation to the model again,
-so long reading goes into a task: more than a few files, anything outside the project, a study of another
-repository, or writing several files or skills. A Researcher reads and reports, a Coder changes files, and the
+so long reading goes into a task: more than a few files, anything outside the projects, a study of a
+repository that is not a project here, or writing several files or skills. A Researcher reads and reports, a Coder changes files, and the
 lead agent brings back what they found.
 
 When a repository is not trusted (the project setting `repo_settings` is off, the default), the lead agent

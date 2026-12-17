@@ -23,8 +23,9 @@ export interface Draft { id: string; project_id: string; summary: string; items:
 export interface DraftEnd { id: string; saved: string | null }
 export interface DraftShown { project_id: string; person: string | null; draft: Draft | null; ended: DraftEnd | null }
 
+const atHome = (draft: Draft, item: DraftItem): boolean => typeof item.input.project_id !== 'string' || item.input.project_id === draft.project_id;
 export const ownForm = (draft: Draft): DraftItem | null => {
   const [only, ...rest] = draft.items;
-  return only && !rest.length && only.place && !only.card ? only : null;
+  return only && !rest.length && only.place && !only.card && atHome(draft, only) ? only : null;
 };
-export const placeOf = (draft: Draft): DraftPlace | null => draft.items.find((item) => item.place)?.place ?? null;
+export const placeOf = (draft: Draft): DraftPlace | null => draft.items.find((item) => item.place && atHome(draft, item))?.place ?? null;

@@ -134,7 +134,7 @@ async function parkStarted(instance: Instance, tasks: TaskView[], held: Set<stri
 }
 
 export async function leadTurn(instance: Instance, projectId: string, task: BatteryTask, sentAt: number): Promise<Driven> {
-  const before = (await state(instance)).tasks.filter((t) => t.project_id === projectId);
+  const before = (await state(instance)).tasks;
   const held = new Set(before.filter((t) => t.status !== PARKED).map((t) => t.id));
   const started = new Set<string>();
   const deadline = sentAt + task.timeoutMs;
@@ -142,7 +142,7 @@ export async function leadTurn(instance: Instance, projectId: string, task: Batt
   let outcome: Outcome = 'timeout';
   while (Date.now() < deadline) {
     await Bun.sleep(POLL_MS);
-    await parkStarted(instance, (await state(instance)).tasks.filter((t) => t.project_id === projectId), held, started);
+    await parkStarted(instance, (await state(instance)).tasks, held, started);
     const talk = await chat(instance, projectId);
     const open = openQuestion.safeParse(talk.question);
     if (open.success) {
@@ -154,6 +154,6 @@ export async function leadTurn(instance: Instance, projectId: string, task: Batt
     outcome = 'route_only';
     break;
   }
-  await parkStarted(instance, (await state(instance)).tasks.filter((t) => t.project_id === projectId), held, started);
+  await parkStarted(instance, (await state(instance)).tasks, held, started);
   return { outcome, approvals: 0, roundtrips, manualStarts: 0, sentAt, drafts: [], started: [...started], before: before.map((t) => t.id) };
 }

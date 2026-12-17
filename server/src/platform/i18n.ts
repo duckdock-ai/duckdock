@@ -132,7 +132,7 @@ const en: Messages = {
   leadRefused: 'The person did not allow this command. Do not try to reach the same result another way; tell them it was not done.',
   noSuchCommand: (name) => `There is no command "${name}" you can run. Call commands to see the list.`,
   draftHeader: 'Draft',
-  leadOutsideProject: (path) => `${path} is outside the project folder, and the lead agent reads only the project. If the person wants something from there, propose a task for it (a Researcher reads it with their consent) instead of reading it yourself.`,
+  leadOutsideProject: (path) => `${path} is outside the folders of DuckDock's projects, and the lead agent reads only those. If the person wants something from there, propose a task for it (a Researcher reads it with their consent) instead of reading it yourself.`,
   draftAsk: (summary) => `${summary}\n\nSave it, or write what to change?`,
   draftSave: 'Save',
   draftDiscard: 'Do not save',

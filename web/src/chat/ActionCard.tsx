@@ -6,12 +6,13 @@ import type { ChatLine } from '../platform/api';
 import { chatLineId } from '../platform/chatPlace';
 import { useT } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
-import { showPage, showProjectSettings, showTask, showView } from '../platform/route';
+import { showPage, showProjectSettings, showTask, showTaskBeside, showView } from '../platform/route';
+import { ProjectBadge } from '../platform/projectBadge';
 
 const ICON: Partial<Record<PointKind, IconName>> = { task: 'board', page: 'memory', agent: 'agents', step: 'pipelines', setting: 'settings' };
 const OPENS: Partial<Record<PointKind, (project: string, item: ActionItem) => void>> = {
-  task: (project, item) => showTask(project, item.id),
-  page: (project, item) => showPage(project, item.id),
+  task: (project, item) => (item.project ? showTaskBeside(item.id) : showTask(project, item.id)),
+  page: (project, item) => showPage(item.project ?? project, item.id),
   agent: (_, item) => showView('agents', item.id),
   step: () => showView('pipelines'),
   setting: (project) => showProjectSettings(project),
@@ -45,12 +46,13 @@ export function ActionCard({ line }: { line: ChatLine }) {
       {icon && <span className="action-card-icon" aria-hidden="true"><NavIcon name={icon} /></span>}
       <span className="action-card-text">
         <Header action={action} />
-        {!many && first.title && <Text wordBreak="break-word">{first.title}</Text>}
+        {!many && first.title && <span className="action-card-title"><Text wordBreak="break-word">{first.title}</Text><ProjectBadge id={first.project} home={line.project_id} /></span>}
         {many && (
           <ul className="action-card-items">
             {action.items.map((item) => (
               <li key={item.id}>
                 {open ? <button type="button" className="link" onClick={() => open(line.project_id, item)}>{item.title || item.id}</button> : <Text wordBreak="break-word">{item.title || item.id}</Text>}
+                <ProjectBadge id={item.project} home={line.project_id} />
               </li>
             ))}
           </ul>
