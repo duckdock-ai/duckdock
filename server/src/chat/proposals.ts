@@ -5,6 +5,7 @@ import { m } from '../platform/i18n.js';
 import { parseJson } from '../platform/stored.js';
 import { noteDecided } from '../people/attention.js';
 import { actionCards } from './actionCards.js';
+import { seenConversation } from './conversationAccess.js';
 import type { ProposalItem, ProposalResult } from './proposal.shared.js';
 
 export const MAX_PROPOSAL_ITEMS = 20;
@@ -54,7 +55,7 @@ export const proposalRun = define({
   run: async ({ project_id, message_id }, actor) => {
     if (!isPerson(actor)) throw new CommandError('forbidden', m().roleForbids);
     const line = getChatMessage(message_id);
-    if (!line || line.project_id !== project_id || line.role !== 'proposal') throw new CommandError('not_found', m().chatProposalMissing);
+    if (!line || line.project_id !== project_id || line.role !== 'proposal' || !seenConversation(line.conversation_id ?? '', actor)) throw new CommandError('not_found', m().chatProposalMissing);
     const proposal = parseJson(line.text, stored);
     if (proposal.done || running.has(line.id)) throw new CommandError('conflict', m().chatProposalDone);
     running.add(line.id);
@@ -65,7 +66,7 @@ export const proposalRun = define({
       const results: ProposalResult[] = [];
       for (const one of proposal.items) results.push(await runOne(one, lead));
       setChatText(line.id, JSON.stringify({ ...proposal, done: { at: Date.now(), by: person?.name ?? '', results } }));
-      noteDecided(project_id, doneText(results));
+      noteDecided(conversationId, doneText(results));
       return results;
     } finally { running.delete(line.id); }
   },
