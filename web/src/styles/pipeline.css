@@ -5,7 +5,7 @@
 .editor-row > :nth-child(2) { flex: 0 1 auto; min-width: min(180px, 50%); overflow: hidden; }
 @media (max-width: 900px) { .editor-default { display: none; } }
 .editor-row .icon-btn:disabled { opacity: .35; cursor: default; }
-.editor-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.editor-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .editor-body.with-step { grid-template-columns: minmax(0, 1fr); }
 .canvas { min-width: 0; min-height: 0; }
 .flow-code textarea { font-family: var(--font-family-code); font-size: 12px; }
