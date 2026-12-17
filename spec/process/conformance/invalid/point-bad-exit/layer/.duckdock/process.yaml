@@ -1,0 +1,9 @@
+version: duckdock.process/v1
+extends: ../base@^1
+params:
+  after_accept:
+    - name: Merge
+      type: merge
+      next:
+        pass: done
+        conflict: Check

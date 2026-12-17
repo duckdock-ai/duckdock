@@ -1,0 +1,4 @@
+version: duckdock.process/v1
+extends: ../base@^1
+params:
+  criteria: "Send the header Bearer Zq8vN3kLm1Xp7Rt2Yw9Bc4Df6Gh0Jk"

@@ -511,6 +511,10 @@ const ru = {
     unchecked: 'Не проверено здесь',
     apply: 'Импортировать',
     applied: 'Процесс импортирован',
+    layerLabel: 'Слой процесса',
+    layerHint: 'Папка на этом компьютере со слоем, который расширяет основу из репозитория. Слой импортируется вместе с основой, а в файлы репозитория пишется только основа. Пусто — только основа.',
+    layerPlaceholder: '/путь/к/слою',
+    origins: { base: 'основа', layer: 'слой', both: 'основа и слой' },
   },
   repoSettings: { title: 'Настройки Claude Code из репозитория', toggle: 'Доверять настройкам репозитория', onHint: 'Агенты загружают .claude/settings.json этого репозитория: его хуки, разрешения, переменные окружения, навыки, команды и субагентов. Хуки выполняются вне песочницы задачи, так что включайте это только для репозитория, которому доверяете.', offHint: 'Агенты читают из репозитория только инструкции CLAUDE.md и AGENTS.md. Его .claude/settings.json не загружается: хуки оттуда не запускаются, разрешения и переменные окружения не действуют.', trusted: 'Агенты загружают настройки репозитория', untrusted: 'Агенты больше не загружают настройки репозитория' },
   rules: {
@@ -3187,6 +3191,10 @@ const en: Dict = {
     unchecked: 'Not checked here',
     apply: 'Import',
     applied: 'The process was imported',
+    layerLabel: 'Process layer',
+    layerHint: 'A folder on this computer with a layer that extends the base in the repository. The layer is imported together with the base, and only the base is written into the repository files. Empty for the base alone.',
+    layerPlaceholder: '/path/to/layer',
+    origins: { base: 'base', layer: 'layer', both: 'base and layer' },
   },
   repoSettings: { title: 'Claude Code settings from the repository', toggle: 'Trust the settings of the repository', onHint: 'Agents load the .claude/settings.json of this repository: its hooks, permissions, environment variables, skills, commands and subagents. Hooks run outside the sandbox of the task, so turn this on only for a repository you trust.', offHint: 'Agents read only the CLAUDE.md and AGENTS.md instructions of the repository. Its .claude/settings.json is not loaded: hooks from it do not run, its permissions and environment variables do not apply.', trusted: 'Agents load the settings of the repository', untrusted: 'Agents no longer load the settings of the repository' },
   rules: {
