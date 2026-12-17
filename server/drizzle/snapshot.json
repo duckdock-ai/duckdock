@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "d8d7e109-21da-4aae-95bc-cef4bf9f409e",
+  "id": "baeb0b9e-6649-4197-9ad4-4639f8efb31a",
   "prevIds": [
-    "1ef091d6-ced3-4fc4-9f20-17826d3e8fa0"
+    "7d3b4de8-676d-4c6d-a5fb-989ee968535e"
   ],
   "ddl": [
     {
@@ -5685,6 +5685,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "epic_state",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
