@@ -2163,7 +2163,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "diagram_edit",
     },
     {
-      "description": "Your verdict, once, at the end: this call moves the pipeline on, not your text. "pass": nothing to fix. "changes": findings to fix, each naming the file, the fault and the fix.",
+      "description": "Your verdict, once, at the end: pass, or changes with findings naming file, fault and fix. See duckdock-worker handing-in-work.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -2229,7 +2229,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Report what you did when the work is finished; the summary is read first. List only checks a tool call of yours ran, and whether each passed: DuckDock compares them with your calls, then runs the project check.",
+      "description": "Hand in finished work, once; list only checks your own tool calls ran. See duckdock-worker handing-in-work.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -2318,7 +2318,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "report_result",
     },
     {
-      "description": "Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.",
+      "description": "Ask a person what only they can decide, then end your turn; the answer is your next message. See duckdock-worker asking-or-deciding.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -2336,7 +2336,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "ask_operator",
     },
     {
-      "description": "Load a skill: its instructions and the list of its other files. Pass file to read one of those files. The skills attached to this work are listed in <available_skills>; skill_list shows the rest of the library.",
+      "description": "Load a skill, or one of its files with file. Attached skills are in <available_skills>; skill_list shows the rest.",
       "effect": null,
       "input": {
         "properties": {
@@ -2460,7 +2460,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "skill_edit",
     },
     {
-      "description": "Add or replace a supporting file of a skill the library owns. Use it for what is too long for SKILL.md: reference material, a template, a script. SKILL.md must say when to read the file.",
+      "description": "Add or replace a supporting file (reference, template, script) of a library skill; SKILL.md must say when to read it.",
       "effect": null,
       "input": {
         "properties": {
@@ -2516,7 +2516,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "skill_remove_file",
     },
     {
-      "description": "Hand a file you made (an image, a model, a report) to the steps after this one by its path in the working copy; it reaches them even uncommitted. Answers the file id, for report_result data when a field asks for a file.",
+      "description": "Hand a working-copy file to later steps, even uncommitted; answers its id for report_result data.",
       "effect": null,
       "input": {
         "properties": {
@@ -2538,7 +2538,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "attach_file",
     },
     {
-      "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
+      "description": "Say why your task cannot go on, then end your turn: task (task_id ends first), access (a person gives it), later (back within 1440 minutes). See duckdock-worker asking-or-deciding.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -2571,7 +2571,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "block_task",
     },
     {
-      "description": "Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). It waits in the backlog unless agents may start tasks here. same_epic: true puts it into this task's epic.",
+      "description": "Propose follow-up work, or a study for a read-only agent (then block_task). See duckdock-worker asking-or-deciding.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -2628,7 +2628,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "leave_note",
     },
     {
-      "description": "Tell a person that the task or the environment looks broken, without stopping: a file or service the task names is missing, a key or connection does not work, a tool fails without an error, the task contradicts itself or the project knowledge. The report goes to the person's For me, grouped with other reports on the same task or environment; nobody answers during this run, so go on with what you can still do. Never put a secret value or file contents in it.",
+      "description": "Tell a person, without stopping, that the task or its environment looks broken; never a secret. See duckdock-worker asking-or-deciding.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -3216,7 +3216,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "diagram_edit",
     },
     {
-      "description": "Your verdict, once, at the end: this call moves the pipeline on, not your text. "pass": nothing to fix. "changes": findings to fix, each naming the file, the fault and the fix.",
+      "description": "Your verdict, once, at the end: pass, or changes with findings naming file, fault and fix. See duckdock-worker handing-in-work.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -3282,7 +3282,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "submit_review",
     },
     {
-      "description": "Report what you did when the work is finished; the summary is read first. List only checks a tool call of yours ran, and whether each passed: DuckDock compares them with your calls, then runs the project check.",
+      "description": "Hand in finished work, once; list only checks your own tool calls ran. See duckdock-worker handing-in-work.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -3371,7 +3371,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "report_result",
     },
     {
-      "description": "Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.",
+      "description": "Ask a person what only they can decide, then end your turn; the answer is your next message. See duckdock-worker asking-or-deciding.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -3389,7 +3389,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "ask_operator",
     },
     {
-      "description": "Load a skill: its instructions and the list of its other files. Pass file to read one of those files. The skills attached to this work are listed in <available_skills>; skill_list shows the rest of the library.",
+      "description": "Load a skill, or one of its files with file. Attached skills are in <available_skills>; skill_list shows the rest.",
       "effect": null,
       "input": {
         "properties": {
@@ -3513,7 +3513,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "skill_edit",
     },
     {
-      "description": "Add or replace a supporting file of a skill the library owns. Use it for what is too long for SKILL.md: reference material, a template, a script. SKILL.md must say when to read the file.",
+      "description": "Add or replace a supporting file (reference, template, script) of a library skill; SKILL.md must say when to read it.",
       "effect": null,
       "input": {
         "properties": {
@@ -3569,7 +3569,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "skill_remove_file",
     },
     {
-      "description": "Hand a file you made (an image, a model, a report) to the steps after this one by its path in the working copy; it reaches them even uncommitted. Answers the file id, for report_result data when a field asks for a file.",
+      "description": "Hand a working-copy file to later steps, even uncommitted; answers its id for report_result data.",
       "effect": null,
       "input": {
         "properties": {
@@ -3591,7 +3591,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "attach_file",
     },
     {
-      "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
+      "description": "Say why your task cannot go on, then end your turn: task (task_id ends first), access (a person gives it), later (back within 1440 minutes). See duckdock-worker asking-or-deciding.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -3624,7 +3624,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "block_task",
     },
     {
-      "description": "Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). It waits in the backlog unless agents may start tasks here. same_epic: true puts it into this task's epic.",
+      "description": "Propose follow-up work, or a study for a read-only agent (then block_task). See duckdock-worker asking-or-deciding.md.",
       "effect": null,
       "input": {
         "properties": {
@@ -3681,7 +3681,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "leave_note",
     },
     {
-      "description": "Tell a person that the task or the environment looks broken, without stopping: a file or service the task names is missing, a key or connection does not work, a tool fails without an error, the task contradicts itself or the project knowledge. The report goes to the person's For me, grouped with other reports on the same task or environment; nobody answers during this run, so go on with what you can still do. Never put a secret value or file contents in it.",
+      "description": "Tell a person, without stopping, that the task or its environment looks broken; never a secret. See duckdock-worker asking-or-deciding.md.",
       "effect": null,
       "input": {
         "properties": {
