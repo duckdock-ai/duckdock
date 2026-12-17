@@ -1577,7 +1577,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "propose_improvement",
   },
   {
-    "description": "Open something in the panel beside the chat, for the person you are answering: a view (mine, week, live, board, pipelines, agents, memory, review, pulls, code, settings, customize), and optionally a task on it. Use it when your answer is about that thing.",
+    "description": "Open something in the panel beside the chat, for the person you are answering: a view (mine, state, week, live, board, pipelines, agents, memory, review, pulls, code, settings, customize), and optionally a task on it. Use it when your answer is about that thing.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1608,6 +1608,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
         "view": {
           "enum": [
             "mine",
+            "state",
             "week",
             "live",
             "board",
