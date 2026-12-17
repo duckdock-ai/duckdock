@@ -345,13 +345,14 @@ nobody is at the screen, such commands do not run.
 
 #### How much it does on its own
 
-Every conversation has a mode. The menu is *How much the agent does on its own*:
+Every conversation has a mode, a switch above the message field (*How much the agent does on its own*).
+A new conversation starts in *Discuss*.
 
 | Mode | What happens to a command that changes something |
 |---|---|
-| *Look only* | It is refused. The agent reads and answers. |
-| *Ask me* | The agent asks you before every change. You answer *Once*, *For this conversation*, *For the project*, *Always for me* or *Refuse*; if you are away, the question waits under *For me*. |
-| *Auto* | The agent works on its own and asks only before removing something and before your decisions. This is the default. |
+| *Discuss* | It is not run. It goes on a proposal card in the chat; all the changes of one answer share one card, and *Do it* runs them once, on your behalf. |
+| *Plan* | It is not run. The agent proposes it as a draft: you see the filled form and save it or say what to change. |
+| *Do* | The agent works on its own and asks only before removing something and before your decisions. |
 
 Only a person changes the mode.
 
@@ -431,7 +432,7 @@ Knowledge. Facts about you go to your notes, which you see and edit in
 It writes them when you say something worth keeping. It can also reread a conversation in the background:
 *Review of a conversation* in the same place sets how many of your messages pass between two
 reviews. It is off by default (`chat_memory_interval` is `0`), because it is model work you
-did not ask for. When it is on, it runs only in a conversation in *Auto* mode, in one short call
+did not ask for. When it is on, it runs only in a conversation in *Do* mode, in one short call
 on the small model of the knowledge search terms. What it keeps shows as a line in the conversation, and what
 it writes to Knowledge waits for your confirmation. The command `conversation.remember` runs it by hand.
 
