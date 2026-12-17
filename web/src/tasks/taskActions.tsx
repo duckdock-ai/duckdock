@@ -4,7 +4,8 @@ import { ContextMenu } from '@astryxdesign/core/ContextMenu';
 import { api, command, isEpic, personMoves, type Status, type Task, type TaskAction } from '../platform/api';
 import { ask } from '../platform/confirm';
 import { useT, type Dict } from '../platform/i18n';
-import { rowMoves } from './bulkPick';
+import { DISCUSSED, rowMoves } from './bulkPick';
+import { showChatLine } from '../platform/chatPlace';
 import { More } from '../platform/More';
 
 export type Act = (work: Promise<unknown>) => void;
@@ -12,6 +13,12 @@ export interface Doing { task: Task; act: Act; notify: (m: string) => void; onOp
 interface Item { label: string; onClick: () => void }
 const TASK_MENU_WIDTH = 280;
 const moved = (task: Task, status: Status) => api(`/tasks/${task.id}`, 'PATCH', { status });
+export interface Discussed { conversation_id: string; line_id: number; results: { id: string; ok: boolean; error?: string }[] }
+export async function discussed(tasks: Task[]): Promise<Discussed> {
+  const answer = await command<Discussed>('task.discuss', { ids: tasks.map((x) => x.id) });
+  await showChatLine(tasks[0]?.project_id ?? '', answer.conversation_id, answer.line_id);
+  return answer;
+}
 export async function finishing(task: Task, status: Status | undefined, t: Dict): Promise<boolean> {
   if (status !== 'done' || !task.skips_delivery) return true;
   return ask(t.moves.doneSkips(task.branch ?? ''), t.moves.doneSkipsConfirm);
@@ -40,11 +47,13 @@ export function useTaskActions({ task, act, notify, onOpen, onGone }: Doing): { 
   };
   const waiting = isEpic(task) && task.status !== 'done';
   const quick = task.archived ? { label: t.task.restore, onClick: () => act(archived(task, false)) } : waiting ? null : byStatus[task.status];
-  const moves = rowMoves(task, personMoves).map((status) => ({ label: t.task.moveTo(t.status[status].title), onClick: () => { void finishing(task, status, t).then((go) => { if (go) act(moved(task, status)); }); } }));
+  const talk = !task.archived && !isEpic(task) && DISCUSSED.includes(task.status) ? [{ label: t.task.discuss, onClick: () => act(discussed([task]).then(({ results }) => { const refused = results.find((r) => !r.ok); if (refused) notify(refused.error ?? ''); })) }] : [];
+  const moves = rowMoves(task, personMoves).map((status) => ({ label: task.status === 'blocked' && status === 'ready' ? t.task.continueWork : t.task.moveTo(t.status[status].title), onClick: () => { void finishing(task, status, t).then((go) => { if (go) act(moved(task, status)); }); } }));
   return {
     quick,
     items: [
       ...(quick ? [quick] : []),
+      ...talk,
       ...moves,
       ...fromPlugins,
       { label: t.task.learnNow, onClick: () => { notify(t.task.learnStarted); act(api(`/tasks/${task.id}/learn`, 'POST')); } },
