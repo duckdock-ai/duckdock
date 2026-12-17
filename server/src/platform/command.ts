@@ -79,7 +79,7 @@ export function onForbid(text: () => string, onlyDrafted: (name: string) => stri
 export const forbiddenText = () => forbids();
 
 export function define<I, O>(c: Command<I, O>): Command<I, O> {
-  registry.set(c.name, { name: c.name, effect: c.effect, description: c.description, lead: leadUseOf(c, c.grants === true), grants: c.grants !== undefined, rules: c.rules ?? 'never', shape: () => z.toJSONSchema(c.input, { io: 'input' }), problem: (input) => inputProblem(c, input), form: (input) => formOf(c, input), run: (input, actor) => run(c, input, actor) });
+  registry.set(c.name, { name: c.name, effect: c.effect, description: c.description, lead: leadUseOf(c, c.grants === true), grants: c.grants !== undefined, rules: c.rules ?? 'never', shape: () => z.toJSONSchema(c.input, { io: 'input' }), problem: (input) => inputProblem(c, input), form: (input) => formOf(c, input), run: (input, actor) => runNamed(c, input, actor) });
   return c;
 }
 
@@ -128,9 +128,34 @@ function ruleMay(actor: Actor, command: { name: string; rules?: RuleUse }): void
   if (use === 'never' || (use === 'decides' && !actor.decides)) throw new CommandError('forbidden', ruleRefused(command.name, use));
 }
 
+const fieldsOf = (input: unknown): [string, unknown][] => (input && typeof input === 'object' && !Array.isArray(input) ? Object.entries(input) : []);
+const wrapped = (schema: z.core.$ZodType): z.core.$ZodType | null => (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable || schema instanceof z.ZodDefault || schema instanceof z.ZodReadonly || schema instanceof z.ZodCatch ? schema.unwrap() : null);
+
+export function unknownFields(schema: z.core.$ZodType, input: unknown, at: string[] = []): string[] {
+  const inner = wrapped(schema);
+  if (inner) return unknownFields(inner, input, at);
+  if (schema instanceof z.ZodArray) return Array.isArray(input) ? input.flatMap((one, i) => unknownFields(schema.element, one, [...at, String(i)])) : [];
+  if (!(schema instanceof z.ZodObject)) return [];
+  const shape: Record<string, z.core.$ZodType> = schema.shape;
+  const known = Object.keys(shape);
+  return fieldsOf(input).flatMap(([key, value]) => {
+    const field = shape[key];
+    if (field) return unknownFields(field, value, [...at, key]);
+    return schema._zod.def.catchall ? [] : [`${[...at, key].join('.')} is not a field here; the fields are ${known.join(', ')}`];
+  });
+}
+
 function inputProblem<I, O>(command: Command<I, O>, input: unknown): string | null {
   const parsed = command.input.safeParse(input);
-  return parsed.success ? null : `${command.name}: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'input'} ${i.message}`).join('; ')}`;
+  const issues = parsed.success ? [] : parsed.error.issues.map((i) => `${i.path.join('.') || 'input'} ${i.message}`);
+  const problems = [...unknownFields(command.input, input), ...issues];
+  return problems.length ? `${command.name}: ${problems.join('; ')}` : null;
+}
+
+function runNamed<I, O>(command: Command<I, O>, input: unknown, actor: Actor): O {
+  const problem = unknownFields(command.input, input).length ? inputProblem(command, input) : null;
+  if (problem) throw new CommandError('invalid', problem);
+  return run(command, input, actor);
 }
 
 export function run<I, O>(command: Command<I, O>, input: unknown, actor: Actor): O {

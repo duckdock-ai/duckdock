@@ -189,7 +189,7 @@ const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) 
   name, description, shape: gatedMode(at.conversation) ? { ...shape, [PERSON_ASKED]: personAskedField } : shape,
   handler: async (args) => {
     const { [PERSON_ASKED]: words, ...rest } = args;
-    const parsed = z.object(shape).safeParse(rest);
+    const parsed = z.strictObject(shape).safeParse(rest);
     if (!parsed.success) return inputProblem(parsed.error);
     const asked = typeof words === 'string' && saidInMessage(words, at.turn.text);
     const answer = asked ? await askedByPerson(() => answered(at, handler, parsed.data)) : await answered(at, handler, parsed.data);

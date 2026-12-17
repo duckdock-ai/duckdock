@@ -14,7 +14,7 @@ const MARK = { run: '◐', wait: '⚑', stuck: '✗', next: '○', agent: '●',
 const NEXT_ORDER = ['ready', 'backlog'];
 
 type Brief = StateWork['loose'][number];
-const waitWord = (words: WorkWords, kind: string | null): string => Object.entries(words.waits).find(([name]) => name === kind)?.[1] ?? '';
+export const waitWord = (words: WorkWords, kind: string | null): string => Object.entries(words.waits).find(([name]) => name === kind)?.[1] ?? '';
 
 interface Item { id: string; mark: string; title: string; detail: string[]; markPaint: (t: string) => string; titlePaint?: (t: string) => string }
 
