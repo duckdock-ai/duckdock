@@ -5,11 +5,15 @@ export const THREAD_TAB = 'chat';
 interface AskedTab { task: string; tab: string }
 const asked = new Map<string, string>();
 
-export function showTaskThread(projectId: string, taskId: string): void {
-  asked.set(taskId, THREAD_TAB);
+export const DIFF_TAB = 'diff';
+
+export function showTaskTab(projectId: string, taskId: string, tab: string): void {
+  asked.set(taskId, tab);
   showTask(projectId, taskId);
-  window.dispatchEvent(new CustomEvent<AskedTab>(SHOW_TAB, { detail: { task: taskId, tab: THREAD_TAB } }));
+  window.dispatchEvent(new CustomEvent<AskedTab>(SHOW_TAB, { detail: { task: taskId, tab } }));
 }
+
+export const showTaskThread = (projectId: string, taskId: string): void => showTaskTab(projectId, taskId, THREAD_TAB);
 
 export function takeAskedTab(taskId: string): string | undefined {
   const tab = asked.get(taskId);

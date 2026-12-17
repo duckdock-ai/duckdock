@@ -15,6 +15,7 @@ import { listModels } from '../agents/models.js';
 import { setupCheck, setupKnowledge, setupRead } from '../admin/setup.js';
 import { hostCliConnect, hostDeviceCancel, hostDevicePoll, hostDeviceStart, hostOptions } from '../services/hostCommands.js';
 import { hostRepositories } from '../services/hostRepos.js';
+import { slashMenu } from '../chat/slashMenu.js';
 import { toolServerCheck, toolServerCreate, toolServerDelete, toolServerUpdate } from '../agents/toolServerCommands.js';
 
 const CLOSE_AFTER_MS = 2500;
@@ -29,6 +30,7 @@ export function setupRoutes(app: Hono<Env>): void {
     try { return c.json(await leadCommands(project, (place) => leadProbe(project, place))); }
     catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, HTTP.upstream); }
   });
+  app.get('/api/chat/slash', (c) => c.json(slashMenu()));
   app.get('/api/chat/models', async (c) => {
     try { return c.json(await leadModels()); }
     catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, HTTP.upstream); }
