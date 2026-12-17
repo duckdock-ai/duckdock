@@ -15,6 +15,7 @@ import { exposePluginSdk } from '../plugins/sdk';
 import '../plugins/parts';
 import { usePluginUi } from '../plugins/usePluginUi';
 import { BootScreen } from './BootScreen';
+import { ServerUnreachable } from '../settings/ServerUnreachable';
 import { ScreenGuard } from './ScreenGuard';
 import { HeldAction } from '../platform/held';
 import { ThemeButton } from './ThemeButton';
@@ -163,7 +164,7 @@ function usePlugins(plugins: PluginShown[], notify: Notify) {
   usePluginUi(plugins);
 }
 
-function useServerState(signedIn: boolean, notify: Notify, reloadSession: () => void) {
+function useServerState(signedIn: boolean, notify: Notify, reloadSession: () => Promise<void>) {
   const [state, setState] = useState<State | null>(null);
   const [online, setOnline] = useState(true);
   const load = useCallback(() => api<State>('/state').then(setState).catch((e) => notify(e.message)), [notify]);
@@ -181,7 +182,7 @@ function useServerState(signedIn: boolean, notify: Notify, reloadSession: () => 
       if (event) deliver(handlers, event);
     };
     es.onopen = () => { setOnline(true); void load(); window.dispatchEvent(new Event('duckdock-online')); };
-    es.onerror = () => { setOnline(false); reloadSession(); };
+    es.onerror = () => { setOnline(false); void reloadSession(); };
     return () => es.close();
   }, [load, signedIn, reloadSession]);
   return { state, load, online };
@@ -288,11 +289,18 @@ const NO_ACTIONS: TaskAction[] = [];
 const REPORT_NOTICES: string[] = ['budget', 'digest'];
 const actionsOf = (state: State): TaskAction[] => state.task_actions ?? NO_ACTIONS;
 
+interface Gate { session: Session | null; unreachable: boolean; loaded: boolean; retry: () => Promise<void>; onIn: () => void }
+function gateScreen({ session, unreachable, loaded, retry, onIn }: Gate): ReactNode {
+  if (unreachable && !session?.signed_in) return <ServerUnreachable onRetry={retry} />;
+  if (session && !session.signed_in) return <Entrance session={session} onIn={onIn} />;
+  return loaded && session ? null : <BootScreen />;
+}
+
 export function App() {
   const [route, go] = useRoute();
   const { view, modal, task: openTask } = route;
   const { notify, notes } = useToast();
-  const [session, reloadSession] = useSession();
+  const [session, reloadSession, unreachable] = useSession();
   const { me, signedIn, waitingPeople } = usePerson(session, whereOf(route));
   const { state, load, online } = useServerState(signedIn, notify, reloadSession);
   const language = languageOf(state);
@@ -314,8 +322,8 @@ export function App() {
   const intro = useIntro(state, project, go, setLayout);
   const [follow, setFollow] = useAgentShows(me, language, (shown) => { withPanel(); go({ ...(shown.project_id ? { project: shown.project_id } : {}), view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) }); }, notify, withPanel);
 
-  if (session && !session.signed_in) return <I18nProvider language={language}><Entrance session={session} onIn={() => { reloadSession(); void load(); }} /></I18nProvider>;
-  if (!state || !session) return <I18nProvider language={language}><BootScreen /></I18nProvider>;
+  const gate = gateScreen({ session, unreachable, loaded: state !== null, retry: reloadSession, onIn: () => { void reloadSession(); void load(); } });
+  if (gate || !state || !session) return <I18nProvider language={language}>{gate}</I18nProvider>;
 
   const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); go({ project: id, task: null, modal: null }); };
   const side = project ? layout : null;
@@ -345,7 +353,7 @@ export function App() {
         {!chatOnly && (
           <Panel across={across} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
-              <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
+              <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { void reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
             </ScreenGuard>
           </Panel>
         )}

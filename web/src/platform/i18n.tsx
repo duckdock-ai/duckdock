@@ -860,6 +860,14 @@ const ru = {
   },
   app: {
     booting: 'DuckDock запускается',
+    unreachable: {
+      title: 'DuckDock не запущен по этому адресу',
+      line: (address: string) => `Страница не получает ответа от сервера DuckDock на ${address}. Вход откроется, когда сервер ответит.`,
+      how: 'Запустите DuckDock:',
+      desktop: 'Откройте приложение DuckDock.',
+      command: 'Или выполните в терминале:',
+      retry: 'Повторить',
+    },
     fallen: { title: 'Этот экран не открылся', about: 'Остальной DuckDock работает. Попробуйте снова или откройте другой экран.', again: 'Попробовать снова' },
     inReview: (count: number) => `${count} на ревью`,
     addProjectShort: '+ Проект', projectHere: 'вы здесь', runningNow: (count: number) => `${count} в работе`,
@@ -3432,6 +3440,14 @@ const en: Dict = {
   },
   app: {
     booting: 'DuckDock is starting',
+    unreachable: {
+      title: 'DuckDock isn’t running at this address',
+      line: (address) => `This page gets no answer from the DuckDock server at ${address}. Sign-in opens once the server answers.`,
+      how: 'Start DuckDock:',
+      desktop: 'Open the DuckDock desktop app.',
+      command: 'Or run this in a terminal:',
+      retry: 'Retry',
+    },
     fallen: { title: 'This screen failed to open', about: 'The rest of DuckDock keeps working. Try again, or open another screen.', again: 'Try again' },
     inReview: (count) => `${count} in review`,
     addProjectShort: '+ Project', projectHere: 'you are here', runningNow: (count) => `${count} running`,

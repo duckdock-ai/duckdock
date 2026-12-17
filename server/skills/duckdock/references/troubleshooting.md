@@ -22,6 +22,7 @@ state you see.
 | What you see | What to do |
 |---|---|
 | The browser shows *Open DuckDock* instead of the interface | The interface lets a browser in only with a one-time sign-in link or the key of this machine. Press *Open DuckDock*: it opens the interface in your default browser, signed in. Under *Another way*, run `duckdock dashboard` or paste the contents of `local.key` from the data folder; a model key does not go there, it is added in Settings › Models. See Opening the interface in a browser. |
+| The page says *DuckDock isn’t running at this address* | The page is open but the DuckDock server behind it does not answer. Open the desktop app, or run `duckdock server start`, then press *Retry*. The sign-in comes back once the server answers. |
 | The port is in use | Another program, or another DuckDock, holds `4400` or `4401`. Stop it, or give this one other ports: `duckdock server install --port 4410 --web-port 4411`, or `DUCKDOCK_PORT` and `DUCKDOCK_WEB_PORT`. |
 | The data folder cannot be written | `duckdock doctor` names the folder. Fix its owner or rights, or set `DUCKDOCK_HOME` to a folder you own. |
 | "This database was written by a newer DuckDock", or in the app *This data was made by a newer version of DuckDock. Install the newest version.* | The data folder was used by a newer version. Update DuckDock, or restore a copy made before the update from `backups/`. See Upgrades of the database. |
