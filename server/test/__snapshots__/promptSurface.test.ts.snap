@@ -2524,6 +2524,16 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "skill_remove_file",
     },
     {
+      "description": "Your task now: brief, step, deciders, epic, done work, references, knowledge.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "task_context",
+    },
+    {
       "description": "Hand a working-copy file to later steps, even uncommitted; answers its id for report_result data.",
       "effect": null,
       "input": {
@@ -3575,6 +3585,16 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": false,
       "name": "skill_remove_file",
+    },
+    {
+      "description": "Your task now: brief, step, deciders, epic, done work, references, knowledge.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "task_context",
     },
     {
       "description": "Hand a working-copy file to later steps, even uncommitted; answers its id for report_result data.",

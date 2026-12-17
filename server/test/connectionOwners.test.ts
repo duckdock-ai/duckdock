@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { createProject, createTask, getTask, setServiceConnection, setTask } from '../src/db.js';
+import { createProject, createTask, deleteServiceConnection, getTask, listServiceConnections, setServiceConnection, setTask } from '../src/db.js';
 import { pullStep } from '../src/flows/hosting.js';
 import { triedRequest } from '../src/flows/serviceStep.js';
 import { run, type Actor, type PersonRef } from '../src/platform/command.js';
@@ -25,7 +25,10 @@ const connect = (name: string, whose: 'me' | 'shared', actor: Actor) => run(serv
 const namesFor = async (actor: Actor) => (await run(serviceList, {}, actor)).connections.filter((c) => c.service === 'pond.api').map((c) => `${c.name}:${c.shared ? 'shared' : 'own'}`).sort();
 
 const folders: string[] = [];
-afterAll(async () => { dropService(); await pond.stop(true); for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
+const connectionsBefore = new Set(listServiceConnections().map((c) => c.id));
+afterAll(async () => {
+  for (const made of listServiceConnections()) if (!connectionsBefore.has(made.id)) deleteServiceConnection(made.id);
+  dropService(); await pond.stop(true); for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
 
 test('only someone who may manage makes a shared connection; anyone makes their own', async () => {
   await expect(connect('Member shared', 'shared', member)).rejects.toThrow();

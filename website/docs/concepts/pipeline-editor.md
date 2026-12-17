@@ -11,6 +11,11 @@ draw is the pipeline's draft; tasks go by published versions only.
 Pipelines are optional. A new project has none, and each task goes to one agent (see
 [Agents and routes](./agents-and-routes.md)). Draw a pipeline when a task needs more steps than that.
 
+New to the canvas? <Label>Tour of the pipeline</Label> in the editor's **⋯** menu points at the parts of the open
+pipeline one by one, moving the canvas to each: the steps that do the work, the agent and instructions of a step,
+a line taken on an outcome, a person step and a nested pipeline. Each tip has <Label>Next</Label> and
+<Label>Skip</Label>. The first run shows the same tour.
+
 ## The canvas
 
 A pipeline reads from left to right. A step has one input on its left edge and a dot for each outcome on its

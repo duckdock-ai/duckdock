@@ -28,7 +28,7 @@ const LEAD_AREAS: Area[] = [
 
 const WORKER_AREAS: Area[] = [
   { file: 'handing-in-work.md', need: 'Handing in work: the report, evidence, only checks that really ran, acceptance criteria, unfinished work, doubt', from: ['concepts/task-agents.md#handing-in-work', 'concepts/tasks.md#acceptance-criteria', 'concepts/tasks.md#the-report', 'concepts/review-and-acceptance.md#doubt-before-handing-over'] },
-  { file: 'asking-or-deciding.md', need: 'When to ask the person and when to decide, how a question reaches the person, waiting on something', from: ['concepts/task-agents.md#asking-or-deciding', 'concepts/permissions.md#when-an-agent-asks'] },
+  { file: 'asking-or-deciding.md', need: 'When to ask the person and when to decide, how a question reaches the person, waiting on something', from: ['concepts/task-agents.md#task-context', 'concepts/task-agents.md#asking-or-deciding', 'concepts/permissions.md#when-an-agent-asks'] },
   { file: 'project-knowledge.md', need: 'The plan, decisions, diagrams and areas: finding them, updating them or flagging them stale when the work touches them', from: ['concepts/task-agents.md#project-knowledge', 'concepts/knowledge.md#pages-and-areas', 'concepts/knowledge.md#what-an-agent-wrote-is-a-note-until-you-confirm-it', 'concepts/knowledge.md#knowledge-travels-with-the-task'] },
   { file: 'references-and-results.md', need: 'Citing references, keeping every result as its own version', from: ['concepts/task-agents.md#references-and-results'] },
   { file: 'sandbox-and-access.md', need: 'The sandbox: what is closed, TMPDIR, hosts, and how to ask for access', from: ['concepts/task-agents.md#sandbox-and-access', 'concepts/isolation.md#what-an-isolated-agent-can-reach', 'concepts/isolation.md#read-only-agents', 'concepts/isolation.md#processes-and-checks'] },
@@ -114,7 +114,9 @@ Never answer "DuckDock can't do that" from memory: check the reference or \`comm
     name: WORKER_SKILL,
     description: 'How to work on a task inside DuckDock: hand in work with evidence, ask the person or decide, find and keep the project knowledge, cite references and keep results, the sandbox and how to get access, the budget and limits. Load the reference before you hand in, ask, change knowledge or need access.',
     title: 'Working on a task in DuckDock',
-    hub: `You work on one task inside DuckDock, a harness that runs tasks through steps and people. This skill is a map. Each row names a reference made from DuckDock's documentation; load the one you need with skill_read("${WORKER_SKILL}", "<file>") when you reach that moment, and do not act on this page alone.`,
+    hub: `You work on one task inside DuckDock, a harness that runs tasks through steps and people. This skill is a map. Each row names a reference made from DuckDock's documentation; load the one you need with skill_read("${WORKER_SKILL}", "<file>") when you reach that moment, and do not act on this page alone.
+
+What this task is, its route and current step, who it is for and who decides at its person steps, its epic, what was already done, its diagrams and references, and the plan and decisions that bear on it: task_context gives them as DuckDock holds them now. Call it at the start of a session and whenever you are unsure, instead of guessing from memory.`,
     areas: WORKER_AREAS,
   },
 ];
