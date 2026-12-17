@@ -5,6 +5,7 @@ import { projectCreate } from '../src/admin/projectSetup.js';
 import { processImport } from '../src/admin/processCommands.js';
 import { filesInFolder } from '../src/admin/processFormat.js';
 import { yamlFormat } from '../src/admin/processYaml.js';
+import { resolveLayer } from '../src/admin/processLayers.js';
 import { run } from '../src/platform/command.js';
 import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 import '../src/tasks/taskCommands.js';
@@ -22,11 +23,26 @@ afterAll(() => { setLanguage(was); for (const dir of repos) rmSync(dir, { recurs
 
 const casesIn = (folder: string) => readdirSync(join(SPEC, folder)).map((name) => ({ name, dir: join(SPEC, folder, name) }));
 
+const LAYER_DIR = 'layer';
 async function tried(dir: string) {
   const repo = repository({ 'README.md': 'x\n' });
   repos.push(repo);
   const project = await run(projectCreate, { repo_path: repo }, operator);
-  return run(processImport, { project_id: project.id, files: filesInFolder(dir, yamlFormat), dry: true }, operator);
+  const from = existsSync(join(dir, LAYER_DIR)) ? { layer: join(dir, LAYER_DIR) } : { files: filesInFolder(dir, yamlFormat) };
+  return run(processImport, { project_id: project.id, ...from, dry: true }, operator);
+}
+
+function resolvedFiles(dir: string) {
+  const layer = existsSync(join(dir, LAYER_DIR)) ? yamlFormat.read(filesInFolder(join(dir, LAYER_DIR), yamlFormat)) : null;
+  return yamlFormat.write(resolveLayer(yamlFormat.read(filesInFolder(join(dir, 'base'), yamlFormat)), layer?.kind === 'layer' ? layer.layer : null).model);
+}
+
+for (const { name, dir } of casesIn('conformance/layered')) {
+  test(`the layered case ${name} resolves to its resolved files byte for byte, and imports without a refusal`, async () => {
+    expect(resolvedFiles(dir)).toEqual(filesInFolder(join(dir, 'resolved'), yamlFormat));
+    const plan = existsSync(join(dir, LAYER_DIR)) ? await tried(dir) : await tried(join(dir, 'resolved'));
+    expect(plan.refused).toBeNull();
+  });
 }
 
 for (const { name, dir } of [...casesIn('examples'), ...casesIn('conformance/valid')]) {

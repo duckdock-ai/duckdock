@@ -1,0 +1,12 @@
+version: duckdock.process/v1
+extends: ../base@^1
+pipelines:
+  - name: Write the notes
+    steps:
+      - name: Write
+        type: work
+        agent: Note writer
+      - name: Check the notes
+        type: check
+      - name: Read the notes
+        type: human

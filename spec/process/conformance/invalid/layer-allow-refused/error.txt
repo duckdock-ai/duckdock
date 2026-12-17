@@ -1,0 +1,1 @@
+The layer does not fit its base: the layer widens what agents may do (allows: git push *); for now a layer may only narrow
