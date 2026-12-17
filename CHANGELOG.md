@@ -5,6 +5,59 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+## 0.1.6 — 2026-12-17
+
+### New
+
+- **The lead agent works toward a goal.** "Finish the release epic by 23:30, at most $5": the lead starts the tasks
+  the goal covers, wakes when one is done, stuck or waits for you, and posts one report at the end. The goal shows
+  under the chat header and on the State screen, with Stop.
+- **Catch up on a task** from its header, `/catchup` or one sentence. The lead checks whether the work is still
+  needed against the fresh base, open pull requests and other tasks. If not, it closes the pull request with a
+  reason and archives the task; if so, it refreshes the branch and puts four lines on top of the Overview: what it
+  is, where it is, what's left and one next step.
+- **Snooze** For me items and notices for two hours, until tomorrow or until a time; they come back by themselves.
+- **A context panel** beside the main chat and each task: environment, instructions, memory, connections, and
+  everything the conversation or task produced.
+- **Live references in chat:** `#123`, commits and task ids show as chips with their state and checks. The work
+  between two replies folds into "Worked 49s ›".
+- **38 slash commands** in four groups, and a palette on Ctrl/Cmd+K over every command and skill. The terminal chat
+  uses the same list. Shift+Tab switches Discuss, Plan and Do; `?` lists the keys.
+- **Evals: check whether a change made the work better.** Save a finished task as an example that checks itself;
+  run before and after on any connection with the price shown first and a budget cap; the verdict comes in words
+  with its interval ("Not clear yet" on a handful of examples). Path checks count what the agents did, and a stored
+  run can be re-graded for free. "Check" on an improvement proposal does all of this in one click.
+- **Process layers.** A repository holds a base process for everyone; maintainers keep their own layer on top
+  (merge, refresh, release). Export writes only the base. Contributors without write access open pull requests
+  from their fork.
+- **Gated pull requests:** a Refresh step brings the branch up to the base and waits for CI, and a gate merges only
+  when CI is green on a head that contains the current base. Integrator and Release agents with narrow rights,
+  and "Work with PRs" and "Release" pipeline templates.
+- **Web search** in isolated projects asks you instead of being refused, and DuckDock's own runtime can search
+  through the provider. Questions that need the web go to a research task with sources.
+- **The first run is two screens** — a model DuckDock finds on this machine, then a recent repository — and ends
+  in the chat with first suggestions. Short hints appear once, where they help.
+- Attach any text file, PDF or Word document in the chat. "Relied on" under a lead answer links the knowledge pages
+  it read. "Fix" on a failed check sends it back to the task agent. Finished tasks say where their result is.
+- The terminal chat shows live tasks, the mode and running agents around the prompt, the lead's cards, task
+  threads, and works with the mouse.
+
+### Changed
+
+- DuckDock is in English only. The lead agent still answers in the language you write in.
+- In Discuss and Plan, what you ask for in so many words is done at once; only the lead's own ideas come as cards.
+- The permission card has three buttons and keys.
+- For me shows only what waits for you, and points at work waiting in other projects.
+
+### Fixed
+
+- Stopping a task closes everything its run owns, including a waiting pull request watch and called tasks.
+- Autonomy waits for the rules, so a risk hold keeps an autonomous task.
+- Commands refuse fields they don't have instead of dropping them silently.
+- A task agent's browser can open the app it starts, and its screenshots show in the task.
+- Re-importing an unchanged process plans nothing.
+- When the server isn't running, the page says so instead of showing a sign-in error.
+
 ## 0.1.5 — 2026-12-17
 
 ### New
