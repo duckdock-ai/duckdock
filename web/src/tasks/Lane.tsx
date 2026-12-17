@@ -7,6 +7,8 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import { api, elapsed, engineLabel, isStalled, taskRoute, type State, type Task } from '../platform/api';
 import { mainRoute, performerText } from '../flows/Flow';
+import { useDeciderNames } from '../platform/deciderNames';
+import type { DeciderNames } from '../../../server/src/shapes/decider.shared';
 import { PERCENT } from '../platform/units';
 import { useT, type Dict } from '../platform/i18n';
 import { useWatchText } from './WatchLine';
@@ -14,12 +16,12 @@ import { useWatchText } from './WatchLine';
 interface Station { id: string; name: string; sub: string }
 const WATCH_STATION = '$watch';
 
-function stationsOf(task: Task, state: State, t: Dict): { stations: Station[]; current: number } {
+function stationsOf(task: Task, state: State, t: Dict, names: DeciderNames): { stations: Station[]; current: number } {
   const { pipeline, agent } = taskRoute(task, state);
   const project = state.projects.find((p) => p.id === task.project_id);
   const done = { id: 'done', name: t.dispatch.stationDone, sub: t.common.accepted };
   if (pipeline) {
-    const steps = mainRoute(pipeline, project).map((s) => ({ id: s.id, name: s.name, sub: performerText(t, s, state.agents) }));
+    const steps = mainRoute(pipeline, project).map((s) => ({ id: s.id, name: s.name, sub: performerText(t, s, state.agents, names) }));
     return { stations: [...steps, done], current: Math.max(0, steps.findIndex((s) => s.id === task.stage_id)) };
   }
   const worker = { id: 'agent', name: agent?.name ?? t.dispatch.stationAgent, sub: agent ? engineLabel(state.runtimes, agent.runtime) : t.dispatch.stationNotSelected };
@@ -31,7 +33,7 @@ interface Props { task: Task; state: State; isOpen: boolean; onOpen: (id: string
 
 export function Lane({ task, state, isOpen, onOpen, notify }: Props) {
   const t = useT();
-  const { stations, current } = stationsOf(task, state, t);
+  const { stations, current } = stationsOf(task, state, t, useDeciderNames());
   const watchText = useWatchText();
   const working = task.status === 'running';
   const now = useClock(working);

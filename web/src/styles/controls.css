@@ -101,6 +101,7 @@ button.run-row:hover b { color: var(--color-accent); }
 .mini-route { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin-top: var(--spacing-2); }
 .mini-step { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border: var(--border-width) solid var(--color-border); border-radius: 999px; font-size: 12px; font-weight: 400; color: var(--color-text-secondary); white-space: nowrap; }
 .mini-step > svg { width: 13px; height: 13px; }
+.mini-step-who::before { content: '· '; }
 .mini-step:not(:last-child) { margin-inline-end: 14px; position: relative; }
 .mini-step:not(:last-child)::after { content: ''; position: absolute; inset-inline-start: 100%; top: 50%; width: 14px; margin-inline-start: 1px; border-top: var(--border-width) solid var(--color-border-emphasized); }
 .formula.block { display: block; margin-block: var(--spacing-2); overflow-x: auto; overflow-y: hidden; text-align: center; }

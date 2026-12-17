@@ -436,7 +436,7 @@ The task waits for you: accept it, or return it with a comment.
 
 | Setting | Required | What it is |
 |---|---|---|
-| `decider` | no | Who decides: empty for anyone in the project, `role:<role id>` for the people of a role, `person:<person id>` for one person. Only they, and the people who manage DuckDock, accept or return the task here, and it waits in their <Label>For me</Label>. A rule decides only a step left to anyone. |
+| `decider` | no | Who decides: empty for anyone in the project, `role:<role id>` for the people of a role, `person:<person id>` for one person. Only they, and the people who manage DuckDock, accept or return the task here, and it waits in their <Label>For me</Label>. A rule decides only a step left to anyone. The route line of the pipeline, the step card and the route of a task name who it is. |
 | `form` | no | A decision form: fields the person fills in when accepting, which later steps read. |
 | `accept` | no | The name of the accepting button. Empty: <Label>Apply changes</Label> when a merge follows, <Label>Accept result</Label> when the task has no branch, otherwise <Label>Accept</Label>. |
 | `back` | no | The name of the returning button. Empty: <Label>Return with a remark</Label>. |

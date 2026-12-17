@@ -53,6 +53,8 @@ import { StepAnswersProvider } from './StepValues';
 import { StepPanel } from './StepPanel';
 import { LinePanel } from './LinePanel';
 import { useFlowEditor, type FlowEditor } from './useFlowEditor';
+import { useDeciderNames } from '../platform/deciderNames';
+import type { DeciderNames } from '../../../server/src/shapes/decider.shared';
 
 interface Props { state: State; project?: Project; flow?: string | null; run?: string | null; onRun?: (run: string | null) => void; back?: string | null; onClose: () => void; notify: (m: string) => void }
 const MENU_EDGE = 8;
@@ -396,17 +398,17 @@ function FlowDraftNote({ draft: owned, notify }: { draft: Owned | null; notify: 
   );
 }
 
-function stepWords(t: Dict, editor: FlowEditor, agents: Agent[], sid: string) {
+function stepWords(t: Dict, editor: FlowEditor, at: { agents: Agent[]; names: DeciderNames }, sid: string) {
   const step = stageIn(editor.nodes, sid);
   if (!step) return [];
   const back = editor.edges.find((e) => e.source === sid && e.data?.on === 'changes')?.target;
   const backName = back ? stageIn(editor.nodes, back)?.data.name : undefined;
-  return [{ name: step.data.name, detail: `${performerText(t, step.data, agents)}${backName ? t.pipelines.wordsBack(backName) : ''}` }];
+  return [{ name: step.data.name, detail: `${performerText(t, step.data, at.agents, at.names)}${backName ? t.pipelines.wordsBack(backName) : ''}` }];
 }
 
-function routeWords(t: Dict, editor: FlowEditor, agents: Agent[]): string[] {
+function routeWords(t: Dict, editor: FlowEditor, at: { agents: Agent[]; names: DeciderNames }): string[] {
   return editor.layers.flatMap((layer) => {
-    const steps = layer.flatMap((sid) => stepWords(t, editor, agents, sid));
+    const steps = layer.flatMap((sid) => stepWords(t, editor, at, sid));
     const details = [...new Set(steps.map((one) => one.detail))];
     const text = details.map((detail) => `${steps.filter((one) => one.detail === detail).map((one) => one.name).join(', ')} (${detail})`).join(', ');
     if (!steps.length) return [];
@@ -423,7 +425,8 @@ function FlowHeader({ draft, editor, state, project, back, onClose, notify, onWi
     if (!await ask(t.pipelines.deleteConfirm(p.name), t.pipelines.deletePipeline)) return;
     api(`/pipelines/${p.id}`, 'DELETE').then(() => editor.open(state.pipelines.find((x) => x.id !== p.id))).catch(editor.fail);
   };
-  const route = routeWords(t, editor, state.agents);
+  const names = useDeciderNames();
+  const route = routeWords(t, editor, { agents: state.agents, names });
   return (
     <header className="editor-top">
       <div className="editor-row">
