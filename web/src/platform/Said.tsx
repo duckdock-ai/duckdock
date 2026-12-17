@@ -4,9 +4,9 @@ import { MARKDOWN_PARTS } from './Formula';
 import { MOVER, type TaskEvent } from './api';
 import { useT, type Dict } from './i18n';
 
-export function moverName(t: Dict, by: string): string {
+export function moverName(t: Dict, by: string, behalf = ''): string {
   if (by === MOVER.dock) return t.moves.dock;
-  if (by === MOVER.lead) return t.moves.lead;
+  if (by === MOVER.lead) return behalf ? t.moves.leadFor(behalf) : t.moves.lead;
   if (by === MOVER.person) return t.moves.you;
   return by;
 }

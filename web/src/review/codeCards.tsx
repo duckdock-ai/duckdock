@@ -5,6 +5,7 @@ import { Background, BaseEdge, Controls, Handle, MarkerType, MiniMap, Panel, Pos
 import '@xyflow/react/style.css';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
+import { ExpandButton, FullScreen } from '../platform/FullScreen';
 import { useT } from '../platform/i18n';
 import { CHANGE, PLANNED, type ChangedUnit, type Proof } from '../../../server/src/models/codeGraph.shared';
 import { NavIcon } from '../platform/icons';
@@ -133,7 +134,17 @@ interface CanvasProps {
   drawn: { nodes: Node[]; edges: RoutedEdge[] } | null; nodeTypes: NodeTypes; shownAs: string; picked: string | null; onPick: (id: string | null) => void;
   full: boolean; onFull: (full: boolean) => void; minimap: boolean; legend: ReactNode; tools: ReactNode; children: ReactNode;
 }
-export function CodeCanvas({ drawn, nodeTypes, shownAs, picked, onPick, full, onFull, minimap, legend, tools, children }: CanvasProps) {
+export function CodeCanvas(props: CanvasProps) {
+  const t = useT();
+  return (
+    <>
+      <CodeSurface {...props} full={false} />
+      <FullScreen isOpen={props.full} onClose={() => props.onFull(false)} label={t.diagram.canvas}><CodeSurface {...props} full /></FullScreen>
+    </>
+  );
+}
+
+function CodeSurface({ drawn, nodeTypes, shownAs, picked, onPick, full, onFull, minimap, legend, tools, children }: CanvasProps) {
   const canvasMode = useDark() ? 'dark' : 'light';
   const t = useT();
   const surface = useRef<HTMLDivElement>(null);
@@ -162,7 +173,7 @@ export function CodeCanvas({ drawn, nodeTypes, shownAs, picked, onPick, full, on
             <Panel position="top-right">
               <div className="cc-tools">
                 {tools}
-                <button type="button" className="icon-btn tip start" aria-pressed={full} aria-label={full ? t.diagram.small : t.diagram.full} onClick={() => onFull(!full)}><NavIcon name="expand" /></button>
+                <ExpandButton full={full} onFull={onFull} />
               </div>
             </Panel>
           </ReactFlow>

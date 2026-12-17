@@ -96,6 +96,7 @@ import './tasks/failureFlow.js';
 import './flows/tryRun.js';
 import './tasks/taskNotes.js';
 import './tasks/taskRestart.js';
+import './tasks/taskBulk.js';
 import './flows/moveTasks.js';
 import './flows/flowRunCommands.js';
 import './flows/permissionCommands.js';
