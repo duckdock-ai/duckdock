@@ -18,6 +18,9 @@ export const BACKGROUND_LINE = 'background';
 export const TASK_KINDS = ['task', 'epic'] as const;
 export type TaskKind = (typeof TASK_KINDS)[number];
 
+export const AUTONOMIES = ['supervised', 'autonomous'] as const;
+export type Autonomy = (typeof AUTONOMIES)[number] | '';
+
 export const tasks = sqliteTable('tasks', {
     id: text().primaryKey(),
     project_id: projectId(),
@@ -64,6 +67,8 @@ export const tasks = sqliteTable('tasks', {
     called_by: text(),
     conversation_id: text(),
     follow_up: text().notNull().default(''),
+    autonomy: text().$type<Autonomy>().notNull().default(''),
+    autonomy_by: text().notNull().default(''),
     origin: text().notNull().default(''),
     lane: text().notNull().default(''),
     place_id: text().references((): AnySQLiteColumn => places.id, { onDelete: 'set null' }),

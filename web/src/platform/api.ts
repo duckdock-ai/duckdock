@@ -104,7 +104,7 @@ export type EvidenceState = 'passed' | 'failed' | 'outdated' | 'missing';
 export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; shown: string }
 export interface TaskBadge { plugin: string; id: string; text: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple' }
 export interface TaskAction { plugin: string; id: string; label: string; command: string; icon: string }
-export interface Task { place_id?: string | null; placed_on?: string | null; pages?: string; inputs?: string; called_by?: string | null; wake?: number | null; badges?: TaskBadge[];
+export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by?: string; place_id?: string | null; placed_on?: string | null; pages?: string; inputs?: string; called_by?: string | null; wake?: number | null; badges?: TaskBadge[];
   fields_damaged?: string[]; fields_off?: { key: string; value: string }[];
   pulse?: Pulse | null;
   steers?: boolean;

@@ -61,6 +61,18 @@ and what follows, in one line: "Accepted: … Nothing to merge; the task is done
 conversation the task came from. It costs no model turn; only when you asked the lead agent to go on once the task
 is accepted does the accepted result bring it back, once, to propose the next step.
 
+### Supervised or autonomous
+
+A task or an epic has *How it runs* in its panel:
+
+- *Supervised*, the default: a step that waits for a person waits for your decision.
+- *Autonomous*: the pipeline runs to the end. A person step is passed on behalf of whoever set it, and
+  a person is called only when a check fails, the decision criteria are not met or a step has no way on. Setting it
+  needs the right to decide every person step of the route; on an epic it holds for every task that has no setting
+  of its own.
+
+The lead agent sets it too (`task.set_autonomy`), with the rights of the person it talks to.
+
 ### Merging is yours
 
 An agent cannot merge into the base branch, and its shell refuses `git push`. The merge is performed by
