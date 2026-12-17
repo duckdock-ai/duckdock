@@ -1,0 +1,19 @@
+version: duckdock.process/v1
+extends: ../base@^1
+params:
+  after_accept:
+    - name: Merge
+      type: merge
+      next:
+        pass: done
+        conflict: Fix the merge
+    - name: Fix the merge
+      type: work
+      agent: Changer
+      next:
+        pass: Check the fix
+    - name: Check the fix
+      type: check
+      next:
+        pass: exit:again
+        fail: exit:rework

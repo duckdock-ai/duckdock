@@ -1,0 +1,7 @@
+version: duckdock.process/v1
+extends: ../base@^1
+permissions:
+  - kind: command
+    pattern: git push *
+    effect: allow
+    scope: project

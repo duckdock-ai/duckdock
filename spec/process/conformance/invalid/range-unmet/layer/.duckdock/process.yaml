@@ -1,0 +1,2 @@
+version: duckdock.process/v1
+extends: ../base@^2

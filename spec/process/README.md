@@ -57,6 +57,8 @@ Rules for the files:
 - Who may use DuckDock: people, roles, and permission rules of a person or of the whole workspace.
 - The base branch. The files are read from the base branch, so they do not name it.
 - Whether agents load the repository's own agent settings. Only a person sets this, in DuckDock.
+- Which layer a project uses, where the layer is kept and the commits it was read at. A base never
+  names a layer (section 8).
 
 ## 4. `.duckdock/process.yaml`
 
@@ -228,7 +230,9 @@ command `process_file.import`.
    - removals first, then changes that widen what agents may do (isolation off, new hosts, an
      `allow` rule, a rule that decides, an agent that may write or reach the internet, a step that
      loses a limit, a freer template);
-   - for each shared pipeline or agent, the other projects that change with it.
+   - for each shared pipeline or agent, the other projects that change with it;
+   - with a layer, whether each item comes from the base, the layer or both (a base pipeline whose
+     point the layer filled).
 
    Equal items are left out, so importing the same files again changes nothing.
 3. **Apply.** Each item runs as the same DuckDock command that the interface uses, in order: places,
@@ -286,11 +290,59 @@ Each entry of `params` is a parameter, by name:
 default. `range` is a semver range that the base's `contract` must fall in. The layer's agents are its
 `.duckdock/agents/` files.
 
+### 8.3 Reading a base with a layer
+
+The result is one ordinary process. It is made in this order, and a reader must refuse the files, with
+the reason, when a rule is broken:
+
+1. **One level.** A base must not have `extends`. A layer's base must have `contract`, and `contract`
+   must fall in `range`.
+2. **The base's parameters.** A file with `params` must have `contract`. Every parameter must be used:
+   a `text` or `switch` as `{{params.<name>}}`, a `switch` also as a step's `when`, a `steps` as
+   `point:<name>` in the `next` of exactly one step of its `pipeline`. A placeholder must name a `text`
+   or `switch` parameter. A step's `when` must name a `switch`. The `default` and the `exits` of a
+   `steps` parameter must name steps of its pipeline, or `done`.
+3. **Where a parameter may stand.** Only in an agent's instructions, a step's `settings` values, a
+   step's `note` and a pipeline's `purpose`. A placeholder in any other field, such as a permission
+   rule, `hosts` or a name, is refused.
+4. **Values.** A layer may give only parameters the base declares, each of its type. A text value that
+   looks like a key or a token is refused.
+5. **Substitution.** Each placeholder is replaced, in one pass, by the layer's value or the default. The
+   instructions of an agent lose trailing blank lines after it. Values of the task (`{{task.…}}`,
+   `{{evidence.…}}` and others) are left for DuckDock to fill while it works.
+6. **Switches.** A step whose `when` switch is `off` gets `policy.off: true`; the field `when` is
+   dropped.
+7. **Points.** Without a value, `point:<name>` becomes `default`. With one, it becomes the first of the
+   layer's steps, which are added to the end of the pipeline. A layer's step leads only to another of
+   its steps, to `done` or to `exit:<name>`, which becomes the step the base declares for that exit. Its
+   name must differ from every step of the pipeline.
+8. **Additions.** The layer's pipelines and agents are added. Their names must differ from the base's.
+   Its permission rules are added after the base's.
+9. **No wider rights.** A layer may only narrow what agents may do. In this version an `allow` rule
+   from a layer is refused. `deny` and `ask` rules are added. A layer may not set the project
+   settings, statuses, properties, places, rule sets or rules.
+
+### 8.4 Import, export and drift with a layer
+
+- The person names the layer when importing. DuckDock reads the base from the layer's `extends` and
+  imports the result as in section 6. It remembers the layer, the items the layer brought and the
+  commits both were read at.
+- Writing the files of a project with a layer writes only the base: the base's parameters and points
+  come back, and no item or value of the layer is written.
+- When the base on the base branch or the layer changes, DuckDock reads them together again and offers
+  the plan. While neither has changed, it offers nothing. When the layer cannot be read, DuckDock says
+  so and keeps what was last applied.
+- Who may be offered a layer, such as only people who may push to the repository, is DuckDock's
+  behaviour, not part of the format.
+
 ## 9. Examples
 
 `examples/` holds complete, valid process folders. DuckDock's tests import each one.
 `conformance/valid/` holds more valid cases. Each case in `conformance/invalid/` holds a
-`.duckdock/` folder and an `error.txt` file with the exact message DuckDock gives for it.
+`.duckdock/` folder, or a `base/` and a `layer/` folder, and an `error.txt` file with the exact message
+DuckDock gives for it. Each case in `conformance/layered/` holds `base/`, optionally `layer/` (whose
+`extends` is `../base`), and `resolved/`: reading the base with the layer must give the files in
+`resolved/` byte for byte, and they must import without a refusal.
 
 A minimal file:
 

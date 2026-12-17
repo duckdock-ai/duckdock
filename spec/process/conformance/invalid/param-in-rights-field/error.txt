@@ -1,0 +1,1 @@
+The base cannot be read: {{params.…}} stands in permissions.0.pattern, and a parameter may stand only in a prompt, a step setting, a note or a purpose
