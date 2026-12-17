@@ -2,21 +2,23 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { announce } from '../platform/bus.js';
-import { CommandError, define, type Listed } from '../platform/command.js';
+import { CommandError, define, personOf, type Actor, type Listed } from '../platform/command.js';
+import { getConversation, seesConversation } from '../db.js';
+import { signedBy } from '../people/people.ee.js';
 import type { Draft, DraftItem } from '../platform/draft.shared.js';
 import { m } from '../platform/i18n.js';
-import { asking, settleQuestion } from './chatQuestions.js';
+import { asking, settleQuestion, type Lane } from './chatQuestions.js';
 import type { Desk } from './leadDesk.js';
 
 const DRAFT_ID_CHARS = 8;
 const MAX_SUMMARY_CHARS = 1500;
 export const MAX_DRAFT_ITEMS = 12;
 
-interface Open { draft: Draft; question: string; saved: string | null; answer: string | null; skipped: Set<number> }
+interface Open { draft: Draft; lane: Lane; question: string; saved: string | null; answer: string | null; skipped: Set<number> }
 const opened = new Map<string, Open>();
 const confirmedRun = new AsyncLocalStorage<true>();
 export const draftConfirmed = (): boolean => confirmedRun.getStore() === true;
-export const openDraft = (projectId: string): Draft | null => opened.get(projectId)?.draft ?? null;
+export const openDraft = (conversationId: string): Draft | null => opened.get(conversationId)?.draft ?? null;
 
 const savedId = (output: unknown): string | null => {
   if (!output || typeof output !== 'object') return null;
@@ -53,23 +55,25 @@ function saveAll(desk: Desk, open: Open, commands: Listed[]) {
 export async function propose(desk: Desk, summary: string, changes: Change[]): Promise<unknown> {
   const draft: Draft = { id: randomUUID().slice(0, DRAFT_ID_CHARS), project_id: desk.project.id, summary: summary.slice(0, MAX_SUMMARY_CHARS), items: changes.map(draftItem) };
   const question = m().draftAsk(draft.summary);
-  const open: Open = { draft, question, saved: null, answer: null, skipped: new Set() };
-  opened.set(desk.project.id, open);
+  const lane: Lane = { projectId: desk.project.id, conversationId: desk.lead.conversationId ?? '' };
+  const open: Open = { draft, lane, question, saved: null, answer: null, skipped: new Set() };
+  opened.set(lane.conversationId, open);
   shown(desk, draft, null);
   const options = [{ label: m().draftSave, description: changes.length > 1 ? m().draftSaveAll(changes.length) : '' }, { label: m().draftDiscard, description: '' }];
-  const reply = await asking(desk.project.id, { questions: [{ question, header: m().draftHeader, multiSelect: false, options }] }, desk.signal);
-  if (opened.get(desk.project.id) === open) opened.delete(desk.project.id);
+  const reply = await asking(lane, { questions: [{ question, header: m().draftHeader, multiSelect: false, options }] }, desk.signal);
+  if (opened.get(lane.conversationId) === open) opened.delete(lane.conversationId);
   const answer = open.answer ?? reply.answers?.[question] ?? null;
   if (open.saved !== null) { shown(desk, null, { id: draft.id, saved: open.saved }); return m().draftSavedByPerson(open.saved); }
   if (answer !== m().draftSave) { shown(desk, null, { id: draft.id, saved: null }); return !answer || answer === m().draftDiscard ? m().draftDiscarded : m().draftChange(answer); }
   return saveAll(desk, open, changes.map((c) => c.command));
 }
 
-function settled(projectId: string, id: string, settle: (open: Open) => void) {
-  const open = opened.get(projectId);
-  if (open?.draft.id !== id) throw new CommandError('conflict', m().draftClosed);
+function settled(projectId: string, id: string, actor: Actor, settle: (open: Open) => void) {
+  const viewer = signedBy(personOf(actor));
+  const open = [...opened.values()].find((one) => one.draft.id === id && one.lane.projectId === projectId && seesConversation(getConversation(one.lane.conversationId) ?? { person_id: '', shared: 0 }, viewer));
+  if (!open) throw new CommandError('conflict', m().draftClosed);
   settle(open);
-  settleQuestion(projectId, { answers: { [open.question]: open.answer ?? m().draftSave } });
+  settleQuestion(open.lane, { answers: { [open.question]: open.answer ?? m().draftSave } });
 }
 
 const keepProject = (was: Record<string, unknown>, given: Record<string, unknown>) => ({ ...given, ...('project_id' in was ? { project_id: was.project_id } : {}) });
@@ -81,7 +85,7 @@ export const draftSave = define({
     project_id: z.string(), id: z.string(), saved: z.string().optional(),
     items: z.array(z.object({ take: z.boolean(), input: z.record(z.string(), z.unknown()).optional() })).max(MAX_DRAFT_ITEMS).optional(),
   }),
-  run: ({ project_id, id, items, saved }) => settled(project_id, id, (open) => {
+  run: ({ project_id, id, items, saved }, actor) => settled(project_id, id, actor, (open) => {
     if (saved !== undefined) open.saved = saved;
     const given = items ?? [];
     open.draft = { ...open.draft, items: open.draft.items.map((item, i) => { const edit = given[i]?.input; return edit ? { ...item, input: keepProject(item.input, edit) } : item; }) };
@@ -94,5 +98,5 @@ export const draftDiscard = define({
   name: 'draft.discard', lead: 'never', effect: 'write',
   description: 'Close an open draft of the lead agent without saving it.',
   input: z.object({ project_id: z.string(), id: z.string() }),
-  run: ({ project_id, id }) => settled(project_id, id, (open) => { open.answer = m().draftDiscard; }),
+  run: ({ project_id, id }, actor) => settled(project_id, id, actor, (open) => { open.answer = m().draftDiscard; }),
 });

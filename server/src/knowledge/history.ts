@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { decisionsOfTask, dropRef, dropKnowledgeItems, getConversation, getTask, keepKnowledgeItem, knowledgeItem, listConversations, eventsOfTasks, listProjects, listTasks, replaceChunks, conversationLines, type ChatMessage, type Conversation, type KnowledgeSourceId, type Task } from '../db.js';
+import { decisionsOfTask, dropRef, dropKnowledgeItems, getConversation, getTask, keepKnowledgeItem, knowledgeItem, projectConversations, seesConversation, eventsOfTasks, listProjects, listTasks, replaceChunks, conversationLines, type ChatMessage, type Conversation, type KnowledgeSourceId, type Task } from '../db.js';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
@@ -75,7 +75,7 @@ export function indexHistoryNow(): void {
   const tasks = listTasks().filter((t) => FINISHED.includes(t.status));
   for (const task of tasks) indexTask(task.id);
   for (const project of listProjects()) {
-    const kept = listConversations(project.id);
+    const kept = projectConversations(project.id);
     for (const c of kept) indexConversation(c);
     dropKnowledgeItems(project.id, TASKS, tasks.filter((t) => t.project_id === project.id).map((t) => `${TASK_PREFIX}${t.id}`));
     dropKnowledgeItems(project.id, CONVERSATIONS, kept.map((c) => `${CONVERSATION_PREFIX}${c.id}`));
@@ -83,8 +83,12 @@ export function indexHistoryNow(): void {
 }
 
 const historyHit = (kind: string) => (chunk: { changed: number }) => ({ kind, trust: 'history' as const, stamp: day(chunk.changed) });
+const conversationHit = (chunk: { ref: string; changed: number }, viewer: string | null) => {
+  const conversation = getConversation(chunk.ref.slice(CONVERSATION_PREFIX.length));
+  return conversation && seesConversation(conversation, viewer ?? '') ? historyHit('conversation')(chunk) : null;
+};
 registerSource({ id: TASKS, describe: 'past tasks of the project: what was asked, the reports and hand-offs, the review, the decisions and what people said', hit: historyHit('task') });
-registerSource({ id: CONVERSATIONS, describe: 'earlier conversations with the lead agent: what people asked, the answers, what was decided and saved', hit: historyHit('conversation') });
+registerSource({ id: CONVERSATIONS, describe: 'earlier conversations with the lead agent: what people asked, the answers, what was decided and saved', hit: conversationHit });
 
 when('taskMoved', ({ taskId }) => indexTask(taskId));
 when('decisionMade', ({ taskId }) => indexTask(taskId));
@@ -97,7 +101,7 @@ const HINT_RANK = 3;
 const HINTS = 3;
 export interface EarlierConversation { ref: string; title: string; stamp: string; heading: string }
 export async function earlierConversations(projectId: string, text: string, current: string): Promise<EarlierConversation[]> {
-  const { found } = await searchKnowledge(projectId, text);
+  const { found } = await searchKnowledge(projectId, text, { viewer: getConversation(current)?.person_id ?? null });
   return found.slice(0, HINT_RANK).filter((x) => x.source === CONVERSATIONS && x.ref !== `${CONVERSATION_PREFIX}${current}`).slice(0, HINTS).map((x) => ({ ref: x.ref, title: x.title, stamp: x.stamp, heading: x.heading }));
 }
 

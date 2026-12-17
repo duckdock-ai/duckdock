@@ -7,7 +7,7 @@ import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { conversationsFor, searched, type Found } from './conversationSearch';
 
-interface Conversation { id: string; title: string; updated: number; created: number; archived: number; messages: number; context: ContextFill | null }
+interface Conversation { id: string; title: string; updated: number; created: number; archived: number; shared: number; mine: boolean; messages: number; context: ContextFill | null }
 const SEARCH_DELAY_MS = 200;
 
 export function Conversations({ projectId, notify }: { projectId: string; notify: (m: string) => void }) {
@@ -23,8 +23,9 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
   const box = useRef<HTMLDivElement>(null);
   const fail = useCallback((e: unknown) => notify(e instanceof Error ? e.message : String(e)), [notify]);
 
+  const shownNow = useRef('');
   const fetchList = useCallback((q: string) => api<{ current: string; busy: boolean; list: Conversation[] }>(`/projects/${projectId}/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`)
-    .then((d) => { setCurrent(d.current); setBusy(d.busy); return d.list; }), [projectId]);
+    .then((d) => { shownNow.current = d.current; setCurrent(d.current); setBusy(d.busy); return d.list; }), [projectId]);
   const load = useCallback((q = '') => {
     const asked = searched(q);
     return Promise.all([fetchList('').then(setAll), asked ? fetchList(asked).then((list) => setFound({ query: asked, list })) : undefined]).catch(fail);
@@ -34,8 +35,8 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
     const again = () => void load(query);
     window.addEventListener('duckdock-conversations', again);
     const off = onChat((s) => {
-      if (s.type === 'chat_busy' && s.project_id === projectId) { setBusy(s.busy); if (!s.busy) again(); }
-      else if (s.type === 'chat' && s.message.project_id === projectId && s.message.role === 'user') again();
+      if (s.type === 'chat_busy' && s.conversation_id === shownNow.current) { setBusy(s.busy); if (!s.busy) again(); }
+      else if (s.type === 'chat' && s.message.conversation_id === shownNow.current && s.message.role === 'user') again();
       else if (s.type === 'chat_cleared' && s.project_id === projectId) again();
     });
     return () => { window.removeEventListener('duckdock-conversations', again); off(); };
@@ -53,6 +54,7 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
   const start = async () => { if (await ask(t.chat.newConfirm, t.chat.clear)) return begin(); };
   const begin = () => api(`/projects/${projectId}/chat`, 'DELETE').then(() => { setOpen(false); return load(); }).catch(fail);
   const rename = () => { if (!renaming) return; const { id, title } = renaming; setRenaming(null); api(`/conversations/${id}`, 'PATCH', { title }).then(() => load(query)).catch(fail); };
+  const share = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { shared: !c.shared }).then(() => load(query)).catch(fail);
   const archive = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { archived: !c.archived }).then(() => load(query)).catch(fail);
   const remove = async (c: Conversation) => { if (await ask(t.chat.removeConversation(c.title || t.chat.untitled), t.common.delete)) api(`/conversations/${c.id}`, 'DELETE').then(() => load(query)).catch(fail); };
 
@@ -82,14 +84,15 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
                 ) : (
                   <button className="chat-history-open" onClick={() => (c.id === current ? setOpen(false) : void go(c.id))} disabled={busy && c.id !== current} title={busy && c.id !== current ? t.chat.busySwitch : c.title}>
                     <Text weight="medium" maxLines={1}>{c.title || (c.messages ? t.chat.untitled : t.chat.newTitle)}</Text>
-                    <Text type="supporting" color="secondary">{[c.id === current ? t.chat.current : '', when(c.updated), t.chat.messages(c.messages)].filter(Boolean).join(' · ')}</Text>
+                    <Text type="supporting" color="secondary">{[c.id === current ? t.chat.current : '', c.mine ? (c.shared ? t.chat.sharedConversation : '') : t.chat.othersConversation, when(c.updated), t.chat.messages(c.messages)].filter(Boolean).join(' · ')}</Text>
                   </button>
                 )}
-                <span className="chat-history-actions">
+                {c.mine && <span className="chat-history-actions">
+                  <button onClick={() => void share(c)} title={c.shared ? t.chat.unshareConversation : t.chat.shareConversation} aria-label={c.shared ? t.chat.unshareConversation : t.chat.shareConversation}><NavIcon name={c.shared ? 'lock' : 'globe'} /></button>
                   <button onClick={() => setRenaming({ id: c.id, title: c.title })} title={t.chat.rename} aria-label={t.chat.rename}><NavIcon name="edit" /></button>
                   <button onClick={() => void archive(c)} title={c.archived ? t.chat.unarchive : t.chat.archive} aria-label={c.archived ? t.chat.unarchive : t.chat.archive}><NavIcon name={c.archived ? 'undo' : 'archive'} /></button>
                   <button className="danger" onClick={() => void remove(c)} title={t.common.delete} aria-label={t.common.delete}><NavIcon name="trash" /></button>
-                </span>
+                </span>}
               </div>
             ))}
           </div>

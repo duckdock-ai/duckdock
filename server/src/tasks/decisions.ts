@@ -41,7 +41,7 @@ async function deliveryOf(task: Task): Promise<Delivery> {
   return (await hasChanges(project, task.worktree)) ? 'delivers' : 'none';
 }
 
-export async function propose(projectId: string, raw: unknown) {
+export async function propose(projectId: string, conversationId: string, raw: unknown) {
   const given = proposal.parse(raw);
   const task = getTask(given.task_id);
   if (!task || task.project_id !== projectId) throw new CommandError('not_found', m().taskNotFound);
@@ -52,7 +52,7 @@ export async function propose(projectId: string, raw: unknown) {
     if (action.comment && !o.comment) throw new CommandError('invalid', m().decisionNeedsComment(o.label));
     if (action.delivery && action.delivery !== delivery) throw new CommandError('invalid', delivery === 'delivers' ? m().decisionDelivers : m().decisionDeliversNothing);
   }
-  return addChat(projectId, 'decision', JSON.stringify({ ...given, chosen: null, result: null, at: { status: task.status, stage_id: task.stage_id }, outdated: false } satisfies Decision));
+  return addChat(projectId, 'decision', JSON.stringify({ ...given, chosen: null, result: null, at: { status: task.status, stage_id: task.stage_id }, outdated: false } satisfies Decision), { conversationId });
 }
 
 const deciding = new Set<number>();
