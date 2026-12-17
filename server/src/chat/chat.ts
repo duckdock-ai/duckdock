@@ -44,6 +44,7 @@ import { Looking, contextLines } from './chatLooking.js';
 import { asks, settleQuestion, type Lane } from './chatQuestions.js';
 import { isLeadCommand, placeLead, type LeadPlace } from './leadSetup.js';
 import { LEAD_BUILTIN_TOOLS, LEAD_READS, LEAD_SKILL_TOOL, dockTools, modeLine } from './leadTools.js';
+import { threadLine } from './threadContext.js';
 import { toolParts, type RunToolParts } from '../flows/bridge.js';
 import { liveDraft, type LiveDraft } from './liveTurn.js';
 import { turnSteps } from './turnSteps.js';
@@ -398,7 +399,7 @@ function takeLeading(lane: Lane, like: Turn, steered = false): Turn[] {
 
 function turnText(project: Project, at: Conversation, turn: Turn, before: string[], earlier = ''): string {
   const conversation = getConversation(at.id) ?? at;
-  const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id), mode: modeLine(conversation) });
+  const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id), mode: modeLine(conversation), thread: threadLine(conversation) });
   return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
 }
 type Cut = 'steer' | 'stop';

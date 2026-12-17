@@ -25,7 +25,7 @@ test('stop and discuss halts the run but keeps its session, opens a thread that 
   expect(answer.results).toEqual([{ id: working, ok: true }]);
   expect(getTask(working)?.status).toBe('blocked');
   expect(getTask(working)?.session_id).toBe('session-Rework the fee model');
-  expect(getTask(working)?.conversation_id).toBe(answer.conversation_id);
+  expect(getConversation(answer.conversation_id)?.task_id).toBe(working);
   expect(lastMove(working)).toMatchObject({ from: 'running', to: 'blocked', by: 'Anna', person: true });
   expect(lastMove(working)?.why).toBeTruthy();
   const first = getChatMessage(answer.line_id);
@@ -38,12 +38,15 @@ test('stop and discuss halts the run but keeps its session, opens a thread that 
   expect(getTask(working)?.session_id).toBe('session-Rework the fee model');
 });
 
-test('a task that already has a thread with the lead is discussed there', () => {
-  const thread = createConversation(project.id, 'anna');
+test('one task is talked over in the person\'s own thread of that task, not in the conversation it was created from', () => {
+  const origin = createConversation(project.id, 'anna');
   const working = made('Tune the alerts', 'running');
-  setTask(working, { conversation_id: thread.id }, false);
-  expect(run(taskDiscuss, { ids: [working] }, anna).conversation_id).toBe(thread.id);
-  expect(getConversation(thread.id)?.project_id).toBe(project.id);
+  setTask(working, { conversation_id: origin.id }, false);
+  const thread = run(taskDiscuss, { ids: [working] }, anna).conversation_id;
+  expect(thread).not.toBe(origin.id);
+  expect(getConversation(thread)).toMatchObject({ project_id: project.id, person_id: 'anna', task_id: working, title: 'Tune the alerts' });
+  setTask(working, { status: 'running' }, false);
+  expect(run(taskDiscuss, { ids: [working] }, anna).conversation_id).toBe(thread);
 });
 
 test('a selection is talked over in one thread; a queued task goes back to the backlog, and a running one Boris may not stop is named with the reason', () => {
@@ -69,7 +72,7 @@ test('the thread belongs to the person who pressed stop and discuss, and someone
   const borisThread = run(taskDiscuss, { ids: [working] }, boris);
   expect(borisThread.conversation_id).not.toBe(annas.conversation_id);
   expect(getConversation(borisThread.conversation_id)?.person_id).toBe('boris');
-  expect(getTask(working)?.conversation_id).toBe(annas.conversation_id);
+  expect(getConversation(borisThread.conversation_id)?.task_id).toBe(working);
   expect(run(taskDiscuss, { ids: [working] }, anna).conversation_id).toBe(annas.conversation_id);
 });
 

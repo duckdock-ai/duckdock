@@ -35,7 +35,10 @@ export const conversations = sqliteTable('conversations', {
     resume_at: text(),
     context: text().notNull().default(''),
     ran_on: text().notNull().default(''),
-});
+    task_id: text(),
+}, (table) => [
+  index('conversations_task').on(table.task_id, table.person_id),
+]);
 
 export type ChatInputStatus = 'queued' | 'started' | 'done' | 'unknown' | 'dropped';
 
