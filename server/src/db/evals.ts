@@ -2,9 +2,9 @@ import { desc, eq } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { orm } from './connection.js';
 import { newId } from './core.js';
-import { evalCases, type EvalCase } from './schema/index.js';
+import { evalCases, evalRuns, evalTrials, type EvalCase, type EvalRun, type EvalTrial } from './schema/index.js';
 
-export { EVAL_CASE_STATES, type EvalCase, type EvalCaseState } from './schema/index.js';
+export { EVAL_CASE_STATES, EVAL_RUN_STATES, type EvalCase, type EvalCaseState, type EvalRun, type EvalRunState, type EvalTrial } from './schema/index.js';
 const changed = () => announce({ type: 'state' });
 const LISTED_CASES = 500;
 
@@ -27,4 +27,24 @@ export function setEvalCase(id: string, fields: EvalCaseChange): EvalCase | unde
 export function dropEvalCase(id: string): void {
   orm.delete(evalCases).where(eq(evalCases.id, id)).run();
   changed();
+}
+
+const LISTED_RUNS = 50;
+export type EvalRunChange = Partial<Pick<EvalRun, 'spent' | 'budget_hit' | 'state' | 'note' | 'ended'>>;
+export const getEvalRun = (id: string): EvalRun | undefined => orm.select().from(evalRuns).where(eq(evalRuns.id, id)).get();
+export const evalRunsOf = (projectId: string): EvalRun[] => orm.select().from(evalRuns).where(eq(evalRuns.project_id, projectId)).orderBy(desc(evalRuns.started)).limit(LISTED_RUNS).all();
+export const evalRunsIn = (state: EvalRun['state']): EvalRun[] => orm.select().from(evalRuns).where(eq(evalRuns.state, state)).all();
+export function addEvalRun(row: Omit<EvalRun, 'id' | 'spent' | 'budget_hit' | 'state' | 'note' | 'started' | 'ended'>): EvalRun {
+  const added = orm.insert(evalRuns).values({ ...row, id: newId(), started: Date.now() }).returning().get();
+  changed();
+  return added;
+}
+export function setEvalRun(id: string, fields: EvalRunChange): EvalRun | undefined {
+  const row = orm.update(evalRuns).set(fields).where(eq(evalRuns.id, id)).returning().get();
+  changed();
+  return row;
+}
+export const evalTrialsOf = (runId: string): EvalTrial[] => orm.select().from(evalTrials).where(eq(evalTrials.run_id, runId)).all();
+export function keepEvalTrial(row: EvalTrial): void {
+  orm.insert(evalTrials).values(row).onConflictDoUpdate({ target: [evalTrials.run_id, evalTrials.case_id, evalTrials.arm, evalTrials.rep], set: row }).run();
 }

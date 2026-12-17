@@ -312,3 +312,6 @@ button.run-row:hover b { color: var(--color-accent); }
 .keys-row dt { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
 .keys-row dd { margin: 0; }
 .keys-one { display: inline-flex; align-items: center; gap: var(--spacing-1); }
+.ask-item.active { border-color: var(--color-border-emphasized); }
+.ask-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-4); }
+.ask-key { display: inline-flex; gap: var(--spacing-1); align-items: center; }

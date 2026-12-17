@@ -11,7 +11,7 @@ const MAX_RUBRIC = 20;
 const NOTE_CHARS = 4000;
 const FILE_HEADER = /^diff --git a\/(.+?) b\//gm;
 
-function projectOf(actor: Actor, given: string): Project {
+export function evalProject(actor: Actor, given: string): Project {
   if (actor.kind === 'agent') throw new CommandError('forbidden', m().evals.notForTaskAgents);
   const project = getProject(given);
   if (!project || (actor.kind === 'lead' && actor.projectId !== given)) throw new CommandError('not_found', m().projectMissing);
@@ -20,7 +20,7 @@ function projectOf(actor: Actor, given: string): Project {
 const reach = (id: string, actor: Actor): { row: EvalCase; project: Project } => {
   const row = getEvalCase(id);
   if (!row) throw new CommandError('not_found', m().evals.caseMissing);
-  return { row, project: projectOf(actor, row.project_id) };
+  return { row, project: evalProject(actor, row.project_id) };
 };
 
 export const shownCase = (row: EvalCase) => {
@@ -74,7 +74,7 @@ export const evalCaseFromTask = define({
   run: async ({ task_id }, actor) => {
     const task = getTask(task_id);
     if (!task) throw new CommandError('not_found', m().taskNotFound);
-    const project = projectOf(actor, task.project_id);
+    const project = evalProject(actor, task.project_id);
     if (task.status !== 'done' || task.kind !== 'task') throw new CommandError('conflict', m().evals.taskNotFinished);
     const made = addEvalCase(await draftFromTask(project, task));
     return shownCase(startCheck(made, project));
@@ -86,7 +86,7 @@ export const evalCaseList = define({
   effect: 'read',
   description: 'The eval cases of a project, newest first: the request, the commit it starts from, the checks with their commands, the rubric, the files of the reference change, the pipeline and agent the case is tied to, and its state (checking, ready, or draft with the reason in check_note).',
   input: z.object({ project_id: z.string() }),
-  run: ({ project_id }, actor) => evalCasesOf(projectOf(actor, project_id).id).map(shownCase),
+  run: ({ project_id }, actor) => evalCasesOf(evalProject(actor, project_id).id).map(shownCase),
 });
 
 export const evalCaseUpdate = define({
