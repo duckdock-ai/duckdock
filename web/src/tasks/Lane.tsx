@@ -12,6 +12,7 @@ import type { DeciderNames } from '../../../server/src/shapes/decider.shared';
 import { PERCENT } from '../platform/units';
 import { useT, type Dict } from '../platform/i18n';
 import { useWatchText } from './WatchLine';
+import { discussTask } from './taskActions';
 
 interface Station { id: string; name: string; sub: string }
 const WATCH_STATION = '$watch';
@@ -67,6 +68,7 @@ export function Lane({ task, state, isOpen, onOpen, notify }: Props) {
         <span className="spacer" />
         {working && <Text type="supporting" color="secondary" hasTabularNumbers>{elapsed(task.run_started, now, t)}</Text>}
         {task.loops > 0 && <Badge variant="orange" label={t.common.reworks(task.loops)} />}
+        {working && <Button variant="ghost" size="sm" label={t.task.discuss} onClick={() => { discussTask(task, notify).catch((e: Error) => notify(e.message)); }} />}
         {working && <Button variant="ghost" size="sm" label={t.dispatch.stop} onClick={() => { api(`/tasks/${task.id}/stop`, 'POST').catch((e: Error) => notify(e.message)); }} />}
         <Button variant="ghost" size="sm" label={t.common.open} onClick={() => onOpen(task.id)} />
       </footer>

@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { freePort } from '../platform/net.js';
+import { freePort, portFree } from '../platform/net.js';
 import { CommandError, define, type Actor } from '../platform/command.js';
 import { machineHost } from '../settings/config.js';
 import { addEvent, addProcess, endedProcesses, getProcess, getProject, liveProcesses, newId, removeProcess, setProcess, taskProcesses, type EndReason, type TaskProcess } from '../db.js';
@@ -56,14 +56,15 @@ export interface Launched { file: string; args: string[]; env: NodeJS.ProcessEnv
 export type Launch = (command: string, port: number) => Promise<Launched>;
 const fromPerson: Launch = async (command) => ({ file: SHELL, args: ['-c', command], env: process.env, close: () => undefined });
 
-interface Asked { projectId: string; taskId: string | null; name: string; command: string; cwd: string; timeoutMs: number | null; quietMs: number | null }
+interface Asked { projectId: string; taskId: string | null; name: string; command: string; cwd: string; timeoutMs: number | null; quietMs: number | null; ownPort?: number }
+const portFor = async (own: number | undefined) => (own && await portFree(own) ? own : freePort());
 export async function startProcess(p: Asked, launch: Launch = fromPerson): Promise<TaskProcess> {
   const owner = p.taskId ?? p.projectId;
   admit(owner);
   try {
     mkdirSync(DIR, { recursive: true });
     const id = newId();
-    const port = await freePort();
+    const port = await portFor(p.ownPort);
     const launched = await launch(p.command, port);
     const out = openSync(logOf(id), 'a');
     const child = spawn(launched.file, launched.args, { cwd: p.cwd, detached: true, stdio: ['ignore', out, out], env: { ...launched.env, [PORT_VARIABLE]: String(port) } });
@@ -161,11 +162,11 @@ const startInput = z.object({
   timeout_seconds: z.number().int().min(1).max(MAX_TIMEOUT_SECONDS).optional().describe('End it after this long, however it is doing'),
   quiet_seconds: z.number().int().min(1).max(MAX_QUIET_SECONDS).optional().describe('End it when it has printed nothing for this long'),
 });
-export async function startTaskProcess(input: z.infer<typeof startInput>, actor: Actor, launch: Launch): Promise<ReturnType<typeof shownProcess>> {
+export async function startTaskProcess(input: z.infer<typeof startInput>, actor: Actor, launch: Launch, ownPort?: number): Promise<ReturnType<typeof shownProcess>> {
   const { task_id, name, command, timeout_seconds, quiet_seconds } = input;
   const task = reachableTask(task_id, actor);
   if (!task.worktree) throw new CommandError('invalid', m().noWorktree);
-  return shownProcess(await startProcess({ projectId: task.project_id, taskId: task.id, name, command, cwd: task.worktree, timeoutMs: timeout_seconds ? timeout_seconds * SECOND_MS : null, quietMs: quiet_seconds ? quiet_seconds * SECOND_MS : null }, launch));
+  return shownProcess(await startProcess({ projectId: task.project_id, taskId: task.id, name, command, cwd: task.worktree, timeoutMs: timeout_seconds ? timeout_seconds * SECOND_MS : null, quietMs: quiet_seconds ? quiet_seconds * SECOND_MS : null, ...(ownPort ? { ownPort } : {}) }, launch));
 }
 export const processStart = define({
   name: 'process.start',

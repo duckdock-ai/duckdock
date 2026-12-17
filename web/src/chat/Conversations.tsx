@@ -51,8 +51,7 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
   }, [open]);
 
   const go = (id: string) => api(`/projects/${projectId}/conversations/${id}/open`, 'POST').then(() => { setOpen(false); return load(query); }).catch(fail);
-  const start = async () => { if (await ask(t.chat.newConfirm, t.chat.clear)) return begin(); };
-  const begin = () => api(`/projects/${projectId}/chat`, 'DELETE').then(() => { setOpen(false); return load(); }).catch(fail);
+  const start = () => api(`/projects/${projectId}/chat`, 'DELETE').then(() => { setOpen(false); return load(); }).catch(fail);
   const rename = () => { if (!renaming) return; const { id, title } = renaming; setRenaming(null); api(`/conversations/${id}`, 'PATCH', { title }).then(() => load(query)).catch(fail); };
   const share = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { shared: !c.shared }).then(() => load(query)).catch(fail);
   const archive = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { archived: !c.archived }).then(() => load(query)).catch(fail);

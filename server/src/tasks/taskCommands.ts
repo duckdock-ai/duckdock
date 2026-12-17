@@ -2,7 +2,9 @@ import { HOLDS_FORGOTTEN } from '../flows/holdRepeats.js';
 import { reach } from './reach.js';
 import { byHuman } from '../shapes/performers.shared.js';
 import { z } from 'zod';
-import { announce, queueChanged } from '../platform/lifecycle.js';
+import { createHash } from 'node:crypto';
+import { readJson } from '../platform/stored.js';
+import { queueChanged } from '../platform/lifecycle.js';
 import { flowOf, runEnds, taskRuns } from '../flows/flow.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import { COMMENT } from '../shapes/taskComments.shared.js';
@@ -12,9 +14,9 @@ import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps }
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, allows, define, isPerson, personOf } from '../platform/command.js';
-import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
+import { STATUSES, addChat, addEvent, listEvents, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
 import { LOCAL_PLACE } from '../db/schema/places.js';
-import { dropRuns, steer, stopRun } from '../flows/agentRun.js';
+import { endRun, steer } from '../flows/agentRun.js';
 import { sharesCopy } from '../flows/joinStep.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
@@ -334,16 +336,28 @@ function ownRoute(id: string, actor: Actor): Task {
   return task;
 }
 
+const MESSAGE_EVENT = 'user';
+const messageSent = z.object({ request_id: z.string(), sender: z.string(), digest: z.string() });
+type MessageSent = z.infer<typeof messageSent>;
+function sentBefore(taskId: string, sent: MessageSent): boolean {
+  const earlier = listEvents(taskId).filter((e) => e.kind === MESSAGE_EVENT).map((e) => readJson(e.detail, messageSent)).find((one) => one?.request_id === sent.request_id && one.sender === sent.sender);
+  if (earlier && earlier.digest !== sent.digest) throw new CommandError('conflict', m().messageAlreadySent);
+  return earlier !== undefined;
+}
+const sentOf = (text: string, requestId: string, actor: Actor): MessageSent => ({ request_id: requestId, sender: personOf(actor)?.id ?? signed(actor), digest: createHash('sha256').update(text).digest('hex') });
+
 export const taskMessage = define({
   name: 'task.message',
   rules: 'free',
   touches: ({ id }) => [{ kind: 'task', id, act: 'writes' }],
   effect: 'write',
   description: "Send a message to a task's agent: an answer, a clarification or a rework request. It continues the agent's session; a task that is not running is queued.",
-  input: z.object({ id: z.string(), text: z.string().trim().min(1) }),
+  input: z.object({ id: z.string(), text: z.string().trim().min(1), request_id: z.string().min(1).optional() }),
   run: (input, actor): Task => {
     const task = ownRoute(input.id, actor);
-    addEvent(task.id, 'user', signed(actor), input.text);
+    const sent = input.request_id ? sentOf(input.text, input.request_id, actor) : null;
+    if (sent && sentBefore(task.id, sent)) return present(getTask(task.id), 'task');
+    addEvent(task.id, MESSAGE_EVENT, signed(actor), input.text, sent ? { detail: JSON.stringify(sent) } : {});
     const stays = task.status === 'running' || (task.status === 'done' && actor.kind === 'lead');
     movedBy(task.id, moveOf(actor, m().whyMessage), () => setTask(task.id, { pending_input: inputAdded(task.id, input.text), ...(stays ? {} : { status: 'ready' }) }));
     queueChanged();
@@ -406,7 +420,7 @@ export const STOPS_AGENT = 'destructive';
 export function stopRunning(task: Task, actor: Actor): void {
   if (task.status !== 'running') return;
   if (!allows(actor, STOPS_AGENT)) throw new CommandError('forbidden', m().roleForbids);
-  stopRun(task.id);
+  endRun(task.id);
 }
 export const taskStop = define({
   name: 'task.stop',
@@ -416,7 +430,7 @@ export const taskStop = define({
   input: z.object({ id: z.string() }),
   run: (input, actor): { stopped: boolean } => {
     const task = reach(input.id, actor);
-    if (!stopRun(task.id)) return { stopped: false };
+    if (!endRun(task.id)) return { stopped: false };
     movedBy(task.id, moveOf(actor, m().whyStopped), () => setTask(task.id, { status: 'blocked', activity: '' }));
     queueChanged();
     return { stopped: true };
@@ -468,12 +482,11 @@ export const taskDelete = define({
     if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandError('forbidden', m().onlyPersonDeletes);
     const task = getTask(input.id);
     if (!task) return { snapshot: false };
-    dropRuns(task.id);
+    endRun(task.id, 'deleted');
     const project = sharesCopy(task) ? undefined : getProject(task.project_id);
     const snapshot = project ? await snapshotWorktree(project, task).catch((e: unknown) => { throw new CommandError('conflict', m().snapshotFailed(e instanceof Error ? e.message : String(e))); }) : false;
     if (project) await removeWorktree(project, task).catch(() => {});
     forgetInputFiles(task);
-    announce('runOver', { taskId: task.id, how: 'deleted' });
     deleteTask(task.id);
     queueChanged();
     return { snapshot };

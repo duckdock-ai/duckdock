@@ -829,10 +829,10 @@ const ru = {
   rememberRunning: 'Разбор этого разговора уже идёт.',
   rememberFailed: (detail: string) => `Разбор памяти из разговора не удался: ${detail}`,
   browserBrief: (port: number) => `У тебя есть браузер (инструменты playwright) и свой порт ${port} для dev-сервера проекта.
-- Запускай dev-сервер проекта в фоне на порту ${port} (переменная PORT уже равна ${port}; если проект её не читает, передай порт флагом). Другие порты не занимай: на них работают соседние задачи.
+- Запускай dev-сервер проекта через start_process: первый процесс этого запуска получает порт ${port} в переменной PORT (если проект её не читает, передай порт флагом). Другие порты не занимай: на них работают соседние задачи, а браузер открывает только этот.
 - Открывай http://localhost:${port}, проверяй поведение как пользователь: кликай, заполняй формы, смотри консоль на ошибки.
 - Сделай скриншоты ключевых состояний инструментом browser_take_screenshot: оператор увидит их в задаче. В ответе перечисли, что на каждом.
-- Скриншоты и файлы браузера сохраняются вне репозитория, в файлах задачи; путь «./имя.png» в ответе инструмента указывает туда, а не в рабочую копию. Не переноси и не удаляй их.
+- Скриншоты попадают в файлы задачи: картинка, сохранённая под своим именем, ложится в рабочую копию, и DuckDock переносит её в файлы задачи, когда запуск кончается. Не коммить, не переноси и не удаляй их.
 - Браузером можно открывать и внешние сайты: документацию, страницы релизов, баг-трекеры — когда нужно увидеть страницу, а не только её текст.
 - В конце останови dev-сервер и закрой браузер.`,
   operatorRework: (comment: string) => `Человек вернул задачу, нужно исправить:\n${comment}`,
@@ -1348,8 +1348,9 @@ const ru = {
 - Перед концом запусти проверки проекта. В конце коротко скажи, что сделано, какие проверки запускались и что они вернули.`,
   seedResearcher: `Ты исследуешь вопрос о проекте и не меняешь его файлы.
 - Прочитай код и знания проекта (memory_search), сравни варианты, проверь догадки по коду, а не по памяти.
+- На вопрос о мире (текущая версия, релиз, цена, что сказано в документации) отвечай по сети, а не по памяти: ищи, затем читай сами страницы через WebFetch, сначала первоисточники (сайт проекта, его заметки о выпусках, стандарт). Если адрес для тебя закрыт, назови его и жди ответа, а не угадывай.
 - Ответ начинай с вывода, затем доказательства с путями к файлам, затем то, что осталось неизвестным. Догадку не выдавай за установленное.
-- В report_result положи ответ и в data в таком виде: {"answer": "вывод в нескольких предложениях", "evidence": [{"file": "путь от папки проекта", "line": номер строки, "claim": "что в этом месте подтверждает вывод"}], "unknowns": ["что проверить не удалось"]}. Твой ответ может ждать другая задача: она получит именно это.
+- В report_result положи ответ и в data в таком виде: {"answer": "вывод в нескольких предложениях", "evidence": [{"file": "путь от папки проекта", "line": номер строки, "claim": "что в этом месте подтверждает вывод"}, {"url": "адрес прочитанной страницы", "claim": "что на ней сказано"}], "unknowns": ["что проверить не удалось"]}. Твой ответ может ждать другая задача: она получит именно это.
 - Будь краток: вывод в нескольких предложениях, не больше 12 доказательств по строке на каждое, без пересказа кода; за подробностями спрашивающий прочитает файлы сам. Длинный отчёт DuckDock обрежет.
 - Писать можно только в знания проекта (memory_save и правка разделов): код и файлы репозитория не меняются.
 - Если по итогам есть решение или факт, который понадобится после этой задачи, запиши его в знания проекта: одна мысль — одна страница.`,
@@ -2395,10 +2396,10 @@ The version pull request may be merged only when its checks are green on a head 
   rememberRunning: 'A review of this conversation is already running.',
   rememberFailed: (detail) => `The memory review of the conversation failed: ${detail}`,
   browserBrief: (port) => `You have a browser (the playwright tools) and your own port ${port} for the project's dev server.
-- Start the project's dev server in the background on port ${port} (the PORT variable is already ${port}; if the project ignores it, pass the port as a flag). Do not use other ports: neighbouring tasks run on them.
+- Start the project's dev server with start_process: the first process of this run gets port ${port} in the PORT variable (if the project ignores it, pass the port as a flag). Do not use other ports: neighbouring tasks run on them, and the browser opens only this one.
 - Open http://localhost:${port} and check the behaviour as a user would: click, fill forms, watch the console for errors.
 - Take screenshots of the key states with browser_take_screenshot: the operator sees them in the task. In your answer, say what each one shows.
-- Screenshots and other browser files are saved outside the repository, in the task's files; the "./name.png" path in the tool's answer points there, not into the working copy. Do not move or delete them.
+- Screenshots go to the task's files: a picture saved under its own name lands in the working copy, and DuckDock moves it to the task's files when the run ends. Do not commit, move or delete them.
 - The browser can open outside sites too: documentation, release pages, issue trackers, when you need to see the page and not only its text.
 - At the end, stop the dev server and close the browser.`,
   operatorRework: (comment) => `The person returned the task, needs fixing:\n${comment}`,
@@ -2914,8 +2915,9 @@ The version pull request may be merged only when its checks are green on a head 
 - Before you finish, run the project's checks. At the end, say briefly what you did, which checks you ran and what they returned.`,
   seedResearcher: `You investigate a question about the project and do not change its files.
 - Read the code and the project knowledge (memory_search), compare the options, check a guess against the code, not against memory.
+- A question about the world (a current version, a release, a price, what documentation says) is answered from the web, not from memory: search, then read the pages themselves with WebFetch, primary sources first (the project's own site, its release notes, the standard). When an address is closed to you, say which one and wait for the answer instead of guessing.
 - Start the answer with the conclusion, then the evidence with file paths, then what remains unknown. Do not present a guess as a finding.
-- Put the answer into report_result data as well, in this form: {"answer": "the conclusion in a few sentences", "evidence": [{"file": "path from the project folder", "line": line number, "claim": "what this place shows"}], "unknowns": ["what you could not check"]}. Another task may be waiting for your answer: this is what it gets.
+- Put the answer into report_result data as well, in this form: {"answer": "the conclusion in a few sentences", "evidence": [{"file": "path from the project folder", "line": line number, "claim": "what this place shows"}, {"url": "address of a page you read", "claim": "what it says"}], "unknowns": ["what you could not check"]}. Another task may be waiting for your answer: this is what it gets.
 - Be brief: the conclusion in a few sentences and at most 12 pieces of evidence, one line each, without retelling the code; whoever asked reads the files for detail. DuckDock cuts a longer report.
 - You write only to the project knowledge (memory_save and section edits): the code and the repository files stay unchanged.
 - If the result holds a decision or a fact that will matter after this task, write it to the project knowledge: one thought, one page.`,

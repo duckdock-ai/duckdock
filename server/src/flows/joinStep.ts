@@ -14,7 +14,7 @@ import { isAuthor, skipped, stepType, writesFiles } from './steps.js';
 import { forgetMissed, later, thisStep, wake } from './callStep.js';
 import { ChildrenRefused, createChildren } from './childTasks.js';
 import { withTask } from './stepText.js';
-import { stopRun } from './agentRun.js';
+import { endRun } from './agentRun.js';
 import { workplace } from './agentStart.js';
 import { openPlaceFor } from '../places/places.js';
 import { announce } from '../platform/lifecycle.js';
@@ -159,7 +159,7 @@ function stopRest(children: Task[]): void {
   for (const child of children) {
     const lane = laneOf(child);
     if (!lane || stateOf(child, lane) !== BRANCH_STATE.live) continue;
-    stopRun(child.id);
+    endRun(child.id);
     setTask(child.id, { status: 'blocked', activity: '', lane: JSON.stringify({ ...lane, stopped: true }) });
     addEvent(child.id, 'system', 'dock', m().branchNotNeeded);
   }

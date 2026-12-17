@@ -200,6 +200,7 @@ export interface ToolContext {
   stepTools?: string[];
   only?: string[];
   launch?: Launch;
+  ownPort?: number;
 }
 export interface StepContract { doubt: boolean; marks: boolean }
 export interface DockTool {

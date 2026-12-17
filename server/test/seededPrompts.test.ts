@@ -53,7 +53,9 @@ test('the Researcher is told to keep its report short, and an install with the e
   for (const language of LANGUAGES) {
     const words = messagesIn(language);
     expect(words.seedResearcher).toContain(String(REPORT_LIST_ITEMS));
+    expect(words.seedResearcher).toContain('"url"');
   }
   expect(SEEDED.researcher.shipped).toContain('449f13a1b83b9dbdb31bd3c82a5bdf558d52ee7b3f743eb3ce2cfad77040d49d');
   expect(SEEDED.researcher.shipped).toContain('b6fe025135127a3774cf0537310cc6abda18a9a3bc45a096b7808dc44182cd80');
+  expect(SEEDED.researcher.shipped).toContain('970c8f886f06ea7928b9ac36dbb38dd8b5721337c16e4bd6b991e26f61bd539d');
 });
