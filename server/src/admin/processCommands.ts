@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
-import { getProject, getTask, openNoticesOf, updateProject, type Project } from '../db.js';
+import { getProject, getTask, listPipelines, openNoticesOf, updateProject, type Project } from '../db.js';
 import { readJson } from '../platform/stored.js';
 import { stepType } from '../flows/steps.js';
 import { raise, settle } from '../people/attention.js';
@@ -84,7 +84,8 @@ export function applyProcess(project: Project, imported: Imported, how: Applying
   const refused = carriedOut(steps, how.actor, how.dry);
   if (refused && !how.dry) throw new CommandError('invalid', m().processFile.refused(refused.item.name, refused.message));
   if (!how.dry) {
-    updateProject(project.id, { process_source: imported.source ? JSON.stringify(imported.source) : '' });
+    const named = new Set(imported.model.pipelines.map((flow) => flow.name));
+    updateProject(project.id, { process_source: imported.source ? JSON.stringify(imported.source) : '', process_pipelines: JSON.stringify(listPipelines().filter((flow) => named.has(flow.name)).map((flow) => flow.id)) });
     settle(driftSubject(project.id));
   }
   return { items, refused, unchecked };
