@@ -7,7 +7,8 @@ import { PERFORMER } from '../../shapes/performers.shared.js';
 import { PASS } from '../../shapes/pipeline.shared.js';
 import { JOIN_GATHERS, JOIN_CONFLICT, JOIN_FILES, JOIN_RETURN, JOIN_SWITCH, JOIN_WAITS } from '../../shapes/join.shared.js';
 import { EVIDENCE_KIND } from '../../shapes/evidence.shared.js';
-import { WATCH_DEFAULTS, WATCH_SETTINGS } from '../../shapes/pullWatch.shared.js';
+import { WATCH_DEFAULTS, WATCH_SETTINGS, WATCH_UNTIL } from '../../shapes/pullWatch.shared.js';
+import { MERGE_THROUGH } from '../../hosting/pullMerge.js';
 import type { StepOutcome, StepSetting, StepType } from '../../flows/stepRegistry.js';
 
 const NEXT: StepOutcome = { id: PASS, to: 'next' };
@@ -19,6 +20,7 @@ const MERGE_SETTINGS: StepSetting[] = [
   { id: 'merge_title', values: true, does: 'The commit title; values such as {{report}} can be inserted.' },
   { id: 'merge_body', long: true, values: true, does: 'The commit text; values can be inserted.' },
   { id: 'merge_sync', choices: SWITCH, fallback: 'on', does: 'Bring the target into the task branch and run the project check again before merging.' },
+  { id: 'merge_through', choices: MERGE_THROUGH, fallback: MERGE_THROUGH[0], does: 'branch: DuckDock merges the branch itself; pull: the service merges the task\'s open pull request, and only at the exact head the task checked, so a push from elsewhere stops it.' },
   { id: 'merge_cleanup', choices: SWITCH, fallback: 'off', does: 'Remove the working copy and the branch after the merge, when nothing unsaved is left.' },
 ];
 const JOIN_SETTINGS: StepSetting[] = [
@@ -59,6 +61,7 @@ const WATCH_STEP_SETTINGS: StepSetting[] = [
   { id: WATCH_SETTINGS.toPerson, long: true, fallback: WATCH_DEFAULTS.toPerson, does: 'Lines of "reason | comment or check | pattern"; a match goes to a person, not to the worker.' },
   { id: WATCH_SETTINGS.flaky, long: true, fallback: WATCH_DEFAULTS.flaky, does: 'Patterns in a failed check\'s log that make it worth a re-run instead of a fix.' },
   { id: WATCH_SETTINGS.never, long: true, does: 'Commands the worker must not run while watching, one per line, added to merge, approve, auto-merge and force-push.' },
+  { id: WATCH_SETTINGS.until, choices: WATCH_UNTIL, fallback: WATCH_UNTIL[0], does: 'merged: watch until the pull request is merged or closed; green: go on once the checks are green on the head and nothing waits for a fix, so that later steps can refresh and merge it.' },
   { id: WATCH_SETTINGS.repeats, fallback: WATCH_DEFAULTS.repeats, does: 'In how many pull requests a remark of one kind must come before the event review.repeated.' },
 ];
 
@@ -92,12 +95,13 @@ export const CORE_STEP_TYPES: StepType[] = [
     { id: 'into', pick: 'branch', does: 'The branch the pull request targets; empty means the base branch.' },
     { id: 'pull_title', values: true, does: 'The pull request title; empty means the task title.' },
     { id: 'pull_body', long: true, values: true, does: 'The pull request description; empty means the task description.' },
+    { id: 'pull_branch', values: true, does: 'The branch the pull request comes from, such as chore/release-{{task.inputs.version}}; empty means the task branch.' },
     { id: 'pull_draft', choices: SWITCH, fallback: 'off', does: 'on: open the pull request as a draft.' },
   ], outcomes: [NEXT] },
   { id: STEP.watch, does: 'DuckDock keeps the open pull request healthy until it is merged, closed or the days run out: re-runs flaky checks, sends failures and remarks to the worker, merges the base in; it never merges, approves or force-pushes.', performer: PERFORMER.dock, section: 'git', settings: WATCH_STEP_SETTINGS, outcomes: [NEXT, { id: 'fix', to: 'author', rework: true }] },
   { id: STEP.checks, does: 'DuckDock waits for the CI checks of the task\'s pull request on the exact commit the task pushed; by default only the checks the branch rules require, so an optional check that fails does not fail the task; a required failure goes back to the worker.', performer: PERFORMER.dock, section: 'checks', timed: true, proves: true, settings: CHECKS_SETTINGS, outcomes: [NEXT, FAILED] },
   { id: STEP.refresh, records: [EVIDENCE_KIND.fresh], does: 'DuckDock merges the current target branch into the task branch, pushes it to the pull request and waits for the CI checks on that new head; it passes only when the checks are green on a head that contains the current target, and merges again when the target moves meanwhile. A conflict goes back to the worker with the files; a required failure goes back to the worker.', performer: PERFORMER.dock, section: 'git', timed: true, proves: true, settings: CHECKS_SETTINGS, outcomes: [NEXT, { id: 'conflict', to: 'author', rework: true }, FAILED] },
-  { id: STEP.fresh, does: 'A gate checked by code before a merge: DuckDock fetches the target branch and passes only when the pull request head is the commit the task made, contains the current target, and its CI checks are green. It changes nothing; otherwise it goes out by stale, which should lead to a refresh step.', performer: PERFORMER.dock, section: 'checks', records: [EVIDENCE_KIND.fresh], settings: CHECKS_SETTINGS, outcomes: [NEXT, { id: 'stale', to: 'author' }] },
+  { id: STEP.fresh, does: 'A gate checked by code before a merge: DuckDock fetches the target branch and passes only when the pull request head is the commit the task made, contains the current target, and its CI checks are green. It changes nothing; otherwise it goes out by stale, which should lead to a refresh step.', performer: PERFORMER.dock, section: 'checks', records: [EVIDENCE_KIND.fresh], settings: CHECKS_SETTINGS, outcomes: [NEXT, { id: 'stale', to: 'author', rework: true }] },
   { id: STEP.service, does: 'DuckDock does a ready action in a connected service, such as a comment, an issue or a workflow run.', performer: PERFORMER.dock, section: 'services', inputs: ACTION_INPUT, settings: [CONNECTION, { id: 'action', required: true, pick: 'action', does: 'The action of that service; its fields follow.' }], timed: true, outcomes: [NEXT, FAILED] },
   { id: STEP.own, does: 'DuckDock runs one of its own commands, as a button or a form would.', performer: PERFORMER.dock, section: 'services', inputs: ACTION_INPUT, settings: [{ id: 'run', required: true, pick: 'command', does: 'The command to run; its fields follow.' }], outcomes: [NEXT] },
   { id: STEP.request, does: 'DuckDock sends a connected service a request signed with its stored key.', performer: PERFORMER.dock, section: 'services', settings: [CONNECTION, { id: 'method', pick: 'method', does: 'The HTTP method; empty means GET.' }, { id: 'path', required: true, values: true, does: 'A path on the service, starting with /.' }, { id: 'body', long: true, values: true, does: 'The request body, JSON.' }], outcomes: [NEXT] },

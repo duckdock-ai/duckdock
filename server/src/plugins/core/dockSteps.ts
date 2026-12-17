@@ -29,6 +29,7 @@ import { CHECK_TIMEOUT_MS, checkFailedInput, policyOf, runCheck } from '../../fl
 import type { RunsAt } from '../../agents/adapters/types.js';
 import { folderConfinement } from '../../flows/confinement.js';
 import { watchStep } from '../../hosting/watch.js';
+import { mergePullStep } from '../../hosting/pullMerge.js';
 import { freshGate, refreshStep } from '../../hosting/refreshStep.js';
 import { EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
 import { EVIDENCE_KIND } from '../../shapes/evidence.shared.js';
@@ -92,6 +93,7 @@ export function mergeIntoTarget(project: Project, task: Task, stage: Stage, at?:
     const now = getTask(task.id) ?? task;
     setTask(now.id, { activity: m().mergingInto(stage.settings?.into?.trim() || project.base_branch), heartbeat: Date.now() }, false);
     try {
+      if (stage.settings?.merge_through === 'pull') return await mergePullStep(now, stage, mergeMethodOf(stage.settings.merge_method), withTask(stage.settings.merge_title?.trim() ?? '', now));
       return await deliver(project, now, stage, at);
     } catch (e) {
       if (e instanceof MergeConflict) return ends('conflict', { note: e.message, input: mergeConflictInput(stage.settings?.into?.trim() || project.base_branch) });

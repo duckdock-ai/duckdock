@@ -6,6 +6,7 @@ import { agentFromTemplate, agentTemplates } from '../src/flows/agentTemplates.j
 import { getAgent, templateRulesOf } from '../src/db.js';
 import { decide, type Scoped } from '../src/flows/permissions.js';
 import { run } from '../src/platform/command.js';
+import { pipelineFromTemplate } from '../src/flows/templateCommands.js';
 import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
 
 const before = getLanguage();
@@ -49,4 +50,23 @@ test('the release agent asks before a push and never force-pushes or merges', ()
 
 test('an unknown template is refused', () => {
   expect(() => run(agentFromTemplate, { template: 'nobody' }, operator)).toThrow(m().agentTemplateMissing('nobody'));
+});
+
+test('the PR and release pipelines publish and give the integration and release steps to their agents', () => {
+  const integrator = run(agentFromTemplate, { template: 'integrator', name: 'Pipeline integrator' }, operator);
+  const releaser = run(agentFromTemplate, { template: 'release', name: 'Pipeline release' }, operator);
+  const prs = run(pipelineFromTemplate, { template: 'work_with_prs', agents: { integrate: integrator.id } }, operator);
+  const kinds = prs.stages.map((one) => one.kind);
+  expect(kinds.indexOf('refresh')).toBeGreaterThan(kinds.indexOf('watch'));
+  expect(kinds.indexOf('fresh')).toBeGreaterThan(kinds.indexOf('refresh'));
+  expect(kinds.indexOf('human')).toBeGreaterThan(kinds.indexOf('fresh'));
+  expect(prs.stages.find((one) => one.kind === 'merge')?.settings?.merge_through).toBe('pull');
+  expect(prs.stages.find((one) => one.id === 'integrate')?.agent_id).toBe(integrator.id);
+  const release = run(pipelineFromTemplate, { template: 'release', agents: { prepare: releaser.id, claim: releaser.id, integrate: integrator.id } }, operator);
+  expect(release.inputs).toMatchObject({ required: ['version'] });
+  expect(release.stages.find((one) => one.id === 'pull')?.settings?.pull_branch).toBe('chore/release-{{task.inputs.version}}');
+  expect(release.stages.at(-1)?.kind).toBe('human');
+  const byRole = run(pipelineFromTemplate, { template: 'release', name: 'Release by role' }, operator);
+  expect(getAgent(byRole.stages.find((one) => one.id === 'claim')?.agent_id ?? '')?.role).toBe('release');
+  expect(getAgent(byRole.stages.find((one) => one.id === 'integrate')?.agent_id ?? '')?.role).toBe('integrator');
 });
