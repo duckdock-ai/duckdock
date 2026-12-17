@@ -1,9 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { ContextMenu } from '@astryxdesign/core/ContextMenu';
-import { api, command, isEpic, type Status, type Task, type TaskAction } from '../platform/api';
+import { api, command, isEpic, personMoves, type Status, type Task, type TaskAction } from '../platform/api';
 import { ask } from '../platform/confirm';
-import { useT } from '../platform/i18n';
+import { useT, type Dict } from '../platform/i18n';
+import { rowMoves } from './bulkPick';
 import { More } from '../platform/More';
 
 export type Act = (work: Promise<unknown>) => void;
@@ -11,6 +12,10 @@ export interface Doing { task: Task; act: Act; notify: (m: string) => void; onOp
 interface Item { label: string; onClick: () => void }
 const TASK_MENU_WIDTH = 280;
 const moved = (task: Task, status: Status) => api(`/tasks/${task.id}`, 'PATCH', { status });
+export async function finishing(task: Task, status: Status | undefined, t: Dict): Promise<boolean> {
+  if (status !== 'done' || !task.skips_delivery) return true;
+  return ask(t.moves.doneSkips(task.branch ?? ''), t.moves.doneSkipsConfirm);
+}
 const archived = (task: Task, on: boolean) => api(`/tasks/${task.id}/archive`, 'POST', { archived: on });
 const removed = (task: Task) => api<{ snapshot: boolean }>(`/tasks/${task.id}`, 'DELETE');
 
@@ -35,10 +40,12 @@ export function useTaskActions({ task, act, notify, onOpen, onGone }: Doing): { 
   };
   const waiting = isEpic(task) && task.status !== 'done';
   const quick = task.archived ? { label: t.task.restore, onClick: () => act(archived(task, false)) } : waiting ? null : byStatus[task.status];
+  const moves = rowMoves(task, personMoves).map((status) => ({ label: t.task.moveTo(t.status[status].title), onClick: () => { void finishing(task, status, t).then((go) => { if (go) act(moved(task, status)); }); } }));
   return {
     quick,
     items: [
       ...(quick ? [quick] : []),
+      ...moves,
       ...fromPlugins,
       { label: t.task.learnNow, onClick: () => { notify(t.task.learnStarted); act(api(`/tasks/${task.id}/learn`, 'POST')); } },
       { label: t.task.deleteTask, onClick: () => void remove() },
@@ -67,34 +74,4 @@ export function TaskContext({ children, ...doing }: Doing & { children: ReactNod
   const t = useT();
   const { items } = useTaskActions(doing);
   return <ContextMenu items={items} label={t.task.actions} menuWidth={TASK_MENU_WIDTH}>{children}</ContextMenu>;
-}
-
-export function BulkBar({ tasks, act, notify, onClear, more }: { tasks: Task[]; act: Act; notify: (m: string) => void; onClear: () => void; more?: ReactNode }) {
-  const t = useT();
-  const live = tasks.filter((x) => !x.archived);
-  const groups = {
-    start: live.filter((x) => x.status === 'backlog' && !isEpic(x)),
-    unqueue: live.filter((x) => x.status === 'ready'),
-    archive: live.filter((x) => x.status === 'done'),
-    restore: tasks.filter((x) => !!x.archived),
-  };
-  const each = (list: Task[], work: (task: Task) => Promise<unknown>) => () => act(Promise.all(list.map(work)));
-  const remove = async () => {
-    if (!await ask(t.task.bulkDeleteConfirm(tasks.length), t.common.delete)) return;
-    act(Promise.all(tasks.map(removed)).then((gone) => { if (gone.some((r) => r.snapshot)) notify(t.task.deletedKept); onClear(); }));
-  };
-  const offer = (label: string, list: Task[], work: (task: Task) => Promise<unknown>) => list.length > 0 && <Button key={label} size="sm" label={`${label} · ${list.length}`} onClick={each(list, work)} />;
-  return (
-    <div className="bulk-bar" role="toolbar" aria-label={t.task.bulkSelected(tasks.length)}>
-      <b>{t.task.bulkSelected(tasks.length)}</b>
-      {offer(t.task.quickStart, groups.start, (x) => moved(x, 'ready'))}
-      {offer(t.task.quickUnqueue, groups.unqueue, (x) => moved(x, 'backlog'))}
-      {offer(t.task.archive, groups.archive, (x) => archived(x, true))}
-      {offer(t.task.restore, groups.restore, (x) => archived(x, false))}
-      {more}
-      <Button size="sm" variant="ghost" label={`${t.common.delete} · ${tasks.length}`} onClick={() => void remove()} />
-      <span className="spacer" />
-      <Button size="sm" variant="ghost" label={t.task.bulkClear} onClick={onClear} />
-    </div>
-  );
 }
