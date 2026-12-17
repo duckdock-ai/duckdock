@@ -29,7 +29,7 @@ import { CHECK_TIMEOUT_MS, checkFailedInput, policyOf, runCheck } from '../../fl
 import type { RunsAt } from '../../agents/adapters/types.js';
 import { folderConfinement } from '../../flows/confinement.js';
 import { watchStep } from '../../hosting/watch.js';
-import { refreshStep } from '../../hosting/refreshStep.js';
+import { freshGate, refreshStep } from '../../hosting/refreshStep.js';
 import { EVIDENCE_SOURCE, recordEvidence } from '../../flows/evidence.js';
 import { EVIDENCE_KIND } from '../../shapes/evidence.shared.js';
 
@@ -204,9 +204,16 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
   },
   [STEP.refresh]: {
     inWorktree: true,
-    run: ({ task, stage }) => {
+    run: ({ task, project, stage }) => {
       awake(task, m().refreshReading(stage.name));
-      return refreshStep(getTask(task.id) ?? task, stage, stepStarted(task.id), policyOf(stage).timeoutMs || CHECKS_WITHIN_MS);
+      return refreshStep(getTask(task.id) ?? task, stage, { project, since: stepStarted(task.id), withinMs: policyOf(stage).timeoutMs || CHECKS_WITHIN_MS });
+    },
+  },
+  [STEP.fresh]: {
+    inWorktree: true,
+    run: ({ task, project, stage }) => {
+      awake(task, m().freshReading(stage.name));
+      return freshGate(getTask(task.id) ?? task, project, stage);
     },
   },
   [STEP.watch]: {

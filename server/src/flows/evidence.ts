@@ -16,6 +16,7 @@ const SHIPPED: { key: string; applies: Check[]; counts: string; shows: string }[
   { key: EVIDENCE_KIND.check, applies: [hasStep('check')], counts: '', shows: '' },
   { key: EVIDENCE_KIND.goals, applies: [hasStep('work'), { left: '{{task.criteria}}', operator: 'greater', right: '0' }], counts: OPEN_FIELD, shows: '' },
   { key: EVIDENCE_KIND.risk, applies: [{ left: '{{evidence.risk.status}}', operator: 'not_equals', right: 'missing' }], counts: '', shows: 'places' },
+  { key: EVIDENCE_KIND.fresh, applies: [hasStep(EVIDENCE_KIND.fresh)], counts: '', shows: '' },
   { key: EVIDENCE_KIND.links, applies: [{ left: '{{evidence.links.status}}', operator: 'not_equals', right: 'missing' }], counts: OPEN_FIELD, shows: '' },
 ];
 

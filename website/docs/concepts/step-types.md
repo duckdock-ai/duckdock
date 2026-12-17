@@ -23,6 +23,7 @@ here; a [plugin](../guides/write-a-plugin.md) can add more through the same regi
 | [`pull`](#pull) | DuckDock | Pushes the task branch and opens a pull request. | `pass` |
 | [`checks`](#checks) | DuckDock | Waits for the checks of the pull request. | `pass`, `fail` |
 | [`watch`](#watch) | DuckDock | Keeps the pull request healthy until it is merged or closed. | `pass`, `fix` |
+| [`fresh`](#fresh) | DuckDock | Passes only when CI is green on a head that contains the current base. Checked by code. | `pass`, `stale` |
 | [`refresh`](#refresh) | DuckDock | Merges the current base into the branch and waits for green CI on that head. | `pass`, `conflict`, `fail` |
 | [`environment`](#environment) | DuckDock | Refreshes the project's environments. | `pass`, `fail` |
 | [`service`](#service) | DuckDock | Does a ready action in a connected service. | `pass`, `fail` |
@@ -49,6 +50,7 @@ line anywhere.
 | `changes` from `human` | The first step of the pipeline. | |
 | `fail` | The author. | A rework round and a failure. |
 | `conflict` | The author. | A rework round. |
+| `stale` from `fresh` | The author; draw it to a `refresh` step. | |
 
 ### Words used below
 
@@ -244,6 +246,29 @@ until something changes on the request.
 
 Both hosting steps and the watch are shown at work in
 [A pipeline through a pull request and CI](../guides/pull-request-and-ci.md).
+
+### `fresh` {#fresh}
+
+*Green on fresh base* is a gate checked by code, not by an agent. Put it right before the person's decision or
+the merge. DuckDock fetches the pull request's target branch and passes only when all three hold:
+
+- the head of the pull request is the commit the task made;
+- that head contains the current head of the target;
+- its CI checks are green, read as the [`checks`](#checks) step reads them.
+
+It changes nothing. Otherwise it goes out by `stale` with the reason, such as "the base moved ahead and the
+branch head does not contain it". Draw `stale` to a [`refresh`](#refresh) step, which merges the base and waits
+for CI again.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `checks_scope` | `required` | As for `checks`. |
+| `checks_without_rules` | `all` | As for `checks`. |
+
+- **Outcomes:** `pass`, `stale`.
+- Both `fresh` and `refresh` record the evidence `fresh` with the head and the base they saw. A person step's
+  criteria can require `{{evidence.fresh.status}}` equals `passed`. The evidence becomes outdated when the
+  branch changes.
 
 ### `refresh` {#refresh}
 
