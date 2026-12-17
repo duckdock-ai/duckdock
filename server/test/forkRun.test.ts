@@ -85,7 +85,7 @@ const done = (id: string) => until(async () => {
 }, WAIT_MS, 'the task to be done');
 const stepsOf = async (id: string) => (await dock.get(`/api/tasks/${id}/runs`, runShape)).flatMap((run) => run.steps);
 const outputOf = async (id: string, step: string) => JSON.parse((await stepsOf(id)).findLast((one) => one.name === step)?.output ?? 'null');
-const graphOf = (stages: object[], edges: object[]) => ({ project_id: projectId, stages, edges });
+const graphOf = (stages: object[], edges: object[]) => ({ stages, edges });
 const work = (id: string, agent: string, extra: object = {}) => ({ id, name: id.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), kind: 'work', agent_id: agent, ...extra });
 
 test('a council forks to three proposers at once, judges see the proposals blind, and the final step reads the votes', async () => {

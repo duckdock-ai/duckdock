@@ -27,7 +27,8 @@ afterAll(async () => {
 
 test('an agent keeps its effort and a step has none of its own', async () => {
   const agent = await dock.call('agent.create', { name: 'Careful', effort: 'high', internet: 'off' }, idShape);
-  const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Quick look', purpose: 'A light pass.', steps: [{ name: 'Look', type: 'work', agent: agent.id, limits: { effort: 'low', files: 'read' } }] }, idShape);
+  await expect(dock.call('pipeline.save', { project_id: projectId, name: 'Quick look', purpose: 'A light pass.', steps: [{ name: 'Look', type: 'work', agent: agent.id, limits: { effort: 'low', files: 'read' } }] }, idShape)).rejects.toThrow(/limits\.effort/);
+  const pipeline = await dock.call('pipeline.save', { project_id: projectId, name: 'Quick look', purpose: 'A light pass.', steps: [{ name: 'Look', type: 'work', agent: agent.id, limits: { files: 'read' } }] }, idShape);
   const state = await dock.get('/api/state', stateShape);
   expect(state.agents.find((a) => a.id === agent.id)?.effort).toBe('high');
   expect(state.agents.find((a) => a.id === agent.id)?.internet).toBe('off');
