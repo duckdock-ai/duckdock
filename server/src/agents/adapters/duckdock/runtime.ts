@@ -24,6 +24,8 @@ import { reapShells, shellLog, type ShellLog } from './shellReaper.js';
 import { windowRefusal } from './compaction.js';
 import { elapsedNotes } from '../turnsNotice.js';
 import type { ModelPort, Part } from './transcript.js';
+import type { Search } from './webSearch.js';
+import { withFee } from '../../webSearch.js';
 
 const anyInput = z.record(z.string(), z.unknown());
 
@@ -52,6 +54,16 @@ function portOf(connectionId: string | undefined): ModelPort | null {
   return api && connection ? api.port(connection) : null;
 }
 
+export function searchOf(connectionId: string | undefined, model: string): Search | null {
+  const connection = connectionId ? getConnection(connectionId) : undefined;
+  const api = directApiOf(connection);
+  if (!api || !connection || !api.searches(connection)) return null;
+  return async (query, signal) => {
+    const searched = await api.search(connection, query, model, signal);
+    return { found: searched.found, failure: searched.failure, spent: withFee(searched, model) };
+  };
+}
+
 const noLimits = (): null => null;
 
 async function compactorOf(spec: RunSpec, port: ModelPort): Promise<Compactor | undefined> {
@@ -74,7 +86,7 @@ export async function workbench(spec: RunSpec): Promise<Workbench> {
   const shells = shellLog(dbSessionStore);
   const place: ShellPlace = { scope, env, isolation: spec.isolation ?? null, proxy: proxy?.url ?? null, processes: shells, localPorts: spec.localPorts, at: spec.at };
   const servers = await mcpTools({ ...spec.tools, ...spec.pluginParts?.mcp }, env, MCP_CALL_MS, spec.cwd);
-  const builtins = builtinTools(place, spec.model);
+  const builtins = builtinTools(place, spec.model, searchOf(spec.connectionId, spec.model));
   const without = new Set(spec.withoutTools ?? []);
   const given = spec.builtins ? new Set(spec.builtins) : null;
   return {

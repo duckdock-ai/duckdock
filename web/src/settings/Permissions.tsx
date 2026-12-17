@@ -11,7 +11,7 @@ import { SettingDisclosure, SettingGroup, SettingRow } from '../platform/Setting
 import { useT, type Dict } from '../platform/i18n';
 
 const TEMPLATES = ['strict', 'normal', 'trusted'] as const;
-const KINDS = ['command', 'edit', 'host', 'tool', 'app'] as const;
+const KINDS = ['command', 'edit', 'host', 'search', 'tool', 'app'] as const;
 const EFFECTS = ['ask', 'deny', 'allow'] as const;
 const SCOPES = ['project', 'person', 'workspace'] as const;
 const PLACES = ['any', 'inside', 'outside'] as const;
