@@ -1,9 +1,9 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { createProject, getTask, peopleStore, setSetting, setTask } from '../src/db.js';
+import { createProject, forgetSetting, getSetting, getTask, peopleStore, setSetting, setTask } from '../src/db.js';
 import { pipelineSave } from '../src/flows/pipelineCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { taskApprove, taskReject } from '../src/tasks/reviewCommands.js';
@@ -13,6 +13,8 @@ import { m } from '../src/platform/i18n.js';
 import { present } from '../src/platform/present.shared.js';
 
 const project = createProject({ name: 'Deciders', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-deciders-')), base_branch: 'main', slots: 1 });
+const kept = (['roles', 'access'] as const).map((key) => [key, getSetting(key)] as const);
+afterAll(() => { for (const [key, value] of kept) { if (value === undefined) forgetSetting(key); else setSetting(key, value); } });
 setSetting('roles', JSON.stringify([
   { id: 'owner', name: 'Owner', effects: ['read', 'write', 'destructive'], manage: true },
   { id: 'member', name: 'Member', effects: ['read', 'write'], manage: false },
