@@ -199,10 +199,14 @@
 
 .branch-fact { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .branch-line { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.branch-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--color-accent) 12%, transparent); color: var(--color-accent); }
+.branch-chip { border: none; font: inherit; cursor: copy; display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--color-accent) 12%, transparent); color: var(--color-accent); }
 .branch-chip svg { flex: none; width: 14px; height: 14px; }
 .branch-chip code { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; background: none; }
-.branch-path { font-size: 11px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.branch-path { display: inline-flex; align-items: center; gap: var(--spacing-1); max-width: 100%; padding: 0; border: none; background: none; font: inherit; font-size: 11px; color: var(--color-text-secondary); cursor: copy; text-align: start; }
+.branch-path code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; background: none; }
+.branch-path svg { flex: none; width: 12px; height: 12px; opacity: 0; }
+.branch-path:hover svg, .branch-path:focus-visible svg { opacity: 1; }
+.branch-path:hover { color: var(--color-text-primary); }
 .branch-delivered { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 6px; margin-top: 2px; padding: 6px 8px; border-radius: var(--radius-element); background: color-mix(in srgb, var(--color-success) 10%, transparent); }
 .branch-delivered > svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--color-text-success); }
 .branch-delivered > .branch-sha { grid-column: 2; }

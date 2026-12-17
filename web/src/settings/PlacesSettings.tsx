@@ -10,6 +10,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { api, command, LOCAL_PLACE, type PlaceShown } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { SettingGroup, SettingRow } from '../platform/SettingRows';
+import { ask } from '../platform/confirm';
 import { useConfigValues } from './useConfigValues';
 
 const MODEL_PROXY_LOCAL = 'model_proxy_local';
@@ -31,7 +32,7 @@ function PlaceRow({ place, notify }: { place: PlaceShown; notify: (m: string) =>
   const t = useT();
   const [checking, setChecking] = useState(false);
   const check = () => { setChecking(true); command('place.check', { id: place.id }).catch((e: Error) => notify(e.message)).finally(() => setChecking(false)); };
-  const remove = () => { if (window.confirm(t.places.removeConfirm(place.name))) command('place.remove', { id: place.id }).then(() => notify(t.places.removed)).catch((e: Error) => notify(e.message)); };
+  const remove = async () => { if (await ask(t.places.removeConfirm(place.name), t.places.remove)) command('place.remove', { id: place.id }).then(() => notify(t.places.removed)).catch((e: Error) => notify(e.message)); };
   const image = typeof place.settings.image === 'string' ? place.settings.image : '';
   return (
     <SettingRow label={place.name} hint={[t.places.kind(place.kind), image, place.state === 'unreachable' ? place.detail : null].filter(Boolean).join(' · ')}>
@@ -41,7 +42,7 @@ function PlaceRow({ place, notify }: { place: PlaceShown; notify: (m: string) =>
           <Text type="supporting" color="secondary" maxLines={1}>{checking ? t.places.checking : stateWord(t, place)}</Text>
         </span>
         <Button size="sm" variant="secondary" label={t.places.check} isDisabled={checking} onClick={check} />
-        <Button size="sm" variant="secondary" label={t.places.remove} onClick={remove} />
+        <Button size="sm" variant="secondary" label={t.places.remove} onClick={() => void remove()} />
       </span>
     </SettingRow>
   );

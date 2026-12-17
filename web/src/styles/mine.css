@@ -97,3 +97,5 @@ a.where-chip:hover { border-color: var(--color-border-emphasized); color: var(--
 @media (max-width: 560px) { .snoozed-list > li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-block: var(--spacing-1); } .snoozed-kind { display: none; } }
 button.snoozed-title { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 button.snoozed-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mine-elsewhere { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); margin: var(--spacing-2) 0 0; }
+.mine-elsewhere .link { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-emphasized); text-underline-offset: 3px; }

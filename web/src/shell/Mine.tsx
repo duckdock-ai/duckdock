@@ -21,6 +21,9 @@ import { NavIcon, type IconName } from '../platform/icons';
 const PULL_ICONS: Record<PullState, IconName> = { open: 'pullOpen', draft: 'pullDraft', merged: 'pullMerged', closed: 'pullClosed' };
 import { useSnoozes } from '../platform/snoozes';
 import { SnoozedList } from './SnoozedList';
+import { waitingElsewhere } from '../../../server/src/notify/projectState.shared';
+import { useAwakeTasks } from '../platform/snoozes';
+import { showProjectView } from '../platform/route';
 import { concerns, type Scope } from '../../../server/src/notify/projectState.shared';
 
 const RECENT_MS = 604_800_000;
@@ -46,6 +49,20 @@ interface Props {
   onOpen: (id: string) => void; notify: (m: string) => void;
 }
 
+function ElsewhereWaiting({ state, me, projectId }: { state: State; me: string | null; projectId: string }) {
+  const t = useT();
+  const others = waitingElsewhere(useAwakeTasks(state.tasks), me, projectId);
+  if (!others.length) return null;
+  return (
+    <p className="mine-elsewhere">
+      {others.map((one) => {
+        const project = state.projects.find((p) => p.id === one.project_id);
+        return project ? <button key={one.project_id} type="button" className="link" onClick={() => showProjectView(one.project_id, 'mine')}>{t.mine.waitingIn(project.name, one.waiting)}</button> : null;
+      })}
+    </p>
+  );
+}
+
 function WhereChip({ task }: { task: Task }) {
   const t = useT();
   const where = whereResult(task);
@@ -69,13 +86,14 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
   const hint = useHint('waiting', needs.length > 0);
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
   const now = useNow(RECENT_TICK_MS);
+  const elsewhere = waitingElsewhere(useAwakeTasks(state.tasks), me, projectId).reduce((sum, one) => sum + one.waiting, 0);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
 
   return (
     <main className="mine">
       {before}
       <header className="mine-top">
-        <Text size="xl" weight="semibold">{waits ? t.mine.heading(waits) : t.mine.headingClear}</Text>
+        <Text size="xl" weight="semibold">{waits ? t.mine.heading(waits) : elsewhere ? t.mine.headingElsewhere(elsewhere) : t.mine.headingClear}</Text>
         <span className="spacer" />
         {me && (
           <SegmentedControl label={t.mine.scope} size="sm" value={scope} onChange={(v) => setScope(v === 'team' ? 'team' : 'mine')}>
@@ -94,6 +112,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
 
       <section className="mine-part" aria-label={t.mine.needs}>
         {!waits && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}
+        {!waits && <ElsewhereWaiting state={state} me={me} projectId={projectId} />}
         {hint.shown && <Hint id="waiting" onDismiss={hint.dismiss} />}
         {needs.map((task, i) => <NeedCard key={task.id} task={task} isFirst={i === 0} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
       </section>

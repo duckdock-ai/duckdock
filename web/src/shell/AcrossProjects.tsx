@@ -5,7 +5,7 @@ import type { State } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { useAwakeTasks } from '../platform/snoozes';
 import { NavIcon } from '../platform/icons';
-import { showTask, type View } from '../platform/route';
+import { showTaskBeside, type View } from '../platform/route';
 import { acrossProjects, shownKind, type ProjectCounts } from '../../../server/src/notify/projectState.shared';
 import { ProjectGlyph } from './ProjectGlyph';
 
@@ -25,7 +25,7 @@ export function AcrossProjects({ state, me, onOpen }: Props) {
   const shown = KINDS.filter((kind) => total[kind] > 0);
   if (!shown.length) return null;
   const go = (project: string, kind: Kind) => { setOpen(false); onOpen(project, PLACE[kind]); };
-  const openTask = (project: string, task: string) => { setOpen(false); showTask(project, task); };
+  const openTask = (task: string) => { setOpen(false); showTaskBeside(task); };
   const workOf = (project: string) => awake.flatMap((task) => { const kind = task.project_id === project ? shownKind(task, me, 'mine') : null; return kind ? [{ task, kind }] : []; }).sort((a, b) => KINDS.indexOf(b.kind) - KINDS.indexOf(a.kind));
   const nameOf = (id: string) => state.projects.find((p) => p.id === id);
   const list = (
@@ -43,7 +43,7 @@ export function AcrossProjects({ state, me, onOpen }: Props) {
               <ul className="across-tasks">
                 {workOf(counts.project_id).slice(0, MAX_TASKS_SHOWN).map(({ task, kind }) => (
                   <li key={task.id}>
-                    <button type="button" className={`across-part ${kind}`} onClick={() => openTask(counts.project_id, task.id)}>
+                    <button type="button" className={`across-part ${kind}`} onClick={() => openTask(task.id)}>
                       <span className="across-dot" aria-hidden="true" /><Text maxLines={1}>{task.title}</Text>
                     </button>
                   </li>

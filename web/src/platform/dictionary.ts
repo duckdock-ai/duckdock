@@ -2337,6 +2337,8 @@ export interface Dict {
     repeatedHint: string;
     heading: (count: number) => string;
     headingClear: string;
+    headingElsewhere: (n: number) => string;
+    waitingIn: (project: string, n: number) => string;
     needs: string;
     going: string;
     recent: string;
@@ -2440,6 +2442,9 @@ export interface Dict {
     branchOpen: (host: string) => string;
     branchFrom: (base: string) => string;
     worktreeTitle: string;
+    worktreeCopy: string;
+    worktreeCopied: string;
+    noValue: string;
     stopAgent: string;
     account: string;
     accountStopped: string;
