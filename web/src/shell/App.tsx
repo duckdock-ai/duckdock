@@ -44,6 +44,7 @@ import { ChatColumn } from '../chat/ChatColumn';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
 import { Mine, waitingOnMe } from './Mine';
+import { WaitingForYou } from './WaitingForYou';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
 import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
@@ -334,7 +335,7 @@ export function App() {
           onView={fromRail((id: View) => (id === 'customize' ? openSettings('services') : setView(id)))}
         />
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
-        {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
+        {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} waiting={<WaitingForYou tasks={tasks} me={me} projectId={project.id} onOpen={() => go({ view: 'mine' })} />} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (
           <Panel notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
