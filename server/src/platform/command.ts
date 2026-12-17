@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { announce } from './bus.js';
 import type { PointAct, PointKind, Pointed } from './pointer.shared.js';
 import type { DraftForm } from './draft.shared.js';
+import { LEAD_MODES, type LeadMode } from './leadModes.shared.js';
 
 export type Actor =
   | { kind: 'operator'; person?: PersonRef }
@@ -11,8 +12,7 @@ export type Actor =
   | { kind: 'external'; name: string; person?: PersonRef }
   | { kind: 'rule'; name: string; ruleId: string; projectId: string; by: string; decides: boolean; event: Record<string, string | number>; person?: PersonRef };
 
-export const LEAD_MODES = ['read', 'ask', 'auto'] as const;
-export type LeadMode = (typeof LEAD_MODES)[number];
+export { LEAD_MODES, type LeadMode };
 export type ConsentRisk = Effect | 'grants';
 export class ConsentNeeded extends Error {
   constructor(readonly command: string, readonly input: unknown, readonly lasting: boolean, readonly risk: ConsentRisk) { super(command); }

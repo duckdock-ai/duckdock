@@ -11,7 +11,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { api } from '../platform/api';
+import { api, UNREACHABLE_EVENT } from '../platform/api';
 import { OPEN_LINK_PATH } from '../../../server/src/platform/request.shared';
 import { ask } from '../platform/confirm';
 import { LicenseCard, teamsOn, useLicense } from './License';
@@ -69,17 +69,21 @@ export function useOwnWhereabouts(enabled: boolean, where: Whereabouts | null) {
 
 export const roleName = (t: Dict, role: Role | undefined, id: string) => role?.name || t.people.roles[id] || id;
 
-export function useSession(): [Session | null, () => void] {
+export function useSession(): [Session | null, () => Promise<void>, boolean] {
   const [session, setSession] = useState<Session | null>(null);
-  const load = useCallback(() => { api<Session>('/session').then(setSession).catch(() => undefined); }, []);
+  const [unreachable, setUnreachable] = useState(false);
+  const load = useCallback(() => api<Session>('/session').then((got) => { setSession(got); setUnreachable(false); }, () => undefined), []);
   useEffect(() => {
     const code = linkCode();
     if (code) { void api('/session/local', 'POST', { code }).catch(() => undefined).finally(() => window.location.replace('/')); return undefined; }
-    load();
-    window.addEventListener('duckdock-signin', load);
-    return () => window.removeEventListener('duckdock-signin', load);
+    void load();
+    const reload = () => void load();
+    const lost = () => setUnreachable(true);
+    window.addEventListener('duckdock-signin', reload);
+    window.addEventListener(UNREACHABLE_EVENT, lost);
+    return () => { window.removeEventListener('duckdock-signin', reload); window.removeEventListener(UNREACHABLE_EVENT, lost); };
   }, [load]);
-  return [session, load];
+  return [session, load, unreachable];
 }
 
 function usePeople(enabled = true): [People | null, () => void] {

@@ -5,6 +5,7 @@ import type { ChatQuestion } from '../../../server/src/chat/question.shared.js';
 import type { Pulse } from '../../../server/src/agents/pulse.shared.js';
 import type { LiveTurn } from '../../../server/src/chat/turnParts.shared.js';
 import type { DraftShown } from '../../../server/src/platform/draft.shared.js';
+import type { ProjectState, StateWork } from '../../../server/src/notify/projectState.shared.js';
 import { serverUrl } from '../lib/env.js';
 import { api, headers } from '../lib/http.js';
 
@@ -13,14 +14,19 @@ export interface Queued { id: string; text: string; images: string[]; sender: st
 export interface ChatNow { messages: Line[]; busy: boolean; question: ChatQuestion | null; queued: Queued[]; conversation: string; live?: LiveTurn }
 export interface Entities { task: unknown; event: unknown; message: Line; notice: unknown; pipeline: unknown }
 export type Event = StreamEvent<Entities>;
-export type { ChatQuestion, Pulse, DraftShown };
+export type { ChatQuestion, Pulse, DraftShown, StateWork };
 
-export interface Task { id: string; project_id: string; title: string; status: string; status_id: string; archived?: number | null; waiting: { kind: string } | null; ahead?: { name: string }[] }
+export interface Task { id: string; project_id: string; title: string; status: string; status_id: string; kind?: string; author?: string; archived?: number | null; waiting: { kind: string; people: string[] } | null; ahead?: { name: string }[] }
 export interface Project { id: string; name: string; repo_path: string; slots: number; base_branch: string }
 export interface Connection { id: string; name: string; runtime?: string; provider?: string; status?: string }
 export interface State { projects: Project[]; tasks: Task[]; chat_model: string; language: string; connections?: Connection[] }
 export interface ModelOption { id: string; name: string; description: string; standard?: boolean }
-export interface Conversation { id: string; context: { percentage: number; model: string } | null }
+export interface Conversation { id: string; mode: string; mine: boolean; context: { percentage: number; model: string } | null }
+
+export const taskShape = z.object({
+  id: z.string(), project_id: z.string(), title: z.string(), status: z.string(), status_id: z.string(), kind: z.string().optional(), author: z.string().optional(),
+  archived: z.number().nullable().optional(), waiting: z.object({ kind: z.string(), people: z.array(z.string()) }).nullable(), ahead: z.array(z.object({ name: z.string() })).optional(),
+});
 
 const RECONNECT_MS = 2000;
 const STREAM_PATH = '/api/stream';
@@ -41,12 +47,16 @@ export const chat = {
   saveDraft: (projectId: string, id: string) => api(`/projects/${encodeURIComponent(projectId)}/drafts/${encodeURIComponent(id)}/save`, 'POST', {}),
   discardDraft: (projectId: string, id: string) => api(`/projects/${encodeURIComponent(projectId)}/drafts/${encodeURIComponent(id)}/discard`, 'POST', {}),
   conversations: (projectId: string) => api<{ current: string; list: Conversation[] }>(`/projects/${encodeURIComponent(projectId)}/conversations`),
+  setMode: (conversationId: string, mode: string) => api(`/conversations/${encodeURIComponent(conversationId)}`, 'PATCH', { mode }),
 };
 
 export const state = () => api<State>('/state');
 export const models = () => api<ModelOption[]>('/chat/models');
 export const runCommand = <T>(name: string, input: Record<string, unknown>) => api<{ output: T }>(`/commands/${encodeURIComponent(name)}`, 'POST', input).then((r) => r.output);
 export const language = () => api<{ language: string }>('/session').then((s) => s.language, () => '');
+export const signedPerson = () => api<{ person: { id: string } | null }>('/session').then((s) => s.person?.id ?? null, () => null);
+const workOf = ({ counts, epics, loose, running, waiting, stuck }: ProjectState): StateWork | null => (counts && epics && loose && running && waiting && stuck ? { counts, epics, loose, running, waiting, stuck } : null);
+export const projectWork = (projectId: string) => api<ProjectState>(`/projects/${encodeURIComponent(projectId)}/state?parts=work`).then(workOf);
 
 function eventsOf(block: string): Event[] {
   const data = block.split('\n').filter((line) => line.startsWith(DATA)).map((line) => line.slice(DATA.length).trimStart()).join('\n');
