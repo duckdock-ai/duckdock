@@ -8,6 +8,7 @@ import { git, repository, startInstance, until, type Instance } from './instance
 
 const TEST_WITHIN_MS = 240_000;
 const WAIT_MS = 100_000;
+const WATCH_SETTLES_MS = 2000;
 const SITE = 'https://github.com';
 const REPO = 'duck/pond';
 const NUMBER = 31;
@@ -110,6 +111,8 @@ test('a task goes through PR, watch, refresh and the fresh gate, and only the he
   await until(async () => (headOf('feat/paddle') ? true : undefined), WAIT_MS, 'the request branch');
   hub.open = true;
   const old = headOf('feat/paddle');
+  await until(async () => ((await historyOf(task.id)).includes('until the checks are green') ? true : undefined), WAIT_MS, 'the watch to start');
+  await Bun.sleep(WATCH_SETTLES_MS);
   writeFileSync(join(repo, 'other.txt'), 'merged meanwhile\n');
   git(repo, 'add', '-A');
   git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'Another request');
@@ -126,6 +129,7 @@ test('a task goes through PR, watch, refresh and the fresh gate, and only the he
   expect(hub.mergedSha).toBe(fresh);
   expect(hub.mergedMethod).toBe('squash');
   const history = await historyOf(task.id);
+  expect(history.split('\n').filter((line) => line.startsWith('Moved In progress → Queued by DuckDock') && !line.includes('next step')).length).toBe(0);
   expect(history).toContain('Merged the base main into the branch and pushed it');
   expect(history).toContain('until the checks are green');
   expect(hub.calls.filter((call) => call.startsWith('PUT'))).toEqual([`PUT /repos/${REPO}/pulls/${NUMBER}/merge`]);

@@ -7,7 +7,7 @@ import { queueChanged, when } from '../platform/lifecycle.js';
 import { PASS } from '../shapes/pipeline.shared.js';
 import type { WatchEnd, WatchProblem } from '../shapes/pullWatch.shared.js';
 import { isLive } from '../shapes/pulls.shared.js';
-import { ends, holds, waits, type StepResult } from '../shapes/stepResult.shared.js';
+import { ends, holds, waits, waitsInPlace, type StepResult } from '../shapes/stepResult.shared.js';
 import { STEP } from '../shapes/steps.shared.js';
 import { GITHUB, readPull, type HostConnection, type PullRead } from './github.js';
 import { replyToThread, rerunJob, resolveThread } from './githubWatch.js';
@@ -136,7 +136,7 @@ export async function watchStep(task: Task, stage: Stage): Promise<StepResult> {
   const conflict = conflicting(fresh) && !seen.reacted.includes(`conflict@${fresh.head.sha}`) ? await baseConflict(task, pull, fresh, limits) : null;
   for (const one of [...checks.found, ...(await openThreads(seen)), ...(conflict ? [conflict] : [])]) await reactTo(task, seen, one, at);
   changeWatch(task.id, { problems: at.problems, reacted: at.reacted.slice(-REACTED_KEPT) });
-  if (!at.fix.length && limits.untilGreen) return (await greenNow(seen, at.problems)) ? ended(task, stage, 'green') : waits(Math.min(w.until, Date.now() + CHECKS_POLL_MS));
+  if (!at.fix.length && limits.untilGreen) return (await greenNow(seen, at.problems)) ? ended(task, stage, 'green') : waitsInPlace(Math.min(w.until, Date.now() + CHECKS_POLL_MS));
   if (!at.fix.length) return waits(w.until);
   setTask(task.id, { loops: 0 }, false);
   return ends(FIX_OUTCOME, { input: fixInput(at.fix, limits), note: m().watchSentFix(stage.name, at.fix.length) });
