@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { ranByPerson } from '../../../server/src/chat/ran.shared.js';
 import { savedOf } from '../../../server/src/chat/saved.shared.js';
+import { actionOf } from '../../../server/src/chat/action.shared.js';
+import { proposalOf } from '../../../server/src/chat/proposal.shared.js';
 import type { Draft } from '../../../server/src/platform/draft.shared.js';
 import { theme } from '../lib/output.js';
 import type { ChatQuestion, Line } from './client.js';
@@ -80,7 +82,43 @@ function shellLines(text: string): string[] {
   return [`${INDENT}${ran.ok ? theme.success('✓') : theme.error('✗')} ${theme.heading(`!${ran.command}`)} ${theme.muted(elapsed(ran.ms))}`, ...tail.map((line) => theme.muted(`${INDENT}${INDENT}${line}`))];
 }
 
+const SHORT_ID = 8;
+export function actionLines(text: string): string[] {
+  const action = actionOf(text);
+  if (!action) return [];
+  const words = w().cards;
+  const what = action.items.length > 1 ? words.many(action.kind, action.items.length) : words.one[action.kind] ?? action.kind;
+  const head = [`${words.done[action.act] ?? action.act} ${what}`, action.by ? words.forPerson(action.by) : ''].filter(Boolean).join(' · ');
+  return [`${theme.success('✓')} ${head}`, ...action.items.map((item) => `${INDENT}• ${item.title || item.id}  ${theme.muted(item.id.slice(0, SHORT_ID))}`)];
+}
+
+export function proposalLines(text: string): string[] {
+  const proposal = proposalOf(text);
+  if (!proposal) return [];
+  const words = w().cards;
+  const { items, done } = proposal;
+  const refused = (done?.results ?? []).filter((one) => !one.ok).map((one) => theme.error(`${INDENT}${words.refused(one.title, one.said)}`));
+  const foot = done ? theme.muted(`${INDENT}${done.by ? words.doneBy(done.by) : words.finished}`) : theme.command(`${INDENT}${words.doIt}`);
+  return [
+    `${theme.bill('◇')} ${theme.heading(words.proposal(items.length))}`,
+    ...items.flatMap((item) => [`${INDENT}• ${item.title}`, ...(item.shown && item.shown !== item.title ? [theme.muted(`${INDENT}${INDENT}${item.shown.replace(/\s+/g, ' ')}`)] : [])]),
+    ...refused,
+    foot,
+  ];
+}
+
+export function proposalOutcome(text: string): string[] {
+  const proposal = proposalOf(text);
+  if (!proposal?.done) return [];
+  const words = w().cards;
+  const { done } = proposal;
+  const refused = done.results.filter((one) => !one.ok).map((one) => theme.error(`${INDENT}${words.refused(one.title, one.said)}`));
+  return [`${theme.bill('◇')} ${theme.heading(words.proposal(proposal.items.length))} ${theme.muted(`· ${done.by ? words.doneBy(done.by) : words.finished}`)}`, ...refused];
+}
+
 const ROLES: Record<string, (text: string) => string[]> = {
+  action: actionLines,
+  proposal: proposalLines,
   system: (text) => [theme.muted(`${INDENT}${text}`)],
   follow_up: (text) => [theme.muted(`${INDENT}${text}`)],
   summary: summaryLines,
