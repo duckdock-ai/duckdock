@@ -38,7 +38,7 @@ import { earlierHint } from '../knowledge/history.js';
 import { knowledgeNear } from '../knowledge/nearFiles.js';
 import { openEpicsLine } from './openEpics.js';
 import { proseRulesText } from '../platform/prose.js';
-import { Turn, saveImages } from './chatTurn.js';
+import { Turn, attachedNamed, attachedText, saveImages, type ChatAttached } from './chatTurn.js';
 import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInputs.js';
 import { Looking, contextLines } from './chatLooking.js';
 import { asks, settleQuestion, type Lane } from './chatQuestions.js';
@@ -335,7 +335,7 @@ export function sendChat(projectId: string, message: string, sent: ChatSent = {}
   const digest = digestOf({ text: message, images: rawImages, after, now, trying });
   if (sentBefore(conversation.id, { sender, requestId, digest })) return;
   const { images, names } = saveImages(rawImages);
-  if (!message && !images.length) throw new Error(m().emptyMessage);
+  if (!message && !names.length) throw new Error(m().emptyMessage);
   enqueue(project, conversation, { id: newId(), uuid: randomUUID(), text: message, images, names, sender, looking: onScreen, asked: true, ...(trying?.length ? { trying } : {}), ...(after && !now ? { after: true } : {}), ...(isLeadCommand(projectId, message) ? { bare: true } : {}) }, { requestId, digest, limited: true });
   const lane = laneOf(conversation);
   if (now && busy.has(conversation.id)) deliverNow(lane);
@@ -371,13 +371,13 @@ export const chatQueue = (conversationId: string) => queuedInputs(conversationId
   return turn.asked ? [{ id: row.id, text: turn.text, images: turn.names, sender: senderName(row), after: turn.after === true }] : [];
 });
 const queuedOne = (conversationId: string, id: string) => queuedInputs(conversationId).find((row) => row.id === id);
-export function unqueueChat(lane: Lane, id: string): Pick<Turn, 'text' | 'images'> | undefined {
+export function unqueueChat(lane: Lane, id: string): { text: string; images: ChatAttached[] } | undefined {
   const found = queuedOne(lane.conversationId, id);
   if (!found) return undefined;
   changeInputs([found.id], { status: 'dropped' });
   queueChanged(lane);
   const turn = turnOf(found);
-  return { text: turn.text, images: turn.images };
+  return { text: turn.text, images: attachedNamed(turn.names ?? []) };
 }
 export function sendQueuedNow(lane: Lane, id?: string): boolean {
   const found = id === undefined ? queuedInputs(lane.conversationId)[0] : queuedOne(lane.conversationId, id);
@@ -404,7 +404,7 @@ function takeLeading(lane: Lane, like: Turn, steered = false): Turn[] {
 function turnText(project: Project, at: Conversation, turn: Turn, before: string[], earlier = ''): string {
   const conversation = getConversation(at.id) ?? at;
   const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id), mode: modeLine(actingConversation(conversation, turn)), goal: goalLine(conversation.id), thread: threadLine(conversation) });
-  return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
+  return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), ...attachedText(turn.names), turn.text || (turn.images.length ? m().chatSeeImage : m().chatSeeFile)].join('\n\n');
 }
 type Cut = 'steer' | 'stop';
 const cutting = new Map<string, (why: Cut) => void>();
@@ -443,7 +443,7 @@ function nextTurn(lane: Lane): Turn | undefined {
   const first = turnOf(row);
   const mine = takeLeading(lane, first);
   mine.forEach((turn, i) => shown(lane, turn, i === 0));
-  return { ...first, text: mine.map((q) => q.text).filter(Boolean).join('\n\n'), images: mine.flatMap((q) => q.images), looking: mine.at(-1)?.looking };
+  return { ...first, text: mine.map((q) => q.text).filter(Boolean).join('\n\n'), images: mine.flatMap((q) => q.images), names: mine.flatMap((q) => q.names ?? []), looking: mine.at(-1)?.looking };
 }
 
 async function drain(project: Project, conversation: Conversation) {
@@ -489,7 +489,7 @@ export function stopChat(conversationId: string, cutOff?: string) {
   queueChanged(lane);
   const back = new Map<string, Turn[]>();
   for (const row of queue.filter((one) => payloadOf(one).asked && (cutOff === undefined || one.sender !== cutOff))) back.set(row.sender, [...(back.get(row.sender) ?? []), turnOf(row)]);
-  for (const [person, turns] of back) announce({ type: 'chat_returned', project_id: lane.projectId, conversation_id: conversationId, person: person || null, items: turns.map((turn) => ({ text: turn.text, images: turn.images })) });
+  for (const [person, turns] of back) announce({ type: 'chat_returned', project_id: lane.projectId, conversation_id: conversationId, person: person || null, items: turns.map((turn) => ({ text: turn.text, images: attachedNamed(turn.names ?? []) })) });
   if (asks(conversationId)) settleQuestion(lane, { answers: null, why: 'stopped' });
   const cut = cutting.get(conversationId);
   if (cut) cut('stop'); else busy.get(conversationId)?.abort();

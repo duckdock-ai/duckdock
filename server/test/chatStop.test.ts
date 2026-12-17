@@ -59,7 +59,7 @@ test('Stop keeps what the lead wrote, gives the queued messages back and runs no
   run(chatStop, { project_id: project.id }, operator);
   stop();
   await idle();
-  expect(returned).toEqual([{ type: 'chat_returned', project_id: project.id, conversation_id: currentConversation(project.id, signedBy()).id, person: null, items: [{ text: 'Also mention the tests', images: [picture] }] }]);
+  expect(returned).toEqual([{ type: 'chat_returned', project_id: project.id, conversation_id: currentConversation(project.id, signedBy()).id, person: null, items: [{ text: 'Also mention the tests', images: [{ ...picture, name: expect.any(String) }] }] }]);
   expect(chatQueue(currentConversation(project.id, signedBy()).id)).toEqual([]);
   expect(prompts).toHaveLength(1);
   const said = listChat(currentConversation(project.id, signedBy()).id).map((line) => [line.role, line.text]);
