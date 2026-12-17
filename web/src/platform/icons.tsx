@@ -21,6 +21,7 @@ const paths = {
   mine: <><path d="M4 13.5l2.4-7A2 2 0 0 1 8.3 5h7.4a2 2 0 0 1 1.9 1.5l2.4 7V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><path d="M4 13.5h4.5l1 2h5l1-2H20" /></>,
   live: <path d="M3.5 12h4l2.5-6 4 12 2.5-6h4" />,
   week: <><path d="M4.5 19.5h15" /><rect x="6" y="11" width="3" height="6" rx="1" /><rect x="10.5" y="7" width="3" height="10" rx="1" /><rect x="15" y="13" width="3" height="4" rx="1" /></>,
+  state: <><path d="M4.5 15.5a7.5 7.5 0 1 1 15 0" /><path d="M12 15.5l3.2-4.2" /><path d="M4.5 19.5h15" /></>,
   board: <><rect x="4" y="5" width="4.5" height="14" rx="1.2" /><rect x="9.75" y="5" width="4.5" height="9" rx="1.2" /><rect x="15.5" y="5" width="4.5" height="11.5" rx="1.2" /></>,
   review: <><rect x="3.5" y="4" width="17" height="16" rx="3" /><rect x="7" y="7.5" width="5" height="3" rx="1" /><rect x="12" y="13.5" width="5" height="3" rx="1" /><path d="M9.5 10.5v2.5a2 2 0 0 0 2 2h.5" /></>,
   pipelines: <><circle cx="6" cy="7" r="2.2" /><circle cx="18" cy="12" r="2.2" /><circle cx="6" cy="17" r="2.2" /><path d="M8.2 7h3.3a2 2 0 0 1 2 2v1a2 2 0 0 0 2 2M8.2 17h3.3a2 2 0 0 0 2-2v-1" /></>,

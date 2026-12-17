@@ -22,6 +22,7 @@ import { UpdateEntry } from './UpdateEntry';
 import { CHARTS_CHANGED } from '../review/charts';
 import { ReviewPage } from '../review/ReviewPage';
 import { WeekPage } from '../projects/WeekPage';
+import { StatePage } from './StatePage';
 import { PULLS_CHANGED, PullRequests } from '../projects/PullRequests';
 import { GettingStarted } from './GettingStarted';
 import { FirstRun } from './FirstRun';
@@ -78,6 +79,7 @@ function pointAtFlow(flow: Pipeline) {
   if (first) window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail: { project_id: '', person: null, kind: 'step', id: first.id, act: 'changes', item: flow.id } }));
 }
 const HOME: Partial<Record<PointKind, Pick<Shown, 'view' | 'section'>>> = { task: { view: 'board' }, agent: { view: 'agents' }, step: { view: 'pipelines' }, setting: { view: 'settings', section: 'project' } };
+const homeOf = (at: Pick<Pointed, 'kind' | 'id'>): Pick<Shown, 'view' | 'section'> | undefined => { const view = at.kind === 'view' ? PANEL_VIEWS.find((one) => one === at.id) : undefined; return view ? { view } : HOME[at.kind]; };
 const REPLAYED: Partial<Record<PointKind, (at: Pointed) => DraftPlace>> = { task: (at) => (at.act === 'creates' ? { view: 'board', item: NEW_ITEM } : { view: 'board', task: at.id }), page: (at) => ({ view: 'memory', item: at.id }) };
 const filled = (input: Record<string, unknown>) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && !value.length)));
 const didText = (words: Dict, at: Pointed) => {
@@ -115,8 +117,8 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;
 type Notify = (text: string, act?: () => void) => void;
-const RAIL_VIEWS = ['mine', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'customize'] as const;
-const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, pulls: t.pulls.tab, code: t.code.tab, customize: t.app.tabCustomize });
+const RAIL_VIEWS = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'customize'] as const;
+const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, state: t.projectState.tab, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, pulls: t.pulls.tab, code: t.code.tab, customize: t.app.tabCustomize });
 const LANGUAGE_KEY = 'duckdock-language';
 const browserLocale = (): string => navigator.languages[0] ?? navigator.language;
 const browserLanguage = (): Language => (browserLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en');
@@ -216,7 +218,7 @@ function useAgentShows(me: string | null, language: Language, open: (shown: Show
       else { const count = missReplay(at.project_id, replayed.item, opens); notify(count > 1 ? words.app.agentDidMany(count) : didText(words, at), watchMissed); }
       return;
     }
-    const home = HOME[at.kind];
+    const home = homeOf(at);
     const item = at.kind === 'setting' ? settingPart(at.id) ?? null : at.item;
     const go = home ? () => open({ project_id: at.project_id, person: at.person, task: null, ...home, ...(item ? { item } : {}) }) : undefined;
     if (free) pointAt({ kind: at.kind, id: at.id, act: at.act, ...(go ? { go } : {}) });
@@ -440,9 +442,10 @@ function Rail({ state, project, view, lit, counts, layout, onLayout, notices, wa
   );
 }
 
-const OF_PROJECT: View[] = ['memory', 'review', 'week', 'pulls'];
-function ProjectScreen({ project, tasks, route, go, notify }: { project: Project; tasks: Task[]; route: Route; go: Go; notify: Notify }) {
+const OF_PROJECT: View[] = ['state', 'memory', 'review', 'week', 'pulls'];
+function ProjectScreen({ project, tasks, state, route, go, notify }: { project: Project; tasks: Task[]; state: State; route: Route; go: Go; notify: Notify }) {
   const { view } = route;
+  if (view === 'state') return <StatePage key={project.id} project={project} tasks={tasks} state={state} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
   if (view === 'week') return <WeekPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'memory') return <MemoryPage key={project.id} project={project} onOpenTask={(id) => go({ view: 'mine', task: id })} notify={notify} />;
   if (view === 'pulls') return <PullRequests key={project.id} project={project} tasks={tasks} connect={(onClose) => <HostDialog service="github" site="" own={false} onClose={onClose} notify={notify} />} onOpenTask={(id) => go({ view: 'board', task: id })} notify={notify} />;
@@ -469,7 +472,7 @@ function Screen({ state, project, tasks, route, go, session, notify, onSession, 
   };
   const plugged = pluginScreen(state.plugins ?? [], view, { state, project, tasks, file: route.file, onFile: (file) => go({ file }, true), copy: route.copy, onCopy: (copy) => go({ copy, file: null }, true), notify }, t.plugins.viewGone);
   if (plugged) return plugged;
-  const own = project && <ProjectScreen project={project} tasks={tasks} route={route} go={go} notify={notify} />;
+  const own = project && <ProjectScreen project={project} tasks={tasks} state={state} route={route} go={go} notify={notify} />;
   if (own && OF_PROJECT.includes(view)) return own;
   if (view === 'customize') return <CustomizePage state={state} project={project} section={route.section} item={route.item} onItem={(item) => go({ item })} notify={notify} />;
   if (view === 'settings') {
