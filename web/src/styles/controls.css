@@ -305,3 +305,5 @@ button.run-row:hover b { color: var(--color-accent); }
 .ask-card.held { border-inline-start-color: var(--color-warning); }
 .ask-card.stopped { border-inline-start-color: var(--color-error); }
 .ask-card-body > .decision-form { border-top: var(--border-width) solid var(--color-border-purple); border-radius: var(--radius-element); }
+.hint { display: block; width: 100%; animation: rise-in 240ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .hint { animation: none; } }

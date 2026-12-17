@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import { DUCKDOCK_HOME } from '../platform/home.js';
 import { listOf, readJson } from '../platform/stored.js';
 import { m } from '../platform/i18n.js';
 import { isShadowed } from '../platform/shadow.js';
+import type { RecentRepo } from './starters.shared.js';
 
 const MAX_OUTPUT_BYTES = 8_388_608;
 const REPO_LIST_TIMEOUT_MS = 30_000;
@@ -41,6 +42,17 @@ export function browse(path: string | undefined) {
   const home = homedir();
   const places = [{ name: '~', path: home }, ...PLACES.map((name) => ({ name, path: join(home, name) })).filter((p) => existsSync(p.path))];
   return { path: at, parent: dirname(at) === at ? null : dirname(at), repo: existsSync(join(at, '.git')), dirs, places };
+}
+
+const MAX_RECENT = 5;
+const GIT_MARKS = ['.git/index', '.git/HEAD', '.git'];
+const lastChange = (repo: string) => Math.max(0, ...GIT_MARKS.map((mark) => join(repo, mark)).filter((path) => existsSync(path)).map((path) => statSync(path).mtimeMs));
+const shownDirs = (at: string) => (existsSync(at) ? readdirSync(at, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules').map((e) => join(at, e.name)) : []);
+
+export function recentRepos(home: string): RecentRepo[] {
+  const roots = [home, ...PLACES.map((name) => join(home, name))];
+  const found = new Set(roots.flatMap(shownDirs).filter((path) => existsSync(join(path, '.git')) && !resolve(path).startsWith(DUCKDOCK_HOME + sep)));
+  return [...found].map((path) => ({ name: path.split(sep).pop() ?? path, path, shown: path.startsWith(home + sep) ? `~${path.slice(home.length)}` : path, changed: Math.round(lastChange(path)) })).sort((a, b) => b.changed - a.changed).slice(0, MAX_RECENT);
 }
 
 const listedRepo = z.object({ nameWithOwner: z.string(), description: z.string().nullable(), isPrivate: z.boolean(), pushedAt: z.string() });

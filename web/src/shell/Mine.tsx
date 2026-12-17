@@ -7,6 +7,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { type State, type Task } from '../platform/api';
 import { Lane } from '../tasks/Lane';
 import { NeedCard, WAIT_ACTIONS } from '../tasks/NeedCard';
+import { Hint, useHint } from '../platform/Hint';
 import { useT } from '../platform/i18n';
 import { Improvements } from './Improvements';
 import { Problems } from './Problems';
@@ -41,6 +42,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
   const t = useT();
   const [scope, setScope] = useState<Scope>('mine');
   const { own, needs, pages, pulls, questions, waits } = useForMe(tasks, me, projectId, scope);
+  const hint = useHint('waiting', needs.length > 0);
   const going = own.filter((task) => isMoving(task.status)).sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running') || a.updated - b.updated);
   const now = useNow(RECENT_TICK_MS);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
@@ -68,6 +70,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
 
       <section className="mine-part" aria-label={t.mine.needs}>
         {!waits && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}
+        {hint.shown && <Hint id="waiting" onDismiss={hint.dismiss} />}
         {needs.map((task, i) => <NeedCard key={task.id} task={task} isFirst={i === 0} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
       </section>
 

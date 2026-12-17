@@ -28,7 +28,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { api, type ChatLine, type Project, type State, type Task } from '../platform/api';
 import { showTaskThread } from '../platform/taskTab';
 import { FollowUpLine } from './FollowUpLine';
-import { useT } from '../platform/i18n';
+import { useT, type Dict } from '../platform/i18n';
 import { useVoice } from './useVoice';
 import { draftKey, keepDraft, QuoteSelection, quoted, SaidText, useUnsent } from './composing';
 import { Asides } from './Asides';
@@ -40,6 +40,8 @@ import { CutTurnCard } from './CutTurnCard';
 import { newRequestId, sendingOf, type Sending } from '../platform/requestId';
 import { chatLineId, useShownLine } from '../platform/chatPlace';
 import type { ListedPage } from '../platform/memoryList';
+import { FirstAsks } from './FirstAsks';
+import { Hint, useHint } from '../platform/Hint';
 
 interface Attachment { type: string; data: string; url: string }
 interface How { now?: boolean; after?: boolean }
@@ -203,6 +205,19 @@ const lastFailure = (lines: ChatLine[]): number | null => {
   return lines.slice(at + 1).findLast((line) => line.role === 'failure')?.id ?? null;
 };
 
+function ChatEmpty({ project, tasks, onPost }: { project: Project; tasks: Task[]; onPost: (text: string) => void }) {
+  const t = useT();
+  const fresh = tasks.length === 0;
+  return (
+    <div className="chat-empty">
+      <Text type="supporting" color="secondary">{t.chat.empty}</Text>
+      {fresh && <FirstAsks projectId={project.id} onPost={onPost} />}
+      <Button size="sm" variant={fresh ? 'ghost' : project.pipeline_id ? 'secondary' : 'primary'} label={t.chat.setup.label} onClick={() => onPost(t.chat.setup.text)} />
+      {!fresh && t.chat.examples.map((q) => <Button key={q} size="sm" label={q} onClick={() => onPost(q)} />)}
+    </div>
+  );
+}
+
 interface MessagesProps { project: Project; chat: Conversation; doing: LineDoing; pages: ListedPage[] | null; shown: number | null; onPost: (text: string) => void; onRetry: () => void; notify: (m: string) => void; queue: QueueActions; tasks: Task[] }
 function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify, queue, tasks }: MessagesProps) {
   const t = useT();
@@ -224,13 +239,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   return (
     <ChatMessageList density="compact" align="top" isStreaming={busy}>
       <StickyPrompt line={asked} />
-      {state === 'ready' && !lines.length && (
-        <div className="chat-empty">
-          <Text type="supporting" color="secondary">{t.chat.empty}</Text>
-          <Button size="sm" variant={project.pipeline_id ? 'secondary' : 'primary'} label={t.chat.setup.label} onClick={() => onPost(t.chat.setup.text)} />
-          {t.chat.examples.map((q) => <Button key={q} size="sm" label={q} onClick={() => onPost(q)} />)}
-        </div>
-      )}
+      {state === 'ready' && !lines.length && <ChatEmpty project={project} tasks={tasks} onPost={onPost} />}
       {state === 'failed' && <ChatSystemMessage>{t.chat.failed}</ChatSystemMessage>}
       {feed.top}
       {feed.shown.map(entry)}
@@ -244,6 +253,8 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
 
 const hasPicks = (...lists: (unknown[] | null)[]) => lists.some((list) => list !== null);
 const hasContext = (context: { screen: unknown; silent: unknown; about: unknown[] }) => !!context.screen || !!context.silent || context.about.length > 0;
+
+const placeholderOf = (t: Dict, busy: boolean, said: boolean) => (busy ? t.chat.busyKeys(MOD_KEY) : said ? t.chat.placeholder : t.chat.firstPlaceholder);
 
 function TryingChip({ name }: { name: string }) {
   const t = useT();
@@ -296,11 +307,13 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
     unsent.clear(); attachments.clear();
   }
   const trial = useTrying();
+  const modeHint = useHint('modes');
   const asked = useDraftAsked();
   useEffect(() => { const taken = asked ? takeDraft() : ''; if (taken) setDraft(taken); }, [asked, setDraft]);
   const mention = useMention(draft, setDraft, context);
   const slash = useSlash(draft, setDraft, project.id, chat.conversation, notify);
   const waveMode: WaveMode | null = !talk ? null : voice.speaking > 0 ? 'speaking' : busy ? 'thinking' : 'listening';
+  const drawerShown = [modeHint.shown, trial, waveMode, images.length, hasPicks(mention.found, slash.found), hasContext(context), chat.rewound, chat.asides.length].some(Boolean);
   const talkState = waveMode ? { speaking: t.chat.voiceSpeaking, thinking: t.chat.voiceThinking, listening: t.chat.voiceListening }[waveMode] : '';
 
   return (
@@ -318,9 +331,10 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
             isStopShown={busy}
             onStop={queue.stop}
             sendActions={<SendChoices shown={queue.offersNow} onNow={queue.sendNow} onAfter={queue.sendAfter} />}
-            placeholder={busy ? t.chat.busyKeys(MOD_KEY) : t.chat.placeholder}
-            drawer={trial || waveMode || images.length || hasPicks(mention.found, slash.found) || hasContext(context) || chat.rewound || chat.asides.length ? (
+            placeholder={placeholderOf(t, busy, chat.lines.length > 0)}
+            drawer={drawerShown ? (
               <>
+              {modeHint.shown && <Hint id="modes" onDismiss={modeHint.dismiss} />}
               {trial && <TryingChip name={trial.name} />}
               {waveMode && <VoiceWave mode={waveMode} label={talkState} />}
               <Asides asides={chat.asides} path={chat.path} notify={notify} />

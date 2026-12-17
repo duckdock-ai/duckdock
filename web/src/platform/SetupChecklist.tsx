@@ -18,6 +18,11 @@ export function useSetup(stamp: string) {
   return { status, load };
 }
 
+export function useSetupOpen(stamp: string): number {
+  const { status } = useSetup(stamp);
+  return status ? status.steps.filter((step) => step.required && step.state !== SETUP_STATE.done).length : 0;
+}
+
 export const putIntroAway = (away: boolean) => api('/settings', 'PATCH', { [LATER]: away ? 'on' : 'off' });
 
 function StepMark({ step, n }: { step: SetupStep; n: number }) {
