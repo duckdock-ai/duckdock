@@ -33,6 +33,9 @@ import { api, type ChatLine, type Project, type State, type Task } from '../plat
 import { showTaskThread } from '../platform/taskTab';
 import { FollowUpLine } from './FollowUpLine';
 import { useT } from '../platform/i18n';
+import { NavIcon } from '../platform/icons';
+import { isPictureName, isPictureType, MAX_ATTACHED, MAX_ATTACHED_BYTES, shownName } from '../../../server/src/chat/attached.shared';
+import { sizeText } from '../projects/CodeChrome';
 import { inComposer } from '../platform/keys';
 import { useVoice } from './useVoice';
 import { draftKey, keepDraft, QuoteSelection, quoted, SaidText, useUnsent } from './composing';
@@ -46,37 +49,38 @@ import { newRequestId, sendingOf, type Sending } from '../platform/requestId';
 import { chatLineId, useShownLine } from '../platform/chatPlace';
 import type { ListedPage } from '../platform/memoryList';
 
-interface Attachment { type: string; data: string; url: string }
+interface Attachment { type: string; data: string; url: string; name: string; size: number }
 interface How { now?: boolean; after?: boolean }
 const ASIDE_WORD = '/btw ';
-const MAX_IMAGES = 6;
-const MAX_BYTES = 5_242_880;
 const THUMB_KEY_CHARS = 40;
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
-const readImage = (file: File) => new Promise<Attachment>((resolve, reject) => {
+const readFile = (file: File) => new Promise<Attachment>((resolve, reject) => {
   const reader = new FileReader();
   reader.onerror = () => reject(reader.error);
-  reader.onload = () => { const url = String(reader.result); resolve({ type: file.type, url, data: url.slice(url.indexOf(',') + 1) }); };
+  reader.onload = () => { const url = String(reader.result); resolve({ type: file.type, url, data: url.slice(url.indexOf(',') + 1), name: file.name, size: file.size }); };
   reader.readAsDataURL(file);
 });
+const BASE64_BYTES = 0.75;
+const returnedOf = (back: { type: string; data: string; name?: string }): Attachment => ({ type: back.type, data: back.data, name: back.name ?? '', size: Math.round(back.data.length * BASE64_BYTES), url: `data:${back.type};base64,${back.data}` });
 
 function useAttachments(notify: (m: string) => void) {
   const t = useT();
   const [images, setImages] = useState<Attachment[]>([]);
   const addFiles = (files: Iterable<File>) => {
-    const picked = [...files].filter((f) => f.type.startsWith('image/'));
+    const picked = [...files];
     if (!picked.length) return false;
-    if (picked.some((f) => f.size > MAX_BYTES)) notify(t.chat.imageTooBig);
-    if (images.length + picked.length > MAX_IMAGES) notify(t.chat.imageLimit);
-    void Promise.all(picked.filter((f) => f.size <= MAX_BYTES).map(readImage))
-      .then((added) => setImages((list) => [...list, ...added].slice(0, MAX_IMAGES)))
+    const tooBig = picked.filter((f) => f.size > MAX_ATTACHED_BYTES);
+    if (tooBig.length) notify(t.chat.fileTooBig(tooBig.map((f) => f.name).join(', ')));
+    if (images.length + picked.length > MAX_ATTACHED) notify(t.chat.fileLimit);
+    void Promise.all(picked.filter((f) => f.size <= MAX_ATTACHED_BYTES).map(readFile))
+      .then((added) => setImages((list) => [...list, ...added].slice(0, MAX_ATTACHED)))
       .catch((e) => notify(String(e?.message ?? e)));
     return true;
   };
   const removeAt = (i: number) => setImages((list) => list.filter((_, at) => at !== i));
   const clear = () => setImages([]);
-  const putBack = (back: { type: string; data: string }[]) => setImages((list) => [...list, ...back.map((b) => ({ ...b, url: `data:${b.type};base64,${b.data}` }))].slice(0, MAX_IMAGES));
+  const putBack = (back: { type: string; data: string; name?: string }[]) => setImages((list) => [...list, ...back.map(returnedOf)].slice(0, MAX_ATTACHED));
   return { images, addFiles, removeAt, clear, putBack };
 }
 
@@ -131,11 +135,9 @@ function Attachments({ images, onRemove }: { images: Attachment[]; onRemove: (i:
   if (!images.length) return null;
   return (
     <div className="chat-attachments">
-      {images.map((image, i) => (
-        <button key={image.url.slice(-THUMB_KEY_CHARS) + i} className="chat-thumb" title={t.chat.removeImage} aria-label={t.chat.removeImage} onClick={() => onRemove(i)}>
-          <img src={image.url} alt="" />
-        </button>
-      ))}
+      {images.map((image, i) => (isPictureType(image.type)
+        ? <button key={image.url.slice(-THUMB_KEY_CHARS) + i} className="chat-thumb" title={t.chat.removeImage} aria-label={t.chat.removeImage} onClick={() => onRemove(i)}><img src={image.url} alt="" /></button>
+        : <button key={image.name + i} className="chat-file" title={t.chat.removeFile(image.name)} aria-label={t.chat.removeFile(image.name)} onClick={() => onRemove(i)}><NavIcon name="fileText" /><span className="chat-file-name">{image.name}</span><span className="chat-file-size">{sizeText(image.size)}</span></button>))}
     </div>
   );
 }
@@ -147,7 +149,6 @@ interface ToolsProps { context: ReturnType<typeof useChatContext>; voice: Return
 function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsProps) {
   const t = useT();
   const { dictation, talk } = voice;
-  const voiceItem = (lang: string, label: string) => ({ label: `${voice.voice === lang ? '✓ ' : ''}${label}`, onClick: () => voice.setVoice(lang) });
   return (
     <>
       <DropdownMenu
@@ -160,7 +161,6 @@ function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsP
           { label: t.services.title, onClick: () => onSettings('services') },
           { label: t.settings.skills, onClick: () => onSettings('skills') },
           { label: t.settings.project, onClick: () => onSettings('project') },
-          { type: 'section', title: t.chat.voiceLanguage, items: [voiceItem('', t.chat.voiceAuto), voiceItem('ru-RU', 'Русский'), voiceItem('en-US', 'English')] },
         ]}
       />
       <ChatDictationButton dictation={dictation} label={t.chat.dictate} isHiddenWhenUnsupported />
@@ -284,7 +284,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
 
   const unsentSend = useRef<Sending | null>(null);
   function post(text: string, attached: Attachment[], how: How = {}) {
-    const body = { text, images: attached.map(({ type, data }) => ({ type, data })), trying: tryingIds(), now: how.now === true, after: how.after === true };
+    const body = { text, images: attached.map(({ type, data, name }) => ({ type, data, name })), trying: tryingIds(), now: how.now === true, after: how.after === true };
     const sending = sendingOf(unsentSend.current, JSON.stringify(body), newRequestId);
     unsentSend.current = sending;
     return api(chat.path, 'POST', { ...body, looking: context.payload(), request_id: sending.id })
@@ -364,7 +364,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
       </div>
       <CommandsPalette isOpen={palette} onClose={() => setPalette(false)} deps={slashDeps} />
       <QuoteSelection onQuote={(text) => setDraft((d) => `${d.trim() ? `${d.trimEnd()}\n\n` : ''}${quoted(text)}`)} />
-      <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => { addFiles(e.target.files ?? []); e.target.value = ''; }} />
+      <input ref={picker} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files ?? []); e.target.value = ''; }} />
     </div>
     <ContextPanel project={project} state={dock} me={me} lines={chat.lines} mode={lead.mode} tasks={tasks} onCompose={setDraft} notify={notify} />
     </div>
@@ -443,7 +443,7 @@ function Line({ line, doing, pages, shown, past = false, onRetry }: LineProps) {
       <ChatMessageBubble variant={mine ? 'filled' : 'ghost'}>
         {images.length > 0 && (
           <span className="chat-images">
-            {images.map((name) => <a key={name} href={`/api/chat-images/${name}`} target="_blank" rel="noreferrer"><img src={`/api/chat-images/${name}`} alt="" loading="lazy" /></a>)}
+            {images.map((name) => <a key={name} href={`/api/chat-images/${name}`} target="_blank" rel="noreferrer" className={isPictureName(name) ? undefined : 'chat-file'}>{isPictureName(name) ? <img src={`/api/chat-images/${name}`} alt="" loading="lazy" /> : <><NavIcon name="fileText" /><span className="chat-file-name">{shownName(name)}</span></>}</a>)}
           </span>
         )}
         {mine ? <SaidText text={line.text} /> : <AgentText text={line.text} past={past} />}

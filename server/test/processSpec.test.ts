@@ -7,7 +7,7 @@ import { filesInFolder } from '../src/admin/processFormat.js';
 import { yamlFormat } from '../src/admin/processYaml.js';
 import { resolveLayer } from '../src/admin/processLayers.js';
 import { run } from '../src/platform/command.js';
-import { getLanguage, setLanguage } from '../src/platform/i18n.js';
+
 import '../src/tasks/taskCommands.js';
 import { seedRuleSets } from '../src/flows/ruleCommands.js';
 import { repository } from './instance.js';
@@ -17,9 +17,8 @@ const operator = { kind: 'operator' } as const;
 const SPEC = join(import.meta.dir, '..', '..', 'spec', 'process');
 const ERROR_FILE = 'error.txt';
 const repos: string[] = [];
-const was = getLanguage();
-beforeAll(() => { setLanguage('en'); seedRuleSets(); });
-afterAll(() => { setLanguage(was); for (const dir of repos) rmSync(dir, { recursive: true, force: true }); });
+beforeAll(() => { seedRuleSets(); });
+afterAll(() => { for (const dir of repos) rmSync(dir, { recursive: true, force: true }); });
 
 const casesIn = (folder: string) => readdirSync(join(SPEC, folder)).map((name) => ({ name, dir: join(SPEC, folder, name) }));
 

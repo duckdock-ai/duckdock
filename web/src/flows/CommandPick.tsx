@@ -44,7 +44,7 @@ interface Props { shared: { label: string; description: string | undefined; valu
 function commandWords(t: Dict, command: string): FieldWords {
   return (field) => {
     const kind = kindOfParam(command, field.id);
-    return { label: kind ? t.flow.params.kinds[kind] ?? field.id : t.flow.params.names[field.id] ?? field.id, hint: wordsIn(field.words, 'en')?.hint, example: undefined };
+    return { label: kind ? t.flow.params.kinds[kind] ?? field.id : t.flow.params.names[field.id] ?? field.id, hint: wordsIn(field.words)?.hint, example: undefined };
   };
 }
 

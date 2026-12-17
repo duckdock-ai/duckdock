@@ -1,9 +1,9 @@
 import { useEffect, useState, type AnimationEvent, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { api, type Project, type State } from '../platform/api';
+import type { Project, State } from '../platform/api';
 import { NavIcon, type IconName } from '../platform/icons';
-import { LANGUAGES, useT } from '../platform/i18n';
+import { useT } from '../platform/i18n';
 import type { View } from '../platform/route';
 import { chooseTheme, THEMES, useThemeChoice } from '../platform/theme';
 import { putIntroAway } from '../platform/SetupChecklist';
@@ -32,15 +32,11 @@ export interface FirstRunProps { state: State; project: Project | undefined; onL
 function Yours() {
   const t = useT();
   const theme = useThemeChoice();
-  const language = t.lang;
   return (
     <div className="intro-yours">
       <span className="intro-overline">{t.firstRun.yours}</span>
       <SegmentedControl label={t.settings.theme} size="sm" value={theme} onChange={(v) => { const picked = THEMES.find((one) => one === v); if (picked) chooseTheme(picked); }}>
         {THEMES.map((one) => <SegmentedControlItem key={one} value={one} label={t.settings.themes[one]} />)}
-      </SegmentedControl>
-      <SegmentedControl label={t.app.language} size="sm" value={language} onChange={(v) => { if (v !== language) void api('/settings', 'PATCH', { language: v }); }}>
-        {LANGUAGES.map((one) => <SegmentedControlItem key={one.value} value={one.value} label={one.label} />)}
       </SegmentedControl>
     </div>
   );

@@ -8,14 +8,13 @@ import { MACHINE_PERSON } from '../src/people/notifySettings.js';
 import { DELIVERY_BACKOFF_MS, DELIVERY_STALE_MS, attemptDelivery, deliveryRetry, recoverDeliveries, watchChatDelivery } from '../src/notify/deliveries.js';
 import { deliverDigest } from '../src/notify/digest.js';
 import { run, type PersonRef } from '../src/platform/command.js';
-import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
+import { m } from '../src/platform/i18n.js';
 import { until } from './instance.js';
 
 const SETTLE_MS = 10_000;
 const SERVICE = 'test-chat';
 const CHANNEL = 'C1';
 const SENT_TS = '1700000000.000100';
-const before = getLanguage();
 const said: string[] = [];
 let answer: () => Response = () => Response.json({ ok: true, ts: SENT_TS, channel: CHANNEL });
 const chat = Bun.serve({
@@ -33,13 +32,11 @@ const connection = createServiceConnection({ service: SERVICE, name: 'Team chat'
 let subjects = 0;
 
 beforeAll(() => {
-  setLanguage('en');
   watchChatDelivery();
   notifyStore.save(MACHINE_PERSON, { chat: JSON.stringify({ connection, channel: CHANNEL }), kinds: JSON.stringify({ problem: { chat: true }, digest: { chat: true } }), quiet: JSON.stringify({ on: false, from: '22:00', to: '08:00' }) });
 });
 afterAll(() => {
   for (let at = 1; at <= subjects; at += 1) settle(`deliveries:${at}`);
-  setLanguage(before);
   deleteServiceConnection(connection);
   removeService();
   void chat.stop(true);

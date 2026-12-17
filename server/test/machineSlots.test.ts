@@ -8,7 +8,7 @@ import { PASS } from '../src/flows/steps.js';
 import { STEP } from '../src/shapes/steps.shared.js';
 import { MACHINE_SLOTS_MAX, MACHINE_SLOTS_MIN, MEMORY_RECHECK_MS, measureMemoryWith, sampleMemory, slotsByMemory } from '../src/flows/machineSlots.js';
 import { availableMemory } from '../src/platform/machine.js';
-import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
+import { m } from '../src/platform/i18n.js';
 import { GIB } from '../src/platform/units.js';
 import { until } from './instance.js';
 import { run } from '../src/platform/command.js';
@@ -17,17 +17,15 @@ import { configSet } from '../src/settings/config.js';
 const SETTLE_MS = 30_000;
 const PLENTY = 64 * GIB;
 const SCARCE = GIB / 2;
-const before = getLanguage();
 const folders: string[] = [];
 let free = PLENTY;
 let failing = false;
 
 beforeAll(async () => {
-  setLanguage('en');
   measureMemoryWith(async () => { if (failing) throw new Error('no reading'); return free; });
   await sampleMemory();
 });
-afterAll(() => { setLanguage(before); measureMemoryWith(availableMemory); for (const one of folders) rmSync(one, { recursive: true, force: true }); });
+afterAll(() => { measureMemoryWith(availableMemory); for (const one of folders) rmSync(one, { recursive: true, force: true }); });
 async function machineAtRest() {
   const park = () => { for (const p of listProjects()) for (const t of [...readyTasks(p.id), ...runningTasks(p.id)]) setTask(t.id, { status: 'backlog' }); };
   await until(async () => { park(); return listProjects().every((p) => runningTasks(p.id).length === 0) ? true : undefined; }, SETTLE_MS, 'the runs to end');

@@ -6,7 +6,7 @@ const schema = {
   type: 'object',
   required: ['prompt', 'style'],
   properties: {
-    prompt: { type: 'string', title: 'Prompt', 'x-duckdock-widget': 'long', 'x-duckdock-words': { ru: { title: 'Описание' } } },
+    prompt: { type: 'string', title: 'Prompt', 'x-duckdock-widget': 'long', 'x-duckdock-words': { en: { title: 'Description' } } },
     style: { type: 'string', enum: ['low poly', 'realistic'], default: 'low poly' },
     count: { type: 'integer', minimum: 1, maximum: 8 },
     textured: { type: 'boolean', default: true },
@@ -18,10 +18,9 @@ const schema = {
 };
 
 test('a JSON Schema becomes form fields with kinds, words and rules', () => {
-  const fields = fieldsOf(schema, 'ru');
+  const fields = fieldsOf(schema, 'en');
   expect(fields.map((f) => [f.id, f.kind])).toEqual([['prompt', 'long'], ['style', 'choice'], ['count', 'integer'], ['textured', 'boolean'], ['material', 'text'], ['references', 'files'], ['tags', 'choices'], ['due', 'date']]);
-  expect(fields[0]?.title).toBe('Описание');
-  expect(fieldsOf(schema, 'en')[0]?.title).toBe('Prompt');
+  expect(fields[0]?.title).toBe('Description');
   expect(fields.find((f) => f.id === 'references')?.accept).toBe('image/*');
   expect(fields.find((f) => f.id === 'tags')?.choices.map((c) => c.value)).toEqual(['game', 'print']);
   expect(startingValues(fields)).toEqual({ style: 'low poly', textured: true });
@@ -32,7 +31,7 @@ test('a JSON Schema becomes form fields with kinds, words and rules', () => {
 
 test('values are checked against the schema, hidden fields are dropped', () => {
   expect(checkedValues(schema, { prompt: 'a chair', style: 'realistic', count: 2, textured: false, material: 'oak' })).toEqual({ prompt: 'a chair', style: 'realistic', count: 2, textured: false });
-  expect(() => checkedValues(schema, { style: 'realistic' })).toThrow(/Prompt/);
+  expect(() => checkedValues(schema, { style: 'realistic' })).toThrow(/Description/);
   expect(() => checkedValues(schema, { prompt: 'x', style: 'cartoon' })).toThrow();
   expect(() => checkedValues(schema, { prompt: 'x', style: 'realistic', count: 20 })).toThrow();
   expect(checkedValues(undefined, { anything: 1 })).toEqual({});

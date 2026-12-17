@@ -1,4 +1,4 @@
-import { type AnySQLiteColumn, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { type AnySQLiteColumn, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 export const people = sqliteTable('people', {
     id: text().primaryKey(),
@@ -69,3 +69,13 @@ export type BrowserKey = typeof browserKeys.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
 export type NotifySettingsRow = typeof notifySettings.$inferSelect;
 export type PeopleLogEntry = typeof peopleLog.$inferSelect;
+
+export const snoozes = sqliteTable('snoozes', {
+    person_id: text().notNull(),
+    kind: text().notNull(),
+    item: text().notNull(),
+    project_id: text().notNull().default(''),
+    until: integer().notNull(),
+    created: integer().notNull(),
+}, (table) => [primaryKey({ columns: [table.person_id, table.kind, table.item] })]);
+export type SnoozeRow = typeof snoozes.$inferSelect;

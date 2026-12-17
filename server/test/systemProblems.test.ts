@@ -9,7 +9,7 @@ import { applyDefaultRules, seedRuleSets } from '../src/flows/ruleCommands.js';
 import { fingerprintOf, problemProbe, runFailedOf } from '../src/flows/systemProblems.js';
 import { problemResolve } from '../src/improve/problems.js';
 import { run } from '../src/platform/command.js';
-import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
+import { m } from '../src/platform/i18n.js';
 import { ON_BY_DEFAULT } from '../src/shapes/ruleDefaults.shared.js';
 import { anthropicError, fakeModel, json, type Reply } from './fakeModel.js';
 import { until } from './instance.js';
@@ -17,19 +17,17 @@ import '../src/flows/rules.js';
 
 const SETTLE_MS = 60_000;
 const operator = { kind: 'operator' } as const;
-const before = getLanguage();
 const folders: string[] = [];
 const PROXY_DOWN = anthropicError(400, 'invalid_request_error', 'the proxy at /srv/proxy/7f3a9c21e4 is down (request 123456)');
 let reply: Reply = PROXY_DOWN;
 const MODELS = { data: [{ id: 'fake', type: 'model' }] };
 const model = fakeModel([], (request) => (new URL(request.url).pathname.endsWith('/models') ? json(200, MODELS)(request) : reply(request)));
 
-beforeAll(() => { setLanguage('en'); seedRuleSets(); });
+beforeAll(() => { seedRuleSets(); });
 const made: string[] = [];
 afterAll(() => {
   for (const problem of openSystemProblems()) liftProblem(problem, 'test');
   for (const id of made) deleteConnection(id);
-  setLanguage(before);
   model.stop();
   for (const one of folders) rmSync(one, { recursive: true, force: true });
 });
