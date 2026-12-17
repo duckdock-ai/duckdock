@@ -4,6 +4,7 @@ import { BWRAP_RUNNER_PLACE } from '../agents/adapters/duckdock/linuxSandbox.js'
 import { existsSync, lstatSync, mkdirSync, readdirSync } from 'node:fs';
 import { real } from '../agents/adapters/duckdock/scope.js';
 import { PATCH_TOOL, patchPaths } from '../agents/adapters/duckdock/patchText.js';
+import { SEARCH_TOOL } from '../agents/adapters/duckdock/webSearch.js';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach, type ShutReads } from '../agents/adapters/types.js';
@@ -45,7 +46,6 @@ export function nodeCredentials(user: string, prefixes: string[] = SYSTEM_NODE_P
 const READ_TOOLS: Record<string, string> = { Read: 'file_path', NotebookRead: 'notebook_path', Grep: 'path', Glob: 'path', LS: 'path' };
 
 const URL_TOOLS = new Set(['WebFetch', 'mcp__playwright__browser_navigate']);
-const SEARCH_TOOL = 'WebSearch';
 const HTTP_DEFAULT_PORT = 80;
 const HTTPS_DEFAULT_PORT = 443;
 export const LOCAL_RULE = 'localhost';
@@ -91,7 +91,7 @@ function hostVerdict(host: string, at: Guarded): GuardVerdict {
   return { allow: false, reason: m().denyHost(host), host: name };
 }
 function webVerdict(tool: string, input: Record<string, unknown>, at: Guarded): GuardVerdict | null {
-  if (tool === SEARCH_TOOL) return at.hosts ? { allow: false, reason: m().denyWebSearch } : null;
+  if (tool === SEARCH_TOOL) return at.hosts ? { allow: false, reason: m().denyWebSearch, search: String(input.query ?? '').trim() } : null;
   if (tool === NETWORK_ASK) return hostVerdict(hostAsked(input), at);
   return URL_TOOLS.has(tool) ? hostVerdict(hostOfUrl(input.url), at) : null;
 }

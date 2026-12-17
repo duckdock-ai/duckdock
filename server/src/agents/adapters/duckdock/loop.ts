@@ -14,7 +14,7 @@ import { offerOf, shownCall, unwrapped } from './deferral.js';
 import { openSession, type SessionStore } from './sessionStore.js';
 import { loops } from './repetition.js';
 import { capped, resultChars, turnBudget, type TurnBudget } from './toolOutput.js';
-import { callsOf, textOf, ModelError, ModelLimited, PERSON_WAIT_CACHE_TTL, type Answer, type JsonObjectSchema, type Message, type ModelLimits, type ModelPort, type Part, type Picture, type ToolDecl, type TurnEvent } from './transcript.js';
+import { callsOf, textOf, ModelError, ModelLimited, PERSON_WAIT_CACHE_TTL, type Usage, type Answer, type JsonObjectSchema, type Message, type ModelLimits, type ModelPort, type Part, type Picture, type ToolDecl, type TurnEvent } from './transcript.js';
 
 export const TOOL_ERROR_CHARS = 2048;
 export const EMPTY_ANSWER_NOTE = 'Your last answer was empty. Continue the task, or say what you finished and why.';
@@ -24,7 +24,7 @@ export const STOPPED_TOOL = 'The run was stopped before this tool ran.';
 export const PREFIX_MISMATCH = 'prefix_binding_mismatch';
 export const WITHDRAWN_TOOL = 'This tool is not available in this run. Go on without it.';
 
-export interface ToolAnswer { text: string; isError?: boolean; pictures?: Picture[] }
+export interface ToolAnswer { text: string; isError?: boolean; pictures?: Picture[]; spent?: Usage }
 export interface LoopTool {
   name: string;
   guardName?: string;
@@ -136,6 +136,7 @@ async function callTool(run: Run, call: ToolCall): Promise<Ran> {
 async function ranTool(run: Run, tool: LoopTool, parsed: Record<string, unknown>, id: string): Promise<ToolResult> {
   try {
     const answer = await tool.run(parsed, run.spec.signal);
+    if (answer.spent) run.meter.spentByTool(answer.spent);
     return { type: 'tool_result', id, text: answer.text, isError: answer.isError ?? false, pictures: answer.pictures ?? [] };
   } catch (error) {
     return failure(id, error instanceof Error ? error.message : String(error));
@@ -166,6 +167,7 @@ async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEven
   if (calls.every((c) => run.tools.get(c.name)?.parallel === true)) {
     const all = (await Promise.all(calls.map((c) => callTool(run, c)))).map((ran) => fitted(run, ran, budget));
     for (const r of all) yield resultEvent(run, r);
+    if (run.meter.takeToolSpent()) yield { type: 'pulse', pulse: run.meter.pulse() };
     return all;
   }
   const results: ToolResult[] = [];
@@ -174,6 +176,7 @@ async function* callTools(run: Run, calls: ToolCall[]): AsyncGenerator<AgentEven
     yield resultEvent(run, r);
     results.push(r);
   }
+  if (run.meter.takeToolSpent()) yield { type: 'pulse', pulse: run.meter.pulse() };
   return results;
 }
 

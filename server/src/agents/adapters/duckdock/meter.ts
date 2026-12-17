@@ -1,6 +1,6 @@
 import type { Pulse } from '../../pulse.shared.js';
 import { promptTally } from '../../pulse.js';
-import type { TurnEvent } from './transcript.js';
+import type { TurnEvent, Usage } from './transcript.js';
 
 export function turnMeter(started = Date.now()) {
   let settled = 0;
@@ -8,6 +8,7 @@ export function turnMeter(started = Date.now()) {
   const prompt = promptTally();
   let thinking: number | null = null;
   let thought = 0;
+  let toolSpent = false;
   const think = (on: boolean): boolean => {
     if (on) { thinking = Date.now(); return true; }
     if (thinking === null) return false;
@@ -30,6 +31,16 @@ export function turnMeter(started = Date.now()) {
         }
         default: { const unknown: never = ev; return unknown; }
       }
+    },
+    spentByTool(usage: Usage) {
+      settled += usage.output;
+      prompt.add(usage.input, usage.cacheRead, usage.cacheWrite, usage.cacheWriteHour ?? 0);
+      toolSpent = true;
+    },
+    takeToolSpent(): boolean {
+      const was = toolSpent;
+      toolSpent = false;
+      return was;
     },
     pulse: (): Pulse => ({ started, tokens: settled + current, ...prompt.shown(), thinking, thought }),
   };
