@@ -13,7 +13,6 @@ import { reach } from './reach.js';
 import { taskApprove } from './reviewCommands.js';
 
 const governing = (task: Task): Task | undefined => governingOf(task, getTask);
-export const autonomyOf = (task: Task): Exclude<Autonomy, ''> => governing(task)?.autonomy || 'supervised';
 
 function stepsUnder(task: Task): Task[] {
   return task.kind === 'epic' ? epicTasks(task.id) : [task];
@@ -37,6 +36,7 @@ export const taskSetAutonomy = define({
     if (autonomy === AUTONOMOUS) mayRunAlone(task, actor);
     setTask(task.id, { autonomy, autonomy_by: autonomy === AUTONOMOUS ? signedBy(personOf(actor)) : '' });
     addEvent(task.id, 'system', 'dock', m().autonomySet(m().autonomyNames[autonomy || 'inherit'] ?? '', personOf(actor)?.name ?? m().moverPerson));
+    for (const one of stepsUnder(task)) void goOnAlone(one.id);
     return getTask(task.id) ?? task;
   },
   touches: ({ id }) => [{ kind: 'task', id, act: 'changes' }],
