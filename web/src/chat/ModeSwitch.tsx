@@ -3,11 +3,17 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { LEAD_MODES, nextLeadMode, type LeadMode } from '../../../server/src/platform/leadModes.shared';
 import { api } from '../platform/api';
-import { useT } from '../platform/i18n';
+import { useT, type Dict } from '../platform/i18n';
 
 interface Listed { list: { id: string; mode: string; mine: boolean }[] }
 const CONVERSATIONS_CHANGED = 'duckdock-conversations';
 const modeOf = (value: string | undefined): LeadMode => LEAD_MODES.find((mode) => mode === value) ?? 'read';
+
+const MODE_WORDS: Record<string, LeadMode> = { discuss: 'read', plan: 'ask', do: 'auto' };
+export const modeNamed = (t: Dict, word: string): LeadMode | undefined => {
+  const said = word.trim().toLowerCase();
+  return said ? LEAD_MODES.find((mode) => mode === said || t.chat.modes[mode].title.toLowerCase() === said) ?? MODE_WORDS[said] : undefined;
+};
 
 export interface LeadModeState { mode: LeadMode | null; mine: boolean; pick: (value: string) => void; cycle: () => void }
 

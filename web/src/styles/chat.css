@@ -311,3 +311,9 @@ button.chat-file:hover, button.chat-file:focus-visible { border-color: var(--col
 a.chat-file:hover { border-color: var(--color-border-emphasized); }
 .chat-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-file-size { flex: none; color: var(--color-text-secondary); }
+.slash-box { position: relative; z-index: 3; }
+.slash-list { max-height: 320px; margin-bottom: 0; }
+.slash-heading { padding: var(--spacing-2) var(--spacing-2) 2px; color: var(--color-text-secondary); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.slash-args { color: var(--color-text-secondary); }
+.slash-keys { margin: 2px var(--spacing-3) var(--spacing-1); color: var(--color-text-secondary); font-size: 11.5px; }
+.palette-row { display: flex; align-items: baseline; gap: var(--spacing-3); min-width: 0; }
