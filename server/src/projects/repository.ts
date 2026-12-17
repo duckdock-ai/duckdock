@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { branchesOf, git } from '../platform/git.js';
 import { readJson } from '../platform/stored.js';
+import type { Starter } from './starters.shared.js';
 
 export interface Suggested { prepare: string; check: string; from: string }
 export interface RepositoryFacts {
@@ -95,6 +96,17 @@ const KINDS: ((repo: string) => Suggested | null)[] = [
 export function suggestedCommands(repo: string): Suggested | null {
   const found = KINDS.map((kind) => kind(repo)).filter((s): s is Suggested => s !== null);
   return found.find((s) => s.check) ?? found[0] ?? null;
+}
+
+const MAX_STARTERS = 3;
+const RULE_FILES = ['AGENTS.md', 'CLAUDE.md'];
+const GIT_FOLDER = '.git';
+
+export function startersOf(repo: string): Starter[] {
+  const empty = !existsSync(repo) || readdirSync(repo).every((name) => name === GIT_FOLDER);
+  if (empty) return ['plan'];
+  const wanted: Starter[] = [...(RULE_FILES.some((file) => has(repo, file)) ? [] : ['agents' as const]), ...(suggestedCommands(repo)?.check ? ['tests' as const] : []), 'explain'];
+  return wanted.slice(0, MAX_STARTERS);
 }
 
 export async function repositoryFacts(repo: string, base: string): Promise<RepositoryFacts> {

@@ -115,7 +115,7 @@ A connection points to a model provider and a way to sign in.
 | `api_key` | An API key. |
 | `endpoint` | Your own address, with a list of models and an optional key. |
 
-Connections are made in the [introduction](../getting-started/introduction.md#2-connect-a-model) or under
+Connections are made in the [introduction](../getting-started/introduction.md#1-connect-a-model) or under
 <Label>Settings › Models</Label>. Keys are never taken in the chat: the lead agent reads the connections and
 opens the models screen for you. Which providers there are, and how to connect OpenAI-compatible servers and
 local models, is in [Providers and local models](../guides/providers-and-local-models.md).

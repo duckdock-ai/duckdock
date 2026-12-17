@@ -35,6 +35,7 @@ const hub = {
   lists: 0,
   notModified: 0,
   graphql: 0,
+  writes: [] as string[],
 };
 
 const restOf = (p: FakePull) => ({
@@ -52,6 +53,7 @@ const ALIAS = /n(\d+): pullRequest\(number: (\d+)\)/g;
 const graphql = async (request: Request) => {
   hub.graphql += 1;
   const { query } = z.object({ query: z.string() }).parse(await request.json());
+  if (query.includes('closingIssuesReferences')) return Response.json({ data: { repository: { pullRequest: { closingIssuesReferences: { nodes: [{ number: 3, state: 'OPEN', repository: { nameWithOwner: 'duck/pond' } }] } } } } });
   const asked = [...query.matchAll(ALIAS)].map((found) => Number(found[1]));
   return Response.json({ data: { repository: Object.fromEntries(asked.map((n) => { const found = hub.pulls.find((p) => p.number === n); return [`n${n}`, found ? detailsOf(found) : null]; })) } });
 };
@@ -64,13 +66,14 @@ const pulls = (url: URL, request: Request) => {
 };
 const host = Bun.serve({
   hostname: '127.0.0.1', port: 0,
-  fetch: (request) => {
+  fetch: async (request) => {
     const url = new URL(request.url);
     if (!request.headers.get('authorization')?.includes('made-up')) return Response.json({ message: 'Bad credentials' }, { status: 401 });
     if (url.pathname === '/user') return Response.json({ login: 'duck' });
     if (url.pathname === '/moved') return new Response(null, { status: 302, headers: { location: 'https://example.invalid/' } });
     if (url.pathname === '/graphql' && request.method === 'POST') return graphql(request);
     if (url.pathname === '/repos/duck/pond/pulls') return pulls(url, request);
+    if (request.method === 'POST' || request.method === 'PATCH') { hub.writes.push(`${request.method} ${url.pathname} ${await request.text()}`); return Response.json({}); }
     const one = /^\/repos\/duck\/pond\/pulls\/(\d+)$/.exec(url.pathname);
     const found = one ? hub.pulls.find((p) => p.number === Number(one[1])) : undefined;
     return found ? Response.json(restOf(found)) : Response.json({ message: 'Not Found' }, { status: 404 });
@@ -241,6 +244,25 @@ test('a pull request opened from a task branch after the task joins that task, a
   const shown = await taskOf(task.id);
   expect(shown?.pulls.map((p) => [p.number, p.origin])).toEqual([[12, 'branch']]);
   expect((await listed('inbox')).pulls.map((p) => p.number)).toContain(11);
+}, TEST_WITHIN_MS);
+
+test('dropping a task closes its pull request and the issue it would close with the reason, and archives the task', async () => {
+  const painted = (await dock.get('/api/state', stateShape)).tasks.find((t) => t.title === 'Paint the dock');
+  const facts = await dock.call('task.catch_up', { id: painted?.id ?? '' }, z.object({ pulls: z.array(z.object({ number: z.number(), state: z.string() })), other_pulls: z.array(z.object({ number: z.number() })), base: z.object({ ref: z.string(), behind: z.number() }).nullable() }));
+  expect(facts.pulls).toEqual([{ number: 12, state: 'open' }]);
+  expect(facts.other_pulls.map((p) => p.number)).toContain(8);
+  expect(facts.base).toMatchObject({ ref: 'main', behind: 0 });
+  const dropped = await dock.call('task.drop', { id: painted?.id ?? '', reason: 'Already solved by #9' }, z.object({ dropped: z.boolean(), problems: z.array(z.string()) }));
+  expect(dropped).toEqual({ dropped: true, problems: [] });
+  const comment = JSON.stringify({ body: 'Closed by DuckDock: Already solved by #9' });
+  expect(hub.writes).toEqual([
+    `POST /repos/duck/pond/issues/12/comments ${comment}`,
+    'PATCH /repos/duck/pond/pulls/12 {"state":"closed"}',
+    `POST /repos/duck/pond/issues/3/comments ${comment}`,
+    'PATCH /repos/duck/pond/issues/3 {"state":"closed","state_reason":"not_planned"}',
+  ]);
+  const raw = await dock.get('/api/state', z.object({ tasks: z.array(z.object({ id: z.string(), status: z.string(), archived: z.number().nullable() })) }));
+  expect(raw.tasks.find((t) => t.id === painted?.id)).toMatchObject({ status: 'done', archived: expect.any(Number) });
 }, TEST_WITHIN_MS);
 
 test('a service that answers with a redirect is refused rather than followed', async () => {

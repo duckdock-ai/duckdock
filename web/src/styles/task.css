@@ -289,3 +289,8 @@
 .task-glance-more { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .now-bar { align-items: center; gap: var(--spacing-3); }
 .thread-waits { display: flex; flex-direction: column; gap: var(--spacing-2); margin-block: var(--spacing-2); }
+.catch-up-note { display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); box-shadow: inset 3px 0 0 var(--color-border-blue); }
+.task-col > .catch-up-note { flex: none; margin: var(--spacing-4) var(--spacing-5) 0; }
+.catch-up-wide, .catch-up-narrow { display: inline-flex; flex: none; }
+.catch-up-narrow { display: none; }
+@container task (max-width: 559px) { .catch-up-wide { display: none; } .catch-up-narrow { display: inline-flex; } }
