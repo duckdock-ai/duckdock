@@ -1,0 +1,62 @@
+import { expect, test } from 'bun:test';
+import { createConversation, getChatMessage, createProject, getConversation, getTask, listEvents, setTask, type Status } from '../src/db.js';
+import { CommandError, run, type Actor } from '../src/platform/command.js';
+import { taskCreate, taskUpdate } from '../src/tasks/taskCommands.js';
+import { taskDiscuss } from '../src/tasks/taskDiscuss.js';
+import { takeDecided } from '../src/people/attention.js';
+import { STATUS_EVENT, readMove } from '../src/shapes/taskMoves.shared.js';
+
+const project = createProject({ name: 'Talk', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
+const other = createProject({ name: 'Elsewhere', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
+const anna: Actor = { kind: 'operator', person: { id: 'anna', name: 'Anna', effects: ['read', 'write', 'destructive'], manage: true } };
+const boris: Actor = { kind: 'operator', person: { id: 'boris', name: 'Boris', effects: ['read', 'write'], manage: false } };
+const made = (title: string, status: Status, projectId = project.id) => {
+  const task = run(taskCreate, { project_id: projectId, title }, anna);
+  setTask(task.id, { status, session_id: `session-${title}` }, false);
+  return task.id;
+};
+const lastMove = (id: string) => readMove(listEvents(id).findLast((e) => e.kind === STATUS_EVENT)?.detail);
+
+test('stop and discuss halts the run but keeps its session, opens a thread that says why, and Continue picks it up again', () => {
+  const working = made('Rework the fee model', 'running');
+  takeDecided(project.id);
+  const answer = run(taskDiscuss, { ids: [working] }, anna);
+  expect(answer.results).toEqual([{ id: working, ok: true }]);
+  expect(getTask(working)?.status).toBe('blocked');
+  expect(getTask(working)?.session_id).toBe('session-Rework the fee model');
+  expect(getTask(working)?.conversation_id).toBe(answer.conversation_id);
+  expect(lastMove(working)).toMatchObject({ from: 'running', to: 'blocked', by: 'Anna', person: true });
+  expect(lastMove(working)?.why).toBeTruthy();
+  const first = getChatMessage(answer.line_id);
+  expect(first?.role).toBe('system');
+  expect(first?.conversation_id).toBe(answer.conversation_id);
+  expect(first?.text).toContain('Rework the fee model');
+  expect(takeDecided(project.id).join('\n')).toContain('Rework the fee model');
+  run(taskUpdate, { id: working, status: 'ready' }, anna);
+  expect(['ready', 'running']).toContain(getTask(working)?.status ?? '');
+  expect(getTask(working)?.session_id).toBe('session-Rework the fee model');
+});
+
+test('a task that already has a thread with the lead is discussed there', () => {
+  const thread = createConversation(project.id);
+  const working = made('Tune the alerts', 'running');
+  setTask(working, { conversation_id: thread.id }, false);
+  expect(run(taskDiscuss, { ids: [working] }, anna).conversation_id).toBe(thread.id);
+  expect(getConversation(thread.id)?.project_id).toBe(project.id);
+});
+
+test('a selection is talked over in one thread; a queued task goes back to the backlog, and a running one Boris may not stop is named with the reason', () => {
+  const queued = made('Queued for talk', 'ready');
+  const working = made('Running for talk', 'running');
+  const answer = run(taskDiscuss, { ids: [queued, working] }, boris);
+  expect(answer.results.map((r) => r.ok)).toEqual([true, false]);
+  expect(answer.results[1]?.error).toBe('Your role does not allow this');
+  expect(getTask(queued)?.status).toBe('backlog');
+  expect(getTask(working)?.status).toBe('running');
+  expect(getChatMessage(answer.line_id)?.text).toContain('Queued for talk');
+});
+
+test('tasks of two projects are not talked over in one thread, and an empty list is refused', () => {
+  expect(() => run(taskDiscuss, { ids: [made('Here', 'running'), made('There', 'running', other.id)] }, anna)).toThrow(CommandError);
+  expect(() => run(taskDiscuss, { ids: [] }, anna)).toThrow(CommandError);
+});

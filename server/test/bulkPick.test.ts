@@ -40,3 +40,10 @@ test('a task row offers the same moves the board lets a person drag it to, and n
   expect(rowMoves(task('e', 'backlog', { kind: 'epic' }), personMoves)).toEqual([]);
   expect(rowMoves(task('a', 'done', { archived: 1 }), personMoves)).toEqual([]);
 });
+
+test('stop and discuss is offered for work that runs or waits in the queue, and skips the rest by their status', () => {
+  const discuss = offer([task('r', 'running'), task('q', 'ready'), task('b', 'backlog'), task('d', 'done')], 'discuss');
+  expect(discuss?.ready.map((x) => x.id)).toEqual(['r', 'q']);
+  expect(discuss?.skipped).toEqual([{ reason: 'from', status: 'backlog', count: 1 }, { reason: 'from', status: 'done', count: 1 }]);
+  expect(offer([task('b', 'backlog')], 'discuss')).toBeUndefined();
+});
