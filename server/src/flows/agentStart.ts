@@ -28,7 +28,7 @@ import { browserServer } from './browser.js';
 import { freePort } from '../platform/net.js';
 import { connectionEnv, placeAgent } from '../agents/connections.js';
 import { refuseShutPlace } from './policy.js';
-import { dropWorktree, markStepStart } from '../platform/git.js';
+import { dropWorktree, forkPointOf, markStepStart } from '../platform/git.js';
 import { isLocal, openPlace, placeFor, placeRefusal, runtimeNeeds } from '../places/places.js';
 import type { Entered, GitReach, Opened } from '../places/place.js';
 import { gitPlacesOf } from './gitPlaces.js';
@@ -81,6 +81,7 @@ export function enterForSteps(opened: Opened, project: Project, task: Pick<Task,
 export async function workplace(project: Project, task: Task, opened: Opened): Promise<{ worktree: string; branch: string }> {
   const { worktree, branch, made } = await opened.workspace.prepare(project, task);
   if (!task.placed_on) setTask(task.id, { placed_on: opened.place.id }, false);
+  if (!task.start_commit) setTask(task.id, { start_commit: await forkPointOf(project, worktree) }, false);
   const command = project.prepare_command;
   if (made) noteCarried(task, await carryFiles(project, worktree));
   if (!made || !command) return { worktree, branch };

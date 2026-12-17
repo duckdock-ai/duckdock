@@ -57,13 +57,14 @@ function asked(run: AgentRun, kind: string, subject: string, decision: Extract<D
   if (!run.outcome.asks.includes(ask.id)) run.outcome.asks.push(ask.id);
   return ask.id;
 }
-function askedHost(run: AgentRun, host: string, refused: GuardVerdict): GuardVerdict {
+function askedReach(run: AgentRun, refused: GuardVerdict): GuardVerdict {
+  const [kind, subject, said] = refused.host ? ['host', refused.host, m().hostAsked(refused.host)] : ['search', refused.search ?? '', m().searchAsked(refused.search ?? '')];
   if (!asksForHosts(run)) return refused;
-  const decision = decide({ kind: 'host', subject: host, where: whereOf(run), scoped: scopedOf(run) });
+  const decision = decide({ kind, subject, where: whereOf(run), scoped: scopedOf(run) });
   if (decision.effect === 'deny') return { allow: false, reason: decision.reason };
   if (decision.effect === 'allow') return { allow: true };
-  asked(run, 'host', host, decision);
-  return { allow: false, reason: m().hostAsked(host) };
+  asked(run, kind, subject, decision);
+  return { allow: false, reason: said };
 }
 function permitted(run: AgentRun, tool: string, input: Record<string, unknown>): GuardVerdict {
   for (const action of actionsOf(tool, input, run.worktree)) {
@@ -152,7 +153,7 @@ export function guardOf(run: AgentRun, isolation?: RunSpec['isolation'], port = 
   const told = (tool: string, v: GuardVerdict) => { if (!v.allow) addEvent(task.id, 'guardrail', 'dock', `${tool}: ${v.reason}`, { runId, detail: JSON.stringify({ tool, agent, reason: v.reason }) }); return v; };
   const judged = async (tool: string, toolInput: Record<string, unknown>, counted: boolean): Promise<GuardVerdict> => {
     const own = (counted ? subagents(tool) : null) ?? guard(at, tool, toolInput);
-    if (own.host) return told(tool, askedHost(run, own.host, own));
+    if (own.host || own.search !== undefined) return told(tool, askedReach(run, own));
     if (run.outcome.asks.length && tool !== NETWORK_ASK) return told(tool, { allow: false, reason: m().ask.pending(subjectsOf(run.outcome.asks)) });
     if (!own.allow || !counted) return told(tool, own);
     const plugin = await toolAllowed({ tool: tool.replace(DUCKDOCK_TOOL, ''), input: toolInput, agent, who: 'task', project_id: task.project_id, task_id: task.id });
