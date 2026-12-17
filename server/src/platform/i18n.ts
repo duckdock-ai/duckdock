@@ -1269,6 +1269,7 @@ const ru = {
   leadStoppedAt: (partial: string) => `Человек остановил твой прошлый ответ. Он успел увидеть только это:\n${partial}`,
   leadCutAt: (partial: string) => `Человек прервал твой прошлый ответ новым сообщением. Он успел увидеть только это:\n${partial}`,
   chatInterrupted: 'Прервано, чтобы агент сразу прочитал новое сообщение.',
+  leadTaskThread: (title: string, id: string) => `[Этот разговор — ветка задачи «${title}» (${id}). Сообщения человека здесь — о ней. task_details читает её ленту: бриф каждого шага, вопросы и отчёты её агентов.]`,
   leadTurnInterrupted: 'Твой прошлый ход по этому сообщению прервался из-за перезапуска DuckDock. Часть действий могла уже выполниться: проверь через list_tasks и по разговору, прежде чем повторять их.',
 
   seedAbout: { coder: 'Меняет код: пишет и правит файлы проекта в своей копии задачи, может открыть приложение в браузере. Для любой задачи, где нужно изменить файлы.', reviewer: 'Проверяет изменение или код по правилам проекта (по REVIEW.md, если он есть в репозитории) и выносит вердикт; файлы не меняет.', researcher: 'Отвечает на вопрос о проекте или о мире: читает код и сеть, записывает найденное в знания проекта; код не меняет.' },
@@ -2730,6 +2731,7 @@ const en: typeof ru = {
   leadStoppedAt: (partial: string) => `The person stopped your last answer. They saw only this much of it:\n${partial}`,
   leadCutAt: (partial: string) => `The person cut your last answer short with a new message. They saw only this much of it:\n${partial}`,
   chatInterrupted: 'Interrupted so the agent reads the new message at once.',
+  leadTaskThread: (title, id) => `[This conversation is the thread of the task "${title}" (${id}). The person's messages here are about it. task_details reads its feed: the brief each step got, what its agents asked and reported.]`,
   leadTurnInterrupted: 'Your previous turn on this message was cut by a DuckDock restart. Some actions may already be done: check with list_tasks and the conversation before repeating them.',
 
   seedAbout: { coder: 'Changes code: writes and edits the project files in the task’s own copy and can open the app in a browser. For any task that must change files.', reviewer: 'Checks a change or the code against the project’s rules (REVIEW.md when the repository has one) and gives a verdict; changes no files.', researcher: 'Answers a question about the project or the world: reads the code and the web and writes what it found to the project knowledge; changes no code.' },
