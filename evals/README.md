@@ -72,10 +72,13 @@ published repository leaves `evals/results/` out.
   of the battery; the worker, the orchestrator and `eval:graders` all take it.
 - `src/runtimes.ts` — the runtime under test. The worker points every worker agent of the fresh DuckDock
   at it: `duckdock` and `claude-code` on an Anthropic connection (the scripted model, the key in
-  `EVAL_ANTHROPIC_API_KEY`, or else the machine's Claude Code login), `codex` on a Codex connection. The
+  `EVAL_ANTHROPIC_API_KEY`, or else the machine's Claude Code login), `codex` on a Codex connection, and
+  `openai-compatible`: DuckDock's own runtime on an OpenAI-compatible server, the address in `--base-url`
+  (an API, or a local Ollama at `http://localhost:11434/v1`), the model id in `--model` and the key, when
+  the server asks for one, in `EVAL_OPENAI_API_KEY`. The
   lead agent runs on the runtime under test too (`chat_runtime`, on the same connection). `--model` sets the model of the worker agents, the lead
-  agent and the doubter. A runtime DuckDock reports as not available, or `duckdock` without a key, is
-  skipped: the worker exits 4, and the orchestrator stops that runtime's cells and lists it under
+  agent and the doubter. A runtime DuckDock reports as not available, `duckdock` without a key, or
+  `openai-compatible` without `--base-url` and `--model`, is skipped: the worker exits 4, and the orchestrator stops that runtime's cells and lists it under
   *Skipped runtimes*.
 - `src/worker.ts` — one (arm, runtime, task, repetition) cell in an isolated DuckDock: its own `DUCKDOCK_HOME`,
   its own ports (ephemeral, never the operator's), its own copy of the fixture, the server started from
