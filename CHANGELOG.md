@@ -5,6 +5,60 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+## 0.1.5 — 2026-12-17
+
+### New
+
+- The chat has three modes: Discuss, Plan and Do. A new conversation starts in Discuss, where the lead agent
+  only proposes: each change comes as a card with a Do it button that runs it once.
+- Each person has their own conversations with the lead agent; a conversation can be shared with the project.
+  The lead agent acts with the rights of the person it talks to.
+- Tasks the lead agent creates wait in the backlog until someone asks to start them or moves them.
+- Several changes the lead agent makes in one answer show as one card, such as "Created 4 tasks", with the list.
+- "Waiting for you: N" under the chat header opens For me, and the header shows
+  "running N · waiting for you M · stuck K" across all projects.
+- Each project has a State view: what exists (plan, areas, decisions, diagrams), epics with their progress,
+  what each agent is doing now, what waits for a person and what changed in the last 7 days.
+- A task opens on its Overview: what is happening now, its route as a small diagram with the current step,
+  the exact brief the lead agent sent, and where to look (report, changes, diagrams, screenshots, run).
+- A task's Chat tab is one thread: your messages, the lead agent's replies, each step's brief and what its agents
+  ask or report. Whatever waits for you on the task can be answered there.
+- Pick several tasks on the board or the table and move, stop, start or archive them at once; a task row has
+  the same moves in its menu. "Stop and discuss" stops work without losing it and opens the task's thread.
+- An epic moves with its tasks and shows how many are done.
+- A person step can name who decides it: anyone, a role or one person. Route lines name them.
+- A task or an epic can run autonomously: the pipeline passes person steps on its own and calls a person only when
+  a check fails, an agent asks or there is no way forward. Board cards mark such tasks.
+- Diagrams open full screen with zoom and pan. Agents are told when to draw a diagram and to update an existing
+  one; a task's change to a project diagram comes as a proposal to accept.
+- Task agents get the built-in duckdock-worker skill and a task_context tool with the task's brief, route, epic,
+  work already done, diagrams and who decides. The lead agent suggests fitting skills when it drafts an agent.
+- The first run shows each step beside a live preview, can import the process file from the repository, walks
+  through the project's pipeline with a short tour, and ends with checks and one button to open the project.
+  The pipeline editor's menu has the same tour.
+
+- Lines saying a task was accepted, applied or returned go into the task's thread, so the main chat stays calm.
+
+### Changed
+
+- Moving a running task, or restarting it at another step, needs the same right as stopping it.
+- Memory review of a conversation runs in every chat mode, with the rights of the conversation's owner.
+
+- Moving many tasks at once is about 30 times cheaper, the list of conversations opens in milliseconds, and the
+  State screen asks only for what it shows.
+
+### Fixed
+
+- "Do it" on a proposal works only for people who can see its conversation, and what was decided reaches the
+  conversation it belongs to.
+- A draft saved in a shared conversation uses the rights of the person who saves it.
+- Turning on autonomy for a task that already waits for a person moves it on at once.
+- The For me badge, the line across projects and the State screen count waiting and stuck tasks the same way.
+- Stopping a run always says the run is over; voice reads only the open conversation.
+
+- A plugin no longer loses its commands for a moment while it reloads.
+- Row ids are long enough to stay unique.
+
 ## 0.1.4 — 2026-12-16
 
 ### New
