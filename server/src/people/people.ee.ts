@@ -99,6 +99,7 @@ const admitted = (person: Person | undefined): PersonRef | undefined => {
 };
 
 export const admittedPerson = (id: string): PersonRef | undefined => admitted(store.person(id));
+export const roleIdOf = (personId: string): string | null => store.person(personId)?.role ?? null;
 const NO_RIGHTS: Omit<PersonRef, 'id'> = { name: '', effects: [], manage: false };
 export const actingFor = (id: string): PersonRef => { const person = store.person(id); return (person && ref(person)) || { id, ...NO_RIGHTS }; };
 export function personByKey(key: string): PersonRef | undefined {

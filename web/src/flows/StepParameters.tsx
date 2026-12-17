@@ -25,6 +25,7 @@ import { DecisionFormField } from './StartFormEditor';
 import { SwitchCases } from './SwitchCases';
 import { canTry, TryStep } from './TryStep';
 import { ParamField } from './ParamField';
+import { DeciderPick } from './DeciderPick';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 const BODY_ROWS = 4;
@@ -42,6 +43,7 @@ const OWN_PICKS: Partial<Record<NonNullable<Field['pick']>, (ctx: FieldCtx) => R
   form: ({ shared, project, change }) => <DecisionFormField label={shared.label} about={shared.description} value={shared.value} projectId={project?.id ?? ''} onChange={change} />,
   pipeline: ({ shared, data, set, state, flowId }) => <CallFlowPick shared={shared} data={data} set={set} state={state} current={flowId} />,
   field: ({ shared, data, state, change }) => <ItemFieldPick shared={shared} data={data} state={state} onChange={change} />,
+  decider: ({ shared, change }) => <DeciderPick shared={shared} onChange={change} />,
   checks: ({ shared, change }) => <ConditionChecks label={shared.label} hint={shared.description} value={shared.value} onChange={change} />,
   cases: ({ shared, change }) => <SwitchCases label={shared.label} hint={shared.description} value={shared.value} onChange={change} />,
 };

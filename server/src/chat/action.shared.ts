@@ -1,22 +1,18 @@
 import { POINT_ACTS, POINT_KINDS, type PointAct, type PointKind } from '../platform/pointer.shared.js';
+import { isText, parsedRecord, recordOf } from '../platform/narrow.shared.js';
 
-export interface ActionTouch { kind: PointKind; id: string; act: PointAct }
-export interface LeadAction { command: string; title: string; touches: ActionTouch[] }
+export interface ActionItem { command: string; title: string; id: string }
+export interface LeadAction { kind: PointKind; act: PointAct; items: ActionItem[]; by: string }
 
-const isText = (x: unknown): x is string => typeof x === 'string';
-const touchOf = (x: unknown): ActionTouch[] => {
-  if (typeof x !== 'object' || x === null) return [];
-  const { kind, id, act } = x as Record<string, unknown>;
-  const k = POINT_KINDS.find((one) => one === kind);
-  const a = POINT_ACTS.find((one) => one === act);
-  return k && a && isText(id) ? [{ kind: k, id, act: a }] : [];
+const itemOf = (x: unknown): ActionItem[] => {
+  const raw = recordOf(x);
+  return raw && isText(raw.command) && isText(raw.title) && isText(raw.id) ? [{ command: raw.command, title: raw.title, id: raw.id }] : [];
 };
 
 export function actionOf(text: string): LeadAction | undefined {
-  let raw: unknown;
-  try { raw = JSON.parse(text); } catch { return undefined; }
-  if (typeof raw !== 'object' || raw === null) return undefined;
-  const { command, title, touches } = raw as Record<string, unknown>;
-  const shown = Array.isArray(touches) ? touches.flatMap(touchOf) : [];
-  return isText(command) && shown.length ? { command, title: isText(title) ? title : '', touches: shown } : undefined;
+  const raw = parsedRecord(text);
+  const kind = POINT_KINDS.find((one) => one === raw?.kind);
+  const act = POINT_ACTS.find((one) => one === raw?.act);
+  const items = Array.isArray(raw?.items) ? raw.items.flatMap(itemOf) : [];
+  return kind && act && items.length ? { kind, act, items, by: isText(raw?.by) ? raw.by : '' } : undefined;
 }

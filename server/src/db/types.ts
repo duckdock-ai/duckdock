@@ -6,7 +6,7 @@ import type { Task, TaskEvent } from './schema/tasks.js';
 
 export { type Project, type ViewRow } from './schema/projects.js';
 export { type Agent } from './schema/agents.js';
-export { STATUSES, TASK_KINDS, type Status, type Task, type TaskEvent, type TaskKind } from './schema/tasks.js';
+export { AUTONOMIES, STATUSES, TASK_KINDS, type Autonomy, type Status, type Task, type TaskEvent, type TaskKind } from './schema/tasks.js';
 export type { PipelineLayout, Stage, StageKind } from '../shapes/pipeline.shared.js';
 export { START, END } from '../shapes/pipeline.shared.js';
 export interface PipelineEdge { from: string; to: string; on: string }

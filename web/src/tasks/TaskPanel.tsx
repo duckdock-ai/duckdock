@@ -16,6 +16,7 @@ import { TaskComments } from './TaskComments';
 import { formOf } from '../flows/StartFormEditor';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { TaskMenu, type Act } from './taskActions';
+import { AutonomyField } from './AutonomyField';
 import { sendingAccept } from '../platform/held';
 import { moverName, Said } from '../platform/Said';
 import { PlanList } from '../platform/PlanList';
@@ -24,6 +25,8 @@ import { PulseNote, tokensText, tokensDetail, tokensOf, tokensCount, tookText } 
 import { detailOf, SUBAGENT_EVENT } from '../platform/callDetail';
 import { TaskKnowledge } from './TaskKnowledge';
 import { TaskDiagrams } from './TaskDiagrams';
+import { TaskGlance } from './TaskGlance';
+import { NowBar } from './NowBar';
 import { FirstBrief, firstBrief, TaskBrief } from './TaskBrief';
 import { BRIEF_EVENT } from '../../../server/src/flows/stepBrief.shared';
 import { neighbour } from './shownTasks';
@@ -276,6 +279,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
   return (
     <dl className="props" {...fieldMark('props')}>
       {!isEpic(task) && <WorkProps task={task} project={project} state={state} act={act} />}
+      <AutonomyField task={task} state={state} act={act} />
       {schemaOf(project).map((p) => (
         <div className="prop" key={p.id}><dt>{p.name}</dt><dd><PropField prop={p} value={valuesOf(task)[p.id]} empty={t.table.empty} onChange={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { props: { [p.id]: v } }))} />{task.fields_damaged?.includes(p.id) && <Text type="supporting" color="secondary">{t.task.fieldDamaged}</Text>}</dd></div>
       ))}
@@ -404,6 +408,7 @@ function StateBar({ task, project, state, events, busy, act, onReview, notify }:
   if (task.status === 'done') return <AcceptedBar task={task} project={project} busy={busy} act={act} />;
   const returned = reportOf(task).decided?.kind === 'returned';
   if (returned && (task.status === 'ready' || task.status === 'running')) return <DecidedBar task={task} />;
+  if (task.status === 'running') return <NowBar task={task} state={state} />;
   if (task.kind !== 'epic' && (task.status === 'backlog' || task.status === 'ready')) return <StartBar task={task} busy={busy} act={act} />;
   return null;
 }
@@ -536,7 +541,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
   const t = useT();
   const running = task.status === 'running';
   const epic = isEpic(task);
-  const [picked, setTab] = useState(running ? 'chat' : OVERVIEW);
+  const [picked, setTab] = useState(OVERVIEW);
   const replay = useTaskReplay(task.id, OVERVIEW);
   const tab = shownTab(epic, replay, picked);
   const typed = typedOf(replay);
@@ -575,7 +580,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
+          {tab === OVERVIEW && <><FirstBrief events={feed.events} />{!epic && <TaskGlance task={task} onTab={setTab} />}<Account task={task} notify={notify} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === 'chat' && <TaskChat task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} />}

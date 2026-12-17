@@ -1,3 +1,6 @@
+import { decidersOf } from '../people/deciders.js';
+import { onStepDeciders } from '../people/waiting.js';
+import { DECIDER_SETTING } from '../shapes/decider.shared.js';
 import { stepCommitWriter } from './commitMessage.js';
 import { NO_ANSWER } from '../shapes/outcomes.shared.js';
 import { ERROR_OUTCOME } from '../shapes/outcomes.shared.js';
@@ -199,6 +202,10 @@ export function agentRoute(agent: Pick<Agent, 'id' | 'name' | 'read_only'>, rout
 export function skipsDelivery(task: Task): boolean {
   if (!task.branch) return false;
   try { return routeOf(task).stages.some(delivers); } catch { return false; }
+}
+
+export function personSteps(task: Task): Stage[] {
+  try { return routeOf(task).stages.filter((stage) => byHuman(stepType(stage.kind))); } catch { return []; }
 }
 
 export function routeIfAny(task: Task): Pipeline | undefined {
@@ -416,6 +423,8 @@ export function personStage(task: Task): Stage | null {
   return stage && byHuman(stepType(stage.kind)) ? stage : null;
 }
 
+onStepDeciders((task) => { const stage = personStage(task); return stage ? decidersOf(stage.settings?.[DECIDER_SETTING]) : []; });
+
 export function decisionForm(task: Task): Record<string, unknown> | null {
   const stage = personStage(task);
   return stage ? readJson(stage.settings?.form ?? '', z.record(z.string(), z.unknown()).nullable(), null) : null;
@@ -451,6 +460,7 @@ async function runClaimed(task: Task, project: Project) {
     if (!stillHeld(task.id, holdOf(at))) return;
     releaseRun(task.id, at.token);
     moveTask(task.id, m().whyAtPerson(stage.name), { status: 'review', activity: '', wake: answerBy(stage) });
+    announce('waitsForPerson', { taskId: task.id });
     return;
   }
   await runAgent(task, at, type);

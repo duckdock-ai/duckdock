@@ -43,7 +43,7 @@ export interface Project { place_id?: string | null; release?: string; notify?: 
 export { START, PASS, taskCriteria as criteriaOf, taskNeeds as needsOf, taskReport as reportOf, type Criterion, type PipelineLayout, type Stage, type StageKind, type StepGroup, type TaskReport } from '../../../server/src/shapes/pipeline.shared';
 export const END = '$end';
 export interface StepWords { label: string; hint?: string; example?: string }
-export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; tries: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
+export interface StepTypeInfo { id: string; performer: Performer; section: StepSection; read_only: boolean; joins: boolean; tries: boolean; words?: StepWords | null; settings: { id: string; required?: boolean; values?: boolean; pick?: 'service' | 'method' | 'action' | 'command' | 'branch' | 'checks' | 'cases' | 'form' | 'pipeline' | 'field' | 'decider'; choices?: string[]; fallback?: string; long?: boolean; words?: StepWords | null }[]; timed: boolean; outcomes: { id: string; to: 'next' | 'author' | 'start'; rework: boolean; failure: boolean; when?: { setting: string; is: string } }[] }
 let knownSteps: StepTypeInfo[] = [];
 export const setStepTypes = (list: StepTypeInfo[]) => { knownSteps = list; };
 export const stepTypes = () => knownSteps;
@@ -104,7 +104,7 @@ export type EvidenceState = 'passed' | 'failed' | 'outdated' | 'missing';
 export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; shown: string }
 export interface TaskBadge { plugin: string; id: string; text: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple' }
 export interface TaskAction { plugin: string; id: string; label: string; command: string; icon: string }
-export interface Task { place_id?: string | null; placed_on?: string | null; pages?: string; inputs?: string; called_by?: string | null; wake?: number | null; badges?: TaskBadge[];
+export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by?: string; place_id?: string | null; placed_on?: string | null; pages?: string; inputs?: string; called_by?: string | null; wake?: number | null; badges?: TaskBadge[];
   fields_damaged?: string[]; fields_off?: { key: string; value: string }[];
   pulse?: Pulse | null;
   steers?: boolean;
@@ -145,7 +145,7 @@ export interface Machine { load: number; cpus: number; mem_total: number; mem_fr
 export interface Runtime { id: string; label: string; available: boolean; install: string }
 export const engineLabel = (runtimes: Runtime[], id: string) => runtimes.find((r) => r.id === id)?.label ?? id;
 export const agentLine = (agent: Pick<Agent, 'role' | 'runtime'>, runtimes: Runtime[]) => [agent.role, engineLabel(runtimes, agent.runtime)].filter(Boolean).join(' · ');
-export interface KnowledgeProposal { id: string; task_id: string; memory_id: string | null; title: string; body: string; reason: string; author: string; status: 'open' | 'accepted' | 'rejected'; current: string; stale: boolean }
+export interface KnowledgeProposal { id: string; task_id: string; memory_id: string | null; kind: string; title: string; body: string; reason: string; author: string; status: 'open' | 'accepted' | 'rejected'; current: string; stale: boolean }
 export interface Trigger { id: string; project_id: string; name: string; cron: string; title: string; description: string; pipeline_id: string | null; agent_id: string | null; enabled: boolean; next: number | null; last_fired: number | null; last_task: string | null; connection: string; event: string; inputs: Record<string, string>; problem: string; watching: boolean }
 export interface WebhookDelivery { id: number; delivery: string; received: number; outcome: string; kind: string; task_id: string | null }
 export interface Webhook { id: string; project_id: string; name: string; title: string; description: string; pipeline_id: string | null; agent_id: string | null; created: number; rotated: number; path: string; deliveries: WebhookDelivery[] }
