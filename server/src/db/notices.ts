@@ -28,4 +28,5 @@ export function readNotices(ids: number[] | null, projectId: string | null) {
   const which = ids ? inArray(notices.id, ids) : projectId ? eq(notices.project_id, projectId) : undefined;
   orm.update(notices).set({ read: now }).where(and(isNull(notices.read), which)).run();
 }
+export const unreadNotice = (id: number): Notice | undefined => { const r = orm.update(notices).set({ read: null }).where(eq(notices.id, id)).returning().get(); return r && toNotice(r); };
 export const deleteNoticesOf = (taskId: string) => { orm.delete(notices).where(eq(notices.task_id, taskId)).run(); };

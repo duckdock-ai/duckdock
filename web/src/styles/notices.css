@@ -20,3 +20,6 @@
 .update-entry-unsigned { display: flex; flex-direction: column; gap: var(--spacing-1); }
 .update-entry-unsigned .update-command { padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-element); background: var(--color-background-muted); font-family: var(--font-family-mono, monospace); font-size: var(--font-size-sm); overflow-wrap: anywhere; user-select: all; }
 .update-entry-actions { display: flex; justify-content: flex-end; }
+.notice-row { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.notice-row > .notice:has(+ .notice-snooze) .notice-top { padding-inline-end: 96px; }
+.notice-snooze { position: absolute; inset-block-start: 3px; inset-inline-end: 4px; }

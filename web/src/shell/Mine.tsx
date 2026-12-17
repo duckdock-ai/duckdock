@@ -14,6 +14,8 @@ import { Problems } from './Problems';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
 import { AskList, usePermissions } from '../platform/AskCard';
+import { useSnoozes } from '../platform/snoozes';
+import { SnoozedList } from './SnoozedList';
 import { concerns, type Scope } from '../../../server/src/notify/projectState.shared';
 
 const RECENT_MS = 604_800_000;
@@ -24,11 +26,12 @@ const URGENCY = Object.keys(WAIT_ACTIONS);
 const urgency = (task: Task) => URGENCY.indexOf(task.waiting?.kind ?? '');
 
 export function useForMe(tasks: Task[], me: string | null, projectId: string, scope: Scope = 'mine') {
+  const { isSnoozed } = useSnoozes();
   const own = tasks.filter((task) => task.kind !== 'epic' && concerns(task, me, scope));
-  const needs = own.filter((task) => task.waiting).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
-  const pages = useWaitingPages(projectId);
-  const pulls = usePullWaits(projectId);
-  const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && (!me || !ask.person || ask.person === me || scope === 'team'));
+  const needs = own.filter((task) => task.waiting && !isSnoozed('task', task.id, task.waiting.kind)).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
+  const pages = useWaitingPages(projectId).filter((page) => !isSnoozed('page', page.id));
+  const pulls = usePullWaits(projectId).filter((wait) => !isSnoozed('pull', wait.pull.id, wait.kind));
+  const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && !isSnoozed('ask', ask.id) && (!me || !ask.person || ask.person === me || scope === 'team'));
   return { own, needs, pages, pulls, questions, waits: needs.length + pages.length + pulls.length + questions.length };
 }
 
@@ -81,6 +84,8 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
       <Problems projectId={projectId} state={state} onOpen={onOpen} notify={notify} />
 
       <Improvements projectId={projectId} state={state} onOpen={onOpen} notify={notify} />
+
+      <SnoozedList onOpen={onOpen} notify={notify} />
 
       {going.length > 0 && (
         <section className="mine-part" aria-label={t.mine.going}>
