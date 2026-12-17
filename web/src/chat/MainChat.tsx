@@ -269,7 +269,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   useAnsweredNotice(project, busy, chat.lines);
   const retry = () => { api(`${chat.path}/retry`, 'POST').catch((e: Error) => notify(e.message)); };
   const voice = useVoice({
-    projectId: project.id, busy, notify,
+    conversation: chat.conversation, busy, notify,
     onPhrase: (phrase) => setDraft((d) => (d.trim() ? `${d.trimEnd()} ${phrase.trim()}` : phrase.trim())),
     onPause: () => send(draft),
   });

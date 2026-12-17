@@ -16,7 +16,7 @@ const PLAIN_TASK = 'task';
 export interface Releasable { kind?: string | undefined; archived?: number | null | undefined; release_id?: string | null | undefined; status: TaskState }
 export const releasable = (task: Releasable, holdsOthers: boolean): boolean => (task.kind ?? PLAIN_TASK) === PLAIN_TASK && !task.archived && !task.release_id && RELEASE_WAITS.includes(task.status) && !holdsOthers;
 
-export interface EpicChild { status: TaskState; archived?: number | null | undefined }
+interface EpicChild { status: TaskState; archived?: number | null | undefined }
 const AT_WORK: readonly TaskState[] = ['running', 'review'];
 const NOT_STARTED: readonly TaskState[] = ['backlog', 'ready'];
 export function epicState(children: readonly EpicChild[]): TaskState | null {

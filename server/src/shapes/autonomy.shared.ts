@@ -1,5 +1,5 @@
 export const AUTONOMOUS = 'autonomous';
-export type AutonomySource = 'task' | 'epic';
+type AutonomySource = 'task' | 'epic';
 interface Governed { autonomy?: string; parent_id?: string | null }
 
 export function governingOf<T extends Governed>(task: T, epicOf: (id: string) => T | undefined): T | undefined {
