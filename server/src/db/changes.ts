@@ -38,12 +38,17 @@ const tableList = z.array(z.object({ name: z.string(), sql: z.string().nullable(
 const columnList = z.array(z.object({ name: z.string(), type: z.string(), pk: z.number() }));
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
+function once(client: Database, sql: string): unknown[] {
+  const statement = client.prepare(sql);
+  try { return statement.all(); } finally { statement.finalize(); }
+}
+
 function readShapes(client: Database): void {
-  const tables = tableList.parse(client.query("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all());
+  const tables = tableList.parse(once(client, "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"));
   const virtual = tables.filter((t) => /^CREATE VIRTUAL/i.test(t.sql ?? '')).map((t) => t.name);
   for (const table of tables) {
     if (UNRECORDED.has(table.name) || virtual.some((v) => table.name === v || table.name.startsWith(`${v}_`))) continue;
-    const columns = columnList.parse(client.query(`PRAGMA table_info(${quoted(table.name)})`).all());
+    const columns = columnList.parse(once(client, `PRAGMA table_info(${quoted(table.name)})`));
     const key = columns.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
     if (!key.length || columns.some((c) => /BLOB/i.test(c.type))) continue;
     shapes.set(table.name, { columns: columns.map((c) => c.name), key });
