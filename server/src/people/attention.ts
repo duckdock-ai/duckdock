@@ -2,10 +2,11 @@ import { z } from 'zod';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
-import { addChat, addNotice, closeNotices, currentConversation, closeSubject, deleteNoticesOf, getConversation, getNotice, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
+import { addChat, addNotice, closeNotices, closeSubject, deleteNoticesOf, getConversation, getNotice, currentConversation, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { midnight, weekAgo } from '../platform/days.js';
 import { authorOnly, waitingOf } from './waiting.js';
+import { signedBy } from './people.ee.js';
 import { notifySettingsOf, recipientsOf } from './notifySettings.js';
 import { wants, type NotifyKind } from './notify.shared.js';
 import { STATUS_EVENT, readMove } from '../shapes/taskMoves.shared.js';
@@ -53,13 +54,13 @@ function reason(task: Task): string {
 
 export interface WaitingTask { id: string; title: string; kind: string }
 const batches = new Map<string, { timer: NodeJS.Timeout | null; pending: Notice[] }>();
-let waitingShown: (projectId: string, tasks: WaitingTask[]) => void = () => {};
+let waitingShown: (projectId: string, tasks: WaitingTask[], people: string[]) => void = () => {};
 export function onWaiting(fn: typeof waitingShown) { waitingShown = fn; }
 
 let handed: (task: Task) => string = () => '';
 export function onHanded(fn: typeof handed) { handed = fn; }
 
-let nudge: (projectId: string, text: string) => void = () => {};
+let nudge: (conversationId: string, text: string) => void = () => {};
 export function onNudge(fn: typeof nudge) { nudge = fn; }
 
 const MAX_DECIDED = 20;
@@ -73,11 +74,12 @@ export function takeDecided(projectId: string): string[] {
 
 export function echoDecision(task: Task, line: string, goesOn: boolean) {
   noteDecided(task.project_id, line);
-  addChat(task.project_id, 'system', line, task.conversation_id ? { conversationId: task.conversation_id } : {});
-  const here = !!task.conversation_id && currentConversation(task.project_id).id === task.conversation_id;
-  if (!goesOn || !here || !task.follow_up) return;
+  const own = task.conversation_id ? getConversation(task.conversation_id) : undefined;
+  const conversation = own ?? currentConversation(task.project_id, task.author || signedBy());
+  addChat(task.project_id, 'system', line, { conversationId: conversation.id });
+  if (!own || !goesOn || !task.follow_up) return;
   setTask(task.id, { follow_up: '' }, false);
-  nudge(task.project_id, m().leadFollowUp(line, task.follow_up, handed(task)));
+  nudge(own.id, m().leadFollowUp(line, task.follow_up, handed(task)));
 }
 
 const waitingTask = (n: Notice): WaitingTask => ({ id: n.task_id ?? '', title: n.title, kind: m().noticeKinds[n.kind] ?? n.kind });
@@ -89,7 +91,8 @@ function showWaiting(notice: Notice) {
     batch.timer = null;
     const still = batch.pending.filter((n) => !getNotice(n.id)?.closed);
     batch.pending = [];
-    if (still.length) waitingShown(notice.project_id, still.map(waitingTask));
+    const everyone = still.some((n) => !n.people.length);
+    if (still.length) waitingShown(notice.project_id, still.map(waitingTask), everyone ? [] : [...new Set(still.flatMap((n) => n.people))]);
   }, WAITING_BATCH_MS);
 }
 

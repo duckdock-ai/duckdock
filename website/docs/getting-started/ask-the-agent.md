@@ -53,8 +53,12 @@ unsaved, you get an invitation to go instead.
 
 ## You decide how much it may do
 
-Each conversation has a mode, set with the switch above the input field. Only a person changes it, and a new
-conversation starts in <Label>Discuss</Label>.
+Your conversations are yours: other people in the project do not see them until you share one with
+<Label>Share with everyone in the project</Label> in the list of conversations. The lead agent acts with your rights
+in your conversation, never more.
+
+Each conversation has a mode, set with the switch above the input field. Only the person whose conversation it is
+changes it, and a new conversation starts in <Label>Discuss</Label>.
 
 | Mode | What the lead agent may do |
 |---|---|

@@ -6,7 +6,7 @@ import { members } from '../people/people.ee.js';
 import { answerAsk, openAsk, optionsOf, parkAsk, patternsOf, personKey, toldOf } from '../flows/asks.js';
 import { decide, type Asking } from '../flows/permissions.js';
 import { reasonOf } from '../flows/askReason.js';
-import { asking, settleQuestion } from './chatQuestions.js';
+import { asking, settleQuestion, type Lane } from './chatQuestions.js';
 import { sendChat } from './chat.js';
 
 export interface ConsentPlace { project: Project; asked: boolean; sender?: PersonRef | undefined; signal: AbortSignal; conversationId: string }
@@ -14,7 +14,7 @@ export interface Consent { command: string; shown: string; about: string; lastin
 
 const APP = 'app';
 const ONLY_ONCE: AskChoice[] = ['once', 'refuse'];
-const shownOnScreen = new Map<string, string>();
+const shownOnScreen = new Map<string, Lane>();
 
 const askingOf = (place: ConsentPlace, command: string): Asking => ({
   kind: APP, subject: command, where: { folder: place.project.repo_path, boxed: false },
@@ -32,8 +32,9 @@ const refusalOf = (ask: Ask): string | null => (ask.choice !== 'refuse' ? null :
 async function onScreen(place: ConsentPlace, ask: Ask, consent: Consent): Promise<string | null> {
   const labels = optionsOf(ask).map((choice) => ({ label: labelOf(ask, choice), choice }));
   const question = m().leadAsks(consent.command, consent.shown);
-  shownOnScreen.set(ask.id, place.project.id);
-  const reply = await asking(place.project.id, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options: labels.map(({ label }) => ({ label, description: '' })) }] }, place.signal, { ...reasonOf(ask), project_id: ask.project_id })
+  const lane: Lane = { projectId: place.project.id, conversationId: place.conversationId };
+  shownOnScreen.set(ask.id, lane);
+  const reply = await asking(lane, { questions: [{ question, header: m().leadAsksHeader, multiSelect: false, options: labels.map(({ label }) => ({ label, description: '' })) }] }, place.signal, { ...reasonOf(ask), project_id: ask.project_id })
     .finally(() => shownOnScreen.delete(ask.id));
   const now = getAsk(ask.id);
   if (now?.status === 'answered') return refusalOf(now);
@@ -61,11 +62,11 @@ export async function leadConsent(place: ConsentPlace, consent: Consent): Promis
 }
 
 function afterAnswer(askId: string): void {
-  const projectId = shownOnScreen.get(askId);
-  if (projectId) { settleQuestion(projectId, { answers: null, why: 'replaced' }); return; }
+  const lane = shownOnScreen.get(askId);
+  if (lane) { settleQuestion(lane, { answers: null, why: 'replaced' }); return; }
   const ask = getAsk(askId);
   if (!ask || ask.asker !== 'lead' || ask.status !== 'answered' || !ask.choice || !getProject(ask.project_id)) return;
   const sender = members().find((person) => person.id === ask.person);
-  sendChat(ask.project_id, toldOf(ask, ask.choice, ask.note), { sender });
+  sendChat(ask.project_id, toldOf(ask, ask.choice, ask.note), { sender, conversationId: ask.conversation_id ?? undefined });
 }
 when('askAnswered', ({ askId }) => afterAnswer(askId));

@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -111,11 +112,11 @@ test('a task that is still being worked on is not history yet', async () => {
 
 test('a new conversation with the lead points to an earlier one on the same subject, and not to an unrelated one', async () => {
   const project = createProject({ name: 'Conversations', repo_path: '', base_branch: 'main', slots: 1 });
-  const earlier = createConversation(project.id);
+  const earlier = createConversation(project.id, signedBy());
   addChat(project.id, 'user', 'How should notifications reach the browser?', { conversationId: earlier.id });
   addChat(project.id, 'agent', 'Use server-sent events: one direction, and they pass the proxies.', { conversationId: earlier.id });
   announce('leadAnswered', { conversationId: earlier.id });
-  const now = createConversation(project.id);
+  const now = createConversation(project.id, signedBy());
   expect(await earlierHint(project.id, 'design how notifications reach the browser', now.id)).toContain(`[conversation:${earlier.id}]`);
   expect(await earlierHint(project.id, 'design how notifications reach the browser', earlier.id)).toBe('');
 });

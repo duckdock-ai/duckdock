@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
@@ -46,22 +47,22 @@ const project = createProject({ name: 'Stop', repo_path: '/nowhere', base_branch
 const picture = { type: 'image/png', data: 'iVBORw0KGgo=' };
 const operator = { kind: 'operator' } as const;
 const sendNowProject = createProject({ name: 'Send now', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
-const idle = async () => { while (chatBusy(project.id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async () => { while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve)); };
 
 test('Stop keeps what the lead wrote, gives the queued messages back and runs nothing by itself', async () => {
   sendChat(project.id, LONG);
   await streamed;
   sendChat(project.id, 'Also mention the tests', { images: [picture] });
-  admitInput({ id: 'service-nudge', project_id: project.id, conversation_id: currentConversation(project.id).id, request_id: 'engine:nudge', sender: '', digest: '', payload: JSON.stringify({ text: 'a service nudge', names: [] }) }, null);
+  admitInput({ id: 'service-nudge', project_id: project.id, conversation_id: currentConversation(project.id, signedBy()).id, request_id: 'engine:nudge', sender: '', digest: '', payload: JSON.stringify({ text: 'a service nudge', names: [] }) }, null);
   const returned: unknown[] = [];
   const stop = onAnnounced({ chat_returned: (event) => { if (event.project_id === project.id) returned.push(event); } });
   run(chatStop, { project_id: project.id }, operator);
   stop();
   await idle();
-  expect(returned).toEqual([{ type: 'chat_returned', project_id: project.id, person: null, items: [{ text: 'Also mention the tests', images: [picture] }] }]);
-  expect(chatQueue(project.id)).toEqual([]);
+  expect(returned).toEqual([{ type: 'chat_returned', project_id: project.id, conversation_id: currentConversation(project.id, signedBy()).id, person: null, items: [{ text: 'Also mention the tests', images: [picture] }] }]);
+  expect(chatQueue(currentConversation(project.id, signedBy()).id)).toEqual([]);
   expect(prompts).toHaveLength(1);
-  const said = listChat(project.id).map((line) => [line.role, line.text]);
+  const said = listChat(currentConversation(project.id, signedBy()).id).map((line) => [line.role, line.text]);
   expect(said).toContainEqual(['agent', PARTIAL]);
   expect(said.findIndex(([role, text]) => role === 'agent' && text === PARTIAL)).toBeLessThan(said.findIndex(([role]) => role === 'system'));
   sendChat(project.id, 'Go on');
@@ -76,8 +77,8 @@ test('Send now keeps what the lead wrote as cut short and starts the next turn w
   await streamed;
   sendChat(sendNowProject.id, 'Make it short instead');
   run(chatSendNow, { project_id: sendNowProject.id }, operator);
-  while (chatBusy(sendNowProject.id)) await new Promise((resolve) => setTimeout(resolve));
-  const said = listChat(sendNowProject.id).map((line) => [line.role, line.text]);
+  while (chatBusy(currentConversation(sendNowProject.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve));
+  const said = listChat(currentConversation(sendNowProject.id, signedBy()).id).map((line) => [line.role, line.text]);
   expect(said).toContainEqual(['agent', PARTIAL]);
   expect(said.findIndex(([role, text]) => role === 'agent' && text === PARTIAL)).toBeLessThan(said.findIndex(([role, text]) => role === 'user' && text === 'Make it short instead'));
   expect(prompts).toHaveLength(before + 2);
@@ -90,7 +91,7 @@ test('Stop before the lead has started its runtime ends the turn without running
   const before = prompts.length;
   sendChat(early.id, 'Never mind');
   run(chatStop, { project_id: early.id }, operator);
-  while (chatBusy(early.id)) await new Promise((resolve) => setTimeout(resolve));
+  while (chatBusy(currentConversation(early.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve));
   expect(prompts).toHaveLength(before);
-  expect(listChat(early.id).map((line) => line.role)).toEqual(['user', 'system']);
+  expect(listChat(currentConversation(early.id, signedBy()).id).map((line) => line.role)).toEqual(['user', 'system']);
 });

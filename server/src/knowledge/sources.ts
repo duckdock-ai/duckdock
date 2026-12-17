@@ -5,7 +5,7 @@ export interface SourceHit { kind: string; trust: Trust; stamp: string }
 export interface KnowledgeSource {
   id: KnowledgeSourceId;
   describe: string;
-  hit(chunk: Chunk): SourceHit | null;
+  hit(chunk: Chunk, viewer: string | null): SourceHit | null;
 }
 
 const sources = new Map<KnowledgeSourceId, KnowledgeSource>();
@@ -34,10 +34,12 @@ const sectionsOf = (chunks: Chunk[]) => [...new Set(chunks.map((c) => c.section)
 });
 const sectionHead = (s: { section: string; heading: string; pages: string }) => `## ${s.heading || pageLabel(s.pages) || s.section} [${s.section}]`;
 
-export function readIndexed(projectId: string, ref: string, section?: string): string | null {
+export function readIndexed(projectId: string, ref: string, viewer: string | null, section?: string): string | null {
   const id = sourceOfRef(projectId, ref);
   if (!id) return null;
   const chunks = refChunks(projectId, id, ref);
+  const [first] = chunks;
+  if (first && !knowledgeSource(id)?.hit(first, viewer)) return null;
   const all = sectionsOf(chunks);
   const title = chunks[0]?.title ?? ref;
   if (!section) return [`# ${title} [${ref}]`, ...all.map((s) => `${sectionHead(s)}\n${s.text}`)].join('\n\n');

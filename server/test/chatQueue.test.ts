@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,20 +14,20 @@ const operator = { kind: 'operator' } as const;
 function queued(id: string, text: string, images = [picture]) {
   const names = images.map(() => `${id}.png`);
   for (const name of names) writeFileSync(join(chatImagesDir(), name), Buffer.from(picture.data, 'base64'));
-  admitInput({ id, project_id: project.id, conversation_id: currentConversation(project.id).id, request_id: id, sender: '', digest: id, payload: JSON.stringify({ text, names, asked: true }) }, null);
+  admitInput({ id, project_id: project.id, conversation_id: currentConversation(project.id, signedBy()).id, request_id: id, sender: '', digest: id, payload: JSON.stringify({ text, names, asked: true }) }, null);
 }
 
 test('a message taken back from the queue comes back with its text and its pictures', () => {
   queued('first', 'Look at this');
   expect(run(chatUnqueue, { project_id: project.id, id: 'first' }, operator)).toEqual({ text: 'Look at this', images: [picture] });
-  expect(chatQueue(project.id)).toEqual([]);
+  expect(chatQueue(currentConversation(project.id, signedBy()).id)).toEqual([]);
 });
 
 test('sending a queued message now puts it first, so it is the next thing the lead agent reads', () => {
   queued('older', 'Then this', []);
   queued('urgent', 'Stop, wrong file', []);
   run(chatSendNow, { project_id: project.id, id: 'urgent' }, operator);
-  expect(chatQueue(project.id).map((q) => q.text)).toEqual(['Stop, wrong file', 'Then this']);
+  expect(chatQueue(currentConversation(project.id, signedBy()).id).map((q) => q.text)).toEqual(['Stop, wrong file', 'Then this']);
   expect(() => run(chatSendNow, { project_id: project.id, id: 'gone' }, operator)).toThrow();
-  changeInputs(queuedInputs(project.id).map((row) => row.id), { status: 'dropped' });
+  changeInputs(queuedInputs(currentConversation(project.id, signedBy()).id).map((row) => row.id), { status: 'dropped' });
 });
