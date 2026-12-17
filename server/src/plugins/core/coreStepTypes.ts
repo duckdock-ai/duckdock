@@ -33,6 +33,10 @@ const KNOWLEDGE_TOOLS = ['memory_outline', 'memory_edit_section', 'memory_save']
 const FAILED: StepOutcome = { id: 'fail', to: 'author', rework: true, failure: true };
 
 const DECISION_NAMES: StepSetting[] = [
+  { id: 'decider', pick: 'decider', does: 'Who decides at this step: empty for anyone in the project, role:<role id> for the people of a role, person:<person id> for one person. Only they accept or return the task here, and it waits in their For me.', words: {
+    ru: { label: 'Кто решает', hint: 'Только эти люди принимают или возвращают задачу на этом шаге, и она ждёт у них в «Ко мне». Пусто: любой в проекте.', example: 'Роль «Ревьюеры»' },
+    en: { label: 'Who decides', hint: 'Only these people accept or return the task at this step, and it waits in their For me. Empty: anyone in the project.', example: 'The Reviewers role' },
+  } },
   { id: 'form', pick: 'form', does: 'A decision form: fields the person fills in when accepting, which later steps read.' },
   { id: 'accept', does: 'The name of the accepting button.', words: {
     ru: { label: 'Название решения «принять»', hint: 'Что написано на кнопке, которой человек пропускает задачу дальше. Пусто: «Принять».', example: 'Одобрить релиз' },

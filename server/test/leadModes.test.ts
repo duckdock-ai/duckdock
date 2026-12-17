@@ -69,4 +69,5 @@ test('in Plan a change is not made: the lead is told to propose it as a draft', 
 test('in Do the lead acts', async () => {
   await leadTool(conversationIn('auto'), 'create_task')(task('Done at once'));
   expect(titled('Done at once')).toHaveLength(1);
+  expect(titled('Done at once')[0]?.status).toBe('backlog');
 });

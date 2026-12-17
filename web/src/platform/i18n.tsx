@@ -1318,6 +1318,11 @@ const ru = {
     undoneTitle: (base: string) => `Изменения откатаны в ${base}`, undoneHow: 'Ветка задачи сохранена: работу можно продолжить новой задачей.',
     tabOverview: 'Обзор', props: 'Свойства', propsHide: 'Скрыть свойства задачи', propsShow: 'Показать свойства задачи',
     tabChat: 'Чат и события',
+    glance: 'Куда смотреть',
+    glanceFiles: (n: number, added: number, removed: number) => `${n} ${pluralWord('ru', n, { one: 'файл', few: 'файла', many: 'файлов', other: 'файла' })} +${added} −${removed}`,
+    glanceRuns: (n: number) => `${n} ${pluralWord('ru', n, { one: 'запуск', few: 'запуска', many: 'запусков', other: 'запуска' })}`,
+    nowWorking: (agent: string, step: string) => `${agent} работает над шагом «${step}»`,
+    nowWorkingAlone: (agent: string) => `${agent} работает`,
     tabRun: 'Запуск', runFrom: 'Запустить с этого шага', stripOpen: 'Путь задачи по шагам: открыть запуск', stepPending: 'ещё не дошла', stepSkipped: 'пропущен', runEmpty: 'Запусков ещё не было: задача не проходила ни одного шага.', runTitle: (n: number, when: string) => `Запуск ${n} · ${when}`,
     runStates: { running: 'идёт', done: 'завершён', stopped: 'прерван' } as Record<string, string>,
     stepStates: { running: 'идёт', done: 'пройден', held: 'ждёт решения', failed: 'ошибка', stopped: 'остановлен' } as Record<string, string>,
@@ -2224,6 +2229,7 @@ const ru = {
     codeFailed: (message: string) => `Не удалось разобрать JSON: ${message}`,
   },
   steps: {
+    decider: { anyone: 'Любой в проекте', role: (name: string) => `Роль «${name}»`, person: (name: string) => name, onePerson: 'Решает один человек' },
     modelTool: {
       ready: (checker: string, version: string, java: number) => `${checker} ${version} установлен, Java ${java}. Проверка моделей готова.`,
       missing: (checker: string, version: string) => `${checker} не установлен. DuckDock скачает версию ${version} в свою папку и сверит файл с контрольной суммой.`,
@@ -3859,6 +3865,11 @@ const en: Dict = {
     undoneTitle: (base) => `The changes are undone in ${base}`, undoneHow: 'The branch of the task is kept: the work can go on as a new task.',
     tabOverview: 'Overview', props: 'Properties', propsHide: 'Hide the task properties', propsShow: 'Show the task properties',
     tabChat: 'Chat and events',
+    glance: 'Where to look',
+    glanceFiles: (n: number, added: number, removed: number) => `${n} ${n === 1 ? 'file' : 'files'} +${added} −${removed}`,
+    glanceRuns: (n: number) => `${n} ${n === 1 ? 'run' : 'runs'}`,
+    nowWorking: (agent: string, step: string) => `${agent} is working on the step "${step}"`,
+    nowWorkingAlone: (agent: string) => `${agent} is working`,
     tabRun: 'Run', runFrom: 'Run from this step', stripOpen: 'The task\'s way step by step: open the run', stepPending: 'not reached yet', stepSkipped: 'skipped', runEmpty: 'No runs yet: the task has not gone through a step.', runTitle: (n, when) => `Run ${n} · ${when}`,
     runStates: { running: 'going', done: 'finished', stopped: 'cut short' },
     stepStates: { running: 'going', done: 'passed', held: 'waits for a decision', failed: 'failed', stopped: 'stopped' },
@@ -4765,6 +4776,7 @@ const en: Dict = {
     codeFailed: (message) => `Could not parse JSON: ${message}`,
   },
   steps: {
+    decider: { anyone: 'Anyone in the project', role: (name) => `The ${name} role`, person: (name) => name, onePerson: 'One person decides' },
     modelTool: {
       ready: (checker, version, java) => `${checker} ${version} is installed, Java ${java}. Model checking is ready.`,
       missing: (checker, version) => `${checker} is not installed. DuckDock downloads version ${version} into its own folder and verifies the file against a checksum.`,

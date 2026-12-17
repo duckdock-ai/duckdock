@@ -140,6 +140,8 @@ A type can declare the **settings** of a step (`settings`: a command, the name o
 
 A new type is an entry in the registry and, for the performer "DuckDock", a function in `DUCKDOCK_STEPS`. The editor, the diagram and the task route take types and outcomes from `/api/state` (`step_types`) and do not change for a new type; the texts of a type are in `t.steps`.
 
+**Who decides at a person step.** A `human` step can name who decides (`settings.decider`, `shapes/decider.shared.ts`): empty for anyone in the project, `role:<id>` for the people of a role, `person:<id>` for one person. Only they, and the people who manage DuckDock, accept or return the task there (`mayDecide` in `people/deciders.ts`, checked by `task.approve` and `task.reject`); a rule may decide only a step left to anyone. The task waits in the For me of exactly those people (`waitingOf` asks the engine for the step's deciders through `onStepDeciders`), so the waiting line and the notices are personal.
+
 The engine keeps what is common to all steps: the queue and slots, the working copy, the limit of rounds, stopping, "the task waits for a person" (an agent's question, an outcome without an edge). A task without a pipeline goes through the same engine: agent, check, person.
 
 ### Task status

@@ -152,7 +152,7 @@ export const taskCreate = define({
   name: 'task.create',
   rules: 'free',
   effect: 'write',
-  description: 'Create a task in a project. It lands in the backlog; start: true queues it for the dispatcher at once. pages: ids of knowledge pages put into the prompt of the task agent in full.',
+  description: 'Create a task in a project. It lands in the backlog and waits there; start: true queues it for the dispatcher at once, which the lead agent does only when the person asked to start it. pages: ids of knowledge pages put into the prompt of the task agent in full.',
   input: z.object({
     project_id: z.string(),
     title: z.string().trim().min(1),

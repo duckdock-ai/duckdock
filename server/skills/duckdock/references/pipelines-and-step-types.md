@@ -16,6 +16,7 @@ knowledge: An agent compares the project knowledge with what was done and propos
 check: DuckDock runs the project's check command in the working copy; a failure goes back to the author. performed by dock; outcomes: pass → next, fail → author (counts as a rework round); records evidence: check; proves the work
 human: The task waits for a person to accept it or return it with a remark. performed by human; outcomes: pass → next, changes → start; needs proof before it
   settings:
+  - decider: Who decides at this step: empty for anyone in the project, role:<role id> for the people of a role, person:<person id> for one person. Only they accept or return the task here, and it waits in their For me.
   - form: A decision form: fields the person fills in when accepting, which later steps read.
   - accept: The name of the accepting button.
   - back: The name of the returning button.
@@ -774,6 +775,7 @@ The task waits for you: accept it, or return it with a comment.
 
 | Setting | Required | What it is |
 |---|---|---|
+| `decider` | no | Who decides: empty for anyone in the project, `role:<role id>` for the people of a role, `person:<person id>` for one person. Only they, and the people who manage DuckDock, accept or return the task here, and it waits in their *For me*. A rule decides only a step left to anyone. |
 | `form` | no | A decision form: fields the person fills in when accepting, which later steps read. |
 | `accept` | no | The name of the accepting button. Empty: *Apply changes* when a merge follows, *Accept result* when the task has no branch, otherwise *Accept*. |
 | `back` | no | The name of the returning button. Empty: *Return with a remark*. |

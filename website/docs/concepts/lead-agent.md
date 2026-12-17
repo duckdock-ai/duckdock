@@ -9,6 +9,9 @@ The lead agent is the agent you talk to in the chat of a project. It reads the p
 each one to an agent or a pipeline and tells you how things stand. It never writes code. Work that changes
 files, or that takes a lot of reading, becomes a task for a [task agent](./agents-and-connections.md).
 
+A task the lead agent creates goes to the backlog and waits there, whatever the mode. It starts when you ask the
+lead agent to start it, say go, or move it yourself.
+
 ## What it can do
 
 The lead agent works through the same named commands as the interface. Each command has one rule for it:
