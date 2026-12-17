@@ -2,6 +2,8 @@ import { addChat, getChatMessage, getConversation, setChatText } from '../db.js'
 import type { LeadDid, PersonRef } from '../platform/command.js';
 import { actionOf, type LeadAction } from './action.shared.js';
 
+const SHOWN_ONLY = 'opens';
+
 const titleOf = (input: Record<string, unknown>): string => (typeof input.title === 'string' ? input.title : typeof input.name === 'string' ? input.name : '');
 const namedFor = (conversationId: string, person: PersonRef | undefined): string => {
   const conversation = getConversation(conversationId);
@@ -12,7 +14,7 @@ export function actionCards(projectId: string, conversationId: string, person: P
   const open = new Map<string, number>();
   const by = namedFor(conversationId, person);
   return ({ command, input, touches }: LeadDid): void => {
-    for (const { kind, id, act } of touches) {
+    for (const { kind, id, act } of touches.filter((touch) => touch.act !== SHOWN_ONLY)) {
       const item = { command, title: titleOf(input), id };
       const key = `${kind}:${act}`;
       const line = open.get(key);
