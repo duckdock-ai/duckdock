@@ -13,6 +13,11 @@ import { Problems } from './Problems';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
 import { AskList, usePermissions } from '../platform/AskCard';
+import { whereResult } from '../../../server/src/shapes/whereResult.shared';
+import type { PullState } from '../../../server/src/shapes/pulls.shared';
+import { NavIcon, type IconName } from '../platform/icons';
+
+const PULL_ICONS: Record<PullState, IconName> = { open: 'pullOpen', draft: 'pullDraft', merged: 'pullMerged', closed: 'pullClosed' };
 import { concerns, type Scope } from '../../../server/src/notify/projectState.shared';
 
 const RECENT_MS = 604_800_000;
@@ -35,6 +40,22 @@ interface Props {
   tasks: Task[]; state: State; openTask: string | null;
   me: string | null; before?: ReactNode; projectId: string;
   onOpen: (id: string) => void; notify: (m: string) => void;
+}
+
+function WhereChip({ task }: { task: Task }) {
+  const t = useT();
+  const where = whereResult(task);
+  if (!where) return null;
+  const words = t.mine.where;
+  if (where.kind === 'pull') {
+    return (
+      <a className={`where-chip pull ${where.state}`} href={where.url} target="_blank" rel="noreferrer" title={words.pullTitle(where.number)}>
+        <NavIcon name={PULL_ICONS[where.state]} /><span>#{where.number}</span><span className="where-state">{[t.pulls.states[where.state], where.checks ? t.pulls.checks[where.checks] : ''].filter(Boolean).join(' · ')}</span>
+      </a>
+    );
+  }
+  if (where.kind === 'merged') return <span className="where-chip merged"><NavIcon name="check" /><span>{words.merged(where.into, where.files)}</span></span>;
+  return <span className="where-chip branch" title={where.branch}><NavIcon name="branch" /><code>{where.branch}</code></span>;
 }
 
 export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, notify }: Props) {
@@ -97,6 +118,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
                   <Text maxLines={1}>{task.title}</Text>
                   {task.author_name && <Text type="supporting" color="secondary">{task.author_name}</Text>}
                 </button>
+                <WhereChip task={task} />
               </li>
             ))}
           </ul>
