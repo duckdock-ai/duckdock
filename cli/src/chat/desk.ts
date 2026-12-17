@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { messagesIn } from '../../../server/src/platform/i18n.js';
 import { theme } from '../lib/output.js';
-import { chat, models, runCommand, state, type ModelOption, type Project, type State, type Task } from './client.js';
+import { acrossProjects, concerns } from '../../../server/src/notify/projectState.shared.js';
+import { LEAD_MODES, type LeadMode } from '../../../server/src/platform/leadModes.shared.js';
+import { chat, models, projectWork, runCommand, state, type ModelOption, type Project, type State, type StateWork, type Task } from './client.js';
 import type { ChatSession } from './session.js';
 import { SLASH, taskArgs, type Known, type SlashName } from './slash.js';
 import { language, w } from './words.js';
@@ -45,7 +47,11 @@ export class Desk {
   models: ModelOption[] = [];
   context: number | null = null;
   current: string | null = null;
-  readonly person: string | null = null;
+  person: string | null = null;
+  work: StateWork | null = null;
+  conversation: { id: string; mode: LeadMode; mine: boolean } | null = null;
+  private fetching: Promise<void> | null = null;
+  private stale = false;
 
   constructor(public project: Project, first: State) { this.state = first; }
 
@@ -53,7 +59,57 @@ export class Desk {
   async loadModels() { this.models = await models().catch(() => []); }
   async refreshContext() {
     const listed = await chat.conversations(this.project.id).catch(() => null);
-    this.context = listed?.list.find((c) => c.id === listed.current)?.context?.percentage ?? null;
+    const open = listed?.list.find((c) => c.id === listed.current);
+    this.context = open?.context?.percentage ?? null;
+    this.conversation = open ? { id: open.id, mode: LEAD_MODES.find((m) => m === open.mode) ?? 'read', mine: open.mine } : null;
+  }
+
+  refreshWork(): Promise<void> {
+    if (this.fetching) { this.stale = true; return this.fetching; }
+    const load = async () => {
+      do {
+        this.stale = false;
+        this.work = await projectWork(this.project.id).catch(() => this.work);
+      } while (this.stale);
+    };
+    this.fetching = load().finally(() => { this.fetching = null; });
+    return this.fetching;
+  }
+
+  taskChanged(task: Task) {
+    const others = this.state.tasks.filter((t) => t.id !== task.id);
+    this.state = { ...this.state, tasks: [...others, task] };
+  }
+
+  forMe = (id: string): boolean => {
+    const task = this.state.tasks.find((t) => t.id === id);
+    return !task || concerns({ waiting: task.waiting, author: task.author }, this.person, 'mine');
+  };
+
+  across(): string[] {
+    const { total } = acrossProjects(this.state.tasks, this.person);
+    const words = w().across;
+    return [total.running ? words.running(total.running) : '', total.waiting ? words.waiting(total.waiting) : '', total.stuck ? words.stuck(total.stuck) : ''].filter(Boolean);
+  }
+
+  get modeName(): string { return w().modes[this.conversation?.mode ?? 'read']; }
+
+  async switchMode(wanted?: LeadMode): Promise<string[]> {
+    await this.refreshContext();
+    const open = this.conversation;
+    if (!open) return [];
+    if (!open.mine) return [theme.warn(w().modeNotYours)];
+    const next = wanted ?? LEAD_MODES[(LEAD_MODES.indexOf(open.mode) + 1) % LEAD_MODES.length] ?? 'read';
+    await chat.setMode(open.id, next);
+    this.conversation = { ...open, mode: next };
+    return [theme.muted(`${INDENT}${w().modeSet(w().modes[next])}`)];
+  }
+
+  private modePick(args: string): Promise<string[]> {
+    const word = args.trim().toLowerCase();
+    const names: Record<string, LeadMode> = { discuss: 'read', plan: 'ask', do: 'auto' };
+    const named = LEAD_MODES.find((m) => m === word || w().modes[m].toLowerCase() === word) ?? names[word];
+    return this.switchMode(named);
   }
 
   get model(): string {
@@ -76,6 +132,7 @@ export class Desk {
       approve: () => this.approve(args),
       return: () => this.giveBack(args),
       new: async () => { await chat.clear(this.project.id); return []; },
+      mode: () => this.modePick(args),
       model: () => this.modelPick(args),
       settings: () => this.settings(args),
       status: () => this.status(session),

@@ -1,4 +1,4 @@
-export const SLASH = ['help', 'tasks', 'task', 'board', 'approve', 'return', 'new', 'model', 'settings', 'status', 'copy', 'quit'] as const;
+export const SLASH = ['help', 'tasks', 'task', 'board', 'approve', 'return', 'new', 'mode', 'model', 'settings', 'status', 'copy', 'quit'] as const;
 export type SlashName = (typeof SLASH)[number];
 const ALIASES: Record<string, SlashName> = { exit: 'quit', q: 'quit', clear: 'new', '?': 'help' };
 const TAKES_TASK: SlashName[] = ['task', 'approve', 'return'];

@@ -8,6 +8,7 @@ const SYNC_OFF = `${CSI}?2026l`;
 const CLEAR_DOWN = `${CSI}J`;
 const RESET = `${CSI}0m`;
 const DEFAULT_COLUMNS = 80;
+const DEFAULT_ROWS = 24;
 const RESIZE_SETTLE_MS = 50;
 
 export interface Footer { rows: string[]; row: number; column: number }
@@ -25,6 +26,7 @@ export class Screen {
   constructor(private readonly out: NodeJS.WriteStream, private readonly draw: () => Footer) {}
 
   get width(): number { return this.out.columns || DEFAULT_COLUMNS; }
+  get height(): number { return this.out.rows || DEFAULT_ROWS; }
 
   start() {
     this.restored = false;
