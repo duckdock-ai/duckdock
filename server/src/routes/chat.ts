@@ -27,7 +27,7 @@ export function chatRoutes(app: Hono<Env>): void {
   app.post('/api/tasks/:id/talk', async (c) => command(c, taskTalk, { ...(await body(c)), id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/aside', async (c) => command(c, chatAside, { ...(await body(c)), project_id: c.req.param('id') }));
   app.delete('/api/projects/:id/chat/aside/:aid', (c) => command(c, chatAsideDismiss, { project_id: c.req.param('id'), id: c.req.param('aid') }));
-  app.post('/api/projects/:id/chat/compact', (c) => command(c, chatCompact, { project_id: c.req.param('id') }));
+  app.post('/api/projects/:id/chat/compact', async (c) => command(c, chatCompact, { ...(await body(c)), project_id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/rewind', async (c) => command(c, chatRewind, { ...(await body(c)), project_id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/retry', (c) => command(c, chatRetry, { project_id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/restore', (c) => command(c, chatRestore, { project_id: c.req.param('id') }));

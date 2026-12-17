@@ -1,6 +1,4 @@
-import { decidersOf } from '../people/deciders.js';
-import { onStepDeciders } from '../people/waiting.js';
-import { DECIDER_SETTING } from '../shapes/decider.shared.js';
+import { onPersonStage } from '../people/waiting.js';
 import { stepCommitWriter } from './commitMessage.js';
 import { NO_ANSWER } from '../shapes/outcomes.shared.js';
 import { ERROR_OUTCOME } from '../shapes/outcomes.shared.js';
@@ -423,7 +421,7 @@ export function personStage(task: Task): Stage | null {
   return stage && byHuman(stepType(stage.kind)) ? stage : null;
 }
 
-onStepDeciders((task) => { const stage = personStage(task); return stage ? decidersOf(stage.settings?.[DECIDER_SETTING]) : []; });
+onPersonStage(personStage);
 
 export function decisionForm(task: Task): Record<string, unknown> | null {
   const stage = personStage(task);

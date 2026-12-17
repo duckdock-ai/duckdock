@@ -2,11 +2,11 @@ import { signedBy } from '../src/people/people.ee.js';
 import { expect, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { admitInput, changeInputs, createProject, currentConversation, queuedInputs } from '../src/db.js';
+import { admitInput, changeInputs, createConversation, createProject, currentConversation, queuedInputs, updateConversation } from '../src/db.js';
 import { run } from '../src/platform/command.js';
 import { chatQueue } from '../src/chat/chat.js';
 import { chatImagesDir } from '../src/chat/chatTurn.js';
-import { chatSendNow, chatUnqueue } from '../src/chat/chatCommands.js';
+import { chatCompact, chatSendNow, chatUnqueue } from '../src/chat/chatCommands.js';
 
 const project = createProject({ name: 'Queue', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 const picture = { type: 'image/png', data: 'iVBORw0KGgo=' };
@@ -30,4 +30,15 @@ test('sending a queued message now puts it first, so it is the next thing the le
   expect(chatQueue(currentConversation(project.id, signedBy()).id).map((q) => q.text)).toEqual(['Stop, wrong file', 'Then this']);
   expect(() => run(chatSendNow, { project_id: project.id, id: 'gone' }, operator)).toThrow();
   changeInputs(queuedInputs(currentConversation(project.id, signedBy()).id).map((row) => row.id), { status: 'dropped' });
+});
+
+test('compact works on the conversation it is asked for, not on the one the person has open', () => {
+  const open = currentConversation(project.id, signedBy());
+  const other = createConversation(project.id, signedBy());
+  updateConversation(other.id, { session_id: 'session-of-other' });
+  admitInput({ id: 'cut', project_id: project.id, conversation_id: other.id, request_id: 'cut', sender: '', digest: 'cut', payload: JSON.stringify({ text: 'cut', names: [], asked: true }) }, null);
+  changeInputs(['cut'], { status: 'unknown' });
+  run(chatCompact, { project_id: project.id, conversation_id: other.id }, operator);
+  expect(queuedInputs(other.id).map((row) => JSON.parse(row.payload).compact)).toEqual([true]);
+  expect(queuedInputs(open.id)).toEqual([]);
 });

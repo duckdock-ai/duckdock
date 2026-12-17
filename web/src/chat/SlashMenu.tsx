@@ -9,17 +9,17 @@ interface SlashItem { key: string; name: string; about: string; run: () => void 
 const TYPED = /^\/(\S*)$/;
 const MAX_SHOWN = 12;
 
-function ownItems(t: Dict, projectId: string, setDraft: (text: string) => void, notify: (m: string) => void): SlashItem[] {
+function ownItems(t: Dict, projectId: string, conversationId: string, setDraft: (text: string) => void, notify: (m: string) => void): SlashItem[] {
   const done = (work: Promise<unknown>) => { setDraft(''); work.catch((e: Error) => notify(e.message)); };
   return [
     { key: 'new', name: 'new', about: t.chat.slashNew, run: () => done(api(`/projects/${projectId}/chat`, 'DELETE')) },
-    { key: 'compact', name: 'compact', about: t.chat.slashCompact, run: () => done(api(`/projects/${projectId}/chat/compact`, 'POST')) },
+    { key: 'compact', name: 'compact', about: t.chat.slashCompact, run: () => done(api(`/projects/${projectId}/chat/compact`, 'POST', { conversation_id: conversationId })) },
     { key: 'effort-auto', name: 'effort auto', about: t.chat.effortAutoHint, run: () => done(api('/settings', 'PATCH', { chat_effort: '' })) },
     ...EFFORT_LEVELS.map((level) => ({ key: `effort-${level}`, name: `effort ${level}`, about: `${t.chat.effort}: ${t.chat.efforts[level]}`, run: () => done(api('/settings', 'PATCH', { chat_effort: level })) })),
   ];
 }
 
-export function useSlash(draft: string, setDraft: (text: string) => void, projectId: string, notify: (m: string) => void) {
+export function useSlash(draft: string, setDraft: (text: string) => void, projectId: string, conversationId: string, notify: (m: string) => void) {
   const t = useT();
   const [lead, setLead] = useState<LeadCommand[]>([]);
   const [at, setAt] = useState(0);
@@ -27,7 +27,7 @@ export function useSlash(draft: string, setDraft: (text: string) => void, projec
   const typed = TYPED.exec(draft)?.[1]?.toLowerCase();
   const open = typed !== undefined && shut !== draft;
   useEffect(() => { if (open && !lead.length) api<LeadCommand[]>(`/projects/${projectId}/chat/commands`).then(setLead).catch(() => setLead([])); }, [open, lead.length, projectId]);
-  const own = ownItems(t, projectId, setDraft, notify);
+  const own = ownItems(t, projectId, conversationId, setDraft, notify);
   const ownNames = new Set(own.map((item) => item.name.split(' ')[0]));
   const leadItems = lead.filter((one) => !ownNames.has(one.name)).map((one): SlashItem => ({ key: `lead-${one.name}`, name: one.name, about: [one.description, one.hint].filter(Boolean).join(' · '), run: () => setDraft(`/${one.name} `) }));
   const found = open ? [...own, ...leadItems].filter((item) => item.name.toLowerCase().includes(typed ?? '')).slice(0, MAX_SHOWN) : null;

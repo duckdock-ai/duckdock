@@ -1,4 +1,5 @@
-import { taskReport, waitingOn, type Task, type TaskReport } from '../db.js';
+import { taskReport, waitingOn, type Stage, type Task, type TaskReport } from '../db.js';
+import { stepDeciders } from './deciders.js';
 import { members, mode } from './people.ee.js';
 import { holdRepeatLimit } from '../settings/config.js';
 
@@ -32,8 +33,8 @@ export function addressees(task: Pick<Task, 'author'>, to: Audience[]): string[]
   return [...ids];
 }
 
-let stepDeciders: (task: Task) => string[] = () => [];
-export function onStepDeciders(fn: typeof stepDeciders) { stepDeciders = fn; }
+let personStage: (task: Task) => Stage | null = () => null;
+export function onPersonStage(fn: typeof personStage) { personStage = fn; }
 const AT_PERSON_STEP: readonly WaitKind[] = ['accept', 'held'];
 
 export function waitingOf(task: Task): Waiting | null {
@@ -41,7 +42,7 @@ export function waitingOf(task: Task): Waiting | null {
   const report = taskReport(task);
   const rule = WAITS.find((w) => w.when(task, report));
   if (!rule) return null;
-  const named = AT_PERSON_STEP.includes(rule.kind) && mode() !== 'local' ? stepDeciders(task) : [];
+  const named = AT_PERSON_STEP.includes(rule.kind) ? stepDeciders(personStage(task)).people : [];
   return { kind: rule.kind, people: named.length ? named : addressees(task, rule.to) };
 }
 

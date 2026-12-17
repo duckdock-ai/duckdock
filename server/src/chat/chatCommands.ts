@@ -70,8 +70,8 @@ export const chatResolveUnknown = define({
 
 export const chatCompact = define({
   name: 'chat.compact', lead: 'never', effect: 'write', description: 'Compact the open conversation now: the lead agent replaces its earlier messages with a short account of them and frees room in its context. The chat keeps every message; only what the agent holds word for word changes.',
-  input: z.object({ project_id: z.string() }),
-  run: (input, actor) => { refusing('conflict', () => compactChat(input.project_id, actor.kind === 'operator' ? actor.person : undefined)); },
+  input: z.object({ project_id: z.string(), conversation_id: inThread }),
+  run: (input, actor) => { const lane = laneFor(input.project_id, actor, input.conversation_id); refusing('conflict', () => compactChat(lane, actor.kind === 'operator' ? actor.person : undefined)); },
 });
 
 export const chatAnswer = define({

@@ -1,4 +1,4 @@
-import { getAgent, getMemory, getProject, getTask, listTasks, taskDiagrams, taskReport, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { epicTasks, getAgent, getMemory, getProject, getTask, taskDiagrams, taskReport, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { routeIfAny } from '../flows/dispatcher.js';
 import { stageAt } from '../flows/route.js';
 import { limitsLine, taskStatement } from '../flows/stepBrief.js';
@@ -10,8 +10,7 @@ import { members, mode, roles } from '../people/people.ee.js';
 import { m } from '../platform/i18n.js';
 import type { PersonRef } from '../platform/command.js';
 import { byHuman } from '../shapes/performers.shared.js';
-import { DECIDER_SETTING, deciderOf } from '../shapes/decider.shared.js';
-import { decidersOf } from '../people/deciders.js';
+import { stepDeciders } from '../people/deciders.js';
 import { taskApprove } from './reviewCommands.js';
 
 const named = (stage: Stage) => `"${stage.name}" (${stage.kind})`;
@@ -28,13 +27,11 @@ function decidersText(): string {
 }
 
 function stepDecidersText(stage: Stage): string {
-  const value = stage.settings?.[DECIDER_SETTING];
-  const decider = deciderOf(value);
-  if (decider.kind === 'anyone' || mode() === 'local') return decidersText();
-  const ids = decidersOf(value);
-  const people = nameOf(members().filter((one) => ids.includes(one.id)));
-  if (decider.kind === 'person') return people || m().contextGone;
-  return m().contextRoles(roles().find((role) => role.id === decider.id)?.name || decider.id, people);
+  const deciders = stepDeciders(stage);
+  if (deciders.kind === 'anyone') return decidersText();
+  const people = nameOf(members().filter((one) => deciders.people.includes(one.id)));
+  if (deciders.kind === 'person') return people || m().contextGone;
+  return m().contextRoles(deciders.roleName, people);
 }
 
 function deciderLines(personSteps: Stage[]): string[] {
@@ -64,7 +61,7 @@ const reportLines = (task: Task): string[] => {
 function epicText(task: Task): string {
   const epic = task.parent_id ? getTask(task.parent_id) : undefined;
   if (!epic) return '';
-  const others = listTasks().filter((one) => one.parent_id === epic.id && one.id !== task.id && !one.archived);
+  const others = epicTasks(epic.id).filter((one) => one.id !== task.id && !one.archived);
   const lines = others.map((one) => [`- [${one.id}] ${one.title} — ${one.status}`, ...reportLines(one).map((line) => `  ${line}`)].join('\n'));
   return m().contextEpic(epic.title, epic.description, lines.join('\n'));
 }
