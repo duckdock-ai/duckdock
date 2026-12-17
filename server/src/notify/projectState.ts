@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { getAgent, getPipeline, getProject, listMemory, listTasks, type MemoryEntry, type Task } from '../db.js';
+import { getAgent, getPipeline, getProject, listMemory, projectTasks, type MemoryEntry, type Task } from '../db.js';
 import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { DAY_MS } from '../platform/units.js';
 import { waitingOf } from '../people/waiting.js';
 import { epicState } from '../shapes/taskStates.shared.js';
 import { finishedWithin } from './facts.js';
-import { workOf, type ProjectState, type RunningTask, type StateArea, type StateChange, type StateKnowledge, type StatePage } from './projectState.shared.js';
+import { STATE_PARTS, workOf, type ProjectState, type RunningTask, type StateArea, type StateChange, type StateKnowledge, type StatePage, type StatePart, type StateWork } from './projectState.shared.js';
 
 const CHANGES_DAYS = 7;
 const LISTED_DECISIONS = 8;
@@ -41,24 +41,31 @@ function runningOf(task: Task): RunningTask {
   return { id: task.id, title: task.title, agent: agent?.name ?? '', step: stage?.name ?? '', activity: task.activity, since: task.run_started };
 }
 
-export function stateOf(projectId: string): ProjectState {
-  const project = getProject(projectId);
-  if (!project) throw new CommandError('not_found', m().projectMissing);
-  const tasks = listTasks().filter((task) => task.project_id === projectId).map((task) => ({ ...task, waits: waitingOf(task)?.kind ?? null }));
+function workState(projectId: string): StateWork {
+  const tasks = projectTasks(projectId).map((task) => ({ ...task, waiting: waitingOf(task) }));
   const work = workOf(tasks);
-  const entries = listMemory(projectId);
-  const since = Date.now() - CHANGES_DAYS * DAY_MS;
-  const brief = (task: (typeof tasks)[number]) => ({ id: task.id, title: task.title, status: task.status, waits: task.waits });
+  const waitsOf = (task: (typeof tasks)[number]) => task.waiting?.kind ?? null;
+  const brief = (task: (typeof tasks)[number]) => ({ id: task.id, title: task.title, status: task.status, waits: waitsOf(task) });
   return {
-    project_id: projectId, project: project.name, since,
     counts: { running: work.running.length, waiting: work.waiting.length, stuck: work.stuck.length, done: work.done, total: work.total },
     epics: work.epics.map(({ epic, done, total, tasks: own }) => ({ id: epic.id, title: epic.title, state: epicState(own) ?? epic.status, done, total, tasks: own.map(brief) })),
     loose: work.loose.map(brief),
     running: work.running.map(runningOf),
-    waiting: work.waiting.map((task) => ({ id: task.id, title: task.title, waits: task.waits })),
+    waiting: work.waiting.map((task) => ({ id: task.id, title: task.title, waits: waitsOf(task) })),
     stuck: work.stuck.map((task) => ({ id: task.id, title: task.title })),
-    knowledge: knowledgeOf(entries),
-    changes: changesOf(projectId, entries, since),
+  };
+}
+
+export function stateOf(projectId: string, parts: readonly StatePart[] = STATE_PARTS): ProjectState {
+  const project = getProject(projectId);
+  if (!project) throw new CommandError('not_found', m().projectMissing);
+  const since = Date.now() - CHANGES_DAYS * DAY_MS;
+  const entries = parts.includes('knowledge') || parts.includes('changes') ? listMemory(projectId) : [];
+  return {
+    project_id: projectId, project: project.name, since,
+    ...(parts.includes('work') ? workState(projectId) : {}),
+    ...(parts.includes('knowledge') ? { knowledge: knowledgeOf(entries) } : {}),
+    ...(parts.includes('changes') ? { changes: changesOf(projectId, entries, since) } : {}),
   };
 }
 
@@ -66,7 +73,7 @@ export const reportState = define({
   name: 'report.state',
   effect: 'read',
   description: `The state of a project now, from its tasks and knowledge: counts of tasks running, waiting for a person (to accept, answer or start) and stuck (stopped); every epic with its tasks done of total and each task's status and what it waits for; the tasks in no epic; what each running agent is doing (agent, step, activity, since when); the plan, the knowledge areas with how many pages each holds, the latest decisions and diagrams; and what changed in the last ${CHANGES_DAYS} days: tasks done, decisions made, diagrams drawn or updated. Run by the lead it also opens the project state screen beside the chat and points at it. Use it to answer "where are we" or "what is happening in the project" and to give the person the picture instead of asking them to continue.`,
-  input: z.object({ project_id: z.string() }),
-  run: ({ project_id }) => stateOf(project_id),
+  input: z.object({ project_id: z.string(), parts: z.array(z.enum(STATE_PARTS)).min(1).optional().describe('Only these parts of the state; every part when left out.') }),
+  run: ({ project_id, parts }) => stateOf(project_id, parts),
   touches: () => [{ kind: 'view', id: STATE_VIEW, act: 'opens' }],
 });
