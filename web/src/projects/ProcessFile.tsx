@@ -4,12 +4,21 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Text } from '@astryxdesign/core/Text';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { command, type Project } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { SettingGroup, SettingRow } from '../platform/SettingRows';
 
-export interface PlanItem { area: string; name: string; act: string; widens: string[]; shared: { id: string; name: string }[] }
+export interface PlanItem { area: string; name: string; act: string; widens: string[]; shared: { id: string; name: string }[]; origin?: 'base' | 'layer' | 'both' }
 export interface Plan { items: PlanItem[]; refused: { item: PlanItem; message: string } | null; unchecked: string[] }
+
+function layerFolderOf(project: Project): string {
+  if (!project.process_source) return '';
+  const stored: unknown = JSON.parse(project.process_source);
+  if (!stored || typeof stored !== 'object' || !('layer' in stored)) return '';
+  const layer: unknown = stored.layer;
+  return layer && typeof layer === 'object' && 'folder' in layer && typeof layer.folder === 'string' ? layer.folder : '';
+}
 
 const sharedOf = (plan: Plan) => [...new Map(plan.items.flatMap((one) => one.shared).map((one) => [one.id, one])).values()];
 
@@ -22,6 +31,7 @@ function PlanRows({ plan }: { plan: Plan }) {
           <Text weight="semibold">{t.processFile.acts[one.act] ?? one.act}</Text>
           <Text color="secondary">{t.processFile.areas[one.area] ?? one.area}</Text>
           <Text>{one.name}</Text>
+          {one.origin && <Badge variant={one.origin === 'base' ? 'neutral' : 'info'} label={t.processFile.origins[one.origin]} />}
           {one.widens.length > 0 && <Badge variant="warning" label={`${t.processFile.widens}: ${one.widens.join('; ')}`} />}
           {one.shared.length > 0 && <Text type="supporting" color="secondary">{t.processFile.alsoChanges(one.shared.map((p) => p.name).join(', '))}</Text>}
         </li>
@@ -46,18 +56,21 @@ export function ProcessFile({ project, notify }: { project: Project; notify: (m:
   const [plan, setPlan] = useState<Plan | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [layer, setLayer] = useState(() => layerFolderOf(project));
+  const from = layer.trim() ? { layer: layer.trim() } : {};
   const failed = (e: Error) => { notify(e.message); setBusy(false); };
   const write = () => command<{ files: string[] }>('process_file.write', { project_id: project.id }).then((done) => notify(t.processFile.written(done.files.length))).catch(failed);
-  const show = () => { setBusy(true); setAgreed(false); command<Plan>('process_file.import', { project_id: project.id, dry: true }).then((next) => { setPlan(next); setBusy(false); }).catch(failed); };
+  const show = () => { setBusy(true); setAgreed(false); command<Plan>('process_file.import', { project_id: project.id, ...from, dry: true }).then((next) => { setPlan(next); setBusy(false); }).catch(failed); };
   const shared = plan ? sharedOf(plan) : [];
   const apply = () => {
     setBusy(true);
-    command<Plan>('process_file.import', { project_id: project.id, also: agreed ? shared.map((one) => one.id) : [] }).then(() => { notify(t.processFile.applied); setPlan(null); setBusy(false); }).catch(failed);
+    command<Plan>('process_file.import', { project_id: project.id, ...from, also: agreed ? shared.map((one) => one.id) : [] }).then(() => { notify(t.processFile.applied); setPlan(null); setBusy(false); }).catch(failed);
   };
   const ready = plan !== null && plan.items.length > 0 && plan.refused === null && (shared.length === 0 || agreed);
   return (
     <SettingGroup mark="process_file" title={t.processFile.title} hint={t.processFile.hint}>
       <SettingRow label={t.processFile.writeLabel} hint={t.processFile.writeHint}><Button variant="secondary" size="sm" label={t.processFile.write} onClick={() => { void write(); }} /></SettingRow>
+      <SettingRow label={t.processFile.layerLabel} hint={t.processFile.layerHint}><TextInput label={t.processFile.layerLabel} isLabelHidden placeholder={t.processFile.layerPlaceholder} value={layer} onChange={(next) => { setLayer(next); setPlan(null); }} /></SettingRow>
       <SettingRow label={t.processFile.planLabel} hint={t.processFile.planHint}><Button variant="secondary" size="sm" label={t.processFile.plan} isDisabled={busy} onClick={show} /></SettingRow>
       {plan && (
         <div className="set-free process-plan-box">

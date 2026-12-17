@@ -1,0 +1,6 @@
+version: duckdock.process/v1
+extends: ../base@^1
+params:
+  after_accept:
+    - name: Check
+      type: check
