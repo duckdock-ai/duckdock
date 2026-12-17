@@ -26,7 +26,7 @@ function placeOf(root: HTMLElement, target: string | null): Placed {
   return { ring, card: { top: clamp(top, EDGE, frame.height - CARD_HEIGHT - EDGE), left: clamp(ring.left + ring.width / 2 - CARD_WIDTH / 2, EDGE, frame.width - CARD_WIDTH - EDGE) } };
 }
 
-function usePlaced(within: RefObject<HTMLElement | null>, target: string | null, moved: number): Placed | null {
+function usePlaced(within: RefObject<HTMLElement | null>, target: string | null, stamp: string): Placed | null {
   const [placed, setPlaced] = useState<Placed | null>(null);
   useLayoutEffect(() => {
     const root = within.current;
@@ -36,15 +36,15 @@ function usePlaced(within: RefObject<HTMLElement | null>, target: string | null,
     const watch = new ResizeObserver(place);
     watch.observe(root);
     return () => watch.disconnect();
-  }, [within, target, moved]);
+  }, [within, target, stamp]);
   return placed;
 }
 
-export function CoachMarks({ marks, within, moved = 0, onShow, onEnd }: { marks: CoachMark[]; within: RefObject<HTMLElement | null>; moved?: number; onShow?: (mark: CoachMark) => void; onEnd: () => void }) {
+export function CoachMarks({ marks, within, stamp = '', onShow, onEnd }: { marks: CoachMark[]; within: RefObject<HTMLElement | null>; stamp?: string; onShow?: (mark: CoachMark) => void; onEnd: () => void }) {
   const t = useT();
   const [at, setAt] = useState(0);
   const mark = marks[at];
-  const placed = usePlaced(within, mark?.target ?? null, moved);
+  const placed = usePlaced(within, mark?.target ?? null, stamp);
   const next = useRef<HTMLButtonElement>(null);
   const last = at === marks.length - 1;
   useEffect(() => { next.current?.focus({ preventScroll: true }); }, [at]);
