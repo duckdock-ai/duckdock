@@ -4,7 +4,7 @@ import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } fro
 import { PagePicker } from '../platform/PagePicker';
 import { useCallback, useRef, useState } from 'react';
 import { useNewTaskAsk } from '../platform/newTask';
-import { TaskContext, TaskQuick, type Act } from './taskActions';
+import { TaskContext, TaskQuick, finishing, type Act } from './taskActions';
 import { BulkBar } from './BulkBar';
 import { groupPick, usePicks, withGroup, type Picks } from '../platform/pickRange';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
@@ -38,7 +38,6 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { HowStatuses, agentSteps, routeText } from '../platform/StatusRules';
 import { shownStatusOf } from './StatusLine';
 import { Popover } from '@astryxdesign/core/Popover';
-import { ask } from '../platform/confirm';
 import { api, engineLabel, LOCAL_PLACE, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isEpic, statusesOf, epicProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
@@ -118,7 +117,8 @@ function planOf(t: Dict, project: Project, state: State, view: BoardView): Plan 
   return { layout: view.mode === 'table' ? 'table' : 'board', statuses, groupable, grouped, bySteps, ...(bySteps ? stepColumns(t, mainWay(bySteps), statuses, state) : columnsOf(t, grouped, statuses)) };
 }
 
-function dropChange(task: Task, col: string, epic: string | null | undefined, plan: Plan): Record<string, unknown> | null {
+interface DropChange { status?: Status; props?: Record<string, unknown>; parent_id?: string | null }
+function dropChange(task: Task, col: string, epic: string | null | undefined, plan: Plan): DropChange | null {
   const regrouped = epic !== undefined && (task.parent_id ?? null) !== epic;
   const parent = regrouped ? { parent_id: epic } : {};
   if (plan.grouped) return plan.colOf(task) === col && !regrouped ? null : { props: { [plan.grouped.id]: col || null }, ...parent };
@@ -132,11 +132,6 @@ function accepts(col: Col, task: Task | null, current: string): boolean {
   if (!task || !col.droppable) return !task || col.droppable;
   if (!col.state || col.id === current) return true;
   return personMoves(task.status).includes(col.state);
-}
-
-async function finishing(task: Task, body: Record<string, unknown>, t: Dict): Promise<boolean> {
-  if (body.status !== 'done' || !task.skips_delivery) return true;
-  return ask(t.moves.doneSkips(task.branch ?? ''), t.moves.doneSkipsConfirm);
 }
 
 const bare = (builtIn: string | null, count: number, adding: boolean) => !builtIn && !count && !adding;
@@ -186,7 +181,7 @@ export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }
     setDragging(null);
     const task = cards.find((x) => x.id === id);
     const body = task ? dropChange(task, col, epic, plan) : null;
-    if (task && body) void finishing(task, body, t).then((go) => (go ? api(`/tasks/${id}`, 'PATCH', body) : null)).catch((e: Error) => notify(e.message));
+    if (task && body) void finishing(task, body.status, t).then((go) => (go ? api(`/tasks/${id}`, 'PATCH', body) : null)).catch((e: Error) => notify(e.message));
   };
   const columns = { cols: plan.cols, colOf: plan.colOf, state, openTask, onOpen, act, notify, dragging, onDrag: setDragging, pick: { picks, order }, onAdd: () => setAdding(true), onArchiveDone: () => { api(`/projects/${project.id}/archive-done`, 'POST').catch((e) => notify(e.message)); } };
 

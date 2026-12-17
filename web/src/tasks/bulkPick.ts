@@ -38,3 +38,5 @@ function offerOf<S extends string, T extends BulkTask<S>>(tasks: T[], action: Bu
 }
 
 export const bulkOffers = <S extends string, T extends BulkTask<S>>(tasks: T[], moves: Moves<S>): Offer<S, T>[] => BULK_ACTIONS.map((action) => offerOf(tasks, action, moves)).filter((o) => o.ready.length > 0);
+
+export const rowMoves = <S extends string>(task: BulkTask<S>, moves: Moves<S>): readonly S[] => (task.kind === 'epic' || task.archived ? [] : moves(task.status));
