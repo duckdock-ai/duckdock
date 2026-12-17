@@ -14,14 +14,14 @@ import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, allows, define, isPerson, personOf } from '../platform/command.js';
 import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
 import { LOCAL_PLACE } from '../db/schema/places.js';
-import { steer, stopRun } from '../flows/agentRun.js';
+import { dropRuns, steer, stopRun } from '../flows/agentRun.js';
 import { sharesCopy } from '../flows/joinStep.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
 import type { Actor } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { signedBy } from '../people/people.ee.js';
-import { noteDecided } from '../people/attention.js';
+import { noteTaskDecided } from '../people/attention.js';
 import { DAY_MS } from '../platform/units.js';
 import { present } from '../platform/present.shared.js';
 import { MOVER, leadMoves, personMoves } from '../shapes/taskMoves.shared.js';
@@ -257,8 +257,7 @@ function rerouteFor(task: Task, input: UpdateInput): Partial<Task> {
 function moveTo(task: Task, status: Status, actor: Actor): Partial<Task> {
   const allowed = actor.kind === 'lead' ? leadMoves(task.status) : personMoves(task.status);
   if (!allowed.includes(status)) throw new CommandError('invalid', m().agentsMoveHere(m().statusNames[task.status], m().statusNames[status]));
-  if (task.status === 'running' && !allows(actor, STOPS_AGENT)) throw new CommandError('forbidden', m().roleForbids);
-  if (task.status === 'running') stopRun(task.id);
+  stopRunning(task, actor);
   return { status, activity: '' };
 }
 
@@ -268,6 +267,20 @@ function placeChange(task: Task, id: string | null | undefined, actor: Actor): {
   const chosen = placeChoice(id);
   if (task.placed_on && (chosen.place_id ?? LOCAL_PLACE) !== task.placed_on) throw new CommandError('conflict', m().placeFixed(task.title));
   return chosen;
+}
+
+export function changeTask(input: UpdateInput, actor: Actor): void {
+  const task = reach(input.id, actor);
+  const f = contentFor(task, input);
+  if (task.kind === 'epic' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
+  Object.assign(f, rerouteFor(task, input), placeChange(task, input.place_id, actor));
+  if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
+  const skips = f.status === 'done' && skipsDelivery(task);
+  transaction(() => {
+    fieldsFor(task.id, guardedChange(task, f, input.props, actor));
+    movedBy(task.id, moveOf(actor, '', skips), () => setTask(task.id, f));
+  });
+  if (skips) noteReport(task.id, { decided: { ts: Date.now(), kind: 'closed', text: m().closedUnmerged(task.title, task.branch ?? '') } });
 }
 
 export const taskUpdate = define({
@@ -291,19 +304,9 @@ export const taskUpdate = define({
     status: z.enum(STATUSES).optional(),
   }),
   run: (input, actor): Task => {
-    const task = reach(input.id, actor);
-    const f = contentFor(task, input);
-    if (task.kind === 'epic' && (input.status || input.pipeline_id !== undefined || input.agent_id !== undefined)) throw new CommandError('invalid', m().epicFollows(epicTasks(task.id).length));
-    Object.assign(f, rerouteFor(task, input), placeChange(task, input.place_id, actor));
-    if (input.status && input.status !== task.status) Object.assign(f, moveTo(task, input.status, actor));
-    const skips = f.status === 'done' && skipsDelivery(task);
-    transaction(() => {
-      fieldsFor(task.id, guardedChange(task, f, input.props, actor));
-      movedBy(task.id, moveOf(actor, '', skips), () => setTask(task.id, f));
-    });
-    if (skips) noteReport(task.id, { decided: { ts: Date.now(), kind: 'closed', text: m().closedUnmerged(task.title, task.branch ?? '') } });
+    changeTask(input, actor);
     queueChanged();
-    return present(getTask(task.id), 'task');
+    return present(getTask(input.id), 'task');
   },
 });
 
@@ -400,6 +403,11 @@ export const taskRunFrom = define({
 });
 
 export const STOPS_AGENT = 'destructive';
+export function stopRunning(task: Task, actor: Actor): void {
+  if (task.status !== 'running') return;
+  if (!allows(actor, STOPS_AGENT)) throw new CommandError('forbidden', m().roleForbids);
+  stopRun(task.id);
+}
 export const taskStop = define({
   name: 'task.stop',
   rules: 'free',
@@ -409,7 +417,6 @@ export const taskStop = define({
   run: (input, actor): { stopped: boolean } => {
     const task = reach(input.id, actor);
     if (!stopRun(task.id)) return { stopped: false };
-    announce('runOver', { taskId: task.id, how: 'stopped' });
     movedBy(task.id, moveOf(actor, m().whyStopped), () => setTask(task.id, { status: 'blocked', activity: '' }));
     queueChanged();
     return { stopped: true };
@@ -426,7 +433,7 @@ export const taskArchive = define({
   run: (input, actor) => {
     const task = reach(input.id, actor);
     if (input.archived && task.status !== FINISHED) throw new CommandError('conflict', m().archiveOnlyDone);
-    if (input.archived) noteDecided(task.project_id, m().decidedArchived(task.title));
+    if (input.archived) noteTaskDecided(task, m().decidedArchived(task.title));
     return setTask(task.id, { archived: input.archived ? Date.now() : null }, false) ?? task;
   },
 });
@@ -461,7 +468,7 @@ export const taskDelete = define({
     if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandError('forbidden', m().onlyPersonDeletes);
     const task = getTask(input.id);
     if (!task) return { snapshot: false };
-    stopRun(task.id);
+    dropRuns(task.id);
     const project = sharesCopy(task) ? undefined : getProject(task.project_id);
     const snapshot = project ? await snapshotWorktree(project, task).catch((e: unknown) => { throw new CommandError('conflict', m().snapshotFailed(e instanceof Error ? e.message : String(e))); }) : false;
     if (project) await removeWorktree(project, task).catch(() => {});

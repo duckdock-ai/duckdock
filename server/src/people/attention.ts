@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { announce, onAnnounced } from '../platform/bus.js';
 import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
-import { addChat, addNotice, closeNotices, closeSubject, deleteNoticesOf, getConversation, getNotice, openTaskThread, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
+import { addChat, addNotice, closeNotices, closeSubject, deleteNoticesOf, getConversation, getNotice, openTaskThread, taskThreadOf, getProject, getTask, listEvents, listNotices, listTasks, openNoticesOf, setTask, projectSpentSince, raisedSince, readNotices, taskReport, type Notice, type Project, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
 import { midnight, weekAgo } from '../platform/days.js';
 import { authorOnly, waitingOf } from './waiting.js';
@@ -65,17 +65,23 @@ export function onNudge(fn: typeof nudge) { nudge = fn; }
 
 const MAX_DECIDED = 20;
 const decided = new Map<string, string[]>();
-export function noteDecided(projectId: string, line: string) { decided.set(projectId, [...(decided.get(projectId) ?? []), line].slice(-MAX_DECIDED)); }
-export function takeDecided(projectId: string): string[] {
-  const lines = decided.get(projectId) ?? [];
-  decided.delete(projectId);
+export function noteDecided(conversationId: string, line: string) { decided.set(conversationId, [...(decided.get(conversationId) ?? []), line].slice(-MAX_DECIDED)); }
+export function takeDecided(conversationId: string): string[] {
+  const lines = decided.get(conversationId) ?? [];
+  decided.delete(conversationId);
   return lines;
 }
 
+const originOf = (task: Task) => (task.conversation_id ? getConversation(task.conversation_id) : undefined);
+const threadOwner = (task: Task) => originOf(task)?.person_id ?? (task.author || signedBy());
+export function noteTaskDecided(task: Task, line: string, threadId = taskThreadOf(task.id, threadOwner(task))?.id) {
+  for (const id of new Set([originOf(task)?.id, threadId])) if (id) noteDecided(id, line);
+}
+
 export function echoDecision(task: Task, line: string, goesOn: boolean) {
-  noteDecided(task.project_id, line);
-  const own = task.conversation_id ? getConversation(task.conversation_id) : undefined;
-  const thread = openTaskThread(task, own?.person_id ?? (task.author || signedBy()));
+  const own = originOf(task);
+  const thread = openTaskThread(task, threadOwner(task));
+  noteTaskDecided(task, line, thread.id);
   addChat(task.project_id, 'system', line, { conversationId: thread.id });
   if (!own || !goesOn || !task.follow_up) return;
   setTask(task.id, { follow_up: '' }, false);
