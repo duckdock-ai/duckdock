@@ -732,7 +732,7 @@ const ru = {
         project: 'Проект', noProject: 'Пока нет проекта', add: 'Добавить',
         knowledge: 'Знания проиндексированы', knowledgeOn: 'Документы репозитория читаются из основной ветки', knowledgeOff: 'Не включены — можно позже', setUp: 'Настроить',
         host: 'Git-хостинг доступен', hostLinked: (host: string, account: string) => `${host} · ${account}`, hostOpen: (host: string) => `${host}: не подключён — пулл-реквесты агенты откроют, когда подключите`, noRemote: 'У репозитория нет удалённого адреса: агенты работают локально',
-        test: 'Проверить', works: 'Работает', fails: 'Не отвечает',
+        test: 'Проверить', works: 'Работает', fails: 'Не отвечает', connectHost: 'Подключить хостинг кода',
         setupLabel: 'Модели по умолчанию', setupHint: 'Как старательно думает главный агент. Потом меняется в настройках моделей.',
         setups: {
           quality: { name: 'Качественнее', line: 'Главный агент думает тщательнее: усилие «высокое».' },
@@ -3260,7 +3260,7 @@ const en: Dict = {
         project: 'Project', noProject: 'No project yet', add: 'Add',
         knowledge: 'Knowledge indexed', knowledgeOn: 'The documents of the repository are read from the main branch', knowledgeOff: 'Off — can come later', setUp: 'Set up',
         host: 'Git host reachable', hostLinked: (host, account) => `${host} · ${account}`, hostOpen: (host) => `${host}: not connected — agents open pull requests once you connect it`, noRemote: 'The repository has no remote: agents work locally',
-        test: 'Test', works: 'Works', fails: 'No answer',
+        test: 'Test', works: 'Works', fails: 'No answer', connectHost: 'Connect a code host',
         setupLabel: 'Default model setup', setupHint: 'How hard the lead agent thinks. You can change it later in the model settings.',
         setups: {
           quality: { name: 'Higher quality', line: 'The lead agent thinks more thoroughly: effort high.' },
