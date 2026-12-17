@@ -70,7 +70,7 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
         <Text type="supporting" color="secondary" maxLines={1}>{now?.title || t.chat.newTitle}</Text>
         <span aria-hidden="true">▾</span>
       </button>
-      <ContextMeter fill={now?.context ?? null} busy={busy} onCompact={() => { api(`/projects/${projectId}/chat/compact`, 'POST').catch(fail); }} />
+      <ContextMeter fill={now?.context ?? null} busy={busy} onCompact={() => { api(`/projects/${projectId}/chat/compact`, 'POST', { conversation_id: current }).catch(fail); }} />
       <button className="chat-new" onClick={() => void start()} disabled={busy || !now?.messages} title={busy ? t.chat.busySwitch : t.chat.clearHint}>+ {t.chat.newShort}</button>
       {open && (
         <div className="chat-history" role="dialog" aria-label={t.chat.history}>

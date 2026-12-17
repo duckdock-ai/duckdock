@@ -337,10 +337,10 @@ export function sendChat(projectId: string, message: string, sent: ChatSent = {}
   if (now && busy.has(conversation.id)) deliverNow(lane);
   else if (asks(conversation.id) && !after) settleQuestion(lane, { answers: null, why: 'replaced' });
 }
-export function compactChat(projectId: string, sender?: PersonRef) {
+export function compactChat({ projectId, conversationId }: Lane, sender?: PersonRef) {
   const project = getProject(projectId);
   if (!project) throw new Error(m().chatNoProject);
-  const conversation = personConversation(projectId, sender);
+  const conversation = conversationFor(projectId, { sender, conversationId });
   if (busy.has(conversation.id)) throw new Error(m().chatBusyNow);
   if (!conversation.session_id) throw new Error(m().nothingToCompact);
   enqueue(project, conversation, { text: '/compact', images: [], sender, bare: true, compact: true }, { requestId: randomUUID(), digest: '', limited: false });

@@ -299,7 +299,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   const asked = useDraftAsked();
   useEffect(() => { const taken = asked ? takeDraft() : ''; if (taken) setDraft(taken); }, [asked, setDraft]);
   const mention = useMention(draft, setDraft, context);
-  const slash = useSlash(draft, setDraft, project.id, notify);
+  const slash = useSlash(draft, setDraft, project.id, chat.conversation, notify);
   const waveMode: WaveMode | null = !talk ? null : voice.speaking > 0 ? 'speaking' : busy ? 'thinking' : 'listening';
   const talkState = waveMode ? { speaking: t.chat.voiceSpeaking, thinking: t.chat.voiceThinking, listening: t.chat.voiceListening }[waveMode] : '';
 

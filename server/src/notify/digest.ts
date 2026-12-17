@@ -8,6 +8,7 @@ import { raise, settle } from '../people/attention.js';
 import { everyone, notifySettingsOf, personKey } from '../people/notifySettings.js';
 import { minuteOfDay, sounds, wants, type NotifySettings } from '../people/notify.shared.js';
 import { waitingOf } from '../people/waiting.js';
+import { concerns } from './projectState.shared.js';
 import { serviceRun } from '../settings/config.js';
 import { enqueueDelivery } from './deliveries.js';
 import { finishedWithin, stuckWithin, tokensAgainst } from './facts.js';
@@ -21,7 +22,7 @@ const DIGEST_AUTHOR = 'Daily digest';
 const NUMBER = /\d[\d\s.,]*/g;
 
 
-const addressedTo = (task: Task, person: string) => { const w = waitingOf(task); return w && (!w.people.length || w.people.includes(person)) ? w : null; };
+const addressedTo = (task: Task, person: string) => { const w = waitingOf(task); return w && concerns({ waiting: w }, person, 'mine') ? w : null; };
 function waitingFor(person: string): Waiting[] {
   return listTasks().filter((t) => !t.archived && t.kind !== 'epic').flatMap((t) => {
     const w = addressedTo(t, person);
