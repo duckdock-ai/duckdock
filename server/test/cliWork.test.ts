@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import type { ProjectState, RunningTask } from '../src/notify/projectState.shared.js';
+import type { RunningTask, StateWork } from '../src/notify/projectState.shared.js';
 import { agentRows, statusBar, taskPanel } from '../../cli/src/chat/panel.js';
 import { useLanguage, w } from '../../cli/src/chat/words.js';
 
 useLanguage('en');
 const plain = { strong: (t: string) => t, muted: (t: string) => t, run: (t: string) => t, wait: (t: string) => t, stuck: (t: string) => t };
 const MINUTE = 60_000;
-const brief = (id: string, title: string, status: ProjectState['loose'][number]['status'], waits: string | null = null) => ({ id, title, status, waits });
+const brief = (id: string, title: string, status: StateWork['loose'][number]['status'], waits: string | null = null) => ({ id, title, status, waits });
 
-function stateOf(over: Partial<ProjectState> = {}): ProjectState {
+function stateOf(over: Partial<StateWork> = {}): StateWork {
   const loose = [
     ...Array.from({ length: 11 }, (_, i) => brief(`d${i}`, `Done ${i}`, 'done')),
     brief('r1', 'Add the login form', 'running'),
@@ -20,13 +20,11 @@ function stateOf(over: Partial<ProjectState> = {}): ProjectState {
     brief('b2', 'Export orders', 'backlog'),
   ];
   return {
-    project_id: 'p', project: 'Shop', since: 0,
     counts: { running: 1, waiting: 2, stuck: 1, done: 11, total: 18 },
     epics: [], loose,
     running: [{ id: 'r1', title: 'Add the login form', agent: 'Coder', step: 'Build', activity: 'editing auth.ts', since: 0 }],
     waiting: [{ id: 'w1', title: 'Fix the flaky test', waits: 'accept' }, { id: 'w2', title: 'Rename the config', waits: 'question' }],
     stuck: [{ id: 's1', title: 'Translate the shop' }],
-    knowledge: { plan: null, areas: [], decisions: [], decisions_total: 0, diagrams: [] }, changes: [],
     ...over,
   };
 }

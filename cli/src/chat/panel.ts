@@ -1,4 +1,4 @@
-import type { ProjectState, RunningTask } from '../../../server/src/notify/projectState.shared.js';
+import type { RunningTask, StateWork } from '../../../server/src/notify/projectState.shared.js';
 import { cut, elapsed } from './status.js';
 import type { w } from './words.js';
 
@@ -13,7 +13,7 @@ const GAP = '  ';
 const MARK = { run: '◐', wait: '⚑', stuck: '✗', next: '○', agent: '●', mode: '⏵' };
 const NEXT_ORDER = ['ready', 'backlog'];
 
-type Brief = ProjectState['loose'][number];
+type Brief = StateWork['loose'][number];
 const waitWord = (words: WorkWords, kind: string | null): string => Object.entries(words.waits).find(([name]) => name === kind)?.[1] ?? '';
 
 interface Item { id: string; mark: string; title: string; detail: string[]; markPaint: (t: string) => string; titlePaint?: (t: string) => string }
@@ -28,7 +28,7 @@ function rowOf(item: Item, width: number, paint: PanelPaint): Row {
   return { text: `${INDENT}${item.markPaint(item.mark)} ${(item.titlePaint ?? String)(title)}${rest ? paint.muted(rest) : ''}`, task: item.id };
 }
 
-function itemsOf(state: ProjectState, mine: (id: string) => boolean, words: WorkWords, paint: PanelPaint): Item[] {
+function itemsOf(state: StateWork, mine: (id: string) => boolean, words: WorkWords, paint: PanelPaint): Item[] {
   const all: Brief[] = [...state.epics.flatMap((epic) => epic.tasks), ...state.loose];
   const running = state.running.map((task): Item => ({ id: task.id, mark: MARK.run, title: task.title, detail: [task.step, task.agent], markPaint: paint.run, titlePaint: paint.strong }));
   const waiting = state.waiting.filter((task) => mine(task.id)).map((task): Item => ({ id: task.id, mark: MARK.wait, title: task.title, detail: [waitWord(words, task.waits)], markPaint: paint.wait }));
@@ -38,7 +38,7 @@ function itemsOf(state: ProjectState, mine: (id: string) => boolean, words: Work
   return [...running, ...waiting, ...stuck, ...next];
 }
 
-export function taskPanel(state: ProjectState, mine: (id: string) => boolean, room: Room, words: WorkWords, paint: PanelPaint): Row[] {
+export function taskPanel(state: StateWork, mine: (id: string) => boolean, room: Room, words: WorkWords, paint: PanelPaint): Row[] {
   if (!state.counts.total) return [];
   const forYou = state.waiting.filter((task) => mine(task.id)).length;
   const counts = [words.done(state.counts.done, state.counts.total), state.counts.running ? words.running(state.counts.running) : '', forYou ? words.forYou(forYou) : '', state.counts.stuck ? words.stuck(state.counts.stuck) : ''].filter(Boolean).join(SEPARATOR);

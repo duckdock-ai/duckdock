@@ -3,7 +3,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { createProject, forgetSetting, getSetting, getTask, peopleStore, setSetting } from '../src/db.js';
+import { createProject, forgetSetting, getSetting, getTask, peopleStore, setSetting, setTask } from '../src/db.js';
+import { until } from './instance.js';
 import { pipelineSave } from '../src/flows/pipelineCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { autonomyOf, taskSetAutonomy } from '../src/tasks/autonomy.js';
@@ -57,4 +58,28 @@ test('the lead sets it with the rights of the person it acts for and leaves a ca
   expect(() => run(taskSetAutonomy, { id: task.id, autonomy: 'autonomous' }, lead(ann))).toThrow(m().autonomyNotYours('Review', 'Tidy the footer'));
   run(taskSetAutonomy, { id: task.id, autonomy: 'autonomous' }, lead(rita));
   expect(getTask(task.id)?.autonomy_by).toBe(rita.id);
+});
+
+const SETTLES_WITHIN_MS = 5_000;
+const atReview = (title: string, more: Record<string, unknown> = {}) => {
+  const task = made(title, more);
+  setTask(task.id, { status: 'review', stage_id: present(reviewed.stages[0], 'stage').id }, false);
+  return task;
+};
+const leftReview = (id: string) => until(async () => (getTask(id)?.status === 'review' ? undefined : getTask(id)), SETTLES_WITHIN_MS, 'the task to go on');
+
+test('a task already waiting at a person step goes on at once when it is set to run on its own', async () => {
+  const task = atReview('Waiting already');
+  run(taskSetAutonomy, { id: task.id, autonomy: 'autonomous' }, as(rita));
+  expect((await leftReview(task.id)).status).not.toBe('review');
+});
+
+test('an epic set to run on its own moves on the tasks of it that already wait, but not one that keeps its own setting', async () => {
+  const epic = run(taskCreate, { project_id: project.id, title: 'Release 3', kind: 'epic' }, as(ann));
+  const inside = atReview('Waiting inside', { parent_id: epic.id });
+  const own = atReview('Kept supervised', { parent_id: epic.id });
+  run(taskSetAutonomy, { id: own.id, autonomy: 'supervised' }, as(rita));
+  run(taskSetAutonomy, { id: epic.id, autonomy: 'autonomous' }, as(rita));
+  expect((await leftReview(inside.id)).status).not.toBe('review');
+  expect(getTask(own.id)?.status).toBe('review');
 });
