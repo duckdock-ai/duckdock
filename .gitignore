@@ -1,7 +1,8 @@
 node_modules
 dist
 data
-.duckdock
-!spec/process/**/.duckdock
+/.duckdock/*
+!/.duckdock/process.yaml
+!/.duckdock/agents/
 website/build
 website/.docusaurus

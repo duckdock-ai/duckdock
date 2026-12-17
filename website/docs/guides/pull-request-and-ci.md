@@ -146,3 +146,38 @@ Here both the *Project check* and the *CI checks* prove the work before *Accepta
 
 A task agent's shell refuses `git push`, however the command is spelled. The push in this pipeline is performed
 by DuckDock itself, at steps you placed, with the task author's connection.
+
+## Work with PRs: merge only what is green on a fresh base
+
+The template *Work with PRs* (key `work_with_prs`) takes a task all the way to a merged pull request. An agent
+does the parts that need judgement, and fixed gates that code checks guard it. You keep the last word.
+
+<Route label="Work with PRs">
+  <Step by="agent" name="Work" kind="work" />
+  <Step by="DuckDock" name="Project check" kind="check" />
+  <Step by="agent" name="Review" kind="review" />
+  <Step by="DuckDock" name="Pull request" kind="pull" />
+  <Step by="DuckDock" name="Watch until green" kind="watch" />
+  <Step by="DuckDock" name="Refresh branch" kind="refresh" />
+  <Step by="DuckDock" name="Green on fresh base" kind="fresh" />
+  <Step by="person" name="Your decision" kind="human" />
+  <Step by="DuckDock" name="Merge the PR" kind="merge" />
+</Route>
+
+- The watch ends once the checks are green (`watch_until: green`).
+- [Refresh branch](../concepts/step-types.md#refresh) merges the current base into the branch, pushes it and waits
+  for CI on that head. Checks that went green on an older base do not count.
+- [Green on fresh base](../concepts/step-types.md#fresh) checks it once more by code right before you decide.
+  Your decision requires the evidence `fresh` too.
+- Under autonomy the decision passes by itself.
+- The merge goes through the service at exactly the head that was checked (`merge_through: pull`).
+- Failed checks, conflicts and remarks go to an *Integrate* step. Give it the built-in **Integrator** agent: it
+  never pushes, force-pushes, merges or reads your keys.
+
+The template *Release* (key `release`) runs the same gates for a version pull request:
+
+1. It asks for the version in its start form.
+2. The **Release** agent bumps the version and writes the notes from the merged pull requests.
+3. DuckDock opens the request from `chore/release-<version>`.
+4. After the merge the agent claims the release.
+5. *Publish* stays your step.

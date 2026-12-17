@@ -3,9 +3,9 @@ import { STEP } from '../shapes/steps.shared.js';
 import { WATCH_DEFAULTS, WATCH_SETTINGS } from '../shapes/pullWatch.shared.js';
 import { KEPT_BRANCH_SETTING } from '../shapes/keptBranch.shared.js';
 
-export interface TemplateStep { id: string; kind: string; reads?: boolean; byTask?: boolean; settings?: Record<string, string>; limits?: StepLimits }
+export interface TemplateStep { id: string; kind: string; reads?: boolean; byTask?: boolean; role?: string; settings?: Record<string, string>; limits?: StepLimits }
 export interface TemplateLine { from: string; to: string; on: string }
-export interface PipelineTemplate { key: string; steps: TemplateStep[]; lines: TemplateLine[] }
+export interface PipelineTemplate { key: string; steps: TemplateStep[]; lines: TemplateLine[]; inputs?: Record<string, unknown> }
 
 const READ: StepLimits = { files: 'read' };
 const line = (from: string, to: string, on = PASS): TemplateLine => ({ from, to, on });
@@ -86,4 +86,62 @@ const spike: PipelineTemplate = {
   lines: [line(START, 'prototype'), line('prototype', 'check'), line('check', 'person'), line('check', 'prototype', 'fail'), line('person', END), line('person', 'prototype', 'changes')],
 };
 
-export const SHIPPED_PIPELINES: PipelineTemplate[] = [council, reviewers, codePrWatch, decision, spike];
+const FRESH_GATE: Record<string, string> = { criteria: JSON.stringify([{ left: '{{evidence.fresh.status}}', operator: 'equals', right: 'passed' }]), criteria_block: 'on' };
+const untilGreen: Record<string, string> = { ...watchSettings, [WATCH_SETTINGS.until]: 'green' };
+const SQUASH_PULL: Record<string, string> = { merge_through: 'pull', merge_method: 'squash' };
+const integrateSteps: TemplateStep[] = [
+  { id: 'integrate', kind: STEP.work, role: 'integrator' },
+  { id: 'integrate_check', kind: STEP.check },
+];
+const throughRequest = (from: string, rework: string): TemplateLine[] => [
+  line(from, 'watch'), line('watch', 'refresh'), line('watch', 'integrate', 'fix'),
+  line('refresh', 'fresh'), line('refresh', 'integrate', 'conflict'), line('refresh', 'integrate', 'fail'),
+  line('fresh', 'person'), line('fresh', 'refresh', 'stale'),
+  line('person', 'merge'), line('person', rework, 'changes'),
+  line('merge', 'integrate', 'conflict'), line('merge', 'integrate', 'fail'),
+  line('integrate', 'integrate_check'), line('integrate_check', from), line('integrate_check', 'integrate', 'fail'),
+];
+const requestSteps = (pull: Record<string, string> = {}): TemplateStep[] => [
+  { id: 'pull', kind: STEP.pull, settings: pull },
+  { id: 'watch', kind: STEP.watch, settings: untilGreen },
+  { id: 'refresh', kind: STEP.refresh },
+  { id: 'fresh', kind: STEP.fresh },
+  { id: 'person', kind: STEP.human, settings: FRESH_GATE },
+  { id: 'merge', kind: STEP.merge, settings: SQUASH_PULL },
+];
+const workWithPrs: PipelineTemplate = {
+  key: 'work_with_prs',
+  steps: [
+    { id: 'work', kind: STEP.work, byTask: true },
+    { id: 'check', kind: STEP.check },
+    { id: 'review', kind: STEP.review, reads: true },
+    ...requestSteps(),
+    ...integrateSteps,
+  ],
+  lines: [
+    line(START, 'work'), line('work', 'check'), line('check', 'review'), line('check', 'work', 'fail'),
+    line('review', 'pull'), line('review', 'work', 'changes'),
+    ...throughRequest('pull', 'work'), line('merge', END),
+  ],
+};
+
+const VERSION_FORM = { type: 'object', properties: { version: { type: 'string', title: 'Version', pattern: '^\\d+\\.\\d+\\.\\d+$', 'x-duckdock-words': { ru: { title: 'Версия' } } } }, required: ['version'] };
+const release: PipelineTemplate = {
+  key: 'release',
+  inputs: VERSION_FORM,
+  steps: [
+    { id: 'prepare', kind: STEP.work, role: 'release' },
+    { id: 'check', kind: STEP.check },
+    ...requestSteps({ pull_branch: 'chore/release-{{task.inputs.version}}', pull_title: 'chore(release): {{task.inputs.version}}' }),
+    ...integrateSteps,
+    { id: 'claim', kind: STEP.work, role: 'release' },
+    { id: 'claim_check', kind: STEP.check },
+    { id: 'publish', kind: STEP.human },
+  ],
+  lines: [
+    line(START, 'prepare'), line('prepare', 'check'), line('check', 'pull'), line('check', 'prepare', 'fail'),
+    ...throughRequest('pull', 'prepare'), line('merge', 'claim'), line('claim', 'claim_check'), line('claim_check', 'publish'), line('claim_check', 'claim', 'fail'), line('publish', END), line('publish', 'claim', 'changes'),
+  ],
+};
+
+export const SHIPPED_PIPELINES: PipelineTemplate[] = [council, reviewers, codePrWatch, workWithPrs, release, decision, spike];
