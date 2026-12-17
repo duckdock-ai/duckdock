@@ -47,7 +47,7 @@ wait: The task waits some minutes or until a time, holding no slot, and goes on 
 push: DuckDock pushes the base branch to a remote. performed by dock; outcomes: pass → next
   settings:
   - remote: The git remote; empty means origin.
-pull: DuckDock pushes the task branch and opens a pull request, or updates the open one. performed by dock; outcomes: pass → next
+pull: DuckDock pushes the task branch and opens a pull request, or updates the open one; when the task author may not write to a GitHub repository, the branch goes to their fork and the pull request comes from it. performed by dock; outcomes: pass → next
   settings:
   - remote: The git remote; empty means origin.
   - into: The branch the pull request targets; empty means the base branch.
