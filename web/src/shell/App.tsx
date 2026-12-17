@@ -44,6 +44,8 @@ import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, s
 import { Board } from '../tasks/Board';
 import { newRequestId } from '../platform/requestId';
 import { ChatColumn } from '../chat/ChatColumn';
+import { LiveRefsProvider } from '../chat/LiveRefs';
+import { viewLabels } from '../platform/viewLabels';
 import { onChatLine } from '../platform/chatPlace';
 import { LiveFeed } from './Live';
 import { Mine } from './Mine';
@@ -122,7 +124,6 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
 type Go = (change: Partial<Route>, replace?: boolean) => void;
 type Notify = (text: string, act?: () => void) => void;
 const RAIL_VIEWS = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'evals', 'customize'] as const;
-const viewLabels = (t: Dict): Record<PanelView, string> => ({ settings: t.settings.title, mine: t.app.tabMine, state: t.projectState.tab, week: t.week.tab, live: t.app.tabLive, board: t.app.tabBoard, pipelines: t.app.tabPipelines, agents: t.agents.title, memory: t.memory.title, review: t.review.tab, pulls: t.pulls.tab, evals: t.evals.tab, code: t.code.tab, customize: t.app.tabCustomize });
 const LANGUAGE_KEY = 'duckdock-language';
 const browserLocale = (): string => navigator.languages[0] ?? navigator.language;
 const browserLanguage = (): Language => (browserLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en');
@@ -339,6 +340,7 @@ export function App() {
     <I18nProvider language={language}>
       <PluginActionsProvider value={actionsOf(state)}>
       <MeContext.Provider value={me}>
+      <LiveRefsProvider project={project} tasks={tasks}>
       <ConfirmHost />
       <div className="app" key={language}>
         {!online && <div className="offline" role="alert">{t.app.offline(<code>duckdock server start</code>)}</div>}
@@ -368,6 +370,7 @@ export function App() {
         <UpdateNotice preferences={state.desktop_updates} />
         {placed.screen}
       </div>
+      </LiveRefsProvider>
       </MeContext.Provider>
       </PluginActionsProvider>
     </I18nProvider>
