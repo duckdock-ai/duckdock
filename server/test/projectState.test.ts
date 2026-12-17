@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
 import { createProject, createTask, listChat, openConversation, saveMemory, setTask } from '../src/db.js';
 import { actionCards } from '../src/chat/actionCards.js';
 import { signedBy } from '../src/people/people.ee.js';
@@ -9,7 +10,7 @@ import { workOf, type WorkTask } from '../src/notify/projectState.shared.js';
 
 const HOUR_MS = 3_600_000;
 const at = (hoursAgo: number) => Date.now() - hoursAgo * HOUR_MS;
-const one = (id: string, status: WorkTask['status'], more: Partial<WorkTask> = {}): WorkTask => ({ id, title: id, status, waits: null, updated: 0, ...more });
+const one = (id: string, status: WorkTask['status'], more: Partial<WorkTask> = {}): WorkTask => ({ id, title: id, status, waiting: null, updated: 0, ...more });
 
 test('the work of a project groups tasks under their epics with done of total, the ones that need someone first', () => {
   const work = workOf([
@@ -17,8 +18,8 @@ test('the work of a project groups tasks under their epics with done of total, t
     one('epic-b', 'done', { kind: 'epic', updated: 9 }),
     one('a-done', 'done', { parent_id: 'epic-a' }),
     one('a-run', 'running', { parent_id: 'epic-a' }),
-    one('a-stuck', 'blocked', { parent_id: 'epic-a', waits: 'stopped' }),
-    one('a-review', 'review', { parent_id: 'epic-a', waits: 'accept' }),
+    one('a-stuck', 'blocked', { parent_id: 'epic-a', waiting: { kind: 'stopped', people: [] } }),
+    one('a-review', 'review', { parent_id: 'epic-a', waiting: { kind: 'accept', people: [] } }),
     one('a-gone', 'backlog', { parent_id: 'epic-a', archived: 1 }),
     one('b-done', 'done', { parent_id: 'epic-b' }),
     one('loose', 'ready'),
@@ -61,13 +62,13 @@ test('the state of a project tells what exists in its knowledge, where the work 
   ] }]);
   expect(state.running).toEqual([{ id: running.id, title: 'Retry budget', agent: '', step: '', activity: 'Reading src/settlement.ts', since: expect.any(Number) }]);
   expect(state.stuck).toEqual([{ id: stuck.id, title: 'Partial fills' }]);
-  expect(state.knowledge.plan?.title).toBe('Plan');
-  expect(state.knowledge.areas).toEqual([expect.objectContaining({ id: area.id, title: 'Architecture', pages: 2 })]);
-  expect(state.knowledge.decisions.map((d) => d.id)).toEqual([decision.id]);
-  expect(state.knowledge.decisions_total).toBe(1);
-  expect(state.knowledge.diagrams.map((d) => d.id)).toEqual([diagram.id]);
-  expect(state.changes.map((c) => [c.kind, c.id])).toEqual(expect.arrayContaining([['done', finished.id], ['decision', decision.id], ['diagram', diagram.id]]));
-  expect(state.changes.every((c, i, all) => i === 0 || (all[i - 1]?.at ?? 0) >= c.at)).toBe(true);
+  expect(state.knowledge?.plan?.title).toBe('Plan');
+  expect(state.knowledge?.areas).toEqual([expect.objectContaining({ id: area.id, title: 'Architecture', pages: 2 })]);
+  expect(state.knowledge?.decisions.map((d) => d.id)).toEqual([decision.id]);
+  expect(state.knowledge?.decisions_total).toBe(1);
+  expect(state.knowledge?.diagrams.map((d) => d.id)).toEqual([diagram.id]);
+  expect(state.changes?.map((c) => [c.kind, c.id])).toEqual(expect.arrayContaining([['done', finished.id], ['decision', decision.id], ['diagram', diagram.id]]));
+  expect(state.changes?.every((c, i, all) => i === 0 || (all[i - 1]?.at ?? 0) >= c.at)).toBe(true);
 });
 
 test('the lead reading the state of a project opens it beside the chat and points at it', () => {
@@ -84,4 +85,27 @@ test('opening the state beside the chat is pointing, not a change, so it leaves 
   const lead: Actor = { kind: 'lead', projectId: project.id, conversationId: conversation.id, mode: 'auto', did: actionCards(project.id, conversation.id, undefined) };
   run(reportState, { project_id: project.id }, lead);
   expect(listChat(conversation.id).filter((line) => line.role === 'action')).toEqual([]);
+});
+
+function statementsDuring(work: () => unknown): string[] {
+  const prepared = spyOn(Database.prototype, 'prepare');
+  const queried = spyOn(Database.prototype, 'query');
+  try {
+    work();
+    return [...prepared.mock.calls, ...queried.mock.calls].map(([sql]) => sql);
+  } finally { prepared.mockRestore(); queried.mockRestore(); }
+}
+
+test('the state of a project reads the tasks of that project only, and the screen asking only for knowledge and changes gets no work part', () => {
+  const other = createProject({ name: 'Someone else', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
+  createTask({ project_id: other.id, title: 'Not ours' });
+  const fromTasks = (sql: string) => /from "tasks"/i.test(sql);
+  const whole = statementsDuring(() => run(reportState, { project_id: project.id }, anna)).filter(fromTasks);
+  expect(whole.length).toBeGreaterThan(0);
+  expect(whole.every((sql) => /where/i.test(sql))).toBe(true);
+  const screen = run(reportState, { project_id: project.id, parts: ['knowledge', 'changes'] }, anna);
+  expect(screen.counts).toBeUndefined();
+  expect(screen.epics).toBeUndefined();
+  expect(screen.knowledge?.plan?.title).toBe('Plan');
+  expect(screen.changes?.length).toBeGreaterThan(0);
 });

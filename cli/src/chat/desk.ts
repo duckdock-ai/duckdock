@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { messagesIn } from '../../../server/src/platform/i18n.js';
 import { theme } from '../lib/output.js';
-import { acrossProjects, concerns } from '../../../server/src/people/forMe.shared.js';
+import { acrossProjects, concerns } from '../../../server/src/notify/projectState.shared.js';
 import { LEAD_MODES, type LeadMode } from '../../../server/src/platform/leadModes.shared.js';
-import { chat, models, projectState, runCommand, state, type ModelOption, type Project, type ProjectState, type State, type Task } from './client.js';
+import { chat, models, projectWork, runCommand, state, type ModelOption, type Project, type State, type StateWork, type Task } from './client.js';
 import type { ChatSession } from './session.js';
 import { SLASH, taskArgs, type Known, type SlashName } from './slash.js';
 import { language, w } from './words.js';
@@ -40,7 +40,7 @@ export class Desk {
   context: number | null = null;
   current: string | null = null;
   person: string | null = null;
-  work: ProjectState | null = null;
+  work: StateWork | null = null;
   conversation: { id: string; mode: LeadMode; mine: boolean } | null = null;
   private fetching: Promise<void> | null = null;
   private stale = false;
@@ -61,7 +61,7 @@ export class Desk {
     const load = async () => {
       do {
         this.stale = false;
-        this.work = await projectState(this.project.id).catch(() => this.work);
+        this.work = await projectWork(this.project.id).catch(() => this.work);
       } while (this.stale);
     };
     this.fetching = load().finally(() => { this.fetching = null; });

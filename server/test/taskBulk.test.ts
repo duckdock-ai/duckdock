@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { createProject, getTask, listEvents, setTask, type Status } from '../src/db.js';
 import { onEvery, type Announced } from '../src/platform/bus.js';
+import { when } from '../src/platform/lifecycle.js';
 import { CommandError, run, type Actor } from '../src/platform/command.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { tasksUpdate } from '../src/tasks/taskBulk.js';
@@ -83,4 +84,14 @@ test('two people with two roles: each task is checked against the person who mov
   run(tasksUpdate, { ids: [forBoris], status: 'backlog' }, { kind: 'lead', projectId: project.id, mode: 'auto', behalf: { id: 'boris', name: 'Boris', effects: ['read', 'write'], manage: false } });
   expect(lastMove(forBoris)).toMatchObject({ by: 'lead', behalf: 'Boris' });
   expect(listEvents(forBoris).findLast((e) => e.kind === STATUS_EVENT)?.text).toContain('Boris');
+});
+
+test('a batch runs the queue once, however many tasks it moves, and still answers and writes the history of each one', () => {
+  const ids = ['First', 'Second', 'Third', 'Fourth'].map((title) => made(title, 'backlog'));
+  let passes = 0;
+  when('queueChanged', () => { passes += 1; });
+  const answer = run(tasksUpdate, { ids: [...ids, 'missing'], status: 'ready' }, operator);
+  expect(passes).toBe(1);
+  expect(answer.results.map((r) => r.ok)).toEqual([true, true, true, true, false]);
+  for (const id of ids) expect(lastMove(id)).toMatchObject({ from: 'backlog', to: 'ready', person: true });
 });
