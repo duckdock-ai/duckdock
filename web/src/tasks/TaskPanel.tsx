@@ -29,7 +29,7 @@ import { RunStrip, RunView } from './RunView';
 import { useMergeState, useTaskFact } from './MergeNote';
 import { heldBy, ReleaseTasks } from './Release';
 import { usePageMentions } from './pageMentions';
-import { TaskLinks } from './TaskLinks';
+import { EpicTaskLinks } from './TaskLinks';
 import { useAcceptLabel } from './Acceptance';
 import { PullRow } from '../platform/PullRow';
 import { WatchFact } from './WatchLine';
@@ -91,7 +91,7 @@ function EpicTasks({ epic, state, onAdd }: { epic: Task; state: State; onAdd: (t
   return (
     <div className="criteria">
       {tasks.length > 0 && <Text type="supporting" color="secondary">{t.task.epicDone(done, tasks.length)}</Text>}
-      <TaskLinks tasks={tasks} />
+      <EpicTaskLinks epic={epic} tasks={tasks} projects={state.projects} />
       <AddLine label={t.task.epicAdd} hint={t.task.epicAddHint} onAdd={onAdd} />
     </div>
   );
@@ -229,7 +229,7 @@ function WorkProps({ task, project, state, act }: Pick<Props, 'task' | 'project'
       <dd>
         <PickField
           label={t.task.propEpic} hint={t.task.epicHint} placeholder={t.task.noEpic} value={task.parent_id ?? NO_EPIC}
-          options={[{ value: NO_EPIC, label: t.task.noEpic }, ...state.tasks.filter((x) => x.project_id === task.project_id && isEpic(x)).map((x) => { const progress = epicProgress(x, state.tasks); return { value: x.id, label: x.title, hint: t.task.epicDone(progress.done, progress.tasks.length), mark: <StatusMark status={x.status} label={t.status[x.status].title} /> }; })]}
+          options={[{ value: NO_EPIC, label: t.task.noEpic }, ...state.tasks.filter((x) => isEpic(x)).sort((a, b) => Number(a.project_id !== task.project_id) - Number(b.project_id !== task.project_id)).map((x) => { const progress = epicProgress(x, state.tasks); const elsewhere = x.project_id === task.project_id ? '' : state.projects.find((p) => p.id === x.project_id)?.name ?? ''; return { value: x.id, label: x.title, hint: [elsewhere, t.task.epicDone(progress.done, progress.tasks.length)].filter(Boolean).join(' · '), mark: <StatusMark status={x.status} label={t.status[x.status].title} /> }; })]}
           onPick={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { parent_id: v === NO_EPIC ? null : v }))}
         />
       </dd></div>

@@ -13,6 +13,7 @@ import { MEMORY_CHANGED } from '../platform/memoryList';
 import { agoText } from '../platform/PullRow';
 import { showPage, showView } from '../platform/route';
 import { StatusMark } from '../platform/StatusMark';
+import { ProjectBadge } from '../platform/projectBadge';
 import { TitledPart } from '../platform/TitledPart';
 import { GoalCard } from '../chat/LeadGoal';
 
@@ -46,7 +47,7 @@ function useDiagramOpener(projectId: string, notify: (m: string) => void) {
 
 export function StatePage({ project, tasks, state, onOpenTask, notify }: Props) {
   const t = useT();
-  const work = workOf(tasks);
+  const work = workOf(state.tasks, project.id);
   const doneKey = tasks.filter((task) => task.status === 'done').map((task) => task.id).join();
   const known = useProjectState(project.id, doneKey, notify);
   const { openDiagram, shown: diagram } = useDiagramOpener(project.id, notify);
@@ -66,6 +67,7 @@ export function StatePage({ project, tasks, state, onOpenTask, notify }: Props) 
       <div className="state-grid">
         <div className="state-column">
           <WorkPart epics={work.epics} loose={work.loose} state={state} acts={acts} />
+          {work.elsewhere.length > 0 && <Elsewhere epics={work.elsewhere} state={state} acts={acts} />}
           <Changes changes={known?.changes ?? null} acts={acts} />
         </div>
         <div className="state-column">
@@ -113,6 +115,7 @@ function TaskRow({ task, state, acts }: { task: Task; state: State; acts: Acts }
       <button type="button" className="state-row" onClick={() => acts.openTask(task.id)}>
         <StatusMark status={task.status} label={t.status[task.status].title} />
         <span className="state-row-text"><Text maxLines={1}>{task.title}</Text></span>
+        <ProjectBadge id={task.project_id} home={acts.projectId} />
         {tail}
       </button>
     </li>
@@ -147,6 +150,7 @@ function EpicBlock({ work, state, acts }: { work: EpicWork<Task>; state: State; 
           <StatusMark status={status} label={t.status[status].title} />
           <Text weight="semibold" maxLines={2}>{epic.title}</Text>
         </button>
+        <ProjectBadge id={epic.project_id} home={acts.projectId} />
         <Text type="supporting" color="secondary" hasTabularNumbers>{t.projectState.epicDone(done, total)}</Text>
       </header>
       <ProgressBar label={t.board.epicTasks(done, total)} isLabelHidden value={done} max={Math.max(total, 1)} variant={total > 0 && done === total ? 'success' : 'accent'} />
@@ -168,6 +172,15 @@ function WorkPart({ epics, loose, state, acts }: { epics: EpicWork<Task>[]; loos
           <TaskList tasks={loose} state={state} acts={acts} />
         </section>
       )}
+    </Part>
+  );
+}
+
+function Elsewhere({ epics, state, acts }: { epics: EpicWork<Task>[]; state: State; acts: Acts }) {
+  const t = useT();
+  return (
+    <Part title={t.projectState.elsewhere} hint={t.projectState.elsewhereHint}>
+      {epics.map((one) => <EpicBlock key={one.epic.id} work={one} state={state} acts={acts} />)}
     </Part>
   );
 }

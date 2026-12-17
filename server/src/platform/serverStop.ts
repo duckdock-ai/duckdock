@@ -18,6 +18,7 @@ const held = new Map<Promise<void>, () => void>();
 const lastSteps: (() => void)[] = [];
 const firstSteps: (() => Promise<unknown> | void)[] = [];
 let stopping: Promise<never> | null = null;
+let endingChildren = false;
 
 const running = (child: Child) => child.exitCode === null && child.signalCode === null;
 
@@ -40,8 +41,10 @@ export function holdChild(child: Child): void {
     child.once('exit', () => resolve());
     child.once('error', () => resolve());
   });
-  held.set(ended, () => killGroup(child));
+  const end = () => killGroup(child);
+  held.set(ended, end);
   void ended.then(() => { held.delete(ended); });
+  if (endingChildren) end();
 }
 
 export const whenServerStops = (step: () => Promise<unknown> | void): void => { firstSteps.push(step); };
@@ -53,10 +56,14 @@ const within = (work: Promise<unknown>, ms: number) => new Promise<void>((resolv
   void work.finally(() => { clearTimeout(timer); resolve(); });
 });
 
+async function allEnded(): Promise<void> {
+  while (held.size) await Promise.all(held.keys());
+}
+
 async function endChildren(): Promise<void> {
-  const waiting = [...held];
-  for (const [, end] of waiting) end();
-  await within(Promise.all(waiting.map(([ended]) => ended)), STEP_WITHIN_MS);
+  endingChildren = true;
+  for (const end of held.values()) end();
+  await within(allEnded(), STEP_WITHIN_MS);
 }
 
 async function stopAll(exitCode: number): Promise<never> {

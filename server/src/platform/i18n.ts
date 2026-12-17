@@ -1125,7 +1125,7 @@ The version pull request may be merged only when its checks are green on a head 
   contextDiagrams: (lines) => `## Diagrams of this task\n${lines}`,
   contextReferences: (lines) => `## References of this task\nPages attached to the task or named in its description; cite them where you follow them.\n${lines}`,
   openEpics: (epics, more) => `Open epics: ${epics}${more ? `; and ${more} more` : ''}.`,
-  openEpic: (e) => `"${e.title}" (id ${e.id}; ${e.done}/${e.all} done${e.running.length ? `; running: ${e.running.map((t) => `"${t}"`).join(', ')}` : ''}${e.waiting.length ? `; waiting for you: ${e.waiting.map((t) => `"${t}"`).join(', ')}` : ''}; last move ${e.days === 0 ? 'today' : `${counted('en', e.days, enWords.days)} ago`})`,
+  openEpic: (e) => `"${e.title}" (id ${e.id}; ${e.done}/${e.all} done${e.projects.length > 1 ? ` in ${e.projects.join(', ')}` : ''}${e.running.length ? `; running: ${e.running.map((t) => `"${t}"`).join(', ')}` : ''}${e.waiting.length ? `; waiting for you: ${e.waiting.map((t) => `"${t}"`).join(', ')}` : ''}; last move ${e.days === 0 ? 'today' : `${counted('en', e.days, enWords.days)} ago`})`,
   needMissing: (id) => `There is no task ${id} to wait for`,
   needCircle: (task, other) => `"${task}" cannot wait for "${other}": that one waits for this task, directly or through others`,
   agentsMoveHere: (from, to) => `Agents and DuckDock move tasks from "${from}" to "${to}", not you.`,

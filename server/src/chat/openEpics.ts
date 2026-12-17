@@ -1,4 +1,4 @@
-import { epicTasks, listTasks, type Task } from '../db.js';
+import { epicTasks, listProjects, listTasks, type Task } from '../db.js';
 import { waitingOf } from '../people/waiting.js';
 import { m } from '../platform/i18n.js';
 import { DAY_MS } from '../platform/units.js';
@@ -17,14 +17,17 @@ function openOf(epic: Task): Open {
 
 function said({ epic, tasks, moved }: Open, now: number): string {
   const done = tasks.filter((t) => t.status === 'done').length;
+  const projects = [...new Set([epic.project_id, ...tasks.map((t) => t.project_id)])].map((id) => listProjects().find((p) => p.id === id)?.name ?? id);
   const running = named(tasks.filter((t) => t.status === 'running'));
   const waiting = named(tasks.filter((t) => waitingOf(t) !== null));
-  return m().openEpic({ title: epic.title, id: epic.id, done, all: tasks.length, running, waiting, days: Math.max(0, Math.floor((now - moved) / DAY_MS)) });
+  return m().openEpic({ title: epic.title, projects, id: epic.id, done, all: tasks.length, running, waiting, days: Math.max(0, Math.floor((now - moved) / DAY_MS)) });
 }
 
 export function openEpicsLine(projectId: string, now = Date.now()): string {
-  const open = listTasks()
-    .filter((t) => t.project_id === projectId && t.kind === 'epic' && t.status !== 'done' && !t.archived)
+  const all = listTasks();
+  const holding = new Set(all.flatMap((t) => (t.project_id === projectId && t.parent_id ? [t.parent_id] : [])));
+  const open = all
+    .filter((t) => (t.project_id === projectId || holding.has(t.id)) && t.kind === 'epic' && t.status !== 'done' && !t.archived)
     .map(openOf)
     .filter((one) => now - one.moved <= OPEN_EPIC_DAYS * DAY_MS)
     .sort((a, b) => b.moved - a.moved);

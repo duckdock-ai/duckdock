@@ -146,6 +146,13 @@ total. There is one level of nesting: an epic does not go into an epic. *How it 
 for its tasks that have no setting of their own; see
 Supervised or autonomous.
 
+An epic can hold tasks of several projects: "change the API in server, then the screen in web" is one epic with a
+task in each project, the web one waiting for the server one. The epic lives in one project (the lead agent puts it
+in the home project of the conversation), and each task lives, branches and opens its pull request in its own. The
+epic's panel lists its tasks by project, each with its branch or pull request, and *Epic* in a task's
+panel offers the epics of every project. A goal you give the lead agent over such an epic counts the tasks and the
+spend of every project they live in.
+
 ### The working copy
 
 A task whose agent changes files runs in its own git worktree, on its own branch. Before the first agent,

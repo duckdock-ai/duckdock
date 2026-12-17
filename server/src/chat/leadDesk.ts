@@ -20,7 +20,7 @@ import { PROVIDERS } from '../people/auth.js';
 import { m } from '../platform/i18n.js';
 import { CommandError, run, type Actor } from '../platform/command.js';
 import { readEntry } from '../knowledge/memory.js';
-import { KNOWLEDGE_SOURCES, searchConversations, taskReport, waitsFor } from '../db.js';
+import { KNOWLEDGE_SOURCES, epicTasks, searchConversations, taskReport, waitsFor } from '../db.js';
 import { pageLink } from '../knowledge/links.shared.js';
 import { CHANGES_FILES, taskCreate, taskMessage, taskUpdate } from '../tasks/taskCommands.js';
 import { ENDS_SAID, pipelineEnds } from '../flows/ends.js';
@@ -111,12 +111,13 @@ const clipped = (said: string, limit: number) => (said.length > limit ? `${said.
 export function taskDetails(t: Task, events = DETAIL_EVENTS, person?: string) {
   const { held, work, review } = taskReport(t);
   const thread = person ? threadSaid(t.id, person) : [];
-  return { ...(thread.length ? { thread } : {}), ...brief(t), description: clipped(t.description, DETAIL_TEXT_CHARS), pipeline: getPipeline(t.pipeline_id)?.name, summary: work?.summary, unfinished: work?.unfinished || undefined, waits: waitingOf(t)?.kind, why: held?.text, review: review ? `${review.verdict}: ${review.summary}` : undefined, events: listEvents(t.id).slice(-events).map((e) => `[${e.kind}] ${e.actor}: ${clipped(e.text.replace(/\s+/g, ' '), DETAIL_EVENT_CHARS)}`) };
+  const parts = t.kind === 'epic' ? { tasks: epicTasks(t.id).map((one) => ({ ...brief(one), project: getProject(one.project_id)?.name })) } : {};
+  return { ...(thread.length ? { thread } : {}), ...brief(t), ...parts, description: clipped(t.description, DETAIL_TEXT_CHARS), pipeline: getPipeline(t.pipeline_id)?.name, summary: work?.summary, unfinished: work?.unfinished || undefined, waits: waitingOf(t)?.kind, why: held?.text, review: review ? `${review.verdict}: ${review.summary}` : undefined, events: listEvents(t.id).slice(-events).map((e) => `[${e.kind}] ${e.actor}: ${clipped(e.text.replace(/\s+/g, ' '), DETAIL_EVENT_CHARS)}`) };
 }
 
 export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
   return [
-    tool('task_details', `One task: its description, route, the summary of the work, why it waits for the person when it does, the last events of its feed (agent messages, tool calls, review verdicts), each cut short, and the last lines of the thread you and the person you answer keep about it (thread), with DuckDock's lines such as the person's decision on it. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, ${DETAIL_EVENTS} unless given, up to ${MAX_DETAIL_EVENTS}.`, { id: z.string(), events: z.number().int().min(1).max(MAX_DETAIL_EVENTS).optional() }, async ({ id, events }) => {
+    tool('task_details', `One task (for an epic also its tasks, with the project each lives in): its description, route, the summary of the work, why it waits for the person when it does, the last events of its feed (agent messages, tool calls, review verdicts), each cut short, and the last lines of the thread you and the person you answer keep about it (thread), with DuckDock's lines such as the person's decision on it. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, ${DETAIL_EVENTS} unless given, up to ${MAX_DETAIL_EVENTS}.`, { id: z.string(), events: z.number().int().min(1).max(MAX_DETAIL_EVENTS).optional() }, async ({ id, events }) => {
       const t = getTask(id);
       if (!t) return text(m().taskNotFound);
       return text(taskDetails(t, events, signedBy(sender)));

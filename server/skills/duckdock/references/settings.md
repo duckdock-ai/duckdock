@@ -329,7 +329,10 @@ Deleting a project does not touch your disk. What DuckDock kept on its side is l
 
 - four counts at the top: running, waiting for a person, stuck, and done of total; each opens its place;
 - *Where the work is*: every epic with done of total and its tasks, the ones someone has to act on
-  first, done tasks folded away, and the tasks in no epic;
+  first, done tasks folded away, and the tasks in no epic. An epic that holds tasks of other projects is shown
+  whole, each such task with its project's name;
+- *In epics of other projects*: the tasks of this project that belong to an epic of another
+  project, under that epic;
 - *Agents now*: each running task with its agent, step, time and what it does;
 - *Waiting for a person*: what is stuck or waits, and for what;
 - *What exists*: the plan, the knowledge areas with their pages, the latest decisions and the diagrams;

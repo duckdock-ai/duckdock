@@ -37,9 +37,9 @@ const CRITERION_LENGTH = 500;
 const criterion = z.union([z.string().trim().min(1).max(CRITERION_LENGTH).transform((text): Criterion => ({ text, done: false })), z.object({ text: z.string().trim().min(1).max(CRITERION_LENGTH), done: z.boolean().default(false) })]);
 const criteriaInput = z.array(criterion).max(MAX_CRITERIA);
 
-function epicFor(projectId: string, id: string): string {
+function epicFor(id: string): string {
   const epic = getTask(id);
-  if (!epic || epic.project_id !== projectId || epic.kind !== 'epic') throw new CommandError('not_found', m().epicMissing(id));
+  if (!epic || epic.kind !== 'epic') throw new CommandError('not_found', m().epicMissing(id));
   return epic.id;
 }
 
@@ -185,7 +185,7 @@ export const taskCreate = define({
     if (epic && (input.parent_id || input.start)) throw new CommandError('invalid', m().epicHoldsOnly);
     const task = createTask({
       project_id: project.id, title: input.title, description: input.description, kind: input.kind, author: authorFor(actor) ?? '', origin: actor.kind,
-      parent_id: input.parent_id ? epicFor(project.id, input.parent_id) : null,
+      parent_id: input.parent_id ? epicFor(input.parent_id) : null,
       pipeline_id: epic ? null : pipeline?.id ?? null, agent_id: epic ? null : agent?.id ?? (pipeline ? null : listAgents()[0]?.id ?? null),
     });
     fillNew(task, input, free);
@@ -240,7 +240,7 @@ function contentFor(task: Task, input: UpdateInput): Partial<Task> {
   if (input.criteria) f.criteria = JSON.stringify(input.criteria);
   if (input.parent_id !== undefined) {
     if (task.kind === 'epic') throw new CommandError('invalid', m().epicHoldsOnly);
-    f.parent_id = input.parent_id ? epicFor(task.project_id, input.parent_id) : null;
+    f.parent_id = input.parent_id ? epicFor(input.parent_id) : null;
   }
   return f;
 }
