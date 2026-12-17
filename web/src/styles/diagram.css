@@ -2,7 +2,7 @@
 .diagram.as-text { display: flex; flex-direction: column; gap: var(--spacing-3); padding: var(--spacing-3); overflow: auto; }
 .dg-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2); padding: var(--spacing-2) var(--spacing-3); border-block-end: var(--border-width) solid var(--color-border); background: var(--color-background-surface); }
 .dg-bar .spacer { flex: 1; }
-.diagram.full { position: fixed; inset: var(--title-strip) 0 0; z-index: 40; height: auto; border-radius: 0; }
+.diagram.full { flex: 1; min-height: 0; height: 100%; border: 0; border-radius: 0; }
 .diagram.as-text .dg-bar { margin: calc(var(--spacing-3) * -1) calc(var(--spacing-3) * -1) 0; }
 .dg-text { margin: 0; font-family: var(--font-family-code); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-text-primary); }
 .dg-empty { pointer-events: none; color: var(--color-text-secondary); font-size: 13px; padding-block-start: var(--spacing-8); max-width: 420px; text-align: center; }
@@ -64,7 +64,6 @@ button.dg-badge.on { background: var(--color-error); color: var(--color-backgrou
 .task-diagram > header { display: flex; align-items: baseline; gap: var(--spacing-3); flex-wrap: wrap; }
 .task-diagram > header a { font-weight: 600; color: var(--color-text-primary); }
 .task-diagram > .diagram { flex: none; height: 460px; min-height: 0; }
-.task-diagram > .diagram.full { height: auto; }
 .task-report > .task-diagrams { flex: none; padding: 0; overflow: visible; }
 .dg-label.naming { max-width: none; padding: 2px; cursor: text; }
 .dg-name { box-sizing: border-box; display: block; width: 100%; min-width: 120px; margin: 0; padding: 2px 4px; border: var(--border-width) solid var(--color-accent); border-radius: var(--radius-inner); background: var(--color-background-body); color: var(--color-text-primary); font: inherit; resize: none; field-sizing: content; overflow: hidden; outline: none; }

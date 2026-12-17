@@ -1,6 +1,6 @@
 import { readJson } from '../platform/stored.js';
 import { linkedProjects } from '../projects/linked.js';
-import { runSkills } from '../knowledge/skills.js';
+import { taskSkills } from '../knowledge/skills.js';
 import { skillNames } from '../db/skillNames.js';
 import { runToolParts } from './bridge.js';
 import { emptyOutcome } from './runtools.js';
@@ -32,7 +32,7 @@ function recalled(taskId: string): Reviewable | null {
   const runtime = runtimes[last.runtime];
   if (!agent || !session || !runtime?.forks) return null;
   const connection = getConnection(last.connection_id);
-  const skills = runSkills(project, [...skillNames(agent.skills), ...skillNames(task.skills)], runtime.id === 'claude-code');
+  const { skills } = taskSkills(project, [...skillNames(agent.skills), ...skillNames(task.skills)], runtime.id === 'claude-code');
   const ctx: ToolContext = { projectId: project.id, taskId, author: agent.name, readOnly: false, role: 'work', outcome: emptyOutcome(), skills, linked: linkedProjects(project) };
   const spec: RunSpec = {
     cwd: task.worktree, prompt: '', systemPrompt: [agent.prompt, m().memoryBrief, m().workTools, m().replyIn].filter(Boolean).join('\n\n'), model: modelFor(connection, agent.model), maxTurns: agent.max_turns,
