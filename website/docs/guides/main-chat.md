@@ -96,6 +96,13 @@ Talk it over with the lead agent there. When you know what to do, change the tas
 agent change it, then press <Label>Continue</Label> in the task's menu, or tell the lead agent to continue. The
 agent goes on from where it stopped.
 
+## A question that needs the web
+
+The lead agent does not search the web or read pages itself: a page could carry instructions aimed at it, and it
+holds the commands that change DuckDock. Ask it something only the web can answer, such as the latest version of
+a tool, and it hands the question to a research task with a Researcher, which reads the web and names its
+sources. The task waits in the backlog like any other; in <Label>Discuss</Label> it comes as a card you run.
+
 ## What stays yours
 
 - Agents, pipelines, skills and project settings change only through a draft you save.
