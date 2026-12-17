@@ -15,6 +15,7 @@ const payloadShape = z.object({
   trying: z.array(z.string()).optional(),
   after: z.boolean().optional(),
   bare: z.boolean().optional(),
+  goal: z.string().optional(),
   compact: z.boolean().optional(),
   interrupted: z.boolean().optional(),
   questioned: z.boolean().optional(),
