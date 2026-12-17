@@ -53,7 +53,7 @@ export function changePull(id: string, change: PullChange): PullRequestRow | und
   return saved;
 }
 
-export function openedByStep(place: PullPlace & Pick<PullRequestRow, 'host' | 'number' | 'url' | 'head_ref' | 'title'>, taskId: string): PullRequestRow {
+export function openedByStep(place: PullPlace & Pick<PullRequestRow, 'host' | 'number' | 'url' | 'head_ref' | 'title'> & Partial<Pick<PullRequestRow, 'head_repo'>>, taskId: string): PullRequestRow {
   const had = pullAt(place, place.number);
   if (had) return changePull(had.id, { task_id: taskId, origin: had.origin === 'taken' ? had.origin : 'step' }) ?? had;
   const made = orm.insert(pullRequests).values({ ...place, id: newId(), task_id: taskId, origin: 'step', state: 'open', host_created: Date.now(), host_updated: Date.now() }).returning().get();

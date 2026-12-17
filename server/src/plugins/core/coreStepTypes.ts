@@ -90,7 +90,7 @@ export const CORE_STEP_TYPES: StepType[] = [
   { id: STEP.merge, does: 'DuckDock merges the task branch into the target branch, after bringing the target in and checking again.', performer: PERFORMER.dock, section: 'git', standard: 'delivery', merges: true, delivers: true, needsProof: true, settings: MERGE_SETTINGS, outcomes: [NEXT, { id: 'conflict', to: 'author', rework: true }, FAILED] },
   { id: STEP.wait, does: 'The task waits some minutes or until a time, holding no slot, and goes on by itself.', performer: PERFORMER.dock, section: 'waiting', settings: [{ id: 'minutes', does: 'How long to wait, up to seven days.' }, { id: 'until', values: true, does: 'A date and time to wait until, or a value of the task.' }], outcomes: [NEXT] },
   { id: STEP.push, does: 'DuckDock pushes the base branch to a remote.', performer: PERFORMER.dock, section: 'git', settings: [REMOTE], outcomes: [NEXT] },
-  { id: STEP.pull, does: 'DuckDock pushes the task branch and opens a pull request, or updates the open one.', performer: PERFORMER.dock, section: 'git', standard: 'pull-delivery', delivers: true, settings: [
+  { id: STEP.pull, does: 'DuckDock pushes the task branch and opens a pull request, or updates the open one; when the task author may not write to a GitHub repository, the branch goes to their fork and the pull request comes from it.', performer: PERFORMER.dock, section: 'git', standard: 'pull-delivery', delivers: true, settings: [
     REMOTE,
     { id: 'into', pick: 'branch', does: 'The branch the pull request targets; empty means the base branch.' },
     { id: 'pull_title', values: true, does: 'The pull request title; empty means the task title.' },
