@@ -38,6 +38,7 @@ export const projects = sqliteTable('projects', {
     weekly_budget_tokens: integer().notNull().default(0),
     knowledge_globs: text().notNull().default('[]'),
     process_source: text().notNull().default(''),
+    process_pipelines: text().notNull().default('[]'),
 });
 
 export const projectId = () => text().notNull().references((): AnySQLiteColumn => projects.id, { onDelete: 'cascade' });

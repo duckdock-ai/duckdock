@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "6e4f2213-fd4d-4c03-ba23-5e21f5473847",
+  "id": "8215f548-e84d-4536-b9ce-1777fb74c44c",
   "prevIds": [
-    "c48f0c17-3db0-4287-b5f1-f8982cb2c619"
+    "6e4f2213-fd4d-4c03-ba23-5e21f5473847"
   ],
   "ddl": [
     {
@@ -4345,6 +4345,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "process_pipelines",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
       "generated": null,
       "entityType": "columns"
     },
