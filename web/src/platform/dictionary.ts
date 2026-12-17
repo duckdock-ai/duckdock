@@ -2202,6 +2202,20 @@ export interface Dict {
       ask: string;
     };
   };
+  taskContext: {
+    workplace: string; worktree: string; noWorktree: string; branch: string; agent: string; place: string; route: string; oneAgent: (name: string) => string;
+    brief: string; briefSkills: string; openBrief: string;
+    results: string; report: string; changes: (added: number, removed: number) => string; changesPlain: string; shots: (n: number) => string; diagrams: string;
+  };
+  chatContext: {
+    title: string; toggle: string; close: string;
+    environment: string; project: string; folder: string; branch: string; model: string; mode: string; setGoal: string;
+    instructions: string; add: string; addHint: string; addRule: string;
+    kb: (kb: number) => string; layer: (layer: string) => string; noRules: string;
+    memory: string; open: string; noPlan: string; decisions: string; diagrams: string; stale: string;
+    connectors: string; connected: (n: number) => string;
+    outputs: string; nothingYet: string; reportOf: (title: string) => string;
+  };
   pulls: {
     tab: string;
     filters: {

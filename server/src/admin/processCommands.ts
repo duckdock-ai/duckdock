@@ -19,7 +19,7 @@ import { yamlFormat } from './processYaml.js';
 import { processOf } from './processOf.js';
 import { carriedOut, permissionName, planSteps, refusedShared, shownItems, type PlanItem, type PlanOrigin, type PlanResult } from './processPlan.js';
 
-const FORMAT = yamlFormat;
+export const FORMAT = yamlFormat;
 const driftSubject = (projectId: string) => `process-file:${projectId}`;
 
 function projectOf(id: string): Project {

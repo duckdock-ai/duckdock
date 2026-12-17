@@ -1195,6 +1195,20 @@ const en: Dict = {
     listTitle: 'Snoozed', nextBack: (when) => `next back ${when}`, backAt: (when) => `back ${when}`, bringBack: 'Bring back now',
     kinds: { task: 'Task', pull: 'Pull request', notice: 'Notice', page: 'Knowledge page', ask: 'Question' },
   },
+  taskContext: {
+    workplace: 'Where the work runs', worktree: 'Copy', noWorktree: 'not yet', branch: 'Branch', agent: 'Agent', place: 'Place', route: 'Route', oneAgent: (name) => `One agent: ${name}`,
+    brief: 'Brief', briefSkills: 'Brief and skills', openBrief: 'What the agent was sent',
+    results: 'Results', report: 'Report', changes: (added, removed) => `Changes +${added} −${removed}`, changesPlain: 'Changes', shots: (n) => `${n} ${n === 1 ? 'screenshot' : 'screenshots'}`, diagrams: 'Diagrams',
+  },
+  chatContext: {
+    title: 'Conversation context', toggle: 'Context panel', close: 'Close the panel',
+    environment: 'Environment', project: 'Project', folder: 'Folder', branch: 'Branch', model: 'Model', mode: 'Mode', setGoal: 'Set a goal',
+    instructions: 'Instructions', add: 'Add', addHint: 'Ask the lead agent to add a rule for the agents', addRule: 'Add a rule for the agents of this project: ',
+    kb: (kb) => `${kb} KB`, layer: (layer) => `layer ${layer}`, noRules: 'The repository has no AGENTS.md and no process file.',
+    memory: 'Memory', open: 'Open', noPlan: 'No plan yet.', decisions: 'decisions', diagrams: 'diagrams', stale: 'stale',
+    connectors: 'Connectors', connected: (n) => `${n} connected`,
+    outputs: 'Outputs', nothingYet: 'Nothing made in this conversation yet.', reportOf: (title) => `Report: ${title}`,
+  },
   pulls: {
     tab: 'Pull requests',
     filters: { open: 'Open', review_requested: 'Waiting for me', inbox: 'Without a task', mine: 'Mine', bots: 'Bots', closed: 'Closed' },

@@ -14,9 +14,9 @@ const timeOf = (t: Dict, at: number) => new Date(at).toLocaleTimeString(t.time.l
 const spentOf = (t: Dict, goal: LeadGoal) => (goal.budget > 0 ? t.leadGoal.spent(dollarsText(goal.spent), dollarsText(goal.budget)) : t.leadGoal.spentOnly(dollarsText(goal.spent)));
 const shortSpent = (goal: LeadGoal) => (goal.budget > 0 ? `${dollarsText(goal.spent)} / ${dollarsText(goal.budget)}` : dollarsText(goal.spent));
 const fullOf = (t: Dict, goal: LeadGoal) => [goal.until ? t.leadGoal.until(timeOf(t, goal.until)) : '', spentOf(t, goal)].filter(Boolean).join(' · ');
-const metaOf = (t: Dict, goal: LeadGoal) => [goal.until ? timeOf(t, goal.until) : '', shortSpent(goal)].filter(Boolean).join(' · ');
+export const metaOf = (t: Dict, goal: LeadGoal) => [goal.until ? timeOf(t, goal.until) : '', shortSpent(goal)].filter(Boolean).join(' · ');
 
-function StopGoal({ goal, notify }: { goal: LeadGoal; notify: (m: string) => void }) {
+export function StopGoal({ goal, notify }: { goal: LeadGoal; notify: (m: string) => void }) {
   const t = useT();
   const stop = () => command('goal.stop', { id: goal.id }).then(() => notify(t.leadGoal.stopped), (e: Error) => notify(e.message));
   return <Button size="sm" variant="secondary" label={t.leadGoal.stop} tooltip={t.leadGoal.stopHint} clickAction={stop} />;

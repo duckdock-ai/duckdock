@@ -4,6 +4,7 @@ import { useT } from './i18n';
 import { bandScroll, TRAVEL_MS } from './pace';
 
 const POINT = 'duckdock-point';
+export const POINTED = 'duckdock-pointed';
 const POINT_ATTR = 'data-point';
 const DOOR_ATTR = 'data-point-door';
 const FRESH_MS = 8000;
