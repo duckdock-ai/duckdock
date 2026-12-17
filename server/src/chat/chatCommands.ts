@@ -11,6 +11,7 @@ import { ownConversation, seenConversation } from './conversationAccess.js';
 import { signedBy } from '../people/people.ee.js';
 import type { Lane } from './chatQuestions.js';
 import { decide } from '../tasks/decisions.js';
+import { readAttached } from './chatTurn.js';
 import { m } from '../platform/i18n.js';
 
 
@@ -34,13 +35,14 @@ function laneFor(projectId: string, actor: Actor, conversationId?: string): Lane
 const inThread = z.string().optional().describe('The conversation it is in, when it is not the open one: a thread about a task.');
 
 export const chatSend = define({
-  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures and what was on the screen may come with it, and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; after: true keeps it for the next turn without stepping into this one; now: true interrupts the turn so the agent reads it at once. request_id is chosen by the sender once per message: sending again with the same request_id and the same message adds nothing, and with another message is refused.',
+  name: 'chat.send', lead: 'never', effect: 'write', description: 'Send a message to the lead agent of a project; it answers in the chat. Pictures, files and what was on the screen may come with it (a file a document reader reads, such as PDF or DOCX, arrives as its text), and installed plugins to try for this message (ids from standard.list) even when they are off. While the agent works the message waits in the queue and the agent reads it at its next step; after: true keeps it for the next turn without stepping into this one; now: true interrupts the turn so the agent reads it at once. request_id is chosen by the sender once per message: sending again with the same request_id and the same message adds nothing, and with another message is refused.',
   input: z.object({ project_id: z.string(), request_id: z.string().min(1), text: z.string().trim().default(''), images: z.unknown().optional(), looking: looking.optional().catch(undefined), trying: z.array(z.string()).max(MAX_TRYING).default([]), now: z.boolean().default(false), after: z.boolean().default(false) }),
-  run: (input, actor) => {
+  run: async (input, actor) => {
     const sender = actor.kind === 'operator' ? actor.person : undefined;
     const aside = asideIn(input.text);
     if (aside) { askAside(input.project_id, aside, sender); return; }
-    refusing('invalid', () => sendChat(input.project_id, input.text, { images: input.images, sender, looking: input.looking, trying: input.trying, now: input.now, after: input.after, requestId: input.request_id }));
+    const images = await readAttached(input.images);
+    refusing('invalid', () => sendChat(input.project_id, input.text, { images, sender, looking: input.looking, trying: input.trying, now: input.now, after: input.after, requestId: input.request_id }));
   },
 });
 

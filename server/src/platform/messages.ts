@@ -1371,6 +1371,12 @@ export interface Messages {
   leadSwitched: (was: string, now: string) => string;
   chatNoProject: string;
   chatSeeImage: string;
+  chatSeeFile: string;
+  chatAttachedPage: (page: number, text: string) => string;
+  chatFileUnreadable: (name: string, why: string) => string;
+  chatFileTooBig: (name: string) => string;
+  chatFileNotText: (name: string) => string;
+  chatAttachedFile: (name: string, text: string, cut: number) => string;
   chatStopped: string;
   leadStoppedAt: (partial: string) => string;
   leadCutAt: (partial: string) => string;

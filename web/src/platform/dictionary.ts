@@ -2090,6 +2090,7 @@ export interface Dict {
     attachHint: string;
     model: string;
     removeImage: string;
+    removeFile: (name: string) => string;
     dictate: string;
     mode: string;
     modes: {
@@ -2143,8 +2144,8 @@ export interface Dict {
     voiceListening: string;
     voiceThinking: string;
     voiceSpeaking: string;
-    imageTooBig: string;
-    imageLimit: string;
+    fileTooBig: (names: string) => string;
+    fileLimit: string;
     micDenied: string;
   };
   problems: {
