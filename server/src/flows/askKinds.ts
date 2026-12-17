@@ -19,6 +19,7 @@ export interface AskKind {
 }
 
 export const ANY = '*';
+export const ANY_SEARCH = 'any';
 const OPAQUE = z.object({ opaque: z.literal(true) });
 const words = z.array(z.string().min(1));
 export const commandMatchShape = z.object({
@@ -80,6 +81,7 @@ export const askKindIds = (): string[] => [...kinds.keys()];
 registerAskKind(commandKind);
 registerAskKind(simpleKind('edit', pathPatternMatches));
 registerAskKind(simpleKind('host', (pattern, subject) => hostRuleMatches(subject, pattern), { unmatched: 'ask', unmatchedRisk: () => m().riskHostNotListed }));
+registerAskKind({ ...simpleKind('search', (pattern, subject) => pattern === ANY_SEARCH || pattern === subject, { unmatched: 'ask', unmatchedRisk: () => m().riskWebSearch }), patternsOf: () => [ANY_SEARCH] });
 registerAskKind(simpleKind('tool', toolPatternMatches));
 registerAskKind(simpleKind('app', toolPatternMatches, { unmatched: 'ask' }));
 registerAskKind({ id: 'pause', touches: () => false, covers: () => false, patternsOf: () => null, unmatched: 'ask' });

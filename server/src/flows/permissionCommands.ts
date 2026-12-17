@@ -103,7 +103,7 @@ export const permissionRuleSet = define({
   name: 'permission.rule_set',
   effect: 'write',
   lead: 'draft',
-  description: 'Add a rule for what agents may do. kind: command, tool, host, edit, app or one a plugin adds. pattern: for a command the words it starts with and * for any further words (git push *), for an edit a path glob, for a host a name or *.domain, for a tool a name with *; * alone is the default for the kind. effect: allow, ask or deny; deny anywhere wins, then ask, then allow. place: any, inside (the isolated box) or outside. scope: workspace, person (your own), project, step, agent, task or session, with scope_id naming it.',
+  description: 'Add a rule for what agents may do. kind: command, tool, host, search, edit, app or one a plugin adds. pattern: for a command the words it starts with and * for any further words (git push *), for an edit a path glob, for a host a name or *.domain, for search the query or any for every search (web search in a project open only to its list of addresses), for a tool a name with *; * alone is the default for the kind. effect: allow, ask or deny; deny anywhere wins, then ask, then allow. place: any, inside (the isolated box) or outside. scope: workspace, person (your own), project, step, agent, task or session, with scope_id naming it.',
   input: z.object({ kind: kindName, scope: z.enum(RULE_SCOPES), scope_id: z.string().default(''), ...ruleFields }),
   run: (input, actor): PermissionRule => {
     const scopeId = input.scope === 'person' ? personKey(personOf(actor)?.id) : input.scope === 'workspace' ? '' : input.scope_id;

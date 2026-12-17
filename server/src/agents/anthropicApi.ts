@@ -6,6 +6,7 @@ import type { ModelPlace } from './modelLimits.js';
 import { modelPort } from './modelPort.js';
 import { providerAt } from './modelCatalog.js';
 import { captureFor } from './requestCapture.js';
+import { anthropicSearch } from './webSearch.js';
 
 const MAX_ANSWER_TOKENS = 16_000;
 
@@ -39,4 +40,6 @@ export const anthropicApi = sdkApi<Anthropic>({
     const sent = (sessionId: string | null | undefined) => { const fetch = captureFor(sessionId); return fetch ? own.withOptions({ fetch }) : own; };
     return modelPort(place, (request, output, quiet, shape) => anthropicTurn(sent(request.sessionId), request, output, quiet, shape));
   },
+  searches: (connection) => connection.auth === 'api_key' || providerAt(connection.base_url) === 'anthropic',
+  search: (client, query, model, signal) => anthropicSearch(client.withOptions({ maxRetries: 0 }), query, model, signal),
 });
