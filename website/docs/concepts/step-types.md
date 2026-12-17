@@ -23,6 +23,7 @@ here; a [plugin](../guides/write-a-plugin.md) can add more through the same regi
 | [`pull`](#pull) | DuckDock | Pushes the task branch and opens a pull request. | `pass` |
 | [`checks`](#checks) | DuckDock | Waits for the checks of the pull request. | `pass`, `fail` |
 | [`watch`](#watch) | DuckDock | Keeps the pull request healthy until it is merged or closed. | `pass`, `fix` |
+| [`refresh`](#refresh) | DuckDock | Merges the current base into the branch and waits for green CI on that head. | `pass`, `conflict`, `fail` |
 | [`environment`](#environment) | DuckDock | Refreshes the project's environments. | `pass`, `fail` |
 | [`service`](#service) | DuckDock | Does a ready action in a connected service. | `pass`, `fail` |
 | [`request`](#request) | DuckDock | Sends a signed request to a connected service. | `pass` |
@@ -243,6 +244,30 @@ until something changes on the request.
 
 Both hosting steps and the watch are shown at work in
 [A pipeline through a pull request and CI](../guides/pull-request-and-ci.md).
+
+### `refresh` {#refresh}
+
+A pull request whose checks went green some days ago was checked against the base of that day. Other pull
+requests merged since may break it, and its green checks say nothing about that. The refresh step closes this
+gap before a merge.
+
+1. DuckDock reads the pull request's target branch from the host and fetches its current head.
+2. If the task branch does not contain it yet, DuckDock merges it into the branch in the task's working copy
+   and pushes the result to the pull request, never with force. Conflicts go to the worker (`conflict`), with
+   the merge left in progress; conflicts in protected files stay yours.
+3. Then it waits for the checks on the new head, exactly as the [`checks`](#checks) step does.
+4. Each time it reads the checks it fetches the target again. If the target moved meanwhile, it merges it again
+   and waits for the checks of that head.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `checks_scope` | `required` | As for `checks`. |
+| `checks_without_rules` | `all` | As for `checks`. |
+
+- **Outcomes:** `pass` only when the checks are green on a head that contains the current target; `conflict`
+  returns the task to the worker with the conflicting files; `fail` returns it with the failed checks.
+- **Timed. Proves.** The time limit, an hour unless set, counts from the moment the step started.
+- Route `conflict` to another step to give conflicts to a different agent.
 
 ### `environment` {#environment}
 
