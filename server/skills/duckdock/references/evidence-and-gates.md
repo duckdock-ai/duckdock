@@ -73,6 +73,9 @@ A task or an epic has *How it runs* in its panel:
 
 The lead agent sets it too (`task.set_autonomy`), with the rights of the person it talks to.
 
+On the board and in the table an autonomous task has a small mark next to its state. Hover it to see whether the
+task runs on its own setting or as its epic.
+
 ### Merging is yours
 
 An agent cannot merge into the base branch, and its shell refuses `git push`. The merge is performed by
