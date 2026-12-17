@@ -44,6 +44,7 @@ import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, s
 import { Board } from '../tasks/Board';
 import { newRequestId } from '../platform/requestId';
 import { ChatColumn } from '../chat/ChatColumn';
+import { SNOOZES_CHANGED, useAwakeTasks } from '../platform/snoozes';
 import { LiveRefsProvider } from '../chat/LiveRefs';
 import { viewLabels } from '../platform/viewLabels';
 import { onChatLine } from '../platform/chatPlace';
@@ -119,6 +120,7 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     here_line: () => {}, here_step: () => {}, here_busy: () => {}, here_live: () => {}, here_ask: () => {}, here_queue: () => {}, here_returned: () => {}, here_session: () => {},
     flow_edit: (edit) => { flowEdited(edit); pointAtFlow(edit.pipeline); load(); },
     pulls: announces(PULLS_CHANGED),
+    snoozes: announces(SNOOZES_CHANGED),
     asks: announces(ASKS_CHANGED),
   };
 }
@@ -313,6 +315,7 @@ export function App() {
   useEffect(() => { if (loaded) localStorage.setItem(LANGUAGE_KEY, language); }, [loaded, language]);
   const t = dictionaries[language];
   const { project, tasks } = useProject(state, route, go);
+  const awake = useAwakeTasks(tasks);
   const setModal = (next: Modal) => go({ modal: next });
   const { layout, setLayout, withPanel } = usePanelLayout(openTask);
   const setView = (next: View) => { withPanel(); go({ view: next, task: null }); };
@@ -348,7 +351,7 @@ export function App() {
 
         <div className="frame">
         <Rail
-          state={state} project={project} view={view} lit={intro.lit} counts={{ live: tasks.filter((x) => x.status === 'running').length, mine: waitingOnMe(tasks, me) }} layout={side} onLayout={setLayout}
+          state={state} project={project} view={view} lit={intro.lit} counts={{ live: tasks.filter((x) => x.status === 'running').length, mine: waitingOnMe(awake, me) }} layout={side} onLayout={setLayout}
           notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={fromRail(openSettings)}
           onView={fromRail((id: View) => (id === 'customize' ? openSettings('services') : setView(id)))}
         />

@@ -1251,6 +1251,13 @@ const ru = {
     add: 'Добавить правило', addTitle: 'Новое правило', pattern: 'Шаблон', patternHint: 'Команда: слова начала и * (git push *). Правка: путь (src/**). Адрес: имя или *.домен. * один — для всего остального этого вида.',
     kind: 'Вид', effect: 'Что делать', scope: 'Для кого', place: 'Где', save: 'Добавить', added: 'Правило добавлено',
   },
+  snooze: {
+    label: 'Отложить', soon: 'Через 2 часа', tomorrow: 'Завтра утром', pick: 'Выбрать время…',
+    pickTitle: 'Отложить до', pickHint: 'В это время всё вернётся само.', until: 'Когда вернуть', save: 'Отложить', cancel: 'Отмена',
+    done: (when: string) => `Отложено до: ${when}`,
+    listTitle: 'Отложено', nextBack: (when: string) => `ближайшее вернётся: ${when}`, backAt: (when: string) => `вернётся: ${when}`, bringBack: 'Вернуть сейчас',
+    kinds: { task: 'Задача', pull: 'Pull request', notice: 'Уведомление', page: 'Страница знаний', ask: 'Вопрос' },
+  },
   pulls: {
     tab: 'Pull requests',
     filters: { open: 'Открытые', review_requested: 'Ждут меня', inbox: 'Без задачи', mine: 'Мои', bots: 'Боты', closed: 'Закрытые' },
@@ -3935,6 +3942,13 @@ const en: Dict = {
     withdrawn: 'closed without an answer: the task no longer waited for it', unanswered: 'No answer',
     add: 'Add a rule', addTitle: 'New rule', pattern: 'Pattern', patternHint: 'Command: the words it starts with and * (git push *). Edit: a path (src/**). Address: a name or *.domain. * alone covers the rest of the kind.',
     kind: 'Kind', effect: 'What to do', scope: 'For whom', place: 'Where', save: 'Add', added: 'The rule is added',
+  },
+  snooze: {
+    label: 'Snooze', soon: 'In 2 hours', tomorrow: 'Tomorrow morning', pick: 'Pick a time…',
+    pickTitle: 'Snooze until', pickHint: 'It comes back by itself at that time.', until: 'Bring back at', save: 'Snooze', cancel: 'Cancel',
+    done: (when) => `Snoozed until ${when}`,
+    listTitle: 'Snoozed', nextBack: (when) => `next back ${when}`, backAt: (when) => `back ${when}`, bringBack: 'Bring back now',
+    kinds: { task: 'Task', pull: 'Pull request', notice: 'Notice', page: 'Knowledge page', ask: 'Question' },
   },
   pulls: {
     tab: 'Pull requests',
