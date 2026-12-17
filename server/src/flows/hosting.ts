@@ -50,13 +50,13 @@ async function placeOf(task: Task, stage: Stage): Promise<Place | Held> {
 }
 
 const PULL_ADDRESS = /^\/([^/]+\/[^/]+)\/pull\/(\d+)\/?$/;
-function notePull(task: Task, url: string, title: string): void {
+function notePull(task: Task, url: string, title: string, head: string): void {
   const address = addressOf(url);
   const parts = address && URL.canParse(url) ? PULL_ADDRESS.exec(new URL(url).pathname) : null;
   const service = address ? hostOf(address.host).service : null;
   if (!address || !parts?.[1] || !parts[2] || !service || !task.branch) return;
   const place = { site: address.site, repo: parts[1] };
-  openedByStep({ ...place, host: service, number: Number(parts[2]), url, head_ref: task.branch, title }, task.id);
+  openedByStep({ ...place, host: service, number: Number(parts[2]), url, head_ref: head, title }, task.id);
   announce('pullPushed', place);
 }
 
@@ -116,20 +116,21 @@ async function sendPull(task: Task, project: Project, stage: Stage): Promise<Hos
   const at = await placeOf(task, stage);
   if (isHeld(at)) return at;
   const { cwd, branch, remote, access } = at;
+  const given = stage.settings ?? {};
+  const head = withTask(given.pull_branch?.trim() ?? '', task) || branch;
   try {
     await commitPending(task);
     const refused = await pushRefused(task);
     if (refused) return holds(refused);
-    await gitWith(cwd, access.env, ['push', '--set-upstream', remote, branch]);
+    await gitWith(cwd, access.env, ['push', '--set-upstream', remote, `${branch}:refs/heads/${head}`]);
   } catch (e) { return holds(m().pushFailed(remote, access.hide(said(e)))); }
-  const given = stage.settings ?? {};
   const title = withTask(given.pull_title?.trim() || task.title, task);
-  const already = await openPull(at, branch);
-  if (already) { notePull(task, already, title); return ends('pass', { note: m().pullUpdated(stage.name, already), output: { command: `git push ${remote} ${branch}`, passed: true, output: already } }); }
+  const already = await openPull(at, head);
+  if (already) { notePull(task, already, title, head); return ends('pass', { note: m().pullUpdated(stage.name, already), output: { command: `git push ${remote} ${head}`, passed: true, output: already } }); }
   const body = withTask(given.pull_body?.trim() || task.description || task.title, task);
-  const made = await toolIn(cwd, access, ['pr', 'create', '--head', branch, '--base', given.into?.trim() || project.base_branch, '--title', title, '--body', body, ...(given.pull_draft === 'on' ? ['--draft'] : [])]);
+  const made = await toolIn(cwd, access, ['pr', 'create', '--head', head, '--base', given.into?.trim() || project.base_branch, '--title', title, '--body', body, ...(given.pull_draft === 'on' ? ['--draft'] : [])]);
   if (!made.ok) return holds(m().pullFailed(stage.name, made.output));
   const url = made.output.split('\n').findLast((line) => line.startsWith('http')) ?? made.output;
-  notePull(task, url, title);
+  notePull(task, url, title, head);
   return ends('pass', { note: m().pullOpened(stage.name, url), output: { command: `${HOSTING_TOOL} pr create`, passed: true, output: url } });
 }

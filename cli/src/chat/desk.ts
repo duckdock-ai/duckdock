@@ -18,14 +18,6 @@ const COPIERS: Partial<Record<NodeJS.Platform, [string, string[]]>> = { darwin: 
 
 const statusWord = (status: string): string => { const names: Record<string, string> = messagesIn(language()).statusNames; return names[status] ?? status; };
 
-const REPORT_ROOM = 100;
-const filled = (value: unknown) => value !== null && value !== undefined && value !== '' && value !== 0 && !(Array.isArray(value) && !value.length);
-function reportLines(report: unknown): string[] {
-  if (typeof report === 'string') return report.split('\n');
-  if (!report || typeof report !== 'object') return [];
-  return Object.entries(report).filter(([, value]) => filled(value)).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`.slice(0, REPORT_ROOM));
-}
-
 interface Setting { key: string; value: string; description: string }
 
 export interface HelpWords<N extends string> { args: Record<N, string>; about: Record<N, string>; keys: { keys: string; what: string }[]; other: string }
@@ -127,7 +119,8 @@ export class Desk {
     const run: Record<SlashName, () => Promise<string[]> | string[]> = {
       help: () => this.help(),
       tasks: () => this.taskList(),
-      task: () => this.task(args),
+      task: () => this.task(args, session),
+      do: async () => { await session.doIt(); return []; },
       board: () => this.board(),
       approve: () => this.approve(args),
       return: () => this.giveBack(args),
@@ -174,14 +167,12 @@ export class Desk {
     return { task: tasks.find((t) => t.id === chosen) ?? null, rest };
   }
 
-  private async task(args: string): Promise<string[]> {
+  private async task(args: string, session: ChatSession): Promise<string[]> {
     await this.refresh();
     const { task } = this.pickTask(args);
     if (!task) return [theme.warn(w().needTask('/task'))];
-    this.current = task.id;
-    const report = await runCommand<unknown>('task.report', { id: task.id }).catch(() => null);
-    const said = reportLines(report);
-    return ['', `${theme.heading(task.title)} ${theme.muted(task.id)}`, `${INDENT}${this.statusName(task)}${task.waiting ? ` · ${theme.warn(w().waitsForYou)}` : ''}${task.ahead?.length ? theme.muted(` · ${task.ahead.map((s) => s.name).join(' → ')}`) : ''}`, ...said.map((line) => theme.muted(`${INDENT}${line}`)), theme.muted(w().taskNext)];
+    await session.openThread(task);
+    return [];
   }
 
   private async approve(args: string): Promise<string[]> {
