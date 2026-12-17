@@ -20,7 +20,8 @@ import {
 export const PLAN_AREAS = ['place', 'agent', 'statuses', 'pipeline', 'properties', 'project', 'template', 'rule_set', 'rule', 'permission'] as const;
 export type PlanArea = (typeof PLAN_AREAS)[number];
 export type PlanAct = 'create' | 'change' | 'remove';
-export interface PlanItem { area: PlanArea; name: string; act: PlanAct; widens: string[]; shared: { id: string; name: string }[] }
+export interface PlanItem { area: PlanArea; name: string; act: PlanAct; widens: string[]; shared: { id: string; name: string }[]; origin?: PlanOrigin }
+export type PlanOrigin = 'base' | 'layer' | 'both';
 export interface PlanResult { items: PlanItem[]; refused: { item: PlanItem; message: string } | null; unchecked: string[] }
 interface PlanStep { item: PlanItem; perform: (actor: Actor) => void }
 interface Ctx { project: Project; file: ProcessModel; now: ProcessModel; names: Names; lenient: boolean; unchecked: string[] }
@@ -270,7 +271,7 @@ function ruleSteps(ctx: Ctx): { removals: PlanStep[]; additions: PlanStep[] } {
   return { removals, additions };
 }
 
-const permissionName = (one: ProcessPermission) => `${one.effect} ${one.kind} ${one.pattern}`;
+export const permissionName = (one: ProcessPermission) => `${one.effect} ${one.kind} ${one.pattern}`;
 
 function scopeId(ctx: Ctx, one: ProcessPermission): string {
   if (one.scope === 'project') return ctx.project.id;
