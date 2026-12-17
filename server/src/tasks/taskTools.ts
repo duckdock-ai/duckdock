@@ -21,7 +21,7 @@ const epicOf = (ctx: ToolContext) => (ctx.taskId ? getTask(ctx.taskId)?.parent_i
 const attachFile: DockTool = {
   name: 'attach_file',
   roles: ['work'],
-  description: 'Hand a file you made (an image, a model, a report) to the steps after this one by its path in the working copy; it reaches them even uncommitted. Answers the file id, for report_result data when a field asks for a file.',
+  description: 'Hand a working-copy file to later steps, even uncommitted; answers its id for report_result data.',
   inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'The path of the file inside the working copy' }, name: { type: 'string', description: 'The name to show; the file name when left out' } }, required: ['path'] },
   run: async (args, ctx) => {
     const path = str(args.path);
@@ -40,7 +40,7 @@ const attachFile: DockTool = {
 const blockTask: DockTool = {
   name: 'block_task',
   roles: ['work', 'review'],
-  description: `Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to ${MOST_LATER_MINUTES}). A question for a person goes through ask_operator.`,
+  description: `Say why your task cannot go on, then end your turn: task (task_id ends first), access (a person gives it), later (back within ${MOST_LATER_MINUTES} minutes). See duckdock-worker asking-or-deciding.md.`,
   inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: Object.values(BLOCK) }, text: { type: 'string', description: 'Why, in plain words' }, task_id: { type: 'string' }, minutes: { type: 'number' } }, required: ['kind', 'text'] },
   run: (args, ctx) => {
     const text = str(args.text);
@@ -80,8 +80,7 @@ function proposedReply(ctx: ToolContext, task: Task, { asked, elsewhere }: { ask
 const proposeTask: DockTool = {
   name: 'propose_task',
   roles: ['work', 'review'],
-  description: 'Propose a task: follow-up work outside this one, or a study too big to read yourself (pass agent, then block_task: its answer comes back to you). '
-    + 'It waits in the backlog unless agents may start tasks here. same_epic: true puts it into this task\'s epic.',
+  description: 'Propose follow-up work, or a study for a read-only agent (then block_task). See duckdock-worker asking-or-deciding.md.',
   inputSchema: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string', description: 'Self-contained: what, where, how to check, and why' }, agent: { type: 'string', description: 'Read-only agent for a study' }, project: { type: 'string', description: 'Name of a linked project when the work belongs there; omit for this project' }, same_epic: { type: 'boolean' } }, required: ['title', 'description'] },
   run: (args, ctx) => {
     if (!str(args.title) || !str(args.description)) return 'title and description are required';
