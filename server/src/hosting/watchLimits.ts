@@ -11,7 +11,7 @@ const SEPARATOR = '|';
 const WHERE = ['comment', 'check'] as const;
 export type ReasonPlace = (typeof WHERE)[number];
 interface Reason { reason: string; where: ReasonPlace; pattern: RegExp }
-export interface WatchLimits { days: number; pushes: number; repeats: number; protectedFiles: string[]; toPerson: Reason[]; flaky: RegExp[]; never: WatchRefusal[] }
+export interface WatchLimits { untilGreen: boolean; days: number; pushes: number; repeats: number; protectedFiles: string[]; toPerson: Reason[]; flaky: RegExp[]; never: WatchRefusal[] }
 
 const linesOf = (text: string): string[] => text.split('\n').map((line) => line.trim()).filter(Boolean);
 const patternOf = (text: string): RegExp | null => { try { return new RegExp(text, 'i'); } catch { return null; } };
@@ -27,6 +27,7 @@ function reasonOf(line: string): Reason | null {
 
 export function limitsOf(settings: Record<string, string> = {}): WatchLimits {
   return {
+    untilGreen: settings[WATCH_SETTINGS.until] === 'green',
     days: numberIn(settings[WATCH_SETTINGS.days], WATCH_DEFAULTS.days, MAX_DAYS),
     pushes: numberIn(settings[WATCH_SETTINGS.pushes], WATCH_DEFAULTS.pushes, MAX_PUSHES),
     repeats: numberIn(settings[WATCH_SETTINGS.repeats], WATCH_DEFAULTS.repeats, MAX_PUSHES),
