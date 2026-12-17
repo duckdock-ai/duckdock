@@ -37,6 +37,7 @@ export const taskSetAutonomy = define({
     if (autonomy === AUTONOMOUS) mayRunAlone(task, actor);
     setTask(task.id, { autonomy, autonomy_by: autonomy === AUTONOMOUS ? signedBy(personOf(actor)) : '' });
     addEvent(task.id, 'system', 'dock', m().autonomySet(m().autonomyNames[autonomy || 'inherit'] ?? '', personOf(actor)?.name ?? m().moverPerson));
+    for (const one of stepsUnder(task)) void goOnAlone(one.id);
     return getTask(task.id) ?? task;
   },
   touches: ({ id }) => [{ kind: 'task', id, act: 'changes' }],
