@@ -3,7 +3,7 @@ import { SlashList, useSlash } from './SlashMenu';
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { ranByPerson } from '../../../server/src/chat/ran.shared';
 import { modelFailure } from '../../../server/src/agents/providers.shared';
-import { showSection } from '../platform/route';
+import { showPage, showSection } from '../platform/route';
 import { ContextChips, MentionList, useChatContext, useMention } from '../platform/ChatContext';
 import { Button } from '@astryxdesign/core/Button';
 import { VoiceWave, type WaveMode } from './VoiceWave';
@@ -44,6 +44,7 @@ import { QuestionCard } from './QuestionCard';
 import { TurnSummary } from './ContextMeter';
 import { LineActions, RewoundNote, useBranching, type LineDoing } from './branching';
 import { SavedLine } from './SavedLine';
+import { pagesRead } from '../../../server/src/chat/reliedOn.shared';
 import { CutTurnCard } from './CutTurnCard';
 import { newRequestId, sendingOf, type Sending } from '../platform/requestId';
 import { chatLineId, useShownLine } from '../platform/chatPlace';
@@ -175,8 +176,20 @@ function ComposerTools({ context, voice, onAttach, onAside, onSettings }: ToolsP
 
 const textOfAnswer = (item: Extract<FeedItem, { kind: 'answer' }>) => item.parts.flatMap((part) => (part.kind === 'text' ? [part.line.text] : [])).join('\n\n');
 
-interface AnswerProps { item: Extract<FeedItem, { kind: 'answer' }>; live: DraftPart[]; running: boolean; past: boolean; shown: number | null; doing: LineDoing; root: string }
-function AnswerMessage({ item, live, running, past, shown, doing, root }: AnswerProps) {
+function ReliedOn({ item, pages, projectId }: { item: Extract<FeedItem, { kind: 'answer' }>; pages: ListedPage[] | null; projectId: string }) {
+  const t = useT();
+  const read = pagesRead(item.parts.flatMap((part) => (part.kind === 'steps' ? part.lines : [])), pages ?? []);
+  if (!read.length) return null;
+  return (
+    <p className="relied-on">
+      <span>{t.chat.reliedOn}</span>
+      {read.map((page) => <button key={page.id} type="button" className="link" onClick={() => showPage(projectId, page.id)}>{page.title}</button>)}
+    </p>
+  );
+}
+
+interface AnswerProps { item: Extract<FeedItem, { kind: 'answer' }>; live: DraftPart[]; running: boolean; past: boolean; shown: number | null; doing: LineDoing; root: string; pages: ListedPage[] | null; projectId: string }
+function AnswerMessage({ item, live, running, past, shown, doing, root, pages, projectId }: AnswerProps) {
   const t = useT();
   const time = new Date(item.ts).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' });
   const last = item.parts.findLast((part) => part.kind === 'text');
@@ -189,6 +202,7 @@ function AnswerMessage({ item, live, running, past, shown, doing, root }: Answer
           {live.map((part) => <LivePart key={part.key} part={part} />)}
         </div>
       </ChatMessageBubble>
+      {!running && <ReliedOn item={item} pages={pages} projectId={projectId} />}
       {last?.kind === 'text' && !running && <LineActions line={{ ...last.line, text: textOfAnswer(item) }} doing={doing} />}
     </ChatMessage>
   );
@@ -235,7 +249,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   const current = busy && tail?.kind === 'answer' && tail.id > lastAsked ? tail.id : null;
   const failure = busy ? null : lastFailure(lines);
   const entry = (item: FeedItem) => {
-    if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} />;
+    if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} pages={pages} projectId={project.id} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
     if (item.line.role === 'waiting') return <WaitingLine key={item.line.id} line={item.line} tasks={tasks} />;
     if (item.line.role === 'interrupted') return <CutTurnCard key={item.line.id} line={item.line} path={chat.path} notify={notify} />;

@@ -1972,6 +1972,7 @@ export interface Dict {
     followUpPending: string;
     followUpOff: string;
     followUpCancel: string;
+    reliedOn: string;
     saved: {
       lead: string;
       review: string;

@@ -1096,6 +1096,7 @@ const en: Dict = {
     decisionOutdated: 'No longer current', decisionOutdatedHint: 'The task has changed since and these options no longer fit it. Open the task to decide on what it is now.',
     waitingYou: (n: number) => (n === 1 ? 'A task waits for you:' : `${n} tasks wait for you:`),
     followUpPending: 'Will continue when this task is done:', followUpOff: 'Was to continue after', followUpCancel: 'Do not continue',
+    reliedOn: 'Relied on:',
     saved: { lead: 'Saved to knowledge', review: 'Remembered from the conversation', aboutYou: 'about you:', needs: '(needs your confirmation)', tokens: (n: number) => `${n.toLocaleString('en')} ${pluralWord('en', n, { one: 'token', other: 'tokens' })}` },
     decision: 'Decision needed', decisionTask: 'Open the task', decisionAdvised: ' · the agent advises',
     decisionActions: { accept: 'Accept result', apply: 'Apply changes', return: 'Return to the author', message: 'Write to the task agent', retry: 'Run again', archive: 'Archive', nothing: 'Do nothing' },
