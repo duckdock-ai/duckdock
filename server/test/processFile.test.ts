@@ -277,3 +277,50 @@ test('a layered project raises a notice only when its sources change, and says s
   await processDrift(project.id);
   expect(openNoticesOf(project.id).find((one) => one.kind === 'improvement')?.text).toContain(join(root, 'layer'));
 });
+
+test('importing the same process again plans nothing, also for a pipeline that is not the default and its agent\'s rules', async () => {
+  const project = await projectNamed('Same twice');
+  const files = {
+    [PROCESS]: `version: duckdock.process/v1
+project:
+  pipeline: Daily twice
+pipelines:
+  - name: Daily twice
+    steps:
+      - name: Code
+        type: work
+        agent: Coder twice
+      - name: Check
+        type: check
+      - name: Look
+        type: human
+  - name: Ship twice
+    inputs:
+      type: object
+      properties:
+        version:
+          type: string
+          title: Version
+      required:
+        - version
+    steps:
+      - name: Prepare
+        type: work
+        agent: Shipper twice
+      - name: Check
+        type: check
+      - name: Publish
+        type: human
+permissions:
+  - kind: command
+    pattern: git push *
+    effect: ask
+    scope: agent
+    agent: Shipper twice
+`,
+    '.duckdock/agents/coder-twice.md': '---\nname: Coder twice\n---\n\nCode.\n',
+    '.duckdock/agents/shipper-twice.md': '---\nname: Shipper twice\n---\n\nShip.\n',
+  };
+  await run(processImport, { project_id: project.id, files }, operator);
+  expect((await run(processImport, { project_id: project.id, files, dry: true }, operator)).items).toEqual([]);
+});

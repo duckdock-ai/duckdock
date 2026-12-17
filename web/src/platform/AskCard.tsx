@@ -12,6 +12,7 @@ import { ruleLink, type AskReason } from '../../../server/src/flows/askReason.sh
 
 const NOTE_ROWS = 2;
 const PAUSE = 'pause';
+const SEARCH = 'search';
 const REFUSE = 'refuse';
 const REMEMBERING = new Set(['project', 'always']);
 
@@ -72,7 +73,7 @@ export function AskCard({ ask, notify }: { ask: AskShown; notify: (m: string) =>
         <Fact label={t.asks.risk}>{ask.risk}</Fact>
         <Fact label={t.asks.why}>{ask.why === ask.subject ? '' : ask.why}</Fact>
         <Fact label={t.asks.where}>{ask.place}</Fact>
-        <Fact label={t.asks.pattern}>{remembers ? ask.patterns.join(', ') : ''}</Fact>
+        <Fact label={t.asks.pattern}>{remembers ? (ask.kind === SEARCH ? t.asks.anySearch : ask.patterns.join(', ')) : ''}</Fact>
         <AskReasonLine reason={ask.reason} projectId={ask.project_id} />
       </div>
       {!remembers && !pause && <Text type="supporting" color="secondary">{t.asks.neverRemembered}</Text>}
