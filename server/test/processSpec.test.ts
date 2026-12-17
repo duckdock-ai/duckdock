@@ -10,6 +10,7 @@ import { getLanguage, setLanguage } from '../src/platform/i18n.js';
 import '../src/tasks/taskCommands.js';
 import { seedRuleSets } from '../src/flows/ruleCommands.js';
 import { repository } from './instance.js';
+import { errorText } from './errorText.js';
 
 const operator = { kind: 'operator' } as const;
 const SPEC = join(import.meta.dir, '..', '..', 'spec', 'process');
@@ -39,7 +40,7 @@ for (const { name, dir } of [...casesIn('examples'), ...casesIn('conformance/val
 for (const { name, dir } of casesIn('conformance/invalid')) {
   test(`the spec case ${name} is refused with its exact error`, async () => {
     const expected = existsSync(join(dir, ERROR_FILE)) ? readFileSync(join(dir, ERROR_FILE), 'utf8').trim() : `${name} has no ${ERROR_FILE}`;
-    const said = await tried(dir).then((plan) => plan.refused?.message ?? '', (e: unknown) => (e instanceof Error ? e.message : String(e)));
+    const said = await tried(dir).then((plan) => plan.refused?.message ?? '', errorText);
     expect(said).toBe(expected);
   });
 }

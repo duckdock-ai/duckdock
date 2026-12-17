@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9f500531-65ca-4660-80a3-4d2bfc4493c5",
+  "id": "7d3b4de8-676d-4c6d-a5fb-989ee968535e",
   "prevIds": [
-    "4d235b1e-ed8e-4890-bac0-03c83aadca03"
+    "1ef091d6-ced3-4fc4-9f20-17826d3e8fa0"
   ],
   "ddl": [
     {
@@ -1304,7 +1304,7 @@
       "type": "text",
       "notNull": true,
       "autoincrement": false,
-      "default": "'auto'",
+      "default": "'read'",
       "generated": null,
       "entityType": "columns"
     },
