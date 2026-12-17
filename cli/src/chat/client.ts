@@ -33,16 +33,20 @@ const STREAM_PATH = '/api/stream';
 const DATA = 'data:';
 const json = z.string().transform((raw, ctx) => { try { return JSON.parse(raw) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; } });
 
+const inThread = (thread: string | undefined) => (thread ? { conversation_id: thread } : {});
 const chatPath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/chat`;
 
 export const chat = {
   now: (projectId: string) => api<ChatNow>(chatPath(projectId)),
   send: (projectId: string, text: string, now: boolean) => api(chatPath(projectId), 'POST', { text, now, request_id: randomUUID() }),
   sendQueuedNow: (projectId: string, id: string) => api(`${chatPath(projectId)}/queue/${encodeURIComponent(id)}/now`, 'POST', {}),
-  stop: (projectId: string) => api(`${chatPath(projectId)}/stop`, 'POST', {}),
+  stop: (projectId: string, thread?: string) => api(`${chatPath(projectId)}/stop`, 'POST', inThread(thread)),
   clear: (projectId: string) => api(chatPath(projectId), 'DELETE'),
-  answer: (projectId: string, id: string, answers: Record<string, string>) => api(`${chatPath(projectId)}/answer`, 'POST', { id, answers }),
-  dismiss: (projectId: string, id: string) => api(`${chatPath(projectId)}/dismiss`, 'POST', { id }),
+  answer: (projectId: string, id: string, answers: Record<string, string>, thread?: string) => api(`${chatPath(projectId)}/answer`, 'POST', { id, answers, ...inThread(thread) }),
+  dismiss: (projectId: string, id: string, thread?: string) => api(`${chatPath(projectId)}/dismiss`, 'POST', { id, ...inThread(thread) }),
+  runProposal: (projectId: string, messageId: number) => api(`${chatPath(projectId)}/proposals/${messageId}/run`, 'POST', {}),
+  thread: (taskId: string) => api<Partial<ChatNow> & { messages: Line[]; conversation: string }>(`/tasks/${encodeURIComponent(taskId)}/thread`),
+  talk: (taskId: string, text: string) => api<{ to: 'agent' | 'lead'; conversation_id: string | null }>(`/tasks/${encodeURIComponent(taskId)}/talk`, 'POST', { text, request_id: randomUUID() }),
   decide: (projectId: string, messageId: number, option: number) => api(`${chatPath(projectId)}/decide`, 'POST', { message_id: messageId, option }),
   saveDraft: (projectId: string, id: string) => api(`/projects/${encodeURIComponent(projectId)}/drafts/${encodeURIComponent(id)}/save`, 'POST', {}),
   discardDraft: (projectId: string, id: string) => api(`/projects/${encodeURIComponent(projectId)}/drafts/${encodeURIComponent(id)}/discard`, 'POST', {}),
