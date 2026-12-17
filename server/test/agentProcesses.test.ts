@@ -11,6 +11,7 @@ import { sandboxReady } from '../src/agents/adapters/duckdock/sandbox.js';
 import { processPoll, processStart } from '../src/processes/processes.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { createProject, createTask, setTask } from '../src/db.js';
+import { freePort } from '../src/platform/net.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 
 const SANDBOX_TEST_MS = 90_000;
@@ -88,6 +89,15 @@ test('a process gets the environment of an agent, and what it prints comes back 
   expect(output).toContain('env=\n');
   expect(output).toContain('said=');
   expect(output).not.toContain(key);
+}, SANDBOX_TEST_MS);
+
+test('the first process of a run gets the port of the run, the one its browser may open', async () => {
+  const launch = runLaunch({ readOnly: false, guard: plainGuard, isolation: undefined, env: {}, ports: () => [], cwd: tmpdir() });
+  const ownPort = await freePort();
+  const ctx = ctxOf({ launch, ownPort });
+  const { id, text } = await started(ctx, 'echo "port=$PORT"');
+  expect(JSON.parse(text).port).toBe(ownPort);
+  expect(await printed(ctx, id ?? '')).toContain(`port=${ownPort}`);
 }, SANDBOX_TEST_MS);
 
 describe.skipIf(!sandboxReady())('in an isolated project', () => {

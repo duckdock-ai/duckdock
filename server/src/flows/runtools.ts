@@ -186,7 +186,7 @@ const startProcessTool: SlowTool = {
   ...startFromRun,
   run: (args, ctx) => told(() => {
     if (!ctx.launch) throw new Error(m().processOnlyFromRun);
-    return startTaskProcess(processStart.input.parse({ ...args, task_id: ctx.taskId ?? '' }), agentActor(ctx), ctx.launch);
+    return startTaskProcess(processStart.input.parse({ ...args, task_id: ctx.taskId ?? '' }), agentActor(ctx), ctx.launch, ctx.ownPort);
   }),
 };
 export const processTools: SlowTool[] = [

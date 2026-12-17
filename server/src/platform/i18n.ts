@@ -829,10 +829,10 @@ const ru = {
   rememberRunning: 'Разбор этого разговора уже идёт.',
   rememberFailed: (detail: string) => `Разбор памяти из разговора не удался: ${detail}`,
   browserBrief: (port: number) => `У тебя есть браузер (инструменты playwright) и свой порт ${port} для dev-сервера проекта.
-- Запускай dev-сервер проекта в фоне на порту ${port} (переменная PORT уже равна ${port}; если проект её не читает, передай порт флагом). Другие порты не занимай: на них работают соседние задачи.
+- Запускай dev-сервер проекта через start_process: первый процесс этого запуска получает порт ${port} в переменной PORT (если проект её не читает, передай порт флагом). Другие порты не занимай: на них работают соседние задачи, а браузер открывает только этот.
 - Открывай http://localhost:${port}, проверяй поведение как пользователь: кликай, заполняй формы, смотри консоль на ошибки.
 - Сделай скриншоты ключевых состояний инструментом browser_take_screenshot: оператор увидит их в задаче. В ответе перечисли, что на каждом.
-- Скриншоты и файлы браузера сохраняются вне репозитория, в файлах задачи; путь «./имя.png» в ответе инструмента указывает туда, а не в рабочую копию. Не переноси и не удаляй их.
+- Скриншоты попадают в файлы задачи: картинка, сохранённая под своим именем, ложится в рабочую копию, и DuckDock переносит её в файлы задачи, когда запуск кончается. Не коммить, не переноси и не удаляй их.
 - Браузером можно открывать и внешние сайты: документацию, страницы релизов, баг-трекеры — когда нужно увидеть страницу, а не только её текст.
 - В конце останови dev-сервер и закрой браузер.`,
   operatorRework: (comment: string) => `Человек вернул задачу, нужно исправить:\n${comment}`,
@@ -2395,10 +2395,10 @@ The version pull request may be merged only when its checks are green on a head 
   rememberRunning: 'A review of this conversation is already running.',
   rememberFailed: (detail) => `The memory review of the conversation failed: ${detail}`,
   browserBrief: (port) => `You have a browser (the playwright tools) and your own port ${port} for the project's dev server.
-- Start the project's dev server in the background on port ${port} (the PORT variable is already ${port}; if the project ignores it, pass the port as a flag). Do not use other ports: neighbouring tasks run on them.
+- Start the project's dev server with start_process: the first process of this run gets port ${port} in the PORT variable (if the project ignores it, pass the port as a flag). Do not use other ports: neighbouring tasks run on them, and the browser opens only this one.
 - Open http://localhost:${port} and check the behaviour as a user would: click, fill forms, watch the console for errors.
 - Take screenshots of the key states with browser_take_screenshot: the operator sees them in the task. In your answer, say what each one shows.
-- Screenshots and other browser files are saved outside the repository, in the task's files; the "./name.png" path in the tool's answer points there, not into the working copy. Do not move or delete them.
+- Screenshots go to the task's files: a picture saved under its own name lands in the working copy, and DuckDock moves it to the task's files when the run ends. Do not commit, move or delete them.
 - The browser can open outside sites too: documentation, release pages, issue trackers, when you need to see the page and not only its text.
 - At the end, stop the dev server and close the browser.`,
   operatorRework: (comment) => `The person returned the task, needs fixing:\n${comment}`,

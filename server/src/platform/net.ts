@@ -11,6 +11,12 @@ export const freePort = () => new Promise<number>((resolve, reject) => {
   });
 });
 
+export const portFree = (port: number) => new Promise<boolean>((resolve) => {
+  const probe = createServer();
+  probe.once('error', () => resolve(false));
+  probe.listen(port, LOOPBACK, () => probe.close(() => resolve(true)));
+});
+
 const LOOPBACK_V4_FIRST_PART = '127';
 const LOOPBACK_V6 = '[::1]';
 const LOOPBACK_V4_IN_V6 = /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/;
