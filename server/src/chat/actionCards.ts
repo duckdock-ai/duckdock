@@ -1,4 +1,4 @@
-import { addChat, getChatMessage, getConversation, setChatText } from '../db.js';
+import { addChat, getChatMessage, getConversation, getTask, setChatText } from '../db.js';
 import type { LeadDid, PersonRef } from '../platform/command.js';
 import { actionOf, type LeadAction } from './action.shared.js';
 
@@ -15,7 +15,7 @@ export function actionCards(projectId: string, conversationId: string, person: P
   const by = namedFor(conversationId, person);
   return ({ command, input, touches }: LeadDid): void => {
     for (const { kind, id, act } of touches.filter((touch) => touch.act !== SHOWN_ONLY)) {
-      const item = { command, title: titleOf(input), id };
+      const item = { command, title: titleOf(input) || (kind === 'task' ? getTask(id)?.title ?? '' : ''), id };
       const key = `${kind}:${act}`;
       const line = open.get(key);
       const was = line === undefined ? undefined : actionOf(getChatMessage(line)?.text ?? '');

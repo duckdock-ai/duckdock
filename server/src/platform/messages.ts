@@ -1,25 +1,25 @@
 import type { SpendUnit } from '../shapes/budget.shared.js';
 
 export interface ReportMissing {
-  tasks: string[];
-  files: string[];
-  commands: string[];
+    tasks: string[];
+    files: string[];
+    commands: string[];
 }
 export interface StepLimits {
-  started: string;
-  turns: number;
-  minutes: number;
-  budget: number;
-  left: number;
+    started: string;
+    turns: number;
+    minutes: number;
+    budget: number;
+    left: number;
 }
 export interface OpenEpicWords {
-  title: string;
-  id: string;
-  done: number;
-  all: number;
-  running: string[];
-  waiting: string[];
-  days: number;
+    title: string;
+    id: string;
+    done: number;
+    all: number;
+    running: string[];
+    waiting: string[];
+    days: number;
 }
 type HereCommands = Record<'help' | 'model' | 'runtime' | 'mode' | 'task' | 'check' | 'review' | 'undo' | 'new' | 'copy' | 'status' | 'quit', string>;
 type ChatCommands = Record<'help' | 'tasks' | 'task' | 'board' | 'approve' | 'return' | 'new' | 'mode' | 'do' | 'model' | 'settings' | 'status' | 'copy' | 'quit', string>;
@@ -1411,6 +1411,7 @@ export interface Messages {
     taskNotFinished: string;
     noStart: string;
     noCommand: string;
+    noCommandCheck: string;
     checkedOk: (bare: number) => string;
     checkedNoReference: (bare: number) => string;
     barePasses: (bare: number, notes: string) => string;
@@ -1423,6 +1424,8 @@ export interface Messages {
     runMissing: string;
     connectionMissing: string;
     runInterrupted: string;
+    regraded: string;
+    regradeBroken: (said: string) => string;
   };
   improveUnsure: (confidence: number) => string;
   improveNothingToRead: string;
@@ -1566,6 +1569,13 @@ export interface Messages {
       uncommitted: string;
       answer: string;
     };
+  };
+  slash: {
+    groups: Record<string, string>;
+    args: Record<string, string>;
+    about: Record<string, string>;
+    say: Record<string, string>;
+    runCommand: (name: string) => string;
   };
   cli: {
     earlier: (n: number) => string;

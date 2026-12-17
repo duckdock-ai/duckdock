@@ -1,5 +1,7 @@
 import { isText, parsedRecord, recordOf } from '../platform/narrow.shared.js';
 
+export const NOT_DONE = 'Not done:';
+
 export interface ProposalItem { command: string; title: string; shown: string; input: Record<string, unknown> }
 export interface ProposalResult { title: string; ok: boolean; said: string }
 export interface ProposalDone { at: number; by: string; results: ProposalResult[] }

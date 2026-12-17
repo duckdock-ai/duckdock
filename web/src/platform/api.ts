@@ -40,7 +40,10 @@ export interface Improvement {
   reason: string; result: string; decided_by: string | null; decided: number | null; run_id: string | null; created: number;
 }
 export type EvalCaseState = 'checking' | 'ready' | 'draft' | 'flaky';
-export interface EvalCaseCheck { name: string; command: string; files: string[] }
+export type EvalPathRule = 'not_called' | 'called' | 'at_most';
+export interface EvalCommandCheck { kind: 'command'; name: string; info: boolean; command: string; files: string[] }
+export interface EvalPathCheck { kind: 'path'; name: string; info: boolean; tool: string; rule: EvalPathRule; count: number; argument: string; equals: string }
+export type EvalCaseCheck = EvalCommandCheck | EvalPathCheck;
 export interface EvalCase {
   id: string; project_id: string; task_id: string | null; title: string; request: string; start_commit: string; started_at: number; checks: EvalCaseCheck[]; rubric: string[]; reference_files: string[];
   pipeline_id: string | null; agent_id: string | null; weighted: number; state: EvalCaseState; check_note: string; created: number; updated: number;
@@ -50,7 +53,7 @@ export interface EvalRun {
   id: string; project_id: string; improvement_id: string | null; arms: string[]; case_ids: string[]; connection_id: string | null; model: string; estimate: number; budget: number; spent: number;
   budget_hit: number; state: EvalRunState; note: string; started_by: string; started: number; ended: number | null; trials: number; dollars: { estimate: number; budget: number; spent: number } | null;
 }
-export interface EvalReason { passed: boolean; text: string }
+export interface EvalReason { passed: boolean; text: string; info: boolean }
 export interface EvalShownTrial { rep: number; score: number; passed: boolean; outcome: string; infra: boolean; error: string; reasons: EvalReason[]; weighted: number }
 export interface EvalShare { value: number; low: number; high: number; passed: number; of: number }
 export interface EvalCompared { value: number; low: number; high: number; verdict: 'better' | 'same' | 'worse' | 'unclear'; cases: number; more: number }

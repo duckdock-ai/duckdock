@@ -5,13 +5,16 @@ import { acrossProjects, concerns } from '../../../server/src/notify/projectStat
 import { LEAD_MODES, type LeadMode } from '../../../server/src/platform/leadModes.shared.js';
 import { chat, models, projectWork, runCommand, state, type ModelOption, type Project, type State, type StateWork, type Task } from './client.js';
 import type { ChatSession } from './session.js';
-import { SLASH, taskArgs, type Known, type SlashName } from './slash.js';
+import { TERMINAL_ONLY, taskArgs, type Known, type SlashName } from './slash.js';
+import { SLASH_GROUPS, SLASH_LIST } from '../../../server/src/chat/slashList.shared.js';
 import { w } from './words.js';
 import { serverUrl } from '../lib/env.js';
 import { shortCount } from './status.js';
 
 const INDENT = '  ';
 const BOARD_TITLES = 3;
+const HELP_WIDTH = 34;
+const SAID_ARGS = '{}';
 const BOARD_ORDER = ['running', 'ready', 'review', 'blocked', 'backlog', 'done'];
 const OSC_COPY = (text: string) => `\u001b]52;c;${Buffer.from(text).toString('base64')}\u0007`;
 const COPIERS: Partial<Record<NodeJS.Platform, [string, string[]]>> = { darwin: ['pbcopy', []], linux: ['xclip', ['-selection', 'clipboard']] };
@@ -136,7 +139,14 @@ export class Desk {
   }
 
   private help(): string[] {
-    return helpLines(SLASH, w().help);
+    const words = m().slash;
+    const shared = SLASH_GROUPS.flatMap((group) => ['', theme.heading(words.groups[group] ?? group), ...SLASH_LIST.filter((one) => one.group === group).map((one) => `${INDENT}${theme.command(`/${one.name} ${words.args[one.name] ?? ''}`.padEnd(HELP_WIDTH))}  ${words.about[one.name] ?? ''}`)]);
+    return [...shared, ...helpLines(TERMINAL_ONLY, w().help)];
+  }
+
+  sharedSay(name: string, args: string): string | null {
+    const said = SLASH_LIST.some((one) => one.name === name) ? m().slash.say[name] : undefined;
+    return said ? said.replace(SAID_ARGS, args).trim() : null;
   }
 
   private statusName(task: Task): string { return statusWord(task.status); }

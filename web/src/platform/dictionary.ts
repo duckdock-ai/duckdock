@@ -488,6 +488,23 @@ export interface Dict {
     made: string;
     openTask: string;
     makeCase: string;
+    addPath: string;
+    pathHint: string;
+    pathName: string;
+    checkTool: string;
+    checkRule: string;
+    checkCount: string;
+    checkArgument: string;
+    checkEquals: string;
+    rules: {
+      not_called: string;
+      called: string;
+      at_most: string;
+    };
+    removeCheck: string;
+    infoOnly: string;
+    infoMark: string;
+    regrade: string;
     runs: string;
     runsHint: string;
     runStates: {
@@ -1849,6 +1866,12 @@ export interface Dict {
     slashNew: string;
     slashCompact: string;
     slashEffort: string;
+    slashKeys: string;
+    slashNoAsk: string;
+    slashNothingToCopy: string;
+    paletteLabel: string;
+    paletteSkill: string;
+    paletteRun: (name: string) => string;
     slashAria: string;
     effort: string;
     effortHint: string;
@@ -1944,6 +1967,21 @@ export interface Dict {
     cutDropped: string;
     stepsExplored: string;
     stepsWorked: string;
+    workingNow: string;
+    workedSeconds: (seconds: number) => string;
+    workedMinutes: (minutes: number, seconds: number) => string;
+    stepSaid: {
+      started: () => string;
+      parked: () => string;
+      changed: () => string;
+      created: () => string;
+      wrote: () => string;
+      read: () => string;
+      opened: () => string;
+      openedView: (view: string) => string;
+      listed: () => string;
+      proposed: () => string;
+    };
     stepReads: (n: number) => string;
     stepSearches: (n: number) => string;
     stepActions: (n: number) => string;

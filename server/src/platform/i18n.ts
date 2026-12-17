@@ -52,7 +52,6 @@ const enWords = {
   wait: { one: 'waits', other: 'wait' },
 } satisfies Record<string, PluralForms>;
 
-
 const en: Messages = {
   operator: 'operator',
   skillsAttached: (names) => `Skills attached: ${names}`,
@@ -1434,6 +1433,7 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     taskNotFinished: 'Only a finished task can be saved as an example',
     noStart: 'The commit the task started from was not found: there is nothing to replay it from',
     noCommand: 'A check has no command. Set the project check command or write one of your own',
+    noCommandCheck: 'At least one command check is needed: only it shows that the example fails without the change',
     checkedOk: (bare: number) => `Without the change the example fails (score ${bare}); with the merged change it passes both times. The example is ready.`,
     checkedNoReference: (bare: number) => `No merged change: only checked that the example fails without a change (score ${bare}).`,
     barePasses: (bare: number, notes: string) => `Without the change the example already passes the checks (score ${bare}): add a check only the change passes.\n${notes}`,
@@ -1446,6 +1446,8 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
     runMissing: 'There is no such check',
     connectionMissing: 'There is no working model connection to run the check on',
     runInterrupted: 'A restart of DuckDock stopped the check',
+    regraded: 'Re-graded from stored runs, with no new agent runs',
+    regradeBroken: (said: string) => `Re-grading failed: ${said}`,
   },
 
   improveUnsure: (confidence) => `the agent is not sure it helps (${confidence})`,
@@ -1563,6 +1565,27 @@ Every finding: file and line, what is wrong, how to fix it, severity. The verdic
       uncommitted: 'These changes are not committed: the task copy starts from the base branch and does not see them.',
       answer: 'The agent\'s last answer',
     },
+  },
+  slash: {
+    groups: { conversation: 'Conversation', work: 'Work', setup: 'Setup', info: 'Info' },
+    args: { btw: '<question>', title: '<title>', steer: '<note>', task: '<id or text>', goal: '<goal, deadline, budget>', deny: '[note]', catchup: '[task]', snooze: '[until]', example: '[task]', check: '[example]', mode: '[discuss|plan|do]', schedule: '<when and what>' },
+    about: {
+      new: 'New conversation', compact: 'Compact the conversation and go on from the summary', btw: 'Ask on the side without derailing the conversation', stop: 'Stop the turn', retry: 'Retry the last turn',
+      rewind: 'Go back to your last message', title: 'Rename the conversation', resume: 'Open an earlier conversation', queue: 'Take a waiting message back into the field',
+      steer: 'Add a note at the next step without stopping', copy: 'Copy the last answer',
+      task: 'Open a task or make a new one', tasks: 'Tasks of the project', board: 'The board', state: 'The state of the project', agents: 'What the agents are doing now',
+      goal: 'Give the lead agent a goal with a deadline and a budget', approve: 'Allow the current agent question once', deny: 'Deny the current agent question',
+      diff: 'Changes of the open task', review: 'Review changes', catchup: 'Catch up on a task', snooze: 'Snooze a reminder',
+      example: 'Save a finished task as an example', check: 'Check an example again',
+      model: 'The model of the lead agent', mode: 'Discuss, plan or do', effort: 'Answer effort: pick a level', skills: 'Skills', mcp: 'Service connections',
+      memory: 'Project knowledge and notes', init: 'A task: scan the repository and write AGENTS.md', schedule: 'Start a task on a schedule', rules: 'Permission rules',
+      status: 'Model, spend and state', context: 'What is in the lead agent context now', usage: 'Spend over the week', help: 'All commands and keys',
+    },
+    say: {
+      goal: 'Set a goal: {}', catchup: 'Catch me up on the task {}', snooze: 'Snooze the reminder {}', example: 'Save the task {} as an example', check: 'Check the example {} again',
+      init: 'Make a task: scan the repository and write or update AGENTS.md', schedule: 'Make a scheduled start: {}', context: 'What is in your context now?', status: 'Which model are you on, how much is spent and how full is your context?',
+    },
+    runCommand: (name) => `Run the command ${name}: `,
   },
   cli: {
     earlier: (n) => `… ${n} earlier ${pluralWord('en', n, enWords.messages)}`,

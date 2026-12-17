@@ -10,8 +10,15 @@ const SHOWN_EVENTS = 200;
 const EVENT_CHARS = 2000;
 
 const TALLIED = /^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?) ([\s\S]*)$/;
-export interface Reason { passed: boolean; text: string }
-export const reasonOf = (note: string): Reason => { const read = TALLIED.exec(note); return read ? { passed: Number(read[1]) >= Number(read[2]), text: read[3] ?? '' } : { passed: false, text: note }; };
+const INFO_PASSED = 'info pass ';
+const INFO_FAILED = 'info fail ';
+export interface Reason { passed: boolean; text: string; info: boolean }
+export function reasonOf(note: string): Reason {
+  if (note.startsWith(INFO_PASSED)) return { passed: true, text: note.slice(INFO_PASSED.length), info: true };
+  if (note.startsWith(INFO_FAILED)) return { passed: false, text: note.slice(INFO_FAILED.length), info: true };
+  const read = TALLIED.exec(note);
+  return read ? { passed: Number(read[1]) >= Number(read[2]), text: read[3] ?? '', info: false } : { passed: false, text: note, info: false };
+}
 export interface ShownTrial { rep: number; score: number; passed: boolean; outcome: string; infra: boolean; error: string; reasons: Reason[]; weighted: number }
 export interface CaseRow { id: string; title: string; arms: Record<string, ShownTrial[]>; differs: boolean }
 export interface Results { cases: CaseRow[]; shares: Record<string, Share>; compared: Compared | null; not_run: number }
