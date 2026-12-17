@@ -16,6 +16,7 @@ import { processList, processLog, processPoll, processRemove, processRun, proces
 import { shownTrigger, watchTriggers } from './tasks/triggers.js';
 import './hosting/pullCommands.js';
 import './hosting/catchUp.js';
+import './notify/snoozeCommands.js';
 import './hosting/watchCommands.js';
 import { startWatching } from './hosting/watch.js';
 import { startPullSync } from './hosting/sync.js';
@@ -45,6 +46,8 @@ import './admin/processCommands.js';
 import './improve/improvements.js';
 import { recoverEvalChecks } from './evals/evalCommands.js';
 import { recoverEvalRuns } from './evals/runCommands.js';
+import './evals/checkCommands.js';
+import './evals/regradeCommands.js';
 import './improve/problems.js';
 import { IMPROVE_SWEEP_MS, sweepImprovements } from './improve/review.js';
 import { THEME_SETTING } from './platform/theme.shared.js';

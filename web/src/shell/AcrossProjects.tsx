@@ -3,6 +3,7 @@ import { Popover } from '@astryxdesign/core/Popover';
 import { Text } from '@astryxdesign/core/Text';
 import type { State } from '../platform/api';
 import { useT } from '../platform/i18n';
+import { useAwakeTasks } from '../platform/snoozes';
 import { NavIcon } from '../platform/icons';
 import { showTask, type View } from '../platform/route';
 import { acrossProjects, shownKind, type ProjectCounts } from '../../../server/src/notify/projectState.shared';
@@ -19,12 +20,13 @@ export function AcrossProjects({ state, me, onOpen }: Props) {
   const t = useT();
   const words = t.across;
   const [open, setOpen] = useState(false);
-  const { total, projects } = acrossProjects(state.tasks, me);
+  const awake = useAwakeTasks(state.tasks);
+  const { total, projects } = acrossProjects(awake, me);
   const shown = KINDS.filter((kind) => total[kind] > 0);
   if (!shown.length) return null;
   const go = (project: string, kind: Kind) => { setOpen(false); onOpen(project, PLACE[kind]); };
   const openTask = (project: string, task: string) => { setOpen(false); showTask(project, task); };
-  const workOf = (project: string) => state.tasks.flatMap((task) => { const kind = task.project_id === project ? shownKind(task, me, 'mine') : null; return kind ? [{ task, kind }] : []; }).sort((a, b) => KINDS.indexOf(b.kind) - KINDS.indexOf(a.kind));
+  const workOf = (project: string) => awake.flatMap((task) => { const kind = task.project_id === project ? shownKind(task, me, 'mine') : null; return kind ? [{ task, kind }] : []; }).sort((a, b) => KINDS.indexOf(b.kind) - KINDS.indexOf(a.kind));
   const nameOf = (id: string) => state.projects.find((p) => p.id === id);
   const list = (
     <div className="across-list">

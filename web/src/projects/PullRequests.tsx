@@ -11,6 +11,7 @@ import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { agoText, PullFacts, PullStateIcon, useAgo } from '../platform/PullRow';
 import { PullSetup, usePullSetup, type ConnectGithub } from './PullSetup';
+import { SnoozeMenu } from '../platform/snoozes';
 
 export const PULLS_CHANGED = 'duckdock-pulls';
 const isFilter = (value: string): value is PullFilter => PULL_FILTERS.some((one) => one === value);
@@ -161,6 +162,7 @@ export function PullsWaiting({ projectId, waits, onOpenTask, notify }: { project
             <span className="pull-acts">
               {pull.task_id && <Button size="sm" variant="secondary" label={t.pulls.openTask} onClick={() => onOpenTask(pull.task_id ?? '')} />}
               {!pull.task_id && kind === 'review_requested' && <Button size="sm" variant="secondary" label={t.pulls.reviewWithAgent} tooltip={t.pulls.reviewWithAgentHint} isDisabled={busy} onClick={() => review(pull)} />}
+              <SnoozeMenu target={{ kind: 'pull', id: pull.id, wait: kind }} notify={notify} />
               {kind === 'watch_handed' && <Button size="sm" variant="ghost" label={t.pulls.watchGiveBack} tooltip={t.pulls.watchGiveBackHint} isDisabled={busy} onClick={() => act(command('pull.watch_give_back', { task_id: pull.task_id ?? '' }))} />}
               {(kind === 'checks_failed' || kind === 'ready_to_merge') && <Button size="sm" variant="ghost" label={t.pulls.seen} isDisabled={busy} onClick={() => act(command('pull.seen', { id: pull.id }))} />}
               <a className="icon-btn" href={pull.url} target="_blank" rel="noreferrer" aria-label={t.pulls.openOnHost} title={t.pulls.openOnHost}><NavIcon name="link" /></a>

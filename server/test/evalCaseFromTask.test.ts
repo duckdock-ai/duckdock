@@ -32,7 +32,7 @@ test('a finished task becomes an example that checks itself: the untouched tree 
   const made = await run(evalCaseFromTask, { task_id: task.id }, { kind: 'operator' });
   expect(made).toMatchObject({ state: 'checking', start_commit: before, rubric: ['greet says Hello'], reference_files: ['greet.test.ts', 'greet.ts'] });
   expect(made.request).toContain('Acceptance criteria:\n- greet says Hello');
-  expect(made.checks.map((check) => check.files)).toEqual([['greet.test.ts'], []]);
+  expect(made.checks.map((check) => (check.kind === 'command' ? check.files : []))).toEqual([['greet.test.ts'], []]);
   const row = await checked(made.id);
   expect(row.check_note).toContain('passes both times');
   expect(row.state).toBe('ready');

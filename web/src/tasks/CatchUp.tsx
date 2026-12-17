@@ -3,13 +3,19 @@ import { Text } from '@astryxdesign/core/Text';
 import { AgentText } from '../chat/Feed';
 import { api, isEpic, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
+import { NavIcon } from '../platform/icons';
 import { newRequestId } from '../platform/requestId';
 
 export function CatchUpButton({ task, busy, act, onAsked }: { task: Task; busy: boolean; act: (p: Promise<unknown>) => void; onAsked: () => void }) {
   const t = useT();
   if (task.status === 'running' || isEpic(task)) return null;
   const ask = () => act(api(`/tasks/${task.id}/talk`, 'POST', { text: t.task.catchUpAsk, request_id: newRequestId() }).then(onAsked));
-  return <Button size="sm" variant="secondary" label={t.task.catchUp} tooltip={t.task.catchUpHint} isDisabled={busy} onClick={ask} />;
+  return (
+    <>
+      <span className="catch-up-wide"><Button size="sm" variant="secondary" label={t.task.catchUp} tooltip={t.task.catchUpHint} isDisabled={busy} onClick={ask} /></span>
+      <span className="catch-up-narrow"><Button size="sm" variant="ghost" isIconOnly icon={<NavIcon name="history" />} label={t.task.catchUp} tooltip={`${t.task.catchUp}: ${t.task.catchUpHint}`} isDisabled={busy} onClick={ask} /></span>
+    </>
+  );
 }
 
 export function CatchUpNote({ task }: { task: Task }) {

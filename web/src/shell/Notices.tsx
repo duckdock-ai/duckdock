@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { SnoozeMenu, useSnoozes } from '../platform/snoozes';
 import { Button } from '@astryxdesign/core/Button';
 import { Popover } from '@astryxdesign/core/Popover';
 import { Text } from '@astryxdesign/core/Text';
@@ -40,7 +41,8 @@ export function useNotices(me: string | null, onOpen: (notice: Notice) => void, 
     window.addEventListener('duckdock-notices', load);
     return () => { window.removeEventListener('duckdock-notice', one); window.removeEventListener('duckdock-notices', load); };
   }, [me]);
-  return notices;
+  const { isSnoozed } = useSnoozes();
+  return useMemo(() => notices.filter((notice) => !isSnoozed('notice', String(notice.id))), [notices, isSnoozed]);
 }
 
 export const unreadOf = (notices: Notice[]) => notices.filter((n) => !n.read && !n.closed);
@@ -82,11 +84,14 @@ export function NoticeBell({ notices, state, onOpen }: { notices: Notice[]; stat
       )}
       {notices.length === 0 && <Text type="supporting" color="secondary">{t.notices.empty}</Text>}
       {notices.map((n) => (
-        <button key={n.id} type="button" className={`notice${n.closed ? ' closed' : ''}${!n.read && !n.closed ? ' unread' : ''}`} onClick={() => pick(n)}>
-          <span className="notice-top"><b>{t.notices.kinds[n.kind] ?? n.kind}</b><small>{projectName(n.project_id)} · {new Date(n.created).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' })}</small></span>
-          <span className="notice-title">{n.title}</span>
-          {n.text && <small className="notice-text">{n.text}</small>}
-        </button>
+        <div key={n.id} className="notice-row">
+          <button type="button" className={`notice${n.closed ? ' closed' : ''}${!n.read && !n.closed ? ' unread' : ''}`} onClick={() => pick(n)}>
+            <span className="notice-top"><b>{t.notices.kinds[n.kind] ?? n.kind}</b><small>{projectName(n.project_id)} · {new Date(n.created).toLocaleTimeString(t.time.locale, { hour: '2-digit', minute: '2-digit' })}</small></span>
+            <span className="notice-title">{n.title}</span>
+            {n.text && <small className="notice-text">{n.text}</small>}
+          </button>
+          {!n.closed && <span className="notice-snooze"><SnoozeMenu target={{ kind: 'notice', id: String(n.id) }} /></span>}
+        </div>
       ))}
     </div>
   );

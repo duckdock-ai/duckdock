@@ -3,7 +3,10 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
-import { command, type Improvement, type ImprovementEval, type ImprovementKind, type ImprovementReview, type State } from '../platform/api';
+import { command, type EvalRun, type Improvement, type ImprovementEval, type ImprovementKind, type ImprovementReview, type State } from '../platform/api';
+import { CheckDialog } from '../evals/CheckDialog';
+import { verdictWords } from '../evals/verdictWords';
+import { showEvalRun } from '../platform/route';
 import { useT } from '../platform/i18n';
 
 const KIND_TONE: Record<ImprovementKind, 'purple' | 'blue' | 'teal' | 'orange' | 'cyan' | 'pink' | 'yellow'> = { pipeline: 'purple', purpose: 'blue', prompt: 'teal', skill: 'cyan', tools: 'orange', missing: 'pink', rule: 'yellow' };
@@ -14,7 +17,7 @@ const SHORT_ID_CHARS = 8;
 const labelOf = (labels: Record<string, string>, key: string) => labels[key] ?? key;
 const shownInput = (input: Record<string, unknown>) => { const text = JSON.stringify(input, null, 2); return text.length > INPUT_SHOWN_CHARS ? `${text.slice(0, INPUT_SHOWN_CHARS)}\n…` : text; };
 
-interface CardProps { item: Improvement; state: State; isFirst: boolean; onOpen: (id: string) => void; onDone: () => void; notify: (m: string) => void }
+interface CardProps { item: Improvement; state: State; isFirst: boolean; check: EvalRun | undefined; onOpen: (id: string) => void; onDone: () => void; notify: (m: string) => void }
 
 function Evidence({ item, state, onOpen }: Pick<CardProps, 'item' | 'state' | 'onOpen'>) {
   const t = useT();
@@ -56,7 +59,31 @@ function Change({ item }: Pick<CardProps, 'item'>) {
   );
 }
 
-function OpenCard({ item, state, isFirst, onOpen, onDone, notify }: CardProps) {
+function CheckLine({ check }: { check: EvalRun }) {
+  const t = useT();
+  if (check.state === 'running') return <span className="improve-check"><Text type="supporting" color="secondary">{t.evals.checking}</Text></span>;
+  const { head, facts } = verdictWords(t, check);
+  return (
+    <span className={`improve-check ${check.answer.compared?.verdict ?? ''}`}>
+      <span className="improve-check-text"><Text weight="semibold">{head}</Text><Text type="supporting" color="secondary" maxLines={1}>{facts.join(' · ')}</Text></span>
+      <Button size="sm" variant="ghost" label={t.evals.details} onClick={() => showEvalRun(check.project_id, check.id)} />
+    </span>
+  );
+}
+
+function CheckAction({ item, state, check, isPrimary, isBusy, onDone, notify }: Pick<CardProps, 'item' | 'state' | 'check' | 'onDone' | 'notify'> & { isPrimary: boolean; isBusy: boolean }) {
+  const t = useT();
+  const [checking, setChecking] = useState(false);
+  if (!item.change.length) return null;
+  return (
+    <>
+      <Button variant={isPrimary ? 'primary' : 'secondary'} size="sm" isDisabled={isBusy || check?.state === 'running'} label={t.evals.check} onClick={() => setChecking(true)} />
+      {checking && <CheckDialog improvementId={item.id} state={state} onStarted={onDone} onClose={() => setChecking(false)} notify={notify} />}
+    </>
+  );
+}
+
+function OpenCard({ item, state, isFirst, check, onOpen, onDone, notify }: CardProps) {
   const t = useT();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,11 +113,13 @@ function OpenCard({ item, state, isFirst, onOpen, onDone, notify }: CardProps) {
         <Evidence item={item} state={state} onOpen={onOpen} />
         <Change item={item} />
         {waits && <Text type="supporting" color="secondary">{item.eval_note || t.improve.evalHint}</Text>}
+        {check && <CheckLine check={check} />}
         {item.status === 'failed' && <span className="improve-failed" role="alert"><Text type="supporting" color="inherit">{item.result}</Text></span>}
         <TextArea label={t.improve.reasonLabel} isLabelHidden placeholder={t.improve.reasonPlaceholder} value={reason} onChange={setReason} rows={2} />
         <footer className="ask-card-foot">
           {waits ? <Button variant="secondary" size="sm" isDisabled={busy} label={t.improve.acceptNoEval} onClick={() => accept(true)} /> : <Button variant="primary" size="sm" isDisabled={busy} label={t.improve.accept} onClick={() => accept(false)} />}
-          <Button variant={waits ? 'primary' : 'secondary'} size="sm" isDisabled={busy || !reason.trim()} label={t.improve.reject} onClick={reject} />
+          <Button variant={waits && !item.change.length ? 'primary' : 'secondary'} size="sm" isDisabled={busy || !reason.trim()} label={t.improve.reject} onClick={reject} />
+          <CheckAction item={item} state={state} check={check} isPrimary={waits} isBusy={busy} onDone={onDone} notify={notify} />
         </footer>
       </div>
     </details>
@@ -123,7 +152,11 @@ export function Improvements({ projectId, state, onOpen, notify }: Props) {
   const [items, setItems] = useState<Improvement[] | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [said, setSaid] = useState('');
-  const load = useCallback(() => { command<Improvement[]>('improvement.list', { project_id: projectId }).then(setItems).catch((e: Error) => notify(e.message)); }, [projectId, notify]);
+  const [checks, setChecks] = useState<EvalRun[]>([]);
+  const load = useCallback(() => {
+    command<Improvement[]>('improvement.list', { project_id: projectId }).then(setItems).catch((e: Error) => notify(e.message));
+    command<EvalRun[]>('eval.run_list', { project_id: projectId }).then(setChecks).catch((e: Error) => notify(e.message));
+  }, [projectId, notify]);
   useEffect(load, [load, state]);
   const review = () => {
     setReviewing(true);
@@ -142,7 +175,7 @@ export function Improvements({ projectId, state, onOpen, notify }: Props) {
         <Button size="sm" variant="secondary" isDisabled={reviewing} label={reviewing ? t.improve.reviewing : t.improve.reviewNow} onClick={review} />
       </header>
       <Text type="supporting" color="secondary">{said || (open.length ? t.improve.hint : t.improve.empty)}</Text>
-      {open.map((item, i) => <OpenCard key={item.id} item={item} state={state} isFirst={i === 0} onOpen={onOpen} onDone={load} notify={notify} />)}
+      {open.map((item, i) => <OpenCard key={item.id} item={item} state={state} isFirst={i === 0} check={checks.find((run) => run.improvement_id === item.id)} onOpen={onOpen} onDone={load} notify={notify} />)}
       <Decided items={decided} />
     </section>
   );
