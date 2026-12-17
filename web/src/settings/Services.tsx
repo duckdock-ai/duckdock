@@ -180,7 +180,7 @@ function ServiceSections({ connections, wanted, shown, open, onConnection }: { c
     return [{ key: c.id, icon: spec.icon, name: c.name, sub: [nameOf(t, spec), c.shared ? t.services.sharedConn : t.services.yourConn, when(t, c.checked)].filter(Boolean).join(' · '), state: { kind: stateOf(c), label: stateText(t, c) }, ...(failed ? { note: wordsOf(t, c.reason).fix } : {}), action: { label: failed ? t.services.fix : t.services.manage, run: () => onConnection(c.id) } }];
   });
   const free = services().filter((s) => matches(wanted, nameOf(t, s), canOf(t, s)));
-  const rowOf = (spec: ServiceSpec): RowSpec => ({ key: spec.id, icon: spec.icon, name: nameOf(t, spec), sub: spec.id === OWN_SERVICE ? t.services.ownHint : spec.id === OWN_OAUTH ? t.services.ownOauthHint : spec.about ? wordsIn(spec.about, t.lang) : canOf(t, spec), action: { label: t.models.connectShort, run: () => open({ spec }) } });
+  const rowOf = (spec: ServiceSpec): RowSpec => ({ key: spec.id, icon: spec.icon, name: nameOf(t, spec), sub: spec.id === OWN_SERVICE ? t.services.ownHint : spec.id === OWN_OAUTH ? t.services.ownOauthHint : spec.about ? wordsIn(spec.about) : canOf(t, spec), action: { label: t.models.connectShort, run: () => open({ spec }) } });
   const suggested = wanted ? [] : free.filter((s) => SUGGESTED.includes(s.id) && !connections.some((c) => c.service === s.id));
   const rest = free.filter((s) => !suggested.includes(s));
   return (

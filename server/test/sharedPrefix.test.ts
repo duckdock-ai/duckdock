@@ -25,13 +25,11 @@ import { createProject, createTask, getProject, type Stage } from '../src/db.js'
 import { m } from '../src/platform/i18n.js';
 import '../src/tasks/taskTools.js';
 import '../src/improve/problems.js';
-import { getLanguage, setLanguage } from '../src/platform/i18n.js';
+
 import { runSpend } from '../src/agents/runSpend.js';
 
-const language = getLanguage();
-setLanguage('en');
 const home = mkdtempSync(join(tmpdir(), 'duckdock-prefix-'));
-afterAll(() => { setLanguage(language); rmSync(home, { recursive: true, force: true }); });
+afterAll(() => { rmSync(home, { recursive: true, force: true }); });
 
 function worktree(name: string): string {
   const dir = join(home, name);

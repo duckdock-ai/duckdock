@@ -14,4 +14,4 @@ export const tabbed = (plugins: PluginShown[]): TabbedPlugin[] => plugins.flatMa
 export const railItems = (builtIn: readonly string[], plugins: PluginShown[]): NavItem[] => placeTabs(builtIn, tabbed(plugins));
 export const tabOf = (plugins: PluginShown[], view: PluginView): TabbedPlugin | undefined => tabbed(plugins).find(({ tab }) => pluginView(tab.view) === view);
 export const overriding = (plugins: PluginShown[], view: string): string | undefined => overridesOf(tabbed(plugins)).get(view);
-export const viewTitle = (plugins: PluginShown[], view: PluginView, language: string): string => { const found = tabOf(plugins, view); return found ? tabTitle(found.tab, language) : view.slice(MARK.length); };
+export const viewTitle = (plugins: PluginShown[], view: PluginView): string => { const found = tabOf(plugins, view); return found ? tabTitle(found.tab) : view.slice(MARK.length); };

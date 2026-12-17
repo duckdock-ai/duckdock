@@ -12,7 +12,7 @@ const PARTS: Part[] = [
   {
     plugin: definePlugin({ id: 'duckdock.code', name: 'Code', register() { return undefined; } }),
     about: 'The Code page: the files of the project, the changes of its tasks and the place a file reference opens in.',
-    tab: { view: 'code', title: { en: 'Code', ru: 'Код' }, icon: 'code', position: 'after:memory', hidden: false },
+    tab: { view: 'code', title: { en: 'Code' }, icon: 'code', position: 'after:memory', hidden: false },
   },
 ];
 

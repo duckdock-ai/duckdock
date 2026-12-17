@@ -93,7 +93,7 @@ import { runtimeInfo } from './agents/adapters/index.js';
 import { handleBridge } from './flows/bridge.js';
 import { handleOperator } from './chat/operator.js';
 import { onEvery } from './platform/bus.js';
-import { NEWER_DATA_EXIT, NewerData, openDatabase, languageChosen, evidenceKindList, spendToday, listViews, openProposals, listEnvironments, listTriggers, liveProcesses, backupDatabase, getProject, getTask, listAgents, listEvents, listPipelines, listProjects, listTasks } from './db.js';
+import { NEWER_DATA_EXIT, NewerData, openDatabase, evidenceKindList, spendToday, listViews, openProposals, listEnvironments, listTriggers, liveProcesses, backupDatabase, getProject, getTask, listAgents, listEvents, listPipelines, listProjects, listTasks } from './db.js';
 import { recoverInterrupted } from './flows/recovery.js';
 import { recoverChatInputs } from './chat/chatRecovery.js';
 import { agentRoute, tick } from './flows/dispatcher.js';
@@ -124,7 +124,7 @@ import { publicConnections } from './agents/connections.js';
 import { skillNames } from './db/skillNames.js';
 import { tendSkills } from './knowledge/skillCommands.js';
 import { publicToolServers } from './agents/toolservers.js';
-import { getLanguage, m } from './platform/i18n.js';
+import { LANGUAGE, m } from './platform/i18n.js';
 import { rechunkIfChanged } from './knowledge/chunks.js';
 import { startTerms } from './knowledge/terms.js';
 import { startEmbeddings } from './knowledge/embeddings.js';
@@ -179,7 +179,7 @@ app.get('/api/state', async (c) => {
   return c.json({
     projects: listProjects().map((p) => ({ ...p, properties: JSON.stringify(projectProperties(p)), statuses: JSON.stringify(projectStatuses(p)), notify: JSON.stringify(rulesOf(p)), idle_steps: idleSteps(p) })), agents: listAgents().map((agent) => ({ ...agent, newer_prompt: newerPrompt(agent), route: agentRoute(agent).map(({ id, name, kind }) => ({ id, name, kind })) })), tasks: listTasks().map((task) => ({ ...shown(task), version_id: flows.tasks[task.id] ?? null })), pipelines: listPipelines().map((p) => ({ ...p, changed: flowChanged(p), start_form: flowOf({ pipeline_id: p.id, run_id: null })?.inputs ?? null, lacks: pipelineLacks(flowOf({ pipeline_id: p.id, run_id: null }) ?? p), ends: pipelineEnds(p) })), flows: flows.versions, task_actions: taskActions(), runtimes: await runtimeInfo(),
     service_connections: shownServiceConnections(viewerOf(c.get('actor'))), spend_today: spendToday(),
-    step_types: stepTypeList(getLanguage()), evidence_kinds: evidenceKindList(), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, language: getLanguage(), language_chosen: languageChosen(), theme: settingValue(THEME_SETTING), chat_model: settingValue('chat_model'), chat_effort: settingValue(CHAT_EFFORT), kept_settings: keptSettings(), setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView), places: shownPlaces(), goals: goalsShown(),
+    step_types: stepTypeList(LANGUAGE), evidence_kinds: evidenceKindList(), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, theme: settingValue(THEME_SETTING), chat_model: settingValue('chat_model'), chat_effort: settingValue(CHAT_EFFORT), kept_settings: keptSettings(), setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView), places: shownPlaces(), goals: goalsShown(),
   });
 });
 

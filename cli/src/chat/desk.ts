@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { messagesIn } from '../../../server/src/platform/i18n.js';
+import { m } from '../../../server/src/platform/i18n.js';
 import { theme } from '../lib/output.js';
 import { acrossProjects, concerns } from '../../../server/src/notify/projectState.shared.js';
 import { LEAD_MODES, type LeadMode } from '../../../server/src/platform/leadModes.shared.js';
@@ -7,7 +7,7 @@ import { chat, models, projectWork, runCommand, state, type ModelOption, type Pr
 import type { ChatSession } from './session.js';
 import { TERMINAL_ONLY, taskArgs, type Known, type SlashName } from './slash.js';
 import { SLASH_GROUPS, SLASH_LIST } from '../../../server/src/chat/slashList.shared.js';
-import { language, w } from './words.js';
+import { w } from './words.js';
 import { serverUrl } from '../lib/env.js';
 import { shortCount } from './status.js';
 
@@ -19,7 +19,7 @@ const BOARD_ORDER = ['running', 'ready', 'review', 'blocked', 'backlog', 'done']
 const OSC_COPY = (text: string) => `\u001b]52;c;${Buffer.from(text).toString('base64')}\u0007`;
 const COPIERS: Partial<Record<NodeJS.Platform, [string, string[]]>> = { darwin: ['pbcopy', []], linux: ['xclip', ['-selection', 'clipboard']] };
 
-const statusWord = (status: string): string => { const names: Record<string, string> = messagesIn(language()).statusNames; return names[status] ?? status; };
+const statusWord = (status: string): string => { const names: Record<string, string> = m().statusNames; return names[status] ?? status; };
 
 interface Setting { key: string; value: string; description: string }
 
@@ -139,13 +139,13 @@ export class Desk {
   }
 
   private help(): string[] {
-    const words = messagesIn(language()).slash;
+    const words = m().slash;
     const shared = SLASH_GROUPS.flatMap((group) => ['', theme.heading(words.groups[group] ?? group), ...SLASH_LIST.filter((one) => one.group === group).map((one) => `${INDENT}${theme.command(`/${one.name} ${words.args[one.name] ?? ''}`.padEnd(HELP_WIDTH))}  ${words.about[one.name] ?? ''}`)]);
     return [...shared, ...helpLines(TERMINAL_ONLY, w().help)];
   }
 
   sharedSay(name: string, args: string): string | null {
-    const said = SLASH_LIST.some((one) => one.name === name) ? messagesIn(language()).slash.say[name] : undefined;
+    const said = SLASH_LIST.some((one) => one.name === name) ? m().slash.say[name] : undefined;
     return said ? said.replace(SAID_ARGS, args).trim() : null;
   }
 

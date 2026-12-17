@@ -1,5 +1,5 @@
 export const PLUGIN_SDK_VERSION = '1.0.0';
-export interface PluginTab { view: string; title: { en: string; ru?: string | undefined }; tag?: { en: string; ru?: string | undefined } | undefined; icon?: string | undefined; position: string; override?: string | undefined; hidden: boolean }
+export interface PluginTab { view: string; title: { en: string }; tag?: { en: string } | undefined; icon?: string | undefined; position: string; override?: string | undefined; hidden: boolean }
 export interface PluginUi { entry: string; css?: string | undefined; tab?: PluginTab | undefined; slots: string[] }
 export interface TabbedPlugin { plugin: string; tab: PluginTab }
 export interface NavItem { view: string; plugin?: string | undefined }
@@ -25,5 +25,5 @@ export function overridesOf(plugins: TabbedPlugin[]): Map<string, string> {
   return new Map(plugins.flatMap(({ plugin, tab }) => (tab.override ? [[tab.override, plugin] as const] : [])));
 }
 
-export const tabTitle = (tab: PluginTab, language: string): string => (language === 'ru' ? tab.title.ru ?? tab.title.en : tab.title.en);
-export const tabTag = (tab: PluginTab, language: string): string => (tab.tag ? (language === 'ru' ? tab.tag.ru ?? tab.tag.en : tab.tag.en) : '');
+export const tabTitle = (tab: PluginTab): string => tab.title.en;
+export const tabTag = (tab: PluginTab): string => tab.tag?.en ?? '';

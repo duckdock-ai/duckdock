@@ -3,9 +3,8 @@ import { chatBanner } from '../lib/banner.js';
 import { isLoopback, place, serverUrl } from '../lib/env.js';
 import { Expected } from '../lib/output.js';
 import { release } from '../lib/version.js';
-import { language } from '../chat/client.js';
 import { inTerminal } from '../chat/terminal.js';
-import { useLanguage, w } from '../chat/words.js';
+import { w } from '../chat/words.js';
 import { here, type Opening } from '../here/client.js';
 import { HereSession } from '../here/session.js';
 import { modeLabel } from '../here/view.js';
@@ -28,7 +27,6 @@ function banner(now: HereNow): string[] {
 }
 
 async function work(opening: Opening) {
-  useLanguage(await language());
   if (!chatHere()) throw new Expected(w().here.noTerminal);
   const now = await here.open(opening);
   console.log(`${banner(now).join('\n')}\n`);

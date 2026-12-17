@@ -26,7 +26,7 @@ const listed = async (id: string) => (await dock.get('/api/state', shown)).plugi
 const status = async (path: string) => (await dock.raw(path)).status;
 
 test('a plugin interface is served only from its ui folder and only while the plugin is on', async () => {
-  plugin('sketch', { css: 'ui/style.css', tab: { view: 'sketch', title: { en: 'Sketch', ru: 'Набросок' }, position: 'after:board' }, slots: ['task:tab'] });
+  plugin('sketch', { css: 'ui/style.css', tab: { view: 'sketch', title: { en: 'Sketch' }, position: 'after:board' }, slots: ['task:tab'] });
   await until(async () => ((await listed('sketch'))?.state === 'off' ? true : undefined), SEEN_WITHIN_MS, 'the plugin to be listed');
   expect((await listed('sketch'))?.ui ?? null).toBeNull();
   expect(await status('/api/plugins/sketch/ui/index.js')).toBe(404);
