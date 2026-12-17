@@ -865,7 +865,7 @@ const ru = {
     addProject: 'Добавить проект',
   },
   moves: {
-    dock: 'DuckDock', lead: 'Главный агент', leadFor: (person: string) => `Главный агент за ${person}`, you: 'Вы', youStep: 'вы', noMerge: 'без слияния', notMerged: 'не влито', closedHow: 'Чтобы влить изменения, перенесите задачу в «В очереди»: агент продолжит, и она снова дойдёт до вашего шага.',
+    dock: 'DuckDock', lead: 'Главный агент', leadFor: (person: string) => `Главный агент за ${person}`, you: 'Вы', noMerge: 'без слияния', notMerged: 'не влито', closedHow: 'Чтобы влить изменения, перенесите задачу в «В очереди»: агент продолжит, и она снова дойдёт до вашего шага.',
     agentsMove: 'Сюда задачи переносят агенты', agentsMoveHint: 'DuckDock ставит задачу сюда, когда начинается её шаг',
     doneSkips: (branch: string) => `Задача станет готовой, но её изменения не попадут в основную ветку: они останутся в ветке ${branch}. Чтобы влить их, примите задачу на вашем шаге.`, doneSkipsConfirm: 'Закрыть без слияния',
     byLead: 'от главного агента', byLeadHint: 'Эту задачу создал главный агент',
@@ -2229,7 +2229,7 @@ const ru = {
     codeFailed: (message: string) => `Не удалось разобрать JSON: ${message}`,
   },
   steps: {
-    decider: { anyone: 'Любой в проекте', role: (name: string) => `Роль «${name}»`, person: (name: string) => name, onePerson: 'Решает один человек' },
+    decider: { anyone: 'Любой в проекте', role: (name: string) => `Роль «${name}»`, person: (name: string) => name, word: { anyone: 'любой', role: (name: string) => `роль «${name}»`, onePerson: 'один человек' } },
     modelTool: {
       ready: (checker: string, version: string, java: number) => `${checker} ${version} установлен, Java ${java}. Проверка моделей готова.`,
       missing: (checker: string, version: string) => `${checker} не установлен. DuckDock скачает версию ${version} в свою папку и сверит файл с контрольной суммой.`,
@@ -2258,7 +2258,7 @@ const ru = {
       pull: { label: 'Запрос на слияние', full: 'Запрос на слияние: DuckDock отправляет ветку задачи и открывает запрос', hint: 'DuckDock отправляет ветку задачи и открывает запрос на слияние на GitHub через программу gh. Если запрос уже открыт, ветка просто обновляется.', name: 'Запрос на слияние' },
       watch: { label: 'Присмотр за PR', full: 'Присмотр за pull request: DuckDock держит запрос здоровым, пока его не сольют', hint: 'Пока запрос открыт, задача ждёт и не тратит токены. Упали проверки — DuckDock читает лог и даёт агенту исправить или перезапускает проверку со случайной причиной. Пришли замечания от тех, кто может писать в репозиторий — агент отвечает и исправляет. Конфликт с базой — DuckDock вливает базу в ветку. Никогда не сливает, не одобряет и не делает force-push. Заканчивается, когда запрос слит или закрыт, по времени или когда вы остановите.', name: 'Присмотр за pull request' },
       checks: { label: 'Проверки CI', full: 'Проверки CI: задача ждёт проверок запроса на слияние', hint: 'Задача ждёт, пока закончатся проверки запроса на слияние, и не занимает слот. Не прошли — возвращается исполнителю со списком.', name: 'Проверки CI' },
-      human: { label: 'Человек', full: 'Человек: решаете вы', hint: 'Задача ждёт вас: принять или вернуть с комментарием.', name: 'Ваше решение' },
+      human: { label: 'Человек', full: 'Человек: решает человек', hint: 'Задача ждёт решения: принять или вернуть с комментарием.', name: 'Ваше решение' },
     } as Record<string, { label: string; full: string; hint: string; name: string }>,
     outcomes: { pass: 'дальше', changes: 'замечания', fail: 'не прошла', conflict: 'конфликт', no: 'нет', error: 'ошибка', no_answer: 'нет ответа', else: 'иначе', fix: 'исправить' } as Record<string, string>,
     settings: {
@@ -3412,7 +3412,7 @@ const en: Dict = {
     addProject: 'Add project',
   },
   moves: {
-    dock: 'DuckDock', lead: 'Lead agent', leadFor: (person) => `Lead agent for ${person}`, you: 'You', youStep: 'you', noMerge: 'no merge', notMerged: 'not merged', closedHow: 'To merge the changes, move the task to Queued: the agent goes on and it reaches your step again.',
+    dock: 'DuckDock', lead: 'Lead agent', leadFor: (person) => `Lead agent for ${person}`, you: 'You', noMerge: 'no merge', notMerged: 'not merged', closedHow: 'To merge the changes, move the task to Queued: the agent goes on and it reaches your step again.',
     agentsMove: 'Agents move tasks here', agentsMoveHint: 'DuckDock places a task here when its step starts',
     doneSkips: (branch) => `The task becomes done, but its changes do not reach the base branch: they stay on the branch ${branch}. To merge them, accept the task at your step.`, doneSkipsConfirm: 'Finish without merging',
     byLead: 'by the lead agent', byLeadHint: 'The lead agent created this task',
@@ -4776,7 +4776,7 @@ const en: Dict = {
     codeFailed: (message) => `Could not parse JSON: ${message}`,
   },
   steps: {
-    decider: { anyone: 'Anyone in the project', role: (name) => `The ${name} role`, person: (name) => name, onePerson: 'One person decides' },
+    decider: { anyone: 'Anyone in the project', role: (name) => `The ${name} role`, person: (name) => name, word: { anyone: 'anyone', role: (name) => `the ${name} role`, onePerson: 'one person' } },
     modelTool: {
       ready: (checker, version, java) => `${checker} ${version} is installed, Java ${java}. Model checking is ready.`,
       missing: (checker, version) => `${checker} is not installed. DuckDock downloads version ${version} into its own folder and verifies the file against a checksum.`,
@@ -4805,7 +4805,7 @@ const en: Dict = {
       pull: { label: 'Pull request', full: 'Pull request: DuckDock pushes the task branch and opens a request', hint: 'DuckDock pushes the task branch and opens a pull request on GitHub through the gh program. If one is already open, the branch is just updated.', name: 'Pull request' },
       watch: { label: 'Watch the PR', full: 'Watch the pull request: DuckDock keeps it healthy until it is merged', hint: 'While the request is open the task waits and spends no tokens. When checks fail, DuckDock reads the log and gives the agent the fix, or re-runs a check whose log shows a passing cause. When people who can write to the repository leave remarks, the agent answers and fixes. When the base conflicts, DuckDock merges the base into the branch. It never merges, approves or force-pushes. It ends when the request is merged or closed, when time is up, or when you stop it.', name: 'Watch the pull request' },
       checks: { label: 'CI checks', full: 'CI checks: the task waits for the checks of the pull request', hint: 'The task waits until the checks of the pull request finish and holds no slot. If they fail, it goes back to the worker with the list.', name: 'CI checks' },
-      human: { label: 'Person', full: 'Person: you decide', hint: 'The task waits for you: accept it, or return it with a comment.', name: 'Your decision' },
+      human: { label: 'Person', full: 'Person: a person decides', hint: 'The task waits for a decision: accept it, or return it with a comment.', name: 'Your decision' },
     },
     outcomes: { pass: 'next', changes: 'remarks', fail: 'failed', conflict: 'conflict', no: 'no', error: 'error', no_answer: 'no answer', else: 'otherwise', fix: 'fix' },
     settings: {

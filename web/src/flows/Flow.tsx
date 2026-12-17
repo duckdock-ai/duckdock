@@ -1,4 +1,5 @@
-import { deciderOf } from '../../../server/src/shapes/decider.shared';
+import { DECIDER_SETTING, deciderWord, type DeciderNames } from '../../../server/src/shapes/decider.shared';
+import { deciderWords, useDeciderNames } from '../platform/deciderNames';
 import { canTurnOff } from '../../../server/src/shapes/performers.shared';
 import { casesOf } from '../../../server/src/shapes/condition.shared';
 import { outcomesOf } from '../../../server/src/shapes/outcomes.shared';
@@ -32,9 +33,10 @@ const HALF = 2;
 const ownWords = (kind: string) => { const own = stepType(kind)?.words; return own ? { label: own.label, full: own.label, hint: own.hint ?? '', name: own.label } : null; };
 export const kindText = (t: Dict, kind: string) => t.steps.kinds[kind] ?? ownWords(kind) ?? { label: kind, full: kind, hint: '', name: kind };
 export const outcomeText = (t: Dict, on: string) => t.steps.outcomes[on] ?? on;
-export const performerText = (t: Dict, stage: { kind: string; agent_id: string }, agents: StepAgent[]) => {
+export const performerText = (t: Dict, stage: { kind: string; agent_id: string; settings?: Record<string, string> }, agents: StepAgent[], names: DeciderNames) => {
   const type = stepType(stage.kind);
   const performer = type?.performer ?? PERFORMER.agent;
+  if (performer === PERFORMER.human) return deciderWord(deciderWords(t), stage.settings?.[DECIDER_SETTING], names);
   if (performer !== PERFORMER.agent) return t.steps.performers[performer] ?? performer;
   return agents.find((a) => a.id === stage.agent_id)?.name ?? (takesTaskAgent(stage) ? t.steps.taskAgent : t.common.noAgent);
 };
@@ -211,15 +213,9 @@ function settingShown(t: Dict, data: StageData, field: ShownField, connections: 
     case 'cases': return casesText(t, stored);
     case 'pipeline': return data.settings?.[shownNameKey(field.id)] ?? '';
     case 'service': return stored ? shownConnection(data, connections) : '';
-    case 'decider': return deciderShown(t, stored);
+    case 'decider': return '';
     default: return stored.trim();
   }
-}
-
-function deciderShown(t: Dict, stored: string): string {
-  const decider = deciderOf(stored);
-  if (decider.kind === 'anyone') return '';
-  return decider.kind === 'role' ? t.steps.decider.role(t.people.roles[decider.id] || decider.id) : t.steps.decider.onePerson;
 }
 
 function checksText(t: Dict, stored: string | undefined, any: boolean): string {
@@ -312,6 +308,7 @@ function StageView({ id, data, selected }: NodeProps<StageNode>) {
   const at = live[id];
   const mark = marks?.[id];
   const issue = stepIssue(data, agents);
+  const names = useDeciderNames();
   return (
     <div {...pointMark('step', id)} className={stageClass(data, { selected: !!selected, current: currentId === id, running: !!at?.running, mark })} title={data.policy?.off ? t.steps.offNote : undefined}>
       {onStep && <StepTools id={id} data={data} onStep={onStep} />}
@@ -321,7 +318,7 @@ function StageView({ id, data, selected }: NodeProps<StageNode>) {
         <span className="flow-text">
           {renaming === id ? <StepRename id={id} name={data.name} /> : <span className="flow-title">{data.name}</span>}
           {data.policy?.off && <span className="flow-off-word">{t.canvas.offWord}</span>}
-          <span className="flow-sub">{`${kindText(t, data.kind).label} · ${performerText(t, data, agents)}`}</span>
+          <span className="flow-sub">{`${kindText(t, data.kind).label} · ${performerText(t, data, agents, names)}`}</span>
         </span>
       </span>
       {data.note && data.note_shown ? <span className="flow-about flow-note" title={t.canvas.noteShown}>{data.note}</span> : <span className="flow-about">{stepAbout(t, data, agents, connections)}</span>}
