@@ -1,14 +1,13 @@
-import { deliveredOf } from '../platform/merge.shared.js';
-import type { CheckState, PullState } from './pulls.shared.js';
+import { deliveredOf } from './merge.shared.js';
 
-export type WhereResult =
-  | { kind: 'pull'; number: number; url: string; state: PullState; checks: CheckState }
+export type WhereResult<S extends string = string, C extends string = string> =
+  | { kind: 'pull'; number: number; url: string; state: S; checks: C }
   | { kind: 'merged'; into: string; files: number }
   | { kind: 'branch'; branch: string };
 
-export interface ResultFacts { pulls?: { number: number; url: string; state: PullState; checks: CheckState }[]; delivered?: string; kept_branch?: string; branch: string | null }
+export interface ResultFacts<S extends string = string, C extends string = string> { pulls?: { number: number; url: string; state: S; checks: C }[]; delivered?: string; kept_branch?: string; branch: string | null }
 
-export function whereResult(task: ResultFacts): WhereResult | null {
+export function whereResult<S extends string, C extends string>(task: ResultFacts<S, C>): WhereResult<S, C> | null {
   const [pull] = task.pulls ?? [];
   if (pull) return { kind: 'pull', number: pull.number, url: pull.url, state: pull.state, checks: pull.checks };
   const delivered = deliveredOf(task.delivered);

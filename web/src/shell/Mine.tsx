@@ -13,7 +13,7 @@ import { Problems } from './Problems';
 import { KnowledgeWaiting, useWaitingPages } from './KnowledgeWaiting';
 import { PullsWaiting, usePullWaits } from '../projects/PullRequests';
 import { AskList, usePermissions } from '../platform/AskCard';
-import { whereResult } from '../../../server/src/shapes/whereResult.shared';
+import { whereResult } from '../../../server/src/platform/whereResult.shared';
 import type { PullState } from '../../../server/src/shapes/pulls.shared';
 import { NavIcon, type IconName } from '../platform/icons';
 

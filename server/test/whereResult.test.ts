@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { whereResult } from '../src/shapes/whereResult.shared.js';
+import { whereResult } from '../src/platform/whereResult.shared.js';
 
 const delivered = (before: string, after: string) => JSON.stringify({ into: 'main', method: 'squash', branch: 'duck/x', before, after, files: [{ path: 'a.ts', added: 1, removed: 0 }, { path: 'b.ts', added: 2, removed: 1 }], cleanup: 'removed', at: 1 });
 
