@@ -39,7 +39,7 @@ function ingest(run: EvalRun): number {
     if (!record) continue;
     keepEvalTrial({
       run_id: run.id, case_id: record.task, arm: record.arm, rep: record.rep, score: record.score, outcome: record.outcome, weighted: Math.round(record.weighted), wall_s: record.wall_s,
-      error: record.error ?? '', notes: JSON.stringify(record.notes.slice(0, NOTES_KEPT)), record: file.replace(/\.json$/, ''),
+      error: record.error ?? '', notes: JSON.stringify(record.notes.slice(0, NOTES_KEPT)), record: file,
     });
   }
   const spent = evalTrialsOf(run.id).reduce((sum, trial) => sum + trial.weighted, 0);
