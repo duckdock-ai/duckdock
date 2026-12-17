@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { seal } from '../src/agents/connections.js';
@@ -162,4 +162,14 @@ test('the gate catches green on an old base without changing the branch', async 
 test('the gate does not pass while CI on the head still runs', async () => {
   const { task } = branchTask();
   expect(outcome(await gate(task))).toBe('stale');
+}, TEST_WITHIN_MS);
+
+test('a conflict in files only a person changes is held for a person and the merge is undone', async () => {
+  const { task, worktree } = branchTask('AGENTS.md');
+  const old = headOf(worktree, 'HEAD');
+  moveBase('AGENTS.md', 'the base says otherwise\n');
+  const done = await step(task);
+  expect(done.kind === RESULT.holds && done.text).toBe(m().refreshProtected('Refresh', 'AGENTS.md'));
+  expect(existsSync(join(worktree, '.git', 'MERGE_HEAD'))).toBe(false);
+  expect(headOf(origin, BRANCH)).toBe(old);
 }, TEST_WITHIN_MS);
