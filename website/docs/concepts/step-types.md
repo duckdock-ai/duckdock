@@ -240,7 +240,7 @@ until something changes on the request.
 | `watch_flaky` | timeouts, connection resets, runner shutdowns and the like | Patterns that make a failed check worth a re-run. |
 | `watch_never` | | Commands the worker must not run while watching, one per line: a program, its words, `-flags` and `"text"` inside an argument. They are added to the ones always refused: merge, approve, auto-merge and force-push. |
 | `watch_repeats` | `2` | In how many pull requests a remark of one kind must come before the event `review.repeated`. |
-| `watch_until` | `merged` | `merged`: watch until the request is merged or closed. `green`: end (`pass`) once the checks are green on the head and nothing waits for a fix or for you, so that `refresh`, `fresh` and `merge` can follow. While it waits it reads the request every half minute. |
+| `watch_until` | `merged` | `merged`: watch until the request is merged or closed. `green`: end (`pass`) once the checks are green on the head and nothing waits for a fix or for you, so that `refresh`, `fresh` and `merge` can follow. While it waits it stays at the step without a slot and reads the request every half minute. |
 
 - **Outcomes:** `pass` when the watch ends; `fix` returns the task to the worker with what to fix.
 - While the watch runs, the refused commands and the protected files are deny rules of the task under *Settings → Permissions*; they are revoked when the watch ends.
@@ -296,6 +296,8 @@ gap before a merge.
   returns the task to the worker with the conflicting files; `fail` returns it with the failed checks.
 - **Timed. Proves.** The time limit, an hour unless set, counts from the moment the step started.
 - Route `conflict` to another step to give conflicts to a different agent.
+- While it waits for CI the task stays at the step without a slot and without new lines in its history. The
+  checks are read again half a minute later.
 
 ### `environment` {#environment}
 
