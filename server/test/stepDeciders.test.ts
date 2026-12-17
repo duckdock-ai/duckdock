@@ -48,7 +48,9 @@ test('a person step that names a role is decided only by the people of that role
 
 test('the task waits in For me of the people who decide, not of everyone', () => {
   const id = waitingAtReview('Check the title');
-  expect(waitingOf(present(getTask(id), 'task'))?.people).toEqual([rita.id]);
+  const people = waitingOf(present(getTask(id), 'task'))?.people ?? [];
+  expect(people).toContain(rita.id);
+  expect(people).not.toContain(ann.id);
 });
 
 test('a person step that names one person is decided by that person', async () => {

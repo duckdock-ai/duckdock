@@ -204,6 +204,10 @@ export function skipsDelivery(task: Task): boolean {
   try { return routeOf(task).stages.some(delivers); } catch { return false; }
 }
 
+export function personSteps(task: Task): Stage[] {
+  try { return routeOf(task).stages.filter((stage) => byHuman(stepType(stage.kind))); } catch { return []; }
+}
+
 export function routeIfAny(task: Task): Pipeline | undefined {
   if (task.pipeline_id) { const flow = flowOf(task); return flow && performedFor(flow, task); }
   return task.stage_id && (getAgent(task.agent_id) ?? listAgents()[0]) ? routeOf(task) : undefined;
@@ -456,6 +460,7 @@ async function runClaimed(task: Task, project: Project) {
     if (!stillHeld(task.id, holdOf(at))) return;
     releaseRun(task.id, at.token);
     moveTask(task.id, m().whyAtPerson(stage.name), { status: 'review', activity: '', wake: answerBy(stage) });
+    announce('waitsForPerson', { taskId: task.id });
     return;
   }
   await runAgent(task, at, type);

@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "baeb0b9e-6649-4197-9ad4-4639f8efb31a",
+  "id": "ad6c4d2e-3cc7-4508-8b34-edeccff8ebc2",
   "prevIds": [
-    "7d3b4de8-676d-4c6d-a5fb-989ee968535e"
+    "baeb0b9e-6649-4197-9ad4-4639f8efb31a"
   ],
   "ddl": [
     {
@@ -5741,6 +5741,26 @@
     {
       "table": "tasks",
       "name": "follow_up",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "autonomy",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "autonomy_by",
       "type": "text",
       "notNull": true,
       "autoincrement": false,

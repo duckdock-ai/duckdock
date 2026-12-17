@@ -9,7 +9,7 @@ export type Actor =
   | { kind: 'lead'; projectId: string; conversationId?: string; behalf?: PersonRef; mode?: LeadMode; reviewing?: boolean; agreed?: (command: string) => boolean; confirmed?: () => boolean; message?: () => number | undefined; did?: (done: LeadDid) => void }
   | { kind: 'agent'; name: string; projectId: string; taskId: string | null }
   | { kind: 'external'; name: string; person?: PersonRef }
-  | { kind: 'rule'; name: string; ruleId: string; projectId: string; by: string; decides: boolean; event: Record<string, string | number> };
+  | { kind: 'rule'; name: string; ruleId: string; projectId: string; by: string; decides: boolean; event: Record<string, string | number>; person?: PersonRef };
 
 export const LEAD_MODES = ['read', 'ask', 'auto'] as const;
 export type LeadMode = (typeof LEAD_MODES)[number];
@@ -28,7 +28,7 @@ export const agentActor = (run: { author: string; projectId: string; taskId: str
 export const actorName = (a: Actor): string => (a.kind === 'operator' ? a.person?.name ?? 'operator' : a.kind === 'lead' ? 'lead agent' : a.name);
 export const isPerson = (a: Actor) => a.kind === 'operator' || a.kind === 'external';
 export const mayManage = (a: Actor) => { const person = a.kind === 'operator' ? a.person : a.kind === 'lead' ? a.behalf : null; return person !== null && (!person || person.manage); };
-export const personOf = (a: Actor): PersonRef | undefined => (a.kind === 'operator' || a.kind === 'external' ? a.person : a.kind === 'lead' ? a.behalf : undefined);
+export const personOf = (a: Actor): PersonRef | undefined => (a.kind === 'operator' || a.kind === 'external' || a.kind === 'rule' ? a.person : a.kind === 'lead' ? a.behalf : undefined);
 export const allows = (a: Actor, effect: Effect) => { const person = personOf(a); return !person || person.effects.includes(effect); };
 
 export class CommandError extends Error {

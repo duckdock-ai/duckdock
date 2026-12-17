@@ -99,6 +99,7 @@ import './tasks/taskNotes.js';
 import './tasks/taskRestart.js';
 import './tasks/taskBulk.js';
 import './tasks/taskDiscuss.js';
+import './tasks/autonomy.js';
 import './flows/moveTasks.js';
 import './flows/flowRunCommands.js';
 import './flows/permissionCommands.js';

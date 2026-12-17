@@ -12,8 +12,9 @@ export function decidersOf(value: unknown): string[] {
 export function mayDecide(value: unknown, actor: Actor): boolean {
   const decider = deciderOf(value);
   if (decider.kind === 'anyone') return true;
-  if (actor.kind === 'rule' || actor.kind === 'agent') return false;
-  if (mayManage(actor)) return true;
-  const id = signedBy(personOf(actor));
+  if (actor.kind === 'agent' || (actor.kind === 'rule' && !actor.person)) return false;
+  const person = personOf(actor);
+  if (person ? person.manage : mayManage(actor)) return true;
+  const id = signedBy(person);
   return decider.kind === 'person' ? decider.id === id : roleIdOf(id) === decider.id;
 }
