@@ -3,44 +3,21 @@ import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
-import { dollarsText } from '../../../server/src/shapes/budget.shared';
-import { command, type EvalResults as Results, type EvalRun, type EvalShownTrial, type EvalTranscript, type State } from '../platform/api';
-import { useT, type Dict } from '../platform/i18n';
-import { weightedCount } from '../platform/PulseNote';
-import { PERCENT } from '../platform/units';
+import { command, type EvalResults as Results, type EvalShownTrial, type EvalTranscript, type State } from '../platform/api';
+import { useT } from '../platform/i18n';
+import { armName, verdictWords, whenOf } from './verdictWords';
 
 const TRANSCRIPT_WIDTH = 760;
-const points = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n * PERCENT)}`;
-const percent = (n: number) => String(Math.round(n * PERCENT));
-const armName = (t: Dict, arm: string) => t.evals.arms[arm] ?? arm;
-const whenOf = (t: Dict, at: number) => new Date(at).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const costOf = (t: Dict, run: EvalRun) => t.evals.cost(run.dollars ? dollarsText(run.dollars.spent) : weightedCount(t, run.spent));
-
-function verdictWords(t: Dict, results: Results): { head: string; facts: string[] } {
-  const [before = '', after] = results.run.arms;
-  const share = (arm: string | undefined) => results.shares[arm ?? ''];
-  const passed = (arm: string | undefined) => { const one = share(arm); return one ? t.evals.passedOf(Math.round(one.passed), one.of) : ''; };
-  const tail = [costOf(t, results.run), results.not_run ? t.evals.notRun(results.not_run) : ''];
-  const compared = results.compared;
-  if (!compared || !after) {
-    const one = share(before);
-    return { head: t.evals.verdict.single(passed(before)), facts: [one ? t.evals.shareSpan(percent(one.low), percent(one.high)) : '', ...tail].filter(Boolean) };
-  }
-  const difference = t.evals.difference(points(compared.value), points(compared.low), points(compared.high));
-  const sides = `${armName(t, after)}: ${passed(after)} · ${armName(t, before)}: ${passed(before)}`;
-  if (compared.verdict === 'unclear') return { head: t.evals.verdict.unclear(compared.more), facts: [sides, difference, ...tail].filter(Boolean) };
-  return { head: t.evals.verdict[compared.verdict](passed(after), passed(before)), facts: [difference, ...tail].filter(Boolean) };
-}
-
 function Verdict({ results }: { results: Results }) {
   const t = useT();
-  const { head, facts } = verdictWords(t, results);
+  const { head, facts } = verdictWords(t, results.run);
   const tone = results.compared?.verdict ?? 'single';
   return (
     <section className={`eval-verdict ${tone}`} aria-live="polite">
       {results.run.state === 'running' && <Text type="supporting" color="secondary">{t.evals.verdict.running}</Text>}
       <Text size="lg" weight="semibold">{head}</Text>
       <Text color="secondary">{facts.join(' · ')}</Text>
+      {results.run.note && <Text type="supporting" color="secondary">{results.run.note}</Text>}
     </section>
   );
 }
@@ -78,7 +55,7 @@ function TrialDialog({ runId, opened, onClose, notify }: { runId: string; opened
           <Text type="supporting" weight="semibold" color="secondary">{t.evals.reasons}</Text>
           <ul className="eval-reasons">
             {opened.trial.reasons.map((reason) => (
-              <li key={reason.text}><StatusDot variant={reason.passed ? 'success' : 'error'} label={reason.passed ? t.evals.trialPassed : t.evals.trialFailed} /><Text>{reason.text}</Text></li>
+              <li key={reason.text}><StatusDot variant={reason.info ? 'neutral' : reason.passed ? 'success' : 'error'} label={reason.passed ? t.evals.trialPassed : t.evals.trialFailed} /><Text>{reason.info ? `${reason.text} · ${t.evals.infoMark}` : reason.text}</Text></li>
             ))}
             {opened.trial.error && <li><StatusDot variant="neutral" label={t.evals.trialInfra} /><Text>{opened.trial.error}</Text></li>}
           </ul>
@@ -132,6 +109,7 @@ export function EvalResults({ runId, state, onBack, notify }: { runId: string; s
         <span><Button size="sm" variant="ghost" label={t.evals.back} onClick={onBack} /></span>
         {results && <Text size="xl" weight="semibold">{t.evals.checkOf(whenOf(t, results.run.started))}</Text>}
         {results && <Text color="secondary">{[results.run.model, results.run.started_by].filter(Boolean).join(' · ')}</Text>}
+        {results && results.run.state !== 'running' && <span><Button size="sm" variant="secondary" label={t.evals.regrade} onClick={() => { command('eval.regrade', { id: runId }).catch((e: Error) => notify(e.message)); }} /></span>}
       </header>
       {results && <Verdict results={results} />}
       {results && <section className="evals-panel"><ResultTable results={results} onOpen={setOpened} /></section>}

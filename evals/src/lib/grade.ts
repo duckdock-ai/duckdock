@@ -16,6 +16,8 @@ export interface Made { tasks: MadeTask[]; calls: string[]; held: { id: string; 
 
 export const nothingMade = (): Made => ({ tasks: [], calls: [], held: [], schedules: [] });
 
+export interface ToolCall { who: 'agent' | 'lead'; tool: string; input: Record<string, unknown> }
+
 export interface GradeContext {
   checkout: string;
   changed: string[];
@@ -27,6 +29,7 @@ export interface GradeContext {
   tools: Record<string, number>;
   drafts: DraftCall[];
   made: Made;
+  calls: ToolCall[] | null;
 }
 
 export interface Grade { score: number; notes: string[] }

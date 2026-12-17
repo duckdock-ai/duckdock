@@ -12,6 +12,8 @@ export const DUCKDOCK_ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const EVALS_SOURCE = join(DUCKDOCK_ROOT, 'evals', 'src');
 export const CASE_SUITE = join(EVALS_SOURCE, 'cases', 'index.ts');
 const GRADERS = join(EVALS_SOURCE, 'graders.ts');
+const REGRADE = join(EVALS_SOURCE, 'regrade.ts');
+const REGRADE_TIMEOUT_MS = 600_000;
 export const CASES_ENV = 'EVAL_CASES';
 const GRADER_CHECK_TIMEOUT_MS = 3_600_000;
 const REFERENCE_RUNS = 2;
@@ -40,4 +42,12 @@ export async function graderCheck(stored: StoredCase): Promise<CheckOutcome> {
   const checked = existsSync(out) ? readJson(readFileSync(out, 'utf8'), checkedShape, [])[0] : undefined;
   for (const file of [cases, out]) rmSync(file, { force: true });
   return checked ? { kind: 'checked', checked } : { kind: 'broken', said: `${ran.stdout}${ran.stderr}`.trim().slice(-ERROR_TAIL_CHARS) };
+}
+
+export async function regradeFolder(folder: string, stored: StoredCase[]): Promise<string> {
+  const cases = join(folder, 'regrade.json');
+  writeFileSync(cases, JSON.stringify(stored));
+  const ran = await runBounded(process.execPath, [REGRADE, `--out=${folder}`], { cwd: DUCKDOCK_ROOT, env: { ...process.env, [CASES_ENV]: cases }, timeoutMs: REGRADE_TIMEOUT_MS });
+  rmSync(cases, { force: true });
+  return ran.code === 0 ? '' : `${ran.stdout}${ran.stderr}`.trim().slice(-ERROR_TAIL_CHARS);
 }
