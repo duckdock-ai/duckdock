@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { getLanguage, setLanguage } from '../src/platform/i18n.js';
+
 import { RESUME_AFTER_RESTART } from '../src/db/runs.js';
 import { reviewerRemarks } from '../src/flows/agentEnd.js';
 import { callFailedInput, eachFailedInput } from '../src/flows/callStep.js';
@@ -10,9 +10,6 @@ import { outsideRunFailedInput } from '../src/flows/serviceStep.js';
 import { checkFailedInput } from '../src/flows/stepPolicy.js';
 import { modelsFailedInput } from '../src/models/modelCommands.js';
 import { mergeConflictInput } from '../src/plugins/core/dockSteps.js';
-
-const before = getLanguage();
-afterAll(() => setLanguage(before));
 
 const inputs = () => ({
   check: checkFailedInput('bun test', '1 failed'),
@@ -29,10 +26,6 @@ const inputs = () => ({
   restart: RESUME_AFTER_RESTART,
 });
 
-test('what a task agent is handed after a step is English whatever language people use, and changes only with its snapshot', () => {
-  setLanguage('ru');
-  const inRussian = inputs();
-  setLanguage('en');
-  expect(inputs()).toEqual(inRussian);
-  expect(inRussian).toMatchSnapshot();
+test('what a task agent is handed after a step changes only with its snapshot', () => {
+  expect(inputs()).toMatchSnapshot();
 });

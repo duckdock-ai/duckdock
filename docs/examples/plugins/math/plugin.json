@@ -8,7 +8,7 @@
   "ui": {
     "entry": "ui/index.js",
     "css": "ui/style.css",
-    "tab": { "view": "math", "title": { "en": "Math", "ru": "Математика" }, "position": "after:code" },
+    "tab": { "view": "math", "title": { "en": "Math" }, "position": "after:code" },
     "slots": ["task:tab", "render:calc", "status"]
   }
 }

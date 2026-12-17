@@ -7,16 +7,14 @@ import { getAgent, templateRulesOf } from '../src/db.js';
 import { decide, type Scoped } from '../src/flows/permissions.js';
 import { run } from '../src/platform/command.js';
 import { pipelineFromTemplate } from '../src/flows/templateCommands.js';
-import { getLanguage, m, setLanguage } from '../src/platform/i18n.js';
+import { m } from '../src/platform/i18n.js';
 
-const before = getLanguage();
-setLanguage('en');
 const operator = { kind: 'operator' } as const;
 const folder = mkdtempSync(join(tmpdir(), 'duckdock-agent-templates-'));
 const where = { folder, boxed: false };
 const scoped = (agent: string): Scoped => ({ project: '', person: 'local', step: '', agent, task: '', session: '' });
 const asked = (agent: string, subject: string, kind = 'command') => decide({ kind, subject, where, scoped: scoped(agent) }).effect;
-afterAll(() => { setLanguage(before); rmSync(folder, { recursive: true, force: true }); });
+afterAll(() => { rmSync(folder, { recursive: true, force: true }); });
 
 test('the shipped agent templates are the integrator and the release agent', () => {
   expect(run(agentTemplates, {}, operator).map((one) => one.key)).toEqual(['integrator', 'release']);

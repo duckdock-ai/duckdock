@@ -35,13 +35,13 @@ function Abilities({ spec }: { spec: ServiceSpec }) {
       {ACTION_EFFECTS.map((effect) => byEffect(effect).length > 0 && (
         <div key={effect} className={`conn-ability ${effect}`}>
           <Text type="supporting" weight="semibold">{t.services.effects[effect]}</Text>
-          <ul>{byEffect(effect).map((action) => <li key={action.id}>{wordsIn(action.name, t.lang)}</li>)}</ul>
+          <ul>{byEffect(effect).map((action) => <li key={action.id}>{wordsIn(action.name)}</li>)}</ul>
         </div>
       ))}
       {events.length > 0 && (
         <div className="conn-ability">
           <Text type="supporting" weight="semibold">{t.services.eventsTitle}</Text>
-          <ul>{events.map((event) => <li key={event.id}>{wordsIn(event.name, t.lang)}</li>)}</ul>
+          <ul>{events.map((event) => <li key={event.id}>{wordsIn(event.name)}</li>)}</ul>
         </div>
       )}
     </div>
@@ -104,7 +104,7 @@ export function ConnectionPage({ spec, connection, connections, pipelines, trail
     </span>
   );
   return (
-    <SettingsFrame trail={trail} title={connection.name} icon={<span className="conn-tile"><ServiceIcon icon={spec.icon} name={connection.name} /></span>} badge={<Badge variant={state === 'ok' ? 'success' : state === 'failed' ? 'error' : 'neutral'} label={stateText(t, connection)} />} lead={spec.about ? wordsIn(spec.about, t.lang) : nameOf(t, spec)} aside={actions} search={search}>
+    <SettingsFrame trail={trail} title={connection.name} icon={<span className="conn-tile"><ServiceIcon icon={spec.icon} name={connection.name} /></span>} badge={<Badge variant={state === 'ok' ? 'success' : state === 'failed' ? 'error' : 'neutral'} label={stateText(t, connection)} />} lead={spec.about ? wordsIn(spec.about) : nameOf(t, spec)} aside={actions} search={search}>
       <Facts t={t} connection={connection} />
       {host && connection.oauth && <AppAccess host={host} connection={connection} notify={notify} />}
       <SettingGroup title={t.services.canTitle}><div className="set-free"><Abilities spec={spec} /></div></SettingGroup>

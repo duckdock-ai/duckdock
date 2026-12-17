@@ -77,7 +77,7 @@ test('a started turn becomes unknown after a restart and nothing runs', async ()
 
 test('the queue does not move while a conversation has an unknown turn', async () => {
   const { project, before } = cutByRestart('Held');
-  run(chatSend, { project_id: project.id, request_id: 'later', text: 'one more' }, operator);
+  await run(chatSend, { project_id: project.id, request_id: 'later', text: 'one more' }, operator);
   await idle(project);
   expect(prompts.length).toBe(before);
   expect(chatHeld(currentConversation(project.id, signedBy()).id)).toBe(true);
@@ -106,18 +106,18 @@ test("don't run drops it and the queue moves on", async () => {
   expect(card(project)?.outcome).toBe('dropped');
 });
 
-test('the same request id and text is accepted once', () => {
+test('the same request id and text is accepted once', async () => {
   const { project } = cutByRestart('Once');
   const send = { project_id: project.id, request_id: 'same', text: 'only once' };
-  run(chatSend, send, operator);
-  run(chatSend, send, operator);
+  await run(chatSend, send, operator);
+  await run(chatSend, send, operator);
   expect(chatQueue(currentConversation(project.id, signedBy()).id).filter((q) => q.text === 'only once')).toHaveLength(1);
 });
 
-test('the same request id with other text is a conflict', () => {
+test('the same request id with other text is a conflict', async () => {
   const { project } = cutByRestart('Conflict');
-  run(chatSend, { project_id: project.id, request_id: 'same', text: 'one text' }, operator);
-  expect(() => run(chatSend, { project_id: project.id, request_id: 'same', text: 'another text' }, operator)).toThrow(new CommandError('conflict', m().messageAlreadySent));
+  await run(chatSend, { project_id: project.id, request_id: 'same', text: 'one text' }, operator);
+  await expect(run(chatSend, { project_id: project.id, request_id: 'same', text: 'another text' }, operator)).rejects.toThrow(new CommandError('conflict', m().messageAlreadySent));
 });
 
 test('an engine nudge cut by a restart is dropped, not unknown', async () => {
@@ -130,10 +130,10 @@ test('an engine nudge cut by a restart is dropped, not unknown', async () => {
   expect(chatHeld(currentConversation(project.id, signedBy()).id)).toBe(false);
 });
 
-test(`more than ${CHAT_QUEUE_MAX} queued messages are refused`, () => {
+test(`more than ${CHAT_QUEUE_MAX} queued messages are refused`, async () => {
   const { project } = cutByRestart('Full');
-  for (let i = chatQueue(currentConversation(project.id, signedBy()).id).length; i < CHAT_QUEUE_MAX; i += 1) run(chatSend, { project_id: project.id, request_id: `fill-${i}`, text: `message ${i}` }, operator);
-  expect(() => run(chatSend, { project_id: project.id, request_id: 'over', text: 'one too many' }, operator)).toThrow(new CommandError('conflict', m().chatQueueFull(CHAT_QUEUE_MAX)));
+  for (let i = chatQueue(currentConversation(project.id, signedBy()).id).length; i < CHAT_QUEUE_MAX; i += 1) await run(chatSend, { project_id: project.id, request_id: `fill-${i}`, text: `message ${i}` }, operator);
+  await expect(run(chatSend, { project_id: project.id, request_id: 'over', text: 'one too many' }, operator)).rejects.toThrow(new CommandError('conflict', m().chatQueueFull(CHAT_QUEUE_MAX)));
 });
 
 test('two windows resolving the same unknown: the second is a conflict', async () => {

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { extOfField, extOfTask, rewriteField, writeExt, type ExtValue, type Task } from '../db.js';
-import { getLanguage } from '../platform/i18n.js';
 import { wordsIn, type Worded } from '../services/services.shared.js';
 import { taskProps, valueFor, type Property, type PropertyValue, type TaskProps } from './properties.js';
 import type { PropertyType } from './propertyTypes.shared.js';
@@ -28,7 +27,7 @@ const fields = new Map<string, { plugin: string; spec: TaskFieldSpec }>();
 const actions = new Map<string, { plugin: string; spec: TaskActionSpec }>();
 const badges = new Map<string, { plugin: string; spec: TaskBadgeSpec }>();
 
-const said = (text: string | Worded<string>): string => (typeof text === 'string' ? text : wordsIn(text, getLanguage()));
+const said = (text: string | Worded<string>): string => (typeof text === 'string' ? text : wordsIn(text));
 export const pluginFieldId = (plugin: string, id: string) => `${plugin}.${id}`;
 const keyOf = (plugin: string, id: string) => pluginFieldId(plugin, id);
 

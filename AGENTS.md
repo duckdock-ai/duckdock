@@ -28,8 +28,9 @@ Run from the repository root.
 
 - **Changes go through commands.** A change to data is a named command (`server/src/platform/command.ts`);
   HTTP routes, agent tools and MCP tools only call it. Rules never live in an entry or in the interface.
-- **i18n, ru + en.** Every user-visible string goes into both dictionaries: `server/src/platform/i18n.ts`
-  and `web/src/platform/i18n.tsx`. No text literals in components or in error answers.
+- **i18n.** User-visible strings go through the English dictionary (`server/src/platform/i18n.ts`,
+  `web/src/platform/i18n.tsx`); no literals in components or in error answers. Another language is one
+  more dictionary typed by `Messages` or `Dict`.
 - **No comments in code.** None at all; `bun run check` fails on one. Names say what, `docs/architecture.md` says why.
 - **No `any`, no `!`.** No `as` that does not directly follow the check proving it. `noUncheckedIndexedAccess` is on: handle `undefined`.
 - **Validate at the edges** with zod: HTTP bodies, tool inputs, JSON, env. On the server JSON is read only

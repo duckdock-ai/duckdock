@@ -3,7 +3,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { CommandError, allows, mayManage, run, type Effect } from '../platform/command.js';
 import { HTTP, OPERATOR_MCP_PATH, body, command, connectWith, refusal, type Ctx, type Env } from '../platform/http.js';
-import { languageOfLocale, m, messagesIn } from '../platform/i18n.js';
+import { m } from '../platform/i18n.js';
 import { KEY_FILE, SESSION_SECONDS, browserIdOf, browserKeyFor, peopleBrowsers, forgetBrowser, hasAccessKey, identify, openLink, joinByInvite, localKey, mode, ownerInvite, ACTIVITY, peopleAccessKey, peopleApprove, peopleInvite, peopleInviteRevoke, peopleList, peopleMode, peopleRemove, peopleRename, peopleRoles, peopleSignOutEverywhere, peopleUpdate, setActivity, setWhereabouts, signOut, waits } from './people.ee.js';
 const MAX_WHERE_CHARS = 64;
 const MAX_SECRET_CHARS = 256;
@@ -33,13 +33,12 @@ export function needs(method: string, path: string): Effect | 'manage' {
   return method === 'DELETE' ? 'destructive' : 'write';
 }
 
-const signedOutWords = (c: Ctx) => { const asked = c.req.header('accept-language'); return asked ? messagesIn(languageOfLocale(asked)) : m(); };
 const who = (c: Ctx) => identify({ localKey: c.req.header(LOCAL_HEADER), browserKey: getCookie(c, LOCAL_COOKIE), session: getCookie(c, SESSION_COOKIE) });
 
 export const gate: MiddlewareHandler<Env> = async (c, next) => {
   const actor = who(c);
   if (OPEN.includes(c.req.path)) return next();
-  if (!actor) return c.json({ error: mode() === 'local' ? signedOutWords(c).needLocalKey : signedOutWords(c).needSignIn }, HTTP.unauthorized);
+  if (!actor) return c.json({ error: mode() === 'local' ? m().needLocalKey : m().needSignIn }, HTTP.unauthorized);
   const need = needs(c.req.method, c.req.path);
   if (need === 'manage' ? !mayManage(actor) : !allows(actor, need)) return c.json({ error: m().roleForbids }, HTTP.forbidden);
   c.set('actor', actor);
@@ -55,14 +54,14 @@ const LocalSignIn = z.object({ code: z.string().max(MAX_SECRET_CHARS).optional()
 function signInBrowser(c: Ctx, given: unknown) {
   const parsed = LocalSignIn.safeParse(given);
   const key = parsed.success ? browserKeyFor(parsed.data) : null;
-  if (!key) return c.json({ error: parsed.success && parsed.data.key ? signedOutWords(c).notMachineKey : signedOutWords(c).needLocalKey }, HTTP.unauthorized);
+  if (!key) return c.json({ error: parsed.success && parsed.data.key ? m().notMachineKey : m().needLocalKey }, HTTP.unauthorized);
   setCookie(c, LOCAL_COOKIE, key, { httpOnly: true, sameSite: 'Strict', path: '/', maxAge: SESSION_SECONDS, secure: behindHttps(c) });
   return c.json({ ok: true });
 }
 
 function openBrowserRoute(app: Hono<Env>) {
   app.post(OPEN_BROWSER, (c) => {
-    if (mode() !== 'local') return c.json({ error: signedOutWords(c).openBrowserLocalOnly }, HTTP.conflict);
+    if (mode() !== 'local') return c.json({ error: m().openBrowserLocalOnly }, HTTP.conflict);
     try { return c.json(openSignedIn(new URL(c.req.url).origin, openLink)); } catch (e) { if (e instanceof CommandError) return refusal(c, e); throw e; }
   });
 }
