@@ -12,6 +12,7 @@ import { nameOf, useOffered } from '../settings/Models';
 import type { Hosts } from '../settings/HostOffer';
 import type { Beat } from './firstRunBeats';
 import { hasProcessFile, type ProcessFiles } from './FirstRunProject';
+import { PipelinePreview, type Meet } from './FirstRunPipeline';
 
 const CALM_DUCK = 96;
 const FILE_HEIGHT = 260;
@@ -130,17 +131,18 @@ function Summary({ state, project }: { state: State; project: Project | undefine
   );
 }
 
-export function FirstRunPreview({ beat, state, project, read }: { beat: Beat; state: State; project: Project | undefined; read: ProcessFiles | null }) {
+export function FirstRunPreview({ beat, state, project, read, meet }: { beat: Beat; state: State; project: Project | undefined; read: ProcessFiles | null; meet: Meet }) {
   const t = useT();
   const words = t.firstRun.onboard.preview;
   const body: Partial<Record<Beat, ReactNode>> = {
     model: <Models connections={state.connections} />,
     project: project ? <ProjectShown project={project} read={read} /> : <Calm line={words.noProject} />,
     knowledge: project ? <KnowledgeShown project={project} /> : <Calm line={words.noProject} />,
+    pipeline: <PipelinePreview state={state} project={project} read={read} meet={meet} />,
     start: <Summary state={state} project={project} />,
   };
   return (
-    <aside className="intro-preview" aria-label={words.aria}>
+    <aside className={`intro-preview beat-${beat}`} aria-label={words.aria}>
       <Frame title={words.titles[beat]}>{body[beat]}</Frame>
     </aside>
   );

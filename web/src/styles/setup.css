@@ -199,7 +199,7 @@
 .intro-working .intro-chips { justify-content: flex-start; }
 
 .intro-split { flex-direction: row; align-items: stretch; padding: 0; overflow: hidden; }
-.intro-step { flex: 1 1 0; max-width: 600px; min-width: 0; display: flex; flex-direction: column; padding: var(--spacing-5) var(--spacing-8) 0; overflow-y: auto; background: var(--color-background-body); }
+.intro-step { container-type: inline-size; flex: 1 1 0; max-width: 600px; min-width: 0; display: flex; flex-direction: column; padding: var(--spacing-5) var(--spacing-8) 0; overflow-y: auto; background: var(--color-background-body); }
 .intro-step-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--spacing-4); }
 .intro-step-body { flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 40px 0 var(--spacing-5); }
 .intro-step-body > * { animation: intro-in 420ms var(--intro-ease) both; }
@@ -245,7 +245,7 @@
 .intro-sources.compact .intro-source-line { display: none; }
 @media (max-width: 1023px) {
   .intro-split { flex-direction: column; overflow-y: auto; }
-  .intro-step { flex: none; overflow: visible; padding-inline: var(--spacing-5); }
+  .intro-step, .intro-split:has(.beat-pipeline) .intro-step { flex: none; max-width: none; overflow: visible; padding-inline: var(--spacing-5); }
   .intro-preview { flex: none; border-inline-start: 0; border-top: var(--border-width) solid var(--color-border); padding: var(--spacing-5); }
   .intro-nav { position: static; }
 }
@@ -253,3 +253,11 @@
 .intro-setups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-2); }
 .intro-setups > * { width: auto; }
 .intro-checks .setup-mark svg { width: 13px; height: 13px; }
+.intro-split:has(.beat-pipeline) .intro-step { max-width: 460px; }
+.intro-preview.beat-pipeline { padding: var(--spacing-5); }
+.intro-preview.beat-pipeline .intro-preview-frame { width: 100%; }
+.intro-canvas { position: relative; height: clamp(340px, 58vh, 560px); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); overflow: hidden; background: var(--color-background-body); }
+@container (max-width: 520px) {
+  .intro-segment:not(.current) .intro-segment-name { visibility: hidden; }
+  .intro-segment.current .intro-segment-name { overflow: visible; }
+}
