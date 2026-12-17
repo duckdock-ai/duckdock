@@ -14,7 +14,7 @@ import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, allows, define, isPerson, personOf } from '../platform/command.js';
 import { STATUSES, addChat, addEvent, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
 import { LOCAL_PLACE } from '../db/schema/places.js';
-import { steer, stopRun } from '../flows/agentRun.js';
+import { dropRuns, steer, stopRun } from '../flows/agentRun.js';
 import { sharesCopy } from '../flows/joinStep.js';
 import { expireSnapshots, listSnapshots, removeWorktree, restoreSnapshot, snapshotWorktree } from '../platform/git.js';
 import { skillNames } from '../db/skillNames.js';
@@ -257,8 +257,7 @@ function rerouteFor(task: Task, input: UpdateInput): Partial<Task> {
 function moveTo(task: Task, status: Status, actor: Actor): Partial<Task> {
   const allowed = actor.kind === 'lead' ? leadMoves(task.status) : personMoves(task.status);
   if (!allowed.includes(status)) throw new CommandError('invalid', m().agentsMoveHere(m().statusNames[task.status], m().statusNames[status]));
-  if (task.status === 'running' && !allows(actor, STOPS_AGENT)) throw new CommandError('forbidden', m().roleForbids);
-  if (task.status === 'running') stopRun(task.id);
+  stopRunning(task, actor);
   return { status, activity: '' };
 }
 
@@ -400,6 +399,11 @@ export const taskRunFrom = define({
 });
 
 export const STOPS_AGENT = 'destructive';
+export function stopRunning(task: Task, actor: Actor): void {
+  if (task.status !== 'running') return;
+  if (!allows(actor, STOPS_AGENT)) throw new CommandError('forbidden', m().roleForbids);
+  stopRun(task.id);
+}
 export const taskStop = define({
   name: 'task.stop',
   rules: 'free',
@@ -409,7 +413,6 @@ export const taskStop = define({
   run: (input, actor): { stopped: boolean } => {
     const task = reach(input.id, actor);
     if (!stopRun(task.id)) return { stopped: false };
-    announce('runOver', { taskId: task.id, how: 'stopped' });
     movedBy(task.id, moveOf(actor, m().whyStopped), () => setTask(task.id, { status: 'blocked', activity: '' }));
     queueChanged();
     return { stopped: true };
@@ -461,7 +464,7 @@ export const taskDelete = define({
     if (actor.kind !== 'operator' && actor.kind !== 'external') throw new CommandError('forbidden', m().onlyPersonDeletes);
     const task = getTask(input.id);
     if (!task) return { snapshot: false };
-    stopRun(task.id);
+    dropRuns(task.id);
     const project = sharesCopy(task) ? undefined : getProject(task.project_id);
     const snapshot = project ? await snapshotWorktree(project, task).catch((e: unknown) => { throw new CommandError('conflict', m().snapshotFailed(e instanceof Error ? e.message : String(e))); }) : false;
     if (project) await removeWorktree(project, task).catch(() => {});
