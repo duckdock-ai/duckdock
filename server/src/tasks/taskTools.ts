@@ -7,7 +7,8 @@ import { inside } from '../models/manifest.js';
 import { fileInside } from '../platform/fileInside.js';
 import { findLinked } from '../projects/linked.js';
 import type { DockTool, ToolContext } from '../knowledge/memory.js';
-import { addRunTools, commandTool, ownTask, str, BLOCK } from '../flows/runtools.js';
+import { addRunTools, commandTool, ownTask, str, BLOCK, type SlowTool } from '../flows/runtools.js';
+import { taskContext } from './taskContext.js';
 import { keepFile } from '../fields/inputFiles.js';
 import { PROPOSED_DETAIL } from '../flows/reportLinks.js';
 import { taskCreate, taskWaitFor } from './taskCommands.js';
@@ -39,7 +40,7 @@ const attachFile: DockTool = {
 const blockTask: DockTool = {
   name: 'block_task',
   roles: ['work', 'review'],
-  description: `Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to ${MOST_LATER_MINUTES}). A question for a person goes through ask_operator.`,
+  description: `Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to ${MOST_LATER_MINUTES}).`,
   inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: Object.values(BLOCK) }, text: { type: 'string', description: 'Why, in plain words' }, task_id: { type: 'string' }, minutes: { type: 'number' } }, required: ['kind', 'text'] },
   run: (args, ctx) => {
     const text = str(args.text);
@@ -101,4 +102,12 @@ const proposeTask: DockTool = {
   },
 };
 
-addRunTools(attachFile, blockTask, proposeTask, commandTool('leave_note', taskNote, { fixed: ownTask }));
+const taskContextTool: SlowTool = {
+  name: 'task_context',
+  roles: ['work', 'review'],
+  description: 'Your task now: brief, step, deciders, epic, done work, references, knowledge.',
+  inputSchema: { type: 'object', properties: {} },
+  run: (_args, ctx) => (ctx.taskId ? taskContext(ctx.taskId) : Promise.resolve(m().taskNotFound)),
+};
+
+addRunTools(taskContextTool, attachFile, blockTask, proposeTask, commandTool('leave_note', taskNote, { fixed: ownTask }));

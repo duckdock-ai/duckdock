@@ -2317,7 +2317,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "report_result",
     },
     {
-      "description": "Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.",
+      "description": "Ask the deciders task_context names (not "the user") what only they can decide, then end your turn; the answer is your next message. Not for what code tells.",
       "effect": null,
       "input": {
         "properties": {
@@ -2515,6 +2515,16 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "skill_remove_file",
     },
     {
+      "description": "Your task now: brief, step, deciders, epic, done work, references, knowledge.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "task_context",
+    },
+    {
       "description": "Hand a file you made (an image, a model, a report) to the steps after this one by its path in the working copy; it reaches them even uncommitted. Answers the file id, for report_result data when a field asks for a file.",
       "effect": null,
       "input": {
@@ -2537,7 +2547,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "attach_file",
     },
     {
-      "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
+      "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440).",
       "effect": null,
       "input": {
         "properties": {
@@ -3370,7 +3380,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "report_result",
     },
     {
-      "description": "Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.",
+      "description": "Ask the deciders task_context names (not "the user") what only they can decide, then end your turn; the answer is your next message. Not for what code tells.",
       "effect": null,
       "input": {
         "properties": {
@@ -3568,6 +3578,16 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "skill_remove_file",
     },
     {
+      "description": "Your task now: brief, step, deciders, epic, done work, references, knowledge.",
+      "effect": null,
+      "input": {
+        "properties": {},
+        "type": "object",
+      },
+      "loaded": true,
+      "name": "task_context",
+    },
+    {
       "description": "Hand a file you made (an image, a model, a report) to the steps after this one by its path in the working copy; it reaches them even uncommitted. Answers the file id, for report_result data when a field asks for a file.",
       "effect": null,
       "input": {
@@ -3590,7 +3610,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "attach_file",
     },
     {
-      "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440). A question for a person goes through ask_operator.",
+      "description": "Say your task cannot go on, and why, then end your turn. task: another task must end first (task_id); yours resumes in this session with its result, or why it failed. access: a person must give access, a key or a tool. later: something outside is down; the task comes back in minutes (up to 1440).",
       "effect": null,
       "input": {
         "properties": {

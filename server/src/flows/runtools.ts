@@ -153,7 +153,7 @@ const reportResult: DockTool = {
 const askOperator: DockTool = {
   name: 'ask_operator',
   roles: ['work', 'review'],
-  description: 'Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.',
+  description: 'Ask the deciders task_context names (not "the user") what only they can decide, then end your turn; the answer is your next message. Not for what code tells.',
   inputSchema: { type: 'object', properties: { question: { type: 'string', description: 'The question, with the options you see and the one you recommend' } }, required: ['question'] },
   run: (args, ctx) => {
     if (!str(args.question)) return 'question is required';

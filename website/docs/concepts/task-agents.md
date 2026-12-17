@@ -19,6 +19,22 @@ The skill is on or off like any skill, under *Settings → Skills*. While it is 
 line leaves the prompt. A skill with the same name from the project, the library, the user's folder or a
 plugin replaces the built-in one.
 
+## The task as DuckDock holds it {#task-context}
+
+A task agent calls `task_context` for the ground truth of its task, at the start of a session and whenever it
+is unsure, instead of guessing from memory. The tool answers what DuckDock holds now:
+
+- the task, its state, its statement and acceptance criteria, the comments on it;
+- the current step, the pipeline and the steps after it, and the limits of the step;
+- who the task is for and who decides at its person steps, by the names people show: one person, a role
+  with the people who hold it now, or anyone who may decide;
+- the epic, its other tasks with their state and last report;
+- what was already done in this task: the last work report, review and decision of a person;
+- the diagrams of the task, the pages attached to it or named in its description, and the plan, the
+  decisions and the pages of the project that match it.
+
+It is made by the same code as the first message of a step, so the two never disagree.
+
 ## Handing in work {#handing-in-work}
 
 Work is handed in with `report_result`, once, at the end. The call moves the task on, not the text of the
@@ -48,8 +64,8 @@ person can decide: a preference, a choice between designs, a change to something
 - A question goes through `ask_operator`, with the options it sees and the one it recommends. Then it ends
   its turn: the task waits, and the answer comes as the next message in the same session.
 - Several people with different roles can work through the same pipelines. A question is written to the
-  people who decide at the task's person steps, by the name DuckDock shows, never to "the user", and the
-  agent does not assume that whoever made the task is the one who answers.
+  people who decide at the task's person steps, by the names `task_context` gives, never to "the user", and
+  the agent does not assume that whoever made the task is the one who answers.
 - A decision it made that later tasks depend on is recorded with `memory_save`, kind decision: what was
   chosen and why.
 - A study too large to read itself goes to a read-only agent: `propose_task` with that agent, then
