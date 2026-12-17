@@ -14,7 +14,7 @@ import { agoText } from '../platform/PullRow';
 import { showPage, showView } from '../platform/route';
 import { StatusMark } from '../platform/StatusMark';
 import { TitledPart } from '../platform/TitledPart';
-import { GoalCard } from './LeadGoal';
+import { GoalCard } from '../chat/LeadGoal';
 
 const TICK_MS = 30_000;
 const SHOWN_PARTS: StatePart[] = ['knowledge', 'changes'];

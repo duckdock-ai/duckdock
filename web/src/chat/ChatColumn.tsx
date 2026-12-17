@@ -12,7 +12,7 @@ import { ModelMenu } from './ModelMenu';
 import { Resizer } from '../platform/Resizer';
 import type { Section } from '../platform/route';
 import { LeadBlob } from '../agents/Blob';
-import { GoalStrip, projectGoals } from '../shell/LeadGoal';
+import { GoalStrip, projectGoals } from './LeadGoal';
 
 const LEAD_SIZE = 24;
 interface ChatColumnProps {
