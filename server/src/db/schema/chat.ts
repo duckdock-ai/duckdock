@@ -1,4 +1,4 @@
-import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { type AnySQLiteColumn, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { projectId } from './projects.js';
 
 export type ChatRole = 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up' | 'interrupted' | 'action' | 'proposal';
@@ -61,6 +61,27 @@ export const chatInputs = sqliteTable('chat_inputs', {
   index('chat_inputs_queue').on(table.project_id, table.status, table.seq),
 ]);
 
+export const GOAL_STATUSES = ['active', 'reached', 'stopped', 'spent', 'late'] as const;
+export type GoalStatus = (typeof GOAL_STATUSES)[number];
+
+export const leadGoals = sqliteTable('lead_goals', {
+    id: text().primaryKey(),
+    project_id: projectId(),
+    conversation_id: text().notNull().references((): AnySQLiteColumn => conversations.id, { onDelete: 'cascade' }),
+    person_id: text().notNull().default(''),
+    text: text().notNull(),
+    epic_id: text(),
+    until: integer(),
+    budget: real().notNull().default(0),
+    status: text().$type<GoalStatus>().notNull(),
+    started: integer().notNull(),
+    ended: integer(),
+    ended_by: text().notNull().default(''),
+    woke: integer(),
+}, (table) => [
+  index('lead_goals_project').on(table.project_id, table.status),
+]);
+
 export const personNotes = sqliteTable('person_notes', {
     person: text().notNull(),
     note: text().notNull(),
@@ -111,5 +132,6 @@ export type Delivery = typeof deliveries.$inferSelect;
 export type NoticeRow = typeof notices.$inferSelect;
 export type PersonNote = typeof personNotes.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
+export type LeadGoal = typeof leadGoals.$inferSelect;
 export type ChatRow = typeof chat.$inferSelect;
 export type ChatInputRow = typeof chatInputs.$inferSelect;
