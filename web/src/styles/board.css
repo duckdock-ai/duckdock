@@ -196,3 +196,4 @@ select.view-filter { max-width: 220px; text-overflow: ellipsis; }
 .card-pick { position: absolute; z-index: 1; inset-inline-start: -3px; top: -1px; padding: 2px; border-radius: var(--radius-inner); background: var(--card-on, var(--color-background-card)); }
 .card:is(:hover, :focus-within) .card-pick, .card.picked .card-pick, .board.picking .card-pick, .column:hover .column-pick, .board.picking .column-pick { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .card-pick, .column-pick, .task-table .group-pick { transition: none; } }
+.epic-progress { display: inline-flex; align-items: center; gap: var(--spacing-2); }

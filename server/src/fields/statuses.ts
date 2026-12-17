@@ -5,7 +5,7 @@ import { PASS } from '../shapes/pipeline.shared.js';
 import { CommandError, define } from '../platform/command.js';
 import { getProject, updateProject, START, type Pipeline, type Project, type Status, type Task } from '../db.js';
 import { m } from '../platform/i18n.js';
-import { TASK_STATES, STATUS_COLORS, namedByStep, stepStatus, type ProjectStatus } from '../shapes/taskStates.shared.js';
+import { TASK_STATES, STATUS_COLORS, namedByStep, shownState, stepStatus, type ProjectStatus } from '../shapes/taskStates.shared.js';
 import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
 
 const DEFAULT_COLOR: Record<Status, string> = { backlog: 'gray', ready: 'blue', running: 'orange', review: 'purple', done: 'green', blocked: 'red' };
@@ -44,7 +44,8 @@ export const projectStatuses = (project: Pick<Project, 'statuses'>): ProjectStat
 
 export function statusOf(task: Task, project: Pick<Project, 'statuses'>, pipeline: Pipeline | null | undefined): ProjectStatus {
   const list = projectStatuses(project);
-  const byState = list.find((s) => s.id === task.named_status && s.state === task.status) ?? list.find((s) => s.state === task.status) ?? builtIn(task.status);
+  const state = shownState(task);
+  const byState = list.find((s) => s.id === task.named_status && s.state === state) ?? list.find((s) => s.state === state) ?? builtIn(state);
   if (!pipeline || !namedByStep(task.status)) return byState;
   const stage = pipeline.stages.find((s) => s.id === task.stage_id);
   const named = stage ? stepStatus(list, stage) : undefined;
