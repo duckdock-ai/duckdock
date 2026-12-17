@@ -31,7 +31,8 @@ folder), the user's folder and plugins, with the skills built into DuckDock last
   loaded it, its files and, for library skills, the history of changes.
 
 Built-in skills include `doubt`, which a work step turns on with its `doubt` setting (see
-[Doubt before handing over](./review-and-acceptance.md#doubt-before-handing-over)).
+[Doubt before handing over](./review-and-acceptance.md#doubt-before-handing-over)). Every task agent gets the built-in
+skill `duckdock-worker` without anyone picking it (see [Task agents](./task-agents.md)).
 
 ### Lessons from finished work
 

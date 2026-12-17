@@ -1,0 +1,50 @@
+# When to ask the person and when to decide, how a question reaches the person, waiting on something
+
+## Asking or deciding
+
+The agent decides what the task, the code and the knowledge can settle, and asks a person only what only a
+person can decide: a preference, a choice between designs, a change to something that was agreed.
+
+- Before it asks, it reads: the task and its comments, the decisions in knowledge (`memory_search`), the code
+  (`code_graph` and the files).
+- A question goes through `ask_operator`, with the options it sees and the one it recommends. Then it ends
+  its turn: the task waits, and the answer comes as the next message in the same session.
+- A decision it made that later tasks depend on is recorded with `memory_save`, kind decision: what was
+  chosen and why.
+- A study too large to read itself goes to a read-only agent: `propose_task` with that agent, then
+  `block_task` with kind task to wait for its answer.
+- Work outside the task is proposed with `propose_task`, not done.
+- When it cannot go on for another reason, `block_task` says why: another task must end first, a person must
+  give access, or something outside is down for a while.
+
+
+## When an agent asks
+
+A question shows what the agent wants to do, the risk in plain words, the agent's reason, and where it runs.
+It also says why DuckDock asked: the rule that matched (from a rule set, a person, or the session's mode), the
+default for that kind of action, or a run of refused actions. **Open the rule** takes you to that rule in
+**Settings › Permissions**, where you can change or revoke it. The same line shows on the chat card and in
+`duckdock here`, where it is a link to the rule.
+
+You answer with one of:
+
+| Answer | What it does |
+|---|---|
+| Once | Allows this exact action one time. |
+| For this task / for this conversation | Allows it until the task or the conversation ends. |
+| For the project | A rule for every agent of the project. DuckDock shows the pattern it will keep, such as `bun run build *`. In a shared installation only a manager can give this answer. |
+| Always for me | A rule for your own work, in every project. |
+| Refuse | The agent does not do it. A note you add goes to the agent. |
+
+- A task that asks waits for you, and the agent spends nothing while it waits. It goes on in the same session
+  with your answer.
+- When the task stops waiting without your answer (you send it back to work, move it, accept or stop it), its open
+  questions close as unanswered: they leave **For me**, and the task history says so. If the agent needs the same
+  thing again, it asks anew.
+- If the lead agent or an agent in a folder asks while you are away, the question stays open under **For me**
+  and as a notice. Your answer reaches the agent when you give it.
+- Some actions are never remembered and are asked every time: publishing a package, dropping a database,
+  cloud commands, and commands whose effect cannot be read (code inside a string, a script, a program named by a
+  variable).
+- A rule made by an answer never lifts a rule that denies.
+
