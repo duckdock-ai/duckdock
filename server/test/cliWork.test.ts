@@ -20,7 +20,7 @@ function stateOf(over: Partial<StateWork> = {}): StateWork {
   ];
   return {
     counts: { running: 1, waiting: 2, stuck: 1, done: 11, total: 18 },
-    epics: [], loose,
+    epics: [], elsewhere: [], loose,
     running: [{ id: 'r1', title: 'Add the login form', agent: 'Coder', step: 'Build', activity: 'editing auth.ts', since: 0 }],
     waiting: [{ id: 'w1', title: 'Fix the flaky test', waits: 'accept' }, { id: 'w2', title: 'Rename the config', waits: 'question' }],
     stuck: [{ id: 's1', title: 'Translate the shop' }],

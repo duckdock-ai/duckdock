@@ -14,6 +14,7 @@ export interface StepLimits {
 }
 export interface OpenEpicWords {
     title: string;
+    projects: string[];
     id: string;
     done: number;
     all: number;
