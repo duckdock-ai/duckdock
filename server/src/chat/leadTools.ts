@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { addChat, getTask, lineSaid, listAgents, noteSkillLoaded, type Project } from '../db.js';
 import type { SharedTool } from '../flows/bridge.js';
 import { m } from '../platform/i18n.js';
-import { commandNamed, commands, consentedTo, ConsentNeeded, LEAD_MODES, ProposeInstead, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
-import { proposeChange, type ProposalPlace } from './proposals.js';
+import { askedByPerson, commandNamed, commands, consentedTo, personAsked, ConsentNeeded, LEAD_MODES, ProposeInstead, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
+import { PERSON_ASKED, proposeChange, type ProposalPlace } from './proposals.js';
 import { pluginToolsFor, withinTime } from '../plugins/tools.js';
 import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
@@ -15,7 +15,7 @@ import { PLAN_TOOLS } from '../agents/plan.js';
 import { asking } from './chatQuestions.js';
 import { actingFor } from '../people/people.ee.js';
 import { listSkills, readSkill } from '../knowledge/skills.js';
-import { Desk, MakeTool, inputProblem, type LeadTool, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
+import { Desk, MakeTool, inputProblem, type LeadTool, type Said, agentTools, attempt, boardTools, memoryTools, operatorTools, taskTools, text, workflowTools } from './leadDesk.js';
 
 const MAX_COMMAND_INPUT_SHOWN = 600;
 const MAX_FIELD_SHOWN = 120;
@@ -90,7 +90,7 @@ function draftTool(desk: Desk) {
   return desk.tool('draft', DRAFT_DESCRIPTION, {
     summary: z.string(), changes: z.array(draftChange).min(1).max(MAX_DRAFT_ITEMS),
   }, async ({ summary, changes }) => {
-    if (desk.lead.mode === 'read') return changes.map((change) => proposeCall(proposalPlace(desk.project, desk.turn, desk.lead.conversationId ?? ''), change.command, { ...change.input, ...(takesProjectNamed(change.command) ? { project_id: desk.project.id } : {}) }, change.title)).at(-1) ?? text(summary);
+    if (desk.lead.mode === 'read' && !personAsked()) return changes.map((change) => proposeCall(proposalPlace(desk.project, desk.turn, desk.lead.conversationId ?? ''), change.command, { ...change.input, ...(takesProjectNamed(change.command) ? { project_id: desk.project.id } : {}) }, change.title)).at(-1) ?? text(summary);
     if (!desk.turn.asked) return text(m().draftNobody);
     const checked = changes.map(({ command: name, input, title }): Change | { refused: unknown } => {
       const command = commandNamed(name);
@@ -108,7 +108,7 @@ function draftTool(desk: Desk) {
 
 async function runAsLead(desk: Desk, command: Listed, input: Record<string, unknown>, guard: (work: () => unknown) => Promise<ReturnType<typeof text>>) {
   if (command.lead !== 'ask') return guard(() => command.run(input, desk.lead));
-  if (desk.lead.mode === 'read') return proposeCall(proposalPlace(desk.project, desk.turn, desk.lead.conversationId ?? ''), command.name, input);
+  if (desk.lead.mode === 'read' && !personAsked()) return proposeCall(proposalPlace(desk.project, desk.turn, desk.lead.conversationId ?? ''), command.name, input);
   const refusal = await leadConsent(placeOf(desk, desk.lead.conversationId ?? ''), { command: command.name, shown: shownInput(input), about: riskText(command.grants ? 'grants' : command.effect), lasting: false });
   if (refusal) return text(refusal);
   return guard(() => command.run(input, { kind: 'operator', person: desk.turn.sender }));
@@ -130,8 +130,8 @@ function pluginTools(desk: Desk) {
 
 const modeOf = (conversation: Pick<Conversation, 'mode'>): LeadMode => LEAD_MODES.find((mode) => mode === conversation.mode) ?? 'read';
 const MODE_LINES: Record<LeadMode, string> = {
-  read: 'Mode: Discuss. You read and propose. A change you call is not made: it goes on a proposal card the person runs once with Do it.',
-  ask: 'Mode: Plan. You propose every change with draft; nothing is saved until the person saves it.',
+  read: `Mode: Discuss. What the person asks for in their message you do, giving their words in ${PERSON_ASKED}. A change that is your own idea is not made: it goes on a proposal card the person runs once with Do it.`,
+  ask: `Mode: Plan. What the person asks for in their message you do, giving their words in ${PERSON_ASKED}. Every change that is your own idea you propose with draft; nothing of it is saved until the person saves it.`,
   auto: 'Mode: Do. You act on your own and still ask before what removes something or belongs to the person.',
 };
 export const modeLine = (conversation: Pick<Conversation, 'mode'>): string => MODE_LINES[modeOf(conversation)];
@@ -179,19 +179,31 @@ const PLUGIN_DESCRIPTION_CHARS = 1024;
 export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(name);
 export const LEAD_READS = ['Read', 'Grep', 'Glob'];
 export const LEAD_BUILTIN_TOOLS = [...LEAD_READS, 'ToolSearch', ...PLAN_TOOLS];
+const MIN_ASKED_CHARS = 2;
+const personAskedField = z.string().optional().describe('The words of the person\'s message that ask for this change, copied exactly (for example: create a task for this, start it). Leave it out when the change is your own idea.');
+const plainWords = (said: string) => said.normalize('NFKC').toLowerCase().replace(/[\s"'«»“”.,!?;:]+/g, ' ').trim();
+export const saidInMessage = (words: string, message: string): boolean => { const plain = plainWords(words); return plain.length >= MIN_ASKED_CHARS && plainWords(message).includes(plain); };
+const notSaid = (words: string, said: Said): Said => ({ content: [{ type: 'text', text: m().personAskedNotSaid(words) }, ...said.content] });
+const gatedMode = (conversation: Pick<Conversation, 'mode'>) => modeOf(conversation) !== 'auto';
 const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) => ({
-  name, description, shape,
+  name, description, shape: gatedMode(at.conversation) ? { ...shape, [PERSON_ASKED]: personAskedField } : shape,
   handler: async (args) => {
-    const parsed = z.object(shape).safeParse(args);
+    const { [PERSON_ASKED]: words, ...rest } = args;
+    const parsed = z.object(shape).safeParse(rest);
     if (!parsed.success) return inputProblem(parsed.error);
-    try { return await handler(parsed.data); } catch (e) {
-      if (e instanceof ProposeInstead) return proposeCall(proposalPlace(at.project, at.turn, at.conversation.id), e.command, e.input);
-      if (!(e instanceof ConsentNeeded)) throw e;
-      const refusal = await consent(at, e);
-      return refusal ? text(refusal) : consentedTo(e.command, () => handler(parsed.data));
-    }
+    const asked = typeof words === 'string' && saidInMessage(words, at.turn.text);
+    const answer = asked ? await askedByPerson(() => answered(at, handler, parsed.data)) : await answered(at, handler, parsed.data);
+    return typeof words === 'string' && !asked ? notSaid(words, answer) : answer;
   },
 });
+async function answered<A>(at: Asked, handler: (args: A) => Promise<Said>, args: A): Promise<Said> {
+  try { return await handler(args); } catch (e) {
+    if (e instanceof ProposeInstead) return proposeCall(proposalPlace(at.project, at.turn, at.conversation.id), e.command, e.input);
+    if (!(e instanceof ConsentNeeded)) throw e;
+    const refusal = await consent(at, e);
+    return refusal ? text(refusal) : consentedTo(e.command, () => handler(args));
+  }
+}
 
 const jsonObject = z.object({ type: z.literal('object'), properties: z.record(z.string(), z.unknown()), required: z.array(z.string()).optional() }).loose();
 const saidText = (said: { content: { text: string }[] }) => said.content.map((part) => part.text).join('\n');

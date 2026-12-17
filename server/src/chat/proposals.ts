@@ -9,6 +9,7 @@ import { seenConversation } from './conversationAccess.js';
 import type { ProposalItem, ProposalResult } from './proposal.shared.js';
 
 export const MAX_PROPOSAL_ITEMS = 20;
+export const PERSON_ASKED = 'person_asked';
 const item = z.object({ command: z.string(), title: z.string(), shown: z.string(), input: z.record(z.string(), z.unknown()) });
 const result = z.object({ title: z.string(), ok: z.boolean(), said: z.string() });
 const stored = z.object({ items: z.array(item), done: z.object({ at: z.number(), by: z.string(), results: z.array(result) }).nullable().default(null) });
@@ -16,7 +17,7 @@ const stored = z.object({ items: z.array(item), done: z.object({ at: z.number(),
 export interface ProposalPlace { projectId: string; conversationId: string; turn: object }
 const openOfTurn = new WeakMap<object, number>();
 
-const proposedText = (title: string, count: number) => `Not done: this conversation is in Discuss, where you only read and propose. "${title}" was put on the proposal card in the chat (${count} ${count === 1 ? 'change' : 'changes'} on it); the person runs it with Do it. Say in a sentence or two what you propose and why, and do not try another way.`;
+const proposedText = (title: string, count: number) => `Not done: this conversation is in Discuss, where you only read and propose. "${title}" was put on the proposal card in the chat (${count} ${count === 1 ? 'change' : 'changes'} on it); the person runs it with Do it. If the person's message asked for this change, call it again with their words in ${PERSON_ASKED}. Otherwise say in a sentence or two what you propose and why, and do not try another way.`;
 const fullText = `Not done: the proposal card of this turn already holds ${MAX_PROPOSAL_ITEMS} changes. Say what else you would do in words.`;
 
 export function proposeChange(place: ProposalPlace, change: ProposalItem): string {
