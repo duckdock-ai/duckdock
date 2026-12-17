@@ -291,6 +291,14 @@ const ru = {
     improvements: (n: number) => `Открытых предложений по улучшению харнеса: ${n} — они ниже.`,
     more: (n: number) => `…и ещё ${n}`,
   },
+  across: {
+    title: 'Во всех проектах',
+    running: (n: number) => `в работе ${n}`,
+    waiting: (n: number) => `ждёт вас ${n}`,
+    stuck: (n: number) => `застряло ${n}`,
+    aria: (line: string) => `Во всех проектах: ${line}. Показать по проектам`,
+    open: { running: 'Открыть живую ленту проекта', waiting: 'Открыть «Для меня» в проекте', stuck: 'Открыть «Для меня» в проекте' },
+  },
   projectState: {
     tab: 'Состояние',
     title: 'Состояние проекта',
@@ -2942,6 +2950,14 @@ const en: Dict = {
     how: { stopped: 'stopped', returned: 'returned', failed: 'a step failed' },
     improvements: (n) => `Open proposals to improve the harness: ${n} — they are below.`,
     more: (n) => `…and ${n} more`,
+  },
+  across: {
+    title: 'Across all projects',
+    running: (n) => `running ${n}`,
+    waiting: (n) => `waiting for you ${n}`,
+    stuck: (n) => `stuck ${n}`,
+    aria: (line) => `Across all projects: ${line}. Show by project`,
+    open: { running: 'Open the live feed of the project', waiting: 'Open For me in the project', stuck: 'Open For me in the project' },
   },
   projectState: {
     tab: 'State',
