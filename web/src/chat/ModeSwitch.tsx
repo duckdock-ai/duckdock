@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
+import { LEAD_MODES, type LeadMode } from '../../../server/src/platform/leadModes.shared';
 import { api } from '../platform/api';
 import { useT } from '../platform/i18n';
 
-const MODES = ['read', 'ask', 'auto'] as const;
-type Mode = (typeof MODES)[number];
+const MODES = LEAD_MODES;
+type Mode = LeadMode;
 interface Listed { list: { id: string; mode: string; mine: boolean }[] }
 const CONVERSATIONS_CHANGED = 'duckdock-conversations';
 const modeOf = (value: string | undefined): Mode => MODES.find((mode) => mode === value) ?? 'read';

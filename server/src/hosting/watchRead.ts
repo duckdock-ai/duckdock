@@ -73,6 +73,12 @@ export async function fetchBase(task: Task, pull: PullRequestRow): Promise<void>
   } catch (e) { throw new Error(access.hide(e instanceof Error ? e.message : String(e))); }
 }
 
+export async function holdsBase(task: Task): Promise<boolean> {
+  return git(task.worktree ?? '', 'merge-base', '--is-ancestor', baseRef(task), 'HEAD').then(() => true, () => false);
+}
+
+export const baseHead = (task: Task): Promise<string> => git(task.worktree ?? '', 'rev-parse', baseRef(task)).then((sha) => sha.trim());
+
 export async function mergeBase(task: Task, pull: PullRequestRow, limits: WatchLimits): Promise<BaseMerge> {
   const worktree = task.worktree ?? '';
   await fetchBase(task, pull);

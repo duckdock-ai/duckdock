@@ -7,8 +7,7 @@ description: The Week view shows how a week of a project went against the week b
 # How the week went
 
 <Label>Week</Label> on the rail shows one project over the last seven days, next to the week before. Every number is
-counted from what DuckDock recorded; no model is involved. You also get here from <Label>Week</Label> on the digest
-card of the <Label>For me</Label> page, and from a token budget notice.
+counted from what DuckDock recorded; no model is involved. You also get here from a token budget notice.
 
 <Label>← Earlier</Label> and <Label>Later →</Label> move a week at a time, up to twelve weeks back.
 

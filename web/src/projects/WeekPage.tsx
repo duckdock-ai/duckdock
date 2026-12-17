@@ -152,13 +152,13 @@ function TaskRows({ rows, onOpenTask }: { rows: { id: string; title: string; tai
 
 function Finished({ week, onOpenTask }: { week: Week; onOpenTask: (id: string) => void }) {
   const t = useT();
-  const rows = week.finished.slice(0, LISTED).map((f) => ({ key: f.id, id: f.id, title: f.title, tail: `${dateOf(t, f.at)} · ${hoursOf(t, (f.at - f.created) / HOUR_MS)}`, ...(f.merged ? { badge: t.digest.merged } : {}) }));
+  const rows = week.finished.slice(0, LISTED).map((f) => ({ key: f.id, id: f.id, title: f.title, tail: `${dateOf(t, f.at)} · ${hoursOf(t, (f.at - f.created) / HOUR_MS)}`, ...(f.merged ? { badge: t.week.merged } : {}) }));
   return <Panel title={t.week.finished}>{rows.length ? <TaskRows rows={rows} onOpenTask={onOpenTask} /> : <Text color="secondary">{t.week.none}</Text>}</Panel>;
 }
 
 function StuckList({ stuck, onOpenTask }: { stuck: Stuck[]; onOpenTask: (id: string) => void }) {
   const t = useT();
-  const rows = stuck.slice(0, LISTED).map((s, i) => ({ key: `${s.id}:${i}`, id: s.id, title: s.title, tail: s.why ? `${t.digest.how[s.how]}: ${s.why}` : t.digest.how[s.how] }));
+  const rows = stuck.slice(0, LISTED).map((s, i) => ({ key: `${s.id}:${i}`, id: s.id, title: s.title, tail: s.why ? `${t.week.how[s.how]}: ${s.why}` : t.week.how[s.how] }));
   return <Panel title={t.week.stuckTitle}>{rows.length ? <TaskRows rows={rows} onOpenTask={onOpenTask} /> : <Text color="secondary">{t.week.stuckNone}</Text>}</Panel>;
 }
 
