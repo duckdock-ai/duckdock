@@ -40,7 +40,10 @@ export interface Improvement {
   reason: string; result: string; decided_by: string | null; decided: number | null; run_id: string | null; created: number;
 }
 export type EvalCaseState = 'checking' | 'ready' | 'draft' | 'flaky';
-export interface EvalCaseCheck { name: string; command: string; files: string[] }
+export type EvalPathRule = 'not_called' | 'called' | 'at_most';
+export interface EvalCommandCheck { kind: 'command'; name: string; command: string; files: string[] }
+export interface EvalPathCheck { kind: 'path'; name: string; tool: string; rule: EvalPathRule; count: number; argument: string; equals: string }
+export type EvalCaseCheck = EvalCommandCheck | EvalPathCheck;
 export interface EvalCase {
   id: string; project_id: string; task_id: string | null; title: string; request: string; start_commit: string; started_at: number; checks: EvalCaseCheck[]; rubric: string[]; reference_files: string[];
   pipeline_id: string | null; agent_id: string | null; weighted: number; state: EvalCaseState; check_note: string; created: number; updated: number;

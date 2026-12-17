@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { addSpend, zeroSpend, type Spend } from './record.js';
+import type { ToolCall } from './lib/grade.js';
 
 const MS_PER_S = 1000;
 const ROUTE_EVENT = /chosen by|выбрал/;
@@ -84,6 +85,18 @@ function toolName(event: EventRow): string {
 export const runtimeCounts = (runs: RunRow[]) => count(runs.map((run) => run.runtime));
 
 export const toolCounts = (events: EventRow[]) => count(events.filter((e) => e.kind === 'tool').map(toolName));
+
+const callDetail = z.object({ tool: z.string(), input: z.record(z.string(), z.unknown()).default({}) });
+const parsedOr = (text: string): unknown => { try { return JSON.parse(text); } catch { return null; } };
+const agentCall = (event: EventRow): ToolCall => { const read = callDetail.safeParse(parsedOr(event.detail)); return read.success ? { who: 'agent', tool: read.data.tool, input: read.data.input } : { who: 'agent', tool: toolName(event), input: {} }; };
+const leadCall = (row: ChatRow): ToolCall => {
+  const text = row.text.trim();
+  const at = text.indexOf(' ');
+  const tool = at < 0 ? text : text.slice(0, at);
+  const input = z.record(z.string(), z.unknown()).safeParse(parsedOr(at < 0 ? '' : text.slice(at + 1)));
+  return { who: 'lead', tool, input: input.success ? input.data : {} };
+};
+export const toolCalls = (snap: Pick<Snapshot, 'events' | 'chat'>): ToolCall[] => [...snap.events.filter((e) => e.kind === 'tool').map(agentCall), ...snap.chat.filter((c) => c.role === 'tool').map(leadCall)];
 
 export const leadToolCounts = (chat: ChatRow[]) => count(chat.filter((c) => c.role === 'tool').map((c) => c.text.trim().split(/[\s(:]/)[0] ?? 'unknown'));
 
