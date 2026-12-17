@@ -1,3 +1,5 @@
+import { currentConversation } from '../src/db.js';
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
@@ -96,7 +98,7 @@ const { planOf } = await import('../src/agents/plan.shared.js');
 const { until } = await import('./instance.js');
 const DRAFT_WITHIN_MS = 2000;
 const operator = { kind: 'operator' } as const;
-const idle = async (id: string) => { while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (projectId: string) => { const id = currentConversation(projectId, signedBy()).id; while (chatBusy(id)) await new Promise((resolve) => setTimeout(resolve)); };
 const newProject = (name: string) => createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 
 test('a turn keeps thinking, text, steps with their results and the plan in order, and streams only what is new', async () => {
@@ -110,7 +112,7 @@ test('a turn keeps thinking, text, steps with their results and the plan in orde
   sendChat(project.id, 'Explore');
   await idle(project.id);
   stop();
-  const lines = listChat(project.id);
+  const lines = listChat(currentConversation(project.id, signedBy()).id);
   expect(lines.map((line) => line.role)).toEqual(['user', 'thinking', 'agent', 'tool', 'tool', 'plan', 'summary']);
   const sent = drafts.flatMap((draft) => draft.parts).filter((part) => part.kind === 'text').map((part) => part.delta).join('');
   expect(sent).toBe('Looking at the ');
@@ -123,7 +125,7 @@ test('a turn keeps thinking, text, steps with their results and the plan in orde
   expect(steps.map((step) => [step.line, step.ok])).toEqual([[read?.id ?? 0, true], [grep?.id ?? 0, false]]);
   expect(planOf(lines.find((line) => line.role === 'plan')?.text ?? '').map((item) => [item.text, item.state])).toEqual([['Read the code', 'completed'], ['Fix the bug', 'in_progress']]);
   expect(lines.some((line) => line.role === 'system')).toBe(false);
-  expect(liveTurnOf(project.id).parts).toEqual([]);
+  expect(liveTurnOf(currentConversation(project.id, signedBy()).id).parts).toEqual([]);
 });
 
 test('a checklist built with task tools goes on from the last plan, and a change of model is said in the chat', async () => {
@@ -132,7 +134,7 @@ test('a checklist built with task tools goes on from the last plan, and a change
   await idle(project.id);
   sendChat(project.id, 'Plan more');
   await idle(project.id);
-  const lines = listChat(project.id);
+  const lines = listChat(currentConversation(project.id, signedBy()).id);
   const plans = lines.filter((line) => line.role === 'plan');
   expect(plans).toHaveLength(2);
   expect(planOf(plans[1]?.text ?? '').map((item) => [item.text, item.state])).toEqual([['Read the code', 'completed'], ['Fix the bug', 'in_progress'], ['Ship it', 'completed']]);
@@ -149,13 +151,13 @@ test('what the lead is writing can be read back after the event stream drops, an
   await streamed;
   const deltas: string[] = [];
   const stop = onAnnounced({ chat_draft: (event) => { if (event.project_id === project.id) deltas.push(...event.parts.map((part) => part.delta)); } });
-  const parts = await until(async () => { const now = liveTurnOf(project.id).parts; return now.length ? now : undefined; }, DRAFT_WITHIN_MS, 'the live text');
+  const parts = await until(async () => { const now = liveTurnOf(currentConversation(project.id, signedBy()).id).parts; return now.length ? now : undefined; }, DRAFT_WITHIN_MS, 'the live text');
   stop();
   expect(deltas.join('')).not.toContain(KEY.slice(0, 20));
   expect(parts.map((part) => part.text)).toEqual(['Half of it, with [hidden key] inside and ']);
   release();
   await idle(project.id);
-  expect(liveTurnOf(project.id).parts).toEqual([]);
+  expect(liveTurnOf(currentConversation(project.id, signedBy()).id).parts).toEqual([]);
 });
 
 test('a message sent for after this turn waits in the queue marked so', async () => {
@@ -165,7 +167,7 @@ test('a message sent for after this turn waits in the queue marked so', async ()
   await streamed;
   sendChat(project.id, 'Then check the tests', { after: true });
   sendChat(project.id, 'And this at the next step');
-  expect(chatQueue(project.id).map((q) => [q.text, q.after])).toEqual([['Then check the tests', true], ['And this at the next step', false]]);
+  expect(chatQueue(currentConversation(project.id, signedBy()).id).map((q) => [q.text, q.after])).toEqual([['Then check the tests', true], ['And this at the next step', false]]);
   release();
   await idle(project.id);
 });
@@ -174,11 +176,11 @@ test('a failed answer is shown with its reason and Retry sends the same message 
   const project = newProject('Retry');
   sendChat(project.id, 'Fail once');
   await idle(project.id);
-  expect(listChat(project.id).map((line) => line.role)).toEqual(['user', 'failure']);
+  expect(listChat(currentConversation(project.id, signedBy()).id).map((line) => line.role)).toEqual(['user', 'failure']);
   await run(chatRetry, { project_id: project.id }, operator);
   await idle(project.id);
   expect(prompts.filter((one) => one.endsWith('Fail once'))).toHaveLength(2);
-  expect(listChat(project.id).map((line) => [line.role, line.role === 'user' ? line.text : ''])).toEqual([['user', 'Fail once'], ['summary', '']]);
+  expect(listChat(currentConversation(project.id, signedBy()).id).map((line) => [line.role, line.role === 'user' ? line.text : ''])).toEqual([['user', 'Fail once'], ['summary', '']]);
 });
 
 test('an answer that is ready is told only as a desktop notification', () => {

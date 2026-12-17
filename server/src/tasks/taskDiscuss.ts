@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { addChat, createConversation, epicTasks, getConversation, movedBy, setTask, updateConversation, type Status, type Task } from '../db.js';
+import { addChat, createConversation, epicTasks, getConversation, movedBy, seesConversation, setTask, updateConversation, type Status, type Task } from '../db.js';
+import { signedBy } from '../people/people.ee.js';
 import { CommandError, actorName, allows, define, personOf, type Actor } from '../platform/command.js';
 import { announce, queueChanged } from '../platform/lifecycle.js';
 import { m } from '../platform/i18n.js';
@@ -21,13 +22,13 @@ function hold(task: Task, actor: Actor): void {
   movedBy(task.id, moveOf(actor, m().whyDiscuss), () => setTask(task.id, { status: to, activity: '' }));
 }
 
-function threadFor(tasks: Task[], projectId: string): string {
+function threadFor(tasks: Task[], projectId: string, person: string): string {
   const [only] = tasks;
   const own = tasks.length === 1 && only?.conversation_id ? getConversation(only.conversation_id) : undefined;
-  if (own && !own.archived) return own.id;
-  const made = createConversation(projectId);
+  if (own && !own.archived && seesConversation(own, person)) return own.id;
+  const made = createConversation(projectId, person);
   updateConversation(made.id, { title: tasks.length === 1 && only ? only.title : m().discussMany(tasks.length) });
-  if (only && tasks.length === 1) setTask(only.id, { conversation_id: made.id }, false);
+  if (only && tasks.length === 1 && !own) setTask(only.id, { conversation_id: made.id }, false);
   return made.id;
 }
 
@@ -49,7 +50,7 @@ export const taskDiscuss = define({
     const results = tasks.map((task) => eachTask(task.id, () => hold(task, actor)));
     queueChanged();
     const talked = tasks.filter((task) => results.some((r) => r.id === task.id && r.ok));
-    const conversationId = threadFor(talked.length ? talked : tasks, projectId);
+    const conversationId = threadFor(talked.length ? talked : tasks, projectId, signedBy(personOf(actor)));
     const line = m().discussLine(whoOf(actor), (talked.length ? talked : tasks).map((task) => task.title));
     noteDecided(projectId, line);
     const said = addChat(projectId, 'system', line, { conversationId });
