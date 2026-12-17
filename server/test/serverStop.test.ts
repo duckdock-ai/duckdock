@@ -82,12 +82,13 @@ test.skipIf(process.platform === 'win32')('a program started while the server st
   writeFileSync(script, [
     `import { spawn } from 'node:child_process';`,
     `import { writeFileSync } from 'node:fs';`,
-    `import { holdChild, stopServer } from ${JSON.stringify(join(import.meta.dir, '../src/platform/serverStop.js'))};`,
+    `const [, , stopModule, pidPath] = process.argv;`,
+    `const { holdChild, stopServer } = await import(stopModule);`,
     `const start = () => { const child = spawn('sleep', ['300'], { detached: true, stdio: 'ignore' }); holdChild(child); return child; };`,
-    `start().once('exit', () => { writeFileSync(${JSON.stringify(pidFile)}, String(start().pid)); });`,
+    `start().once('exit', () => { writeFileSync(pidPath, String(start().pid)); });`,
     `await stopServer();`,
   ].join('\n'));
-  const stopper = Bun.spawn([process.execPath, script], { stdout: 'ignore', stderr: 'pipe' });
+  const stopper = Bun.spawn([process.execPath, script, join(import.meta.dir, '../src/platform/serverStop.js'), pidFile], { stdout: 'ignore', stderr: 'pipe' });
   expect(await Promise.race([stopper.exited, Bun.sleep(STOP_WAIT_MS).then(() => 'still running')])).toBe(CLEAN_EXIT);
   const late = Number(readFileSync(pidFile, 'utf8').trim());
   expect(await until(() => !alive(late), STOP_WAIT_MS)).toBe(true);
