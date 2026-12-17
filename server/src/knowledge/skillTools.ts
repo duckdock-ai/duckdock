@@ -24,7 +24,7 @@ const all = (args: Record<string, unknown>, ctx: ToolContext) => ({ name: str(ar
 const skillRead: DockTool = {
   name: 'skill_read',
   roles: ['work', 'review'],
-  description: 'Load a skill: its instructions and the list of its other files. Pass file to read one of those files. The skills attached to this work are listed in <available_skills>; skill_list shows the rest of the library.',
+  description: 'Load a skill, or one of its files with file. Attached skills are in <available_skills>; skill_list shows the rest.',
   inputSchema: { type: 'object', properties: { name: { type: 'string' }, file: { type: 'string', description: 'A path from the skill\'s file list; omit to get the skill itself' } }, required: ['name'] },
   run: (args, ctx) => {
     const skill = within(ctx, str(args.name));
@@ -81,7 +81,7 @@ const fileShape = { name: { type: 'string' }, file: { type: 'string', descriptio
 const skillWriteFile: DockTool = {
   name: 'skill_write_file',
   roles: ['work'],
-  description: 'Add or replace a supporting file of a skill the library owns. Use it for what is too long for SKILL.md: reference material, a template, a script. SKILL.md must say when to read the file.',
+  description: 'Add or replace a supporting file (reference, template, script) of a library skill; SKILL.md must say when to read it.',
   inputSchema: { type: 'object', properties: { ...fileShape, text: { type: 'string' } }, required: ['name', 'file', 'text'] },
   run: (args, ctx) => onceRead(ctx, str(args.name), () => execute(skillFileWrite, { name: str(args.name), file: str(args.file), text: typeof args.text === 'string' ? args.text : '', why: str(args.why), project_id: ctx.projectId }, agentActor(ctx))),
 };

@@ -58,7 +58,7 @@ const earlierAnswers = (given: unknown): EarlierAnswer[] => Object.entries(given
 const submitReview: DockTool = {
   name: 'submit_review',
   roles: ['review'],
-  description: 'Your verdict, once, at the end: this call moves the pipeline on, not your text. "pass": nothing to fix. "changes": findings to fix, each naming the file, the fault and the fix.',
+  description: 'Your verdict, once, at the end: pass, or changes with findings naming file, fault and fix. See duckdock-worker handing-in-work.md.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -108,7 +108,7 @@ const strings = (value: unknown): string[] => [...new Set((Array.isArray(value) 
 const reportResult: DockTool = {
   name: 'report_result',
   roles: ['work'],
-  description: 'Report what you did when the work is finished; the summary is read first. List only checks a tool call of yours ran, and whether each passed: DuckDock compares them with your calls, then runs the project check.',
+  description: 'Hand in finished work, once; list only checks your own tool calls ran. See duckdock-worker handing-in-work.md.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -153,7 +153,7 @@ const reportResult: DockTool = {
 const askOperator: DockTool = {
   name: 'ask_operator',
   roles: ['work', 'review'],
-  description: 'Ask the operator what only they can decide (a preference, a choice between designs), then end your turn: the task waits and the answer is your next message. Not for what the code can tell you: read it, or propose a study.',
+  description: 'Ask a person what only they can decide, then end your turn; the answer is your next message. See duckdock-worker asking-or-deciding.md.',
   inputSchema: { type: 'object', properties: { question: { type: 'string', description: 'The question, with the options you see and the one you recommend' } }, required: ['question'] },
   run: (args, ctx) => {
     if (!str(args.question)) return 'question is required';
