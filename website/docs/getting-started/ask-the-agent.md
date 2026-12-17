@@ -53,13 +53,14 @@ unsaved, you get an invitation to go instead.
 
 ## You decide how much it may do
 
-Each conversation has a mode, set with the menu at the input field. Only a person changes it.
+Each conversation has a mode, set with the switch above the input field. Only a person changes it, and a new
+conversation starts in <Label>Discuss</Label>.
 
 | Mode | What the lead agent may do |
 |---|---|
-| <Label>Look only</Label> | The agent reads and answers and changes nothing. It proposes no drafts either. |
-| <Label>Ask me</Label> | The agent asks you before every change. You answer <Label>Once</Label>, <Label>For this conversation</Label>, <Label>For the project</Label>, <Label>Always for me</Label> or <Label>Refuse</Label>. If you are away, the question waits for you under <Label>For me</Label>. |
-| <Label>Auto</Label> | The agent works on its own and asks only before removing something and before your decisions. This is the default. |
+| <Label>Discuss</Label> | The agent reads and proposes. What it would change comes as one card with the list of changes and a <Label>Do it</Label> button, which runs them once. |
+| <Label>Plan</Label> | The agent makes drafts: you see each change in its real form and save it or say what to change. |
+| <Label>Do</Label> | The agent works on its own and asks only before removing something and before your decisions. |
 
 Rules that hold in every mode:
 

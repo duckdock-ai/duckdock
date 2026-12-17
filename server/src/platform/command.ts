@@ -18,6 +18,10 @@ export class ConsentNeeded extends Error {
   constructor(readonly command: string, readonly input: unknown, readonly lasting: boolean, readonly risk: ConsentRisk) { super(command); }
 }
 
+export class ProposeInstead extends Error {
+  constructor(readonly command: string, readonly input: unknown) { super(command); }
+}
+
 export interface PersonRef { id: string; name: string; effects: Effect[]; manage: boolean }
 
 export const agentActor = (run: { author: string; projectId: string; taskId: string | null }): Actor => ({ kind: 'agent', name: run.author, projectId: run.projectId, taskId: run.taskId });
@@ -68,10 +72,10 @@ export function touched(actor: Actor, touches: Touch[], done?: Done) {
 }
 
 let forbids = () => 'forbidden';
-let readOnly = (name: string) => `read only: ${name}`;
 let draftOnly = (name: string) => `draft first: ${name}`;
+const planOnly = (name: string) => `This conversation is in Plan: "${name}" was not run. Propose the change with draft, so the person sees it and saves it or says what to change.`;
 let ruleRefused = (name: string, use: RuleUse) => `a rule may not run ${name} (${use})`;
-export function onForbid(text: () => string, onlyReads: (name: string) => string, onlyDrafted: (name: string) => string, notForRules: (name: string, use: RuleUse) => string) { forbids = text; readOnly = onlyReads; draftOnly = onlyDrafted; ruleRefused = notForRules; }
+export function onForbid(text: () => string, onlyDrafted: (name: string) => string, notForRules: (name: string, use: RuleUse) => string) { forbids = text; draftOnly = onlyDrafted; ruleRefused = notForRules; }
 export const forbiddenText = () => forbids();
 
 export function define<I, O>(c: Command<I, O>): Command<I, O> {
@@ -94,12 +98,14 @@ function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?
   const grants = grantsOf(command.grants, input);
   const use = leadUseOf(command, grants);
   if (use === 'never') throw new CommandError('forbidden', forbids());
-  if (command.effect !== 'read' && actor.mode === 'read') throw new CommandError('forbidden', readOnly(command.name));
-  const needs = use === 'ask' || (command.effect !== 'read' && actor.mode === 'ask');
-  if (!needs || actor.confirmed?.()) return;
+  const changes = command.effect !== 'read';
+  if (actor.confirmed?.() || (!changes && use !== 'ask')) return;
   const outer = outerCall.getStore() ?? { name: command.name, input };
+  if (changes && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
   if (consented.getStore() === outer.name || actor.agreed?.(outer.name)) return;
-  throw new ConsentNeeded(outer.name, outer.input, use !== 'ask', grants ? 'grants' : command.effect);
+  if (changes && actor.mode === 'ask') throw new CommandError('forbidden', planOnly(outer.name));
+  if (use !== 'ask') return;
+  throw new ConsentNeeded(outer.name, outer.input, false, grants ? 'grants' : command.effect);
 }
 
 function formOf<I, O>(command: Command<I, O>, input: unknown): DraftForm | null {

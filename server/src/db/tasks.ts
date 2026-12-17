@@ -6,6 +6,7 @@ import { orm } from './connection.js';
 import { events, runs, tasks, type Status, type Task, type TaskKind } from './schema/index.js';
 import { taskNeeds, taskReport, waitEnds, type TaskReport } from '../shapes/pipeline.shared.js';
 import { MOVER, STATUS_EVENT } from '../shapes/taskMoves.shared.js';
+import { epicState, shownState } from '../shapes/taskStates.shared.js';
 import { m } from '../platform/i18n.js';
 import { redacted } from '../platform/redact.js';
 
@@ -21,7 +22,7 @@ export function addEvent(taskId: string, kind: string, actor: string, text: stri
   return event;
 }
 
-export interface Mover { by: string; why: string; skips?: boolean; person?: boolean }
+export interface Mover { by: string; why: string; skips?: boolean; person?: boolean; behalf?: string }
 const movers = new Map<string, Mover>();
 export function movedBy<T>(taskId: string, mover: Mover, work: () => T): T {
   if (movers.has(taskId)) return work();
@@ -36,8 +37,9 @@ function noteMove(task: Task, from: Status, given?: Mover) {
   const skips = mover.skips === true;
   const person = mover.person === true;
   const names = m().statusNames;
-  const who = mover.by === MOVER.dock ? m().moverDock : mover.by === MOVER.lead ? m().moverLead : mover.by === MOVER.person ? m().moverPerson : mover.by;
-  addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips, person }) });
+  const lead = mover.behalf ? m().moverLeadFor(mover.behalf) : m().moverLead;
+  const who = mover.by === MOVER.dock ? m().moverDock : mover.by === MOVER.lead ? lead : mover.by === MOVER.person ? m().moverPerson : mover.by;
+  addEvent(task.id, STATUS_EVENT, mover.by, m().statusMoved(who, names[from], names[task.status], mover.why, skips), { detail: JSON.stringify({ from, to: task.status, by: mover.by, why: mover.why, skips, person, ...(mover.behalf ? { behalf: mover.behalf } : {}) }) });
   told('taskMoved', { taskId: task.id, from, to: task.status, by: mover.by });
 }
 
@@ -50,12 +52,20 @@ export function noteReport(taskId: string, part: TaskReport) {
 export const epicTasks = (epicId: string): Task[] => orm.select().from(tasks).where(eq(tasks.parent_id, epicId)).orderBy(asc(tasks.created)).all();
 export const releaseTasks = (releaseId: string): Task[] => orm.select().from(tasks).where(eq(tasks.release_id, releaseId)).orderBy(asc(tasks.created)).all();
 export const waitingOn = (id: string): Task[] => orm.select().from(tasks).where(like(tasks.needs, `%"${id}"%`)).all();
+const FOLLOWED: Status[] = ['backlog', 'done'];
 function syncEpic(epicId: string) {
   const epic = getTask(epicId);
-  const children = epicTasks(epicId);
-  if (!epic || !children.length) return;
-  const done = children.every((t) => t.status === 'done');
-  if (done !== (epic.status === 'done')) setTask(epic.id, { status: done ? 'done' : 'backlog' });
+  if (!epic) return;
+  const state = epicState(epicTasks(epicId));
+  const was = shownState(epic);
+  const status: Status = state === 'done' ? 'done' : state && FOLLOWED.includes(epic.status) ? 'backlog' : epic.status;
+  if (state === epic.epic_state && status === epic.status) return;
+  const task = orm.update(tasks).set({ epic_state: state, status, updated: Date.now() }).where(eq(tasks.id, epic.id)).returning().get();
+  if (!task) return;
+  const now = shownState(task);
+  if (now !== was) addEvent(task.id, STATUS_EVENT, MOVER.dock, m().statusMoved(m().moverDock, m().statusNames[was], m().statusNames[now], m().whyEpicFollows, false), { detail: JSON.stringify({ from: was, to: now, by: MOVER.dock, why: m().whyEpicFollows, skips: false, person: false }) });
+  if (status !== epic.status) told('taskMoved', { taskId: task.id, from: epic.status, to: status, by: MOVER.dock });
+  announce({ type: 'task', task });
 }
 export const waitsFor = (task: Pick<Task, 'needs' | 'stage_id'>): Task[] => taskNeeds(task).map((id) => getTask(id)).filter((t): t is Task => !!t && !waitEnds(task, t));
 export const readyTasks = (projectId: string): Task[] =>
@@ -69,6 +79,7 @@ export function createTask(t: { project_id: string; title: string; description?:
   told('taskCreated', { taskId: task.id });
   return task;
 }
+const movesEpic = (f: TaskChange) => f.status !== undefined || f.parent_id !== undefined || f.archived !== undefined;
 export function setTask(id: string, f: TaskChange, touch = true): Task | undefined {
   const was = f.parent_id === undefined && f.status === undefined ? undefined : getTask(id);
   const left = f.parent_id === undefined ? null : was?.parent_id ?? null;
@@ -78,7 +89,7 @@ export function setTask(id: string, f: TaskChange, touch = true): Task | undefin
   if (task && was && was.status !== task.status) noteMove(task, was.status);
   if (task) announce({ type: 'task', task });
   if (left && left !== task?.parent_id) syncEpic(left);
-  if (task?.parent_id && (f.status !== undefined || f.parent_id !== undefined)) syncEpic(task.parent_id);
+  if (task?.parent_id && movesEpic(f)) syncEpic(task.parent_id);
   return task;
 }
 export function claimTask(id: string, activity: string): Task | undefined {
