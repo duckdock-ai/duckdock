@@ -5,27 +5,26 @@ import { notifySave, notifySettings, notifyTest } from '../notify/notifyCommands
 import { digestSend, digestToday } from '../notify/digest.js';
 import { reportWeek } from '../notify/week.js';
 import { reportState } from '../notify/projectState.js';
-import { chatBusy, chatHeld, chatQueue, personConversation } from '../chat/chat.js';
+import { chatBusy, personConversation } from '../chat/chat.js';
 import { signedBy } from '../people/people.ee.js';
-import { chatQuestion } from '../chat/chatQuestions.js';
 import { conversationRemember } from '../chat/remember.js';
 import { personNoteAdd, personNoteRemove, personNotesList } from '../chat/personNotes.js';
 import { chatRestore, chatRetry, chatRewind, conversationFork } from '../chat/branch.js';
-import { liveTurnOf } from '../chat/liveTurn.js';
-import { asidesOf, chatAside, chatAsideDismiss } from '../chat/aside.js';
+import { chatAside, chatAsideDismiss } from '../chat/aside.js';
 import { contextOf } from '../chat/context.js';
 import { draftDiscard, draftSave } from '../chat/drafts.js';
 import { proposalRun } from '../chat/proposals.js';
 import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatResolveUnknown, chatSend, chatSendNow, chatStop, chatUnqueue, conversationDelete, conversationOpen, conversationUpdate, noticeRead } from '../chat/chatCommands.js';
 import { CommandError, personOf, run } from '../platform/command.js';
-import { currentConversation, listChat, listConversations } from '../db.js';
+import { taskTalk, taskThread } from '../chat/taskThread.js';
+import { conversationShown } from '../chat/chatShown.js';
+import { currentConversation, listConversations } from '../db.js';
 import { HTTP, body, command, type Env } from '../platform/http.js';
 
 export function chatRoutes(app: Hono<Env>): void {
-  app.get('/api/projects/:id/chat', (c) => {
-    const open = personConversation(c.req.param('id'), personOf(c.get('actor')));
-    return c.json({ messages: listChat(open.id), busy: chatBusy(open.id), question: chatQuestion(open.id), queued: chatQueue(open.id), held: chatHeld(open.id), rewound: open.rewound > 0, conversation: open.id, mode: open.mode, shared: open.shared === 1, mine: open.person_id === signedBy(personOf(c.get('actor'))), asides: asidesOf(open.id), live: liveTurnOf(open.id) });
-  });
+  app.get('/api/projects/:id/chat', (c) => c.json(conversationShown(personConversation(c.req.param('id'), personOf(c.get('actor'))), c.get('actor'))));
+  app.get('/api/tasks/:id/thread', (c) => command(c, taskThread, { id: c.req.param('id') }));
+  app.post('/api/tasks/:id/talk', async (c) => command(c, taskTalk, { ...(await body(c)), id: c.req.param('id') }));
   app.post('/api/projects/:id/chat/aside', async (c) => command(c, chatAside, { ...(await body(c)), project_id: c.req.param('id') }));
   app.delete('/api/projects/:id/chat/aside/:aid', (c) => command(c, chatAsideDismiss, { project_id: c.req.param('id'), id: c.req.param('aid') }));
   app.post('/api/projects/:id/chat/compact', (c) => command(c, chatCompact, { project_id: c.req.param('id') }));
