@@ -273,6 +273,14 @@ button.run-row:hover b { color: var(--color-accent); }
 .plan-item.completed .plan-text { color: var(--color-text-secondary); text-decoration: line-through; text-decoration-color: var(--color-border-emphasized); }
 .plan-item.in_progress .plan-mark { border-color: var(--color-accent); color: var(--color-accent); }
 .plan-item.in_progress .plan-text { font-weight: 500; }
+
+.full-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pan-zoom { position: relative; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; background: var(--color-background-body); outline: none; }
+.pan-zoom:active { cursor: grabbing; }
+.pan-zoom:focus-visible { box-shadow: inset 0 0 0 2px var(--color-accent); }
+.pan-zoom-layer { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; }
+.pan-zoom-layer > svg { display: block; }
+.pan-zoom-tools { position: absolute; inset-block-end: var(--spacing-3); inset-inline-start: var(--spacing-3); display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-1); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-surface); }
 .coach { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .coach-ring { position: absolute; border-radius: var(--radius-container); box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 9999px color-mix(in srgb, var(--color-background-body) 55%, transparent); transition: top 260ms var(--intro-ease, ease), left 260ms var(--intro-ease, ease), width 260ms var(--intro-ease, ease), height 260ms var(--intro-ease, ease); }
 .coach-card { position: absolute; pointer-events: auto; display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-card); box-shadow: var(--shadow-high); animation: coach-in 260ms ease-out both; transition: top 260ms ease, left 260ms ease; }

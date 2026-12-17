@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
 import type { ChartBug, Statechart } from '../../../server/src/shapes/statechart.shared';
+import { ExpandButton, FullScreen } from '../platform/FullScreen';
 import { useT } from '../platform/i18n';
+import { PanZoom } from '../platform/PanZoom';
 import { BOX, FLOW, LINE_HEIGHT, layOut, type Arrow, type Flow, type Box, type Laid, type Point } from './chartLayout';
 
 const CORNER = 8;
@@ -91,13 +93,16 @@ function ArrowShape({ arrow, hot }: { arrow: Arrow; hot: boolean }) {
   );
 }
 
-function Canvas({ chart, laid, shown, plain, picking }: { chart: Statechart; laid: Laid; shown: ChartBug | null; plain: boolean; picking?: Picking }) {
-  const t = useT();
+function chartFrame(chart: Statechart, laid: Laid, plain: boolean) {
   const together = chart.regions.length > 1 && !plain;
   const pad = together ? FRAME : 0;
   const head = together ? FRAME_HEAD : 0;
-  const width = laid.width + pad * HALF;
-  const height = laid.height + pad + head;
+  return { together, pad, head, width: laid.width + pad * HALF, height: laid.height + pad + head };
+}
+
+function Canvas({ chart, laid, shown, plain, picking }: { chart: Statechart; laid: Laid; shown: ChartBug | null; plain: boolean; picking?: Picking }) {
+  const t = useT();
+  const { together, pad, head, width, height } = chartFrame(chart, laid, plain);
   const hot = new Set(shown?.path ?? (picking?.picked ? [picking.picked] : []));
   const order = [BOX.region, BOX.parent, BOX.state, BOX.start];
   const boxes = [...laid.boxes].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
@@ -153,10 +158,22 @@ export function StatechartView({ chart, plain = false, picking }: { chart: State
   const t = useT();
   const laid = useLayout(chart, plain ? FLOW.right : FLOW.down);
   const [shown, setShown] = useState<ChartBug | null>(null);
+  const [full, setFull] = useState(false);
+  const drawn = laid ? <Canvas chart={chart} laid={laid} shown={shown} plain={plain} picking={picking} /> : null;
   return (
     <div className="sc">
-      <div className="sc-canvas">{laid ? <Canvas chart={chart} laid={laid} shown={shown} plain={plain} picking={picking} /> : <div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.drawing}</Text></div>}</div>
+      <div className="sc-canvas">{drawn ?? <div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.drawing}</Text></div>}</div>
+      {drawn && <span className="sc-expand"><ExpandButton full={false} onFull={setFull} /></span>}
       <Legend chart={chart} shown={shown} onShow={setShown} />
+      {laid && (
+        <FullScreen isOpen={full} onClose={() => setFull(false)} label={chart.title}>
+          <div className="sc full">
+            <span className="sc-expand"><ExpandButton full onFull={setFull} /></span>
+            <PanZoom size={chartFrame(chart, laid, plain)} label={chart.title}>{drawn}</PanZoom>
+            <Legend chart={chart} shown={shown} onShow={setShown} />
+          </div>
+        </FullScreen>
+      )}
     </div>
   );
 }

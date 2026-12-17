@@ -18,7 +18,7 @@ export const AGENTS_ONLY: readonly TaskState[] = ['running', 'review'];
 export const personMoves = (from: TaskState): readonly TaskState[] => PERSON_MOVES[from];
 export const leadMoves = (from: TaskState): readonly TaskState[] => PERSON_MOVES[from].filter((to) => LEAD_MOVES.includes(to));
 
-export interface StatusMove { from: TaskState; to: TaskState; by: string; why: string; skips: boolean; person: boolean }
+export interface StatusMove { from: TaskState; to: TaskState; by: string; why: string; skips: boolean; person: boolean; behalf: string }
 
 export function readMove(detail: string | null | undefined): StatusMove | null {
   let read: unknown;
@@ -30,7 +30,8 @@ export function readMove(detail: string | null | undefined): StatusMove | null {
   const why = 'why' in read && typeof read.why === 'string' ? read.why : '';
   const skips = 'skips' in read && read.skips === true;
   const person = 'person' in read && read.person === true;
-  return { from, to, by, why, skips, person };
+  const behalf = 'behalf' in read && typeof read.behalf === 'string' ? read.behalf : '';
+  return { from, to, by, why, skips, person, behalf };
 }
 
 export const STATUS_EVENT = 'status';

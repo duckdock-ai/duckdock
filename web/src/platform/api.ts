@@ -8,7 +8,7 @@ import type { StepSection } from '../../../server/src/shapes/steps.shared';
 import { START, PASS, STOPPED_STATUS, taskNeeds as needsOf, waitEnds, type PipelineLayout, type Stage } from '../../../server/src/shapes/pipeline.shared';
 import type { StepPins } from '../../../server/src/shapes/trial.shared';
 import type { PullShown } from '../../../server/src/shapes/pulls.shared';
-import type { ProjectStatus, TaskState } from '../../../server/src/shapes/taskStates.shared';
+import { shownState, type ProjectStatus, type TaskState } from '../../../server/src/shapes/taskStates.shared';
 import type { WatchShown } from '../../../server/src/shapes/pullWatch.shared';
 export type { StepPin, StepPins, Trial, TrialStep, Outdated } from '../../../server/src/shapes/trial.shared';
 import { authorService, refOf, wordsIn, type ProductSpec, type ServiceAction, type ServiceEvent, type ServiceSpec, type Surface } from '../../../server/src/services/services.shared';
@@ -113,6 +113,7 @@ export interface Task { place_id?: string | null; placed_on?: string | null; pag
   needs?: string;
   kind?: 'task' | 'epic';
   parent_id?: string | null;
+  epic_state?: Status | null;
   criteria?: string;
   report?: string;
   status_id?: string;
@@ -169,10 +170,11 @@ export interface ViewSettings { layout: 'board' | 'table'; group: string; filter
 export interface SavedView { id: string; project_id: string; collection: string; name: string; position: number; settings: ViewSettings }
 
 export { TASK_STATES as STATES, STATUS_COLORS, type ProjectStatus } from '../../../server/src/shapes/taskStates.shared';
+export { shownState };
 export function statusesOf(project: Pick<Project, 'statuses'> | undefined): ProjectStatus[] {
   try { const v: unknown = JSON.parse(project?.statuses || '[]'); return Array.isArray(v) ? (v as ProjectStatus[]) : []; } catch { return []; }
 }
-export const taskStatus = (task: Pick<Task, 'status' | 'status_id'>, list: ProjectStatus[]) => list.find((s) => s.id === task.status_id) ?? list.find((s) => s.state === task.status);
+export const taskStatus = (task: Pick<Task, 'status' | 'status_id' | 'kind' | 'epic_state'>, list: ProjectStatus[]) => list.find((s) => s.id === task.status_id) ?? list.find((s) => s.state === shownState(task));
 export const isLanding = (status: ProjectStatus, list: ProjectStatus[]) => list.find((s) => s.state === status.state)?.id === status.id;
 
 export { REQUEST_HEADER };
@@ -193,7 +195,7 @@ export const tellTask = (task: Pick<Task, 'id' | 'decides'>, text: string) => (t
 export const moveTaskTo = (task: Pick<Task, 'id'>, status: Status) => api<Task>(`/tasks/${task.id}`, 'PATCH', { status });
 export { AGENTS_ONLY, MOVER, personMoves, readMove, STATUS_EVENT, type StatusMove } from '../../../server/src/shapes/taskMoves.shared';
 
-export interface ChatLine { id: number; project_id: string; ts: number; role: 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up' | 'interrupted' | 'action'; text: string; images: string; uuid?: string | null; outcome: string }
+export interface ChatLine { id: number; project_id: string; ts: number; role: 'user' | 'agent' | 'thinking' | 'tool' | 'plan' | 'system' | 'decision' | 'shell' | 'failure' | 'summary' | 'waiting' | 'knowledge' | 'follow_up' | 'interrupted' | 'action' | 'proposal'; text: string; images: string; uuid?: string | null; outcome: string }
 export interface Decision { task_id: string; summary: string; options: { label: string; action: string; comment: string }[]; chosen: number | null; result: string | null; outdated?: boolean }
 export function decisionOf(line: ChatLine): Decision | null {
   try {

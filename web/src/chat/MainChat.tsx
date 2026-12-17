@@ -20,6 +20,7 @@ import { useFeedWindow } from '../platform/useFeedWindow';
 import { AnswerParts, LivePart } from './Answer';
 import { WorkingLine } from './Working';
 import { JumpLatest, StickyPrompt } from './Navigation';
+import { ModeSwitch } from './ModeSwitch';
 import { useConversation, type Conversation, type Queued, type Taken } from './conversation';
 import { keepPrompt, usePromptHistory } from './promptHistory';
 import { useAnsweredNotice } from './answered';
@@ -332,6 +333,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
               </>
             ) : undefined}
             footerActions={<ComposerTools context={context} voice={voice} onAttach={() => picker.current?.click()} onAside={() => setDraft((d) => (d.startsWith(ASIDE_WORD) ? d : `${ASIDE_WORD}${d}`))} onSettings={onSettings} />}
+            headerActions={<ModeSwitch projectId={project.id} conversation={chat.conversation} notify={notify} />}
           />
         }
       >
