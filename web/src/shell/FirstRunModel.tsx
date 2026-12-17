@@ -11,6 +11,7 @@ import { ServiceIcon } from '../platform/ServiceIcon';
 import { complete, draftFor, isFailure, nameOf, saveAndCheck, useOffered, WayChoice, WayFields, type Done, type Draft, type Offered } from '../settings/Models';
 import { ModelChips } from './ModelChips';
 import { Decoded } from './Decoded';
+import { StepNav, type StepMoves } from './FirstRunFrame';
 
 type Notify = (m: string) => void;
 type Phase = { at: 'pick' } | { at: 'form'; offered: Offered; draft?: Draft } | { at: 'checking'; offered: Offered } | { at: 'done'; offered: Offered; draft: Draft; done: Done };
@@ -99,7 +100,7 @@ function Failed({ done, onFix, onOther }: { done: Done; onFix: () => void; onOth
   );
 }
 
-function Connected({ name, detail, onNext }: { name: string; detail: string; onNext: () => void }) {
+function Connected({ name, detail }: { name: string; detail: string }) {
   const t = useT();
   return (
     <div className="intro-moment">
@@ -107,26 +108,24 @@ function Connected({ name, detail, onNext }: { name: string; detail: string; onN
       <Decoded text={t.firstRun.connected(name)} />
       <Text type="supporting" color="secondary">{t.firstRun.replied}</Text>
       {detail && <code className="intro-reply">{detail}</code>}
-      <Button variant="primary" size="lg" label={t.firstRun.continue} onClick={onNext} />
     </div>
   );
 }
 
-function Working({ connections, onNext, onAnother }: { connections: Connection[]; onNext: () => void; onAnother: () => void }) {
+function Working({ connections, onAnother }: { connections: Connection[]; onAnother: () => void }) {
   const t = useT();
   return (
     <div className="intro-card intro-working">
       <span className="intro-overline">{t.firstRun.working}</span>
       <div className="intro-chips"><ModelChips connections={connections} /></div>
       <div className="intro-actions">
-        <Button variant="ghost" label={t.firstRun.another} onClick={onAnother} />
-        <Button variant="primary" label={t.firstRun.continue} onClick={onNext} />
+        <Button variant="secondary" label={t.firstRun.another} onClick={onAnother} />
       </div>
     </div>
   );
 }
 
-export function ModelStep({ connections, onNext, notify }: { connections: Connection[]; onNext: () => void; notify: Notify }) {
+function ModelBody({ connections, notify }: { connections: Connection[]; notify: Notify }) {
   const t = useT();
   const [offered, reload] = useOffered();
   const [phase, setPhase] = useState<Phase>({ at: 'pick' });
@@ -146,11 +145,11 @@ export function ModelStep({ connections, onNext, notify }: { connections: Connec
     setPhase({ at: 'pick' });
     if (drop) void api(`/connections/${drop}`, 'DELETE').catch((e: Error) => notify(e.message));
   };
-  if (phase.at === 'done' && phase.done.ok) return <Connected name={nameOf(t, phase.offered)} detail={phase.done.detail} onNext={onNext} />;
+  if (phase.at === 'done' && phase.done.ok) return <Connected name={nameOf(t, phase.offered)} detail={phase.done.detail} />;
   if (phase.at === 'done') return <Failed done={phase.done} onFix={() => setPhase({ at: 'form', offered: phase.offered, draft: phase.draft })} onOther={other} />;
   if (phase.at === 'checking') return <div className="intro-card intro-checking" role="status"><LeadBlob size={CHECKING_DUCK} busy saying="" /><span><Text weight="semibold">{t.firstRun.checking(nameOf(t, phase.offered))}</Text><Text type="supporting" color="secondary">{t.firstRun.checkingNote}</Text></span></div>;
   if (phase.at === 'form') return <KeyForm key={phase.offered.id} offered={phase.offered} kept={phase.draft} made={made?.id ?? null} locked={!!made?.fresh} onBack={other} onCheck={(draft) => check(phase.offered, draft)} onAccount={reload} notify={notify} />;
-  if (working.length && !adding) return <Working connections={working} onNext={onNext} onAnother={() => setAdding(true)} />;
+  if (working.length && !adding) return <Working connections={working} onAnother={() => setAdding(true)} />;
   if (!offered) return <Text color="secondary">{t.common.loading}</Text>;
   const pick = (p: Offered) => {
     const waiting = connections.find((c) => c.provider === p.id && !c.ok);
@@ -158,4 +157,15 @@ export function ModelStep({ connections, onNext, notify }: { connections: Connec
     setPhase({ at: 'form', offered: p });
   };
   return <Picker offered={offered} onPick={pick} />;
+}
+
+export function ModelStep({ connections, nav, notify }: { connections: Connection[]; nav: StepMoves; notify: Notify }) {
+  const t = useT();
+  const done = connections.some((c) => c.ok);
+  return (
+    <>
+      <ModelBody connections={connections} notify={notify} />
+      <StepNav nav={{ onBack: nav.onBack, onLater: done ? null : nav.onNext, next: done ? { label: t.firstRun.onboard.next, onClick: nav.onNext } : null }} />
+    </>
+  );
 }

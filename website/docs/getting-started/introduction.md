@@ -1,15 +1,22 @@
 ---
 title: The introduction
 sidebar_label: The introduction
-description: The first run of DuckDock walks you through four steps, welcome, a model, a project and the first work, in a couple of minutes.
+description: The first run of DuckDock walks you through a model, a project, knowledge and a last check, with a live preview of what is set up.
 ---
 
 # The introduction
 
-The first time DuckDock opens, with no project yet, it shows an introduction over the working area. It has
-four steps, shown at the top: <Label>Welcome</Label>, <Label>Model</Label>, <Label>Project</Label> and
-<Label>First work</Label>. The rail on the left stays live the whole time, and <Label>Skip the introduction</Label>
-leaves it at any step.
+The first time DuckDock opens, with no project yet, it shows an introduction over the working area. After the
+welcome come four steps: <Label>Model</Label>, <Label>Project</Label>, <Label>Knowledge</Label> and
+<Label>Ready</Label>. Each step is a short column on the left (the step, one line of explanation, the controls,
+<Label>Back</Label> and <Label>Next</Label>) with a live preview on the right that shows what is already set up:
+the connected models, the project and its process file, the documents agents will read. Below 1024 pixels the
+preview moves under the step.
+
+Every step has <Label>Later</Label>: nothing here has to be set by hand, and the lead agent can set up the rest
+when the work needs it. The segments at the top show which steps are done and open any of them;
+<Label>Skip the introduction</Label> leaves it at any step. Coming back in the same browser opens the step you
+left.
 
 ## 1. Welcome
 
@@ -38,22 +45,18 @@ are under <Label>Other providers</Label>. Pick one, fill in what its form asks (
 or an address and models for your own server) and press <Label>Connect and check</Label>. DuckDock sends one short
 request and waits for a real reply:
 
-- **Connected:** <Label>The model replied, agents can work</Label>. <Label>Continue</Label> goes on.
+- **Connected:** <Label>The model replied, agents can work</Label>, and the model shows in the preview. <Label>Next</Label> goes on.
 - **Failed:** the reason is named in one line, with the details folded under it.
   <Label>Fix and check again</Label> retries the same connection; <Label>Pick another provider</Label> removes the
   failed one and returns to the list.
 
-<Label>I’ll connect a model later</Label> skips this step. Agents then wait until a model is connected under
+<Label>Later</Label> skips this step. Agents then wait until a model is connected under
 <Label>Settings › Models</Label>. What each provider needs, and the context window a local model must have, is in
 [Providers and local models](../guides/providers-and-local-models.md).
 
 ## 3. Add your first project
 
-Show DuckDock your code. Above the sources, <Label>Where your code lives</Label> offers to connect GitHub, GitLab or your
-own GitLab in one click, so agents can open pull requests, read issues and clone private repositories. For
-GitHub you install the DuckDock app on the repositories you choose; for GitLab you confirm a short code. You
-can do that later under <Label>Settings › Accounts</Label>. The steps are in
-[Code hosts and services](../using/code-hosts-and-services.md).
+Show DuckDock your code:
 
 | Source | What it is |
 |---|---|
@@ -62,29 +65,36 @@ can do that later under <Label>Settings › Accounts</Label>. The steps are in
 | <Label>By address</Label> | Clone any git address. |
 | <Label>Without a folder</Label> | For research and analysis: DuckDock keeps the files itself. |
 
-When you pick a folder or type an address, DuckDock reads where the code lives: whether it is a repository,
-its remotes and their host. If the host is GitHub or GitLab and there is no working connection for it yet, the
-form offers to connect it, with the address already filled in. A clone through a connection needs no sign-in
-of git on this machine.
+When the project is there, the preview shows its folder, branch and remotes, and the step asks how the project
+starts:
+
+- <Label>Start from scratch</Label>: tasks go to one agent, and the lead agent builds a pipeline when you need one.
+- <Label>Use the process file in the repo</Label>: offered when the repository holds `.duckdock/process.yaml` on
+  its main branch, and chosen for you then. The preview shows the file; the step lists what the project will get
+  (pipelines, agents, statuses, rules, permissions), tried without changing anything, with changes that widen
+  what agents may do marked. <Label>Use the file and go on</Label> brings it in. The repository stays the source
+  of truth: when the file changes on the main branch, DuckDock offers to take the change. See
+  [The process file](../reference/process-file.md).
 
 What each source becomes is described in [First project](./first-project.md).
 
-## 4. First work
+## 4. Knowledge
 
-The last step shows what is connected and the three agents that are ready: Coder, Reviewer and Researcher,
-each with the line the lead agent picks it by. There is no pipeline yet: each task goes to one agent, and you
-build pipelines yourself or with the lead agent when you want more steps. Three ways into real work:
+The documents of the repository agents can search (the README and `docs/` in every format DuckDock reads), the
+search terms a small model writes for them, and search by meaning with a model on this machine. The preview
+lists the documents that will be read, and after <Label>Next</Label> the ones that were read.
 
-- <Label>Discuss a task</Label>. The lead agent says briefly what it sees in the repository, asks what you want
-  done and creates the task.
-- <Label>Build a pipeline</Label>. The lead agent asks how your team works (who writes code, who reviews, what
-  must pass before a merge, where a person decides) and shows the pipeline as a draft. It is saved when you say
-  yes. See [Drafts](../concepts/drafts.md).
-- <Label>Create task</Label>. Describe the work yourself; it lands in the backlog, and you start it when you are
-  ready.
+## 5. Ready
 
-Optional steps that make agents stronger (search by meaning in knowledge, the code map for more languages) are
-folded under <Label>Make agents stronger</Label>. <Label>I’ll look around myself</Label> closes the introduction.
+<Label>DuckDock is ready</Label> lists what was checked: <Label>Model connected</Label>, <Label>Project</Label>,
+<Label>Knowledge indexed</Label> and <Label>Git host reachable</Label>. <Label>Test</Label> sends a real request
+where a test exists: one short request to the model, one to the code host connection. A step that is missing
+has a button that opens it.
+
+<Label>Default model setup</Label> picks how hard the lead agent thinks: <Label>Higher quality</Label> sets its
+effort to high, <Label>Lower cost</Label> to low. It is the same effort as in the model menu of the chat.
+
+<Label>Open the project</Label> closes the introduction and opens the board with the lead agent beside it.
 
 ## Coming back to it
 
