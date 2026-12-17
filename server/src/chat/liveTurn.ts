@@ -3,15 +3,16 @@ import type { Pulse } from '../agents/pulse.shared.js';
 import { announce } from '../platform/bus.js';
 import { redacted } from '../platform/redact.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
+import type { Lane } from './chatQuestions.js';
 import { NO_LIVE, withDeltas, withoutSettled, type DraftDelta, type DraftKind, type LiveTurn, type TurnStatus } from './turnParts.shared.js';
 
 const DRAFT_INTERVAL_MS = 80;
 const TRAILING_WORD = /\S+$/;
 const shownOf = (text: string) => redacted(text.replace(TRAILING_WORD, ''));
 const lives = new Map<string, LiveTurn>();
-export const liveTurnOf = (projectId: string): LiveTurn => lives.get(projectId) ?? NO_LIVE;
+export const liveTurnOf = (conversationId: string): LiveTurn => lives.get(conversationId) ?? NO_LIVE;
 
-export function liveDraft(projectId: string) {
+export function liveDraft({ projectId, conversationId }: Lane) {
   let live: LiveTurn = { ...NO_LIVE, pulse: { started: Date.now(), tokens: 0, input: 0, thinking: null, thought: 0 } };
   let message = 0;
   const written = new Map<string, { kind: DraftKind; full: string; shown: string }>();
@@ -36,8 +37,8 @@ export function liveDraft(projectId: string) {
     const parts = [...changed].flatMap(deltaOf);
     changed = new Set();
     live = { ...live, parts: withDeltas(live.parts, parts) };
-    lives.set(projectId, live);
-    announce({ type: 'chat_draft', project_id: projectId, tool: live.tool, pulse: live.pulse, status: live.status, parts });
+    lives.set(conversationId, live);
+    announce({ type: 'chat_draft', project_id: projectId, conversation_id: conversationId, tool: live.tool, pulse: live.pulse, status: live.status, parts });
   };
   const soon = () => { timer ??= setTimeout(flush, Math.max(0, DRAFT_INTERVAL_MS - (Date.now() - sent))); };
   const delta = (index: number, kind: DraftKind, text: string) => {
@@ -69,12 +70,12 @@ export function liveDraft(projectId: string) {
       const first = live.parts.find((part) => part.kind === kind);
       if (first) written.delete(first.key);
       live = { ...live, parts: withoutSettled(live.parts, kind) };
-      lives.set(projectId, live);
+      lives.set(conversationId, live);
       if (kind === 'text') said = '';
     },
     toolEnded() { if (live.tool) { live = { ...live, tool: '' }; flush(); } },
     said: () => said,
-    end() { clearTimeout(timer); timer = undefined; lives.delete(projectId); },
+    end() { clearTimeout(timer); timer = undefined; lives.delete(conversationId); },
   };
 }
 export type LiveDraft = ReturnType<typeof liveDraft>;

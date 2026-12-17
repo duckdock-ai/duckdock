@@ -2,7 +2,7 @@ import { useState, type DragEvent, type ReactNode } from 'react';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Text } from '@astryxdesign/core/Text';
 import { StatusMark } from '../platform/StatusMark';
-import { api, criteriaOf, isEpic, taskRoute, type Project, type State, type Task } from '../platform/api';
+import { shownState, api, criteriaOf, isEpic, taskRoute, type Project, type State, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { AddLine } from './AddLine';
 
@@ -74,17 +74,18 @@ export function Epics({ project, tasks, all, state, openTask, onOpen, notify }: 
       {epics.map((epic) => {
         const own = ownOf(epic.id);
         const whole = all.filter((task) => task.parent_id === epic.id);
-        const done = whole.filter((task) => task.status === 'done').length;
+        const counted = whole.filter((task) => !task.archived);
+        const done = counted.filter((task) => task.status === 'done').length;
         const criteria = criteriaOf(epic);
         const head = (
           <>
             <button type="button" className="epic-head-open" onClick={() => onOpen(epic.id)}>
-              <StatusMark status={epic.status} label={t.status[epic.status].title} />
+              <StatusMark status={shownState(epic)} label={t.status[shownState(epic)].title} />
               <EpicChip epic={epic} />
             </button>
             {criteria.length > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>{t.board.criteria(criteria.filter((c) => c.done).length, criteria.length)}</Text>}
-            <Text type="supporting" color="secondary" hasTabularNumbers>{t.board.epicTasks(done, whole.length)}</Text>
-            <progress className="epic-bar" value={done} max={Math.max(whole.length, 1)} aria-label={t.board.epicTasks(done, whole.length)} />
+            <Text type="supporting" color="secondary" hasTabularNumbers>{t.board.epicTasks(done, counted.length)}</Text>
+            <progress className="epic-bar" value={done} max={Math.max(counted.length, 1)} aria-label={t.board.epicTasks(done, counted.length)} />
           </>
         );
         return (

@@ -281,3 +281,10 @@ button.run-row:hover b { color: var(--color-accent); }
 .pan-zoom-layer { position: absolute; inset-block-start: 0; inset-inline-start: 0; transform-origin: 0 0; }
 .pan-zoom-layer > svg { display: block; }
 .pan-zoom-tools { position: absolute; inset-block-end: var(--spacing-3); inset-inline-start: var(--spacing-3); display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-1); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-surface); }
+.coach { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.coach-ring { position: absolute; border-radius: var(--radius-container); box-shadow: 0 0 0 2px var(--color-accent), 0 0 0 9999px color-mix(in srgb, var(--color-background-body) 55%, transparent); transition: top 260ms var(--intro-ease, ease), left 260ms var(--intro-ease, ease), width 260ms var(--intro-ease, ease), height 260ms var(--intro-ease, ease); }
+.coach-card { position: absolute; pointer-events: auto; display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-card); box-shadow: var(--shadow-high); animation: coach-in 260ms ease-out both; transition: top 260ms ease, left 260ms ease; }
+.coach-count { font-size: 11px; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.coach-actions { display: flex; justify-content: flex-end; gap: var(--spacing-2); margin-top: var(--spacing-2); }
+@keyframes coach-in { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .coach-card { animation: none; transition: none; } .coach-ring { transition: none; } }

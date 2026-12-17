@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, test } from 'bun:test';
 import { z } from 'zod';
 import { addChat, createConnection, createProject, currentConversation, deleteConnection, forgetSettingsStartingWith, getConversation, getSetting, listChat, listMemory, listMemoryVersions, personNotes, setConnection, setSetting } from '../src/db.js';
@@ -38,9 +39,9 @@ afterAll(() => {
 const operator = { kind: 'operator' } as const;
 
 test('a memory review sends only the new messages to one small call and keeps what it found', async () => {
-  const conversation = currentConversation(project.id);
-  addChat(project.id, 'user', 'We release on Fridays, keep the week for fixes.');
-  addChat(project.id, 'agent', 'Noted.');
+  const conversation = currentConversation(project.id, signedBy());
+  addChat(project.id, 'user', 'We release on Fridays, keep the week for fixes.', { conversationId: currentConversation(project.id, signedBy()).id });
+  addChat(project.id, 'agent', 'Noted.', { conversationId: currentConversation(project.id, signedBy()).id });
   const kept = await run(conversationRemember, { id: conversation.id }, operator);
   expect(reviews).toHaveLength(1);
   expect(reviews[0]?.model).toBe(SMALL);
@@ -51,10 +52,10 @@ test('a memory review sends only the new messages to one small call and keeps wh
   const page = listMemory(project.id).find((one) => one.title === 'Releases go out on Fridays');
   expect(page?.confirmed).toBe(0);
   expect(listMemoryVersions(page?.id ?? '')[0]).toMatchObject({ origin: 'review', conversation_id: conversation.id });
-  const line = listChat(project.id).findLast((one) => one.role === 'knowledge');
+  const line = listChat(currentConversation(project.id, signedBy()).id).findLast((one) => one.role === 'knowledge');
   expect(line && savedOf(line.text)).toEqual({ by: 'review', pages: [{ id: page?.id ?? '', title: 'Releases go out on Fridays' }], notes: ['Prefers answers in one line.'], tokens: 960 });
 
-  addChat(project.id, 'user', 'Answer me in one line from now on.');
+  addChat(project.id, 'user', 'Answer me in one line from now on.', { conversationId: currentConversation(project.id, signedBy()).id });
   await run(conversationRemember, { id: getConversation(conversation.id)?.id ?? '' }, operator);
   const second = reviews[1]?.messages[0]?.content ?? '';
   expect(second).toContain('Person: Answer me in one line');

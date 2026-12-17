@@ -1,3 +1,5 @@
+import { currentConversation } from '../src/db.js';
+import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, test } from 'bun:test';
 import { z } from 'zod';
 import '../src/flows/dispatcher.js';
@@ -33,7 +35,7 @@ test('the plain token count is new input and output, without what was read from 
 
 test('the summary of a lead agent turn counts the same plain tokens as the spend shows', async () => {
   sendChat(project.id, 'What waits?');
-  while (chatBusy(project.id)) await new Promise((resolve) => setTimeout(resolve, 5));
-  const summary = listChat(project.id).find((line) => line.role === 'summary');
+  while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve, 5));
+  const summary = listChat(currentConversation(project.id, signedBy()).id).find((line) => line.role === 'summary');
   expect(worked.parse(JSON.parse(summary?.text ?? '{}')).tokens).toBe(FRESH + OUT);
 });
