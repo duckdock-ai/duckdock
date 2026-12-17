@@ -2608,6 +2608,10 @@ export interface Dict {
     nowWorkingAlone: (agent: string) => string;
     tabRun: string;
     runFrom: string;
+    fixCheck: string;
+    fixCheckHint: string;
+    fixCheckSent: string;
+    fixCheckText: (step: string, note: string, output: string) => string;
     stripOpen: string;
     stepPending: string;
     stepSkipped: string;
