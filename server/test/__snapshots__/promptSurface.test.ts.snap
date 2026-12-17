@@ -566,7 +566,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "waiting_tasks",
   },
   {
-    "description": "One task: its description, route, the summary of the work, why it waits for the person when it does, and the last events of its feed (agent messages, tool calls, review verdicts), each cut short. Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, 5 unless given, up to 50.",
+    "description": "One task: its description, route, the summary of the work, why it waits for the person when it does, the last events of its feed (agent messages, tool calls, review verdicts), each cut short, and the last messages of the thread you and the person you answer keep about it (thread). Call it only when the person's message needs the detail of one task that list_tasks does not give. events: how many of the last events to include, 5 unless given, up to 50.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
