@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { seal } from '../src/agents/connections.js';
-import { createProject, createServiceConnection, createTask, openedByStep, setServiceConnection, setTask, type Stage } from '../src/db.js';
+import { createProject, createServiceConnection, createTask, deleteServiceConnection, openedByStep, setServiceConnection, setTask, type Stage } from '../src/db.js';
 import { checksStep } from '../src/hosting/checksStep.js';
 import { allCheckRuns, checksVerdict, requiredChecks, type CommitStatus } from '../src/hosting/githubChecks.js';
 import type { CheckRun } from '../src/hosting/githubWatch.js';
@@ -44,7 +44,7 @@ setServiceConnection(connectionId, { ok: 1, checked: Date.now() });
 const hostConnection = { id: connectionId, viewer: '' };
 const worktree = repository({ 'README.md': 'pond\n' });
 const project = createProject({ name: 'Checks', repo_path: worktree, base_branch: BASE, slots: 1 });
-afterAll(() => { setLanguage(before); removeService(); void server.stop(true); rmSync(worktree, { recursive: true, force: true }); });
+afterAll(() => { setLanguage(before); deleteServiceConnection(connectionId); removeService(); void server.stop(true); rmSync(worktree, { recursive: true, force: true }); });
 
 const run = (name: string, conclusion: string | null, app = ACTIONS, status = 'completed'): CheckRun => ({ id: Math.floor(Math.random() * 1e9), name, status, conclusion, details_url: `${SITE}/${REPO}/runs/${name}`, app: { slug: app === ACTIONS ? 'github-actions' : 'other', id: app }, output: { title: null, summary: null } });
 const requireBuild = () => { hub.rules = [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'build', integration_id: ACTIONS }] } }]; };
