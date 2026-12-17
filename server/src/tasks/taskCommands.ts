@@ -119,7 +119,7 @@ function answerFor(task: Task, askerId: string | null) {
 
 function noteOrigin(task: Task, actor: Actor, route: Omit<Route, 'chooser'> & { followUp: string | undefined }) {
   if (actor.kind === 'lead') setTask(task.id, { conversation_id: actor.conversationId ?? null, follow_up: route.followUp ?? '' }, false);
-  if (actor.kind === 'lead' && route.followUp) addChat(task.project_id, 'follow_up', JSON.stringify({ task_id: task.id, title: task.title, plan: route.followUp }), actor.conversationId ? { conversationId: actor.conversationId } : {});
+  if (actor.kind === 'lead' && actor.conversationId && route.followUp) addChat(task.project_id, 'follow_up', JSON.stringify({ task_id: task.id, title: task.title, plan: route.followUp }), { conversationId: actor.conversationId });
   if (actor.kind === 'external') addEvent(task.id, 'system', 'dock', m().createdBy(actorName(actor)));
   if (task.kind !== 'epic') noteRoute(task, { ...route, chooser: actor.kind === 'operator' ? undefined : actorName(actor) });
   if (actor.kind === 'agent' && route.agent) answerFor(task, actor.taskId);
@@ -399,7 +399,7 @@ export const taskRunFrom = define({
   },
 });
 
-const STOPS_AGENT = 'destructive';
+export const STOPS_AGENT = 'destructive';
 export const taskStop = define({
   name: 'task.stop',
   rules: 'free',

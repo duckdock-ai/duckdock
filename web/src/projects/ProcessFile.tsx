@@ -8,8 +8,8 @@ import { command, type Project } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { SettingGroup, SettingRow } from '../platform/SettingRows';
 
-interface PlanItem { area: string; name: string; act: string; widens: string[]; shared: { id: string; name: string }[] }
-interface Plan { items: PlanItem[]; refused: { item: PlanItem; message: string } | null; unchecked: string[] }
+export interface PlanItem { area: string; name: string; act: string; widens: string[]; shared: { id: string; name: string }[] }
+export interface Plan { items: PlanItem[]; refused: { item: PlanItem; message: string } | null; unchecked: string[] }
 
 const sharedOf = (plan: Plan) => [...new Map(plan.items.flatMap((one) => one.shared).map((one) => [one.id, one])).values()];
 
@@ -28,6 +28,16 @@ function PlanRows({ plan }: { plan: Plan }) {
       ))}
       {plan.unchecked.map((line) => <li key={line}><Text type="supporting" color="secondary">{t.processFile.unchecked}: {line}</Text></li>)}
     </ul>
+  );
+}
+
+export function PlanBody({ plan }: { plan: Plan }) {
+  const t = useT();
+  return (
+    <>
+      {plan.items.length === 0 ? <Text color="secondary">{t.processFile.same}</Text> : <PlanRows plan={plan} />}
+      {plan.refused && <Banner status="error" title={t.processFile.refused(plan.refused.item.name)} description={plan.refused.message} />}
+    </>
   );
 }
 
@@ -51,8 +61,7 @@ export function ProcessFile({ project, notify }: { project: Project; notify: (m:
       <SettingRow label={t.processFile.planLabel} hint={t.processFile.planHint}><Button variant="secondary" size="sm" label={t.processFile.plan} isDisabled={busy} onClick={show} /></SettingRow>
       {plan && (
         <div className="set-free process-plan-box">
-          {plan.items.length === 0 ? <Text color="secondary">{t.processFile.same}</Text> : <PlanRows plan={plan} />}
-          {plan.refused && <Banner status="error" title={t.processFile.refused(plan.refused.item.name)} description={plan.refused.message} />}
+          <PlanBody plan={plan} />
           {shared.length > 0 && !plan.refused && <CheckboxInput label={t.processFile.agree(shared.map((one) => one.name).join(', '))} value={agreed} onChange={setAgreed} />}
           {plan.items.length > 0 && <div className="row end"><Button variant="primary" label={t.processFile.apply} isDisabled={!ready || busy} onClick={apply} /></div>}
         </div>

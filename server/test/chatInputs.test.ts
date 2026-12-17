@@ -1,3 +1,4 @@
+import { signedBy } from '../src/people/people.ee.js';
 import { expect, mock, test } from 'bun:test';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
@@ -31,11 +32,11 @@ const { m } = await import('../src/platform/i18n.js');
 const operator = { kind: 'operator' } as const;
 type Project = ReturnType<typeof createProject>;
 const fresh = (name: string) => createProject({ name, repo_path: '/nowhere', base_branch: 'main', slots: 1 });
-const idle = async (project: Project) => { await Promise.resolve(); while (chatBusy(project.id)) await new Promise((resolve) => setTimeout(resolve)); };
+const idle = async (project: Project) => { await Promise.resolve(); while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve)); };
 
 function admitted(project: Project, text: string, { asked = true, started = false } = {}): string {
   const id = newId();
-  admitInput({ id, project_id: project.id, conversation_id: currentConversation(project.id).id, request_id: newId(), sender: '', digest: text, payload: JSON.stringify({ text, names: [], ...(asked ? { asked: true, uuid: newId() } : {}) }) }, null);
+  admitInput({ id, project_id: project.id, conversation_id: currentConversation(project.id, signedBy()).id, request_id: newId(), sender: '', digest: text, payload: JSON.stringify({ text, names: [], ...(asked ? { asked: true, uuid: newId() } : {}) }) }, null);
   if (started) changeInputs([id], { status: 'started' });
   return id;
 }
@@ -49,7 +50,7 @@ function cutByRestart(name: string) {
   return { project, cut, before };
 }
 
-const card = (project: Project) => listChat(project.id).find((line) => line.role === 'interrupted');
+const card = (project: Project) => listChat(currentConversation(project.id, signedBy()).id).find((line) => line.role === 'interrupted');
 const resolve = (project: Project, inputId: string, action: 'retry' | 'drop') => run(chatResolveUnknown, { project_id: project.id, input_id: inputId, action }, operator);
 
 test('messages queued during a turn survive a restart in order', async () => {
@@ -62,7 +63,7 @@ test('messages queued during a turn survive a restart in order', async () => {
   const said = prompts.at(-1) ?? '';
   expect(said.indexOf('first')).toBeLessThan(said.indexOf('second'));
   expect(said.indexOf('second')).toBeLessThan(said.indexOf('third'));
-  expect(chatQueue(project.id)).toEqual([]);
+  expect(chatQueue(currentConversation(project.id, signedBy()).id)).toEqual([]);
 });
 
 test('a started turn becomes unknown after a restart and nothing runs', async () => {
@@ -71,7 +72,7 @@ test('a started turn becomes unknown after a restart and nothing runs', async ()
   expect(inputOf(cut)?.status).toBe('unknown');
   expect(prompts.length).toBe(before);
   expect(card(project)?.text).toContain(cut);
-  expect(chatQueue(project.id).map((q) => q.text)).toEqual(['first', 'second', 'third']);
+  expect(chatQueue(currentConversation(project.id, signedBy()).id).map((q) => q.text)).toEqual(['first', 'second', 'third']);
 });
 
 test('the queue does not move while a conversation has an unknown turn', async () => {
@@ -79,8 +80,8 @@ test('the queue does not move while a conversation has an unknown turn', async (
   run(chatSend, { project_id: project.id, request_id: 'later', text: 'one more' }, operator);
   await idle(project);
   expect(prompts.length).toBe(before);
-  expect(chatHeld(project.id)).toBe(true);
-  expect(chatQueue(project.id).map((q) => q.text)).toEqual(['first', 'second', 'third', 'one more']);
+  expect(chatHeld(currentConversation(project.id, signedBy()).id)).toBe(true);
+  expect(chatQueue(currentConversation(project.id, signedBy()).id).map((q) => q.text)).toEqual(['first', 'second', 'third', 'one more']);
 });
 
 test('run again puts the interrupted message first and marks it interrupted for the agent', async () => {
@@ -110,7 +111,7 @@ test('the same request id and text is accepted once', () => {
   const send = { project_id: project.id, request_id: 'same', text: 'only once' };
   run(chatSend, send, operator);
   run(chatSend, send, operator);
-  expect(chatQueue(project.id).filter((q) => q.text === 'only once')).toHaveLength(1);
+  expect(chatQueue(currentConversation(project.id, signedBy()).id).filter((q) => q.text === 'only once')).toHaveLength(1);
 });
 
 test('the same request id with other text is a conflict', () => {
@@ -126,12 +127,12 @@ test('an engine nudge cut by a restart is dropped, not unknown', async () => {
   await idle(project);
   expect(inputOf(nudge)?.status).toBe('dropped');
   expect(card(project)).toBeUndefined();
-  expect(chatHeld(project.id)).toBe(false);
+  expect(chatHeld(currentConversation(project.id, signedBy()).id)).toBe(false);
 });
 
 test(`more than ${CHAT_QUEUE_MAX} queued messages are refused`, () => {
   const { project } = cutByRestart('Full');
-  for (let i = chatQueue(project.id).length; i < CHAT_QUEUE_MAX; i += 1) run(chatSend, { project_id: project.id, request_id: `fill-${i}`, text: `message ${i}` }, operator);
+  for (let i = chatQueue(currentConversation(project.id, signedBy()).id).length; i < CHAT_QUEUE_MAX; i += 1) run(chatSend, { project_id: project.id, request_id: `fill-${i}`, text: `message ${i}` }, operator);
   expect(() => run(chatSend, { project_id: project.id, request_id: 'over', text: 'one too many' }, operator)).toThrow(new CommandError('conflict', m().chatQueueFull(CHAT_QUEUE_MAX)));
 });
 

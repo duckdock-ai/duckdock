@@ -1,3 +1,5 @@
+import { currentConversation } from '../src/db.js';
+import { signedBy } from '../src/people/people.ee.js';
 import { afterAll, expect, test } from 'bun:test';
 import '../src/flows/dispatcher.js';
 import { createConnection, createProject, deleteConnection, endRunRow, forgetSettingsStartingWith, listChat, newId, RUN_KIND, setConnection, setSetting, startRunRow } from '../src/db.js';
@@ -32,8 +34,8 @@ test('a used-up budget refuses the connection with the budget reason and what wa
 test('the lead says the budget is used up, not that the connection is broken, and asks the model nothing', async () => {
   asked.length = 0;
   sendChat(project.id, 'Hello');
-  while (chatBusy(project.id)) await new Promise((resolve) => setTimeout(resolve, 5));
-  const failure = listChat(project.id).findLast((line) => line.role === 'failure');
+  while (chatBusy(currentConversation(project.id, signedBy()).id)) await new Promise((resolve) => setTimeout(resolve, 5));
+  const failure = listChat(currentConversation(project.id, signedBy()).id).findLast((line) => line.role === 'failure');
   expect(failure ? modelFailure(failure.text) : undefined).toEqual({ reason: 'budget', detail: said });
   expect(asked.filter((path) => path.endsWith('/chat/completions'))).toEqual([]);
 });

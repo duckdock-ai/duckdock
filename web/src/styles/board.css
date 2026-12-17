@@ -190,9 +190,10 @@ select.view-filter { max-width: 220px; text-overflow: ellipsis; }
 .board-empty > span + b + * { max-width: 560px; }
 .board-empty .row { gap: var(--spacing-2); margin-top: var(--spacing-2); }
 .bulk-action { display: inline-flex; }
-.bulk-hint { flex: 1; min-width: 0; padding-inline: var(--spacing-2); }
+.bulk-hint { flex: 1 1 220px; min-width: 0; padding-inline: var(--spacing-2); }
 .card.picked { --card-on: color-mix(in srgb, var(--color-background-card), var(--color-accent) 6%); border-color: color-mix(in srgb, var(--color-accent) 60%, var(--color-border)); background: var(--card-on); }
 .card-pick, .column-pick { display: inline-flex; flex: none; opacity: 0; transition: opacity .12s ease; }
 .card-pick { position: absolute; z-index: 1; inset-inline-start: -3px; top: -1px; padding: 2px; border-radius: var(--radius-inner); background: var(--card-on, var(--color-background-card)); }
 .card:is(:hover, :focus-within) .card-pick, .card.picked .card-pick, .board.picking .card-pick, .column:hover .column-pick, .board.picking .column-pick { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .card-pick, .column-pick, .task-table .group-pick { transition: none; } }
+.epic-progress { display: inline-flex; align-items: center; gap: var(--spacing-2); }

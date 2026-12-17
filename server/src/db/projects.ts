@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq, inArray, like, or } from 'drizzle-orm';
 import { currentKey } from './chat.js';
 import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
@@ -23,7 +23,7 @@ export function updateProject(id: string, f: ProjectChange) {
 export function deleteProject(id: string) {
   for (const t of orm.select({ id: tasks.id }).from(tasks).where(eq(tasks.project_id, id)).all()) deleteTask(t.id);
   orm.transaction((tx) => {
-    tx.delete(settings).where(inArray(settings.key, [currentKey(id), `chat_session:${id}`])).run();
+    tx.delete(settings).where(or(inArray(settings.key, [`chat_session:${id}`]), like(settings.key, `${currentKey(id, '')}%`))).run();
     tx.delete(projects).where(eq(projects.id, id)).run();
   });
   announce({ type: 'state', area: 'projects' });

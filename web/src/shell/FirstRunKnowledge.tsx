@@ -6,6 +6,7 @@ import type { SetupFix } from '../../../server/src/admin/setup.shared';
 import { api, type Project } from '../platform/api';
 import { NavIcon, type IconName } from '../platform/icons';
 import { useT } from '../platform/i18n';
+import { StepNav, type StepMoves } from './FirstRunFrame';
 
 const TERMS_MODEL = 'knowledge_terms_model';
 const SMALL_MODEL = 'haiku';
@@ -67,7 +68,7 @@ function VectorsRow({ offer, onDone, notify }: { offer: Offer['vectors']; onDone
   );
 }
 
-export function KnowledgeStep({ project, onNext, notify }: { project: Project | undefined; onNext: () => void; notify: (m: string) => void }) {
+export function KnowledgeStep({ project, nav, notify }: { project: Project | undefined; nav: StepMoves; notify: (m: string) => void }) {
   const t = useT();
   const words = t.firstRun.knowledge;
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -82,14 +83,15 @@ export function KnowledgeStep({ project, onNext, notify }: { project: Project | 
     api<Offer>(`/projects/${id}/setup/knowledge`).then((got) => { if (!current) return; setOffer(got); setDocuments(got.documents.on || got.documents.files.some((f) => !f.reason)); setTerms(got.terms.on); }).catch((e: Error) => notify(e.message));
     return () => { current = false; };
   }, [id, turn, notify]);
-  if (!project) return <div className="intro-card intro-working"><span className="intro-note">{words.noProject}</span><div className="intro-actions"><Button variant="primary" label={t.firstRun.continue} onClick={onNext} /></div></div>;
-  if (!offer) return <div className="intro-card intro-working intro-knowledge-wait"><Spinner size="sm" /><span className="intro-note">{words.looking}</span></div>;
+  const onward = { onBack: nav.onBack, onLater: null, next: { label: t.firstRun.onboard.next, onClick: nav.onNext } };
+  if (!project) return <><div className="intro-card intro-working"><span className="intro-note">{words.noProject}</span></div><StepNav nav={onward} /></>;
+  if (!offer) return <><div className="intro-card intro-working intro-knowledge-wait"><Spinner size="sm" /><span className="intro-note">{words.looking}</span></div><StepNav nav={{ ...onward, onLater: nav.onNext, next: null }} /></>;
   const apply = async () => {
     setSaving(true);
     try {
       await api(`/projects/${id}/knowledge/documents`, 'PUT', { globs: documents ? offer.documents.globs : [] });
       if (terms !== offer.terms.on) await api('/settings', 'PATCH', { [TERMS_MODEL]: terms ? offer.terms.model || SMALL_MODEL : '' });
-      onNext();
+      nav.onNext();
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e));
     } finally {
@@ -105,10 +107,8 @@ export function KnowledgeStep({ project, onNext, notify }: { project: Project | 
         </Row>
         <VectorsRow offer={offer.vectors} onDone={() => setTurn((n) => n + 1)} notify={notify} />
       </ul>
-      <footer className="intro-foot">
-        <span className="intro-note">{words.benefit}</span>
-        <Button variant="primary" label={saving ? words.saving : t.firstRun.continue} isDisabled={saving} onClick={() => { void apply(); }} />
-      </footer>
+      <span className="intro-note">{words.benefit}</span>
+      <StepNav nav={{ onBack: nav.onBack, onLater: nav.onNext, next: { label: saving ? words.saving : t.firstRun.onboard.next, isBusy: saving, onClick: () => { void apply(); } } }} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { NO_LIVE, withDeltas, withoutSettled, type LiveTurn } from '../../../server/src/chat/turnParts.shared';
 import { api, onChat, type ChatLine, type ChatQuestion } from '../platform/api';
 import type { Aside } from './Asides';
@@ -23,28 +23,30 @@ export function useConversation(projectId: string, me: string | null, onReturned
   const [rewound, setRewound] = useState(false);
   const [conversation, setConversation] = useState('');
   const [asides, setAsides] = useState<Aside[]>([]);
+  const open = useRef('');
   useEffect(() => {
     const fetchChat = () => api<Fetched>(path)
-      .then((d) => { setLines(d.messages); setBusy(d.busy); setLive(d.busy ? (d.live ?? NO_LIVE) : NO_LIVE); setQuestion(d.question ?? null); setQueued(d.queued ?? []); setHeld(d.held === true); setRewound(!!d.rewound); setConversation(d.conversation ?? ''); setAsides(d.asides ?? []); setState('ready'); })
+      .then((d) => { open.current = d.conversation ?? ''; setLines(d.messages); setBusy(d.busy); setLive(d.busy ? (d.live ?? NO_LIVE) : NO_LIVE); setQuestion(d.question ?? null); setQueued(d.queued ?? []); setHeld(d.held === true); setRewound(!!d.rewound); setConversation(d.conversation ?? ''); setAsides(d.asides ?? []); setState('ready'); })
       .catch(() => setState('failed'));
     void fetchChat();
     const caughtUp = () => { void fetchChat(); };
     window.addEventListener('duckdock-online', caughtUp);
     const stop = onChat((s) => {
-      if (s.type === 'chat_update') { if (s.message.project_id === projectId) setLines((l) => l.map((x) => (x.id === s.message.id ? s.message : x))); }
+      if (s.type === 'chat_update') { if (s.message.conversation_id === open.current) setLines((l) => l.map((x) => (x.id === s.message.id ? s.message : x))); }
       else if (s.type === 'chat') {
-        if (s.message.project_id !== projectId) return;
+        if (s.message.conversation_id !== open.current) return;
         setRewound(false);
         if (SETTLED_ROLES.has(s.message.role)) setLive((now) => ({ ...now, parts: withoutSettled(now.parts, settledKind(s.message.role)) }));
         setLines((l) => (l.some((x) => x.id === s.message.id) ? l : [...l, s.message]));
-      } else if (s.project_id === projectId) {
+      } else if (s.type === 'chat_cleared') {
+        if (s.project_id === projectId) { setLines([]); setLive(NO_LIVE); void fetchChat(); }
+      } else if (s.conversation_id === open.current) {
         if (s.type === 'chat_busy') { setBusy(s.busy); if (!s.busy) setLive(NO_LIVE); }
         else if (s.type === 'chat_draft') setLive((now) => ({ parts: withDeltas(now.parts, s.parts), tool: s.tool, pulse: s.pulse, status: s.status }));
         else if (s.type === 'chat_question') setQuestion(s.question);
         else if (s.type === 'chat_aside') void api<Fetched>(path).then((d) => setAsides(d.asides ?? [])).catch(() => {});
         else if (s.type === 'chat_queue') void api<Fetched>(path).then((d) => { setQueued(d.queued ?? []); setHeld(d.held === true); }).catch(() => {});
         else if (s.type === 'chat_returned') { if (s.person === me) returned(s.items); }
-        else { setLines([]); setLive(NO_LIVE); void fetchChat(); }
       }
     });
     return () => { stop(); window.removeEventListener('duckdock-online', caughtUp); };
