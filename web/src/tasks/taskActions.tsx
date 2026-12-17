@@ -22,6 +22,7 @@ export async function discussed(tasks: Task[]): Promise<Discussed> {
   else await showChatLine(only?.project_id ?? '', answer.conversation_id, answer.line_id);
   return answer;
 }
+export const discussTask = (task: Task, notify: (m: string) => void): Promise<void> => discussed([task]).then(({ results }) => { const refused = results.find((r) => !r.ok); if (refused) notify(refused.error ?? ''); });
 export async function finishing(task: Task, status: Status | undefined, t: Dict): Promise<boolean> {
   if (status !== 'done' || !task.skips_delivery) return true;
   return ask(t.moves.doneSkips(task.branch ?? ''), t.moves.doneSkipsConfirm);
@@ -50,7 +51,7 @@ export function useTaskActions({ task, act, notify, onOpen, onGone }: Doing): { 
   };
   const waiting = isEpic(task) && task.status !== 'done';
   const quick = task.archived ? { label: t.task.restore, onClick: () => act(archived(task, false)) } : waiting ? null : byStatus[task.status];
-  const talk = !task.archived && !isEpic(task) && DISCUSSED.includes(task.status) ? [{ label: t.task.discuss, onClick: () => act(discussed([task]).then(({ results }) => { const refused = results.find((r) => !r.ok); if (refused) notify(refused.error ?? ''); })) }] : [];
+  const talk = !task.archived && !isEpic(task) && DISCUSSED.includes(task.status) ? [{ label: t.task.discuss, onClick: () => act(discussTask(task, notify)) }] : [];
   const moves = rowMoves(task, personMoves).map((status) => ({ label: task.status === 'blocked' && status === 'ready' ? t.task.continueWork : t.task.moveTo(t.status[status].title), onClick: () => { void finishing(task, status, t).then((go) => { if (go) act(moved(task, status)); }); } }));
   return {
     quick,

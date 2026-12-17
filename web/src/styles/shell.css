@@ -229,7 +229,12 @@
 .across-part.stuck .across-dot { background: var(--color-error); }
 .across-list { display: flex; flex-direction: column; gap: var(--spacing-2); width: min(420px, 86vw); max-height: min(70vh, 520px); overflow-y: auto; }
 .across-list > ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.across-project { display: flex; align-items: center; gap: var(--spacing-3); min-height: 44px; padding: var(--spacing-1) 0; }
+.across-project { display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-2) 0; }
+.across-row { display: flex; align-items: center; gap: var(--spacing-3); min-height: 32px; }
+.across-tasks { display: flex; flex-direction: column; margin: 0; padding: 0 0 0 var(--spacing-6); list-style: none; }
+.across-tasks button { width: 100%; min-width: 0; min-height: 28px; padding: 0 var(--spacing-2); border: none; border-radius: var(--radius-element); background: none; color: var(--color-text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.across-tasks button:hover { background: var(--color-overlay-hover); }
+.across-tasks button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .across-project + .across-project { border-top: var(--border-width) solid var(--color-border); }
 .across-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--spacing-2); }
 .across-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--spacing-1); }

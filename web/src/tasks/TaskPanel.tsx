@@ -14,7 +14,7 @@ import { CallLinks, StartValues } from './StartValues';
 import { TaskComments } from './TaskComments';
 import { formOf } from '../flows/StartFormEditor';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
-import { TaskMenu, type Act } from './taskActions';
+import { discussTask, TaskMenu, type Act } from './taskActions';
 import { AutonomyField } from './AutonomyField';
 import { sendingAccept } from '../platform/held';
 import { tokensText, tokensDetail, tokensOf } from '../platform/PulseNote';
@@ -441,6 +441,16 @@ function TabBody({ task, project, tab, onTab, shots, proposed, notify }: Pick<Pr
 
 const stepNamesOf = (task: Task, state: State) => state.pipelines.find((p) => p.id === task.pipeline_id)?.stages.map((stage) => stage.name);
 
+function RunningActions({ task, busy, act, onStop, notify }: { task: Task; busy: boolean; act: Act; onStop: () => void; notify: (m: string) => void }) {
+  const t = useT();
+  return (
+    <>
+      <Button size="sm" variant="secondary" label={t.task.discuss} isDisabled={busy} onClick={() => act(discussTask(task, notify))} />
+      <Button size="sm" label={t.task.stopAgent} isDisabled={busy} onClick={onStop} />
+    </>
+  );
+}
+
 export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, onClose, notify }: Props) {
   const [wide, setWide] = useState(localStorage.getItem(WIDE_KEY) === 'on');
   const widen = (on: boolean) => { localStorage.setItem(WIDE_KEY, on ? ON : OFF); setWide(on); };
@@ -477,7 +487,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
           <PanelControls task={task} wide={wide} onWide={widen} rail={rail} onRail={showRail} onOpen={onOpen} onClose={close} notify={notify} />
           <span className="task-state"><StatusMark status={task.status} label={shownStatus} />{shownStatus}</span>
           <TaskWatchers taskId={task.id} />
-          {running && <Button size="sm" label={t.task.stopAgent} isDisabled={busy} onClick={stop} />}
+          {running && <RunningActions task={task} busy={busy} act={act} onStop={stop} notify={notify} />}
           <TaskMenu task={task} act={act} onGone={close} notify={notify} steps={stepNamesOf(task, state)} />
         </div>
         <TaskTrail before={before} tasks={state.tasks} onOpen={onOpen} />
