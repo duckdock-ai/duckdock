@@ -3,38 +3,14 @@ import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
-import { dollarsText } from '../../../server/src/shapes/budget.shared';
-import { command, type EvalResults as Results, type EvalRun, type EvalShownTrial, type EvalTranscript, type State } from '../platform/api';
-import { useT, type Dict } from '../platform/i18n';
-import { weightedCount } from '../platform/PulseNote';
-import { PERCENT } from '../platform/units';
+import { command, type EvalResults as Results, type EvalShownTrial, type EvalTranscript, type State } from '../platform/api';
+import { useT } from '../platform/i18n';
+import { armName, verdictWords, whenOf } from './verdictWords';
 
 const TRANSCRIPT_WIDTH = 760;
-const points = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n * PERCENT)}`;
-const percent = (n: number) => String(Math.round(n * PERCENT));
-const armName = (t: Dict, arm: string) => t.evals.arms[arm] ?? arm;
-const whenOf = (t: Dict, at: number) => new Date(at).toLocaleString(t.time.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const costOf = (t: Dict, run: EvalRun) => t.evals.cost(run.dollars ? dollarsText(run.dollars.spent) : weightedCount(t, run.spent));
-
-function verdictWords(t: Dict, results: Results): { head: string; facts: string[] } {
-  const [before = '', after] = results.run.arms;
-  const share = (arm: string | undefined) => results.shares[arm ?? ''];
-  const passed = (arm: string | undefined) => { const one = share(arm); return one ? t.evals.passedOf(Math.round(one.passed), one.of) : ''; };
-  const tail = [costOf(t, results.run), results.not_run ? t.evals.notRun(results.not_run) : ''];
-  const compared = results.compared;
-  if (!compared || !after) {
-    const one = share(before);
-    return { head: t.evals.verdict.single(passed(before)), facts: [one ? t.evals.shareSpan(percent(one.low), percent(one.high)) : '', ...tail].filter(Boolean) };
-  }
-  const difference = t.evals.difference(points(compared.value), points(compared.low), points(compared.high));
-  const sides = `${armName(t, after)}: ${passed(after)} · ${armName(t, before)}: ${passed(before)}`;
-  if (compared.verdict === 'unclear') return { head: t.evals.verdict.unclear(compared.more), facts: [sides, difference, ...tail].filter(Boolean) };
-  return { head: t.evals.verdict[compared.verdict](passed(after), passed(before)), facts: [difference, ...tail].filter(Boolean) };
-}
-
 function Verdict({ results }: { results: Results }) {
   const t = useT();
-  const { head, facts } = verdictWords(t, results);
+  const { head, facts } = verdictWords(t, results.run);
   const tone = results.compared?.verdict ?? 'single';
   return (
     <section className={`eval-verdict ${tone}`} aria-live="polite">
