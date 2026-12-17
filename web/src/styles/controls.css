@@ -305,3 +305,5 @@ button.run-row:hover b { color: var(--color-accent); }
 .ask-card.held { border-inline-start-color: var(--color-warning); }
 .ask-card.stopped { border-inline-start-color: var(--color-error); }
 .ask-card-body > .decision-form { border-top: var(--border-width) solid var(--color-border-purple); border-radius: var(--radius-element); }
+.snooze-pick { display: flex; flex-direction: column; gap: var(--spacing-4); padding: 0 var(--spacing-4) var(--spacing-2); }
+.snooze-pick-actions { display: flex; justify-content: flex-end; gap: var(--spacing-2); }

@@ -72,3 +72,14 @@
 .mine-knowledge .page-source { flex-wrap: nowrap; max-width: 100%; min-width: 0; }
 .mine-knowledge .page-source > span { flex: none; white-space: nowrap; }
 .mine-knowledge .page-source .link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snoozed-head { display: flex; align-items: center; gap: var(--spacing-2); min-height: 32px; padding: 0 var(--spacing-1); margin-inline: calc(-1 * var(--spacing-1)); border: 0; border-radius: var(--radius-element); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.snoozed-head:hover, .snoozed-head:focus-visible { background: var(--color-overlay-hover); }
+.snoozed-next { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snoozed-fold { flex: none; display: inline-grid; place-items: center; transition: transform .15s ease; }
+.snoozed-fold.open { transform: rotate(180deg); }
+.snoozed-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: var(--border-width) solid var(--color-border); }
+.snoozed-list > li { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr) auto auto; align-items: center; gap: var(--spacing-3); min-height: 40px; border-bottom: var(--border-width) solid var(--color-border); }
+.snoozed-title { min-width: 0; text-align: start; }
+@media (max-width: 560px) { .snoozed-list > li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding-block: var(--spacing-1); } .snoozed-kind { display: none; } }
+button.snoozed-title { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+button.snoozed-title:hover { text-decoration: underline; text-underline-offset: 3px; }

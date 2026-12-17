@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "10d5c0b1-4e29-4aff-87f7-76562d947bf6",
+  "id": "b87fd679-b23f-4ccf-9902-87f8f5e1228a",
   "prevIds": [
-    "37fd2ce6-8b35-4f2a-a33d-3313957b40e2"
+    "10d5c0b1-4e29-4aff-87f7-76562d947bf6"
   ],
   "ddl": [
     {
@@ -120,6 +120,10 @@
     },
     {
       "name": "sessions",
+      "entityType": "tables"
+    },
+    {
+      "name": "snoozes",
       "entityType": "tables"
     },
     {
@@ -3289,6 +3293,66 @@
     {
       "table": "sessions",
       "name": "expires",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "snoozes",
+      "name": "person_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "snoozes",
+      "name": "kind",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "snoozes",
+      "name": "item",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "snoozes",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "snoozes",
+      "name": "until",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "snoozes",
+      "name": "created",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -10740,6 +10804,17 @@
       "columns": [
         "memory_id",
         "version"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "snoozes",
+      "name": "snoozes_pk",
+      "columns": [
+        "person_id",
+        "kind",
+        "item"
       ],
       "nameExplicit": false,
       "entityType": "pks"
