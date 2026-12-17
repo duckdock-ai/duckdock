@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { addChat, getTask, lineSaid, listAgents, noteSkillLoaded, type Project } from '../db.js';
 import type { SharedTool } from '../flows/bridge.js';
 import { m } from '../platform/i18n.js';
-import { commandNamed, commands, consentedTo, ConsentNeeded, LEAD_MODES, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
+import { commandNamed, commands, consentedTo, ConsentNeeded, LEAD_MODES, ProposeInstead, type ConsentRisk, type LeadMode, type Listed } from '../platform/command.js';
+import { proposeChange, type ProposalPlace } from './proposals.js';
 import { pluginToolsFor, withinTime } from '../plugins/tools.js';
 import { type Conversation } from '../db.js';
 import { Turn } from './chatTurn.js';
@@ -31,6 +32,15 @@ function shownInput(input: unknown): string {
   };
   return fields.map(([key, value]) => `${key}: ${shown(value)}`).join('; ').slice(0, MAX_COMMAND_INPUT_SHOWN);
 }
+const recordOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input)) : {});
+const titleOf = (command: string, input: Record<string, unknown>): string => (typeof input.title === 'string' && input.title ? input.title : command);
+function proposeCall(place: ProposalPlace, command: string, given: unknown, title?: string) {
+  const input = recordOf(given);
+  const { title: _title, description, ...rest } = input;
+  const shown = typeof description === 'string' && description.trim() ? description.trim() : shownInput(rest);
+  return text(proposeChange(place, { command, title: title || titleOf(command, input), shown, input }));
+}
+const proposalPlace = (project: Project, turn: Turn, conversationId: string): ProposalPlace => ({ projectId: project.id, conversationId, turn });
 const placeOf = ({ project, turn, signal }: Pick<Desk, 'project' | 'turn' | 'signal'>, conversationId: string): ConsentPlace => ({ project, asked: turn.asked === true, sender: turn.sender, signal, conversationId });
 
 const COMMANDS_PAGE = 40;
@@ -72,13 +82,14 @@ function commandTools(desk: Desk) {
 
 const shapeWithProject = z.object({ properties: z.object({ project_id: z.unknown() }) });
 const takesProject = (command: Listed) => shapeWithProject.safeParse(command.shape()).success;
+const takesProjectNamed = (name: string) => { const command = commandNamed(name); return command ? takesProject(command) : false; };
 const DRAFT_DESCRIPTION = 'Propose changes of what belongs to the person instead of saving them: the commands marked draft (agents with their prompt and skills, skills and their text, pipelines, statuses, project settings such as allowed hosts, starts, environments). DuckDock opens the real form or the skill text beside the chat, fills it field by field in front of the person (an edit of a text shows what changes), and asks them to save it or say what to change; several changes go in one call and are shown as one list the person takes or leaves item by item. Give for each change the command, its whole input (read command_shape first when unsure; for an edit give the id or name and every field you change) and a short title, and one summary: two or three sentences in the person\'s language that say what you propose and why. The result is their answer: what was saved, nothing saved, or what to change; on a change propose again with it.';
 const draftChange = z.object({ command: z.string(), input: z.record(z.string(), z.unknown()), title: z.string().describe('A few words naming this change, as a list row') });
 function draftTool(desk: Desk) {
   return desk.tool('draft', DRAFT_DESCRIPTION, {
     summary: z.string(), changes: z.array(draftChange).min(1).max(MAX_DRAFT_ITEMS),
   }, async ({ summary, changes }) => {
-    if (desk.lead.mode === 'read') return text(m().leadReadOnly('draft'));
+    if (desk.lead.mode === 'read') return changes.map((change) => proposeCall(proposalPlace(desk.project, desk.turn, desk.lead.conversationId ?? ''), change.command, { ...change.input, ...(takesProjectNamed(change.command) ? { project_id: desk.project.id } : {}) }, change.title)).at(-1) ?? text(summary);
     if (!desk.turn.asked) return text(m().draftNobody);
     const checked = changes.map(({ command: name, input, title }): Change | { refused: unknown } => {
       const command = commandNamed(name);
@@ -96,7 +107,7 @@ function draftTool(desk: Desk) {
 
 async function runAsLead(desk: Desk, command: Listed, input: Record<string, unknown>, guard: (work: () => unknown) => Promise<ReturnType<typeof text>>) {
   if (command.lead !== 'ask') return guard(() => command.run(input, desk.lead));
-  if (desk.lead.mode === 'read') return text(m().leadReadOnly(command.name));
+  if (desk.lead.mode === 'read') return proposeCall(proposalPlace(desk.project, desk.turn, desk.lead.conversationId ?? ''), command.name, input);
   const refusal = await leadConsent(placeOf(desk, desk.lead.conversationId ?? ''), { command: command.name, shown: shownInput(input), about: riskText(command.grants ? 'grants' : command.effect), lasting: false });
   if (refusal) return text(refusal);
   return guard(() => command.run(input, { kind: 'operator', person: desk.turn.sender }));
@@ -104,7 +115,7 @@ async function runAsLead(desk: Desk, command: Listed, input: Record<string, unkn
 
 const pluginAttempt = (name: string) => async (work: () => unknown) => {
   try { return text(await withinTime(Promise.resolve(work()), name)); } catch (e) {
-    if (e instanceof ConsentNeeded) throw e;
+    if (e instanceof ConsentNeeded || e instanceof ProposeInstead) throw e;
     return text(e instanceof Error ? e.message : String(e));
   }
 };
@@ -116,7 +127,13 @@ function pluginTools(desk: Desk) {
   });
 }
 
-const modeOf = (conversation: Conversation): LeadMode => LEAD_MODES.find((mode) => mode === conversation.mode) ?? 'auto';
+const modeOf = (conversation: Pick<Conversation, 'mode'>): LeadMode => LEAD_MODES.find((mode) => mode === conversation.mode) ?? 'read';
+const MODE_LINES: Record<LeadMode, string> = {
+  read: 'Mode: Discuss. You read and propose. A change you call is not made: it goes on a proposal card the person runs once with Do it.',
+  ask: 'Mode: Plan. You propose every change with draft; nothing is saved until the person saves it.',
+  auto: 'Mode: Do. You act on your own and still ask before what removes something or belongs to the person.',
+};
+export const modeLine = (conversation: Pick<Conversation, 'mode'>): string => MODE_LINES[modeOf(conversation)];
 
 interface Asked { project: Project; turn: Turn; signal: AbortSignal; conversation: Conversation }
 const riskText = (risk: ConsentRisk): string => (risk === 'grants' ? m().ask.riskGrants : risk === 'destructive' ? m().ask.riskDestructive : m().ask.riskWrite);
@@ -167,6 +184,7 @@ const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) 
     const parsed = z.object(shape).safeParse(args);
     if (!parsed.success) return inputProblem(parsed.error);
     try { return await handler(parsed.data); } catch (e) {
+      if (e instanceof ProposeInstead) return proposeCall(proposalPlace(at.project, at.turn, at.conversation.id), e.command, e.input);
       if (!(e instanceof ConsentNeeded)) throw e;
       const refusal = await consent(at, e);
       return refusal ? text(refusal) : consentedTo(e.command, () => handler(parsed.data));

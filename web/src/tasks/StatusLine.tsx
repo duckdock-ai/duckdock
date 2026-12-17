@@ -7,11 +7,11 @@ export const stateName = (t: Dict, statuses: ProjectStatus[], state: Status) => 
 
 export const shownStatusOf = (t: Dict, project: Pick<Project, 'statuses'> | undefined, task: Pick<Task, 'status' | 'status_id'>) => statusesOf(project).find((s) => s.id === task.status_id)?.name ?? t.status[task.status].title;
 
-export function lastMoveTo(events: TaskEvent[], state: Status): { event: TaskEvent; by: string; why: string } | null {
+export function lastMoveTo(events: TaskEvent[], state: Status): { event: TaskEvent; by: string; why: string; behalf: string } | null {
   for (const event of events.toReversed()) {
     if (event.kind !== STATUS_EVENT) continue;
     const move = readMove(event.detail);
-    if (move?.to === state) return { event, by: move.by, why: move.why };
+    if (move?.to === state) return { event, by: move.by, why: move.why, behalf: move.behalf };
   }
   return null;
 }
@@ -20,7 +20,7 @@ export function StatusLine({ event, statuses, time }: { event: TaskEvent; status
   const t = useT();
   const move = readMove(event.detail);
   if (!move) return <div className="status-line"><Text type="supporting" color="secondary">{event.text} · {time}</Text></div>;
-  const parts = [moverName(t, move.by), `${stateName(t, statuses, move.from)} → ${stateName(t, statuses, move.to)}`, move.why, move.skips ? t.moves.noMerge : '', time].filter(Boolean);
+  const parts = [moverName(t, move.by, move.behalf), `${stateName(t, statuses, move.from)} → ${stateName(t, statuses, move.to)}`, move.why, move.skips ? t.moves.noMerge : '', time].filter(Boolean);
   return (
     <div className="status-line" role="note">
       <span className="status-line-mark" aria-hidden="true">↳</span>
