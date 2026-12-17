@@ -19,7 +19,7 @@ import { useFeedWindow } from '../platform/useFeedWindow';
 import { AnswerParts, LivePart } from './Answer';
 import { WorkingLine } from './Working';
 import { JumpLatest, StickyPrompt } from './Navigation';
-import { ModeSwitch } from './ModeSwitch';
+import { ModeSwitch, useLeadMode } from './ModeSwitch';
 import { useConversation, type Conversation, type Queued, type Taken } from './conversation';
 import { keepPrompt, usePromptHistory } from './promptHistory';
 import { useAnsweredNotice } from './answered';
@@ -32,6 +32,7 @@ import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { isPictureName, isPictureType, MAX_ATTACHED, MAX_ATTACHED_BYTES, shownName } from '../../../server/src/chat/attached.shared';
 import { sizeText } from '../projects/CodeChrome';
+import { inComposer } from '../platform/keys';
 import { useVoice } from './useVoice';
 import { draftKey, keepDraft, QuoteSelection, quoted, SaidText, useUnsent } from './composing';
 import { Asides } from './Asides';
@@ -302,11 +303,13 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
   useEffect(() => { const taken = asked ? takeDraft() : ''; if (taken) setDraft(taken); }, [asked, setDraft]);
   const mention = useMention(draft, setDraft, context);
   const slash = useSlash(draft, setDraft, project.id, chat.conversation, notify);
+  const lead = useLeadMode(project.id, chat.conversation, notify);
+  const cycleMode = (e: KeyboardEvent) => { if (!e.defaultPrevented && e.key === 'Tab' && e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && inComposer(e.target)) { e.preventDefault(); lead.cycle(); } };
   const waveMode: WaveMode | null = !talk ? null : voice.speaking > 0 ? 'speaking' : busy ? 'thinking' : 'listening';
   const talkState = waveMode ? { speaking: t.chat.voiceSpeaking, thinking: t.chat.voiceThinking, listening: t.chat.voiceListening }[waveMode] : '';
 
   return (
-    <div className="mainchat" onKeyDownCapture={(e) => { slash.onKey(e); if (!e.defaultPrevented) mention.onKey(e); history.onKey(e); queue.onKey(e, talk); }} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}>
+    <div className="mainchat" onKeyDownCapture={(e) => { slash.onKey(e); if (!e.defaultPrevented) mention.onKey(e); cycleMode(e); history.onKey(e); queue.onKey(e, talk); }} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}>
       <ChatLayout
         key={chat.conversation}
         density="compact"
@@ -334,7 +337,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
               </>
             ) : undefined}
             footerActions={<ComposerTools context={context} voice={voice} onAttach={() => picker.current?.click()} onAside={() => setDraft((d) => (d.startsWith(ASIDE_WORD) ? d : `${ASIDE_WORD}${d}`))} onSettings={onSettings} />}
-            headerActions={<ModeSwitch projectId={project.id} conversation={chat.conversation} notify={notify} />}
+            headerActions={<ModeSwitch lead={lead} conversation={chat.conversation} />}
           />
         }
       >

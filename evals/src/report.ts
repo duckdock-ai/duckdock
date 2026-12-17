@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { option } from './lib/args.js';
 import { passing } from './passing.js';
+import { casesShare, compare, type Interval } from '../../server/src/evals/stats.shared.js';
 import { addSpend, readRecord, SKIPPED_FILE, spendTotal, zeroSpend, type CellRecord, type Spend } from './record.js';
 
 const THOUSAND = 1000;
@@ -14,6 +15,7 @@ const HEADLINE_DIGITS = 3;
 const BUILTIN_PART = 'System tools';
 const FULL_SCORE = 1;
 const lane = (r: CellRecord) => `${r.arm}/${r.runtime}`;
+const span = (i: Interval) => `${f(i.low, DIGITS)}–${f(i.high, DIGITS)}`;
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const sd = (xs: number[]) => { if (xs.length < 2) return 0; const m = mean(xs); return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1)); };
@@ -104,14 +106,14 @@ function lessonTable(records: CellRecord[], tasks: string[], arms: string[]): st
 interface Judging { k: number; pass: number }
 
 function laneTable(records: CellRecord[], tasks: string[], arms: string[], judging: Judging): string[] {
-  const lines = head(['arm/runtime', 'model', 'commit', 'cases', 'cells scored', 'infra (not scored)', 'mean score', `pass@1`, `pass^${judging.k}`, 'weighted tokens k per case', 'wall s per case', 'runs by runtime']);
+  const lines = head(['arm/runtime', 'model', 'commit', 'cases', 'cells scored', 'infra (not scored)', 'mean score', `pass@1`, 'pass@1 95% over cases', `pass^${judging.k}`, 'weighted tokens k per case', 'wall s per case', 'runs by runtime']);
   for (const arm of arms) {
     const mine = records.filter((r) => lane(r) === arm);
     const perTask = tasks.map((task) => scored(mine.filter((r) => r.task === task)).map((r) => r.score)).filter((xs) => xs.length);
     const judged = perTask.map((xs) => passing(xs, judging.k, judging.pass));
     const ok = efficient(mine);
     lines.push(row([arm, [...new Set(mine.map((r) => r.model || 'default'))].join(' '), [...new Set(mine.map((r) => r.commit.slice(0, SHORT_SHA)))].join(' '), perTask.length, scored(mine).length, mine.length - scored(mine).length,
-      f(mean(perTask.map(mean)), HEADLINE_DIGITS), f(mean(judged.map((j) => j.passAt1)), DIGITS), f(mean(judged.map((j) => j.passHatK)), DIGITS), k(mean(ok.map((r) => r.weighted))), f(mean(ok.map((r) => r.wall_s)), 0), tally(ok.flatMap((r) => Object.entries(r.run_runtimes).flatMap(([runtime, n]) => Array.from({ length: n }, () => runtime)))) || '-']));
+      f(mean(perTask.map(mean)), HEADLINE_DIGITS), f(mean(judged.map((j) => j.passAt1)), DIGITS), span(casesShare(judged.map((j) => j.passAt1))), f(mean(judged.map((j) => j.passHatK)), DIGITS), k(mean(ok.map((r) => r.weighted))), f(mean(ok.map((r) => r.wall_s)), 0), tally(ok.flatMap((r) => Object.entries(r.run_runtimes).flatMap(([runtime, n]) => Array.from({ length: n }, () => runtime)))) || '-']));
   }
   return lines;
 }
@@ -121,6 +123,19 @@ function caseTable(records: CellRecord[], tasks: string[], arms: string[], judgi
   for (const { task, arm, all, ok } of groups(records, tasks, arms)) {
     const judged = passing(all.map((r) => r.score), judging.k, judging.pass);
     lines.push(row([task, arm, judged.trials, judged.passed, f(judged.passAt1, DIGITS), f(judged.passHatK, DIGITS), k(mean(ok.map((r) => r.weighted))), f(mean(ok.map((r) => r.wall_s)), 0)]));
+  }
+  return lines;
+}
+
+function pairedTable(records: CellRecord[], tasks: string[], arms: string[], judging: Judging): string[] {
+  const [first, ...rest] = arms;
+  if (!first || !rest.length) return ['one arm only'];
+  const rateOf = (task: string, arm: string) => { const xs = scored(records.filter((r) => r.task === task && lane(r) === arm)).map((r) => r.score); return xs.length ? passing(xs, judging.k, judging.pass).passAt1 : null; };
+  const lines = head(['against', 'arm', 'cases in both', 'difference in pass@1', '95% over cases', 'verdict', 'cases more needed']);
+  for (const arm of rest) {
+    const pairs = tasks.flatMap((task) => { const a = rateOf(task, first); const b = rateOf(task, arm); return a === null || b === null ? [] : [{ a, b }]; });
+    const said = compare(pairs);
+    lines.push(row([first, arm, said.cases, f(said.value, DIGITS), span(said), said.verdict, said.more || '-']));
   }
   return lines;
 }
@@ -149,6 +164,7 @@ function main() {
     `# Battery report: ${dir}`, '',
     `A case passes when its score is at least ${judging.pass}. pass@1 is the share of passing trials; pass^${judging.k} is the chance that ${judging.k} trials of a case all pass (estimated from the trials run). Weighted tokens are DuckDock's own weighing of each run by the price of its model, in units of one fresh input token of the reference model.`, '',
     '## Per runtime', ...laneTable(records, tasks, arms, judging), '',
+    '## Against the first arm (paired over cases)', ...pairedTable(records, tasks, arms, judging), '',
     '## Skipped runtimes', ...skippedRuntimes(dir), '',
     '## Per case', ...caseTable(records, tasks, arms, judging), '',
     '## Per task', ...taskTable(records, tasks, arms), '',
