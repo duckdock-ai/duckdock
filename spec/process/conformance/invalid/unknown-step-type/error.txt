@@ -1,1 +1,1 @@
-Step 1: there is no step type "dance". Types: work, review, knowledge, check, human, command, model, environment, merge, wait, push, pull, watch, checks, refresh, service, own, request, call, each, condition, join, take, switch
+Step 1: there is no step type "dance". Types: work, review, knowledge, check, human, command, model, environment, merge, wait, push, pull, watch, checks, refresh, fresh, service, own, request, call, each, condition, join, take, switch
