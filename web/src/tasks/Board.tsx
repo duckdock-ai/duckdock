@@ -2,9 +2,12 @@ import { tokensOf, tokensCount } from '../platform/PulseNote';
 import { TaskWatchers } from '../settings/People.ee';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { PagePicker } from '../platform/PagePicker';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useNewTaskAsk } from '../platform/newTask';
-import { BulkBar, TaskContext, TaskQuick, type Act } from './taskActions';
+import { TaskContext, TaskQuick, finishing, type Act } from './taskActions';
+import { BulkBar } from './BulkBar';
+import { groupPick, usePicks, withGroup, type Picks } from '../platform/pickRange';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { ReleaseButton, ReleaseSelected } from './Release';
 import { BoardEmpty } from './BoardEmpty';
 import { Blob, lookOf } from '../agents/Blob';
@@ -35,7 +38,6 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { HowStatuses, agentSteps, routeText } from '../platform/StatusRules';
 import { shownStatusOf } from './StatusLine';
 import { Popover } from '@astryxdesign/core/Popover';
-import { ask } from '../platform/confirm';
 import { api, engineLabel, LOCAL_PLACE, personMoves, mainWay, projectFlow, type Stage, criteriaOf, isLanding, isEpic, statusesOf, epicProgress, waitsFor, isStopped, answersFor, reportOf, taskStatus, elapsed, isStalled, routeBody, routeOptions, pipelineChangesFiles, taskRoute, type Project, type State, type Status, type Task, stepType } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
@@ -115,7 +117,8 @@ function planOf(t: Dict, project: Project, state: State, view: BoardView): Plan 
   return { layout: view.mode === 'table' ? 'table' : 'board', statuses, groupable, grouped, bySteps, ...(bySteps ? stepColumns(t, mainWay(bySteps), statuses, state) : columnsOf(t, grouped, statuses)) };
 }
 
-function dropChange(task: Task, col: string, epic: string | null | undefined, plan: Plan): Record<string, unknown> | null {
+interface DropChange { status?: Status; props?: Record<string, unknown>; parent_id?: string | null }
+function dropChange(task: Task, col: string, epic: string | null | undefined, plan: Plan): DropChange | null {
   const regrouped = epic !== undefined && (task.parent_id ?? null) !== epic;
   const parent = regrouped ? { parent_id: epic } : {};
   if (plan.grouped) return plan.colOf(task) === col && !regrouped ? null : { props: { [plan.grouped.id]: col || null }, ...parent };
@@ -131,11 +134,6 @@ function accepts(col: Col, task: Task | null, current: string): boolean {
   return personMoves(task.status).includes(col.state);
 }
 
-async function finishing(task: Task, body: Record<string, unknown>, t: Dict): Promise<boolean> {
-  if (body.status !== 'done' || !task.skips_delivery) return true;
-  return ask(t.moves.doneSkips(task.branch ?? ''), t.moves.doneSkipsConfirm);
-}
-
 const bare = (builtIn: string | null, count: number, adding: boolean) => !builtIn && !count && !adding;
 const asTable = (layout: string, builtIn: string | null, archive: boolean) => (layout === 'table' && !builtIn) || archive;
 
@@ -145,6 +143,15 @@ function useNewTaskForm() {
   useNewTaskAsk(useCallback((route: string) => { setGiven(route); setAdding(true); }, []));
   const replayed = draftAt(useDraft(), 'board', NEW_ITEM);
   return { adding, setAdding, given, replayed, shown: adding || !!replayed, key: replayed?.draft.id ?? NEW_ITEM, close: () => { setAdding(false); setGiven(undefined); } };
+}
+
+interface Pickable { plan: Plan; table: boolean; onBoard: boolean; rows: Task[]; cards: Task[] }
+function useBoardPicks({ plan, table, onBoard, rows, cards }: Pickable) {
+  const picks = usePicks();
+  const pickable = table ? rows : onBoard ? cards : [];
+  const chosen = pickable.filter((x) => picks.ids.includes(x.id));
+  const order = plan.cols.flatMap((c) => cards.filter((x) => plan.colOf(x) === c.id).sort(columnOrder)).map((x) => x.id);
+  return { picks, chosen, order };
 }
 
 export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }: Props) {
@@ -168,13 +175,15 @@ export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }
   const onBoard = plan.layout === 'board' && !builtIn && !none;
   const lanes = view.lanes && epics.length > 0 && !epic;
   const [dragging, setDragging] = useState<Task | null>(null);
+  const table = asTable(plan.layout, builtIn, archive);
+  const { picks, chosen, order } = useBoardPicks({ plan, table, onBoard, rows, cards });
   const dropInto = (col: string, id: string, epic?: string | null) => {
     setDragging(null);
     const task = cards.find((x) => x.id === id);
     const body = task ? dropChange(task, col, epic, plan) : null;
-    if (task && body) void finishing(task, body, t).then((go) => (go ? api(`/tasks/${id}`, 'PATCH', body) : null)).catch((e: Error) => notify(e.message));
+    if (task && body) void finishing(task, body.status, t).then((go) => (go ? api(`/tasks/${id}`, 'PATCH', body) : null)).catch((e: Error) => notify(e.message));
   };
-  const columns = { cols: plan.cols, colOf: plan.colOf, state, openTask, onOpen, act, notify, dragging, onDrag: setDragging, onAdd: () => setAdding(true), onArchiveDone: () => { api(`/projects/${project.id}/archive-done`, 'POST').catch((e) => notify(e.message)); } };
+  const columns = { cols: plan.cols, colOf: plan.colOf, state, openTask, onOpen, act, notify, dragging, onDrag: setDragging, pick: { picks, order }, onAdd: () => setAdding(true), onArchiveDone: () => { api(`/projects/${project.id}/archive-done`, 'POST').catch((e) => notify(e.message)); } };
 
   return (
     <div className="board-wrap">
@@ -184,11 +193,12 @@ export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }
       <BoardBar shown={shown} plan={plan} project={project} state={state} all={all} epic={epic} hidden={all.length - tasks.length} onAdd={() => setAdding(true)} notify={notify} />
       {newTask.shown && <NewTask key={newTask.key} project={project} state={state} epics={epics} epic={epic} shows={saved} route={newTask.given} replayed={newTask.replayed} onDone={newTask.close} notify={notify} />}
       <AllHidden count={all.length} shown={tasks.length} onClear={() => change({ filter: EMPTY_FILTER, query: '' })} />
+      <BulkBar tasks={chosen} picks={picks} notify={notify} more={<ReleaseSelected picked={chosen} state={state} notify={notify} />} />
       {builtIn === EPICS && <Epics project={project} tasks={tasks} all={all} state={state} openTask={openTask} onOpen={onOpen} notify={notify} />}
-      {none ? <BoardEmpty onAsk={onAsk} onAdd={() => setAdding(true)} /> : asTable(plan.layout, builtIn, archive) && (
+      {none ? <BoardEmpty onAsk={onAsk} onAdd={() => setAdding(true)} /> : table && (
         <>
           {archive && !all.length && <Text type="supporting" color="secondary">{t.board.archiveEmpty(project.archive_days ?? 0)}</Text>}
-          <TaskList act={act} notify={notify} groups={archive ? undefined : { list: plan.cols.map((c) => ({ id: c.id, name: c.name, hideEmpty: c.hideEmpty, mark: <span className={`pip pip-${c.color}`} /> })), of: plan.colOf }} tasks={rows} schema={schemaOf(project)} statuses={plan.statuses} state={state} view={view.table} onView={(table) => change({ table })} openTask={openTask} onOpen={onOpen} />
+          <TaskTable picks={picks} act={act} notify={notify} groups={archive ? undefined : { list: plan.cols.map((c) => ({ id: c.id, name: c.name, hideEmpty: c.hideEmpty, mark: <span className={`pip pip-${c.color}`} /> })), of: plan.colOf }} tasks={rows} schema={schemaOf(project)} statuses={plan.statuses} state={state} view={view.table} onView={(table) => change({ table })} openTask={openTask} onOpen={onOpen} />
         </>
       )}
       {onBoard && (lanes ? <Lanes columns={columns} cards={cards} epics={epics} onDrop={dropInto} /> : <Columns {...columns} tasks={cards} onDrop={(col, id) => dropInto(col, id)} className="board" />)}
@@ -317,15 +327,18 @@ interface ColumnsProps {
   cols: Col[]; colOf: (task: Task) => string; tasks: Task[]; state: State; openTask: string | null; className: string;
   onOpen: (id: string) => void; onAdd: () => void; onArchiveDone: () => void; onDrop?: (col: string, id: string) => void;
   act: Act; notify: (m: string) => void; dragging: Task | null; onDrag: (task: Task | null) => void;
+   pick?: BoardPick;
    headsOnly?: boolean;
    bare?: boolean;
 }
 const classesOf = (base: string, flags: Record<string, boolean>) => [base, ...Object.keys(flags).filter((name) => flags[name])].join(' ');
-interface HeadProps { col: Col; count: number; fold?: { folded: boolean; onToggle: () => void } | undefined; onAdd: () => void; onArchiveDone: () => void }
-function ColumnHead({ col, count, fold, onAdd, onArchiveDone }: HeadProps) {
+interface BoardPick { picks: Picks; order: string[] }
+interface HeadProps { col: Col; count: number; fold?: { folded: boolean; onToggle: () => void } | undefined; onAdd: () => void; onArchiveDone: () => void; own?: { pick: BoardPick; ids: string[] } | undefined }
+function ColumnHead({ col, count, fold, onAdd, onArchiveDone, own }: HeadProps) {
   const t = useT();
   const parts = (
     <>
+      {own && own.ids.length > 0 && <span className="column-pick" role="presentation" onClick={(e) => e.stopPropagation()}><CheckboxInput label={t.task.bulkPickGroup(col.name)} isLabelHidden size="sm" value={groupPick(own.pick.picks.ids, own.ids)} onChange={(on) => own.pick.picks.set(withGroup(own.pick.picks.ids, own.ids, on))} /></span>}
       <span className={`pip pip-${col.color}`} />
       <Text weight="semibold" maxLines={1}>{col.name}</Text>
       <Text color="secondary" hasTabularNumbers>{count}</Text>
@@ -347,21 +360,21 @@ function useOpened(): [string[], (id: string) => void] {
   return [opened, (id) => setOpened((list) => (list.includes(id) ? list.filter((one) => one !== id) : [...list, id]))];
 }
 
-function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd, onArchiveDone, onDrop, headsOnly, bare, act, notify, dragging, onDrag }: ColumnsProps) {
+function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd, onArchiveDone, onDrop, headsOnly, bare, act, notify, dragging, onDrag, pick }: ColumnsProps) {
   const t = useT();
   const [over, setOver] = useState<string | null>(null);
   const [opened, toggle] = useOpened();
   const from = dragging ? colOf(dragging) : '';
   const folds = !headsOnly && !bare;
   return (
-    <main className={classesOf(className, { 'board-folds': folds })}>
+    <main className={classesOf(className, { 'board-folds': folds, picking: !!pick && pick.picks.ids.length > 0 })}>
       {cols.map((col) => {
         const items = tasks.filter((x) => colOf(x) === col.id).sort(columnOrder);
         const foldable = folds && !items.length && !col.adds;
         const folded = foldable && !opened.includes(col.id);
         const { hint } = col;
         if (col.hideEmpty && !items.length) return null;
-        const head = <ColumnHead col={col} count={items.length} fold={foldable ? { folded, onToggle: () => toggle(col.id) } : undefined} onAdd={onAdd} onArchiveDone={onArchiveDone} />;
+        const head = <ColumnHead col={col} count={items.length} fold={foldable ? { folded, onToggle: () => toggle(col.id) } : undefined} onAdd={onAdd} onArchiveDone={onArchiveDone} own={pick && !headsOnly ? { pick, ids: items.map((x) => x.id) } : undefined} />;
         if (headsOnly) return <section key={col.id} className="column column-head-only">{head}</section>;
         const open = accepts(col, dragging, from);
         const droppable = open && onDrop;
@@ -376,7 +389,7 @@ function Columns({ cols, colOf, tasks, state, openTask, className, onOpen, onAdd
           >
             {!bare && head}
             {shut && <div className="column-shut" role="note"><Text type="supporting" weight="medium">{t.moves.agentsMove}</Text><Text type="supporting" color="secondary">{t.moves.agentsMoveHint}</Text></div>}
-            {items.map((x) => <TaskCard key={x.id} task={x} state={state} isOpen={openTask === x.id} onOpen={onOpen} act={act} notify={notify} onDrag={onDrag} />)}
+            {items.map((x) => <TaskCard key={x.id} task={x} state={state} isOpen={openTask === x.id} onOpen={onOpen} act={act} notify={notify} onDrag={onDrag} pick={pick} />)}
             {!items.length && !bare && !shut && <Text type="supporting" color="secondary">{hint}</Text>}
           </section>
         );
@@ -457,17 +470,6 @@ function CardSpend({ task, now }: { task: Task; now: number }) {
   );
 }
 
-function TaskList({ tasks, act, notify, ...table }: Omit<Parameters<typeof TaskTable>[0], 'picked' | 'onPick'>) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const chosen = tasks.filter((x) => picked.includes(x.id));
-  return (
-    <>
-      {chosen.length > 0 && <BulkBar tasks={chosen} act={act} notify={notify} onClear={() => setPicked([])} more={<ReleaseSelected picked={chosen} state={table.state} notify={notify} />} />}
-      <TaskTable {...table} tasks={tasks} picked={chosen.map((x) => x.id)} onPick={setPicked} act={act} notify={notify} />
-    </>
-  );
-}
-
 function CardPlace({ task, state }: { task: Task; state: State }) {
   const t = useT();
   const id = task.placed_on ?? task.place_id;
@@ -503,7 +505,17 @@ function CardCriteria({ task }: { task: Task }) {
   return text ? <div className="card-meta"><Text type="supporting" color="secondary" hasTabularNumbers>{text}</Text></div> : null;
 }
 
-function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: Task; state: State; isOpen: boolean; onOpen: (id: string) => void; act: Act; notify: (m: string) => void; onDrag: (task: Task | null) => void }) {
+function CardPick({ task, pick }: { task: Task; pick: BoardPick }) {
+  const t = useT();
+  const ranged = useRef(false);
+  return (
+    <span className="card-pick" role="presentation" onClickCapture={(e) => { ranged.current = e.shiftKey; }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <CheckboxInput label={t.task.bulkPick(task.title)} isLabelHidden size="sm" value={pick.picks.ids.includes(task.id)} onChange={(on) => pick.picks.toggle(pick.order, task.id, on, ranged.current)} />
+    </span>
+  );
+}
+
+function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag, pick }: { task: Task; state: State; isOpen: boolean; onOpen: (id: string) => void; act: Act; notify: (m: string) => void; onDrag: (task: Task | null) => void; pick?: BoardPick | undefined }) {
   const t = useT();
   const now = useClock(task.status === 'running');
   const stalled = isStalled(task, now);
@@ -516,7 +528,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: 
   return (
     <TaskContext task={task} act={act} notify={notify} onOpen={onOpen}>
     <article
-      className={`card${isOpen ? ' open' : ''}`} {...taskMark(task.id)}
+      className={classesOf('card', { open: isOpen, picked: !!pick?.picks.ids.includes(task.id) })} {...taskMark(task.id)}
       draggable tabIndex={0} role="button"
       onDragStart={(e) => { e.dataTransfer.setData('text/plain', task.id); onDrag(task); }}
       onDragEnd={() => onDrag(null)}
@@ -524,6 +536,7 @@ function TaskCard({ task, state, isOpen, onOpen, act, notify, onDrag }: { task: 
       onKeyDown={(e) => { if (e.key === 'Enter') onOpen(task.id); }}
     >
       <div className="card-title">
+        {pick && <CardPick task={task} pick={pick} />}
         <StatusMark status={task.status} stalled={stalled} label={stalled ? t.common.noActivity : shownStatusOf(t, state.projects.find((p) => p.id === task.project_id), task)} />
         <Text weight="medium" wordBreak="break-word">{task.title}</Text>
         <TaskWatchers taskId={task.id} />

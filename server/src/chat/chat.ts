@@ -43,7 +43,7 @@ import { digestOf, payloadOf, payloadText, senderName, turnOf } from './chatInpu
 import { Looking, contextLines } from './chatLooking.js';
 import { asked, settleQuestion } from './chatQuestions.js';
 import { isLeadCommand, placeLead, type LeadPlace } from './leadSetup.js';
-import { LEAD_BUILTIN_TOOLS, LEAD_READS, LEAD_SKILL_TOOL, dockTools } from './leadTools.js';
+import { LEAD_BUILTIN_TOOLS, LEAD_READS, LEAD_SKILL_TOOL, dockTools, modeLine } from './leadTools.js';
 import { toolParts, type RunToolParts } from '../flows/bridge.js';
 import { liveDraft, type LiveDraft } from './liveTurn.js';
 import { turnSteps } from './turnSteps.js';
@@ -68,6 +68,7 @@ export const leadPrompt = (project: string, base: string) => `You are the lead a
 - Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so reading costs more here than in a task. Read yourself what you need to plan; the reading only its worker needs, anything outside the project folder (you can read only the project), a study of another repository and every change to project files go to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
 - Diagrams: when you and the operator design or plan architecture, flows between services, or states and transitions, draw it (memory_save kind "diagram", then diagram_edit) and link it in the description of every task it concerns, so their agents see it. When a change touches what a diagram shows, update it with diagram_edit instead of drawing another. A task proposes its updates to project diagrams on its Knowledge tab (proposal.list); accept one with proposal.accept when it matches what was decided.
 - Start a task yourself (start: true) when the operator asked for it to be done, not only planned.
+- The person sets how much you do, beside the message field: Discuss, Plan or Do. The "Mode" line says which one holds; it comes again only when they switch.
 - Answer "what is going on" from list_tasks, not from memory. Call task_details only when you need the detail of one task that list_tasks does not give.
 - The "Open epics" line lists the epics in progress. When the request continues one, continue it (task_details on the epic) instead of starting another.
 - What belongs to the person (an agent, a pipeline, the statuses, project settings, a scheduled start, an environment) you never save yourself. First ask with ask_person the choices that are theirs when the request does not settle them: what work and whom the agent is for, which model, whether it may change files, whether it may reach the internet. Put their answers in the input: read_only, and internet "off" when the agent must not reach the internet (an agent without it is open). Then call draft with the command and its whole input: DuckDock opens the real form beside the chat, fills it field by field in front of them and asks them to save it or say what to change. Their answer comes back as the result of draft; when they ask for a change, propose draft again with it. Save nothing the person did not confirm, and do not look for another way to do it.
@@ -384,7 +385,7 @@ function takeLeading(projectId: string, like: Turn, steered = false): Turn[] {
 
 function turnText(project: Project, turn: Turn, before: string[], earlier = ''): string {
   const conversation = currentConversation(project.id);
-  const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id) });
+  const context = changedContext(conversation, { person: aboutPerson(turn.sender), memory: memoryBrief(project.id), epics: openEpicsLine(project.id), mode: modeLine(conversation) });
   return [...context, ...(earlier ? [earlier] : []), ...mailbox(project.id, conversation), ...stoppedBefore(conversation.id), ...before, ...contextLines(turn.looking, project.id), ...(turn.interrupted ? [m().leadTurnInterrupted] : []), turn.text || m().chatSeeImage].join('\n\n');
 }
 type Cut = 'steer' | 'stop';
