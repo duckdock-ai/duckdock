@@ -1,9 +1,9 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/flows/dispatcher.js';
-import { createProject, getTask, peopleStore, setSetting } from '../src/db.js';
+import { createProject, forgetSetting, getSetting, getTask, peopleStore, setSetting } from '../src/db.js';
 import { pipelineSave } from '../src/flows/pipelineCommands.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
 import { autonomyOf, taskSetAutonomy } from '../src/tasks/autonomy.js';
@@ -12,6 +12,8 @@ import { m } from '../src/platform/i18n.js';
 import { present } from '../src/platform/present.shared.js';
 
 const project = createProject({ name: 'Autonomy rights', repo_path: mkdtempSync(join(tmpdir(), 'duckdock-autonomy-')), base_branch: 'main', slots: 1 });
+const kept = getSetting('roles');
+afterAll(() => { if (kept === undefined) forgetSetting('roles'); else setSetting('roles', kept); });
 setSetting('roles', JSON.stringify([
   { id: 'owner', name: 'Owner', effects: ['read', 'write', 'destructive'], manage: true },
   { id: 'member', name: 'Member', effects: ['read', 'write'], manage: false },
