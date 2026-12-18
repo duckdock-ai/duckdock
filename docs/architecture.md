@@ -140,7 +140,9 @@ any feature (`server/src/db/changes.ts`):
   events, runs, notices and similar) are not undone; their deletes are kept, so a restored task comes
   back with its history. A failed command records nothing.
 - Lifecycle announcements run outside the recording (`announce` in `server/src/platform/lifecycle.ts`):
-  what the engine does in answer, such as the dispatcher starting a task, is not part of the person's change.
+  what the engine does in answer, such as the dispatcher starting a task, is not part of the person's change. They run
+  with an empty recording (`run(null, …)`), not with `AsyncLocalStorage.exit`: under Bun the dispatcher's
+  wake timers set from inside `exit` never fired (`server/test/workWithPrs.test.ts`).
 
 `change.undo` (`server/src/admin/changeCommands.ts`) puts `before` back: a changed field gets its old
 value, an added row goes away, a deleted row comes back, in reverse order, in one transaction with

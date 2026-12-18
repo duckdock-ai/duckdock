@@ -163,13 +163,13 @@ function runNamed<I, O>(command: Command<I, O>, input: unknown, actor: Actor): O
 export type ChangeKind = 'do' | 'undo' | 'redo';
 export interface Recording { id: number; command: string; effect: Effect; actor: Actor; kind: ChangeKind; reverts: number | null; open: boolean }
 export interface ChangeNote { id: number | null; summary: string }
-const recording = new AsyncLocalStorage<Recording>();
+const recording = new AsyncLocalStorage<Recording | null>();
 const noting = new AsyncLocalStorage<ChangeNote>();
 let recordings = 0;
 let keep: (done: Recording) => ChangeNote | null = () => null;
 export const onRecorded = (store: (done: Recording) => ChangeNote | null): void => { keep = store; };
 export const recordingNow = (): Recording | undefined => { const now = recording.getStore(); return now?.open ? now : undefined; };
-export const outsideRecording = <T>(work: () => T): T => recording.exit(work);
+export const outsideRecording = <T>(work: () => T): T => recording.run(null, work);
 export const notingChange = <T>(note: ChangeNote, work: () => T): T => noting.run(note, work);
 export function reverting(id: number, kind: Exclude<ChangeKind, 'do'>): void {
   const now = recordingNow();
