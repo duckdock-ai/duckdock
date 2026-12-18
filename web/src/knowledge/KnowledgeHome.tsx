@@ -4,7 +4,8 @@ import { Text } from '@astryxdesign/core/Text';
 import { useT, type Dict } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
 import { RecordTable, type Column, type TableSort } from '../platform/RecordTable';
-import { SearchIndex } from './SearchIndex';
+import { SearchIndex, SearchProblems, useIndexStatus } from './SearchIndex';
+import { KnowledgeDocuments } from './KnowledgeDocuments';
 import type { Entry, Kind } from './useKnowledge';
 
 const CARD_ICONS: Record<Kind, IconName> = { note: 'memory', decision: 'stepCheck', standard: 'stepReview', gotcha: 'stepCheck', diagram: 'pipelines', area: 'board', plan: 'star' };
@@ -44,6 +45,7 @@ export function KnowledgeHome({ projectId, pages, onOpen, onStart, notify }: Pro
   const [author, setAuthor] = useState(ALL);
   const [sort, setSort] = useState<TableSort>({ sort: 'updated', desc: true });
   const found = useFound(pages, query, kind, author);
+  const status = useIndexStatus(projectId);
   const filtered = Boolean(query.trim() || kind || author);
   const authors = [...new Set(pages.map((e) => e.author))];
   const kinds = CARD_KINDS.filter((x) => pages.some((e) => e.kind === x));
@@ -62,9 +64,10 @@ export function KnowledgeHome({ projectId, pages, onOpen, onStart, notify }: Pro
   return (
     <div className="knowledge-home">
       <header>
-        <div className="row"><h1 className="grow">{t.memory.title}</h1><SearchIndex projectId={projectId} notify={notify} /></div>
+        <div className="row"><h1 className="grow">{t.memory.title}</h1>{status && <SearchIndex status={status} />}</div>
         <Text color="secondary">{t.memory.empty}</Text>
       </header>
+      {status && <SearchProblems status={status} />}
       <div className="home-cards">
         {cards.map((x) => (
           <button type="button" key={x} className="start-card" onClick={() => onStart(x)}>
@@ -93,6 +96,7 @@ export function KnowledgeHome({ projectId, pages, onOpen, onStart, notify }: Pro
             {filtered && <Button label={words.clear} onClick={clear} />}
           </section>
         )}
+      <KnowledgeDocuments projectId={projectId} notify={notify} />
     </div>
   );
 }

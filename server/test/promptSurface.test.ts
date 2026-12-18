@@ -13,6 +13,7 @@ import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 import { m } from '../src/platform/i18n.js';
 import { proseRulesText } from '../src/platform/prose.js';
+import { TERMS_SYSTEM } from '../src/knowledge/terms.js';
 import '../src/tasks/taskTools.js';
 import '../src/improve/problems.js';
 import { scopeOf } from '../src/agents/adapters/duckdock/scope.js';
@@ -66,4 +67,8 @@ test('the tool list of DuckDock\'s own runtime changes only with its snapshot', 
 test('the deferred tools of DuckDock\'s own runtime are offered through a search and a call that change only with their snapshot', () => {
   const deferred = runToolsOf(work).filter((one) => one.loaded === false).map((one) => ({ name: one.name, description: one.description, inputSchema: one.inputSchema, input: z.record(z.string(), z.unknown()), parallel: false, deferred: true, run: () => ({ text: '' }) }));
   expect(offerOf(deferred).decls).toMatchSnapshot();
+});
+
+test('the prompt that writes search terms changes only with its snapshot', () => {
+  expect(TERMS_SYSTEM).toMatchSnapshot();
 });

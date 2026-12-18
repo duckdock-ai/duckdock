@@ -507,3 +507,9 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .model-budget { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--spacing-4); align-items: end; }
 .model-admin-key { display: grid; gap: var(--spacing-2); }
 .trash-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); margin-bottom: var(--spacing-3); }
+.set-choice { width: 100%; min-height: 52px; }
+.set-choice:disabled { cursor: default; }
+.set-choice-mark { flex: none; width: 20px; display: grid; place-items: center; color: var(--color-accent); }
+.set-choice-mark svg { width: 16px; height: 16px; }
+.set-choice.on .set-home-text > :first-child { font-weight: 600; }
+.set-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); }

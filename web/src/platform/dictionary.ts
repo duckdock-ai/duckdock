@@ -2903,6 +2903,13 @@ export interface Dict {
       };
     };
     sectionHints: Record<string, string>;
+    knowledge: {
+      title: string;
+      searchTitle: string;
+      off: string;
+      terms: { name: string; about: string; model: string };
+      meaning: { name: string; about: string; rowAbout: string; connection: string; model: string; off: string; here: string; away: string; looking: string; down: (why: string) => string; none: (name: string) => string; refresh: string; noConnections: string; openModels: string; outside: (name: string) => string };
+    };
     projectGroups: {
       project: {
         title: string;
@@ -3554,60 +3561,32 @@ export interface Dict {
   };
   memory: {
     index: {
-      title: string;
-      about: string;
+      open: string;
       byWords: string;
       byTerms: (done: number, all: number) => string;
       byMeaning: (done: number, all: number) => string;
-      terms: string;
-      termsModel: string;
-      termsHint: string;
       termsFailed: (why: string) => string;
-      pages: string;
-      chunks: string;
-      vectors: string;
-      size: string;
-      off: string;
-      vectorsOf: (done: number, all: number) => string;
       refused: (n: number) => string;
       failed: (why: string) => string;
-      model: string;
-      modelHint: string;
-      connection: string;
-      connectionHint: string;
-      connectionOff: string;
-      here: string;
-      away: string;
-      outside: (name: string) => string;
-      noConnections: string;
-      termsOff: string;
-      modelOff: string;
-      looking: string;
-      serviceDown: (why: string) => string;
-      noEmbedders: (name: string) => string;
-      refresh: string;
-      checking: string;
       flagged: string;
       documents: {
         title: string;
-        about: (formats: string) => string;
+        from: (globs: string) => string;
+        change: string;
+        off: string;
+        turnOn: string;
+        turnOff: string;
         globs: string;
         globsHint: string;
         apply: string;
         saving: string;
-        found: (indexed: number, skipped: number) => string;
         none: string;
-        indexed: string;
         pages: (n: number) => string;
         chars: (size: string) => string;
-        reasons: {
-          no_text: string;
-          encrypted: string;
-          failed: string;
-          empty: string;
-          too_large: string;
-        };
         waits: string;
+        failedPictures: string;
+        leftOut: (n: number) => string;
+        reasons: Record<'no_text' | 'encrypted' | 'failed' | 'empty' | 'too_large', string>;
         parse: {
           parts: (n: number) => string;
           recognized: string;
