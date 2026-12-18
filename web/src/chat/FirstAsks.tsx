@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
-import type { Starter } from '../../../server/src/projects/starters.shared';
+import type { StarterAsk } from '../../../server/src/projects/starters.shared';
 import { command } from '../platform/api';
 import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
@@ -10,14 +10,14 @@ import { showView } from '../platform/route';
 import { PlanBody } from '../projects/ProcessFile';
 import { useFirstSteps, type Reading } from './firstSteps';
 
-function useStarters(projectId: string): Starter[] {
-  const [got, setGot] = useState<{ id: string; starters: Starter[] } | null>(null);
+export function useStarters(projectId: string): StarterAsk[] | null {
+  const [got, setGot] = useState<{ id: string; starters: StarterAsk[] } | null>(null);
   useEffect(() => {
     let current = true;
-    command<{ starters: Starter[] }>('project.starters', { id: projectId }).then((r) => { if (current) setGot({ id: projectId, starters: r.starters }); }).catch(() => undefined);
+    command<{ starters: StarterAsk[] }>('project.starters', { id: projectId }).then((r) => { if (current) setGot({ id: projectId, starters: r.starters }); }).catch(() => { if (current) setGot({ id: projectId, starters: [] }); });
     return () => { current = false; };
   }, [projectId]);
-  return got?.id === projectId ? got.starters : [];
+  return got?.id === projectId ? got.starters : null;
 }
 
 function ReadingLine({ reading }: { reading: Reading }) {
@@ -36,14 +36,14 @@ function ReadingLine({ reading }: { reading: Reading }) {
 export function FirstAsks({ projectId, onPost }: { projectId: string; onPost: (text: string) => void }) {
   const t = useT();
   const words = t.chat.firstSteps;
-  const starters = useStarters(projectId);
+  const starters = useStarters(projectId) ?? [];
   const { reading, plan } = useFirstSteps(projectId);
   const [planShown, setPlanShown] = useState(false);
   return (
     <>
       {starters.length > 0 && (
         <div className="first-asks" role="list" aria-label={words.startersAria}>
-          {starters.map((one) => <Button key={one} size="sm" variant="secondary" label={words.starters[one].label} onClick={() => onPost(words.starters[one].text)} />)}
+          {starters.map((one) => <Button key={one.kind} size="sm" variant="secondary" label={words.starters[one.kind].label(one.detail)} onClick={() => onPost(words.starters[one.kind].text(one.detail))} />)}
         </div>
       )}
       {(reading || plan) && (

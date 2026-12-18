@@ -257,9 +257,8 @@ function useIntro(state: State | null, project: Project | undefined, go: Go, set
   useEffect(() => { window.addEventListener(INTRO_AGAIN, again); return () => window.removeEventListener(INTRO_AGAIN, again); }, [again]);
   const open = !!state && !left && (!project || !state.setup_later);
   const leave = (how: Leave) => { setLeft(true); if (how.chat) setLayout('split'); go({ ...(how.project ? { project: how.project } : {}), view: how.view, task: how.task ?? null }); };
-  const fromRail = <T,>(act: (value: T) => void) => (value: T) => { setLeft(true); act(value); };
   const stage = (shell: ReactNode, intro: ReactNode) => (open ? intro : shell);
-  return { open, leave, fromRail, again, stage };
+  return { open, leave, again, stage };
 }
 
 function useProject(state: State | null, route: Route, go: Go): { project: Project | undefined; tasks: Task[] } {
@@ -328,7 +327,6 @@ export function App() {
   const placed = placeNotes(notes, chatOnly, intro.open);
   const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
   const introView = <FirstRun state={state} project={project} onCreated={selectProject} onLeave={intro.leave} notify={notify} />;
-  const fromRail = intro.fromRail;
   const across = <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} />;
 
   return (
@@ -342,11 +340,11 @@ export function App() {
         {!online && <div className="offline" role="alert">{t.app.offline(<code>duckdock server start</code>)}</div>}
 
         <div className="frame">
-        <Rail
+        {!intro.open && <Rail
           state={state} project={project} view={view} counts={{ live: tasks.filter((x) => x.status === 'running').length, mine: waitingOnMe(awake, me) }} layout={side} onLayout={setLayout}
-          notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={fromRail(openSettings)}
-          onView={fromRail((id: View) => (id === 'customize' ? openSettings('services') : setView(id)))}
-        />
+          notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={openSettings}
+          onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))}
+        />}
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
         {project && side && side !== 'panel' && <ChatColumn me={me} project={project} state={state} tasks={tasks} onSettings={openSettings} notify={notify} waiting={<WaitingForYou tasks={tasks} me={me} projectId={project.id} onOpen={() => go({ view: 'mine' })} />} across={chatOnly ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (

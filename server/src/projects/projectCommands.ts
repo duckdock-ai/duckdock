@@ -60,12 +60,12 @@ export const sourceRecent = define({
 export const projectStarters = define({
   name: 'project.starters',
   effect: 'read',
-  description: 'What a person could ask the lead agent first in this project, chosen from its repository: agents (no AGENTS.md or CLAUDE.md yet), tests (the repository has a check or test command), explain (the repository has files), plan (the repository is empty).',
+  description: 'What a person could ask the lead agent first in this project, chosen from its repository, each with the detail it names: agents (no AGENTS.md or CLAUDE.md yet), tests (the check command), explain (the top folders), commit (the subject of the last commit), ci (no CI configuration; the check command), readme (no README), plan (the repository is empty).',
   input: z.object({ id: z.string() }),
-  run: ({ id }) => {
+  run: async ({ id }) => {
     const project = getProject(id);
     if (!project) throw new CommandError('not_found', m().projectMissing);
-    return { starters: startersOf(project.repo_path) };
+    return { starters: await startersOf(project.repo_path) };
   },
 });
 

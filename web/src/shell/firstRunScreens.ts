@@ -1,11 +1,12 @@
-export const SCREENS = ['model', 'project'] as const;
+export const SCREENS = ['welcome', 'model', 'project', 'ask'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 interface Found<W extends string> { account: { signedIn: boolean } | null; found: boolean; env_key: string; ways: W[] }
 interface PlanItem { act: string; widens: string[]; shared: unknown[] }
 interface Plan { items: PlanItem[]; refused: unknown }
 
-export const screenOf = (chosen: Screen | null, modelDone: boolean): Screen => chosen ?? (modelDone ? 'project' : 'model');
+export const screenOf = (chosen: Screen | null, modelDone: boolean): Screen => chosen ?? (modelDone ? 'project' : 'welcome');
+export const reachedOf = (screen: Screen, modelDone: boolean, projectDone: boolean): Screen[] => SCREENS.filter((one, n) => n <= SCREENS.indexOf(screen) || (one === 'model' && modelDone) || (one === 'project' && projectDone));
 
 export function quickWayOf<W extends string>(offered: Found<W>): W | null {
   const way = (name: string) => offered.ways.find((one) => one === name);
