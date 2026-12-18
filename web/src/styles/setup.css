@@ -198,6 +198,9 @@
   .intro-sheet-aside .art-step-mark { width: 24px; height: 24px; }
   .intro-sheet-aside .art-flow li + li { background-position: 0 11px; }
   .intro-sheet-aside .art-step-name { font-size: 10px; }
+  .intro-sheet-aside .art-task-title { white-space: normal; }
+  .intro-sheet-aside .art-tasks li { align-items: flex-start; }
+  .intro-sheet-aside .art-dot { margin-top: 5px; }
   .intro-sheet-main { padding: var(--spacing-6); }
   .intro-sheet-aside { padding: var(--spacing-6) var(--spacing-5); }
 }
