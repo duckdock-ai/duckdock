@@ -4315,7 +4315,7 @@ export interface Dict {
     working: string;
     aria: string;
     noAgents: string;
-    today: (tokens: string, cached: string) => string;
+    agentsWorking: (n: number) => string; activity: string;
     todayNone: string;
     todayRuns: (n: number) => string;
     todayTitle: string;

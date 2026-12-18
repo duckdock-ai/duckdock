@@ -13,8 +13,8 @@ export interface GraphLabels {
   reset: string; fit: string; link: string; nestedLink: string; count: (pages: number, links: number) => string; empty: string;
 }
 
-interface Settings { orphans: boolean; nested: boolean; obsolete: boolean; local: boolean; depth: number; nodeSize: number; textFade: number; center: number; repel: number; linkForce: number; linkDistance: number }
-const DEFAULTS: Settings = { orphans: true, nested: true, obsolete: true, local: false, depth: 2, nodeSize: 1, textFade: 0.9, center: 0.06, repel: 320, linkForce: 0.5, linkDistance: 90 };
+interface Settings { panel: boolean; orphans: boolean; nested: boolean; obsolete: boolean; local: boolean; depth: number; nodeSize: number; textFade: number; center: number; repel: number; linkForce: number; linkDistance: number }
+const DEFAULTS: Settings = { panel: false, orphans: true, nested: true, obsolete: true, local: false, depth: 2, nodeSize: 1, textFade: 0.9, center: 0.06, repel: 320, linkForce: 0.5, linkDistance: 90 };
 const STORE = 'duckdock-graph';
 const PANEL_WIDTH = 270;
 const ZOOM_MIN = 0.15, ZOOM_MAX = 4, CLICK_SLACK = 4, FIT_PAD = 70;
@@ -286,7 +286,7 @@ function watchPointer(c: HTMLCanvasElement, g: Graph, draw: () => void): () => v
 
 interface PanelProps { settings: Settings; set: (change: Partial<Settings>) => void; onReset: () => void; query: string; onQuery: (q: string) => void; onFit: () => void; labels: GraphLabels }
 function GraphPanel({ settings, set, onReset, query, onQuery, onFit, labels }: PanelProps) {
-  const [panel, setPanel] = useState(true);
+  const { panel } = settings;
   const slider = (label: string, key: keyof Settings, min: number, max: number, step: number) => (
     <label className="graph-slider">
       <span>{label}</span>
@@ -299,7 +299,7 @@ function GraphPanel({ settings, set, onReset, query, onQuery, onFit, labels }: P
   return (
     <div className={`graph-panel${panel ? '' : ' closed'}`}>
       <div className="graph-panel-head">
-        <button onClick={() => setPanel(!panel)} aria-expanded={panel}>{panel ? '▾' : '▸'} {labels.filters}</button>
+        <button onClick={() => set({ panel: !panel })} aria-expanded={panel}>{panel ? '▾' : '▸'} {labels.filters}</button>
         <button onClick={onFit}>{labels.fit}</button>
       </div>
       {panel && (

@@ -2304,7 +2304,7 @@ const en: Dict = {
   statusLine: { stopping: 'stopping…',
     working: 'Working now',
     aria: 'What is running now', noAgents: 'No agent is working right now',
-    today: (tokens, cached) => `Today ${tokens} · ${cached} cached`, todayNone: 'No agent has worked today yet', todayRuns: (n) => `runs: ${n}`, todayTitle: 'Tokens today', todayAbout: 'By agent of the projects since the day began: new input and output, with cache reads apart. Limits count the same tokens weighted by price, as the project spend shows.',
+    agentsWorking: (n) => `${counted('en', n, { one: 'agent', other: 'agents' })} working`, activity: 'Activity', todayNone: 'No agent has worked today yet', todayRuns: (n) => `runs: ${n}`, todayTitle: 'Tokens today', todayAbout: 'By agent of the projects since the day began: new input and output, with cache reads apart. Limits count the same tokens weighted by price, as the project spend shows.',
     processes: (n) => `Processes ${n}`, openTask: 'To the task', stop: 'Stop',
   },
   webhooks: {

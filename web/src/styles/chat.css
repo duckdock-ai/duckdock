@@ -232,7 +232,7 @@ button.link:hover { text-decoration: underline; }
 .chat-table tbody tr:hover { background: var(--color-background-hover); }
 .chat-table-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .chat-table-foot { display: flex; align-items: center; gap: var(--spacing-1); padding: 2px var(--spacing-1); border-top: var(--border-width) solid var(--color-border); }
-.mainchat .astryx-chat-message-bubble:is(:has(> .agent-text), :has(> .answer > .action-card), :has(> .answer > .proposal-card)) { max-width: 100%; width: 100%; padding-inline: var(--spacing-1); }
+.mainchat .astryx-chat-message-bubble:is(:has(> .agent-text), :has(> .answer)) { max-width: 100%; width: 100%; padding-inline: var(--spacing-1); }
 .ref-chip.screen.silent { opacity: .7; }
 .ref-chip.screen.silent .ref-attach { padding-inline-end: var(--spacing-2); }
 .voice-wave { display: block; width: 100%; height: 34px; margin-block: var(--spacing-2); color: var(--color-text-secondary); }
@@ -294,16 +294,18 @@ button.link:hover { text-decoration: underline; }
 .mode-switch { display: inline-flex; }
 
 .chat-col { --chat-waiting: 32px; }
-.chat-col > .chat-strips { position: absolute; z-index: 5; top: calc(var(--chat-island) + var(--spacing-2)); inset-inline: var(--spacing-2); display: flex; flex-direction: column; gap: var(--spacing-1); pointer-events: none; }
+.chat-col > .chat-strips { position: absolute; z-index: 5; top: calc(var(--chat-island) + var(--spacing-2)); inset-inline: var(--spacing-2); display: flex; gap: var(--spacing-1); pointer-events: none; }
 .chat-strips > * { height: var(--chat-waiting); pointer-events: auto; }
-.chat-col:has(> .chat-strips > *) .mainchat .astryx-chat-layout { padding-top: calc(var(--chat-island) + var(--chat-waiting) + var(--spacing-6)); }
-.chat-col:has(> .chat-strips > :nth-child(2)) .mainchat .astryx-chat-layout { padding-top: calc(var(--chat-island) + 2 * var(--chat-waiting) + var(--spacing-1) + var(--spacing-6)); }
+.chat-strips > .chat-waiting { flex: none; }
+.chat-strips > .chat-goal { flex: 1 1 0; min-width: 0; }
+.chat-col { --chat-top: calc(var(--chat-island) + var(--chat-waiting) + var(--spacing-3)); }
+.chat-col:has(> .chat-strips > *) .mainchat .astryx-chat-layout { padding-top: calc(var(--chat-top) + var(--spacing-6)); scroll-padding-top: var(--chat-top); }
+.chat-col:has(> .chat-strips > *)::before { height: calc(var(--chat-top) + var(--spacing-4) + var(--chat-fade)); background: linear-gradient(to bottom, var(--color-background-surface) calc(var(--chat-top) + var(--spacing-4)), transparent); }
 .chat-goal { display: flex; align-items: center; gap: var(--spacing-1); padding-inline-end: var(--spacing-1); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); box-shadow: 0 6px 20px -12px var(--color-shadow); }
 .chat-goal-open { display: flex; flex: 1; min-width: 0; align-items: center; gap: var(--spacing-2); height: 100%; padding: 0 var(--spacing-2) 0 var(--spacing-3); border: 0; border-radius: var(--radius-element); background: none; color: var(--color-text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
 .chat-goal-open:hover { background: var(--color-overlay-hover); }
 .chat-goal-open svg { flex: none; width: 14px; height: 14px; color: var(--color-accent); }
 .chat-goal-text { flex: 1; min-width: 0; }
-.chat-goal-open > :last-child { flex: none; }
 .chat-waiting { display: flex; align-items: center; gap: var(--spacing-2); margin: 0; padding: 0 var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-card); box-shadow: 0 6px 20px -12px var(--color-shadow); color: var(--color-text-primary); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
 .chat-waiting:hover { background: var(--color-overlay-hover); }
 .chat-waiting-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
@@ -312,6 +314,12 @@ button.link:hover { text-decoration: underline; }
 .relied-on { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--spacing-2); margin: var(--spacing-1) 0 0; color: var(--color-text-secondary); font-size: 12.5px; }
 .relied-on .link { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-emphasized); text-underline-offset: 3px; }
 .first-asks { display: flex; flex-wrap: wrap; gap: var(--spacing-2); }
+.first-asks > .astryx-button { max-width: 100%; height: auto; min-height: 32px; padding-block: 6px; white-space: normal; text-align: start; }
+.first-asks > .astryx-button span { white-space: normal; }
+.mainchat .astryx-markdown-heading { margin-block: 0.9em 0.3em; line-height: 1.35; letter-spacing: 0; }
+.mainchat h1.astryx-markdown-heading { font-size: 17px; }
+.mainchat h2.astryx-markdown-heading { font-size: 15.5px; }
+.mainchat :is(h3, h4, h5, h6).astryx-markdown-heading { font-size: 14.5px; }
 .first-steps { display: flex; flex-direction: column; gap: var(--spacing-1); width: 100%; padding-top: var(--spacing-2); border-top: var(--border-width) solid var(--color-border); }
 .first-step { display: flex; align-items: center; gap: var(--spacing-2); min-height: 28px; }
 .first-step-text { flex: 1; min-width: 0; }
@@ -369,3 +377,6 @@ a.chat-file:hover { border-color: var(--color-border-emphasized); }
 .ctx-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--spacing-1-5); }
 .ctx-shots img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-element); border: var(--border-width) solid var(--color-border); }
 .chat-head .icon-btn[aria-pressed='true'] { background: var(--color-overlay-pressed); color: var(--color-text-primary); }
+.status-card { gap: var(--spacing-3); }
+.status-card > section { display: flex; flex-direction: column; gap: var(--spacing-1); }
+.status-card > section + section { padding-top: var(--spacing-3); border-top: var(--border-width) solid var(--color-border); }
