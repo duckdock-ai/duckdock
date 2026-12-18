@@ -33,14 +33,14 @@ test('the recent repositories are the git folders at home and in the usual code 
   expect(recentRepos(home).map((repo) => repo.shown)).toEqual(['~/code/newer', '~/loose', '~/code/older']);
 });
 
-test('the first asks come from the repository: rules to write, tests to fix, the code to explain, or a plan for an empty one', async () => {
+test('the first asks come from the repository: rules to write, checks to run, the code to explain, CI or a README to add, or a plan for an empty one', async () => {
   const filled = repository(join(place, 'filled'), Date.now(), { 'package.json': JSON.stringify({ scripts: { test: 'bun test' } }), 'README.md': '# Pond' });
   const ruled = repository(join(place, 'ruled'), Date.now(), { 'AGENTS.md': '# Rules', 'main.go': 'package main' });
   const empty = repository(join(place, 'empty'), Date.now());
   const starters = async (repo: string) => (await run(projectStarters, { id: createProject({ name: repo, repo_path: repo, base_branch: 'main', slots: 1 }).id }, operator)).starters;
-  expect(await starters(filled)).toEqual(['agents', 'tests', 'explain']);
-  expect(await starters(ruled)).toEqual(['explain']);
-  expect(await starters(empty)).toEqual(['plan']);
+  expect(await starters(filled)).toEqual([{ kind: 'agents', detail: '' }, { kind: 'tests', detail: 'npm run test' }, { kind: 'explain', detail: '' }, { kind: 'ci', detail: 'npm run test' }]);
+  expect(await starters(ruled)).toEqual([{ kind: 'explain', detail: '' }, { kind: 'readme', detail: '' }]);
+  expect(await starters(empty)).toEqual([{ kind: 'plan', detail: '' }]);
 });
 
 test('a task stopped at its pull request step asks for the code host there, and a task at a person step does not', () => {

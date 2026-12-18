@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { GateSays } from '../tasks/gateWords';
+import type { Starter } from '../../../server/src/projects/starters.shared';
 
 export type Language = 'en';
 
@@ -1525,6 +1526,25 @@ export interface Dict {
     skip: string;
     back: string;
     next: string;
+    progressAria: string;
+    steps: Record<'welcome' | 'model' | 'project' | 'ask', string>;
+    welcome: {
+      typed: string;
+      title: string;
+      line: string;
+      begin: string;
+      note: string;
+      examplesAria: string;
+      examples: {
+        lead: { name: string; line: string; ask: string; reply: string; card: string };
+        tasks: { name: string; line: string; rows: { title: string; state: string }[] };
+        flows: { name: string; line: string; steps: string[] };
+        knowledge: { name: string; line: string; kind: string; title: string; body: string };
+        evals: { name: string; line: string; title: string; score: string; trend: string };
+      };
+    };
+    aside: Record<'model' | 'project' | 'ask', { overline: string; line: string }>;
+    firstAsk: { typed: (name: string) => string; title: string; line: string; aria: string; looking: string; own: string; ownLine: string; send: string; task: string; answer: string };
     model: { typed: string; title: string; line: string; later: string };
     project: {
       typed: string;
@@ -1943,7 +1963,7 @@ export interface Dict {
     firstPlaceholder: string;
     firstSteps: {
       startersAria: string;
-      starters: Record<'agents' | 'tests' | 'explain' | 'plan', { label: string; text: string }>;
+      starters: Record<Starter, { label: (detail: string) => string; text: (detail: string) => string }>;
       reading: (n: number) => string;
       read: (n: number) => string;
       readFailed: (detail: string) => string;

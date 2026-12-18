@@ -1,11 +1,17 @@
 import { expect, test } from 'bun:test';
-import { asksConsent, quickWayOf, screenOf } from '../../web/src/shell/firstRunScreens.js';
+import { asksConsent, quickWayOf, reachedOf, screenOf } from '../../web/src/shell/firstRunScreens.js';
 
-test('the first run opens on the model until one works, then on the project, and a step the person picked stays', () => {
-  expect(screenOf(null, false)).toBe('model');
+test('the first run opens on the introduction until a model works, then on the project, and a step the person picked stays', () => {
+  expect(screenOf(null, false)).toBe('welcome');
   expect(screenOf(null, true)).toBe('project');
   expect(screenOf('model', true)).toBe('model');
-  expect(screenOf('project', false)).toBe('project');
+  expect(screenOf('ask', false)).toBe('ask');
+});
+
+test('the progress lets the person go back to every step they passed and to what is already done', () => {
+  expect(reachedOf('welcome', false, false)).toEqual(['welcome']);
+  expect(reachedOf('project', false, false)).toEqual(['welcome', 'model', 'project']);
+  expect(reachedOf('welcome', true, true)).toEqual(['welcome', 'model', 'project']);
 });
 
 test('what the machine already has connects in one click: a sign-in, then a key in the environment, then a local server', () => {

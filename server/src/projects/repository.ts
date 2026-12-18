@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { branchesOf, git } from '../platform/git.js';
 import { readJson } from '../platform/stored.js';
-import type { Starter } from './starters.shared.js';
+import type { StarterAsk } from './starters.shared.js';
 
 export interface Suggested { prepare: string; check: string; from: string }
 export interface RepositoryFacts {
@@ -98,15 +98,34 @@ export function suggestedCommands(repo: string): Suggested | null {
   return found.find((s) => s.check) ?? found[0] ?? null;
 }
 
-const MAX_STARTERS = 3;
+const MAX_STARTERS = 4;
 const RULE_FILES = ['AGENTS.md', 'CLAUDE.md'];
+const README_FILES = ['README.md', 'README', 'readme.md', 'README.rst', 'README.txt'];
+const CI_PLACES = ['.github/workflows', '.gitlab-ci.yml', '.circleci', 'azure-pipelines.yml', 'Jenkinsfile', 'bitbucket-pipelines.yml', '.buildkite'];
+const UNSHOWN_FOLDERS = new Set(['node_modules', 'dist', 'build', 'target', 'vendor']);
+const SHOWN_FOLDERS = 3;
 const GIT_FOLDER = '.git';
 
-export function startersOf(repo: string): Starter[] {
+const topFolders = (repo: string): string[] => readdirSync(repo, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !UNSHOWN_FOLDERS.has(entry.name))
+  .map((entry) => entry.name)
+  .sort()
+  .slice(0, SHOWN_FOLDERS);
+
+export async function startersOf(repo: string): Promise<StarterAsk[]> {
   const empty = !existsSync(repo) || readdirSync(repo).every((name) => name === GIT_FOLDER);
-  if (empty) return ['plan'];
-  const wanted: Starter[] = [...(RULE_FILES.some((file) => has(repo, file)) ? [] : ['agents' as const]), ...(suggestedCommands(repo)?.check ? ['tests' as const] : []), 'explain'];
-  return wanted.slice(0, MAX_STARTERS);
+  if (empty) return [{ kind: 'plan', detail: '' }];
+  const check = suggestedCommands(repo)?.check ?? '';
+  const last = await quiet(repo, 'log', '-1', '--format=%s');
+  const wanted: (StarterAsk | null)[] = [
+    RULE_FILES.some((file) => has(repo, file)) ? null : { kind: 'agents', detail: '' },
+    check ? { kind: 'tests', detail: check } : null,
+    { kind: 'explain', detail: topFolders(repo).join(', ') },
+    last ? { kind: 'commit', detail: last } : null,
+    check && !CI_PLACES.some((place) => has(repo, place)) ? { kind: 'ci', detail: check } : null,
+    README_FILES.some((file) => has(repo, file)) ? null : { kind: 'readme', detail: '' },
+  ];
+  return wanted.filter((ask): ask is StarterAsk => ask !== null).slice(0, MAX_STARTERS);
 }
 
 export async function repositoryFacts(repo: string, base: string): Promise<RepositoryFacts> {

@@ -1,16 +1,32 @@
 ---
 title: The introduction
 sidebar_label: The introduction
-description: The first run of DuckDock asks for two things, a model and a project, and ends in the main chat with the project open.
+description: The first run of DuckDock shows what it does, asks for a model and a project, offers a first task drawn from the repository and ends in the main chat.
 ---
 
 # The introduction
 
-The first time DuckDock opens, with no project yet, it asks for the two things work cannot start without: a
-model and a project. Everything else has a safe default and is set up later, when the work needs it. Each
-screen has <Label>Skip</Label> at the top.
+The first time DuckDock opens, with no project yet, it takes the whole window for four short steps. The
+row at the top shows them, <Label>Welcome</Label>, <Label>Model</Label>, <Label>Project</Label> and
+<Label>First task</Label>; a step you have passed can be opened again from there, and <Label>Skip</Label> puts the
+introduction away. Only a model and a project are needed for work; everything else has a safe default and is set
+up later, when the work needs it.
 
-## 1. Connect a model
+## Welcome
+
+The duck, one line on what DuckDock is, and five examples of what it does, each drawn as a small piece of the
+interface:
+
+- **A lead agent you talk to**: a request in your own words, the lead agent's answer and the card of the tasks it
+  made.
+- **Tasks that work out of sight**: one task running, one waiting for you, one merged.
+- **Pipelines of ducks**: the steps a task walks, with the one where your approval is needed.
+- **Knowledge every agent reads**: a decision page agents get before they start.
+- **Evals that keep score**: the same cases run again after a change, and whether they pass more often.
+
+<Label>Let’s set up</Label> goes on; the theme can be picked at the bottom.
+
+## Connect a model
 
 What DuckDock found on this machine comes first, under <Label>Found on this machine</Label>:
 
@@ -31,7 +47,7 @@ in its key or address and press <Label>Connect and check</Label>. What each prov
 <Label>Connect a model later</Label> goes on without one; agents then wait until a model is connected under
 <Label>Settings › Models</Label>.
 
-## 2. Pick a project
+## Pick a project
 
 <Label>Recent repositories</Label> lists the git repositories that changed last, from your home folder and the usual
 places for code (`Projects`, `code`, `src`, `dev` and the like). One click on a repository makes it the project.
@@ -46,20 +62,28 @@ rights</Label> lists what it would change, and nothing changes until you choose 
 <Label>Open without the file</Label> opens the project as it is; the file can be taken later in the project settings.
 See [The process file](../reference/process-file.md).
 
-## Where it ends
+Beside each of these steps a panel shows what the step is for, with one of the examples from the welcome.
 
-The introduction closes on the board with the main chat beside it. The empty chat says
-<Label>Describe what to do; it goes to the backlog until you say go</Label> and offers two or three first asks
-built from the repository:
+## A first task
+
+<Label>What should the ducks do first?</Label> offers up to four first asks built from what is in the repository,
+each with what it will do: make a task that waits in the backlog, or answer in the chat and change nothing.
 
 | Ask | Offered when |
 |---|---|
-| <Label>Write AGENTS.md from this repo</Label> | the repository has no `AGENTS.md` or `CLAUDE.md` |
-| <Label>Find and fix one failing test</Label> | the repository has a test or check command |
-| <Label>Explain this codebase</Label> | the repository has files |
+| <Label>Write AGENTS.md from this repository</Label> | the repository has no `AGENTS.md` or `CLAUDE.md` |
+| <Label>Run the checks and fix what fails</Label> | the repository has a test or check command; the command is shown under it |
+| <Label>Explain this codebase</Label>, starting from its top folders | the repository has files |
+| Review the last commit, named by its subject | the repository has a commit |
+| <Label>Add CI that runs the checks on every pull request</Label> | it has a check command and no CI configuration |
+| <Label>Write a README for newcomers</Label> | it has no README |
 | <Label>Plan the first version</Label> | the folder is empty |
 
-Under them, two quiet lines show what happened on the way:
+Picking one sends it to the lead agent and opens the board with the main chat beside it, where the answer arrives.
+<Label>Write my own in the chat</Label> opens the chat with nothing sent. The same asks stay in the empty chat until
+the project has its first task.
+
+Under them, two quiet lines in the chat show what happened on the way:
 
 - the documents of the repository (the README and `docs/`) are read for knowledge in the background, with the count
   when they are ready and <Label>Open</Label> to see them;
@@ -78,9 +102,7 @@ Under them, two quiet lines show what happened on the way:
 
 ## Coming back to it
 
-Clicking the rail during the introduction leaves it for this window only, and a card above <Label>For me</Label>
-offers <Label>Continue the introduction</Label>; it opens on the step that is not done yet. Finishing or skipping
-puts it away for good. While a required step is missing, the settings button on the rail carries a small dot.
+Finishing or skipping puts the introduction away for good. While a required step is missing, the settings button on the rail carries a small dot.
 <Label>Settings › General</Label> has <Label>Show the introduction again</Label>, which also shows the hints again,
 and <Label>What is ready on this machine</Label> with a check for each item.
 
