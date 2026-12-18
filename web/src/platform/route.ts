@@ -87,9 +87,10 @@ export const routeChanged = () => window.dispatchEvent(new Event(ROUTE_CHANGED))
 
 const SHOW_PLACE = 'duckdock-show-place';
 const showPlace = (place: Partial<Route>) => window.dispatchEvent(new CustomEvent(SHOW_PLACE, { detail: place }));
-export const showTaskBeside = (task: string) => showPlace({ task, ...(opensTasks(parse().view) ? {} : { view: TASK_VIEW }) });
+export const besidePlace = (task: string): Partial<Route> => ({ task, ...(opensTasks(parse().view) ? {} : { view: TASK_VIEW }) });
+export const showTaskBeside = (task: string) => showPlace(besidePlace(task));
 export const showProjectView = (project: string, view: View) => showPlace({ project, view, task: null });
-export const showTask = (project: string, task: string) => showPlace({ project, task, ...(opensTasks(parse().view) ? {} : { view: TASK_VIEW }) });
+export const showTask = (project: string, task: string) => showPlace({ ...(parse().project ? {} : { project }), ...besidePlace(task) });
 export const showSection = (section: Section) => showPlace({ view: sectionView(section), section, item: null });
 export const showSettingsHome = () => showPlace({ view: 'settings', section: SETTINGS_HOME, item: null });
 export const showSettingsPlace = (section: Section, part: string | null) => showPlace({ view: sectionView(section), section, item: part });

@@ -1631,7 +1631,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "project": {
-          "description": "Another project to switch the person to, by id or name from list_projects; omit for this one",
+          "description": "Another project, by id or name from list_projects; omit for this one. A task of it opens beside the chat and the person stays where they are; its mine or state view opens over all projects; any other view takes the person to that project.",
           "type": "string",
         },
         "section": {

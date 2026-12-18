@@ -64,7 +64,8 @@ import { emitPeople, Entrance, MeContext, Presence, useOwnPresence, useOwnWherea
 import { ProjectsProvider } from '../platform/projectBadge';
 import { INDEX_CHANGED } from '../knowledge/SearchIndex';
 import { MemoryPage } from '../knowledge/Memory';
-import { showTask, useRoute, SETTINGS_HOME, type Modal, type Place, type Route, type View } from '../platform/route';
+import { besidePlace, showTask, useRoute, SETTINGS_HOME, type Modal, type Place, type Route, type View } from '../platform/route';
+import { isAcrossView, setAcross } from '../platform/across';
 import { settingPart } from '../settings/settingsPlaces';
 import { PANEL_VIEWS } from '../../../server/src/platform/screens.shared';
 import { PanelBar, ProjectSwitch, useFollow, useLayout, useTabs, type Layout } from './Shell';
@@ -180,6 +181,14 @@ function useServerState(signedIn: boolean, notify: Notify, reloadSession: () => 
 }
 
 const WORK_AREA = '.work-area';
+
+function shownPlace(shown: Shown, current: string | undefined): Partial<Route> {
+  const elsewhere = !!shown.project_id && !!current && shown.project_id !== current;
+  const place = { view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) };
+  if (elsewhere && shown.task) return besidePlace(shown.task);
+  if (elsewhere && isAcrossView(shown.view)) { setAcross(shown.view, true); return place; }
+  return { ...(shown.project_id ? { project: shown.project_id } : {}), ...place };
+}
 const DRAWER_SHOWN = '';
 
 function usePanelLayout(openTask: string | null) {
@@ -308,7 +317,7 @@ export function App() {
   useTabSignal(unreadOf(notices).length);
   usePlugins(state?.plugins ?? NO_PLUGINS, notify);
   const intro = useIntro(state, project, go, setLayout);
-  const [follow, setFollow] = useAgentShows(me, (shown) => { withPanel(); go({ ...(shown.project_id ? { project: shown.project_id } : {}), view: shown.view, task: shown.task, ...(shown.section ? { section: shown.section } : {}), ...(shown.item ? { item: shown.item } : {}) }); }, notify, withPanel);
+  const [follow, setFollow] = useAgentShows(me, (shown) => { withPanel(); go(shownPlace(shown, project?.id)); }, notify, withPanel);
 
   const gate = gateScreen({ session, unreachable, loaded: state !== null, retry: reloadSession, onIn: () => { void reloadSession(); void load(); } });
   if (gate || !state || !session) return <I18nProvider>{gate}</I18nProvider>;

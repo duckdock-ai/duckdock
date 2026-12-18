@@ -248,7 +248,7 @@ export function operatorTools({ project, turn, lead, tool }: Desk) {
     tool('show', `Open something in the panel beside the chat, for the person you are answering: a view (${PANEL_VIEWS.join(', ')}), and optionally a task on it. Use it when your answer is about that thing.`, {
       view: z.enum(PANEL_VIEWS), task: z.string().optional().describe('Task id to open over the view'),
       section: z.enum(SECTIONS).optional().describe('A section of the settings or of the extensions to open; it decides the view'),
-      project: z.string().optional().describe('Another project to switch the person to, by id or name from list_projects; omit for this one'),
+      project: z.string().optional().describe('Another project, by id or name from list_projects; omit for this one. A task of it opens beside the chat and the person stays where they are; its mine or state view opens over all projects; any other view takes the person to that project.'),
     }, async ({ view, task, section, project: other }) => {
       if (!turn.asked) return text(m().showNobody);
       const where = other ? projectNamed(other) : project;

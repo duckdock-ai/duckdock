@@ -384,6 +384,14 @@ export interface Dict {
       waiting: string;
       stuck: string;
     };
+    scope: string;
+    here: string;
+    all: string;
+    mineHeading: (n: number) => string;
+    mineClear: string;
+    stateTitle: string;
+    stateSummary: (projects: number, done: number, total: number) => string;
+    openProject: string;
   };
   leadGoal: {
     label: string;
