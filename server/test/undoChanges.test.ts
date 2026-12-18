@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { changeList, changeRedo, changeUndo, trashEmpty, trashList } from '../src/admin/changeCommands.js';
-import { createProject, createTask, getTask, listEvents, setTask } from '../src/db.js';
+import { createProject, createTask, getTask, listEvents, setTask, summaryOf, type RowChange } from '../src/db.js';
 import { m } from '../src/platform/i18n.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { taskDelete, taskUpdate } from '../src/tasks/taskCommands.js';
@@ -89,4 +89,14 @@ test('a task deleted while it ran comes back from the trash into the queue, not 
   if (!item) throw new Error('the deleted task is not in the trash');
   run(changeUndo, { id: item.id }, operator);
   expect(listEvents(task.id).map((e) => e.text)).toContain(m().resumedAfterRestore);
+});
+
+test('a change says in plain words what changed, and names the kind of thing when no field is known', () => {
+  const row = (table: string, after: Record<string, string>): RowChange => ({ table, key: { id: 'p1' }, label: 'Shop', before: Object.fromEntries(Object.keys(after).map((field) => [field, ''])), after });
+  expect(summaryOf([row('projects', { knowledge_globs: '["docs/**"]' })])).toBe('Changed documents to search of "Shop"');
+  expect(summaryOf([row('tasks', { criteria: '[]', named_status: 'Review', status: 'review' })])).toBe('Changed acceptance criteria, status of "Shop"');
+  expect(summaryOf([row('projects', { sandbox_profile: 'strict' })])).toBe('Changed project "Shop"');
+  expect(summaryOf([row('plugin_state', { blob: '1' })])).toBe('Changed item "Shop"');
+  expect(summaryOf([{ table: 'settings', key: { key: 'setup_later' }, label: 'setup_later', before: null, after: { key: 'setup_later', value: 'on' } }])).toBe('Changed whether the introduction shows');
+  expect(summaryOf([{ table: 'settings', key: { key: 'quiet_hours' }, label: 'quiet_hours', before: { value: '' }, after: { value: '22-8' } }])).toBe('Changed a setting');
 });
