@@ -142,7 +142,7 @@
 .page-props dd { margin: 0 0 0 -8px; min-width: 0; }
 .area-records { display: flex; flex-direction: column; gap: var(--spacing-2); padding-top: var(--spacing-3); border-top: var(--border-width) solid var(--color-border); }
 .area-props-edit { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); }
-.area-records .task-table-wrap { --table-edge: 0px; padding: 0; overflow-x: auto; }
+.area-records .task-table-wrap, .knowledge-home .task-table-wrap { --table-edge: 0px; padding: 0; overflow-x: auto; }
 .area-table-title { font-weight: 500; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
 .page-bar { display: flex; align-items: center; gap: var(--spacing-2); min-height: 28px; }
 .page-bar .crumbs { flex: 1; min-width: 0; }
