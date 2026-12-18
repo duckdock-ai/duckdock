@@ -111,13 +111,13 @@ function epicIn(filter: Filter): string {
   return only.op === 'is' && values.length === 1 ? values[0] ?? '' : '';
 }
 
-interface Plan { layout: (typeof LAYOUTS)[number]; statuses: ReturnType<typeof statusesOf>; groupable: Property[]; grouped: Property | undefined; bySteps: ReturnType<typeof projectFlow>; cols: Col[]; colOf: (task: Task) => string }
+interface Plan { layout: (typeof LAYOUTS)[number]; statuses: ReturnType<typeof statusesOf>; groupable: Property[]; grouped: Property | undefined; bySteps: ReturnType<typeof projectFlow>; byStatus: boolean; cols: Col[]; colOf: (task: Task) => string }
 function planOf(t: Dict, project: Project, state: State, view: BoardView): Plan {
   const statuses = statusesOf(project);
   const groupable = schemaOf(project).filter((p) => p.type === 'select');
   const grouped = groupable.find((p) => p.id === view.group);
   const bySteps = view.group === STEPS ? projectFlow(project, state) : undefined;
-  return { layout: view.mode === 'table' ? 'table' : 'board', statuses, groupable, grouped, bySteps, ...(bySteps ? stepColumns(t, mainWay(bySteps), statuses, state) : columnsOf(t, grouped, statuses)) };
+  return { layout: view.mode === 'table' ? 'table' : 'board', statuses, groupable, grouped, bySteps, byStatus: !grouped && !bySteps, ...(bySteps ? stepColumns(t, mainWay(bySteps), statuses, state) : columnsOf(t, grouped, statuses)) };
 }
 
 interface DropChange { status?: Status; props?: Record<string, unknown>; parent_id?: string | null }
@@ -201,7 +201,7 @@ export function Board({ project, tasks, state, openTask, onOpen, notify, onAsk }
       {none ? <BoardEmpty onAsk={onAsk} onAdd={() => setAdding(true)} /> : table && (
         <>
           {archive && !all.length && <Text type="supporting" color="secondary">{t.board.archiveEmpty(project.archive_days ?? 0)}</Text>}
-          <TaskTable picks={picks} act={act} notify={notify} groups={archive ? undefined : { list: plan.cols.map((c) => ({ id: c.id, name: c.name, hideEmpty: c.hideEmpty, mark: <span className={`pip pip-${c.color}`} /> })), of: plan.colOf }} tasks={rows} schema={schemaOf(project)} statuses={plan.statuses} state={state} view={view.table} onView={(table) => change({ table })} openTask={openTask} onOpen={onOpen} />
+          <TaskTable byStatus={plan.byStatus} picks={picks} act={act} notify={notify} groups={archive ? undefined : { list: plan.cols.map((c) => ({ id: c.id, name: c.name, hideEmpty: c.hideEmpty, mark: <span className={`pip pip-${c.color}`} /> })), of: plan.colOf }} tasks={rows} schema={schemaOf(project)} statuses={plan.statuses} state={state} view={view.table} onView={(table) => change({ table })} openTask={openTask} onOpen={onOpen} />
         </>
       )}
       {onBoard && (lanes ? <Lanes columns={columns} cards={cards} epics={epics} onDrop={dropInto} /> : <Columns {...columns} tasks={cards} onDrop={(col, id) => dropInto(col, id)} className="board" />)}

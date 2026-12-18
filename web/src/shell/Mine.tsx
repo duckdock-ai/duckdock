@@ -91,7 +91,7 @@ function ProjectWaits({ project, tasks, me, scope, openTask, onOpen, onCount, no
     <section className="mine-part mine-project" aria-label={project.name}>
       <header><span className="mine-project-name"><ProjectGlyph project={project} /><Text weight="semibold">{project.name}</Text></span><Text color="secondary" hasTabularNumbers>{waits}</Text></header>
       {questions.length > 0 && <AskList asks={questions} notify={notify} />}
-      {needs.map((task, i) => <NeedCard key={task.id} task={task} isFirst={i === 0} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
+      {needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
       <PullsWaiting projectId={project.id} waits={pulls} onOpenTask={onOpen} notify={notify} />
       <KnowledgeWaiting projectId={project.id} pages={pages} notify={notify} />
     </section>
@@ -158,7 +158,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
         {!waits && <Text color="secondary">{tasks.length ? t.mine.needsEmpty : t.mine.empty}</Text>}
         {!waits && <ElsewhereWaiting state={state} me={me} projectId={projectId} />}
         {hint.shown && <Hint id="waiting" onDismiss={hint.dismiss} />}
-        {needs.map((task, i) => <NeedCard key={task.id} task={task} isFirst={i === 0} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
+        {needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
       </section>}
 
       {!across && <PullsWaiting projectId={projectId} waits={pulls} onOpenTask={onOpen} notify={notify} />}

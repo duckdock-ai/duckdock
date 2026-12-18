@@ -25,7 +25,7 @@ export const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | '
   accept: { again: false, tone: 'purple' },
   start: { again: true, tone: 'blue' },
 };
-interface CardProps { task: Task; isFirst: boolean; isOpen: boolean; onOpen?: (id: string) => void; notify: (m: string) => void }
+interface CardProps { task: Task; startsOpen?: boolean; isOpen: boolean; onOpen?: (id: string) => void; notify: (m: string) => void }
 
 const gist = (task: Task): string => { const { held, work } = reportOf(task); return (held?.text ?? work?.summary ?? '').replace(/\s+/g, ' ').trim(); };
 
@@ -64,7 +64,12 @@ function Opener({ task, onOpen }: Pick<CardProps, 'task' | 'onOpen'>) {
   return onOpen ? <button type="button" className="icon-btn tip" aria-label={t.mine.details} onClick={() => onOpen(task.id)}><NavIcon name="openAside" /></button> : null;
 }
 
-export function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
+function ReplyButton({ text, primary, busy, label, onSend }: { text: string; primary: boolean; busy: boolean; label: string; onSend: () => void }) {
+  if (!text.trim()) return null;
+  return <Button variant={primary ? 'primary' : 'secondary'} size="sm" isDisabled={busy} label={label} onClick={onSend} />;
+}
+
+export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: CardProps) {
   const t = useT();
   const kind = task.waiting?.kind ?? 'accept';
   const actions = { ...WAIT_ACTIONS[kind], accept: task.decides === true };
@@ -87,7 +92,7 @@ export function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
   const againButton = actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : t.dispatch.runAgain} onClick={again} />;
 
   return (
-    <details ref={card} className={`ask-card ${kind}${isOpen ? ' open' : ''}`} open={isFirst} {...taskMark(task.id)}>
+    <details ref={card} className={`ask-card ${kind}${isOpen ? ' open' : ''}`} open={startsOpen} {...taskMark(task.id)}>
       <summary className="ask-card-head">
         <Badge variant={actions.tone} label={words.title} />
         <span className="ask-card-title"><CardTitle task={task} shown={!!onOpen} /></span>
@@ -109,7 +114,7 @@ export function NeedCard({ task, isFirst, isOpen, onOpen, notify }: CardProps) {
         <TextArea label={words.reply} isLabelHidden placeholder={words.placeholder} value={text} onChange={setText} rows={2} />
         <footer className="ask-card-foot">
           {actions.accept && <AcceptButton accepting={accepting} primary />}
-          <Button variant={actions.accept ? 'secondary' : 'primary'} size="sm" isDisabled={busy || !text.trim()} label={replyLabel} onClick={() => act(tellTask(task, text.trim()))} />
+          <ReplyButton text={text} primary={!actions.accept} busy={busy} label={replyLabel} onSend={() => act(tellTask(task, text.trim()))} />
           {againButton}
           <span className="spacer" />
           <SnoozeMenu target={{ kind: 'task', id: task.id, wait: kind }} notify={notify} />

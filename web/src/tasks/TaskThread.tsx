@@ -59,7 +59,7 @@ const entriesOf = (events: TaskEvent[], lead: ThreadItem[]): Entry[] => [
 
 function Waiting({ task, notify }: { task: Task; notify: (m: string) => void }) {
   if (!task.waiting) return null;
-  return <div className="thread-waits"><NeedCard task={task} isFirst isOpen={false} notify={notify} /><TaskAsks task={task} notify={notify} /></div>;
+  return <div className="thread-waits"><NeedCard task={task} startsOpen isOpen={false} notify={notify} /><TaskAsks task={task} notify={notify} /></div>;
 }
 
 type Thread = ReturnType<typeof useConversation>;
