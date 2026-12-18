@@ -54,6 +54,7 @@
 .start-card > .blob { margin-bottom: var(--spacing-2); }
 :is(.start-row, .start-card) b { font-weight: 600; font-size: 14px; }
 :is(.start-row, .start-card) small { color: var(--color-text-secondary); font-size: 12.5px; line-height: 1.45; }
+.start-row small.one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(.start-row, .start-card):hover { border-color: var(--color-border-emphasized); translate: 0 -1px; }
 :is(.start-row, .start-card):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 .start-row:hover > svg:last-child { translate: 3px 0; }

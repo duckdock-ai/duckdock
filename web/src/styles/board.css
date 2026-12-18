@@ -167,7 +167,9 @@ select.view-filter { max-width: 220px; text-overflow: ellipsis; }
 .task-table:has(tr.group) tbody tr:not(.group):is(:has(+ tr.group), :last-child) td:first-child { border-end-start-radius: var(--radius-container); }
 .task-table:has(tr.group) tbody tr:not(.group):is(:has(+ tr.group), :last-child) td:last-child { border-end-end-radius: var(--radius-container); }
 .task-table:has(tr.group) tr:is(:hover, :focus-within) td.quick::after { content: none; }
-.step-cell { display: inline-flex; align-items: center; gap: var(--spacing-2); }
+.step-cell { display: inline-flex; align-items: center; gap: var(--spacing-2); max-width: 18ch; }
+.step-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container records (max-width: 720px) { .board-wrap .task-table .step-name { display: none; } }
 .task-quick { display: inline-flex; align-items: center; gap: var(--spacing-1); }
 .task-table td.quick { position: sticky; inset-inline-end: 0; width: 1%; padding-inline: var(--spacing-4) 4px; text-align: end; }
 .task-table td.pick, .task-table th.pick { width: 1%; padding-inline: 10px 0; }

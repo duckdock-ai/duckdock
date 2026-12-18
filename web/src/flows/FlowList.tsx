@@ -47,9 +47,9 @@ function Templates({ onMade }: { onMade: (id: string) => void }) {
     <section className="start-templates" aria-label={t.pipelines.start.fromTemplate}>
       <Text type="label" color="secondary">{t.pipelines.start.fromTemplate}</Text>
       {templates.map((one) => (
-        <button key={one.key} type="button" className="start-row" onClick={() => use(one.key)}>
+        <button key={one.key} type="button" className="start-row" title={one.purpose} onClick={() => use(one.key)}>
           <span className="start-row-icon"><NavIcon name="stepJoin" /></span>
-          <span className="grow"><b>{one.name}</b><small>{one.purpose}</small></span>
+          <span className="grow"><b>{one.name}</b><small className="one-line">{one.purpose}</small></span>
         </button>
       ))}
       {failed && <Text color="secondary">{failed}</Text>}
