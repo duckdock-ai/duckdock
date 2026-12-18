@@ -1544,7 +1544,7 @@ export interface Dict {
       };
     };
     aside: Record<'model' | 'project' | 'ask', { overline: string; line: string }>;
-    firstAsk: { typed: (name: string) => string; title: string; line: string; aria: string; looking: string; own: string; ownLine: string; send: string; task: string; answer: string };
+    firstAsk: { typed: (name: string) => string; title: string; line: string; aria: string; looking: string; own: string; ownLine: string; task: string; answer: string };
     model: { typed: string; title: string; line: string; later: string };
     project: {
       typed: string;
@@ -1556,7 +1556,6 @@ export interface Dict {
       recent: string;
       changed: (when: string) => string;
       current: string;
-      open: string;
       noRecent: string;
       empty: { name: string; line: string };
       other: { name: string; line: string };
@@ -1568,7 +1567,6 @@ export interface Dict {
     foundLogin: (name: string) => string;
     foundServer: (name: string) => string;
     foundEnv: (key: string) => string;
-    use: string;
     otherWays: string;
     providersAria: string;
     otherProviders: string;
@@ -3562,9 +3560,8 @@ export interface Dict {
   memory: {
     index: {
       open: string;
-      byWords: string;
-      byTerms: (done: number, all: number) => string;
-      byMeaning: (done: number, all: number) => string;
+      needsLook: string;
+      preparing: (done: number, all: number) => string;
       termsFailed: (why: string) => string;
       refused: (n: number) => string;
       failed: (why: string) => string;
@@ -3615,6 +3612,7 @@ export interface Dict {
         area: string;
         plan: string;
       };
+      add: string;
       search: string;
       all: string;
       clear: string;

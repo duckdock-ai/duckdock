@@ -874,7 +874,6 @@ const en: Dict = {
       looking: 'Reading the repository…',
       own: 'Write my own in the chat',
       ownLine: 'Say anything in your own words; tasks wait in the backlog until you say go',
-      send: 'Ask',
       task: 'Makes a task for the backlog',
       answer: 'Answers in the chat, changes nothing',
     },
@@ -894,7 +893,6 @@ const en: Dict = {
       recent: 'Recent repositories',
       changed: (when) => `changed ${when}`,
       current: 'Already added',
-      open: 'Open',
       noRecent: 'No git repositories in the usual places for code.',
       empty: { name: 'Start empty', line: 'DuckDock makes the folder; you describe what to build' },
       other: { name: 'Another folder…', line: 'Any folder, GitHub or a git address' },
@@ -911,7 +909,6 @@ const en: Dict = {
     foundLogin: (name) => `${name}: already signed in on this machine`,
     foundServer: (name) => `${name} answers on this machine`,
     foundEnv: (key) => `A key is in the environment: ${key}`,
-    use: 'Connect',
     otherWays: 'Other ways',
     providersAria: 'Model providers',
     otherProviders: 'Other providers',
@@ -1961,7 +1958,7 @@ const en: Dict = {
   memory: {
     index: {
       open: 'Search settings',
-      byWords: 'Search: words', byTerms: (done, all) => `terms ${done} of ${all}`, byMeaning: (done, all) => `meaning ${done} of ${all}`,
+      needsLook: 'Search needs a look', preparing: (done, all) => `Getting pages ready for search: ${done} of ${all}`,
       termsFailed: (why) => `Search terms were not written: ${why}. Pages are found by their own words for now.`,
       refused: (n) => `${counted('en', n, { one: 'section was', other: 'sections were' })} not taken for search by meaning; they are found by words.`,
       failed: (why) => `Search by meaning is down: ${why}. Pages are found by words for now.`,
@@ -1994,7 +1991,7 @@ const en: Dict = {
     },
     home: {
       cards: { note: 'A fact about the project that is costly to rediscover', decision: 'What was chosen and why', standard: 'How the team writes code', gotcha: 'What broke before and why', diagram: 'Blocks and links on a canvas', area: 'A place for pages on one subject', plan: 'The goals, design and rules of the project' },
-      search: 'Search all pages', all: 'All', clear: 'Clear filters',
+      search: 'Search all pages', all: 'All', clear: 'Clear filters', add: 'New',
       columns: { title: 'Title', kind: 'Kind', place: 'Where it lies', author: 'Changed by', updated: 'Changed' },
       noneTitle: 'Nothing found', noneAbout: 'No page matches these filters.',
       emptyTitle: 'Nothing here yet', emptyAbout: 'Start with the project plan or a first note: agents are given them before a task.',

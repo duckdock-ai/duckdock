@@ -28,13 +28,13 @@ export function AskScreen({ projectId, onAsk, onOwn }: { projectId: string; onAs
             glyph={<span className="intro-source-glyph"><NavIcon name={STARTER_ICON[one.kind]} /></span>}
             name={said.label(one.detail)}
             line={[SHOWS_DETAIL.has(one.kind) ? one.detail : '', ANSWERS_ONLY.has(one.kind) ? words.answer : words.task].filter(Boolean).join(' · ')}
-            state={{ use: n === 0 ? words.send : '', featured: n === 0, busy: sending === one.kind, isDisabled: sending !== null, n }}
+            state={{ busy: sending === one.kind, isDisabled: sending !== null, n }}
             onPick={() => pick(one.kind, said.text(one.detail))}
           />
         );
       })}
       <span className="intro-rule" aria-hidden="true" />
-      <IntroRow glyph={<span className="intro-source-glyph"><NavIcon name="chat" /></span>} name={words.own} line={words.ownLine} state={{ use: '', featured: false, busy: false, isDisabled: sending !== null, n: 0 }} onPick={onOwn} />
+      <IntroRow glyph={<span className="intro-source-glyph"><NavIcon name="chat" /></span>} name={words.own} line={words.ownLine} state={{ busy: false, isDisabled: sending !== null, n: 0 }} onPick={onOwn} />
     </div>
   );
 }

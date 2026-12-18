@@ -15,4 +15,6 @@ export function quickWayOf<W extends string>(offered: Found<W>): W | null {
   return offered.found ? way('endpoint') ?? null : null;
 }
 
+export const onePerVendor = <P extends { id: string; icon?: string }>(found: P[]): P[] => found.filter((one, n) => !found.slice(0, n).some((before) => (before.icon ?? before.id) === (one.icon ?? one.id)));
+
 export const asksConsent = (plan: Plan): boolean => plan.refused !== null || plan.items.some((item) => item.act === 'remove' || item.widens.length > 0 || item.shared.length > 0);

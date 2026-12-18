@@ -34,7 +34,8 @@ What DuckDock found on this machine comes first, under <Label>Found on this mach
 - a key in the environment, such as `ANTHROPIC_API_KEY`;
 - a local model server that answers, such as Ollama.
 
-One click on <Label>Connect</Label> creates the connection and sends one short request to check it. When the model
+One entry is shown per provider; another way to reach the same one, such as Ollama through its OpenAI API, is under
+<Label>Other ways</Label>. One click on the row creates the connection and sends one short request to check it. When the model
 replies, the introduction goes on to the project, and the line under the logo says the model is connected. When
 it fails, the reason is named in one line, with the details folded under it: <Label>Fix and check again</Label>
 opens the form with what was tried, <Label>Pick another provider</Label> removes the failed connection.
@@ -62,7 +63,7 @@ rights</Label> lists what it would change, and nothing changes until you choose 
 <Label>Open without the file</Label> opens the project as it is; the file can be taken later in the project settings.
 See [The process file](../reference/process-file.md).
 
-Beside each of these steps a panel shows what the step is for, with one of the examples from the welcome.
+Beside each of these steps a panel says what the step is for and shows two of the examples from the welcome.
 
 ## A first task
 
