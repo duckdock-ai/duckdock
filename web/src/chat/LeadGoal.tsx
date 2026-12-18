@@ -22,7 +22,7 @@ export function StopGoal({ goal, notify }: { goal: LeadGoal; notify: (m: string)
   return <Button size="sm" variant="secondary" label={t.leadGoal.stop} tooltip={t.leadGoal.stopHint} clickAction={stop} />;
 }
 
-export function GoalStrip({ goals, notify }: { goals: LeadGoal[]; notify: (m: string) => void }) {
+export function GoalStrip({ goals }: { goals: LeadGoal[] }) {
   const t = useT();
   const [goal] = goals;
   if (!goal) return null;
@@ -31,9 +31,7 @@ export function GoalStrip({ goals, notify }: { goals: LeadGoal[]; notify: (m: st
       <button type="button" className="chat-goal-open" title={`${t.leadGoal.label}: ${goal.text}\n${fullOf(t, goal)}`} onClick={() => showView('state')}>
         <NavIcon name="autonomous" />
         <span className="chat-goal-text"><Text weight="medium" maxLines={1}>{goal.text}</Text></span>
-        <Text type="supporting" color="secondary" hasTabularNumbers maxLines={1}>{metaOf(t, goal)}</Text>
       </button>
-      <StopGoal goal={goal} notify={notify} />
     </div>
   );
 }

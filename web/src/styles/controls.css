@@ -307,7 +307,10 @@ button.run-row:hover b { color: var(--color-accent); }
 .ask-card.held { border-inline-start-color: var(--color-warning); }
 .ask-card.stopped { border-inline-start-color: var(--color-error); }
 .ask-card-body > .decision-form { border-top: var(--border-width) solid var(--color-border-purple); border-radius: var(--radius-element); }
-.hint { display: block; width: 100%; animation: rise-in 240ms ease-out both; }
+.hint { display: flex; align-items: flex-start; gap: var(--spacing-2); width: 100%; padding: var(--spacing-2) var(--spacing-2) var(--spacing-2) var(--spacing-3); border-radius: var(--radius-element); background: var(--color-background-muted); animation: rise-in 240ms ease-out both; }
+.hint > svg { flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--color-text-secondary); }
+.hint-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.hint > .astryx-button { flex: none; margin-block: -2px; }
 @media (prefers-reduced-motion: reduce) { .hint { animation: none; } }
 .snooze-pick { display: flex; flex-direction: column; gap: var(--spacing-4); padding: 0 var(--spacing-4) var(--spacing-2); }
 .snooze-pick-actions { display: flex; justify-content: flex-end; gap: var(--spacing-2); }

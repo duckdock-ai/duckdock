@@ -41,7 +41,7 @@ export function ChatColumn({ me, project, state, tasks, onSettings, notify, onPa
         {onPanel && <button type="button" className="icon-btn" aria-label={t.app.panelOpen} title={t.app.panelOpen} onClick={onPanel}><NavIcon name="split" /></button>}
         {onHide && <button type="button" className="icon-btn tip chat-hide" aria-label={t.chat.hide} onClick={onHide}><NavIcon name="collapse" /></button>}
       </div>
-      <div className="chat-strips">{waiting}<GoalStrip goals={projectGoals(state, project.id, me)} notify={notify} /></div>
+      <div className="chat-strips">{waiting}<GoalStrip goals={projectGoals(state, project.id, me)} /></div>
       <PluginSlot name="chat:top" props={{ project }} />
       <MainChat key={project.id} me={me} project={project} state={state} tasks={tasks} onSettings={onSettings} notify={notify} onBusy={setWorking} />
       <PluginSlot name="chat:bottom" props={{ project }} />

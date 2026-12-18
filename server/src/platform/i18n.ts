@@ -808,7 +808,7 @@ The version pull request may be merged only when its checks are green on a head 
   pipelineUnknown: (given, known) => `There is no pipeline "${given}". There are: ${known}.`,
   routeChosen: (who, way, why) => `Route "${way}" chosen by ${who}: ${why}`,
   routeUnexplained: (who, way) => `Route "${way}" chosen by ${who} without a reason.`,
-  routeMarked: (way, changes) => changes ? `Route "${way}": the task changes files.` : `Route "${way}": the task changes no files.`,
+  routeMarked: (way, changes) => `${way ? `Route "${way}": the` : 'The'} task ${changes ? 'changes files' : 'changes no files'}.`,
   pipelineSetsWorkers: (pipeline, agents) => `"${pipeline}": this pipeline sets who works its steps (${agents}). Leave the task's agent out, or pick the one the pipeline sets.`,
   routeMisfits: (changes, fits) => changes ? `The task changes files, and this route changes none. Routes that fit: ${fits}.` : `The task changes no files, and this route changes or delivers files. Routes that fit: ${fits}.`,
   routeNoneFits: 'none yet: create an agent or a pipeline that fits',
