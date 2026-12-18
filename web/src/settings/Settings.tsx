@@ -59,6 +59,7 @@ import { PlacesSettings } from './PlacesSettings';
 import { useDesktopUpdates } from '../platform/desktop';
 import { chooseTheme, THEMES, useThemeChoice, type ThemeChoice } from '../platform/theme';
 import { EXTENSIONS, extensionOf } from '../../../server/src/platform/screens.shared';
+import { KnowledgeSettings, knowledgePartOf } from './KnowledgeSettings';
 
 type Open = (section: Section, part: ProjectPart | null) => void;
 interface Props {
@@ -93,6 +94,15 @@ export function SettingsPage({ state, project, section, item, session, onSession
   if (section === 'project') {
     if (!project) return <SettingsFrame trail={[home, { label: t.settings.projectSettings }]} title={t.settings.projectSettings} search={search}><Text color="secondary">{t.settings.noProject}</Text></SettingsFrame>;
     return <ProjectForm key={`${project.id}:${project.slots}:${project.pipeline_id}`} project={project} state={state} part={partOf(item)} home={home} search={search} open={open} onProject={onProject} onClose={onClose} notify={notify} />;
+  }
+  if (section === 'knowledge') {
+    const part = knowledgePartOf(item);
+    const top: Crumb = { label: sectionTitle(t, section), open: () => onOpen(section, null) };
+    return (
+      <SettingsFrame trail={part ? [home, top, { label: t.settings.knowledge[part].name }] : [home, { label: top.label }]} title={part ? t.settings.knowledge[part].name : top.label} lead={part ? '' : t.settings.leads[section] ?? ''} search={search}>
+        <KnowledgeSettings key={part ?? ''} part={part} onPart={(next) => onOpen(section, next)} notify={notify} />
+      </SettingsFrame>
+    );
   }
   return (
     <SettingsFrame trail={[home, { label: sectionTitle(t, section) }]} title={sectionTitle(t, section)} lead={t.settings.leads[section] ?? ''} search={search}>

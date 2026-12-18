@@ -23,12 +23,12 @@ export const APP_GROUPS: { id: AppGroup; sections: Section[] | typeof PROJECTS_R
   { id: 'you', sections: ['general', 'notifications', 'trash'] },
   { id: 'projects', sections: PROJECTS_ROWS },
   { id: 'team', sections: ['people', 'accounts', 'permissions'] },
-  { id: 'models', sections: ['models', 'services', 'skills', 'plugins'] },
+  { id: 'models', sections: ['models', 'knowledge', 'services', 'skills', 'plugins'] },
 ];
 
-export const SECTION_ICONS: Record<Section, IconName> = { project: 'folder', general: 'settings', notifications: 'bell', people: 'mine', accounts: 'lock', models: 'model', services: 'link', skills: 'star', plugins: 'customize', permissions: 'lock', trash: 'trash' };
+export const SECTION_ICONS: Record<Section, IconName> = { project: 'folder', general: 'settings', notifications: 'bell', people: 'mine', accounts: 'lock', models: 'model', knowledge: 'memory', services: 'link', skills: 'star', plugins: 'customize', permissions: 'lock', trash: 'trash' };
 
-export const sectionTitle = (t: Dict, section: Section): string => ({ project: t.settings.projectSettings, general: t.settings.general, notifications: t.notify.title, people: t.people.title, accounts: t.accounts.title, models: t.settings.models, services: t.services.title, skills: t.settings.skills, plugins: t.plugins.title, permissions: t.permissions.title, trash: t.trash.title })[section];
+export const sectionTitle = (t: Dict, section: Section): string => ({ project: t.settings.projectSettings, general: t.settings.general, notifications: t.notify.title, people: t.people.title, accounts: t.accounts.title, models: t.settings.models, knowledge: t.settings.knowledge.title, services: t.services.title, skills: t.settings.skills, plugins: t.plugins.title, permissions: t.permissions.title, trash: t.trash.title })[section];
 
 export interface SettingMark { mark: string; section: Section; part?: ProjectPart; label: (t: Dict) => string }
 export const SETTING_MARKS: SettingMark[] = [

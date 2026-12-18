@@ -106,8 +106,8 @@ findings follow the access to the project.
 #### Documents of the repository
 
 Documents stay in the repository and are read from the main branch: nothing is copied into knowledge. The first run turns them on by
-itself; otherwise turn them on in *Knowledge* → search or with the command `knowledge.documents` and
-a list of globs (README and `docs/` by default). `AGENTS.md` and `CLAUDE.md` are never taken: agents get them
+itself; otherwise turn them on under *Documents* on the *Knowledge* screen, where
+*Change* edits the masks, or with the command `knowledge.documents` and a list of globs (README and `docs/` by default). `AGENTS.md` and `CLAUDE.md` are never taken: agents get them
 as rules already. A file is read again only when its content on the main branch changes: when DuckDock
 starts, when a task starts and when a task is done.
 
@@ -130,8 +130,8 @@ An encrypted file or one over 20 MB is listed as left out, with the reason.
 Pictures are read by a model that sees pictures, once: when the document is added or changes. The model writes what
 the picture shows and every word in it, or the text of a scanned page, and that text is searched like any other. A
 picture that was read once is never read again, in any project. The original stays in the repository: an agent
-that reads a picture with `memory_read` gets the description and the picture itself, and
-*Knowledge* → search opens it.
+that reads a picture with `memory_read` gets the description and the picture itself, and the document's panel
+on the *Knowledge* screen opens it.
 
 Reading pictures is paid background work, so it is off until you choose a model for it: *Settings* →
 *Service models* → *Pictures* (the role `pictures` of `serviceModel.set`). It runs
@@ -142,7 +142,9 @@ than `knowledge_pictures_cap` (20) waits with the estimated price until you pres
 
 ##### How a document was read
 
-In *Knowledge* → search every document opens to show how it was read: its parts and pages, what the
+*Documents* on the *Knowledge* screen lists every file with its parts. A row shows a state
+only when something needs a look: a file that could not be read, pictures waiting for your yes, pictures that were
+not read, or parts left out. A row opens a side panel with how the file was read: its parts and pages, what the
 pictures model read, and what was left out and why: a picture too small or in a format a model does not take, a
 sheet cut at the limit, hidden text of a page, pictures a page only links to, no pictures model, a spent budget, a
 failed reading, or pictures waiting for your yes.
@@ -164,11 +166,11 @@ conversations on the same subject when they are among the first findings.
 
 Every source is cut into chunks by sections, with the path of headings (`Payments › Refunds`). Search by
 words always works. So that a question finds text written in other words or in another language, the model
-of a connection writes search terms in Russian and English for every chunk once (`knowledge_terms_model`; on a
+of a connection writes search terms for every chunk once, in English and, when the chunk is in another language, in that language too, so a question in English finds every chunk (`knowledge_terms_model`; on a
 connection that does not serve that model, its cheapest one).
 
 Search by meaning is optional and runs through a connection with the OpenAI API: Ollama, LM Studio, vLLM or a
-cloud service. Choose the connection and the model in *Knowledge* → search, or with `knowledge.vectors`; the
+cloud service. Choose the connection and the model in *Settings* → *Knowledge* → *Search by meaning*, or with `knowledge.vectors`; the
 model answers a real request before anything is saved. A local model is the default; a connection that is
 not on this machine is marked, because the text of the knowledge goes there, and the lead agent asks a person
 before choosing it. `bge-m3` finds text written in another language than the question. The lists by words

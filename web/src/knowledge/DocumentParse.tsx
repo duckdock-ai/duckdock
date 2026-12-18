@@ -30,14 +30,16 @@ const placeOf = (words: Words, where: Where): string => {
   }
 };
 
-function Lines({ title, lines, words }: { title: string; lines: string[]; words: Words }) {
+interface Line { where: string; what: string }
+
+function Lines({ title, lines, words }: { title: string; lines: Line[]; words: Words }) {
   const [all, setAll] = useState(false);
   if (!lines.length) return null;
   const shown = all ? lines : lines.slice(0, SHOWN);
   return (
     <div className="document-parse-group">
       <Text type="supporting" weight="medium">{title}</Text>
-      <ul>{shown.map((line, i) => <li key={`${i}:${line}`}><Text type="supporting" color="secondary">{line}</Text></li>)}</ul>
+      <ul>{shown.map((line, i) => <li key={`${i}:${line.where}:${line.what}`}><span className="doc-where">{line.where}</span><span>{line.what}</span></li>)}</ul>
       {lines.length > shown.length && <Button size="sm" variant="ghost" label={words.more(lines.length - shown.length)} onClick={() => setAll(true)} />}
     </div>
   );
@@ -46,8 +48,8 @@ function Lines({ title, lines, words }: { title: string; lines: string[]; words:
 export function DocumentParse({ projectId, path, report, notify }: { projectId: string; path: string; report: DocumentReport; notify: (m: string) => void }) {
   const words = useT().memory.index.documents.parse;
   const [reading, setReading] = useState(false);
-  const recognized = report.recognized.map((one) => `${placeOf(words, one.where)} — ${words.reads[one.read](one.chars)}`);
-  const skipped = report.skipped.filter((one) => one.why !== 'waiting').map((one) => `${placeOf(words, one.where)} — ${words.why[one.why]}`);
+  const recognized = report.recognized.map((one) => ({ where: placeOf(words, one.where), what: words.reads[one.read](one.chars) }));
+  const skipped = report.skipped.filter((one) => one.why !== 'waiting').map((one) => ({ where: placeOf(words, one.where), what: words.why[one.why] }));
   const off = report.skipped.some((one) => one.why === 'off');
   const read = () => { setReading(true); api(`/projects/${projectId}/knowledge/documents/read`, 'POST', { path }).catch((e: Error) => { notify(e.message); setReading(false); }); };
   return (

@@ -91,7 +91,7 @@ Under them, two quiet lines in the chat show what happened on the way:
 
 ## Later, when it is needed
 
-- **Knowledge.** Search terms and search by meaning are turned on in <Label>Knowledge</Label> → search.
+- **Knowledge.** Search terms and search by meaning are set in <Label>Settings</Label> → <Label>Knowledge</Label>.
 - **The pipeline tour.** The pipeline editor has it in its menu.
 - **Code host.** When a task stops at its pull request step because the code host is not connected, the task's card
   in <Label>For me</Label> shows how to connect it right there. The steps are in
