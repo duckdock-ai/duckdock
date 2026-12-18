@@ -33,7 +33,6 @@ interface View { graph: boolean; mode: Mode; picked: number | null }
 const TEXT: View = { graph: false, mode: 'read', picked: null };
 type SetView = Dispatch<SetStateAction<View>>;
 const BURST_MS = 300_000;
-const RECENT = 4;
 const MOVE_TARGETS = 40;
 const DRAG_PAGE = 'application/duckdock-page';
 const MAX_DEPTH = 8;
@@ -122,7 +121,6 @@ function PageTree({ k, actions, graph, onGraph }: { k: Knowledge; actions: PageA
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const found = words.length ? all.filter((e) => { const hay = `${e.title}\n${e.body}`.toLowerCase(); return words.every((w) => hay.includes(w)); }) : null;
   const pinned = all.filter((e) => e.pinned);
-  const recent = all.filter((e) => e.kind !== 'area').sort((x, y) => y.updated - x.updated).slice(0, RECENT);
   const drop = (e: DragEvent, parent: string | null) => {
     e.preventDefault(); e.stopPropagation();
     const pageId = e.dataTransfer.getData(DRAG_PAGE);
@@ -178,7 +176,6 @@ function PageTree({ k, actions, graph, onGraph }: { k: Knowledge; actions: PageA
       {found ? flat(t.memory.found(found.length), found) : (
         <>
           {pinned.length > 0 && flat(t.memory.favorites, pinned)}
-          {recent.length > 0 && flat(t.memory.recents, recent)}
           <div className="side-section" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('side-group')) drop(e, null); }}>
             <span className="side-group">{t.memory.pages}</span>
             {tree(null, 0)}
@@ -372,7 +369,7 @@ export function MemoryPage({ project, onOpenTask, notify }: { project: Project; 
       <div className="split settings">
         <PageTree k={k} actions={actions} graph={view.graph} onGraph={() => setView((v) => ({ ...v, graph: !v.graph }))} />
         <div className="page-content">
-          {!draft && !view.graph && <KnowledgeHome projectId={project.id} pages={k.all} onOpen={opener(k)} onStart={(kind) => void actions.start(kind, null)} notify={notify} />}
+          {!draft && !view.graph && <KnowledgeHome projectId={project.id} pages={k.all} onOpen={opener(k)} onStart={(kind) => void actions.start(kind, null)} onGraph={() => setView((v) => ({ ...v, graph: true }))} notify={notify} />}
           {view.graph && <KnowledgeGraph pages={k.all} current={draft?.id ?? null} onOpen={opener(k)} labels={t.memory.graphLabels} />}
           {draft && !view.graph && <OpenPage k={k} draft={draft} project={project} actions={actions} view={view} setView={setView} versions={versions} onOpenTask={onOpenTask} notify={notify} />}
         </div>

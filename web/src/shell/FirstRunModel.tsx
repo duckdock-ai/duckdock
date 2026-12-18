@@ -10,7 +10,7 @@ import { useT, type Dict } from '../platform/i18n';
 import { ServiceIcon } from '../platform/ServiceIcon';
 import { complete, draftFor, isFailure, nameOf, saveAndCheck, useOffered, WayChoice, WayFields, type Done, type Draft, type Offered } from '../settings/Models';
 import { ModelChips } from './ModelChips';
-import { quickWayOf } from './firstRunScreens';
+import { onePerVendor, quickWayOf } from './firstRunScreens';
 import { IntroRow, type RowState } from './IntroRow';
 
 type Notify = (m: string) => void;
@@ -41,7 +41,7 @@ function Providers({ offered, onPick }: { offered: Offered[]; onPick: (p: Offere
   const more = offered.filter((p) => !p.popular);
   return (
     <>
-      {[...main, ...(all ? more : [])].map((p, i) => <ProviderRow key={p.id} offered={p} line={pitchOf(t, p)} state={{ use: '', featured: false, busy: false, isDisabled: false, n: i }} onPick={() => onPick(p)} />)}
+      {[...main, ...(all ? more : [])].map((p, i) => <ProviderRow key={p.id} offered={p} line={pitchOf(t, p)} state={{ busy: false, isDisabled: false, n: i }} onPick={() => onPick(p)} />)}
       {more.length > 0 && (
         <button type="button" className="intro-more" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? t.firstRun.fewerProviders : t.firstRun.otherProviders}<NavIcon name={all ? 'up' : 'down'} />
@@ -135,13 +135,13 @@ export function ModelScreen({ connections, onNext, notify }: { connections: Conn
   if (phase.at === 'form') return <KeyForm key={phase.offered.id} offered={phase.offered} kept={phase.draft} onBack={other} onCheck={(draft) => check(phase.offered, draft)} onAccount={reload} notify={notify} />;
   if (working.length && phase.at === 'pick') return <Working connections={working} onNext={onNext} />;
   if (!offered) return <span className="intro-wait"><Spinner size="sm" /><Text color="secondary">{t.firstRun.looking}</Text></span>;
-  const found = offered.filter((p) => quickWayOf(p));
+  const found = onePerVendor(offered.filter((p) => quickWayOf(p)));
   const checking = phase.at === 'checking' ? phase.offered.id : '';
   const pick = (p: Offered) => { const way = quickWayOf(p); if (way) quick(p, way); else setPhase({ at: 'form', offered: p }); };
   return (
     <div className="intro-card intro-rows" role="list" aria-label={t.firstRun.providersAria}>
       {found.length > 0 && <span className="intro-overline">{t.firstRun.found}</span>}
-      {found.map((p, i) => <ProviderRow key={p.id} offered={p} line={foundLine(t, p)} state={{ use: t.firstRun.use, featured: i === 0, busy: checking === p.id, isDisabled: !!checking, n: i }} onPick={() => pick(p)} />)}
+      {found.map((p, i) => <ProviderRow key={p.id} offered={p} line={foundLine(t, p)} state={{ busy: checking === p.id, isDisabled: !!checking, n: i }} onPick={() => pick(p)} />)}
       {found.length > 0 && !more && <button type="button" className="intro-more" aria-expanded={false} onClick={() => setMore(true)}>{t.firstRun.otherWays}<NavIcon name="down" /></button>}
       {(found.length === 0 || more) && <Providers offered={offered.filter((p) => !found.includes(p))} onPick={pick} />}
     </div>

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { asksConsent, quickWayOf, reachedOf, screenOf } from '../../web/src/shell/firstRunScreens.js';
+import { asksConsent, onePerVendor, quickWayOf, reachedOf, screenOf } from '../../web/src/shell/firstRunScreens.js';
 
 test('the first run opens on the introduction until a model works, then on the project, and a step the person picked stays', () => {
   expect(screenOf(null, false)).toBe('welcome');
@@ -29,4 +29,9 @@ test('a process file comes in quietly unless it widens rights, removes something
   expect(asksConsent({ items: [{ ...item, act: 'remove' }], refused: null })).toBe(true);
   expect(asksConsent({ items: [{ ...item, shared: [{ id: 'p2' }] }], refused: null })).toBe(true);
   expect(asksConsent({ items: [item], refused: { message: 'no' } })).toBe(true);
+});
+
+test('what the machine has shows one entry per provider, and the other way of the same one stays under other ways', () => {
+  const found = [{ id: 'claude', icon: 'claude' }, { id: 'ollama', icon: 'ollama' }, { id: 'ollama-openai', icon: 'ollama' }, { id: 'vllm' }];
+  expect(onePerVendor(found).map((one) => one.id)).toEqual(['claude', 'ollama', 'vllm']);
 });

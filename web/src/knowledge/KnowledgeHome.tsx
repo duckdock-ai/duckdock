@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Text } from '@astryxdesign/core/Text';
 import { useT, type Dict } from '../platform/i18n';
 import { NavIcon, type IconName } from '../platform/icons';
@@ -14,7 +15,7 @@ const ALL = '';
 const byTitle = (a: Entry, b: Entry) => a.title.localeCompare(b.title);
 const who = (t: Dict, author: string) => (author === 'operator' ? t.chat.you : author);
 
-interface Props { projectId: string; pages: Entry[]; onOpen: (id: string) => void; onStart: (kind: Kind) => void; notify: (m: string) => void }
+interface Props { projectId: string; pages: Entry[]; onOpen: (id: string) => void; onStart: (kind: Kind) => void; onGraph: () => void; notify: (m: string) => void }
 
 function Chips({ label, value, options, onPick }: { label: string; value: string; options: { value: string; label: string }[]; onPick: (value: string) => void }) {
   return (
@@ -37,7 +38,7 @@ function useFound(pages: Entry[], query: string, kind: string, author: string) {
   }, [pages, query, kind, author]);
 }
 
-export function KnowledgeHome({ projectId, pages, onOpen, onStart, notify }: Props) {
+export function KnowledgeHome({ projectId, pages, onOpen, onStart, onGraph, notify }: Props) {
   const t = useT();
   const words = t.memory.home;
   const [query, setQuery] = useState('');
@@ -64,11 +65,11 @@ export function KnowledgeHome({ projectId, pages, onOpen, onStart, notify }: Pro
   return (
     <div className="knowledge-home">
       <header>
-        <div className="row"><h1 className="grow">{t.memory.title}</h1>{status && <SearchIndex status={status} />}</div>
+        <div className="row"><h1 className="grow">{t.memory.title}</h1>{status && <SearchIndex status={status} />}<span className="home-graph"><Button variant="ghost" size="sm" label={t.memory.graph} onClick={onGraph} /></span>{pages.length > 0 && <DropdownMenu button={{ label: words.add, variant: 'secondary', size: 'sm' }} alignment="end" menuWidth={240} items={cards.map((x) => ({ icon: <NavIcon name={CARD_ICONS[x]} />, label: t.memory.add[x], description: words.cards[x], onClick: () => onStart(x) }))} />}</div>
         <Text color="secondary">{t.memory.empty}</Text>
       </header>
       {status && <SearchProblems status={status} />}
-      <div className="home-cards">
+      {pages.length === 0 && <div className="home-cards">
         {cards.map((x) => (
           <button type="button" key={x} className="start-card" onClick={() => onStart(x)}>
             <NavIcon name={CARD_ICONS[x]} />
@@ -76,7 +77,7 @@ export function KnowledgeHome({ projectId, pages, onOpen, onStart, notify }: Pro
             <small>{words.cards[x]}</small>
           </button>
         ))}
-      </div>
+      </div>}
       {pages.length > 0 && (
         <>
           <input className="tree-search home-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={words.search} aria-label={words.search} />
