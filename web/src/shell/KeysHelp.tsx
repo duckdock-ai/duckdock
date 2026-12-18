@@ -24,7 +24,7 @@ function keyGroups(t: Dict): KeyGroup[] {
     ] },
     { title: k.asks, rows: [{ keys: ['1'], what: k.pickFirst }, { keys: ['2'], what: k.pickSecond }, { keys: ['3'], what: k.pickThird }, { keys: ['esc'], what: k.deny }] },
     { title: k.tasks, rows: [{ keys: ['alt+up', 'alt+down'], what: k.nextTask }, { keys: ['esc'], what: k.closeTask }] },
-    { title: k.elsewhere, rows: [{ keys: ['mod+k'], what: k.searchSettings }, { keys: ['mod+p'], what: k.findFile }] },
+    { title: k.elsewhere, rows: [{ keys: ['mod+k'], what: k.searchSettings }, { keys: ['mod+p'], what: k.findFile }, { keys: ['mod+z'], what: k.undo }, { keys: ['shift+mod+z'], what: k.redo }] },
   ];
 }
 

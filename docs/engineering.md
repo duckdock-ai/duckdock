@@ -285,8 +285,8 @@ existing code and not written in new code.
 
 - Name: `<area>.<verb>`, lower case, singular area: `task.create`, `task.stop`. The exported constant
   is the camelCase of it: `taskCreate`.
-- `effect` is honest: `read` changes nothing, `write` changes DuckDock's data, `destructive` cannot be
-  undone from the interface. It becomes the MCP hints (`readOnlyHint`, `destructiveHint`) in
+- `effect` is honest: `read` changes nothing, `write` changes DuckDock's data, `destructive` deletes
+  or cannot be taken back; the rows it deletes go to the trash (`docs/architecture.md`, Undo, redo and the trash). It becomes the MCP hints (`readOnlyHint`, `destructiveHint`) in
   `server/src/flows/bridge.ts`.
 - Input fields are `snake_case`; ids are strings; optional means "leave as is".
 - Refuse with `throw new CommandError(code, text)`. Never return an error value from `run`.

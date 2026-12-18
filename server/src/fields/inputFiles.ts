@@ -6,6 +6,7 @@ import { DUCKDOCK_HOME } from '../platform/home.js';
 import { CommandError, define } from '../platform/command.js';
 import { fieldsOf, fileIdsOf, type FieldValues, type StoredFile } from '../platform/fields.shared.js';
 import { m } from '../platform/i18n.js';
+import { when } from '../platform/lifecycle.js';
 import { readJson } from '../platform/stored.js';
 import { MAX_INPUT_FILE_BYTES, MAX_INPUT_FILE_MIB } from './uploads.shared.js';
 
@@ -75,6 +76,12 @@ export function forgetInputFiles(task: Pick<Task, 'project_id' | 'inputs'>): voi
     }
   }
 }
+
+const forgottenTask = z.object({ project_id: z.string(), inputs: z.string() });
+when('rowsForgotten', ({ table, rows }) => {
+  if (table !== 'tasks') return;
+  for (const row of rows) { const task = forgottenTask.safeParse(row); if (task.success) forgetInputFiles(task.data); }
+});
 
 function shownValue(projectId: string, kind: string, value: unknown): string {
   if (kind !== 'file' && kind !== 'files') return Array.isArray(value) ? value.join(', ') : String(value);

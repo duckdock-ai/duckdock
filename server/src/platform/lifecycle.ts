@@ -1,4 +1,4 @@
-import type { PersonRef } from './command.js';
+import { outsideRecording, type PersonRef } from './command.js';
 import { TASK_EVENT_NAMES, type TaskEventName } from '../shapes/taskEvents.shared.js';
 
 export interface Lifecycle {
@@ -29,11 +29,13 @@ export interface Lifecycle {
   holdRepeated: { taskId: string; reason: string; repeats: number; text: string };
   deliveryFailed: { id: number; person: string; kind: string };
   lessonKept: { taskId: string; source: 'finding' | 'lesson'; place: string; title: string; text: string; seen: number };
+  rowsForgotten: { table: string; rows: Record<string, unknown>[] };
+  rowsRestored: { table: string; keys: Record<string, unknown>[] };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
 const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = {
   runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [],
-  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], taskScored: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], holdRepeated: [], deliveryFailed: [], systemProblem: [], systemProblemLifted: [],
+  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], taskScored: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], holdRepeated: [], deliveryFailed: [], systemProblem: [], systemProblemLifted: [], rowsForgotten: [], rowsRestored: [],
 };
 export const queueChanged = () => announce('queueChanged', {});
 
@@ -42,9 +44,11 @@ export function when<K extends keyof Lifecycle>(name: K, handler: Handler<K>): v
 }
 
 export function announce<K extends keyof Lifecycle>(name: K, event: Lifecycle[K]): void {
-  for (const handler of handlers[name]) {
-    try { handler(event); } catch (e) { console.error(`duckdock ${name} handler failed:`, e instanceof Error ? e.message : String(e)); }
-  }
+  outsideRecording(() => {
+    for (const handler of handlers[name]) {
+      try { handler(event); } catch (e) { console.error(`duckdock ${name} handler failed:`, e instanceof Error ? e.message : String(e)); }
+    }
+  });
 }
 
 type TaskKey = { [K in keyof Lifecycle]: Lifecycle[K] extends { taskId: string } ? K : never }[keyof Lifecycle];

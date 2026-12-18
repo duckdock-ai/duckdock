@@ -1,7 +1,7 @@
 
 export const PANEL_VIEWS = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'evals', 'code', 'settings', 'customize'] as const;
 export type PanelView = (typeof PANEL_VIEWS)[number];
-export const SECTIONS = ['project', 'general', 'notifications', 'people', 'accounts', 'models', 'services', 'skills', 'plugins', 'permissions'] as const;
+export const SECTIONS = ['project', 'general', 'notifications', 'people', 'accounts', 'models', 'services', 'skills', 'plugins', 'permissions', 'trash'] as const;
 export type Section = (typeof SECTIONS)[number];
 export const EXTENSIONS = ['services', 'skills', 'plugins'] as const satisfies readonly Section[];
 export type Extension = (typeof EXTENSIONS)[number];
