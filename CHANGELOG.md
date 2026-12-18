@@ -5,6 +5,37 @@ version is cut is in `RELEASING.md`.
 
 ## Unreleased
 
+## 0.1.7 — 2026-12-18
+
+### New
+
+- **Several repositories from one chat.** The lead agent works in any project by name: it reads every project's
+  repository, creates tasks where they belong and shows which project each action touched. In Discuss, a change in
+  another project always comes as a proposal. An epic can hold tasks of several projects and shows whole on the
+  State screen, with its goal and catch-up covering all of them. For me and State have an "All projects" view, and a
+  task of another project opens beside you without switching the window.
+- **Undo, redo and a trash.** Ctrl/Cmd+Z outside a text field undoes your last change and Shift+Ctrl/Cmd+Z redoes it;
+  a notice after each change has Undo. If someone changed the same field since, nothing is overwritten and the notice
+  says who and when. Deleted things go to Settings → Trash for 30 days. The lead agent can undo too, within your rights.
+- **Knowledge reads more formats:** Excel and CSV sheets as tables, PowerPoint slides with notes, HTML pages,
+  screenshots and pictures, scanned PDFs, and pictures inside PDF, Word and slides. Pictures are read once by the model
+  you choose for it, with the price shown first above a cap. Each document shows how it was read.
+- **A new first run:** a welcome with examples of what DuckDock does, then a model and a project found on this machine
+  in one click each, then a first task picked from your repository.
+
+### Changed
+
+- Knowledge: documents are a list on the Knowledge screen with a side panel for each; search settings moved to
+  Settings → Knowledge. Search terms are written in English plus the section's own language.
+- A calmer chat column: one row for what waits and the goal, full-width answers, one "Activity" item under the input.
+- Narrow windows: the board list gives titles the room, For me cards start folded with actions on their own line,
+  pipeline templates take one line each, and the active tab's title is never cut.
+
+### Fixed
+
+- A test run from the repository root can no longer write into the live data folder.
+- A program started while the server is stopping is stopped too before the server exits.
+
 ## 0.1.6 — 2026-12-17
 
 ### New
