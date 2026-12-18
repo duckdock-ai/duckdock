@@ -32,8 +32,8 @@ async function planOf(id: string): Promise<Plan | null> {
   return command<Plan>('process_file.import', { project_id: id, dry: true });
 }
 
-function Row({ icon, name, line, busy, isDisabled, use, onPick }: { icon: IconName; name: string; line: string; busy: boolean; isDisabled: boolean; use?: string; onPick: () => void }) {
-  return <IntroRow glyph={<span className="intro-source-glyph"><NavIcon name={icon} /></span>} name={name} line={line} state={{ use: use ?? '', featured: !!use, busy, isDisabled, n: 0 }} onPick={onPick} />;
+function Row({ icon, name, line, busy, isDisabled, onPick }: { icon: IconName; name: string; line: string; busy: boolean; isDisabled: boolean; onPick: () => void }) {
+  return <IntroRow glyph={<span className="intro-source-glyph"><NavIcon name={icon} /></span>} name={name} line={line} state={{ busy, isDisabled, n: 0 }} onPick={onPick} />;
 }
 
 function Consent({ plan, busy, onYes, onNo }: { plan: Plan; busy: boolean; onYes: () => void; onNo: () => void }) {
@@ -111,10 +111,10 @@ export function ProjectScreen({ project, projects, connections, onCreated, onDon
   return (
     <>
       <div className="intro-card intro-rows" role="list" aria-label={words.aria}>
-        {project && <Row icon="folder" name={project.name} line={words.current} busy={false} isDisabled={!!opening} use={words.open} onPick={() => onDone(project.id)} />}
+        {project && <Row icon="folder" name={project.name} line={words.current} busy={false} isDisabled={!!opening} onPick={() => onDone(project.id)} />}
         {fresh.length > 0 && <span className="intro-overline">{words.recent}</span>}
         {!repos && <span className="intro-wait"><Spinner size="sm" /><Text color="secondary">{words.looking}</Text></span>}
-        {fresh.map((repo, i) => <Row key={repo.path} icon="branch" name={repo.name} line={`${repo.shown} · ${words.changed(agoText(repo.changed, now, t))}`} busy={opening === repo.path} isDisabled={!!opening} use={!project && i === 0 ? words.open : undefined} onPick={() => pickRepo(repo)} />)}
+        {fresh.map((repo) => <Row key={repo.path} icon="branch" name={repo.name} line={`${repo.shown} · ${words.changed(agoText(repo.changed, now, t))}`} busy={opening === repo.path} isDisabled={!!opening} onPick={() => pickRepo(repo)} />)}
         {repos && !repos.length && !project && <Text type="supporting" color="secondary">{words.noRecent}</Text>}
         <span className="intro-rule" aria-hidden="true" />
         <Row icon="plus" name={words.empty.name} line={words.empty.line} busy={opening === 'own'} isDisabled={!!opening} onPick={() => open('own', () => api<{ id: string }>('/projects', 'POST', { own: true }).then((p) => p.id))} />

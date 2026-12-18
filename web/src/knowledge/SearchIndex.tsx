@@ -21,12 +21,14 @@ export function useIndexStatus(projectId: string): Status | null {
 
 export function SearchIndex({ status }: { status: Status }) {
   const words = useT().memory.index;
-  const state = status.error || status.termsError ? 'failed' : status.filling || status.termsFilling ? 'filling' : 'ready';
-  const parts = [words.byWords, ...(status.termsModel ? [words.byTerms(status.termed, status.chunks)] : []), ...(status.model ? [words.byMeaning(status.embedded, status.chunks)] : [])];
+  const failed = Boolean(status.error || status.termsError);
+  const filling = status.filling || status.termsFilling;
+  if (!failed && !filling) return null;
+  const done = status.model ? Math.min(status.termed, status.embedded) : status.termed;
   return (
-    <button type="button" className={`index-pill ${state}`} title={words.open} onClick={() => showSection('knowledge')}>
+    <button type="button" className={`index-pill ${failed ? 'failed' : 'filling'}`} title={words.open} onClick={() => showSection('knowledge')}>
       <span className="index-dot" aria-hidden="true" />
-      <span>{parts.join(' · ')}</span>
+      <span>{failed ? words.needsLook : words.preparing(done, status.chunks)}</span>
     </button>
   );
 }

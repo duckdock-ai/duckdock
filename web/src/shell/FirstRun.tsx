@@ -20,8 +20,7 @@ export interface Leave { view: View; task?: string; chat?: boolean; project?: st
 type Step = Exclude<Screen, 'welcome'>;
 const LEAVE_ANIMATION = 'intro-leave';
 const HERO_MARK = 60;
-const ASIDE_DUCK = 56;
-const ASIDE_ART: Record<Step, Example> = { model: 'lead', project: 'tasks', ask: 'flows' };
+const ASIDE_ART: Record<Step, Example[]> = { model: ['lead', 'evals'], project: ['tasks', 'knowledge'], ask: ['flows', 'lead'] };
 const quiet = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface FirstRunProps { state: State; project: Project | undefined; onCreated: (id: string) => void; onLeave: (leave: Leave) => void; notify: (m: string) => void }
@@ -94,10 +93,9 @@ function Sheet({ step, typed, title, line, children, nav }: { step: Step; typed:
         <footer className="intro-nav">{nav}</footer>
       </div>
       <aside className="intro-sheet-aside">
-        <Duck size={ASIDE_DUCK} className="intro-aside-duck" />
-        <div className="intro-aside-art"><ExampleArt kind={ASIDE_ART[step]} /></div>
         <span className="intro-overline">{words.overline}</span>
         <p className="intro-aside-line">{words.line}</p>
+        {ASIDE_ART[step].map((kind) => <div key={kind} className="intro-aside-art"><ExampleArt kind={kind} /></div>)}
       </aside>
     </section>
   );

@@ -165,9 +165,13 @@
 .page-top[data-kind='diagram'] > .page-bar > :not(.crumbs) { order: 5; }
 .page-top[data-kind='diagram'] > .page-bar > .crumbs + * { margin-inline-start: auto; }
 @container settings (max-width: 760px) {
-  .settings-page > .split.settings > .side-list:has(> .tree-search) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; max-height: 176px; overflow-y: auto; }
-  .settings-page > .split.settings > .side-list:has(> .tree-search) button { width: 100%; }
-  .settings-page > .split.settings > .side-list:has(> .tree-search) > .side-title { flex-basis: auto; }
+  .settings-page > .split.settings > .side-list:has(> .tree-search) { flex-direction: row; align-items: center; padding: var(--spacing-3) var(--spacing-4) 0; }
+  .settings-page > .split.settings > .side-list:has(> .tree-search) > :not(.side-title) { display: none; }
+  .settings-page > .split.settings > .side-list:has(> .tree-search) > .side-title { flex: 1; }
+  .settings-page > .split.settings:has(> .page-content > .knowledge-home) > .side-list { display: none; }
+}
+@container settings (min-width: 761px) {
+  .knowledge-home .home-search, .knowledge-home .home-graph { display: none; }
 }
 .editor-loading { min-height: 96px; }
 
