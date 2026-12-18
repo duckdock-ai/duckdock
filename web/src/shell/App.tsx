@@ -30,7 +30,8 @@ import { GettingStarted } from './GettingStarted';
 import { FirstRun } from './FirstRun';
 import { INTRO_AGAIN, useSetupOpen } from '../platform/SetupChecklist';
 import type { Leave } from './FirstRun';
-import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@astryxdesign/core/Button';
 import { AgentPointer, pointAt, POINTED } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
 import { NEW_ITEM, placeOf, type DraftPlace, type DraftShown } from '../../../server/src/platform/draft.shared';
@@ -56,6 +57,7 @@ import { AcrossProjects } from './AcrossProjects';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
 import { KeysHelp } from './KeysHelp';
+import { useUndoKeys, type ToastAction } from './Undo';
 import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
 import { UpdateNotice } from './UpdateNotice';
 import { emitPeople, Entrance, MeContext, Presence, useOwnPresence, useOwnWhereabouts, useSession, useWaitingPeople, type Session } from '../settings/People.ee';
@@ -126,16 +128,21 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
   };
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;
-type Notify = (text: string, act?: () => void) => void;
+type Notify = (text: string, act?: () => void, action?: ToastAction) => void;
 const RAIL_VIEWS = ['mine', 'state', 'week', 'live', 'board', 'pipelines', 'agents', 'memory', 'review', 'pulls', 'evals', 'customize'] as const;
 function useServerTheme(state: State | null) {
   const theme = state?.theme;
   useEffect(() => { if (theme) showTheme(theme); }, [theme]);
 }
 function useToast() {
-  const [toast, setToast] = useState<{ text: string; act?: () => void } | null>(null);
-  const notify: Notify = useCallback((text, act) => { setToast({ text, act }); setTimeout(() => setToast(null), TOAST_MS); }, []);
-  const notes = toast ? <button className="toast" onClick={() => { toast.act?.(); setToast(null); }}>{toast.text}</button> : <MissedNote />;
+  const [toast, setToast] = useState<{ text: string; act?: () => void; action?: ToastAction } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const notify: Notify = useCallback((text, act, action) => { setToast({ text, act, action }); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), TOAST_MS); }, []);
+  if (!toast) return { notify, notes: <MissedNote /> };
+  const { action } = toast;
+  const notes = action
+    ? <div className="toast toast-action" role="status"><span>{toast.text}</span><Button size="sm" variant="ghost" label={action.label} onClick={() => { action.run(); setToast(null); }} /></div>
+    : <button className="toast" onClick={() => { toast.act?.(); setToast(null); }}>{toast.text}</button>;
   return { notify, notes };
 }
 function placeNotes(notes: ReactNode, chatOnly: boolean, intro: boolean): { panel: ReactNode; screen: ReactNode } {
@@ -292,6 +299,7 @@ export function App() {
   const [route, go] = useRoute();
   const { view, modal, task: openTask } = route;
   const { notify, notes } = useToast();
+  useUndoKeys(notify);
   const [session, reloadSession, unreachable] = useSession();
   const { me, signedIn, waitingPeople } = usePerson(session, whereOf(route));
   const { state, load, online } = useServerState(signedIn, notify, reloadSession);

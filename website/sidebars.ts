@@ -46,6 +46,7 @@ const sidebars: SidebarsConfig = {
       collapsible: false,
       items: [
         'using/settings',
+        'using/undo-and-trash',
         'using/for-me-and-notifications',
         'using/week',
         'concepts/pipeline-editor',

@@ -19,6 +19,8 @@ import type { StreamEvent } from '../../../server/src/platform/stream.shared';
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import type { Filter } from '../../../server/src/shapes/viewFilter.shared';
 import type { NotifySettings } from '../../../server/src/people/notify.shared';
+import { CHANGE_EVENT, CHANGE_HEADER, CHANGE_SUMMARY_HEADER, type ChangeNoted } from '../../../server/src/platform/changeNote.shared';
+export { CHANGE_EVENT, type ChangeNoted };
 import type { Digest, Week } from '../../../server/src/notify/report.shared';
 import type { Notice } from '../../../server/src/shapes/notice.shared';
 import { currentDict, type Dict } from './i18n';
@@ -206,6 +208,16 @@ export const isLanding = (status: ProjectStatus, list: ProjectStatus[]) => list.
 export { REQUEST_HEADER };
 const SIGNED_OUT = 401;
 export const UNREACHABLE_EVENT = 'duckdock-unreachable';
+function noticeChange(headers: Headers): void {
+  const id = Number(headers.get(CHANGE_HEADER));
+  if (!id) return;
+  const noted: ChangeNoted = { id, summary: decodeURIComponent(headers.get(CHANGE_SUMMARY_HEADER) ?? '') };
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: noted }));
+}
+
+export interface TrashItem { id: number; created: number; command: string; by_name: string; label: string; what: string; rows: number }
+export interface ChangeDone { id: number; summary: string }
+
 export async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await reachServer(() => fetch(`/api${path}`, {
     method,
@@ -218,6 +230,7 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
   const data = await res.json().catch(() => ({}));
   if (res.status === SIGNED_OUT) window.dispatchEvent(new Event('duckdock-signin'));
   if (!res.ok) throw new Error(data.error ?? (res.status === TOO_LARGE_STATUS ? currentDict().common.requestTooLarge(MAX_REQUEST_MIB) : currentDict().common.httpError(res.status)));
+  noticeChange(res.headers);
   return data;
 }
 
