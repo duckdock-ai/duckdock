@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { blockersOf, changeById, deletedOf, emptyTrash, lastRedoable, lastUndoable, laterChangeOf, putBefore, recentChanges, rowsOf, shownValue, summaryOf, trashed, type Blocker, type ChangeRow } from '../db.js';
+import { blockersOf, changeById, deletedOf, emptyTrash, lastRedoable, lastUndoable, fieldText, laterChangeOf, putBefore, recentChanges, rowsOf, shownValue, summaryOf, trashed, type Blocker, type ChangeRow } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, actorKey, allows, define, isPerson, reverting, type Actor, type Effect } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -18,7 +18,7 @@ function blockerText(change: ChangeRow, blocker: Blocker): string {
   if (!blocker.field) return blocker.gone ? m().changes.gone(row.label) : m().changes.back(row.label);
   const later = laterChangeOf(change, blocker);
   const now = shownValue(blocker.now);
-  return later ? m().changes.fieldChangedBy(blocker.field, row.label, now, later.by_name, whenOf(later.created)) : m().changes.fieldChanged(blocker.field, row.label, now);
+  return later ? m().changes.fieldChangedBy(fieldText(blocker.field), row.label, now, later.by_name, whenOf(later.created)) : m().changes.fieldChanged(fieldText(blocker.field), row.label, now);
 }
 
 function mayRevert(change: ChangeRow, actor: Actor): void {

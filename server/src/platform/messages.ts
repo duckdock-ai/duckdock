@@ -874,6 +874,14 @@ export interface Messages {
     created: (label: string) => string;
     deleted: (label: string) => string;
     changed: (fields: string, label: string) => string;
+    changedEntity: (entity: string, label: string) => string;
+    entities: Partial<Record<string, string>>;
+    entity: string;
+    fields: Partial<Record<string, string>>;
+    someField: string;
+    changedSetting: (name: string) => string;
+    settings: Partial<Record<string, string>>;
+    someSetting: string;
     more: (first: string, count: number) => string;
     undone: (what: string) => string;
     redone: (what: string) => string;

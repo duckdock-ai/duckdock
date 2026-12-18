@@ -140,12 +140,22 @@ const isDeletion = (row: RowChange) => row.before !== null && row.after === null
 const named = (rows: RowChange[]) => rows.filter((r) => !HISTORY_TABLES.has(r.table));
 export const deletedOf = (rows: RowChange[]): RowChange[] => named(rows).filter(isDeletion);
 
+const SETTINGS_TABLE = 'settings';
+const settingText = (row: RowChange): string => m().changes.changedSetting(m().changes.settings[String(row.key.key ?? '')] ?? m().changes.someSetting);
+
+export const fieldText = (field: string): string => m().changes.fields[field] ?? m().changes.someField;
+
+function changedText(row: RowChange): string {
+  const known = [...new Set(Object.keys(row.after ?? {}).flatMap((field) => m().changes.fields[field] ?? []))];
+  if (!known.length) return m().changes.changedEntity(m().changes.entities[row.table] ?? m().changes.entity, row.label);
+  return m().changes.changed(known.slice(0, SUMMARY_FIELDS).join(', '), row.label);
+}
+
 export function summaryOf(rows: RowChange[]): string {
   const shown = named(rows);
   const first = shown[0];
   if (!first) return '';
-  const fieldNames = Object.keys(first.after ?? {});
-  const one = !first.before ? m().changes.created(first.label) : !first.after ? m().changes.deleted(first.label) : m().changes.changed(fieldNames.slice(0, SUMMARY_FIELDS).join(', '), first.label);
+  const one = first.table === SETTINGS_TABLE ? settingText(first) : !first.before ? m().changes.created(first.label) : !first.after ? m().changes.deleted(first.label) : changedText(first);
   return shown.length > 1 ? m().changes.more(one, shown.length - 1) : one;
 }
 
