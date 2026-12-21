@@ -10,6 +10,7 @@ import { useT, type Dict } from '../platform/i18n';
 import { ModelChart } from './ModelChart';
 import { AREA, CLOSED, ProjectCanvas, type MapView } from './ProjectCanvas';
 import { useCharts } from './charts';
+import { useMapStatus, type MapStatus } from './projectMap';
 
 interface Props { project: Project; tasks: Task[]; onOpenTask: (id: string) => void; notify: (m: string) => void }
 
@@ -26,14 +27,37 @@ function Sketch() {
   );
 }
 
-function useProjectGraph(projectId: string): ProjectGraph | null | undefined {
-  const [got, setGot] = useState<{ of: string; graph: ProjectGraph | null } | null>(null);
+function useProjectGraph(projectId: string, version: string): ProjectGraph | null | undefined {
+  const [got, setGot] = useState<{ of: string; at: string; graph: ProjectGraph | null } | null>(null);
   useEffect(() => {
     let current = true;
-    api<ProjectGraph>(`/projects/${projectId}/code-graph`).then((graph) => { if (current) setGot({ of: projectId, graph }); }).catch(() => { if (current) setGot({ of: projectId, graph: null }); });
+    api<ProjectGraph>(`/projects/${projectId}/code-graph`).then((graph) => { if (current) setGot({ of: projectId, at: version, graph }); }).catch(() => { if (current) setGot({ of: projectId, at: version, graph: null }); });
     return () => { current = false; };
-  }, [projectId]);
+  }, [projectId, version]);
   return got?.of === projectId ? got.graph : undefined;
+}
+
+const SHORT_HEAD = 7;
+const PERCENT = 100;
+function statusLine(t: Dict, status: MapStatus | null): string {
+  if (!status) return '';
+  const head = status.head.slice(0, SHORT_HEAD);
+  if (status.building) return [head && t.review.mapAt(head), status.building.of ? t.review.mapBuilding(Math.round((status.building.done / status.building.of) * PERCENT)) : t.review.mapStarting].filter(Boolean).join(' · ');
+  if (status.state === 'failed') return t.review.mapFailed(status.last_error, head);
+  const parts = [t.review.mapAt(head), status.behind > 0 ? t.review.mapBehind(status.behind) : t.review.mapFresh];
+  if (status.unread_total && status.state === 'partial') parts.push(t.review.mapPartial(status.unread_total));
+  return parts.join(' · ');
+}
+
+function MapState({ status, onRebuild }: { status: MapStatus | null; onRebuild: () => void }) {
+  const t = useT();
+  if (!status?.head && !status?.building) return null;
+  return (
+    <div className="map-state" role="status">
+      <span title={status.unread.map((one) => `${one.file} (${one.reason})`).join('\n') || undefined}><Text type="supporting" color="secondary">{statusLine(t, status)}</Text></span>
+      <Button variant="ghost" size="sm" label={t.review.mapRebuild} isDisabled={!!status.building} onClick={onRebuild} />
+    </div>
+  );
 }
 
 const SEPARATOR = '#';
@@ -108,15 +132,17 @@ function aboutOf(t: Dict, graph: ProjectGraph | null | undefined): string {
   return t.review.mapCounts(new Set(graph.units.map((unit) => areaOf(unit.file).id)).size, new Set(graph.units.map((unit) => unit.file)).size, graph.units.length);
 }
 
-function CodeMap({ projectId }: { projectId: string }) {
+function CodeMap({ projectId, projectName, notify }: { projectId: string; projectName: string; notify: (m: string) => void }) {
   const t = useT();
-  const graph = useProjectGraph(projectId);
+  const { status, rebuild } = useMapStatus(projectId);
+  const graph = useProjectGraph(projectId, status?.building ? '' : `${status?.head ?? ''} ${status?.took_ms ?? 0}`);
   const [view, setView] = useState<MapView>(CLOSED);
   return (
     <section className="model-chart">
       <header>
         <Text type="large" weight="semibold">{t.review.map}</Text><Text type="supporting" color="secondary">{aboutOf(t, graph)}</Text>
         {graph && graph.missing.length > 0 && <Text type="supporting" color="secondary">{t.review.mapMissing(graph.missing.join(', '))}</Text>}
+        <MapState status={status} onRebuild={() => { rebuild().catch((e: Error) => notify(e.message)); }} />
       </header>
       {graph === undefined && <div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.mapReading}</Text></div>}
       {graph && !graph.analysed && (
@@ -127,7 +153,7 @@ function CodeMap({ projectId }: { projectId: string }) {
       )}
       {graph?.analysed && (
         <div className="review-map">
-          <ProjectCanvas graph={graph} view={view} onView={setView} />
+          <ProjectCanvas projectId={projectId} projectName={projectName} graph={graph} view={view} onView={setView} />
           <Findings graph={graph} onShow={(finding) => setView((was) => shownBy(finding, was))} />
         </div>
       )}
@@ -163,7 +189,7 @@ export function ReviewPage({ project, tasks, onOpenTask, notify }: Props) {
   return (
     <div className="review-page">
       <header className="review-head"><div><Text type="large" weight="semibold">{t.review.title}</Text><Text color="secondary">{t.review.pageAbout}</Text></div></header>
-      <CodeMap key={project.id} projectId={project.id} />
+      <CodeMap key={project.id} projectId={project.id} projectName={project.name} notify={notify} />
       <header className="review-head">
         <div><Text type="large" weight="semibold">{t.review.models}</Text><Text color="secondary">{t.review.about}</Text></div>
         <span className="spacer" />

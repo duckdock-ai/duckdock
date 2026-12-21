@@ -8,7 +8,10 @@ const MAX_SYMBOLS = 20;
 const MAX_SAMPLES = 3;
 const SHARES = 3;
 
-export interface DiffAsk { projectId: string; root: string; since: string; until: string; firstHead: string; budget: number }
+export interface DiffAsk { projectId: string; root: string; since: string; until: string; firstHead: string; budget: number; ids?: boolean }
+const MAX_IDS = 5000;
+const FILE_ID = 'file:';
+const NAME_MARK = '#';
 interface AreaDiff { id: string; added: number; changed: number; removed: number; files: Set<string>; sample: { id: string; change: string }[] }
 
 const lines = (text: string) => text.split('\n').map((one) => one.trim()).filter(Boolean);
@@ -39,5 +42,8 @@ export async function diffOf(ask: DiffAsk) {
   const areaPart = fitList(areas.map((area) => ({ ...area, files: area.files.size })), room);
   const added = fitList(rows.filter((row) => row.change === CHANGE.added).map((row) => row.node_id).slice(0, MAX_SYMBOLS), room / 2);
   const removed = fitList(rows.filter((row) => row.change === CHANGE.removed).map((row) => row.node_id).slice(0, MAX_SYMBOLS), room / 2);
-  return { since: ask.since, until: ask.until, commits: commits.length, files: files.length, files_only: !covered, areas: areaPart.kept, symbols: { added: added.kept, removed: removed.kept }, cut: areaPart.cut + added.cut + removed.cut };
+  const kept = rows.filter((row) => row.change !== CHANGE.removed).map((row) => row.node_id);
+  const told = new Set(kept.map((id) => id.slice(0, id.lastIndexOf(NAME_MARK))));
+  const ids = ask.ids ? [...kept, ...files.filter((file) => !told.has(file)).map((file) => `${FILE_ID}${file}`)].slice(0, MAX_IDS) : null;
+  return { since: ask.since, until: ask.until, commits: commits.length, files: files.length, files_only: !covered, areas: areaPart.kept, symbols: { added: added.kept, removed: removed.kept }, cut: areaPart.cut + added.cut + removed.cut, ...(ids ? { ids } : {}) };
 }
