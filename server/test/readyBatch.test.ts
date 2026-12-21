@@ -7,11 +7,11 @@ import '../src/flows/dispatcher.js';
 import { createPipeline, createProject, createTask, decisionsOfTask, END, getProject, getTask, noteReport, pendingAccept, setTask, START, updateProject, type Stage } from '../src/db.js';
 import { recordEvidence, seedEvidenceKinds } from '../src/flows/evidence.js';
 import { PASS } from '../src/flows/steps.js';
-import { ConsentNeeded, run } from '../src/platform/command.js';
+import { ConsentNeeded, notingChange, run, type ChangeNote } from '../src/platform/command.js';
 import { EVIDENCE_KIND } from '../src/shapes/evidence.shared.js';
 import { STEP } from '../src/shapes/steps.shared.js';
 import { taskAcceptReady, taskReadyToAccept } from '../src/tasks/readyBatch.js';
-import { taskAcceptUndo } from '../src/tasks/reviewCommands.js';
+import { decisionHold, decisionRelease, taskAcceptUndo, taskApprove } from '../src/tasks/reviewCommands.js';
 
 const operator = { kind: 'operator' } as const;
 const READY = 5;
@@ -58,10 +58,10 @@ test('finished tasks whose checks really ran green and that touch no risky place
   const sorted = await run(taskReadyToAccept, { project_id: project.id }, operator);
   expect(sorted.ready.map((one) => one.id).sort()).toEqual([...ready].sort());
   const why = Object.fromEntries(sorted.single.map((one) => [one.id, one.why]));
-  expect(why[failed]).toBe('a check failed, is out of date or is missing');
-  expect(why[unfinished]).toBe('it waits for more than a plain acceptance');
-  expect(why[risky]).toBe('it touches a risky place of the project');
-  expect(why[unchecked]).toBe('no check was run');
+  expect(why[failed]).toBe('Not all green: bun test');
+  expect(why[unfinished]).toBe('Waits for more than a plain acceptance');
+  expect(why[risky]).toBe('Changes a risky path: db/0001.sql');
+  expect(why[unchecked]).toBe('Its checks did not run');
 });
 
 test('the lead reaches accepting them together only with the person\'s consent', async () => {
@@ -75,7 +75,7 @@ test('accept all can be taken back like one acceptance, task by task', async () 
   expect(answer.accepted).toEqual(two);
   for (const id of two) expect(pendingAccept(id)).toBeDefined();
   const sorted = await run(taskReadyToAccept, { project_id: project.id }, operator);
-  expect([sorted.accepting.map((one) => one.id), sorted.ready.length]).toEqual([two, READY - two.length]);
+  expect([sorted.accepting.map((one) => one.id).sort(), sorted.ready.length]).toEqual([[...two].sort(), READY - two.length]);
   for (const id of two) run(taskAcceptUndo, { id }, operator);
   for (const id of two) expect([pendingAccept(id), getTask(id)?.status]).toEqual([undefined, 'review']);
 });
@@ -86,4 +86,25 @@ test('accept all runs the one-task acceptance for each ready task and leaves a t
   expect(answer.single.map((one) => one.id)).toEqual([risky]);
   for (const id of ready) expect([getTask(id)?.status, decisionsOfTask(id)[0]?.kind]).toEqual(['done', 'accepted']);
   expect(getTask(risky)?.status).toBe('review');
+});
+
+const noted = async (work: () => unknown): Promise<ChangeNote> => {
+  const note: ChangeNote = { id: null, summary: '' };
+  await notingChange(note, async () => { await work(); });
+  return note;
+};
+
+test('an acceptance held for undo, one task or many, offers no second undo beside its own note', async () => {
+  const one = await waiting('Held alone');
+  const many = await Promise.all(['Held one', 'Held two'].map((title) => waiting(title)));
+  expect((await noted(() => run(taskApprove, { id: one, undoable: true }, operator))).id).toBeNull();
+  expect((await noted(() => run(taskAcceptReady, { project_id: project.id, ids: many, undoable: true }, operator))).id).toBeNull();
+  for (const id of [one, ...many]) run(taskAcceptUndo, { id }, operator);
+});
+
+test('a change to a row with no name of its own is named by its task\'s title, never by an id', async () => {
+  const note = await noted(() => run(decisionHold, { task_id: failed, why: 'wait for the release' }, operator));
+  expect(note.summary).toContain('A check failed');
+  expect(note.summary).not.toMatch(/[0-9a-f]{16}/);
+  run(decisionRelease, { task_id: failed }, operator);
 });

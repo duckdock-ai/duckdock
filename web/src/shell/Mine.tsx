@@ -107,9 +107,9 @@ function ProjectWaits({ project, tasks, state, me, scope, openTask, onOpen, onCo
 }
 
 function NeedCards({ needs, projectId, openTask, onOpen, notify }: { needs: Task[]; projectId: string; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }) {
-  const together = useReadyTogether(projectId, needs, notify);
+  const { tasks: together, apart } = useReadyTogether(projectId, needs, notify);
   const first = needs.findIndex((task) => together.includes(task));
-  const card = (task: Task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />;
+  const card = (task: Task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} apart={task.waiting?.kind === 'accept' ? apart[task.id] : undefined} onOpen={onOpen} notify={notify} />;
   if (first < 0) return <>{needs.map(card)}</>;
   const single = needs.filter((task) => !together.includes(task));
   const before = needs.slice(0, first).filter((task) => !together.includes(task));

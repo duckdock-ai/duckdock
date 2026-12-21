@@ -10,19 +10,21 @@ import { READY_TOGETHER_LEAST } from '../../../server/src/shapes/readyBatch.shar
 const mayGoTogether = (task: Task): boolean => task.waiting?.kind === 'accept' && task.decides === true;
 const isAccepting = (task: Task): boolean => typeof task.accepting === 'number';
 
-export function useReadyTogether(projectId: string, needs: Task[], notify: (m: string) => void): Task[] {
+export interface Together { tasks: Task[]; apart: Record<string, string> }
+export function useReadyTogether(projectId: string, needs: Task[], notify: (m: string) => void): Together {
   const candidates = needs.filter(mayGoTogether);
   const enough = candidates.length >= READY_TOGETHER_LEAST;
   const signature = candidates.map((task) => `${task.id}:${task.updated}`).join(',');
   const [ready, setReady] = useState<string[]>([]);
+  const [apart, setApart] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!enough) return;
     let alive = true;
-    api<ReadySorted>(`/projects/${projectId}/ready-tasks`).then((sorted) => { if (alive) setReady([...sorted.ready, ...sorted.accepting].map((one) => one.id)); }).catch((e: Error) => notify(e.message));
+    api<ReadySorted>(`/projects/${projectId}/ready-tasks`).then((sorted) => { if (!alive) return; setReady([...sorted.ready, ...sorted.accepting].map((one) => one.id)); setApart(Object.fromEntries(sorted.single.map((one) => [one.id, one.why]))); }).catch((e: Error) => notify(e.message));
     return () => { alive = false; };
   }, [projectId, signature, enough, notify]);
   const together = enough ? candidates.filter((task) => ready.includes(task.id)) : [];
-  return together.length >= READY_TOGETHER_LEAST ? together : [];
+  return together.length >= READY_TOGETHER_LEAST ? { tasks: together, apart: enough ? apart : {} } : { tasks: [], apart: {} };
 }
 
 interface Props { tasks: Task[]; projectId: string; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }

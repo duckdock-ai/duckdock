@@ -3,6 +3,8 @@ import { and, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, orm } from './connection.js';
 import { changes, type ChangeRow } from './schema/changes.js';
+import { tasks } from './schema/tasks.js';
+import { projects } from './schema/projects.js';
 
 export type { ChangeRow };
 import { actorKey, actorName, onRecorded, recordingNow, type ChangeNote, type Recording } from '../platform/command.js';
@@ -16,6 +18,7 @@ const DAY_MS = 86_400_000;
 const SUMMARY_FIELDS = 3;
 const SHOWN_VALUE_CHARS = 80;
 const UNRECORDED = new Set(['migration', 'changes', 'picture_readings']);
+const UNDONE_BY_THEMSELVES = new Set(['pending_accepts']);
 const HISTORY_TABLES = new Set(['chat', 'chat_inputs', 'events', 'notices', 'deliveries', 'people_log', 'sessions', 'browser_keys', 'here_lines', 'agent_session_entries', 'skill_usage', 'webhook_deliveries', 'pull_seen', 'pull_sync', 'runs', 'prompts']);
 const STAMP_FIELDS = new Set(['updated', 'changed', 'heartbeat', 'last_used']);
 const LABEL_FIELDS = ['title', 'name', 'label', 'key'];
@@ -49,7 +52,7 @@ function readShapes(client: Database): void {
   const tables = tableList.parse(once(client, "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"));
   const virtual = tables.filter((t) => /^CREATE VIRTUAL/i.test(t.sql ?? '')).map((t) => t.name);
   for (const table of tables) {
-    if (UNRECORDED.has(table.name) || virtual.some((v) => table.name === v || table.name.startsWith(`${v}_`))) continue;
+    if (UNRECORDED.has(table.name) || UNDONE_BY_THEMSELVES.has(table.name) || virtual.some((v) => table.name === v || table.name.startsWith(`${v}_`))) continue;
     const columns = columnList.parse(once(client, `PRAGMA table_info(${quoted(table.name)})`));
     const key = columns.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
     if (!key.length || columns.some((c) => /BLOB/i.test(c.type))) continue;
@@ -106,9 +109,14 @@ const logRows = z.array(z.object({ tbl: z.string(), old: z.string().nullable(), 
 const fieldsOf = (raw: string | null): Fields | null => (raw === null ? null : readJson(raw, fields, {}));
 const pick = (row: Fields, names: string[]): Fields => Object.fromEntries(names.map((n) => [n, row[n] ?? null]));
 const keyOf = (shape: Shape, row: Fields): Fields => pick(row, shape.key);
-const labelOf = (row: Fields, key: Fields): string => {
+const OWNER_LABELS: { field: string; label: (id: string) => string | undefined }[] = [
+  { field: 'task_id', label: (id) => orm.select({ title: tasks.title }).from(tasks).where(eq(tasks.id, id)).get()?.title },
+  { field: 'project_id', label: (id) => orm.select({ name: projects.name }).from(projects).where(eq(projects.id, id)).get()?.name },
+];
+const ownerLabel = (row: Fields): string | undefined => OWNER_LABELS.map(({ field, label }) => { const id = row[field]; return typeof id === 'string' ? label(id) : undefined; }).find(Boolean);
+const labelOf = (row: Fields): string => {
   const named = LABEL_FIELDS.map((f) => row[f]).find((v) => typeof v === 'string' && v.trim());
-  return String(named ?? Object.values(key).join(' '));
+  return typeof named === 'string' ? named : ownerLabel(row) ?? m().changes.entity;
 };
 
 function merged(done: Recording): RowChange[] {
@@ -125,7 +133,7 @@ function merged(done: Recording): RowChange[] {
     const key = keyOf(shape, whole);
     const id = `${one.tbl}:${JSON.stringify(key)}`;
     const seen = rows.get(id);
-    rows.set(id, { table: one.tbl, key, label: labelOf(whole, key), before: seen ? seen.before : before, after });
+    rows.set(id, { table: one.tbl, key, label: labelOf(whole), before: seen ? seen.before : before, after });
   }
   return [...rows.values()].flatMap(narrowed);
 }

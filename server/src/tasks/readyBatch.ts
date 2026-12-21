@@ -8,31 +8,34 @@ import { gateOf } from '../flows/gate.js';
 import { taskEvidence } from '../flows/evidenceCommands.js';
 import { riskOfChange } from '../flows/risk.js';
 import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
-import type { SingleReason } from '../shapes/readyBatch.shared.js';
 import { taskApprove } from './reviewCommands.js';
 
 const MAX_BATCH = 100;
 
-function plainSingle(task: Task): SingleReason | null {
-  if (waitingOf(task)?.kind !== 'accept' || !awaitsDecision(task)) return 'waits';
+const SHOWN_NAMES = 2;
+const namesOf = (names: string[]): string => { const shown = names.slice(0, SHOWN_NAMES).join(', '); return names.length > SHOWN_NAMES ? m().setup.andMore(shown, names.length - SHOWN_NAMES) : shown; };
+
+function plainSingle(task: Task): string | null {
+  if (waitingOf(task)?.kind !== 'accept' || !awaitsDecision(task)) return m().singleWhy.waits;
   const gate = gateOf(task);
-  return gate.held || gate.state === 'unsatisfied' ? 'held' : null;
+  return gate.held || gate.state === 'unsatisfied' ? m().singleWhy.held : null;
 }
 
-function checkedSingle(task: Task): SingleReason | null {
+function checkedSingle(task: Task): string | null {
   const evidence = taskEvidence(task);
-  if (evidence.some((one) => one.state !== 'passed')) return 'checks';
   const checks = taskReport(task).work?.checks ?? [];
-  if (checks.some((check) => !check.passed)) return 'checks';
+  const notGreen = [...checks.filter((check) => !check.passed).map((check) => check.command), ...evidence.filter((one) => one.state !== 'passed').map((one) => m().singleWhy.evidence(one.name || one.kind, one.state))];
+  if (notGreen.length) return m().singleWhy.notGreen(namesOf(notGreen));
   const kinds = new Set(evidence.map((one) => one.kind));
   const ran = kinds.has(EVIDENCE_KIND.check) || (checks.length > 0 && kinds.has(EVIDENCE_KIND.links));
-  return ran ? null : 'unchecked';
+  return ran ? null : m().singleWhy.unchecked;
 }
 
-export async function singleReason(task: Task, project: Project): Promise<SingleReason | null> {
+export async function singleReason(task: Task, project: Project): Promise<string | null> {
   const plain = plainSingle(task) ?? checkedSingle(task);
   if (plain) return plain;
-  return (await riskOfChange(project, task)).touched.length ? 'risk' : null;
+  const { touched } = await riskOfChange(project, task);
+  return touched.length ? m().singleWhy.risky(namesOf([...new Set(touched.map((place) => place.path))])) : null;
 }
 
 const waitingIn = (projectId: string): Task[] => listTasks().filter((task) => task.project_id === projectId && task.status === 'review' && task.kind !== 'epic' && !task.archived);
@@ -50,7 +53,7 @@ async function sortWaiting(project: Project, tasks: Task[]): Promise<Sorted> {
   for (const task of tasks) {
     const why = await singleReason(task, project);
     const named = { id: task.id, title: task.title };
-    if (why) sorted.single.push({ ...named, why: m().singleReasons[why] });
+    if (why) sorted.single.push({ ...named, why });
     else (pendingAccept(task.id) ? sorted.accepting : sorted.ready).push(named);
   }
   return sorted;

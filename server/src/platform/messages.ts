@@ -1,5 +1,4 @@
 import type { SpendUnit } from '../shapes/budget.shared.js';
-import type { SingleReason } from '../shapes/readyBatch.shared.js';
 
 export interface ReportMissing {
     tasks: string[];
@@ -76,7 +75,7 @@ export interface Messages {
   decisionIsPersons: string;
   acceptPending: string;
   acceptNotPending: string;
-  singleReasons: Record<SingleReason, string>;
+  singleWhy: { waits: string; held: string; notGreen: (what: string) => string; evidence: (kind: string, state: string) => string; unchecked: string; risky: (paths: string) => string };
   acceptTakenBack: (who: string) => string;
   acceptDropped: (why: string) => string;
   roleNames: Record<string, string>;
