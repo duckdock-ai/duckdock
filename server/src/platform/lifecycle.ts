@@ -1,5 +1,6 @@
 import { outsideRecording, type PersonRef } from './command.js';
 import { TASK_EVENT_NAMES, type TaskEventName } from '../shapes/taskEvents.shared.js';
+import type { BaseMove } from '../map/mapShapes.shared.js';
 
 export interface Lifecycle {
   runOver: { taskId: string; how: 'done' | 'stopped' | 'deleted' };
@@ -33,11 +34,12 @@ export interface Lifecycle {
   rowsForgotten: { table: string; rows: Record<string, unknown>[] };
   rowsRestored: { table: string; keys: Record<string, unknown>[] };
   rowsPutBack: { table: string; rows: { key: Record<string, unknown>; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[] };
+  baseMoved: { projectId: string; by: BaseMove };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
 const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = {
   runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [],
-  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], taskScored: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], holdRepeated: [], deliveryFailed: [], systemProblem: [], systemProblemLifted: [], changeKept: [], rowsForgotten: [], rowsRestored: [], rowsPutBack: [],
+  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], taskScored: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], holdRepeated: [], deliveryFailed: [], systemProblem: [], systemProblemLifted: [], changeKept: [], rowsForgotten: [], rowsRestored: [], rowsPutBack: [], baseMoved: [],
 };
 export const queueChanged = () => announce('queueChanged', {});
 

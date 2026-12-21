@@ -1,3 +1,4 @@
+import { gitBytes } from '../platform/gitRun.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -28,12 +29,7 @@ const wanted = (globs: string[]) => {
   return (path: string) => !RULE_FILES.includes(basename(path)) && extensions.some((ext) => path.toLowerCase().endsWith(ext)) && patterns.some((p) => p.match(path));
 };
 
-async function run(cwd: string, args: string[]): Promise<Uint8Array> {
-  const child = Bun.spawn(['git', ...args], { cwd, stdout: 'pipe', stderr: 'pipe', stdin: 'ignore' });
-  const [out, err, code] = await Promise.all([new Response(child.stdout).arrayBuffer(), new Response(child.stderr).text(), child.exited]);
-  if (code !== 0) throw new Error(err.trim() || `git ${args.join(' ')} failed`);
-  return new Uint8Array(out);
-}
+const run = (cwd: string, args: string[]): Promise<Uint8Array> => gitBytes(cwd, args);
 const text = async (cwd: string, args: string[]) => new TextDecoder().decode(await run(cwd, args)).trim();
 
 interface Listed { path: string; version: string; read: () => Promise<Uint8Array>; changed: number; commit: string }

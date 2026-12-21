@@ -1,3 +1,5 @@
+import { announce } from '../platform/lifecycle.js';
+import { BASE_MOVE } from '../map/mapShapes.shared.js';
 import { applyDefaultRules } from '../flows/ruleCommands.js';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -67,6 +69,7 @@ export const projectCreate = define({
       applyTemplate(project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
       applyDefaultRules(project.id);
       const made = getProject(project.id) ?? project;
+      announce('baseMoved', { projectId: made.id, by: BASE_MOVE.project });
       if (isPerson(actor) && (input.greet || input.goal?.trim())) await greetNewProject(made, personOf(actor), input.goal ?? '');
       return made;
     });
@@ -86,6 +89,7 @@ export const projectImport = define({
       const report = await importProject(input.archive, { repoPath: repo_path, baseBranch: base_branch, name: input.name, parts: parseParts(input.parts), actor });
       applyTemplate(report.project.id, plain ? PLAIN_FOLDER_TEMPLATE : DEFAULT_TEMPLATE, personOf(actor)?.name ?? m().operator);
       applyDefaultRules(report.project.id);
+      announce('baseMoved', { projectId: report.project.id, by: BASE_MOVE.project });
       return report;
     });
   },

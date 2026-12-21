@@ -10,7 +10,8 @@ import { serviceConnections, serviceRequest } from '../services/serviceCommands.
 import { m } from '../platform/i18n.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import type { StoredFile } from '../platform/fields.shared.js';
-import { modelCheck, modelConfirm, projectCodeAbout, taskPlan } from '../models/modelCommands.js';
+import { modelCheck, modelConfirm, taskPlan } from '../models/modelCommands.js';
+import { projectCodeAbout } from '../map/mapCommands.js';
 import type { DockTool, RunRole, ToolContext } from '../knowledge/memory.js';
 import { FINDING_STATES, type EarlierAnswer } from './reviewRounds.js';
 
