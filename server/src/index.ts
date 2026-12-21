@@ -45,6 +45,7 @@ import './admin/measureCommands.js';
 import './admin/processCommands.js';
 import './admin/contextCommands.js';
 import './admin/changeCommands.js';
+import './projects/findCommands.js';
 import './improve/improvements.js';
 import { recoverEvalChecks } from './evals/evalCommands.js';
 import { recoverEvalRuns } from './evals/runCommands.js';

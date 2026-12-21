@@ -2108,6 +2108,16 @@ export interface Dict {
     accepted: (title: string) => string;
     rejected: (title: string) => string;
   };
+  palette: {
+    label: string;
+    placeholder: string;
+    groups: { recent: string; tasks: string; pages: string; screens: string; settings: string; pipelines: string; agents: string; chat: string; commands: string };
+    open: string;
+    run: string;
+    write: string;
+    archived: string;
+    screenAbout: string;
+  };
   keysHelp: {
     title: string;
     subtitle: string;
@@ -2137,7 +2147,7 @@ export interface Dict {
     closeTask: string;
     goTo: string;
     goThen: (key: string) => string;
-    searchSettings: string;
+    findAnything: string;
     undo: string;
     redo: string;
     findFile: string;

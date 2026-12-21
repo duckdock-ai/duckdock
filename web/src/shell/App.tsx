@@ -60,6 +60,7 @@ import { AcrossProjects } from './AcrossProjects';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
 import { KeysHelp } from './KeysHelp';
+import { Palette } from './Palette';
 import { useUndoKeys, type ToastAction } from './Undo';
 import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
 import { UpdateNotice } from './UpdateNotice';
@@ -366,6 +367,7 @@ export function App() {
         {modal === 'project' && <ProjectDialog connections={state.service_connections} hosts={hostsView(state.service_connections, notify)} onClose={() => setModal(null)} onCreated={selectProject} />}
         <AgentPointer />
         <KeysHelp />
+        <Palette state={state} project={project} onPlace={withPanel} />
         <HeldAction tasks={state.tasks} notify={notify} />
         <PluginSlot name="overlay" />
         <UpdateNotice preferences={state.desktop_updates} />
