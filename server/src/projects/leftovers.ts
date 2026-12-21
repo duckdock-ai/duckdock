@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { listProjects } from '../db.js';
 import { CommandError, define, mayManage, type Actor } from '../platform/command.js';
+import { bytesOf } from '../platform/diskUse.js';
 import { FOLDER_KEY } from '../platform/folderHistory.js';
 import { git } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
@@ -16,14 +16,6 @@ export interface Leftover { id: string; kind: Kind; name: string; folder: string
 
 const ROOTS: Record<Kind, string> = { history: SHADOWS, workspace: WORKSPACES };
 const entries = (root: string) => (existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name) : []);
-
-async function bytesOf(path: string): Promise<number> {
-  const info = await stat(path).catch(() => null);
-  if (!info) return 0;
-  if (!info.isDirectory()) return info.size;
-  const inside = await readdir(path).catch(() => []);
-  return (await Promise.all(inside.map((name) => bytesOf(join(path, name))))).reduce((sum, size) => sum + size, 0);
-}
 
 function inUse(): Set<string> {
   const projects = listProjects();

@@ -4,6 +4,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { ISOLATION_OFF } from '../projects/Isolation';
 import { AGENTS_START_ON } from '../projects/AgentsStart';
 import { AgentsStartSettings } from '../projects/AgentsStart';
+import { TaskCopies } from '../projects/TaskCopies';
 import { RepoSettingsTrust } from '../projects/RepoSettings';
 import { SaveBar, SettingDisclosure, SettingGroup, SettingRow } from '../platform/SettingRows';
 import { SettingsFrame, SettingsHome, useLanding, type Crumb, type HomeGroup, type SearchEntry } from '../platform/SettingsFrame';
@@ -299,6 +300,7 @@ function ProjectForm({ project, state, part, home, search, open, onProject, onCl
       ),
     data: () => (
         <>
+          <TaskCopies project={project} notify={notify} />
           <Snapshots project={project} notify={notify} />
           <ProcessFile project={project} notify={notify} />
           <ExportParts project={project} />

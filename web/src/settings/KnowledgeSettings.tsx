@@ -7,7 +7,7 @@ import { api } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { showSection } from '../platform/route';
 import { NavIcon } from '../platform/icons';
-import { KIB, MIB } from '../platform/units';
+import { sizeText } from '../platform/units';
 import { modelOptions, useModels } from '../platform/useModels';
 import { SettingGroup } from '../platform/SettingRows';
 import { useConfigValues } from './useConfigValues';
@@ -26,8 +26,6 @@ type Notify = (m: string) => void;
 interface Found { reachable: boolean; error: string; suggested: string; local: boolean; models: { name: string; bytes: number }[] }
 interface EmbedConnection { id: string; name: string; local: boolean }
 interface Embedders { connections: EmbedConnection[]; found: Found | null }
-const GIB = MIB * KIB;
-const sizeText = (bytes: number) => (bytes >= GIB ? `${(bytes / GIB).toFixed(1)} GB` : bytes >= MIB ? `${Math.round(bytes / MIB)} MB` : `${Math.max(1, Math.round(bytes / KIB))} KB`);
 
 function Choice({ label, hint, chosen, busy, onPick }: { label: string; hint?: string; chosen: boolean; busy?: boolean; onPick: () => void }) {
   return (
