@@ -19,6 +19,7 @@ import './hosting/pullCommands.js';
 import './chat/taskOutputs.js';
 import './hosting/catchUp.js';
 import './notify/snoozeCommands.js';
+import './admin/startAtLoginCommands.js';
 import './hosting/watchCommands.js';
 import { startWatching } from './hosting/watch.js';
 import { startPullSync } from './hosting/sync.js';

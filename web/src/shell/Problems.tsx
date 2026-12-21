@@ -6,7 +6,7 @@ import { command, type ProblemGroup, type State } from '../platform/api';
 import { useT } from '../platform/i18n';
 
 const TRAILING_STOP = /[.\s]+$/;
-interface Props { projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }
+interface Props { problems: Problems; projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }
 interface CardProps { group: ProblemGroup; state: State; isFirst: boolean; busy: boolean; onOpen: (id: string) => void; onResolve: (key: string) => void; onProbe: (id: string) => void }
 
 function SystemCard({ group, state, isFirst, busy, onOpen, onResolve, onProbe }: CardProps) {
@@ -69,12 +69,18 @@ function GroupCard({ group, state, isFirst, busy, onOpen, onResolve, onProbe }: 
   );
 }
 
-export function Problems({ projectId, state, onOpen, notify }: Props) {
-  const t = useT();
+export interface Problems { groups: ProblemGroup[]; load: () => void }
+export function useProblems(projectId: string, fresh: unknown, notify: (m: string) => void): Problems {
   const [groups, setGroups] = useState<ProblemGroup[]>([]);
-  const [busy, setBusy] = useState(false);
   const load = useCallback(() => { command<ProblemGroup[]>('problem.list', { project_id: projectId }).then(setGroups).catch((e: Error) => notify(e.message)); }, [projectId, notify]);
-  useEffect(load, [load, state]);
+  useEffect(load, [load, fresh]);
+  return { groups, load };
+}
+
+export function Problems({ problems, projectId, state, onOpen, notify }: Props) {
+  const t = useT();
+  const { groups, load } = problems;
+  const [busy, setBusy] = useState(false);
   const resolve = (key: string) => {
     setBusy(true);
     command('problem.resolve', { project_id: projectId, group: key }).then(() => { notify(t.problems.resolved); load(); }).catch((e: Error) => notify(e.message)).finally(() => setBusy(false));

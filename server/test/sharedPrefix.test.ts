@@ -119,9 +119,9 @@ test('the first answer of a run tells how much of the prompt was read from the c
 
 const operator = { kind: 'operator' } as const;
 const shop = createProject({ name: 'Shop', repo_path: worktree('shop'), base_branch: 'main', slots: 1 });
-const coderAgent = command(agentCreate, { name: 'Coder', prompt: 'You write code for the shop.' }, operator);
-const researcherAgent = command(agentCreate, { name: 'Researcher', read_only: true, prompt: 'You study the shop and change no files.' }, operator);
-const reviewerAgent = command(agentCreate, { name: 'Reviewer', read_only: true, prompt: 'You review the shop and change no files.' }, operator);
+const coderAgent = command(agentCreate, { name: 'Shop coder', prompt: 'You write code for the shop.' }, operator);
+const researcherAgent = command(agentCreate, { name: 'Shop researcher', read_only: true, prompt: 'You study the shop and change no files.' }, operator);
+const reviewerAgent = command(agentCreate, { name: 'Shop reviewer', read_only: true, prompt: 'You review the shop and change no files.' }, operator);
 interface Role { run: AgentRun; ctx: ToolContext; prompt: string }
 function roleOf(agent: { id: string; prompt: string }, kind: 'work' | 'review'): Role {
   const stage: Stage = { id: `s-${agent.id}`, name: kind, agent_id: agent.id, kind };

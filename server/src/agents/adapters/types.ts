@@ -171,6 +171,7 @@ export interface AgentRuntime {
   measure?(spec: RunSpec): Promise<Measured | null>;
   available(): Promise<boolean>;
   refusal?(connectionId: string, model: string): Promise<string | null>;
+  searches?(connectionId: string, model: string, isolated: boolean): boolean;
   start(spec: RunSpec): AsyncIterable<AgentEvent>;
   sessionFiles?(cwd: string, env: Record<string, string>): string[];
   sandboxShuts?(env: Record<string, string>): string[];

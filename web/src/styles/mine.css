@@ -100,4 +100,5 @@ button.snoozed-title:hover { text-decoration: underline; text-underline-offset: 
 .mine-elsewhere { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); margin: var(--spacing-2) 0 0; }
 .mine-elsewhere .link { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-emphasized); text-underline-offset: 3px; }
 .mine-project-name { display: inline-flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
+.improve-reject { display: flex; flex-direction: column; gap: var(--spacing-2); flex: 1 1 100%; min-width: 0; }
 .mine-recent .made-chips { flex: 0 1 auto; max-width: 55%; justify-content: flex-end; }

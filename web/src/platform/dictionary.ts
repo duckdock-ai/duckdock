@@ -379,6 +379,7 @@ export interface Dict {
     running: (n: number) => string;
     waiting: (n: number) => string;
     stuck: (n: number) => string;
+    short: { running: (n: number) => string; waiting: (n: number) => string; stuck: (n: number) => string };
     aria: (line: string) => string;
     open: {
       running: string;
@@ -649,7 +650,6 @@ export interface Dict {
     runFailed: (n: number) => string;
   };
   stat: {
-    nothingBefore: string;
     same: string;
     barTitle: (label: string, now: string, before: string) => string;
   };
@@ -2053,11 +2053,10 @@ export interface Dict {
   };
   improve: {
     title: string;
-    hint: string;
     reviewNow: string;
     reviewing: string;
+    rejectStart: string;
     reviewed: (n: number, tokens: number) => string;
-    empty: string;
     kinds: {
       pipeline: string;
       purpose: string;
@@ -2960,6 +2959,9 @@ export interface Dict {
     };
     lookTitle: string;
     leadTitle: string;
+    startTitle: string;
+    startAtLogin: string;
+    startAtLoginHint: string;
     dangerTitle: string;
     removeHint: string;
     unsaved: string;

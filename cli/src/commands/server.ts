@@ -1,10 +1,13 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { rmSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
+import { join } from 'node:path';
+import { RUN_FILE, recordLaunch } from '../../../server/src/admin/startAtLogin.js';
 import type { Command } from 'commander';
 import { home, hostNames, interfaceUrl, isLoopback, place, placeEnv, root, say, serverUrl, writePlace, LOOPBACK, type Placed } from '../lib/env.js';
 import { answers, api } from '../lib/http.js';
 import { EXIT, Expected, hint, label, printJson, theme, wantsJson } from '../lib/output.js';
-import { drifted, manager, serviceLogFiles } from '../lib/service.js';
+import { drifted, manager, ownLaunch, serviceLogFiles } from '../lib/service.js';
 
 const READY_WAIT_MS = 120_000;
 const STOP_WAIT_MS = 15_000;
@@ -41,13 +44,22 @@ function chosen(opts: PlaceOptions): Placed {
 const placing = (cmd: Command) => cmd.option('--port <port>', 'Port of the server').option('--web-port <port>', 'Port of the interface').option('--host <address>', `Address the interface listens on (default ${LOOPBACK})`)
   .option('--allowed-hosts <names>', 'Host names the interface answers to besides its address, separated by commas, for when it is reached under a name of its own');
 
+export function runHere(at: Placed, output: 'inherit' | 'ignore' = 'inherit'): ChildProcess {
+  const child = spawn(process.execPath, ['run', 'start'], { cwd: root, stdio: ['inherit', output, 'inherit'], env: { ...process.env, DUCKDOCK_HOME: home(), ...placeEnv(at) } });
+  const runFile = join(home(), RUN_FILE);
+  recordLaunch(home(), ownLaunch());
+  writeFileSync(runFile, JSON.stringify({ pid: process.pid }));
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => child.kill(signal));
+  child.on('exit', (code) => { rmSync(runFile, { force: true }); process.exit(code ?? EXIT.failed); });
+  return child;
+}
+export const untilReady = () => until(ready, READY_WAIT_MS);
+
 async function run(opts: PlaceOptions & { force?: boolean }) {
   const at = chosen(opts);
   await refuseOpenDoor(at, opts.force === true);
   if (await listening(at.port)) throw new Expected(`Port ${at.port} is taken${(await answers(PROBE_MS)) ? ' by a running DuckDock' : ''}.`, [say('server status')]);
-  const child = spawn('bun', ['run', 'start'], { cwd: root, stdio: 'inherit', env: { ...process.env, DUCKDOCK_HOME: home(), ...placeEnv(at) } });
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => child.kill(signal));
-  child.on('exit', (code) => process.exit(code ?? EXIT.failed));
+  runHere(at);
 }
 
 type Action = 'install' | 'uninstall' | 'start' | 'stop' | 'restart';
@@ -122,17 +134,18 @@ export async function installService(opts: PlaceOptions & { force?: boolean; jso
   await start(wantsJson(opts), 'install');
 }
 export const startService = () => start(false);
+export async function uninstallService(opts: { json?: boolean }) { await stop(true, true); manager().uninstall(); report(wantsJson(opts), 'uninstall', 'removed', `The service is removed. DuckDock's data stays in ${home()}.`); }
+export { status as serverStatus, placing };
 
 export function registerServer(program: Command) {
   const server = program.command('server').description('Run DuckDock, and manage it as a service of this system');
   placing(server.command('run').description('Run DuckDock in this terminal until it is stopped')).option('--force', 'Listen beyond this machine even when DuckDock is not open to people by invite').action(run);
   server.command('status').description('The service, the ports and whether DuckDock answers')
     .option('--json', 'Print JSON').option('--no-probe', 'Do not ask the server').option('--require-rpc', 'Exit with an error when the server does not answer').action(status);
-  placing(server.command('install').description('Install DuckDock as a service (launchd/systemd) and start it'))
+  placing(server.command('install').description('Install DuckDock as a service (launchd, systemd or Task Scheduler) and start it'))
     .option('--force', 'Replace an installed service; also: listen beyond this machine when DuckDock is not open to people').option('--json', 'Print JSON')
     .action(installService);
-  server.command('uninstall').description('Stop DuckDock and remove its service; the data stays').option('--json', 'Print JSON')
-    .action((opts: { json?: boolean }) => { const m = manager(); m.uninstall(); report(wantsJson(opts), 'uninstall', 'removed', `The service is removed. DuckDock's data stays in ${home()}.`); });
+  server.command('uninstall').description('Stop DuckDock and remove its service; the data stays').option('--json', 'Print JSON').action(uninstallService);
   server.command('start').description('Start the installed service').option('--json', 'Print JSON').action((opts: { json?: boolean }) => start(wantsJson(opts)));
   server.command('stop').description('Stop the service').option('--json', 'Print JSON').action((opts: { json?: boolean }) => stop(wantsJson(opts)));
   server.command('restart').description('Stop the service and start it again').option('--json', 'Print JSON')
