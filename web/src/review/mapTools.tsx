@@ -9,6 +9,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { MAP_SHORTCUTS } from './mapKeys';
+import type { Bounds } from './mapOpening';
 import { areaTitle, groupTitle, isAreaCard, type AreaCard, type AreaWords, type Explained, type MapDiffed, type MapLink } from './projectMap';
 
 const SHOWN_LINKS = 5;
@@ -16,6 +17,9 @@ export const CARD_ROOM = 340;
 const EDGE_GAP = 16;
 const TYPICAL_NODE = 300;
 export const cardBeside = (width: number, node: number): boolean => width - CARD_ROOM >= node + EDGE_GAP * 2;
+const BELOW_SHARE = 0.44;
+const pickedBeside = (width: number) => cardBeside(width, TYPICAL_NODE);
+export const pickedFree = (width: number, height: number): Bounds => (pickedBeside(width) ? { x: 0, y: 0, width: width - CARD_ROOM, height } : { x: 0, y: 0, width, height: height * (1 - BELOW_SHARE) });
 const SHOWN_TESTS = 5;
 const SHOWN_AREAS = 4;
 const nameOfId = (id: string) => id.slice(id.lastIndexOf('#') + 1) || id;
@@ -91,7 +95,7 @@ function AreaFacts({ card, words }: { card: AreaCard; words: AreaWords }) {
 export function PickedCard({ card, words, onShow, onClose, acts }: { card: Explained | AreaCard | null; words: AreaWords; onShow: (id: string) => void; onClose: () => void; acts: ReactNode }) {
   const t = useT();
   const width = useViewportStore((state) => state.width);
-  const beside = cardBeside(width, TYPICAL_NODE);
+  const beside = pickedBeside(width);
   return (
     <Panel position={beside ? 'top-right' : 'bottom-right'} className={`map-card${beside ? '' : ' below'}`}>
       <span className="map-card-close"><IconButton variant="ghost" size="sm" label={t.review.cardClose} tooltip={t.review.cardClose} icon={<Icon icon="close" />} onClick={onClose} /></span>

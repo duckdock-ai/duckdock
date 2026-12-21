@@ -5,7 +5,7 @@ import type { Statechart } from '../../../server/src/shapes/statechart.shared';
 import { useT, type Dict } from '../platform/i18n';
 import { pointAt } from '../platform/point';
 import { FLOW, layOut, type Laid } from './chartLayout';
-import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, flipped, Frame, Opening, placing, READABLE, sizeOf, TONE, toneOf, UnitCard, type FrameNode, type Tone, type UnitNode, type UnitWords } from './codeCards';
+import { CARD, CodeCanvas, dimmed, edgesOf, flipped, Frame, Opening, placing, READABLE, sizeOf, TONE, toneOf, UnitCard, type FrameNode, type Tone, type UnitNode, type UnitWords } from './codeCards';
 
 const FOLD_LINES = 8;
 const FOLD_FROM = 24;
@@ -128,7 +128,7 @@ export function ChangeCanvas({ map, taskId }: { map: ChangeMap; taskId: string }
   }, [t, shape, laid, taskId]);
   const drawn = useMemo(() => (nodes && laid ? lit(nodes, laid, picked) : null), [nodes, laid, picked]);
   const names: Record<Tone, string> = { added: t.review.changeAdded, changed: t.review.changeChanged, removed: t.review.changeRemoved, waiting: t.review.planWaiting, extra: t.review.planExtra, same: '' };
-  const bounds = useMemo(() => (laid ? boundsOf(laid, new Set(map.units.filter(touched).map((unit) => (folded.has(unit.file) ? FOLDED + unit.file : unit.id)))) : null), [laid, map, folded]);
+  const touchedIds = useMemo(() => new Set(map.units.filter(touched).map((unit) => (folded.has(unit.file) ? FOLDED + unit.file : unit.id))), [map, folded]);
   const inLegend = (tone: Tone) => tone === TONE.added || tone === TONE.changed || (tone === TONE.removed ? map.units.some((unit) => unit.change === CHANGE.removed) : map.plan > 0);
   const allFolded = folded.size > 0;
   return (
@@ -137,7 +137,7 @@ export function ChangeCanvas({ map, taskId }: { map: ChangeMap; taskId: string }
       legend={<>{LEGEND.filter(inLegend).map((tone) => <span key={tone} className={`cc-key ${tone}`}>{names[tone]}</span>)}<span className="cc-line own">{t.review.flowOut}</span><span className="cc-line into">{t.review.flowInto}</span></>}
       tools={() => <button type="button" className="cc-tool" onClick={() => { setPicked(null); setFolded(allFolded ? new Set() : filesOf(map)); }}>{allFolded ? t.review.openAll : t.review.foldAll}</button>}
     >
-      {bounds && <Opening bounds={bounds} smallest={READABLE} />}
+      {laid && <Opening laid={laid} ids={touchedIds} whole={READABLE} />}
     </CodeCanvas>
   );
 }

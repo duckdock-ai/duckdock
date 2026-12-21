@@ -11,13 +11,13 @@ import { CHANGE, PLANNED, type ChangedUnit, type Proof } from '../../../server/s
 import { NavIcon } from '../platform/icons';
 import { BOX, type Arrow, type Box, type Laid, type Point, type Size } from './chartLayout';
 import { pathOf } from './Statechart';
+import { enclosing, openingView, type Bounds } from './mapOpening';
 
 export const CARD = { wide: 520, narrow: 280, head: 54, line: 18, foot: 12, more: 26, why: 22 };
 export const SHORT = 14;
 const MIN_ZOOM = 0.08;
 const MAX_ZOOM = 2;
 export const READABLE = 0.75;
-const EDGE_ROOM = 32;
 export const TONE = { added: 'added', changed: 'changed', removed: 'removed', waiting: 'waiting', extra: 'extra', same: 'same' } as const;
 export type Tone = (typeof TONE)[keyof typeof TONE];
 
@@ -103,28 +103,21 @@ export function placing(laid: Laid): Placed[] {
   return [...frames.map((box) => place(box, true)), ...laid.boxes.filter((box) => box.kind === BOX.state).map((box) => place(box, false))];
 }
 
-export interface Bounds { x: number; y: number; width: number; height: number }
 export function boundsOf(laid: Laid, ids: Set<string> | null): Bounds {
-  const boxes = laid.boxes.filter((box) => !ids || ids.has(box.id));
-  if (!boxes.length) return { x: 0, y: 0, width: 0, height: 0 };
-  const x = Math.min(...boxes.map((box) => box.x));
-  const y = Math.min(...boxes.map((box) => box.y));
-  return { x, y, width: Math.max(...boxes.map((box) => box.x + box.width)) - x, height: Math.max(...boxes.map((box) => box.y + box.height)) - y };
+  return enclosing(laid.boxes.filter((box) => !ids || ids.has(box.id)));
 }
-export function Opening({ bounds, smallest }: { bounds: Bounds; smallest: number }) {
+export function Opening({ laid, ids, whole }: { laid: Laid; ids: Set<string> | null; whole: number }) {
   const flow = useReactFlow();
   const width = useViewportStore((state) => state.width);
   const height = useViewportStore((state) => state.height);
   const opened = useRef(false);
   useEffect(() => {
-    if (opened.current || !width || !height || !bounds.width) return;
+    const all = boundsOf(laid, ids);
+    if (opened.current || !width || !height || !all.width) return;
     opened.current = true;
-    const fits = Math.min((width - EDGE_ROOM * 2) / bounds.width, (height - EDGE_ROOM * 2) / bounds.height, 1);
-    const zoom = Math.max(fits, smallest);
-    const centred = { x: (width - bounds.width * zoom) / 2, y: (height - bounds.height * zoom) / 2 };
-    const at = fits >= smallest ? centred : { x: EDGE_ROOM, y: EDGE_ROOM };
-    void flow.setViewport({ x: at.x - bounds.x * zoom, y: at.y - bounds.y * zoom, zoom });
-  }, [flow, width, height, bounds, smallest]);
+    const cards = laid.boxes.filter((box) => box.kind === BOX.state && (!ids || ids.has(box.id)));
+    void flow.setViewport(openingView({ all, cards, links: laid.arrows }, { width, height }, { whole, readable: READABLE }));
+  }, [flow, width, height, laid, ids, whole]);
   return null;
 }
 
