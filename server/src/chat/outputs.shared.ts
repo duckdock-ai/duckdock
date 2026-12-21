@@ -1,5 +1,6 @@
 import { actionOf } from './action.shared.js';
 import { stepCallOf } from './steps.shared.js';
+import { isText, parsedRecord } from '../platform/narrow.shared.js';
 
 export interface OutputLine { role: string; text: string; images: string }
 export interface ConversationOutputs { tasks: string[]; pages: string[]; files: string[]; images: string[] }
@@ -36,3 +37,16 @@ export function outputsOf(lines: readonly OutputLine[]): ConversationOutputs {
   }
   return made;
 }
+
+export interface OutputPage { id: string; title: string; kind: string }
+export interface TaskOutputs { pages: OutputPage[]; files: string[] }
+export interface ToolEvent { kind: string; detail: string | null }
+
+const TOOL_EVENT = 'tool';
+
+function toolLineOf(event: ToolEvent): OutputLine[] {
+  const detail = event.kind === TOOL_EVENT ? parsedRecord(event.detail ?? '') : null;
+  return detail && isText(detail.tool) ? [{ role: TOOL_EVENT, text: `${detail.tool} ${JSON.stringify(detail.input ?? {})}`, images: '' }] : [];
+}
+
+export const filesWritten = (events: readonly ToolEvent[]): string[] => outputsOf(events.flatMap(toolLineOf)).files;

@@ -143,7 +143,7 @@ Run `duckdock commands` for the list your DuckDock has; a plugin can add its own
 | Area | Examples |
 |---|---|
 | Projects | `project.create`, `project.update`, `project.repository`, `project.statuses`, `project.pipeline`, `project.release` |
-| Tasks | `task.create`, `task.update`, `task.approve`, `task.reject`, `task.message`, `task.steer`, `task.stop`, `task.runFrom`, `task.undo` |
+| Tasks | `task.create`, `task.update`, `task.approve`, `task.reject`, `task.message`, `task.steer`, `task.stop`, `task.runFrom`, `task.undo`, `task.outputs` |
 | Pipelines | `pipeline.save`, `pipeline.graph`, `pipeline.templates`, `pipeline.from_template`, `pipeline.publish`, `pipeline.versions`, `pipeline.trial`, `pipeline.pin`, `pipeline.group`, `pipeline.try_run`, `pipeline.runs` |
 | Schedules | `trigger.list`, `trigger.save`, `trigger.fire`, `trigger.remove` |
 | Webhooks | `webhook.list`, `webhook.save`, `webhook.secret`, `webhook.rotate`, `webhook.remove` |

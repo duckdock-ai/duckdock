@@ -48,6 +48,7 @@ import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
 import { Account } from './Account';
 import { TaskThread } from './TaskThread';
+import { TaskMadePart } from './TaskMadePart';
 import { inheritedSkills, WorkPlace } from './TaskContext';
 import { DIFF_TAB, onTaskTab, takeAskedTab, THREAD_TAB } from '../platform/taskTab';
 import { catchUpItem, CatchUpNote } from './CatchUp';
@@ -486,7 +487,7 @@ function DiffTab({ task, project, notify }: { task: Task; project: Project; noti
 function TabBody({ task, project, tab, onTab, shots, proposed, notify }: Pick<Props, 'task' | 'project' | 'notify'> & { tab: string; onTab: (tab: string) => void; shots: Artifact[]; proposed: number }) {
   if (tab.startsWith('plugin:')) return <PluginTabBody tab={tab} task={task} project={project} />;
   if (tab === 'shots') return <ShotsTab task={task} shots={shots} />;
-  if (tab === 'report') return <TaskReport taskId={task.id} projectId={project.id} stamp={`${task.updated}:${task.status}`} onDiff={() => onTab('diff')} onShots={() => onTab('shots')} notify={notify} />;
+  if (tab === 'report') return <><TaskMadePart task={task} /><TaskReport taskId={task.id} projectId={project.id} stamp={`${task.updated}:${task.status}`} onDiff={() => onTab('diff')} onShots={() => onTab('shots')} notify={notify} /></>;
   if (tab === 'run') return <RunView task={task} notify={notify} />;
   if (tab === 'diagrams') return <TaskDiagrams taskId={task.id} projectId={project.id} stamp={`${task.updated}`} editable notify={notify} />;
   if (tab === 'knowledge') return <TaskKnowledge taskId={task.id} stamp={`${task.updated}:${proposed}`} projectId={project.id} notify={notify} />;
@@ -557,7 +558,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><TaskBriefLines task={task} notify={notify} /><CatchUpNote task={task} /><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
+          {tab === OVERVIEW && <><TaskBriefLines task={task} notify={notify} /><CatchUpNote task={task} /><FirstBrief events={feed.events} /><Account task={task} notify={notify} /><TaskMadePart task={task} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}

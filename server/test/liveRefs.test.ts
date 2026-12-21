@@ -5,6 +5,7 @@ import { shownOf, type PartOf } from '../../web/src/chat/worked.js';
 import { NO_CHECKS, type PullShown } from '../src/shapes/pulls.shared.js';
 
 const TASK_ID = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6';
+const PAGE_ID = 'f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3';
 const HEAD = '3f9c2e1d0b8a7c6e5f4d3c2b1a0f9e8d7c6b5a49';
 const pull = (number: number, state: PullShown['state'], more: Partial<PullShown> = {}): PullShown => ({
   id: `p${number}`, host: 'github', repo: 'duck/pond', number, title: `Pull ${number}`, url: `https://github.com/duck/pond/pull/${number}`, author: 'duck', author_bot: false, state,
@@ -15,6 +16,7 @@ const known: Known = {
   pulls: [pull(12, 'merged', { checks: 'passing' }), pull(14, 'open', { checks: 'failing', head_sha: HEAD })],
   repos: [{ host: 'github', site: 'https://github.com', repo: 'duck/pond' }],
   tasks: [{ id: TASK_ID, title: 'Teach the ducks to swim' }],
+  pages: [{ id: PAGE_ID, title: 'Where the ducks swim', kind: 'note' }],
 };
 const refsIn = (text: string, with_: Known = known) => [...text.matchAll(REF_PATTERN)].map((match) => liveRefOf(match, with_));
 
@@ -24,6 +26,10 @@ test('a reference in a reply becomes a pull request, a commit or a task, with th
   expect(other).toMatchObject({ kind: 'pull', label: 'goose/nest#3', url: 'https://github.com/goose/nest/issues/3', pull: null });
   expect(commit).toMatchObject({ kind: 'commit', label: HEAD.slice(0, 7), url: `https://github.com/duck/pond/commit/${HEAD.slice(0, 9)}`, pull: { number: 14, checks: 'failing' } });
   expect(task).toEqual({ kind: 'task', id: TASK_ID });
+});
+
+test('a knowledge page named by its id in a reply becomes a page chip', () => {
+  expect(refsIn(`Wrote ${PAGE_ID} for it.`)).toEqual([{ kind: 'page', page: { id: PAGE_ID, title: 'Where the ducks swim', kind: 'note' } }]);
 });
 
 test('text that only looks like a reference stays text', () => {
