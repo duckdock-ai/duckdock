@@ -83,6 +83,7 @@ export const askKindIds = (): string[] => [...kinds.keys()];
 registerAskKind(commandKind);
 registerAskKind(simpleKind('edit', pathPatternMatches));
 registerAskKind(simpleKind('host', (pattern, subject) => hostRuleMatches(subject, pattern), { unmatched: 'ask', unmatchedRisk: () => m().riskHostNotListed }));
+registerAskKind(simpleKind('page', (pattern, subject) => hostRuleMatches(subject, pattern), { unmatched: 'ask', unmatchedRisk: () => m().riskPageNotListed }));
 registerAskKind({ ...simpleKind('search', (pattern, subject) => pattern === ANY_SEARCH || pattern === subject, { unmatched: 'ask', unmatchedRisk: () => m().riskWebSearch }), patternsOf: () => [ANY_SEARCH] });
 registerAskKind(simpleKind('tool', toolPatternMatches));
 registerAskKind(simpleKind('app', toolPatternMatches, { unmatched: 'ask' }));

@@ -39,7 +39,7 @@ project:
       level: high
       why: The licence
   pipeline: Work with PRs
-  permission_template: normal
+  permission_template: auto
 pipelines:
   - name: Work with PRs
     purpose: A change to DuckDock passes the project check and review and goes out as a pull request

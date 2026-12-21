@@ -26,6 +26,8 @@ export interface RunOutcome {
   question: string;
   asks: string[];
   pausedFor: string[];
+  unasked: string[];
+  lastShell: string;
   blocked: Blocked | null;
   proposed: number;
   loaded: string[];
@@ -33,7 +35,7 @@ export interface RunOutcome {
   claimed: Claimed;
 }
 export interface Claimed { tasks: string[]; files: string[] }
-export const emptyOutcome = (): RunOutcome => ({ review: null, result: null, files: [], question: '', asks: [], pausedFor: [], blocked: null, proposed: 0, loaded: [], saved: [], claimed: { tasks: [], files: [] } });
+export const emptyOutcome = (): RunOutcome => ({ review: null, result: null, files: [], question: '', asks: [], pausedFor: [], unasked: [], lastShell: '', blocked: null, proposed: 0, loaded: [], saved: [], claimed: { tasks: [], files: [] } });
 export const BLOCK = { task: 'task', access: 'access', later: 'later' } as const;
 export type Blocked = { kind: typeof BLOCK.task; text: string; task: string } | { kind: typeof BLOCK.access; text: string } | { kind: typeof BLOCK.later; text: string; minutes: number };
 

@@ -334,7 +334,7 @@ export function App() {
   const placed = placeNotes(notes, chatOnly, intro.open);
   const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
   const introView = <FirstRun state={state} project={project} onCreated={(id) => void openMade(id)} onLeave={intro.leave} notify={notify} />;
-  const across = <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} />;
+  const across = <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} notify={notify} />;
 
   return (
     <I18nProvider>

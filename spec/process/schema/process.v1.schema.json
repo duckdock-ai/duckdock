@@ -223,11 +223,12 @@
             "permission_template": {
               "type": "string",
               "enum": [
-                "strict",
-                "normal",
-                "trusted"
+                "read",
+                "ask",
+                "auto",
+                "full"
               ],
-              "description": "The shipped permission template the project starts from"
+              "description": "The preset of permission rules: read (agents only read), ask (commands but reading go through a person), auto (work, pages and web search run without asking; risky actions ask) or full (fewer questions, any host)"
             }
           },
           "additionalProperties": false,

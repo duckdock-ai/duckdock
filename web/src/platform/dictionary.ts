@@ -2200,6 +2200,12 @@ export interface Dict {
     template: string;
     templateHint: string;
     templates: Record<string, string>;
+    unasked: string;
+    unaskedHint: string;
+    unaskedEmpty: string;
+    askNextTime: string;
+    askingNow: string;
+    byRule: (rule: string) => string;
     apply: string;
     applied: (name: string) => string;
     fromTemplate: (name: string, count: number) => string;
@@ -2505,6 +2511,11 @@ export interface Dict {
     accountReview: (by: string, pass: boolean, findings: number) => string;
     accountSpent: (loops: number, tokens: string) => string;
     claim: (met: boolean) => string;
+    propAccess: string;
+    accessHint: string;
+    accessAsProject: (name: string) => string;
+    accessAsAgent: (name: string) => string;
+    accessHints: Record<string, string>;
     propAutonomy: string;
     autonomyHint: string;
     autonomyNames: {

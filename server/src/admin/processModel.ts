@@ -62,7 +62,7 @@ const projectShape = z.object({
   weekly_budget_tokens: z.number().int().min(0).describe('Weighted token limit per seven days; 0 for none').optional(),
   place: nameRef('Where the agents and steps of the project run, by place name; null for this machine').nullable().optional(),
   pipeline: nameRef('The default pipeline of new tasks, by name; null for none').nullable().optional(),
-  permission_template: z.enum(PERMISSION_TEMPLATES).describe('The shipped permission template the project starts from').optional(),
+  permission_template: z.enum(PERMISSION_TEMPLATES).describe('The preset of permission rules: read (agents only read), ask (commands but reading go through a person), auto (work, pages and web search run without asking; risky actions ask) or full (fewer questions, any host)').optional(),
 }).strict();
 
 const statusShape = z.object({

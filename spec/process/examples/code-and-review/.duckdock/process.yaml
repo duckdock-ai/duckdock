@@ -11,7 +11,7 @@ project:
       level: high
       why: Money moves here
   pipeline: Code and review
-  permission_template: normal
+  permission_template: auto
 statuses:
   - name: Backlog
     color: gray

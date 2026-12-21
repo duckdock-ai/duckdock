@@ -16,6 +16,7 @@ export function setAsk(id: string, fields: Partial<Omit<Ask, 'id'>>): void {
 }
 export const openAsks = (): Ask[] => orm.select().from(asks).where(eq(asks.status, 'open')).orderBy(asks.asked_at).all();
 export const answeredAsks = (): Ask[] => orm.select().from(asks).where(inArray(asks.status, ['answered', 'withdrawn'] satisfies AskStatus[])).orderBy(desc(asks.answered_at)).limit(LISTED_ANSWERS).all();
+export const unaskedAsks = (): Ask[] => orm.select().from(asks).where(eq(asks.status, 'unasked')).orderBy(desc(asks.asked_at)).limit(LISTED_ANSWERS).all();
 export const openAsksOfTask = (taskId: string): Ask[] => orm.select().from(asks).where(and(eq(asks.task_id, taskId), eq(asks.status, 'open'))).orderBy(asks.asked_at).all();
 export const openAsksOfSession = (sessionId: string): Ask[] => orm.select().from(asks).where(and(eq(asks.session_id, sessionId), eq(asks.status, 'open'))).orderBy(asks.asked_at).all();
 export const openAsksOfConversation = (conversationId: string): Ask[] => orm.select().from(asks).where(and(eq(asks.conversation_id, conversationId), eq(asks.status, 'open'))).orderBy(asks.asked_at).all();

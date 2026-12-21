@@ -24,7 +24,7 @@ import type { HostCheck } from '../agents/adapters/duckdock/proxy.js';
 import { contractRefusal } from '../agents/adapters/contract.js';
 import { BRIEF_EVENT, briefDetail } from './stepBrief.shared.js';
 import { addEvent, getAgent, getTask, inputLeft, setRunPrompt, setTask, startRunRow, taskReport, RUN_KIND, type Project, type Task } from '../db.js';
-import { browserServer } from './browser.js';
+import { browserFor } from './browser.js';
 import { freePort } from '../platform/net.js';
 import { connectionEnv, placeAgent } from '../agents/connections.js';
 import { refuseShutPlace } from './policy.js';
@@ -43,7 +43,7 @@ import { noteNeeded } from './handoff.js';
 import { CHECK_TIMEOUT_MS, policyOf, runCheck } from './stepPolicy.js';
 import { folderConfinement, runLaunch } from './confinement.js';
 import { guardInsteadOfSandbox } from './unsandboxedReads.js';
-import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, hostsFor, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
+import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 import { researchModel } from './researchModel.js';
 
@@ -210,6 +210,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const env = { ...placed.keys, ...sandbox, ...placed.entered.env };
   const { isolation, ...limits } = limitsOf(run, runtime, env);
   const afterPerson = sessionId !== null && !!taskReport(fresh).held;
+  const guard = guardOf(run, isolation, port);
+  const browser = await browserFor(run, port, guard);
   const spec: RunSpec = {
     cwd: worktree,
     at: placed.entered.at,
@@ -226,8 +228,8 @@ export async function startAgent(run: AgentRun): Promise<Started> {
     sessionId,
     abort: run.state.abort,
     env,
-    tools: { ...toolsFor(stage), ...own.tools, ...(port ? { playwright: browserServer(task.id, hostsFor(run), port) } : {}) },
-    guard: guardOf(run, isolation, port),
+    tools: { ...toolsFor(stage), ...own.tools, ...(browser ? { playwright: browser } : {}) },
+    guard,
     localPorts: runPorts(run, port),
     clock: { started: startedAt, limitMs: policyOf(stage).timeoutMs },
     after: afterOf(run),

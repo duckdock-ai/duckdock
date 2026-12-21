@@ -3,7 +3,7 @@ import { projectId } from './projects.js';
 
 export const ASK_CHOICES = ['once', 'task', 'session', 'project', 'always', 'refuse', 'stop'] as const;
 export type AskChoice = (typeof ASK_CHOICES)[number];
-export const ASK_STATUSES = ['open', 'answered', 'withdrawn'] as const;
+export const ASK_STATUSES = ['open', 'answered', 'withdrawn', 'unasked'] as const;
 export type AskStatus = (typeof ASK_STATUSES)[number];
 export const ASKERS = ['task', 'here', 'lead'] as const;
 export type Asker = (typeof ASKERS)[number];
