@@ -47,8 +47,10 @@ it, and `duckdock doctor` reports it.
 
 | Variable | Default | What it is |
 |---|---|---|
-| `DUCKDOCK_DIR` | `~/.duckdock/app` | Where the installer keeps DuckDock. |
-| `DUCKDOCK_REPO` | the DuckDock repository | The address the installer clones from. |
+| `DUCKDOCK_DIR` | `~/.local/share/duckdock`; `%LOCALAPPDATA%\DuckDock` on Windows | Where the installer keeps DuckDock. |
+| `DUCKDOCK_BIN_DIR` | `~/.local/bin` | Where `install.sh` puts the `duckdock` command. |
+| `DUCKDOCK_RELEASES` | the releases of the DuckDock repository | Where the installer and `duckdock update` look for releases. |
+| `DUCKDOCK_DOWNLOAD_URL` | none | A folder or server holding `DuckDock-source.tar.gz` and `SHA256SUMS`, taken instead of a release by the installer and `duckdock update`. |
 
 ### The desktop app
 
