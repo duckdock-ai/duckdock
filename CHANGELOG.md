@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Auto closes the private network in every IPv6 spelling.** An IPv6 address that carries a private IPv4 address
+  in the IPv4-compatible, NAT64 or 6to4 form, or one in the old site-local range, counted as public. These are now
+  refused like the IPv4 address inside them.
 - **A read-only step without a system sandbox asks before reading outside the project.** A command that reached
   outside through `$HOME`, a brace list, a variable or a bare `cd` ran without a question. Such a command now asks,
   and the permission rules and the dangerous-command list apply to every read-only command, inside the project too.
