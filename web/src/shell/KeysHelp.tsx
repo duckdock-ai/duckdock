@@ -7,7 +7,7 @@ import { useT, type Dict } from '../platform/i18n';
 import { inComposer, layerOpen, typingIn } from '../platform/keys';
 import { viewLabels } from '../platform/viewLabels';
 import { GO_VIEWS, goKeysOf } from './goKeys';
-import { MAP_SHORTCUTS } from '../review/mapTools';
+import { MAP_SHORTCUTS } from '../review/mapKeys';
 
 const HELP_KEY = '?';
 const DIALOG_WIDTH = 640;
