@@ -250,3 +250,12 @@
 .across-acts > button:hover { background: var(--color-background-muted); }
 .chat-head > .across-line { margin-inline-start: auto; }
 @container (max-width: 520px) { .panel-bar .across-part:not(:first-child) { display: none; } }
+.palette-row { display: flex; align-items: center; gap: var(--spacing-2); width: 100%; min-width: 0; }
+.palette-row > .astryx-text { flex: 1 1 auto; min-width: 0; }
+.palette-icon { display: inline-flex; flex: none; color: var(--color-text-secondary); }
+.palette-icon svg { width: 15px; height: 15px; }
+.palette-label { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; color: var(--color-text-primary); text-overflow: ellipsis; white-space: nowrap; }
+.palette-code { flex: none; max-width: 60%; overflow: hidden; color: var(--color-text-primary); font-family: var(--font-family-code, ui-monospace, monospace); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.palette-act { display: inline-flex; flex: none; align-items: center; gap: var(--spacing-1-5); margin-inline-start: auto; }
+.astryx-command-palette-input input:focus { outline: none; }
+.astryx-command-palette-item:not([data-highlighted]) .palette-act { display: none; }

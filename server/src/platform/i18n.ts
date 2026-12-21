@@ -1257,6 +1257,10 @@ The version pull request may be merged only when its checks are green on a head 
   checkAfterBase: (base, command) => `After merging ${base} the project check fails: ${command}. The task went back to its author.`,
 
   cloneBadSource: 'This does not look like a repository address',
+  contextFileBadPath: (path) => `This file cannot be placed in the project: ${path}`,
+  contextFilesTooLarge: (mib) => `The files are larger than ${mib} MB together`,
+  contextFilesWithFolder: 'Files go into a project without a folder or repository; a linked folder already holds its own files',
+  threadStaysWithTask: 'A thread about a task stays with its task and cannot be moved to another project',
   cloneFailed: (error) => `Could not clone: ${error}`,
   toolServerNotFound: 'Service not found',
   toolServerEmpty: 'No address or command given',

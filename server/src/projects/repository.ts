@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { branchesOf, git } from '../platform/git.js';
 import { readJson } from '../platform/stored.js';
 import type { StarterAsk } from './starters.shared.js';
+import { workspaceKind } from './sources.js';
 
 export interface Suggested { prepare: string; check: string; from: string }
 export interface RepositoryFacts {
@@ -115,6 +116,7 @@ const topFolders = (repo: string): string[] => readdirSync(repo, { withFileTypes
 export async function startersOf(repo: string): Promise<StarterAsk[]> {
   const empty = !existsSync(repo) || readdirSync(repo).every((name) => name === GIT_FOLDER);
   if (empty) return [{ kind: 'plan', detail: '' }];
+  if (workspaceKind(repo) === 'own') return [];
   const check = suggestedCommands(repo)?.check ?? '';
   const last = await quiet(repo, 'log', '-1', '--format=%s');
   const wanted: (StarterAsk | null)[] = [

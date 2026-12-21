@@ -1232,6 +1232,10 @@ export interface Messages {
   mergeConflict: (base: string) => string;
   checkAfterBase: (base: string, command: string) => string;
   cloneBadSource: string;
+  contextFileBadPath: (path: string) => string;
+  contextFilesTooLarge: (mib: number) => string;
+  contextFilesWithFolder: string;
+  threadStaysWithTask: string;
   cloneFailed: (error: string) => string;
   toolServerNotFound: string;
   toolServerEmpty: string;

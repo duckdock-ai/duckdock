@@ -57,6 +57,7 @@ import { AcrossProjects } from './AcrossProjects';
 import { isIconName, NavIcon, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
 import { KeysHelp } from './KeysHelp';
+import { Palette } from './Palette';
 import { useUndoKeys, type ToastAction } from './Undo';
 import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
 import { UpdateNotice } from './UpdateNotice';
@@ -74,7 +75,7 @@ import { deliver, received, type Shown, type StreamHandlers } from '../../../ser
 import { screenHeld } from '../platform/unsaved';
 import { personBusy, personTouched } from '../platform/attention';
 import { currentDict, I18nProvider, useT, type Dict } from '../platform/i18n';
-import { ProjectDialog } from '../projects/Modals';
+import { ProjectDialog } from '../projects/NewProject';
 import { HostDialog, hostsView } from '../settings/HostOffer';
 import { PipelineEditor } from '../flows/PipelineEditor';
 import { CustomizePage, SettingsPage } from '../settings/Settings';
@@ -322,11 +323,12 @@ export function App() {
   if (gate || !state || !session) return <I18nProvider>{gate}</I18nProvider>;
 
   const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); go({ project: id, task: null, modal: null }); };
+  const openMade = (id: string) => load().then(() => selectProject(id));
   const side = project ? layout : null;
   const chatOnly = side === 'chat';
   const placed = placeNotes(notes, chatOnly, intro.open);
   const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
-  const introView = <FirstRun state={state} project={project} onCreated={selectProject} onLeave={intro.leave} notify={notify} />;
+  const introView = <FirstRun state={state} project={project} onCreated={(id) => void openMade(id)} onLeave={intro.leave} notify={notify} />;
   const across = <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} />;
 
   return (
@@ -357,9 +359,10 @@ export function App() {
         </div>, introView)}
         </div>
 
-        {modal === 'project' && <ProjectDialog connections={state.service_connections} hosts={hostsView(state.service_connections, notify)} onClose={() => setModal(null)} onCreated={selectProject} />}
+        {modal === 'project' && <ProjectDialog connections={state.service_connections} hosts={hostsView(state.service_connections, notify)} notify={notify} onClose={() => setModal(null)} onCreated={() => undefined} onDone={(id) => { void openMade(id).then(() => { if (layout === 'panel') setLayout('split'); }); }} />}
         <AgentPointer />
         <KeysHelp />
+        <Palette state={state} project={project} onPlace={withPanel} />
         <HeldAction tasks={state.tasks} notify={notify} />
         <PluginSlot name="overlay" />
         <UpdateNotice preferences={state.desktop_updates} />

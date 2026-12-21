@@ -1532,7 +1532,7 @@ export interface Dict {
     back: string;
     next: string;
     progressAria: string;
-    steps: Record<'welcome' | 'model' | 'project' | 'ask', string>;
+    steps: Record<'welcome' | 'model' | 'project', string>;
     welcome: {
       typed: string;
       title: string;
@@ -1548,22 +1548,15 @@ export interface Dict {
         evals: { name: string; line: string; title: string; score: string; trend: string };
       };
     };
-    aside: Record<'model' | 'project' | 'ask', { overline: string; line: string }>;
-    firstAsk: { typed: (name: string) => string; title: string; line: string; aria: string; looking: string; own: string; ownLine: string; task: string; answer: string };
+    aside: Record<'model' | 'project', { overline: string; line: string }>;
     model: { typed: string; title: string; line: string; later: string };
     project: {
       typed: string;
       typedConnected: (name: string) => string;
       title: string;
       line: string;
-      aria: string;
-      looking: string;
-      recent: string;
-      changed: (when: string) => string;
-      current: string;
-      noRecent: string;
-      empty: { name: string; line: string };
-      other: { name: string; line: string };
+      current: (name: string) => string;
+      currentLine: string;
       later: string;
     };
     process: { consentTitle: string; consentLine: string; consentYes: string; consentNo: string };
@@ -1584,13 +1577,6 @@ export interface Dict {
     details: string;
     working: string;
     connectAndCheck: string;
-    sourcesAria: string;
-    sources: {
-      folder: { name: string; line: string };
-      github: { name: string; line: string };
-      url: { name: string; line: string };
-      own: { name: string; line: string };
-    };
     ask: { name: string; line: string; go: string; prompt: string };
     settingsTitle: string;
     settingsAgain: string;
@@ -1945,6 +1931,9 @@ export interface Dict {
     noHistory: string;
     messages: (n: number) => string;
     rename: string;
+    moveConversation: string;
+    moveTo: string;
+    moveAfter: string;
     archive: string;
     unarchive: string;
     modeHint: (hint: string) => string;
@@ -2112,6 +2101,16 @@ export interface Dict {
     accepted: (title: string) => string;
     rejected: (title: string) => string;
   };
+  palette: {
+    label: string;
+    placeholder: string;
+    groups: { recent: string; tasks: string; pages: string; screens: string; settings: string; pipelines: string; agents: string; chat: string; commands: string };
+    open: string;
+    run: string;
+    write: string;
+    archived: string;
+    screenAbout: string;
+  };
   keysHelp: {
     title: string;
     subtitle: string;
@@ -2139,7 +2138,7 @@ export interface Dict {
     or: string;
     nextTask: string;
     closeTask: string;
-    searchSettings: string;
+    findAnything: string;
     undo: string;
     redo: string;
     findFile: string;
@@ -2705,49 +2704,51 @@ export interface Dict {
   project: {
     title: string;
     subtitle: string;
-    repoPath: string;
+    nameLabel: string;
     namePlaceholder: string;
     slots: string;
     slotsDescription: string;
-    tabFolder: string;
-    tabGithub: string;
-    tabUrl: string;
-    pickNative: string;
-    pickingNative: string;
+    goalLabel: string;
+    goalPlaceholder: string;
+    contextLabel: string;
+    contextOptional: string;
+    dropHere: string;
+    linkFolder: string;
+    pickRepo: string;
+    addFiles: string;
+    recent: string;
+    connectGithub: string;
+    fromArchive: string;
+    removeContext: string;
+    cloneLine: string;
+    filesCount: (n: number) => string;
+    filesLine: string;
+    tooManyFiles: (max: number) => string;
+    useFolder: string;
     filterFolders: string;
     pathLabel: string;
     repoBadge: string;
-    choose: string;
-    chosen: (path: string) => string;
-    tabOwn: string;
-    plainTitle: string;
-    plainText: string;
-    initHere: string;
-    initDescription: string;
-    ownTitle: string;
-    ownText: string;
-    ownNamePlaceholder: string;
     emptyFolder: string;
     filterRepos: string;
     githubUser: (user: string) => string;
     githubNoCli: string;
-    githubSignIn: string;
     githubFailed: string;
     refresh: string;
     private: string;
     cloneNote: string;
-    archive: string;
-    archiveHint: string;
+    orAddress: string;
+    urlLabel: string;
+    urlPlaceholder: string;
+    useAddress: string;
     archiveBad: string;
     archiveSummary: (name: string, pages: number, tasks: number, pipelines: number, agents: number) => string;
     archiveRemote: (remote: string) => string;
     importCreate: string;
     archiveTake: string;
-    urlLabel: string;
-    urlDescription: string;
     cloning: string;
     create: string;
   };
+
   updates: {
     title: string;
     hint: string;
