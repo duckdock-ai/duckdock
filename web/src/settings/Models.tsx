@@ -1,6 +1,10 @@
 import type { Way } from '../../../server/src/shapes/ways.shared';
 import { ServiceModels } from './ServiceModels';
 import { LocalModels } from './LocalModels';
+import { useLocalCatalog, useLocalServer } from './localHooks';
+import { ModelPropertiesBlock } from './ModelProperties';
+import { OwnAddressDialog } from './OwnAddress';
+import { EngineRow, ThisComputerRow } from './ThisComputer';
 import { useCallback, useEffect, useState } from 'react';
 import { Catalog, ConnectedHead } from './Catalog';
 import { Button } from '@astryxdesign/core/Button';
@@ -203,6 +207,33 @@ function PlanUsageLine({ id, checked }: { id: string; checked: number | null }) 
   );
 }
 
+export function TuneButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const t = useT();
+  return <Button size="sm" variant="ghost" label={open ? t.models.tuneClose : t.models.tune} aria-expanded={open} onClick={onToggle} />;
+}
+
+interface EditProps { current: Connection; offered: Offered | undefined; draft: Draft; set: (f: Partial<Draft>) => void; agents: Agent[]; onAccount: () => void; onSave: () => void; onRemove: () => void; onDropAdmin: () => void; notify: Notify }
+
+function ConnectionEdit({ current, offered, draft, set, agents, onAccount, onSave, onRemove, onDropAdmin, notify }: EditProps) {
+  const t = useT();
+  const tunable = current.auth === 'endpoint' && current.runtime === DUCKDOCK_RUNTIME;
+  return (
+    <div className="form-body model-row-edit">
+      <WayFields offered={offered} draft={draft} set={set} kept={current.has_secret} saved={current.id} own={current.own_account} onAccount={onAccount} notify={notify} />
+      <TextInput label={t.models.nameLabel} value={draft.name} onChange={(name) => set({ name })} />
+      <BudgetFields way={draft.way} draft={draft.budget} set={(budget) => set({ budget })} />
+      <AdminKeyField way={draft.way} site={offered?.adminKeys} value={draft.admin_secret} onChange={(admin_secret) => set({ admin_secret })} kept={current.has_admin_secret} onRemove={onDropAdmin} />
+      {tunable && <ModelPropertiesBlock id={current.id} models={current.models} notify={notify} />}
+      <AgentsThrough id={current.id} runtimes={current.runtimes} agents={agents} notify={notify} />
+      <Text type="supporting" color="secondary">
+        {current.checked ? t.connections.checkedAt(new Date(current.checked).toLocaleString(t.time.locale, { dateStyle: 'short', timeStyle: 'short' })) : ''}{current.checked && current.version ? ' · ' : ''}
+        {current.version ? t.connections.version(current.version) : ''}
+      </Text>
+      <div className="row end"><Button variant="ghost" label={t.models.disconnect} onClick={onRemove} /><Button variant="primary" label={t.common.save} isDisabled={!complete(draft, offered, current.has_secret) && draft.way !== 'local'} onClick={onSave} /></div>
+    </div>
+  );
+}
+
 function ConnectionRow({ current, offered, agents, onAccount, notify }: { current: Connection; offered: Offered | undefined; agents: Agent[]; onAccount: () => void; notify: Notify }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -224,28 +255,24 @@ function ConnectionRow({ current, offered, agents, onAccount, notify }: { curren
         <StatusDot variant={checking ? 'warning' : DOT[state]} isPulsing={checking} label={stateText(t, current)} />
         <Text weight="medium">{checking ? t.connections.checking : stateText(t, current)}</Text>
         <Button size="sm" label={t.connections.check} isDisabled={checking} onClick={() => { void check(); }} />
-        <Button size="sm" variant="ghost" label={open ? t.models.tuneClose : t.models.tune} aria-expanded={open} onClick={() => setOpen(!open)} />
+        <TuneButton open={open} onToggle={() => setOpen(!open)} />
       </div>
       {(state === 'ok' || state === 'limited') && <PlanUsageLine id={current.id} checked={current.checked} />}
       <SpendLine spend={current.spend} name={current.name} costsOf={current.has_admin_secret ? { id: current.id, checked: current.checked } : undefined} />
       {state === 'limited' && <div className="model-row-note"><Text type="supporting">{t.models.limitedNote}</Text></div>}
       {state === 'failed' && !checking && <div className="model-row-note"><Text type="supporting">{whatNext(t, current)}</Text>{current.detail && <Text type="supporting" color="secondary" wordBreak="break-word">{current.detail}</Text>}</div>}
-      {open && (
-        <div className="form-body model-row-edit">
-          <WayFields offered={offered} draft={draft} set={set} kept={current.has_secret} saved={current.id} own={current.own_account} onAccount={onAccount} notify={notify} />
-          <TextInput label={t.models.nameLabel} value={draft.name} onChange={(name) => set({ name })} />
-          <BudgetFields way={draft.way} draft={draft.budget} set={(budget) => set({ budget })} />
-          <AdminKeyField way={draft.way} site={offered?.adminKeys} value={draft.admin_secret} onChange={(admin_secret) => set({ admin_secret })} kept={current.has_admin_secret} onRemove={dropAdmin} />
-          <AgentsThrough id={current.id} runtimes={current.runtimes} agents={agents} notify={notify} />
-          <Text type="supporting" color="secondary">
-            {current.checked ? t.connections.checkedAt(new Date(current.checked).toLocaleString(t.time.locale, { dateStyle: 'short', timeStyle: 'short' })) : ''}{current.checked && current.version ? ' · ' : ''}
-            {current.version ? t.connections.version(current.version) : ''}
-          </Text>
-          <div className="row end"><Button variant="ghost" label={t.models.disconnect} onClick={remove} /><Button variant="primary" label={t.common.save} isDisabled={!complete(draft, offered, current.has_secret) && draft.way !== 'local'} onClick={save} /></div>
-        </div>
-      )}
+      {open && <ConnectionEdit current={current} offered={offered} draft={draft} set={set} agents={agents} onAccount={onAccount} onSave={save} onRemove={remove} onDropAdmin={dropAdmin} notify={notify} />}
     </section>
   );
+}
+
+function useThisComputer(connections: Connection[], notify: Notify) {
+  const [server] = useLocalServer(notify);
+  const [catalog] = useLocalCatalog(notify);
+  const here = server?.connection_id ? connections.find((c) => c.id === server.connection_id) : undefined;
+  const served = server?.models.find((one) => !one.refused)?.id ?? null;
+  const serving = server?.status === 'running' ? (server.chat_model ?? served) : null;
+  return { server, catalog, here, serving };
 }
 
 const foundLine = (t: Dict, p: Offered) => (p.account?.signedIn ? t.models.signedInAs(p.account.detail || p.name) : p.found ? t.models.serverFound : p.env_key ? t.models.envKeyFound(p.env_key) : '');
@@ -254,16 +281,21 @@ export function ModelsPanel({ connections, agents, runtimes, notify }: { connect
   const t = useT();
   const [offered, reload] = useOffered();
   const [adding, setAdding] = useState<string | null>(null);
+  const { server, catalog, here, serving } = useThisComputer(connections, notify);
   const target = offered?.find((p) => p.id === adding);
+  const ownAddress = !!target && (target.id === CUSTOM_PROVIDER || !!target.onThisMachine);
   return (
     <div className="panel-body">
       <ConnectedHead emptyHint={t.models.noneHint} isEmpty={!connections.length} />
-      {connections.map((c) => <ConnectionRow key={c.id} current={c} offered={offered?.find((p) => p.id === c.provider)} agents={agents} onAccount={reload} notify={notify} />)}
-      <LocalModels notify={notify} />
+      {here && server && <ThisComputerRow connection={here} server={server} catalog={catalog} chatModel={server.chat_model ?? ''} notify={notify} />}
+      {here && server && <EngineRow server={server} notify={notify} />}
+      {connections.filter((c) => c !== here).map((c) => <ConnectionRow key={c.id} current={c} offered={offered?.find((p) => p.id === c.provider)} agents={agents} onAccount={reload} notify={notify} />)}
+      <LocalModels catalog={catalog} runningModel={here ? serving : null} connections={connections} notify={notify} />
       {!offered && <Text color="secondary">{t.common.loading}</Text>}
       <Catalog title={t.models.add} search={t.models.search} onPick={setAdding} entries={(offered ?? []).map((p) => ({ id: p.id, icon: p.icon, name: nameOf(t, p), popular: p.popular, found: foundLine(t, p), hint: p.id === CUSTOM_PROVIDER ? t.models.customHint : p.ways.map((way) => t.models.ways[way].label).join(' · ') }))} />
       <ServiceModels connections={connections} runtimes={runtimes} notify={notify} />
-      {target && <ConnectDialog key={target.id} offered={target} agents={agents} onClose={() => setAdding(null)} onAccount={reload} notify={notify} />}
+      {target && ownAddress && <OwnAddressDialog key={target.id} start={target.baseUrl ?? ''} onClose={() => setAdding(null)} notify={notify} />}
+      {target && !ownAddress && <ConnectDialog key={target.id} offered={target} agents={agents} onClose={() => setAdding(null)} onAccount={reload} notify={notify} />}
     </div>
   );
 }
