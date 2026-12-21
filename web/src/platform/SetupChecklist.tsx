@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import type { SetupChecked, SetupFix, SetupItem, SetupStatus, SetupStep, SetupStepId } from '../../../server/src/admin/setup.shared';
 import { SETUP_STATE } from '../../../server/src/admin/setup.shared';
 import { api } from './api';
+import { sharedLoad, useShared } from './sharedLoad';
 import { NavIcon } from './icons';
 import { useT } from './i18n';
 
@@ -11,11 +12,13 @@ export const INTRO_AGAIN = 'duckdock-intro-again';
 type Check = { at: 'running' } | { at: 'done'; result: SetupChecked };
 export type SetupAction = { label: string; run: () => void } | null;
 
+const SETUP_KEY = 'setup';
+const setupStatus = sharedLoad(() => api<SetupStatus>('/setup').catch(() => null), []);
+const reloadSetup = () => setupStatus.reload(SETUP_KEY);
+
 export function useSetup(stamp: string) {
-  const [status, setStatus] = useState<SetupStatus | null>(null);
-  const load = useCallback(() => { api<SetupStatus>('/setup').then(setStatus).catch(() => setStatus(null)); }, []);
-  useEffect(() => { load(); }, [load, stamp]);
-  return { status, load };
+  const status = useShared(setupStatus, SETUP_KEY, stamp).value ?? null;
+  return { status, load: reloadSetup };
 }
 
 export function useSetupOpen(stamp: string): number {

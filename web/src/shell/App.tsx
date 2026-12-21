@@ -172,7 +172,6 @@ function useServerState(signedIn: boolean, notify: Notify, reloadSession: () => 
 
   useEffect(() => {
     if (!signedIn) return undefined;
-    void load();
     const es = new EventSource('/api/stream');
     const handlers = streamHandlers(setState, () => void load());
     es.onmessage = (m) => {

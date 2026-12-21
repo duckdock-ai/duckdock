@@ -16,17 +16,10 @@ import { OPEN_LINK_PATH } from '../../../server/src/platform/request.shared';
 import { ask } from '../platform/confirm';
 import { LicenseCard, teamsOn, useLicense } from './License';
 import { useT, type Dict } from '../platform/i18n';
-import { PEOPLE_EVENT } from '../platform/deciderNames';
+import { PEOPLE_EVENT, reloadPeople, usePeopleList, type LogEntry, type People, type PeopleMode, type Person, type Role, type Whereabouts } from '../platform/people';
 import { MachineEntrance, type MachineOpen } from './MachineEntrance';
 
-export interface Session { mode: 'local' | 'shared'; signed_in: boolean; waiting?: boolean; person: { id: string; name: string } | null; manage: boolean; open?: MachineOpen }
-export interface Role { id: string; name: string; effects: string[]; manage: boolean }
-type PresenceState = 'active' | 'idle' | 'offline';
-interface Whereabouts { project_id: string; view: string; task: string | null }
-interface Person { id: string; name: string; role: string; created: number; last_seen: number; disabled: number; pending: number; here: boolean; presence: PresenceState; where: Whereabouts | null }
-interface LogEntry { id: number; ts: number; by: string; action: string; subject: string; detail: string }
-interface Invite { id: string; role: string; note: string; created: number; expires: number }
-interface People { mode: Session['mode']; roles: Role[]; people: Person[]; invites: Invite[]; log: LogEntry[] }
+export interface Session { mode: PeopleMode; signed_in: boolean; waiting?: boolean; person: { id: string; name: string } | null; manage: boolean; open?: MachineOpen }
 const EFFECTS = ['read', 'write', 'destructive'];
 const JOIN_PATH = '/join/';
 const linkCode = () => (window.location.pathname.startsWith(OPEN_LINK_PATH) ? decodeURIComponent(window.location.pathname.slice(OPEN_LINK_PATH.length)) : '');
@@ -86,12 +79,7 @@ export function useSession(): [Session | null, () => Promise<void>, boolean] {
   return [session, load, unreachable];
 }
 
-function usePeople(enabled = true): [People | null, () => void] {
-  const [people, setPeople] = useState<People | null>(null);
-  const load = useCallback(() => { if (enabled) api<People>('/people').then(setPeople).catch(() => undefined); }, [enabled]);
-  useEffect(() => { load(); window.addEventListener(PEOPLE_EVENT, load); return () => window.removeEventListener(PEOPLE_EVENT, load); }, [load]);
-  return [people, load];
-}
+const usePeople = (enabled = true): [People | null, () => void] => [usePeopleList(enabled), reloadPeople];
 export function useWaitingPeople(manage: boolean): number {
   const [people] = usePeople(manage);
   return manage && people?.mode === 'shared' ? people.people.filter((p) => p.pending).length : 0;

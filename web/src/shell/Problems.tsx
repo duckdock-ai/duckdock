@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { command, type ProblemGroup, type State } from '../platform/api';
 import { useT } from '../platform/i18n';
+import { sharedLoad, useShared, useToldFailure } from '../platform/sharedLoad';
 
 const TRAILING_STOP = /[.\s]+$/;
 interface Props { problems: Problems; projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }
@@ -70,11 +71,14 @@ function GroupCard({ group, state, isFirst, busy, onOpen, onResolve, onProbe }: 
 }
 
 export interface Problems { groups: ProblemGroup[]; load: () => void }
-export function useProblems(projectId: string, fresh: unknown, notify: (m: string) => void): Problems {
-  const [groups, setGroups] = useState<ProblemGroup[]>([]);
-  const load = useCallback(() => { command<ProblemGroup[]>('problem.list', { project_id: projectId }).then(setGroups).catch((e: Error) => notify(e.message)); }, [projectId, notify]);
-  useEffect(load, [load, fresh]);
-  return { groups, load };
+const problemLists = sharedLoad((projectId) => command<ProblemGroup[]>('problem.list', { project_id: projectId }), []);
+const NO_PROBLEMS: ProblemGroup[] = [];
+
+export function useProblems(projectId: string, signature: string, notify: (m: string) => void): Problems {
+  const groups = useShared(problemLists, projectId, signature);
+  useToldFailure(groups, notify);
+  const load = useCallback(() => problemLists.reload(projectId), [projectId]);
+  return { groups: groups.value ?? NO_PROBLEMS, load };
 }
 
 export function Problems({ problems, projectId, state, onOpen, notify }: Props) {
