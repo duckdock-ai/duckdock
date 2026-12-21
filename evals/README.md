@@ -68,6 +68,16 @@ published repository leaves `evals/results/` out.
   then the model is asked six questions with the compacted context and, as the baseline, with the whole
   history; the answers are graded by the fact's exact sign. `bun run eval:recall -- --model=qwen3:1.7b
   --trials=3` runs it for free on a local Ollama model (`--base-url` for another OpenAI-compatible server).
+- `src/map/` — the `map` suite (`--suite=evals/src/map/index.ts`): does the project map help a worker find the place to
+  change? Four pilot cases on a small shop written out in full (`shop.ts`), each a task whose words name no file and no
+  declaration of its fix, where the right place is not where the words appear first: a discount rule whose word is first in
+  the labels, an option that needs the order shape and the total, a rate that three places carry, and a shipping bug the
+  banner names first. A hidden test written into the checkout after the run decides the fix (0.6), then whether every place
+  was changed (0.2) and nothing else outside `test/` (0.2); the notes count the `map_*` calls. The A arm is the same DuckDock
+  without the map for workers: `without-map.patch` takes the `map_*` tools out of the worker's list, the map slice out of
+  `task_context` and the map lines out of the worker skill and the lead prompt. `server/test/evalMap.test.ts` checks each
+  grader against its reference and an untouched tree; `--scripted` plays every case (it asks `map_search`, reads, edits,
+  runs the tests, reports) and scores 1.0 on each.
 - `src/queue/` — the `queue` suite (`--suite=evals/src/queue/index.ts`): one request in chat that the lead agent
   should split into twenty tasks on a small repository written out in full: fourteen independent functions (eight of
   them share two files), and two chains that wait for each other (`slugify` → `urlFor` → `feedLink`,
@@ -161,6 +171,33 @@ bun run eval:battery --arms=a=/tmp/duckdock-eval-a,b=/tmp/duckdock-eval-b --runt
 # 3. Readout (also written to report.md in the same folder)
 bun run eval:report evals/results/<date>-<name>
 ```
+
+### Measuring the project map
+
+The model run is paid: estimate first, and run it only when the owner agrees.
+
+```bash
+git worktree add /tmp/duckdock-eval-map-b <sha> && (cd /tmp/duckdock-eval-map-b && bun install)
+git worktree add /tmp/duckdock-eval-map-a <sha> && (cd /tmp/duckdock-eval-map-a && git apply evals/src/map/without-map.patch && bun install)
+
+# free: the graders and the scripted play
+bun run eval:graders --suite=evals/src/map/index.ts
+bun evals/src/worker.ts --arm=b --checkout=/tmp/duckdock-eval-map-b --runtime=duckdock --scripted \
+  --suite=evals/src/map/index.ts --task=map-discount-boundary --rep=1 --out=/tmp/duckdock-map-smoke/b.json
+
+# estimate: one rep of the four pilot cases in each arm on the small model, then read `weighted` in the records
+bun run eval:battery --suite=evals/src/map/index.ts --arms=a=/tmp/duckdock-eval-map-a,b=/tmp/duckdock-eval-map-b \
+  --runtimes=claude-code --model=haiku --reps=1 --out=evals/results/$(date +%F)-map-pilot
+
+# the measurement: three reps per case and arm
+bun run eval:battery --suite=evals/src/map/index.ts --arms=a=/tmp/duckdock-eval-map-a,b=/tmp/duckdock-eval-map-b \
+  --runtimes=claude-code --model=haiku --reps=3 --out=evals/results/$(date +%F)-map
+bun run eval:report evals/results/<date>-map
+```
+
+The map passes when B solves at least as many cases as A, with no case worse by more than one run of three, and when B
+either takes a quarter fewer steps at the same share solved, spends a quarter fewer tokens, or changes the right places
+15 points more often.
 
 ### Judging a proposed harness improvement
 
