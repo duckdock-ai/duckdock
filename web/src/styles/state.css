@@ -36,6 +36,10 @@
 .state-row > :last-child:not(.state-row-text) { flex-shrink: 0; }
 .state-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .state-agent { align-items: flex-start; }
+.state-task { flex-wrap: wrap; row-gap: var(--spacing-1); }
+.state-task > .state-row-text { flex: 1 1 16rem; }
+.state-task > .state-row-tail { margin-inline-start: auto; display: flex; align-items: center; gap: var(--spacing-2); flex-shrink: 0; }
+.state-task > .state-row-tail:empty { display: none; }
 .state-icon { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: var(--radius-inner); background: var(--color-background-muted); color: var(--color-text-secondary); }
 .state-icon svg { width: 16px; height: 16px; }
 .state-done > summary { cursor: pointer; padding: var(--spacing-1) 0; list-style-position: inside; }
