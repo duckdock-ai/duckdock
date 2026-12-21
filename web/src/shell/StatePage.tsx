@@ -18,7 +18,7 @@ import { TitledPart } from '../platform/TitledPart';
 import { GoalCard } from '../chat/LeadGoal';
 import { useAcross } from '../platform/across';
 import { AcrossSwitch } from './AcrossSwitch';
-import { useForMe, useWaitCounts, WaitCount } from './Mine';
+import { useWaitCounts, useWaitTotal, WaitCount } from './Mine';
 import { MeContext } from '../settings/People.ee';
 
 const TICK_MS = 30_000;
@@ -69,7 +69,7 @@ function AllProjectsState({ state, onOpenTask, notify }: Omit<Props, 'project' |
   const [waits, onCount] = useWaitCounts();
   return (
     <main className="state-page">
-      {state.projects.map((project) => <WaitCount key={project.id} tasks={state.tasks.filter((task) => task.project_id === project.id && !task.archived)} me={me} projectId={project.id} onCount={onCount} notify={notify} />)}
+      {state.projects.map((project) => <WaitCount key={project.id} tasks={state.tasks.filter((task) => task.project_id === project.id && !task.archived)} me={me} projectId={project.id} onCount={onCount} />)}
       <header className="state-top">
         <span className="state-title">
           <Text size="xl" weight="semibold">{t.across.stateTitle}</Text>
@@ -96,7 +96,7 @@ function ProjectStatePage({ project, tasks, state, onOpenTask, notify }: Props) 
   const known = useProjectState(project.id, doneKey, notify);
   const { openDiagram, shown: diagram } = useDiagramOpener(project.id, notify);
   const acts: Acts = { openTask: onOpenTask, openDiagram, projectId: project.id };
-  const { waits } = useForMe(tasks, useContext(MeContext), project.id, notify);
+  const waits = useWaitTotal(tasks, useContext(MeContext), project.id);
   return (
     <main className="state-page">
       <header className="state-top">

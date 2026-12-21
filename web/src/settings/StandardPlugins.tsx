@@ -11,6 +11,7 @@ import { tryPlugin } from '../chat/trying';
 import { SchemaForm, uploadFile } from '../platform/SchemaForm';
 import { SourceField } from './Plugins';
 import { triedPart } from './triedPart';
+import { RUNTIMES } from '../../../server/src/plugins/standard/runtimes.shared';
 import { reachLines, type Reach } from './reachLines';
 
 type Notify = (m: string) => void;
@@ -122,7 +123,7 @@ export function partsOf(t: Dict, contents: Partial<Contents>): { title: string; 
   ];
 }
 
-export const runsOf = (t: Dict, contents: Partial<Contents>): string[] => reachLines(t.standard, contents.reach ?? []);
+export const runsOf = (t: Dict, contents: Partial<Contents>): string[] => reachLines(t.standard, contents.reach ?? [], RUNTIMES);
 
 export function notesOf(t: Dict, contents: Partial<Contents>): string[] {
   return [contents.bin ? t.standard.bin : '', contents.skipped?.length ? t.standard.skipped(contents.skipped.join(', ')) : ''].filter(Boolean);

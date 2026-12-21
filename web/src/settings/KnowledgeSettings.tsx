@@ -74,11 +74,12 @@ function useEmbedders(connection: string, turn: number, notify: Notify): Embedde
 }
 
 function ModelRows({ found, model, saving, onPick, onRefresh }: { found: Found | null; model: string; saving: string | null; onPick: (name: string) => void; onRefresh: () => void }) {
-  const words = useT().settings.knowledge.meaning;
+  const t = useT();
+  const words = t.settings.knowledge.meaning;
   if (!found) return <span className="intro-wait"><Spinner size="sm" /><Text color="secondary">{words.looking}</Text></span>;
   if (!found.reachable) return <><Note warn>{words.down(found.error)}</Note><div className="row"><Button size="sm" variant="secondary" label={words.refresh} onClick={onRefresh} /></div></>;
   if (!found.models.length) return <><Note>{words.none(found.suggested)}</Note><div className="row"><Button size="sm" variant="secondary" label={words.refresh} onClick={onRefresh} /></div></>;
-  return <>{found.models.map((one) => <Choice key={one.name} label={one.name} hint={one.bytes ? sizeText(one.bytes) : undefined} chosen={one.name === model} busy={saving === one.name} onPick={() => onPick(one.name)} />)}</>;
+  return <>{found.models.map((one) => <Choice key={one.name} label={one.name} hint={one.bytes ? sizeText(t.common.sizes, one.bytes) : undefined} chosen={one.name === model} busy={saving === one.name} onPick={() => onPick(one.name)} />)}</>;
 }
 
 function MeaningPick({ connection, model, onDone, notify }: { connection: string; model: string; onDone: () => void; notify: Notify }) {

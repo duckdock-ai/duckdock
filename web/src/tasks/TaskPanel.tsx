@@ -263,7 +263,7 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
     <dl className="props" {...fieldMark('props')}>
       {!isEpic(task) && <WorkProps task={task} project={project} state={state} act={act} />}
       <AutonomyField task={task} state={state} act={act} />
-      <AccessField task={task} act={act} />
+      <AccessField task={task} act={act} notify={notify} />
       {schemaOf(project).map((p) => (
         <div className="prop" key={p.id}><dt>{p.name}</dt><dd><PropField prop={p} value={valuesOf(task)[p.id]} empty={t.task.noValue} onChange={(v) => act(api(`/tasks/${task.id}`, 'PATCH', { props: { [p.id]: v } }))} />{task.fields_damaged?.includes(p.id) && <Text type="supporting" color="secondary">{t.task.fieldDamaged}</Text>}</dd></div>
       ))}
@@ -510,7 +510,7 @@ function DiffTab({ task, project, notify }: { task: Task; project: Project; noti
 function TabBody({ task, project, tab, onTab, shots, proposed, notify }: Pick<Props, 'task' | 'project' | 'notify'> & { tab: string; onTab: (tab: string) => void; shots: Artifact[]; proposed: number }) {
   if (tab.startsWith('plugin:')) return <PluginTabBody tab={tab} task={task} project={project} />;
   if (tab === 'shots') return <ShotsTab task={task} shots={shots} />;
-  if (tab === 'report') return <><TaskMadePart task={task} /><TaskReport taskId={task.id} projectId={project.id} stamp={`${task.updated}:${task.status}`} onDiff={() => onTab('diff')} onShots={() => onTab('shots')} notify={notify} /></>;
+  if (tab === 'report') return <><TaskMadePart task={task} notify={notify} /><TaskReport taskId={task.id} projectId={project.id} stamp={`${task.updated}:${task.status}`} onDiff={() => onTab('diff')} onShots={() => onTab('shots')} notify={notify} /></>;
   if (tab === 'run') return <RunView task={task} notify={notify} />;
   if (tab === 'diagrams') return <TaskDiagrams taskId={task.id} projectId={project.id} stamp={`${task.updated}`} editable notify={notify} />;
   if (tab === 'knowledge') return <TaskKnowledge taskId={task.id} stamp={`${task.updated}:${proposed}`} projectId={project.id} notify={notify} />;
@@ -581,7 +581,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><OverviewTop task={task} events={feed.events} typed={typed} notify={notify} /><TaskMadePart task={task} /></>}
+          {tab === OVERVIEW && <><OverviewTop task={task} events={feed.events} typed={typed} notify={notify} /><TaskMadePart task={task} notify={notify} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}

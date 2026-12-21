@@ -6,4 +6,5 @@ export const KIB = 1024;
 export const MIB = 1_048_576;
 export const PERCENT = 100;
 export const GIB = MIB * KIB;
-export const sizeText = (bytes: number) => (bytes >= GIB ? `${(bytes / GIB).toFixed(1)} GB` : bytes >= MIB ? `${Math.round(bytes / MIB)} MB` : `${Math.max(1, Math.round(bytes / KIB))} KB`);
+export interface SizeWords { bytes: (amount: string) => string; kb: (amount: string) => string; mb: (amount: string) => string; gb: (amount: string) => string }
+export const sizeText = (words: SizeWords, bytes: number) => (bytes >= GIB ? words.gb((bytes / GIB).toFixed(1)) : bytes >= MIB ? words.mb(String(Math.round(bytes / MIB))) : bytes >= KIB ? words.kb(String(Math.round(bytes / KIB))) : words.bytes(String(bytes)));
