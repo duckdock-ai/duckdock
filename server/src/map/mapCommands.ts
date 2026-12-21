@@ -58,11 +58,11 @@ export const mapBuild = define({
 export const mapSearch = define({
   name: 'map.search',
   effect: 'read',
-  description: "Find where something lives in a project's code by words: names of functions, classes, files and folders, camelCase and snake_case split, small typos forgiven. Each hit gives its place (`where`, path:line), its first line, its area and why it matched; `near` lists the code linked to the best hits (calls, imports, the file that holds it). Tests come after the code they test unless the words ask for tests. `kind` narrows to files or one kind of declaration, `area` to one area or folder. Answers fit `budget` tokens; `cut` says how many rows did not fit. The map shows the base branch, not your own edits.",
-  input: z.object({ project_id: z.string(), query: z.string().trim().min(1).max(MAX_QUERY_CHARS), kind: z.enum(NODE_KINDS).optional(), area: z.string().trim().max(MAX_PLACE_CHARS).optional(), limit: z.number().int().min(SEARCH_LIMIT.min).max(SEARCH_LIMIT.max).default(SEARCH_LIMIT.fallback), budget: budgetOf(SEARCH_BUDGET) }),
-  run: async ({ project_id, query, kind, area, limit, budget }) => {
+  description: "Find where something lives in a project's code by words: names of functions, classes, files and folders, camelCase and snake_case split, small typos forgiven. Each hit gives its place (`where`, path:line), its first line, its area and why it matched; `near` lists the code linked to the best hits (calls, imports, the file that holds it). Tests come after the code they test unless the words ask for tests. `kind` narrows to files or one kind of declaration, `area` to one area or folder. Answers fit `budget` tokens; `cut` says how many rows did not fit. The map shows the base branch, not your own edits. `strong: true` keeps only exact and prefix matches and close ones, for counting.",
+  input: z.object({ project_id: z.string(), query: z.string().trim().min(1).max(MAX_QUERY_CHARS), kind: z.enum(NODE_KINDS).optional(), area: z.string().trim().max(MAX_PLACE_CHARS).optional(), limit: z.number().int().min(SEARCH_LIMIT.min).max(SEARCH_LIMIT.max).default(SEARCH_LIMIT.fallback), budget: budgetOf(SEARCH_BUDGET), strong: z.boolean().default(false) }),
+  run: async ({ project_id, query, kind, area, limit, budget, strong }) => {
     const { index, stamp } = await ready(project_id);
-    const found = searchMap(index, { query, kind, area, limit, budget });
+    const found = searchMap(index, { query, kind, area, limit, budget, strong });
     return { stamp, ...found, ...(found.more ? { next: `map.search with a larger limit or narrower words shows ${found.more} more` } : {}) };
   },
 });
