@@ -21,7 +21,7 @@ import { modelSources } from './models.js';
 import { ladder } from './fit.js';
 import { partialsDir, runtimesDir } from './localHome.js';
 import { planModels, readDecisions, setWindowOverride, writePresets } from './presets.js';
-import { routerJson, serverKey, serverView, startEngineServer, stopEngineServer, touch, unloadModel } from './server.js';
+import { routerJson, serverKey, serverLoads, serverView, startEngineServer, stopEngineServer, touch, unloadModel } from './server.js';
 
 const CONNECTION_NAME = 'This computer';
 const connectionFile = () => join(runtimesDir(), 'connection.json');
@@ -102,14 +102,14 @@ const routerModels = z.object({ data: z.array(z.object({ id: z.string(), status:
 export const localServer = define({
   name: 'local.server',
   effect: 'read',
-  description: 'The local engine now: off, starting, running or failed (with the reason), its address, the pinned engine release and build it runs, each downloaded model with the context window it starts with, whether part of it runs from RAM, and whether it is loaded in memory right now.',
+  description: 'The local engine now: off, starting, running or failed (with the reason), its address, the pinned engine release and build it runs, each downloaded model with the context window it starts with, whether part of it runs from RAM, whether it is loaded in memory right now, and for a model loading into memory the stage and percent.',
   input: z.object({}),
   run: async () => {
     const view = serverView();
     const listed = routerModels.safeParse(await routerJson('/models'));
     const loaded = new Map(listed.success ? listed.data.data.map((one) => [one.id, one.status?.value ?? 'unknown']) : []);
     const models = (await readDecisions()).map((one) => ({ ...one, state: loaded.get(one.id) ?? 'unloaded' }));
-    return { ...view, release: ENGINE_LOCK.tag, connection_id: (await savedConnection()) || null, models };
+    return { ...view, release: ENGINE_LOCK.tag, connection_id: (await savedConnection()) || null, models, loading: serverLoads() };
   },
 });
 
