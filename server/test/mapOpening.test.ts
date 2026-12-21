@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { openingView, type Bounds, type Card, type OpeningMap, type Room, type Viewport } from '../../web/src/review/mapOpening.js';
+import { clearOf, focusOf, openingView, type Bounds, type Card, type OpeningMap, type Room, type Viewport } from '../../web/src/review/mapOpening.js';
 
 const ZOOMS = { whole: 0.3, readable: 0.75 };
 const CARD = { width: 280, height: 90 };
@@ -45,7 +45,7 @@ test('a large map opens readable on its most connected area, at every panel widt
   }
 });
 
-test('the opening of a large map shows the neighbours of the hub that fit, not empty canvas', () => {
+test('the opening of a large map shows the hub among its neighbours, not empty canvas', () => {
   const map = bigMap();
   const view = openingView(map, FULL, ZOOMS);
   const seen = map.cards.filter((card) => touches(card, view, FULL));
@@ -87,4 +87,34 @@ test('a card wider than a narrow panel opens at a readable zoom from its left ed
   expect(at.left).toBeGreaterThanOrEqual(0);
   expect(at.top).toBeGreaterThanOrEqual(0);
   expect(at.left).toBeLessThan(room.width / 2);
+});
+
+function withTests(): OpeningMap {
+  const map = bigMap();
+  const tests = 'area:server/test';
+  const cards = map.cards.map((card, i) => (i === 3 ? { ...card, id: tests } : card));
+  return { ...map, cards, links: [...cards.filter((card) => card.id !== tests).map((card) => ({ from: tests, to: card.id })), ...map.links] };
+}
+
+test('the opening passes over test areas, which link to everything, and takes the most connected other area', () => {
+  const map = withTests();
+  expect(focusOf(map)?.id).toBe(`area:${HUB}`);
+  const hub = map.cards.find((card) => card.id === `area:${HUB}`);
+  if (!hub) throw new Error('no hub');
+  for (const room of [...PANELS, FULL]) expect(shown(hub, openingView(map, room, ZOOMS), room).inside).toBe(true);
+});
+
+test('a map of test areas only still opens on its most connected one', () => {
+  const map = bigMap();
+  const cards = map.cards.map((card) => ({ ...card, id: `${card.id}/test` }));
+  const links = map.links.map((link) => ({ from: `${link.from}/test`, to: `${link.to}/test` }));
+  expect(focusOf({ cards, links })?.id).toBe(`area:${HUB}/test`);
+});
+test('a picked node is clear only when it lies whole in the room the picked card leaves free', () => {
+  const box = { x: 100, y: 100, width: 280, height: 90 };
+  const view = { x: 0, y: 0, zoom: 1 };
+  expect(clearOf(box, view, { x: 0, y: 0, width: 400, height: 400 })).toBe(true);
+  expect(clearOf(box, view, { x: 0, y: 0, width: 360, height: 400 })).toBe(false);
+  expect(clearOf(box, view, { x: 0, y: 0, width: 400, height: 150 })).toBe(false);
+  expect(clearOf(box, { x: -120, y: 0, zoom: 1 }, { x: 0, y: 0, width: 400, height: 400 })).toBe(false);
 });

@@ -7,10 +7,11 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Selector } from '@astryxdesign/core/Selector';
 import { useT, type Dict } from '../platform/i18n';
 import { pointAt } from '../platform/point';
-import { BOX, measurer, STATE_FONT, type Arrow, type Laid, type Size } from './chartLayout';
+import { BOX, measurer, STATE_FONT, type Arrow, type Box, type Laid, type Size } from './chartLayout';
 import { layOutMap, type AreaCache, type Link, type MapArea, type MapInput } from './mapLayout';
 import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, type RoutedEdge, flipped, Frame, Opening, placing, READABLE, sizeOf, UnitCard, type Drawing, type FrameNode, type UnitNode, type UnitWords } from './codeCards';
-import { TourBar, CardActs, cardBeside, CARD_ROOM, ChangedToggle, GroupChips, LensNote, MapKeysHelp, MapSearch, PickedCard, type LensItem } from './mapTools';
+import { TourBar, CardActs, cardBeside, CARD_ROOM, ChangedToggle, GroupChips, LensNote, MapKeysHelp, MapSearch, PickedCard, pickedFree, type LensItem } from './mapTools';
+import { clearOf, TEST_AREA, type Viewport } from './mapOpening';
 import { hasMarks, mapActOf, type MapAct } from './mapKeys';
 import { hereOf, LENS, titleOfDrawn, useLens, type Lens, type LensActs } from './mapLens';
 import { DIAGRAM, areaTitle, groupTitle, pileTitle, useMapSearch, usePickedCard, type AreaWords, type DiagramKind, type MapFound, type MapHit, type Picked } from './projectMap';
@@ -204,6 +205,14 @@ function drawingOf(counts: Map<string, number>, picked: string | null): (arrow: 
   };
 }
 
+interface AimRoom { width: number; height: number; underNote: boolean }
+function aimedAt(box: Box, zoomNow: number, { width, height, underNote }: AimRoom): Viewport {
+  const zoom = Math.max(zoomNow, READABLE);
+  const centre = { x: box.x + Math.min(box.width / 2, AIM_IN.x), y: box.y + Math.min(box.height / 2, AIM_IN.y) };
+  const beside = cardBeside(width, Math.min(box.width, AIM_IN.x * 2) * zoom);
+  const at = underNote ? { x: width / 2, y: height * UNDER_NOTE } : beside ? { x: (width - CARD_ROOM) / 2, y: height / 2 } : { x: width / 2, y: height * ABOVE_CARD };
+  return { x: at.x - centre.x * zoom, y: at.y - centre.y * zoom, zoom };
+}
 function Aim({ laid, id, underNote }: { laid: Laid; id: string | null; underNote: boolean }) {
   const flow = useReactFlow();
   const width = useViewportStore((state) => state.width);
@@ -213,12 +222,22 @@ function Aim({ laid, id, underNote }: { laid: Laid; id: string | null; underNote
     const box = laid.boxes.find((b) => b.id === id || b.lines[0] === id);
     if (!id || !box || !width || aimed.current === `${id} ${laid.width} ${laid.height}`) return;
     aimed.current = `${id} ${laid.width} ${laid.height}`;
-    const zoom = Math.max(flow.getZoom(), READABLE);
-    const centre = { x: box.x + Math.min(box.width / 2, AIM_IN.x), y: box.y + Math.min(box.height / 2, AIM_IN.y) };
-    const beside = cardBeside(width, Math.min(box.width, AIM_IN.x * 2) * zoom);
-    const at = underNote ? { x: width / 2, y: height * UNDER_NOTE } : beside ? { x: (width - CARD_ROOM) / 2, y: height / 2 } : { x: width / 2, y: height * ABOVE_CARD };
-    void flow.setViewport({ x: at.x - centre.x * zoom, y: at.y - centre.y * zoom, zoom }, { duration: AIM_MS });
+    void flow.setViewport(aimedAt(box, flow.getZoom(), { width, height, underNote }), { duration: AIM_MS });
   }, [flow, laid, id, width, height, underNote]);
+  return null;
+}
+function PickedClear({ laid, id }: { laid: Laid; id: string | null }) {
+  const flow = useReactFlow();
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (seen.current === id) return;
+    seen.current = id;
+    const box = laid.boxes.find((b) => b.id === id);
+    if (!box || !width || clearOf(box, flow.getViewport(), pickedFree(width, height))) return;
+    void flow.setViewport(aimedAt(box, flow.getZoom(), { width, height, underNote: false }), { duration: AIM_MS });
+  }, [flow, laid, id, width, height]);
   return null;
 }
 
@@ -300,7 +319,6 @@ function pathPairs(lens: Lens | null, index: Index, opened: Set<string>): Set<st
   const drawnHops = lens.ids.flatMap((id) => drawnOf(id, index, opened) ?? []).filter((id, at, all) => id !== all[at - 1]);
   return new Set(drawnHops.slice(1).map((id, at) => `${drawnHops[at] ?? ''} ${id}`));
 }
-const TEST_AREA = /(^|\/)(test|tests|__tests__|spec|test-d)(\/|$)/;
 function lensItems(lens: Lens | null, index: Index, words: AreaWords, here: (count: number) => string): LensItem[] {
   if (!lens || lens.kind === LENS.pick) return [];
   if (lens.kind === LENS.path || lens.ids.length <= ONE_BY_ONE) return lens.ids.map((id) => ({ key: id, label: titleOfDrawn(id, words), go: id }));
@@ -430,6 +448,7 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView, tou
         {built && <Aim laid={built.laid} id={tour?.areas[0] && !view.opened.has(tour.areas[0]) ? AREA + tour.areas[0] : view.aim} underNote={!!lens.lens && !view.picked} />}
         <RingScale within={within} />
         {built && <FitTo ids={fitIds} laid={built.laid} />}
+        {built && <PickedClear laid={built.laid} id={view.aim || lens.lens ? null : view.picked} />}
         {view.picked && <PickedCard card={card} words={words} onShow={show} onClose={() => onView({ ...view, picked: null, aim: null })} acts={<CardActs isArea={view.picked.startsWith(AREA)} isDeclaration={index.areaOfUnit.has(view.picked)} onDraw={() => drawPicked(view.picked, onDraw)} onPath={() => act('path')} onImpact={() => act('impact')} />} />}
         {tour && !lens.lens && tour.total > 0 && <TourBar n={tour.n} total={tour.total} title={areaTitle(tour.title, words)} onStep={tour.onStep} onExit={tour.onExit} />}
         {lens.lens && <LensNote note={lens.lens.note} items={items} chain={lens.lens.kind === LENS.path} onGo={goTo} onClose={lens.clear} />}
