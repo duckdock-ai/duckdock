@@ -111,6 +111,7 @@ import './tasks/taskNotes.js';
 import './tasks/taskRestart.js';
 import './tasks/taskBulk.js';
 import './tasks/taskDiscuss.js';
+import { opensFolders } from './tasks/openCopy.js';
 import { goOnAloneAtStart } from './tasks/autonomy.js';
 import { goalsShown, watchGoals } from './chat/goals.js';
 import './flows/moveTasks.js';
@@ -187,7 +188,7 @@ app.get('/api/state', async (c) => {
   return c.json({
     projects: listProjects().map((p) => ({ ...p, properties: JSON.stringify(projectProperties(p)), statuses: JSON.stringify(projectStatuses(p)), notify: JSON.stringify(rulesOf(p)), idle_steps: idleSteps(p) })), agents: listAgents().map((agent) => ({ ...agent, newer_prompt: newerPrompt(agent), route: agentRoute(agent).map(({ id, name, kind }) => ({ id, name, kind })) })), tasks: listTasks().map((task) => ({ ...shown(task), version_id: flows.tasks[task.id] ?? null })), pipelines: listPipelines().map((p) => ({ ...p, changed: flowChanged(p), start_form: flowOf({ pipeline_id: p.id, run_id: null })?.inputs ?? null, lacks: pipelineLacks(flowOf({ pipeline_id: p.id, run_id: null }) ?? p), ends: pipelineEnds(p) })), flows: flows.versions, task_actions: taskActions(), runtimes: await runtimeInfo(),
     service_connections: shownServiceConnections(viewerOf(c.get('actor'))), spend_today: spendToday(),
-    step_types: stepTypeList(LANGUAGE), evidence_kinds: evidenceKindList(), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, theme: settingValue(THEME_SETTING), chat_model: settingValue('chat_model'), chat_effort: settingValue(CHAT_EFFORT), kept_settings: keptSettings(), setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView), places: shownPlaces(), goals: goalsShown(), system_sandbox: sandboxReady(),
+    step_types: stepTypeList(LANGUAGE), evidence_kinds: evidenceKindList(), services: services(), products: products(), plugins: shownPlugins(), plugins_folder: pluginsDir(), plugin_sources: pluginSources(), processes: liveProcesses().map(shownProcess), environments: listEnvironments().map(shownEnvironment), triggers: listTriggers().map(shownTrigger), proposals: openProposals().map((p) => ({ id: p.id, task_id: p.task_id })), notice_kinds: LEAD_RULES.map((k) => k.id), notice_channels: PROJECT_CHANNELS, theme: settingValue(THEME_SETTING), chat_model: settingValue('chat_model'), chat_effort: settingValue(CHAT_EFFORT), kept_settings: keptSettings(), setup_later: setupLater(), desktop_updates: desktopUpdates(), connections: publicConnections(), tool_servers: publicToolServers(), views: listViews().map(shownView), places: shownPlaces(), goals: goalsShown(), system_sandbox: sandboxReady(), opens_folders: opensFolders(),
   });
 });
 

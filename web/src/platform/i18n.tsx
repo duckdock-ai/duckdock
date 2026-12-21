@@ -1264,7 +1264,7 @@ const en: Dict = {
     kinds: { task: 'Task', pull: 'Pull request', notice: 'Notice', page: 'Knowledge page', ask: 'Question' },
   },
   taskContext: {
-    worktree: 'Working copy', agent: 'Agent now', place: 'Place', inherited: (names) => `Also from the agent and step: ${names}`,
+    worktree: 'Working copy', openFolder: 'Open folder', agent: 'Agent now', place: 'Place', inherited: (names) => `Also from the agent and step: ${names}`,
   },
   chatContext: {
     title: 'Conversation context', toggle: 'Context panel', close: 'Close the panel',

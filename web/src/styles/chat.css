@@ -268,7 +268,7 @@ button.link:hover { text-decoration: underline; }
 .plugin-code, .plugin-render { margin-block: var(--spacing-2); }
 .chat-trying { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-2); padding: var(--spacing-1) var(--spacing-2); border-radius: var(--radius-md); background: var(--color-background-muted); }
 .chat-trying .astryx-button { flex: none; }
-.waiting-line { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px var(--spacing-2); }
+.waiting-line { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px var(--spacing-2); text-align: center; }
 .waiting-line .link { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-emphasized); text-underline-offset: 3px; }
 .waiting-line .link:hover { text-decoration-color: currentColor; }
 .saved-line { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px var(--spacing-2); }

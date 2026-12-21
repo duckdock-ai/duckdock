@@ -1267,6 +1267,8 @@ The version pull request may be merged only when its checks are green on a head 
   endpointAddressRequired: 'Give the whole server address, for example https://api.example.com or http://localhost:11434.',
   endpointModelRequired: 'Name at least one model this server serves.',
   noFolderChooser: 'The system folder chooser is only available on the machine DuckDock runs on.',
+  noFolderOpener: 'Folders open only on the machine DuckDock runs on.',
+  noWorkingCopy: 'This task has no working copy on this machine.',
   chooseProjectFolder: 'Project folder for DuckDock',
   notARepo: 'This is not a git repository, or it has no commits yet',
   folderTooBroad: 'This is the home folder or a folder above it: DuckDock will not keep the history of everything in it. Choose the folder of a project.',
