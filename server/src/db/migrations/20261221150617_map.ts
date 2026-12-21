@@ -1,7 +1,7 @@
 import type { Migration } from '../migrate.js';
 
 export const migration: Migration = {
-  id: '20261221145150_map',
+  id: '20261221150617_map',
   statements: [
     "CREATE TABLE `map_change` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT,\n\t`project_id` text NOT NULL,\n\t`head` text NOT NULL,\n\t`file` text NOT NULL,\n\t`node_id` text NOT NULL,\n\t`change` text NOT NULL,\n\t`area` text NOT NULL,\n\t`at` integer NOT NULL,\n\tCONSTRAINT `fk_map_change_project_id_projects_id_fk` FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON DELETE CASCADE\n);",
     "CREATE TABLE `map_edge` (\n\t`project_id` text NOT NULL,\n\t`from_id` text NOT NULL,\n\t`to_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`conf` text NOT NULL,\n\t`count` integer DEFAULT 1 NOT NULL,\n\t`file` text NOT NULL,\n\tCONSTRAINT `map_edge_pk` PRIMARY KEY(`project_id`, `from_id`, `to_id`, `kind`),\n\tCONSTRAINT `fk_map_edge_project_id_projects_id_fk` FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON DELETE CASCADE\n);",

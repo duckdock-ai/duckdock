@@ -3,12 +3,14 @@ import { CommandError, define, mayManage, type Actor } from '../platform/command
 import { m } from '../platform/i18n.js';
 import { machineFacts, nvidiaDriver } from '../platform/machine.js';
 import { LOCAL_CATALOG, type CatalogEntry } from './catalog.js';
-import { download, dropPartials } from './download.js';
+import { download, dropPartials, type Source } from './download.js';
 import { chooseBackends, currentTarget, ENGINE_LOCK, engineSources, installedEngine, installEngine, type Skipped } from './engine.js';
 import { activeJob, listJobs, pauseJob, registerRunner, removeJob, resumeJob, startJob, type JobControl } from './jobs.js';
 import { BACKENDS, type Backend, type LocalJob } from './local.shared.js';
 import { partialsDir } from './localHome.js';
 import { deleteModel, modelSources } from './models.js';
+import { serverView } from './server.js';
+import { refreshLocal } from './serverCommands.js';
 
 const manage = (actor: Actor) => { if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage); };
 function entryOf(id: string): CatalogEntry {
@@ -16,6 +18,7 @@ function entryOf(id: string): CatalogEntry {
   if (!entry) throw new CommandError('not_found', m().localUnknownModel(id));
   return entry;
 }
+const nothingLeftToServe = (): null => null;
 const isBackend = (name: string): name is Backend => (BACKENDS as readonly string[]).includes(name);
 
 async function engineChoice(): Promise<{ order: Backend[]; skipped: Skipped[] }> {
@@ -31,6 +34,7 @@ async function runEngine(target: string, control: JobControl): Promise<void> {
 
 async function runModel(target: string, control: JobControl): Promise<void> {
   await download(modelSources(entryOf(target)), { partials: partialsDir(), signal: control.signal, onProgress: control.progress, onVerify: () => control.phase('verifying') });
+  if (serverView().status === 'running') await refreshLocal();
 }
 
 registerRunner('engine', runEngine);
@@ -107,6 +111,12 @@ export const localJobResume = define({
   },
 });
 
+export const partialSourcesOf = (job: Pick<LocalJob, 'kind' | 'target'>): Source[] => {
+  if (job.kind === 'engine') return isBackend(job.target) ? engineSources(job.target) : [];
+  const entry = LOCAL_CATALOG.find((one) => one.id === job.target);
+  return entry ? modelSources(entry) : [];
+};
+
 export const localJobCancel = define({
   name: 'local.job_cancel',
   effect: 'destructive',
@@ -114,9 +124,7 @@ export const localJobCancel = define({
   input: jobInput,
   run: async ({ id }, actor) => {
     manage(actor);
-    const job = found(await removeJob(id));
-    const sources = job.kind === 'model' ? modelSources(entryOf(job.target)) : isBackend(job.target) ? engineSources(job.target) : [];
-    await dropPartials(sources, partialsDir());
+    await dropPartials(partialSourcesOf(found(await removeJob(id))), partialsDir());
     return { ok: true };
   },
 });
@@ -132,6 +140,7 @@ export const localModelDelete = define({
     const entry = entryOf(model_id);
     if (await activeJob('model', entry.id)) throw new CommandError('conflict', m().localModelBusy);
     await deleteModel(entry);
+    if (serverView().status === 'running') await refreshLocal(actor).catch(nothingLeftToServe);
     return { ok: true };
   },
 });
