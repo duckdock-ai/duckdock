@@ -97,3 +97,12 @@ export const mapSeen = sqliteTable('map_seen', {
 }, (table) => [
   primaryKey({ columns: [table.project_id, table.person] }),
 ]);
+
+export const mapTouch = sqliteTable('map_touch', {
+    project_id: projectId(),
+    task_id: text().notNull(),
+    node_id: text().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.task_id, table.node_id] }),
+  index('map_touch_project').on(table.project_id),
+]);
