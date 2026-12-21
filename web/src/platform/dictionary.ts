@@ -1423,6 +1423,7 @@ export interface Dict {
     mapGroups: string;
     mapRootGroup: string;
     chipsLess: string;
+    chipsMore: (n: number) => string;
     mapLines: string;
     cardUsedBy: (n: number) => string;
     cardUses: (n: number) => string;
