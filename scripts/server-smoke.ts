@@ -22,7 +22,7 @@ const TASK_WITHIN_MS = 180_000;
 const STOP_WITHIN_MS = 15_000;
 const ANY_PORT = 0;
 const FINISHED = ['review', 'done'];
-const FAILED = ['failed', 'stopped', 'cancelled'];
+const FAILED = ['failed', 'stopped', 'cancelled', 'blocked'];
 const noSandbox = process.platform === 'win32';
 
 const home = mkdtempSync(join(tmpdir(), 'duckdock-smoke-home-'));
@@ -107,6 +107,7 @@ async function until<T>(what: string, withinMs: number, check: () => T | null | 
 async function explained<T>(taskId: string, waiting: Promise<T>): Promise<T> {
   try { return await waiting; } catch (e) {
     console.error(JSON.stringify(await duckdock('task.catch_up', { id: taskId }), null, 2));
+    console.error(JSON.stringify(await duckdock('task.report', { id: taskId }), null, 2));
     console.error(JSON.stringify(await duckdock('permission.list', {}), null, 2));
     throw e;
   }
