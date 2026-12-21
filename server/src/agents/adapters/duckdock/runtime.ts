@@ -81,7 +81,7 @@ export interface Workbench { tools: LoopTool[]; notes: string[]; scratch: string
 export async function workbench(spec: RunSpec): Promise<Workbench> {
   const scratch = mkdtempSync(join(spec.env.TMPDIR ?? tmpdir(), 'duckdock-run-'));
   const scope = scopeOf(spec.cwd, [...(spec.isolation?.read ?? []), ...(spec.reads ?? [])], scratch);
-  const proxy = spec.isolation ? await startProxy(async (host) => spec.guard(NETWORK_ASK, { host }, false)) : null;
+  const proxy = spec.isolation ? await startProxy(async (host) => spec.guard(NETWORK_ASK, { host }, false), undefined, { privates: true }) : null;
   const pages = await startProxy(privateReach(spec.guard), undefined, { privates: true });
   const env = agentEnv(spec.env);
   const shells = shellLog(dbSessionStore);

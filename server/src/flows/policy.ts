@@ -113,8 +113,10 @@ export function browserOrigins(hosts: string[], own: number[] = []): string[] {
 }
 export const blockedOrigins = (): string[] => originsOf(LOCAL_ORIGIN_NAMES.flatMap((name) => ownPorts().map((port) => `${name}:${port}`)));
 
+export const PRIVATE_NETWORK = '(private network)';
 export function hostRuleMatches(host: string, rule: string): boolean {
   const { name, port } = hostParts(host);
+  if (rule === PRIVATE_NETWORK) return isPrivateName(name);
   const wanted = hostParts(rule);
   if (isLocalName(wanted.name)) return isLocalName(name) && port !== null && !ownPorts().includes(port) && (wanted.anyPort || wanted.port === port);
   return rule.startsWith('*.') ? name.endsWith(rule.slice(1)) : name === rule;

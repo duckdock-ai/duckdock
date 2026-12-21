@@ -42,7 +42,7 @@ import { askedOutput, contractBrief, contractOf, promptFor } from './stepBrief.j
 import { noteNeeded } from './handoff.js';
 import { CHECK_TIMEOUT_MS, policyOf, runCheck } from './stepPolicy.js';
 import { folderConfinement, runLaunch } from './confinement.js';
-import { guardInsteadOfSandbox } from './unsandboxedReads.js';
+import { guardInsteadOfSandbox } from './unsandboxed.js';
 import { afterOf, browses, mayGuardInsteadOfSandbox, effortOfRun, guardOf, isolationFor, needsOf, runPorts, reachBrief, readsOnly, runIsolated, sandboxEnv, personWaits, subagentBrief, toolsFor, withoutToolsOf } from './agentLimits.js';
 import { present } from '../platform/present.shared.js';
 import { researchModel } from './researchModel.js';
@@ -62,7 +62,7 @@ async function performerOf(run: AgentRun) {
   const runtime = runtimes[runtimeId];
   if (!runtime) throw new Error(m().unknownRuntime(runtimeId));
   const place = placeFor(task, stage, agent, run.at.project);
-  if (mayGuardInsteadOfSandbox(run) && placeRefusal(place, SANDBOX_NEED) !== null) guardInsteadOfSandbox(run, runtime);
+  if (mayGuardInsteadOfSandbox(run) && placeRefusal(place, SANDBOX_NEED) !== null) guardInsteadOfSandbox(run, runtime, readsOnly(run));
   const refused = contractRefusal(runtime, runtimeNeeds(place, needsOf(run))) ?? placeRefusal(place, needsOf(run)) ?? await runtime.refusal?.(connection.id, model);
   if (refused) throw new Error(refused);
   run.place = await openPlace(place);

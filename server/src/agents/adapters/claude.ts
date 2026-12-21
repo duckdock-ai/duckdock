@@ -52,11 +52,12 @@ const readsOf = (isolation: Isolation): { denyRead: string[]; allowRead: string[
   ? { denyRead: [...isolation.shut.folders, ...isolation.shut.loose], allowRead: [...isolation.read, ...isolation.shut.kept] }
   : { denyRead: isolation.denyRead, allowRead: isolation.read });
 const SOCKETS_BY_PATH = 'darwin';
+const TRUST_STORE_SERVICE = 'com.apple.trustd.agent';
 const socketsOf = (sockets: string[]) => (platform() === SOCKETS_BY_PATH ? { allowUnixSockets: sockets } : { allowAllUnixSockets: sockets.length > 0 });
 function sandboxOf(isolation: Isolation): NonNullable<Options['sandbox']> {
   return {
     enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
-    network: { allowedDomains: [], allowLocalBinding: false, ...socketsOf(isolation.local.sockets) },
+    network: { allowedDomains: [], allowLocalBinding: false, ...socketsOf(isolation.local.sockets), ...(isolation.trustStore ? { allowMachLookup: [TRUST_STORE_SERVICE] } : {}) },
     filesystem: { allowWrite: isolation.write, denyWrite: isolation.denyWrite, ...readsOf(isolation) },
   };
 }

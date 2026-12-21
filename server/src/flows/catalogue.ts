@@ -37,10 +37,10 @@ const PUBLISH: Shape = { id: 'publish', category: 'publish', ...ASK_BOTH, risk: 
 const DATABASE: Shape = { id: 'database-drop', category: 'database', ...ASK_BOTH, risk: 'riskDatabaseDrop', remember: false };
 const CLOUD: Shape = { id: 'cloud', category: 'cloud', ...ASK_BOTH, risk: 'riskCloud', remember: false };
 const SYSTEM: Shape = { id: 'system-change', category: 'system', ...ASK_BOTH, risk: 'riskSystemChange', remember: true };
-const TOKEN: Shape = { id: 'cli-token', category: 'secrets', ...ASK_OUTSIDE, risk: 'riskCliToken', remember: false };
-const UPLOAD: Shape = { id: 'upload', category: 'network', ...ASK_OUTSIDE, risk: 'riskUpload', remember: true };
-const REMOTE: Shape = { id: 'remote-copy', category: 'network', ...ASK_OUTSIDE, risk: 'riskRemoteCopy', remember: true };
-const SOCKET: Shape = { id: 'raw-socket', category: 'network', ...ASK_OUTSIDE, risk: 'riskRawSocket', remember: true };
+const TOKEN: Shape = { id: 'cli-token', category: 'secrets', ...ASK_BOTH, risk: 'riskCliToken', remember: false };
+const UPLOAD: Shape = { id: 'upload', category: 'network', ...ASK_BOTH, risk: 'riskUpload', remember: true };
+const REMOTE: Shape = { id: 'remote-copy', category: 'network', ...ASK_BOTH, risk: 'riskRemoteCopy', remember: true };
+const SOCKET: Shape = { id: 'raw-socket', category: 'network', ...ASK_BOTH, risk: 'riskRawSocket', remember: true };
 
 export const CATALOGUE: CatalogueEntry[] = [
   { ...FORCE_PUSH_ENTRY, match: { programs: GIT, words: [['push']], flags: FORCE_PUSH } },
@@ -82,7 +82,7 @@ export const CATALOGUE: CatalogueEntry[] = [
   { id: 'secret-file', category: 'secrets', ...ASK_OUTSIDE, risk: 'riskSecretRead', remember: false, match: { programs: SECRET_READERS, target: 'secret' } },
   { ...TOKEN, match: { programs: ['gh'], words: [['auth'], ['token']] } },
   { ...TOKEN, match: { programs: ['gh'], words: [['auth']], flags: ['--show-token', '-t'] } },
-  { id: 'environment-out', category: 'secrets', ...ASK_OUTSIDE, risk: 'riskEnvironmentOut', remember: false, match: { programs: ['printenv', 'env'], pipedTo: NETWORK_SENDERS } },
+  { id: 'environment-out', category: 'secrets', ...ASK_BOTH, risk: 'riskEnvironmentOut', remember: false, match: { programs: ['printenv', 'env'], pipedTo: NETWORK_SENDERS } },
   { ...UPLOAD, match: { programs: ['curl'], flags: ['-d', '--data', '--data-binary', '--data-urlencode', '-F', '--form', '--json'], values: ['@*', '*=@*'] } },
   { ...UPLOAD, match: { programs: ['curl'], flags: ['-T', '--upload-file'] } },
   { ...UPLOAD, match: { programs: ['wget'], flags: ['--post-file', '--body-file'] } },

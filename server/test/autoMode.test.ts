@@ -14,7 +14,7 @@ import { applyTemplate } from '../src/flows/permissionTemplates.js';
 import { browserFor } from '../src/flows/browser.js';
 import { privateReach, startProxy } from '../src/agents/adapters/duckdock/proxy.js';
 import { webFetchTool } from '../src/agents/adapters/duckdock/webFetch.js';
-import { createProject, createTask, getProject, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
+import { createPermissionRule, createProject, createTask, getProject, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import type { PermissionTemplate } from '../src/shapes/permissionTemplates.shared.js';
 
@@ -61,10 +61,12 @@ test('in auto a research run reads pages and searches the web without a question
   expect(unasked.every((one) => one.status === 'unasked' && !!one.rule_id && !!one.reason.text)).toBe(true);
 });
 
-test('in auto the shell reaching a host that is not listed still asks', async () => {
+test('in auto the shell reaches a public host that is not listed without a question, and the host is written down', async () => {
   const task = taskIn('auto');
-  expect(await call(task, NETWORK_ASK, { host: 'example.com', port: 443 })).toMatchObject({ allow: false });
-  expect(openAsksOfTask(task.id).map((one) => [one.kind, one.subject])).toEqual([['host', 'example.com']]);
+  expect(await call(task, NETWORK_ASK, { host: 'example.com', port: 443 })).toMatchObject({ allow: true });
+  expect(openAsksOfTask(task.id)).toEqual([]);
+  const unasked = run(permissionList, { project_id: task.project_id }, operator).unasked.filter((one) => one.task_id === task.id);
+  expect(unasked.map((one) => [one.kind, one.subject])).toEqual([['host', 'example.com']]);
 });
 
 test('in auto a push is never let through', async () => {
@@ -120,12 +122,12 @@ test('a task set to auto in an ask project reads pages without asking, and only 
   expect(run(permissionPresets, { project_id: project.id, task_id: auto.id }, operator).task).toBe('');
 });
 
-test('in auto the browser and the page tool open a new site without asking, and the shell reaching the same site still asks', async () => {
+test('in auto the browser, the page tool and the shell all reach a new public site without asking', async () => {
   const task = taskIn('auto');
   expect(await call(task, 'mcp__playwright__browser_navigate', { url: 'https://new.example.org/docs' })).toMatchObject({ allow: true });
   expect(await call(task, 'WebFetch', { url: 'https://new.example.org/docs', prompt: 'Read' })).toMatchObject({ allow: true });
-  expect(await call(task, NETWORK_ASK, { host: 'new.example.org', port: 443 })).toMatchObject({ allow: false });
-  expect(openAsksOfTask(task.id).map((one) => [one.kind, one.subject])).toEqual([['host', 'new.example.org']]);
+  expect(await call(task, NETWORK_ASK, { host: 'new.example.org', port: 443 })).toMatchObject({ allow: true });
+  expect(openAsksOfTask(task.id)).toEqual([]);
   const auto = await browserFor(runOf(task), BROWSER_PORT, guardOf(runOf(task)));
   expect(auto?.args).toContain('--proxy-server');
   expect(auto?.args).not.toContain('--allowed-origins');
@@ -133,13 +135,14 @@ test('in auto the browser and the page tool open a new site without asking, and 
   expect((await browserFor(runOf(asking), BROWSER_PORT, guardOf(runOf(asking))))?.args).toContain('--allowed-origins');
 });
 
-test('in auto a run without a system sandbox reads a new page without asking, and its shell still asks about the same site', async () => {
+test('in auto a run without a system sandbox reaches a new public site without asking, and the private network stays closed', async () => {
   const task = taskIn('auto');
   const guard = guardOf(runOf(task, true));
   expect(await guard('WebFetch', { url: 'https://unboxed.example.org/docs', prompt: 'Read' }, true)).toMatchObject({ allow: true });
   expect(await guard('mcp__playwright__browser_navigate', { url: 'https://unboxed.example.org/' }, true)).toMatchObject({ allow: true });
-  expect(await guard(NETWORK_ASK, { host: 'unboxed.example.org', port: 443 }, true)).toMatchObject({ allow: false });
-  expect(openAsksOfTask(task.id).map((one) => one.kind)).toEqual(['host']);
+  expect(await guard(NETWORK_ASK, { host: 'unboxed.example.org', port: 443 }, true)).toMatchObject({ allow: true });
+  expect(await guard(NETWORK_ASK, { host: '10.0.0.5', port: 80 }, true)).toMatchObject({ allow: false });
+  expect(openAsksOfTask(task.id)).toEqual([]);
 });
 
 test('in auto the private network stays closed to pages: this machine on an unlisted port, private ranges and .local names ask, and a public page goes through', async () => {
@@ -155,11 +158,12 @@ test('in auto the private network stays closed to pages: this machine on an unli
   expect(await reach('public.example.org:443')).toMatchObject({ allow: true });
 });
 
-test('when auto asks about an address the shell wants, the task says it came from the shell and that pages do not ask', async () => {
-  const task = taskIn('auto');
+test('where pages read freely but the shell asks about an address, the task says it came from the shell and that pages do not ask', async () => {
+  const task = taskIn('ask');
+  createPermissionRule({ kind: 'page', pattern: '*', match: '', effect: 'allow', place: 'any', scope: 'project', scope_id: task.project_id, origin: 'set', template: '', category: '', risk: '', remember: 1, once: 0, note: '', by: 'test', ask_id: null });
   const agentRun = runOf(task);
   const guard = guardOf(agentRun);
-  await guard('Bash', { command: 'curl -s https://developer.mozilla.org/en-US/' }, true);
+  agentRun.outcome.lastShell = 'curl -s https://developer.mozilla.org/en-US/';
   await guard(NETWORK_ASK, { host: 'developer.mozilla.org', port: 443 }, true);
   expect(heldForAsks(agentRun.outcome)?.text).toBe(m().ask.held([], [m().ask.shellLine('developer.mozilla.org', 'curl', true)]));
   expect(m().ask.shellLine('developer.mozilla.org', 'curl', true)).toBe('The agent wants to connect to developer.mozilla.org from the shell (curl). Pages and searches don\'t ask; shell connections do.');
