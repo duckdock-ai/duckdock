@@ -31,7 +31,7 @@ export async function startInstance(checkout: string, home: string): Promise<Ins
   const log = openSync(logFile, 'a');
   const child = spawn('bun', ['src/index.ts'], {
     cwd: join(checkout, 'server'),
-    env: hostEnv({ DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port), DUCKDOCK_WEB_PORT: String(await freePort()) }),
+    env: hostEnv({ DUCKDOCK_HOME: home, DUCKDOCK_PORT: String(port), DUCKDOCK_WEB_PORT: String(await freePort()), DUCKDOCK_NO_DIALOGS: '1' }),
     stdio: ['ignore', log, log],
     detached: true,
   });

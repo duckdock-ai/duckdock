@@ -6,6 +6,7 @@ import '../src/flows/dispatcher.js';
 import { addEvent, addSkillChange, createPipeline, createProject, endRunRow, flowStore, getTask, listNotices, newId, RUN_KIND, confirmMemory, saveMemory, setTask, startRunRow } from '../src/db.js';
 import { run, type Actor } from '../src/platform/command.js';
 import { taskCreate } from '../src/tasks/taskCommands.js';
+import { logDecision } from '../src/tasks/decisionLog.js';
 import { notifySave, notifySettings } from '../src/notify/notifyCommands.js';
 import { digestBrief, digestOf, digestText, grounded } from '../src/notify/digest.js';
 import { waitingCount } from '../src/notify/report.shared.js';
@@ -68,6 +69,19 @@ test('a task that waits, stops or finishes raises a notice of its kind', () => {
   const kinds = listNotices(50).filter((n) => n.task_id === task.id).map((n) => [n.kind, n.closed === null]);
   expect(kinds).toContainEqual(['stopped', false]);
   expect(kinds).toContainEqual(['merged', true]);
+});
+
+test('a task the person accepted raises no merged notice, so the bell clears when the decision is made', () => {
+  const task = run(taskCreate, { project_id: project.id, title: 'Accepted by the person', pipeline: flow.id, route_reason: 'a change' }, lead);
+  setTask(task.id, { status: 'running' });
+  setTask(task.id, { status: 'review' });
+  const waiting = getTask(task.id);
+  if (!waiting) throw new Error('the task is gone');
+  logDecision({ task: waiting, kind: 'accepted', actor: operator });
+  setTask(task.id, { status: 'ready' });
+  setTask(task.id, { status: 'running' });
+  setTask(task.id, { status: 'done' });
+  expect(listNotices(50).filter((n) => n.task_id === task.id && n.closed === null)).toEqual([]);
 });
 
 test('the digest counts knowledge waiting for confirmation among what waits, as the For me heading does', () => {

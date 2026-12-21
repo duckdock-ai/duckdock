@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chatImagesDir } from '../platform/files.js';
+import { DUCKDOCK_HOME } from '../platform/home.js';
 import { Looking } from './chatLooking.js';
 import { CommandError, type PersonRef } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -15,6 +15,7 @@ const TYPE_OF_EXTENSION = new Map(Object.entries(PICTURE_TYPES).map(([type, ext]
 const TEXT_TYPE = 'text/plain';
 const ATTACHED_TEXT_CHARS = 200_000;
 const NUL = 0;
+export const chatImagesDir = () => { const dir = join(DUCKDOCK_HOME, 'chat-images'); mkdirSync(dir, { recursive: true }); return dir; };
 
 const textOf = (bytes: Buffer): string | null => {
   if (bytes.includes(NUL)) return null;

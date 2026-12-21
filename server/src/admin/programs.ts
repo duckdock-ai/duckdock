@@ -64,4 +64,4 @@ function languagesStep(): SetupStep {
   return { id: 'languages', required: false, title: words.languages, checkable: false, state: SETUP_STATE.done, value: words.languagesFound(found.join(', ')), hint: '', benefit: words.languagesBenefit, fix: null, items };
 }
 
-export const machineSteps = async (): Promise<SetupStep[]> => [await gitStep(), await modelsStep(), browserStep(), languagesStep()];
+export const machineSteps = async (): Promise<SetupStep[]> => [...(await Promise.all([gitStep(), modelsStep()])), browserStep(), languagesStep()];

@@ -27,7 +27,7 @@ const noSandbox = process.platform === 'win32';
 const home = mkdtempSync(join(tmpdir(), 'duckdock-smoke-home-'));
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-smoke-repo-'));
 const port = String(await freePort());
-const env = { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: port, DUCKDOCK_WEB_PORT: String(await freePort()), NO_COLOR: '1' };
+const env = { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: port, DUCKDOCK_WEB_PORT: String(await freePort()), DUCKDOCK_NO_DIALOGS: '1', NO_COLOR: '1' };
 
 function step(title: string): void { console.log(`\nsmoke: ${title}`); }
 function fail(message: string): never { throw new Error(message); }
@@ -83,6 +83,20 @@ async function duckdock(name: string, input: Record<string, unknown> = {}): Prom
 
 const SetupStep = z.object({ id: z.string(), state: z.string(), value: z.string().optional() });
 const Setup = z.object({ ready: z.boolean(), steps: z.array(SetupStep) });
+const SETUP_TIMED = 2;
+async function timedSetup(recheck: boolean): Promise<number> {
+  const started = performance.now();
+  const reply = await fetch(`http://127.0.0.1:${port}/api/setup${recheck ? '?recheck=true' : ''}`, { headers: ownKey() });
+  Setup.parse(await reply.json());
+  return Math.round(performance.now() - started);
+}
+async function timeSetup(): Promise<void> {
+  for (let round = 1; round <= SETUP_TIMED; round++) {
+    const plain = await timedSetup(false);
+    const recheck = await timedSetup(true);
+    console.log(`smoke: setup.status took ${plain} ms, with recheck ${recheck} ms (round ${round})`);
+  }
+}
 const stepState = async (id: string) => Setup.parse(await duckdock('setup.status', {})).steps.find((one) => one.id === id)?.state;
 const Made = z.object({ id: z.string() }).loose();
 const Agent = z.object({ id: z.string(), seed: z.string().nullable().optional(), read_only: z.number().optional() }).loose();
@@ -134,6 +148,9 @@ let failure: unknown = null;
 try {
   step('the server starts on a fresh data folder');
   await until('the server to answer', READY_WITHIN_MS, async () => ((await answers()) ? true : null));
+
+  step('how long the setup status takes, read and rechecked');
+  await timeSetup();
 
   step('first run: git is found, no model connection yet');
   if ((await stepState('git')) !== 'done') fail('setup.status does not find git');

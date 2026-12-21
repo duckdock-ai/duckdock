@@ -28,7 +28,7 @@ function waitingFor(person: string): Waiting[] {
     const w = addressedTo(t, person);
     if (!w) return [];
     const { held, work } = taskReport(t);
-    const why = (held?.text ?? work?.summary ?? '').replace(/\s+/g, ' ').trim().slice(0, WHY_CHARS);
+    const why = (held?.text ?? (w.why || work?.summary) ?? '').replace(/\s+/g, ' ').trim().slice(0, WHY_CHARS);
     return [{ id: t.id, project_id: t.project_id, project: getProject(t.project_id)?.name ?? '', title: t.title, kind: w.kind, why, since: t.updated }];
   }).sort((a, b) => a.since - b.since);
 }

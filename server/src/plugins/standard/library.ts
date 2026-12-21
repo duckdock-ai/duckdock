@@ -1,8 +1,8 @@
-import { addRunPartSource } from '../../flows/extensionPoints.js';
+import { addPluginAgentSource, addRunPartSource } from '../../flows/extensionPoints.js';
 import { z } from 'zod';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join } from 'node:path';
-import { getSetting, setSetting } from '../../db.js';
+import { getSetting, listPipelines, setSetting } from '../../db.js';
 import { DUCKDOCK_HOME } from '../../platform/home.js';
 import { announce } from '../../platform/bus.js';
 import { CommandError, define } from '../../platform/command.js';
@@ -15,6 +15,7 @@ import { open, seal } from '../../agents/connections.js';
 import { checkedValues } from '../../platform/fieldCheck.js';
 import { fieldsOf } from '../../platform/fields.shared.js';
 import { runPartsOf, type RunParts } from './runParts.js';
+import { namespaced } from '../../agents/adapters/pluginParts.js';
 import { describedOf, type Described } from '../described.js';
 import { textOf } from '../../platform/jsonish.shared.js';
 import { reachOf, type PartReach } from './reach.js';
@@ -245,9 +246,11 @@ export const standardList = define({
     const shown = existsSync(one.path) ? shownOf(one.path, placeholderEntry(one)) : null;
     const filled = { ...one.settings, ...secretsOf(secrets) };
     const missing = shown?.settingsSchema ? fieldsOf(shown.settingsSchema, 'en').filter((field) => field.required && (filled[field.id] === undefined || filled[field.id] === '')).map((field) => field.id) : [];
-    return { ...one, ...(shown ?? {}), secretsSet: Object.keys(secretsOf(secrets)), missing };
+    return { ...one, ...(shown ?? {}), secretsSet: Object.keys(secretsOf(secrets)), missing, agentsBlocked: shown?.agents.length && one.enabled ? stepsWithoutSubagents() : [] };
   }),
 });
+
+const stepsWithoutSubagents = (): { pipeline: string; step: string }[] => listPipelines().flatMap((pipeline) => pipeline.stages.filter((stage) => stage.limits?.subagents === 0).map((stage) => ({ pipeline: pipeline.name, step: stage.name })));
 
 function installedOne(id: string): Installed {
   const one = installedPlugins().find((p) => p.id === id);
@@ -354,4 +357,6 @@ export function pluginConfigsFor(projectId: string, trying: string[] = []): Reco
   return Object.fromEntries(enabledFor(projectId, trying).filter((one) => Object.keys(one.settings).length || one.secrets).map((one) => [`${one.name}@${LOCAL_PLUGIN}`, { options: { ...one.settings, ...secretsOf(one.secrets) } }]));
 }
 
+const pluginAgentNames = (projectId: string): string[] => pluginRunParts(projectId).agents.map(namespaced);
+addPluginAgentSource(pluginAgentNames);
 addRunPartSource((projectId) => ({ plugins: enabledPluginPaths(projectId), pluginConfigs: pluginConfigsFor(projectId), pluginParts: pluginRunParts(projectId) }));

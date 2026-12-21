@@ -6,7 +6,7 @@ import { stepStarted } from './flow.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
 import { AgentRun } from './agentRun.js';
-import { EVIDENCE_SOURCE, OPEN_FIELD, recordEvidence } from './evidence.js';
+import { EVIDENCE_SOURCE, ITEMS_FIELD, OPEN_FIELD, recordEvidence } from './evidence.js';
 import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 
 export const PROPOSED_DETAIL = 'proposed';
@@ -61,12 +61,17 @@ export async function reportLinksChecked(task: Task, run: AgentRun): Promise<voi
   const now = getTask(task.id) ?? task;
   const missing = { tasks: missingTasks(now, tasks), files: await missingFiles(run, now, files), commands: missingCommands(run, now, commands) };
   const open = missing.tasks.length + missing.files.length + missing.commands.length;
-  await recordEvidence({ task: now, project: run.at.project, kind: EVIDENCE_KIND.links, step: run.at.stage.name, source: EVIDENCE_SOURCE.worker, status: open ? 'failed' : 'passed', data: { claimed: { tasks, files, commands }, missing, [OPEN_FIELD]: open } });
+  await recordEvidence({ task: now, project: run.at.project, kind: EVIDENCE_KIND.links, step: run.at.stage.name, source: EVIDENCE_SOURCE.worker, status: open ? 'failed' : 'passed', data: { claimed: { tasks, files, commands }, missing, [OPEN_FIELD]: open, [ITEMS_FIELD]: [...missing.files, ...missing.commands, ...missing.tasks] } });
   if (open) addEvent(task.id, 'system', 'dock', m().reportLinksMissing(missing), { runId: run.state.runId });
 }
 
-export function claimsBrief(taskId: string): string {
+export type Unfound = z.infer<typeof missingShape>['missing'];
+export function unfoundLinks(taskId: string): Unfound | null {
   const last = evidenceOfTask(taskId).find((row) => row.kind === EVIDENCE_KIND.links && !row.stale);
-  const said = last?.status === 'failed' ? readJson(last.data, missingShape) : null;
-  return said ? m().claimsUnbacked(m().reportLinksMissing(said.missing)) : '';
+  return last?.status === 'failed' ? readJson(last.data, missingShape)?.missing ?? null : null;
+}
+
+export function claimsBrief(taskId: string): string {
+  const missing = unfoundLinks(taskId);
+  return missing ? m().claimsUnbacked(m().reportLinksMissing(missing)) : '';
 }

@@ -28,7 +28,6 @@ import { elapsedNotes } from '../turnsNotice.js';
 import type { ModelPort, Part } from './transcript.js';
 import type { Search } from './webSearch.js';
 import { withFee } from '../../webSearch.js';
-import { ANTHROPIC_PICTURE_EDGE } from '../../anthropicApi.js';
 
 const anyInput = z.record(z.string(), z.unknown());
 
@@ -114,7 +113,6 @@ export async function workbench(spec: RunSpec): Promise<Workbench> {
 export const duckdock: AgentRuntime = {
   id: DUCKDOCK_RUNTIME,
   label: 'DuckDock',
-  pictureEdge: (connectionId) => directApiOf(getConnection(connectionId))?.pictureEdge ?? ANTHROPIC_PICTURE_EDGE,
   forks: true,
   ownTools: true,
   guardsEveryCall: true,

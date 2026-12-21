@@ -20,7 +20,7 @@ export interface BuildNeed { missing: ('modules' | 'build')[]; steps: string[] }
 interface Prepared { ok: boolean; steps: { command: string; ok: boolean; output: string }[] }
 interface Market { name: string; source: string; owner: string; description: string; plugins: number }
 export interface Offered { described?: Described; marketplace: string; name: string; description: string; version: string; category: string; installed: boolean; supported: boolean }
-export interface Installed extends Partial<Contents> { installed?: number; sha?: string; id: string; name: string; marketplace: string; version: string; dialect: string; enabled: boolean; projects: 'all' | string[]; settingsSchema?: Record<string, unknown> | null; settings?: Record<string, unknown>; secretsSet?: string[]; missing?: string[] }
+export interface Installed extends Partial<Contents> { installed?: number; sha?: string; id: string; name: string; marketplace: string; version: string; dialect: string; enabled: boolean; projects: 'all' | string[]; settingsSchema?: Record<string, unknown> | null; settings?: Record<string, unknown>; secretsSet?: string[]; missing?: string[]; agentsBlocked?: { pipeline: string; step: string }[] }
 
 export function useLibrary(notify: Notify) {
   const [markets, setMarkets] = useState<Market[]>([]);
@@ -107,6 +107,7 @@ export function InstalledControls({ plugin, projectId, onChange, notify }: { plu
         <Button size="sm" variant="ghost" label={t.standard.remove} onClick={() => turn('standard.remove', {})} />
       </div>
       {!!plugin.missing?.length && <Text type="supporting" color="secondary">{t.standard.missing(plugin.missing.join(', '))}</Text>}
+      {!!plugin.agentsBlocked?.length && <Text type="supporting" color="secondary">{t.standard.agentsBlocked(plugin.agentsBlocked.map((one) => t.standard.stepIn(one.pipeline, one.step)).join(', '))}</Text>}
       <BuildNotice plugin={plugin} projectId={projectId} onChange={onChange} notify={notify} />
       {configuring && plugin.settingsSchema && <ConfigureDialog plugin={plugin} schema={plugin.settingsSchema} onClose={() => setConfiguring(false)} onDone={() => { setConfiguring(false); onChange(); }} notify={notify} />}
     </>

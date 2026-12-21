@@ -24,7 +24,6 @@ import { portOf, proxyEnv } from './duckdock/shellTool.js';
 import type { Pulse } from '../pulse.shared.js';
 import { NETWORK_ASK, RESULT_OUTPUT_CHARS, RESULT_TEXT_CHARS, SUMMARY_CHARS, type AgentEvent, type AgentRuntime, type Isolation, type RunSpec, SANDBOXED_NEEDS, type RuntimeNeed, madeNames, throughPlace } from './types.js';
 import { programRuns } from '../../people/auth.js';
-import { OPENAI_PICTURE_EDGE } from '../openaiApi.js';
 
 const STDERR_TAIL_CHARS = 2000;
 const CODEX_SHELL = 'Bash';
@@ -63,8 +62,6 @@ const SPAWN = 'spawn_agent';
 const kindOfTool = (tool: string): CallKind | null => TOOL_KINDS[tool] ?? (tool.startsWith(MCP_PREFIX) ? 'tool' : null);
 const kindOfItem = (it: z.infer<typeof item>): CallKind | null => (it.type === 'collab_tool_call' ? (it.tool === SPAWN ? 'agent' : null) : ITEM_KINDS[it.type ?? ''] ?? null);
 
-const imageArgs = (spec: RunSpec): string[] => (spec.images ?? []).flatMap((picture) => (picture.path ? ['--image', picture.path] : []));
-
 export const skillPlaceOf = (spec: RunSpec): SkillPlace => ({ projectDir: spec.cwd, ...(spec.sessionId ? { sessionId: spec.sessionId } : {}), ...(spec.effort ? { effort: spec.effort } : {}) });
 
 export function argsFor(spec: RunSpec, toolArgs: string[], hook: string, skills: SkillRef[] = spec.pluginParts?.skills ?? []): string[] {
@@ -76,7 +73,7 @@ export function argsFor(spec: RunSpec, toolArgs: string[], hook: string, skills:
   ];
   return spec.sessionId
     ? ['exec', 'resume', spec.sessionId, '--json', ...settings, prompt]
-    : ['exec', '--json', ...settings, ...(spec.model ? ['--model', spec.model] : []), ...imageArgs(spec), prompt];
+    : ['exec', '--json', ...settings, ...(spec.model ? ['--model', spec.model] : []), prompt];
 }
 
 function completedEvents(it: z.infer<typeof item>, ms: number | undefined): AgentEvent[] {
@@ -213,7 +210,6 @@ const codexMeets = (need: RuntimeNeed): boolean => {
 export const codex: AgentRuntime = {
   id: 'codex',
   label: 'Codex CLI',
-  pictureEdge: () => OPENAI_PICTURE_EDGE,
   available: () => programRuns('codex'),
   meets: codexMeets,
   searches: (_connectionId, _model, isolated) => !isolated,

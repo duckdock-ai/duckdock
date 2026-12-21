@@ -24,7 +24,7 @@ import { MeContext } from '../settings/People.ee';
 const TICK_MS = 30_000;
 const SHOWN_PARTS: StatePart[] = ['knowledge', 'changes'];
 const CHANGES_SHOWN = 8;
-const WAIT_TONES: Record<WaitKind, 'purple' | 'orange' | 'red' | 'blue'> = { repeated: 'red', stopped: 'red', question: 'blue', held: 'orange', accept: 'purple', start: 'blue' };
+const WAIT_TONES: Record<WaitKind, 'purple' | 'orange' | 'red' | 'blue'> = { repeated: 'red', stopped: 'red', question: 'blue', held: 'orange', unfinished: 'orange', unreported: 'orange', accept: 'purple', start: 'blue' };
 const CHANGE_ICONS: Record<ChangeKind, IconName> = { done: 'board', decision: 'memory', diagram: 'pipelines' };
 
 interface Acts { openTask: (id: string) => void; openDiagram: (id: string) => void; projectId: string }
@@ -155,11 +155,10 @@ function TaskRow({ task, state, acts }: { task: Task; state: State; acts: Acts }
   const tail = task.waiting ? <WaitBadge task={task} /> : task.status === 'running' ? <Text type="supporting" color="secondary" maxLines={1}>{agent?.name ?? stage?.name ?? ''}</Text> : null;
   return (
     <li>
-      <button type="button" className="state-row" onClick={() => acts.openTask(task.id)}>
+      <button type="button" className="state-row state-task" title={task.title} onClick={() => acts.openTask(task.id)}>
         <StatusMark status={task.status} label={t.status[task.status].title} />
-        <span className="state-row-text"><Text maxLines={1}>{task.title}</Text></span>
-        <ProjectBadge id={task.project_id} home={acts.projectId} />
-        {tail}
+        <span className="state-row-text"><Text maxLines={2}>{task.title}</Text></span>
+        <span className="state-row-tail"><ProjectBadge id={task.project_id} home={acts.projectId} />{tail}</span>
       </button>
     </li>
   );
@@ -239,11 +238,11 @@ function AgentsNow({ running, state, slots, acts }: { running: Task[]; state: St
           const { stage, agent } = taskRoute(task, state);
           return (
             <li key={task.id}>
-              <button type="button" className="state-row state-agent" onClick={() => acts.openTask(task.id)}>
+              <button type="button" className="state-row state-agent" title={task.title} onClick={() => acts.openTask(task.id)}>
                 {agent ? <Blob look={lookOf(agent)} size={22} busy saying={task.activity} /> : <StatusMark status="running" label={t.status.running.title} />}
                 <span className="state-row-text">
                   <Text weight="medium" maxLines={1}>{agent?.name ?? words.dock}</Text>
-                  <span className="state-agent-task"><Text type="supporting" maxLines={1}>{task.title}</Text><ProjectBadge id={task.project_id} home={acts.projectId} /></span>
+                  <span className="state-agent-task"><Text type="supporting" maxLines={2}>{task.title}</Text><ProjectBadge id={task.project_id} home={acts.projectId} /></span>
                   <Text type="supporting" color="secondary" maxLines={1}>{[stage?.name, elapsed(task.run_started, now, t), task.activity].filter(Boolean).join(' · ')}</Text>
                 </span>
               </button>

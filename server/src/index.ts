@@ -45,6 +45,7 @@ import './agents/registryCommands.js';
 import './here/hereCommands.js';
 import './plugins/standard/upload.js';
 import './admin/measureCommands.js';
+import './local/localCommands.js';
 import './admin/processCommands.js';
 import './admin/contextCommands.js';
 import './admin/changeCommands.js';

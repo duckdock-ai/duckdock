@@ -1168,6 +1168,8 @@ export interface Dict {
     configureHint: string;
     secretsKept: (keys: string) => string;
     missing: (keys: string) => string;
+    agentsBlocked: (steps: string) => string;
+    stepIn: (pipeline: string, step: string) => string;
     install: string;
     installed: (name: string) => string;
     inProject: string;
@@ -2441,6 +2443,16 @@ export interface Dict {
         reply: string;
         placeholder: string;
       };
+      unfinished: {
+        title: string;
+        reply: string;
+        placeholder: string;
+      };
+      unreported: {
+        title: string;
+        reply: string;
+        placeholder: string;
+      };
       repeated: {
         title: string;
         reply: string;
@@ -2647,6 +2659,8 @@ export interface Dict {
     evidenceOpen: (n: number) => string;
     evidenceLinksMissing: (n: number) => string;
     evidenceLinksFound: string;
+    evidenceSpot: string;
+    claimedCheck: (passed: boolean, ran: boolean) => string;
     evidenceOn: (head: string, uncommitted: boolean) => string;
     evidenceUncommittedTip: string;
     evidenceMissing: string;
@@ -2733,15 +2747,6 @@ export interface Dict {
     tabDiff: string;
     tabShots: (count: number) => string;
     noShots: string;
-    picturesAttached: (n: number) => string;
-    pictureLarge: (n: number) => string;
-    pictureOf: (n: number, total: number) => string;
-    pictureSize: (width: number, height: number) => string;
-    picturePrevious: string;
-    pictureNext: string;
-    pictureScale: string;
-    pictureFitWidth: string;
-    pictureFullSize: string;
     noChanges: string;
     diffFailed: (message: string) => string;
     placeholderReview: string;
@@ -3867,6 +3872,31 @@ export interface Dict {
     failed: string;
   };
   models: {
+    local: {
+      title: string;
+      hint: string;
+      machine: { gpu: (gpu: string, memory: string, ram: string) => string; unified: (chip: string, memory: string) => string; processor: (processor: string, ram: string) => string; usable: (memory: string) => string; unknown: string };
+      recommended: string;
+      reasons: { 'best-quality-resident': string; 'speed-gated-quality': string };
+      none: { title: string; detail: (memory: string) => string };
+      verdicts: { gpu_large: string; gpu: string; ram: string; none: string };
+      unifiedVerdicts: { gpu_large: string; gpu: string };
+      speeds: { fast: string; steady: string; slow: string };
+      why: { fits: (need: string, weights: string, window: string, usable: string) => string; onDisk: (table: string) => string; ram: (need: string, usable: string) => string; none: (need: string, usable: string, ram: string) => string; noneShared: (need: string, usable: string) => string };
+      facts: (size: string, window: string) => string;
+      licenseOpens: string;
+      showBigger: (count: number) => string;
+      hideBigger: string;
+      readLicense: string;
+      size: (download: string) => string;
+      sizeLoaded: (memory: string, download: string) => string;
+      windowFull: (window: string) => string;
+      windowGrows: (start: string, native: string) => string;
+      gb: (amount: string) => string;
+      tokensK: (count: number) => string;
+      tokensM: (count: number) => string;
+      loading: string;
+    };
     subtitle: string;
     connected: string;
     add: string;
@@ -4367,6 +4397,12 @@ export interface Dict {
     claims: string;
     claimsHint: string;
     noClaims: string;
+    unfound: string;
+    unfoundKinds: {
+      files: string;
+      commands: string;
+      tasks: string;
+    };
     confirmed: {
       passed: string;
       failed: string;
