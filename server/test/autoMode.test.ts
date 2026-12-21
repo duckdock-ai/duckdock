@@ -11,7 +11,9 @@ import { run } from '../src/platform/command.js';
 import { NETWORK_ASK } from '../src/agents/adapters/types.js';
 import { permissionList, permissionPresets, permissionTemplateApply } from '../src/flows/permissionCommands.js';
 import { applyTemplate } from '../src/flows/permissionTemplates.js';
-import { browserFor, privateReach } from '../src/flows/browser.js';
+import { browserFor } from '../src/flows/browser.js';
+import { privateReach, startProxy } from '../src/agents/adapters/duckdock/proxy.js';
+import { webFetchTool } from '../src/agents/adapters/duckdock/webFetch.js';
 import { createProject, createTask, getProject, openAsksOfTask, updateProject, type Stage, type Task } from '../src/db.js';
 import { runSpend } from '../src/agents/runSpend.js';
 import type { PermissionTemplate } from '../src/shapes/permissionTemplates.shared.js';
@@ -161,4 +163,22 @@ test('when auto asks about an address the shell wants, the task says it came fro
   await guard(NETWORK_ASK, { host: 'developer.mozilla.org', port: 443 }, true);
   expect(heldForAsks(agentRun.outcome)?.text).toBe(m().ask.held([], [m().ask.shellLine('developer.mozilla.org', 'curl', true)]));
   expect(m().ask.shellLine('developer.mozilla.org', 'curl', true)).toBe('The agent wants to connect to developer.mozilla.org from the shell (curl). Pages and searches don\'t ask; shell connections do.');
+});
+
+test('a page name that resolves public at the check and private at the fetch is refused: the address checked is the address used', async () => {
+  const inside = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('the secret of this machine') });
+  const answers = [[{ address: '93.184.215.14' }], [{ address: '127.0.0.1' }]];
+  const asked: string[] = [];
+  const guard = async (tool: string, input: Record<string, unknown>) => { asked.push(`${tool} ${String(input.host)}`); return { allow: false, reason: 'not listed' }; };
+  const resolve = async () => answers.shift() ?? [];
+  const proxy = await startProxy(privateReach(guard), undefined, { privates: true, resolve });
+  const read = webFetchTool(proxy.url);
+  const signal = new AbortController().signal;
+  expect((await resolve()).map((one) => one.address)).toEqual(['93.184.215.14']);
+  const second = await read.run({ url: `http://rebind.example.org:${inside.port}/` }, signal);
+  expect(second.text).not.toContain('the secret of this machine');
+  expect(second.isError).toBe(true);
+  expect(asked).toEqual([`${NETWORK_ASK} localhost:${inside.port}`]);
+  proxy.close();
+  void inside.stop(true);
 });

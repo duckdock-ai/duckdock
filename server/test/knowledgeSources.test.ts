@@ -14,7 +14,7 @@ import { emptyOutcome } from '../src/flows/runtools.js';
 import { run } from '../src/platform/command.js';
 import { announce } from '../src/platform/lifecycle.js';
 
-setSetting('knowledge_terms_model', '');
+setSetting('service_terms_model', '');
 
 const FIXTURES = join(import.meta.dir, 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };

@@ -818,12 +818,14 @@ export interface Dict {
   processFile: {
     title: string;
     hint: string;
-    statusLabel: string;
-    notKept: (path: string) => string;
-    inStep: (path: string) => string;
-    differ: (path: string) => string;
-    fileSide: (who: string) => string;
-    settingsSide: (who: string) => string;
+    statusMissing: (path: string) => string;
+    statusSame: (path: string) => string;
+    statusDiffer: string;
+    missingHint: string;
+    sameHint: string;
+    fileFact: (when: string) => string;
+    settingsFact: (when: string) => string;
+    by: (who: string, when: string) => string;
     notCommitted: string;
     takeFile: string;
     writeSettings: string;
@@ -1000,11 +1002,7 @@ export interface Dict {
     runsHere: string;
   };
   modelRoles: {
-    title: string;
-    hint: string;
-    off: string;
     automatic: string;
-    change: string;
     leadRuntime: string;
     leadRuntimeHint: string;
     notInstalled: (name: string) => string;
@@ -1017,14 +1015,6 @@ export interface Dict {
         name: string;
         about: string;
       };
-      doubt: {
-        name: string;
-        about: string;
-      };
-      terms: {
-        name: string;
-        about: string;
-      };
     };
   };
   serviceModels: {
@@ -1032,15 +1022,14 @@ export interface Dict {
     hint: string;
     same: {
       lead: string;
-      terms: string;
       run: string;
     };
     accountHint: string;
     sameAccount: {
       lead: string;
-      terms: string;
       run: string;
     };
+    off: string;
     roles: {
       writing: {
         name: string;
@@ -1071,6 +1060,14 @@ export interface Dict {
         about: string;
       };
       research: {
+        name: string;
+        about: string;
+      };
+      terms: {
+        name: string;
+        about: string;
+      };
+      doubt: {
         name: string;
         about: string;
       };
@@ -2553,7 +2550,13 @@ export interface Dict {
     epicAddHint: string;
     epicDone: (done: number, all: number) => string;
     epicInProject: (project: string, done: number, all: number) => string;
-    brief: { title: string; objective: string; deliver: string; scope: string; check: string; edit: string; hints: { objective: string; deliver: string; scope: string; check: string } };
+    brief: {
+      title: string; objective: string; deliver: string; scope: string; check: string; edit: string;
+      hints: { objective: string; deliver: string; scope: string; check: string };
+      named: { objective: string; deliver: string; scope: string; check: string };
+      add: string;
+      addMissing: (parts: string[]) => string;
+    };
     propCriteria: string;
     criterionAdd: string;
     criterionHint: string;

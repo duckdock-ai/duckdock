@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { askService } from '../agents/ask.js';
-import { roleRun } from '../settings/config.js';
+import { serviceRun } from '../settings/config.js';
 import { getProject, getTask, RUN_KIND, runsSince, taskCriteria, type Project, type Task } from '../db.js';
 import { CommandError, define } from '../platform/command.js';
 import { taskDiff } from '../platform/git.js';
@@ -44,7 +44,7 @@ function asked(task: Task, change: string, claim: string): string {
 
 async function doubted(project: Project, task: Task, claim: string): Promise<string> {
   const change = await taskDiff(project, task).catch(() => '');
-  const role = roleRun('doubt');
+  const role = serviceRun('doubt');
   const answer = await askService({ kind: RUN_KIND.doubt, projectId: project.id, taskId: task.id, agent: DOUBTER }, { system: SYSTEM, prompt: asked(task, change, claim), model: role.model || undefined, connectionId: role.connectionId });
   return answer.text;
 }

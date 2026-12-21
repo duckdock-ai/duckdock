@@ -21,7 +21,7 @@ const MS_IN_SECOND = 1000;
 const LOCAL_NAMES = 'localhost,127.0.0.1,::1';
 const KEY_NAMES = /^(ANTHROPIC_|OPENAI_|CLAUDE_CODE_OAUTH_TOKEN$)/;
 
-export interface ShellPlace { scope: Scope; env: Record<string, string>; isolation: Isolation | null; proxy: string | null; processes?: ProcessLog | undefined; localPorts?: (() => number[]) | undefined; at?: RunsAt | undefined }
+export interface ShellPlace { scope: Scope; env: Record<string, string>; isolation: Isolation | null; proxy: string | null; pages?: string | null; processes?: ProcessLog | undefined; localPorts?: (() => number[]) | undefined; at?: RunsAt | undefined }
 
 export const proxyEnv = (url: string): Record<string, string> => ({ HTTP_PROXY: url, HTTPS_PROXY: url, http_proxy: url, https_proxy: url, NO_PROXY: LOCAL_NAMES, no_proxy: LOCAL_NAMES });
 export function shellEnv(place: ShellPlace): Record<string, string> {

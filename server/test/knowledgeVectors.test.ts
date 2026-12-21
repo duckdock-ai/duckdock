@@ -11,7 +11,7 @@ import { searchKnowledge } from '../src/knowledge/search.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { embedderSettings } from '../src/settings/config.js';
 
-setSetting('knowledge_terms_model', '');
+setSetting('service_terms_model', '');
 
 const DIMENSIONS = 8;
 const REFUSED_WORD = 'unembeddable';

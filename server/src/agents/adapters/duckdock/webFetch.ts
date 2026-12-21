@@ -65,8 +65,8 @@ const fetchInput = z.object({
   url: z.string().url().describe('The full http or https address to read'),
 });
 
-async function fetched(url: string, signal: AbortSignal): Promise<ToolAnswer> {
-  const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]) });
+async function fetched(url: string, through: string | null, signal: AbortSignal): Promise<ToolAnswer> {
+  const response = await fetch(url, { redirect: 'manual', ...(through ? { proxy: through } : {}), signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]) });
   if (response.status >= REDIRECT_FIRST && response.status <= REDIRECT_LAST) {
     const to = response.headers.get('location');
     return { text: to ? `The page moved to ${new URL(to, url).href}. Call WebFetch with that address to read it.` : `The page answered ${response.status} without an address.`, isError: !to };
@@ -79,8 +79,8 @@ async function fetched(url: string, signal: AbortSignal): Promise<ToolAnswer> {
   return response.ok ? { text: cut || '(empty page)' } : { text: `The page answered ${response.status}.\n${cut}`, isError: true };
 }
 
-export const webFetchTool = (): LoopTool => ({
+export const webFetchTool = (through: string | null = null): LoopTool => ({
   name: 'WebFetch', parallel: true, input: fetchInput, inputSchema: declared(fetchInput),
   description: `Read a web page or a plain text address and get its text (HTML becomes Markdown with headings, links, lists and code; at most ${PAGE_CHARS} characters). Only the addresses the project allows can be reached. A redirect is not followed: you get the new address and decide.`,
-  run: (raw, signal) => fetched(fetchInput.parse(raw).url, signal),
+  run: (raw, signal) => fetched(fetchInput.parse(raw).url, through, signal),
 });
