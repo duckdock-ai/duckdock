@@ -84,7 +84,7 @@ async function duckdock(name: string, input: Record<string, unknown> = {}): Prom
 
 const SetupStep = z.object({ id: z.string(), state: z.string(), value: z.string().optional() });
 const Setup = z.object({ ready: z.boolean(), steps: z.array(SetupStep) });
-const stepState = async (id: string) => Setup.parse(await duckdock('setup.status', { recheck: true })).steps.find((one) => one.id === id)?.state;
+const stepState = async (id: string) => Setup.parse(await duckdock('setup.status', {})).steps.find((one) => one.id === id)?.state;
 const Made = z.object({ id: z.string() }).loose();
 const Agent = z.object({ id: z.string(), seed: z.string().nullable().optional(), read_only: z.number().optional() }).loose();
 const Ask = z.object({ id: z.string(), kind: z.string(), task_id: z.string().nullable().optional() }).loose();
