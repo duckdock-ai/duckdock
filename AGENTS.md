@@ -22,6 +22,10 @@ Run from the repository root.
   (`server/test`, run alone with `bun run test`). The full list is `docs/engineering.md` §9. There is no
   list of allowed findings: any finding, any copied piece of code and any comment that turns a check off
   fails it. `bun run hooks:install` turns on the commit hook once per clone.
+- `bun run check:static` — every step of the gate except the tests. Before a pull request run it, plus the
+  test files your change touches (`cd server && bun test test/<file>.test.ts`); the whole test suite runs in CI.
+  Locally `bun run test` uses half the cores (`DUCKDOCK_TEST_WORKERS` sets the number), and the typecheck is
+  incremental, so a second run reads its own cache instead of starting over.
 - `bun run start` — the server and the built interface. Only with your own ports and data folder (see below).
 
 ## Hard rules
