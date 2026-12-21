@@ -25,6 +25,9 @@ version is cut is in `RELEASING.md`.
 - **What you type is saved when you act at once.** A task description typed and sent straight away with Start or
   To backlog was saved empty, and the same could happen to an agent's rules and to edits in a task or a knowledge page.
   The text is now saved the moment you press a button or leave the editor.
+- **A finished task's copy is never removed by mistake.** The daily clean-up of finished copies could remove the copy of
+  a task reopened while it ran, and took a copy whose state git could not read for one without changes. It now
+  checks the task again just before removing, and keeps a copy git cannot read.
 - **Local models download whole, and one job at a time.** A model or engine file that took longer than 20 seconds to
   arrive failed or kept restarting. A download, a one-go setup and an engine install of the same files no longer run
   together; the second says which job holds them. A crashed engine no longer comes back as a second copy after you
@@ -34,6 +37,10 @@ version is cut is in `RELEASING.md`.
 
 ### Changed
 
+- **Search-term and doubt-check model choices start over.** These settings moved into Settings, Models, Model for each
+  kind of work, and a model or account chosen for search terms or doubt checks in 0.1.7 is not carried over: both
+  start from their defaults. Choose them again there if you had set them (`service_terms_*` and `service_doubt_*`
+  replace `knowledge_terms_model`, `knowledge_terms_connection`, `doubt_model` and `doubt_connection`).
 - **The lead agent asks before it creates a project.** Making a project can link a folder of this machine, clone a
   repository or commit files, so the lead agent now asks you each time, as it does for importing one.
 - **Auto doesn't stop work to ask about addresses.** Under Auto the shell reaches the public internet without a
