@@ -311,3 +311,5 @@
 .catch-up-wide, .catch-up-narrow { display: inline-flex; flex: none; }
 .catch-up-narrow { display: none; }
 @container task (max-width: 559px) { .catch-up-wide { display: none; } .catch-up-narrow { display: inline-flex; } }
+
+.task-made { flex: none; display: flex; flex-direction: column; gap: var(--spacing-2); margin: var(--spacing-4) var(--spacing-5) 0; }

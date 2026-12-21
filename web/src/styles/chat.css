@@ -101,6 +101,9 @@ button.link:hover { text-decoration: underline; }
 .ref-chip .ref-attach { padding-inline: var(--spacing-2) var(--spacing-1); }
 .ref-chip > .ref-kind { margin-inline-end: var(--spacing-2); }
 .ref-chip svg { width: 12px; height: 12px; }
+.ref-chip:is(.page, .file) { max-width: 32ch; gap: var(--spacing-1-5); padding-inline: var(--spacing-2); color: var(--color-text-primary); font: inherit; font-size: 12.5px; cursor: pointer; }
+.ref-chip:is(.page, .file):hover { background: var(--color-background-muted); }
+.made-chips { display: inline-flex; flex-wrap: wrap; gap: var(--spacing-1-5); vertical-align: middle; }
 .ref-kind { flex: none; color: var(--color-text-secondary); }
 .ref-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ref-chip:not(.screen) .ref-title { color: var(--color-text-primary); font-weight: 500; }

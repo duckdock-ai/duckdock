@@ -2477,6 +2477,7 @@ export interface Dict {
     panelNext: string;
     aria: string;
     description: string;
+    made: string;
     trail: string;
     trailBack: (title: string) => string;
     branchTitle: string;
