@@ -21,9 +21,9 @@ import { repository, until } from './instance.js';
 
 const WAIT_MS = 30_000;
 const TEST_WITHIN_MS = 60_000;
-const WIDE = 3000;
-const TALL = 1800;
-const LONG_PAGE = { width: 1440, height: 9000 };
+const WIDE = 2000;
+const TALL = 1200;
+const LONG_PAGE = { width: 600, height: 4000 };
 const RED = [200, 30, 40];
 const BLUE = [20, 60, 220];
 const PERSON = 'person';

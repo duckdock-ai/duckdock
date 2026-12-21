@@ -104,8 +104,10 @@ function pixel(samples: number[], header: Header, chunks: Chunks): number[] {
   return header.kind === KIND.grayAlpha ? [first, first, first, second] : samples;
 }
 
+const AS_STORED: ReadonlySet<number> = new Set([KIND.gray, KIND.rgb, KIND.rgba]);
 function bitmapOf(rows: Uint8Array, header: Header, chunks: Chunks): Bitmap {
   const channels = channelsOf(header, chunks);
+  if (header.depth === LOW_DEPTH && AS_STORED.has(header.kind)) return { width: header.width, height: header.height, channels, data: rows };
   const rowBytes = Math.ceil((header.width * header.samples * header.depth) / LOW_DEPTH);
   const data = new Uint8Array(header.width * header.height * channels);
   const samples = new Array<number>(header.samples).fill(0);
