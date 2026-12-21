@@ -28,7 +28,7 @@ const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange'
   accept: { again: false, tone: 'purple' },
   start: { again: true, tone: 'blue' },
 };
-interface CardProps { task: Task; startsOpen?: boolean; isOpen: boolean; onOpen?: (id: string) => void; notify: (m: string) => void }
+interface CardProps { task: Task; startsOpen?: boolean; isOpen: boolean; apart?: string | undefined; onOpen?: (id: string) => void; notify: (m: string) => void }
 
 const FILES_SHOWN = 2;
 const TITLE_SHOWN = 36;
@@ -106,7 +106,9 @@ function ReplyButton({ text, primary, busy, label, onSend }: { text: string; pri
   return <Button variant={primary ? 'primary' : 'secondary'} size="sm" isDisabled={busy} label={label} onClick={onSend} />;
 }
 
-export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: CardProps) {
+const ApartLine = ({ text }: { text: string | undefined }) => (text ? <span className="ask-card-apart"><Text type="supporting" weight="medium" color="primary" maxLines={1}>{text}</Text></span> : null);
+
+export function NeedCard({ task, startsOpen = false, isOpen, apart, onOpen, notify }: CardProps) {
   const t = useT();
   const kind = task.waiting?.kind ?? 'accept';
   const actions = { ...WAIT_ACTIONS[kind], accept: task.decides === true };
@@ -142,6 +144,7 @@ export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: C
           <SnoozeMenu target={{ kind: 'task', id: task.id, wait: kind }} notify={notify} />
           <Opener task={task} onOpen={onOpen} />
         </span>
+        <ApartLine text={apart} />
         <CardGist task={task} />
       </summary>
       <div className="ask-card-body">

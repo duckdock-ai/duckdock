@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "212227f8-9225-42a1-83dc-19ff612f160d",
+  "id": "c21b90e7-f949-4e75-8db2-65a1670b3742",
   "prevIds": [
-    "ca8a3f3e-5c92-4c53-a048-d51fba951271"
+    "4a86484d-bdc6-4426-9ff1-943146cdc8eb"
   ],
   "ddl": [
     {
@@ -316,6 +316,10 @@
     },
     {
       "name": "map_file",
+      "entityType": "tables"
+    },
+    {
+      "name": "map_lesson",
       "entityType": "tables"
     },
     {
@@ -4461,6 +4465,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "14",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "copy_days",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
       "generated": null,
       "entityType": "columns"
     },
@@ -9835,6 +9849,76 @@
       "entityType": "columns"
     },
     {
+      "table": "map_lesson",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_lesson",
+      "name": "file",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_lesson",
+      "name": "blob",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_lesson",
+      "name": "overview",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_lesson",
+      "name": "sections",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_lesson",
+      "name": "model",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_lesson",
+      "name": "written_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "map_node",
       "name": "project_id",
       "type": "text",
@@ -12147,6 +12231,21 @@
       "entityType": "fks"
     },
     {
+      "table": "map_lesson",
+      "name": "fk_map_lesson_project_id_projects_id_fk",
+      "columns": [
+        "project_id"
+      ],
+      "tableTo": "projects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "map_node",
       "name": "fk_map_node_project_id_projects_id_fk",
       "columns": [
@@ -12361,6 +12460,16 @@
       "columns": [
         "project_id",
         "path"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "map_lesson",
+      "name": "map_lesson_pk",
+      "columns": [
+        "project_id",
+        "file"
       ],
       "nameExplicit": false,
       "entityType": "pks"

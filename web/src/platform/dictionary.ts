@@ -37,6 +37,7 @@ export interface Dict {
     undo: string;
     sendNow: string;
     accepting: (title: string) => string;
+    acceptingMany: (n: number) => string;
     httpError: (status: number) => string;
     requestTooLarge: (mib: number) => string;
   };
@@ -669,6 +670,7 @@ export interface Dict {
       writing: string;
       terms: string;
       pictures: string;
+      mapping: string;
       background: string;
     };
     taskLimit: string;
@@ -734,6 +736,7 @@ export interface Dict {
     noCopy: string;
     selectToComment: string;
     hideTree: string;
+    lesson: { title: string; parts: (n: number) => string; stale: string; overviewOnly: string; lines: (from: number, to: number) => string };
     showTree: string;
     path: string;
     copyPath: string;
@@ -924,6 +927,24 @@ export interface Dict {
     block: string;
     saved: string;
   };
+  copies: {
+    title: string;
+    hint: string;
+    days: string;
+    daysHint: string;
+    disk: string;
+    counting: string;
+    none: string;
+    used: (size: string, copies: number, finished: number, kept: number) => string;
+    clean: string;
+    cleanConfirm: (finished: number, kept: number) => string;
+    cleaned: (removed: number, size: string) => string;
+    saved: string;
+    keep: string;
+    keptHint: string;
+    keptNow: string;
+    turnOn: string;
+  };
   agentsStart: {
     title: string;
     toggle: string;
@@ -1062,6 +1083,10 @@ export interface Dict {
         about: string;
       };
       compaction: {
+        name: string;
+        about: string;
+      };
+      mapping: {
         name: string;
         about: string;
       };
@@ -1372,6 +1397,26 @@ export interface Dict {
     mapRebuild: string;
     mapFind: string;
     mapFound: (n: number) => string;
+    detailTour: string;
+    tourTitle: string;
+    tourExit: string;
+    tourReading: string;
+    tourNone: string;
+    tourStep: (n: number, total: number) => string;
+    tourDerived: string;
+    tourSteps: string;
+    tourReadFirst: string;
+    tourOpenFile: string;
+    tourLesson: string;
+    tourWriteLesson: string;
+    tourLessonCost: (tokens: number) => string;
+    tourLessonTooLong: string;
+    tourLessonWrite: string;
+    tourLessonCancel: string;
+    tourLessonWriting: string;
+    tourBack: string;
+    tourNext: string;
+    tourFinish: string;
     mapFoundMore: (n: number) => string;
     mapNoMatch: string;
     mapFoundHere: (n: number) => string;
@@ -1389,7 +1434,7 @@ export interface Dict {
     cardClose: string;
     cardReading: string;
     mapKeysTitle: string;
-    mapKeys: { find: string; clear: string; areas: string; files: string; all: string; changed: string; path: string; impact: string };
+    mapKeys: { find: string; clear: string; areas: string; files: string; all: string; changed: string; path: string; impact: string; tour: string; next: string; prev: string };
     mapChanged: (n: number) => string;
     mapChangedTitle: string;
     mapChangedNone: string;
@@ -2458,6 +2503,7 @@ export interface Dict {
     rowAria: (repo: string, number: number, title: string) => string;
   };
   mine: {
+    ready: { badge: string; line: (n: number) => string; acceptAll: string; review: string; skipped: (n: number) => string };
     repeatedLine: (n: number, text: string) => string;
     repeatedHint: string;
     conflictLine: (landed: string, files: string, more: number, tries: number) => string;

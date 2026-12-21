@@ -72,6 +72,11 @@ export interface Messages {
   mapDiagramOutside: string;
   mapDiagramTitle: (kind: 'areas' | 'groups' | 'area' | 'flow', name: string) => string;
   mapDiagramMissing: (target: string) => string;
+  mapTourAbout: (facts: { files: number; units: number; uses: string[]; usedBy: string[]; entry: string }) => string;
+  mapLessonNoFile: (file: string) => string;
+  mapLessonTooLong: (file: string) => string;
+  mapLessonUnreadable: string;
+  mapRootFiles: string;
   mapNotBuilt: string;
   viewMissing: string;
   viewNoProperty: (name: string, known: string) => string;
@@ -84,6 +89,7 @@ export interface Messages {
   decisionIsPersons: string;
   acceptPending: string;
   acceptNotPending: string;
+  singleWhy: { waits: string; held: string; notGreen: (what: string) => string; evidence: (kind: string, state: string) => string; unchecked: string; risky: (paths: string) => string };
   acceptTakenBack: (who: string) => string;
   acceptDropped: (why: string) => string;
   roleNames: Record<string, string>;
@@ -1279,6 +1285,9 @@ export interface Messages {
   repoDirty: string;
   operatorName: string;
   leftoverGone: string;
+  copyRemovedDone: (days: number) => string;
+  copyRemovedByPerson: (who: string, keptDays: number) => string;
+  toolInputMissing: (tool: string, missing: string[], given: string[], schema: string) => string;
   undoNothing: string;
   undoAlready: string;
   undoConflict: (base: string) => string;

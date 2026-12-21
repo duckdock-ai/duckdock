@@ -25,7 +25,7 @@ const skillRead: DockTool = {
   name: 'skill_read',
   roles: ['work', 'review'],
   description: 'Load a skill, or one of its files with file. Attached skills are in <available_skills>; skill_list shows the rest.',
-  inputSchema: { type: 'object', properties: { name: { type: 'string' }, file: { type: 'string', description: 'A path from the skill\'s file list; omit to get the skill itself' } }, required: ['name'] },
+  inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Skill name, e.g. duckdock-worker' }, file: { type: 'string', description: 'A path from the skill\'s file list; omit to get the skill itself' } }, required: ['name'] },
   run: (args, ctx) => {
     const skill = within(ctx, str(args.name));
     if (!skill) return m().skillNotFound(str(args.name));

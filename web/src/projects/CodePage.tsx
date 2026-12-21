@@ -3,6 +3,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Text } from '@astryxdesign/core/Text';
 import { type Project, type Task } from '../platform/api';
 import { filePlace, fileRef, type FilePlace } from '../platform/FileRef';
+import { LessonStrip } from './LessonStrip';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { Pick } from '../platform/Pick';
@@ -160,6 +161,7 @@ function Browser({ project, tasks, file, onFile, notify, copy, onCopy, finding, 
           : <ChangeList changes={changes} picked={place.path} onPick={(path) => show(path, true)} isSeen={review.isSeen} noted={review.noted} />)}
       </CodeSide>
       <CodeMain place={place} diffing={diffing} source={source} mode={mode} stamp={stamp} review={review} opened={opened} facts={read} back={tab === 'files' ? t.code.files : t.code.changes} side={hidden && <button type="button" className="icon-btn tip start code-side-toggle" aria-label={t.code.showTree} onClick={() => hide(false)}><NavIcon name="rail" /></button>} onFind={() => { hide(false); seek.field.current?.focus(); }} onFile={onFile} onFolder={onFolder} onDiffing={setDiffing} onAsk={ask} notify={notify}>
+        <LessonStrip projectId={project.id} path={place.path} at={place.from} onLines={(from, to) => onFile(fileRef(place.path, from, to))} />
         <ReadFile read={read} problem={problem} place={place} changed={marks.has(place.path)} onAsk={ask} onChanges={() => setDiffing(true)} onFolder={onFolder} />
       </CodeMain>
     </div>

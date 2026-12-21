@@ -374,6 +374,7 @@ itself: it proposes the change as a draft and saves it only when you say yes.
 | `hosts` | Names the shell of an isolated agent may reach, such as `registry.npmjs.org` or `*.github.com`, and ports of this machine, such as `localhost:5432` or `localhost:*`. When an agent needs another host, it asks you. |
 | `repo_settings` | `off` (default) or `on`. On: agents load the repository's `.claude/settings.json`, with its hooks, permissions, environment variables, skills, commands and subagents. Hooks run outside the sandbox of the task, so they are loaded only as the base branch has them: when a task changed `.claude/` or `.mcp.json` in its working copy, its next run starts without the repository settings, and the task feed says so. Off: agents read only the repository's `AGENTS.md` and `CLAUDE.md`. Only a person can change it; the lead agent and task agents are refused, even from a confirmed draft. |
 | `archive_days` | How long finished tasks stay on the board; `0` for always. |
+| `copy_days` | How many days the working copy of a finished task stays on this machine; `0` removes it at once, `keep` never by age. One day for a new project; a project made before the setting existed keeps its copies until you turn the rule on. See Working copies on disk. |
 | `notify` | Which task events the lead agent hears about with the person's next message: a decision is needed, an agent asks, a task stopped, a task is done. How each person is told is their own notification settings. |
 | `agents_start` | `on`: subtasks a task agent proposes start at once, within slots and spending limits. Otherwise they wait in the backlog. |
 | `queue_overlaps` | `apart` (default): when several tasks wait for a free slot, one that changes none of the files a running task changes starts first, so tasks on the same files run one after another. Priority still comes first, and overlapping tasks start when nothing else waits. `together`: priority and age only. |
@@ -384,6 +385,21 @@ itself: it proposes the change as a draft and saves it only when you say yes.
 
 If the prepare command fails, the working copy is removed, the task stops with the output of the command, and
 the next start begins the preparation again.
+
+#### Working copies on disk
+
+A task that changes code works in its own copy of the repository, and the copy grows with what git ignores:
+dependencies (`node_modules`, `.venv`), build output (`target`, `dist`). Once a task is done, DuckDock removes its
+copy after `copy_days` days, with everything in it; the branch stays, so the merge can still be undone. A project
+set to `keep` (every project made before this setting) keeps finished copies until you clean them up or turn the rule
+on with *Remove after a day* in the same place. A merge step
+set to remove the copy (*After merging*) does it at once.
+
+A copy that still holds uncommitted work is never removed by the rule. The task's merge line says
+*copy kept: it has uncommitted changes*, and *Settings › Project › Data › Task working copies* shows it in one
+line with the space all task copies take. **Clean up** there removes the copies of every finished task now, and keeps
+the uncommitted work of each as a snapshot (see *Snapshots*). The same are the commands `project.copies`, which lists
+the copies with their size, and `project.copies_clean`, which the lead agent runs after asking you.
 
 #### Spending limits
 

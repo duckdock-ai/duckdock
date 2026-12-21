@@ -7,11 +7,12 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { areaTitle, groupTitle, isAreaCard, type AreaCard, type AreaWords, type Explained, type MapDiffed, type MapLink } from './projectMap';
 
-export type MapAct = 'find' | 'clear' | 'areas' | 'files' | 'all' | 'changed' | 'path' | 'impact';
+export type MapAct = 'find' | 'clear' | 'areas' | 'files' | 'all' | 'changed' | 'path' | 'impact' | 'tour' | 'next' | 'prev';
 export const MAP_SHORTCUTS: { key: string; combo: string; act: MapAct }[] = [
   { key: '/', combo: '/', act: 'find' }, { key: 'Escape', combo: 'esc', act: 'clear' },
   { key: '1', combo: '1', act: 'areas' }, { key: '2', combo: '2', act: 'files' }, { key: '3', combo: '3', act: 'all' },
   { key: 'd', combo: 'd', act: 'changed' }, { key: 'p', combo: 'p', act: 'path' }, { key: 'i', combo: 'i', act: 'impact' },
+  { key: 't', combo: 't', act: 'tour' }, { key: 'ArrowRight', combo: 'right', act: 'next' }, { key: 'ArrowLeft', combo: 'left', act: 'prev' },
 ];
 const SHOWN_LINKS = 5;
 export const CARD_ROOM = 340;
@@ -145,6 +146,17 @@ export function LensNote({ note, items, chain, onGo, onClose }: { note: string; 
         </ol>
       )}
       <button type="button" className="map-card-close" aria-label={t.review.mapLensClose} title={t.review.mapLensClose} onClick={onClose}>×</button>
+    </Panel>
+  );
+}
+
+export function TourBar({ n, total, title, onStep, onExit }: { n: number; total: number; title: string; onStep: (by: number) => void; onExit: () => void }) {
+  const t = useT();
+  return (
+    <Panel position="top-center" className="map-lens tour-bar">
+      <Button size="sm" variant="ghost" label={t.review.tourBack} isDisabled={n <= 1} onClick={() => onStep(-1)} />
+      <span className="tour-bar-text"><Text type="supporting" color="secondary">{t.review.tourStep(n, total)}</Text><Text weight="semibold">{title}</Text></span>
+      <Button size="sm" variant="secondary" label={n >= total ? t.review.tourFinish : t.review.tourNext} onClick={() => (n >= total ? onExit() : onStep(1))} />
     </Panel>
   );
 }
