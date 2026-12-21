@@ -1,5 +1,6 @@
 import { Text } from '@astryxdesign/core/Text';
-import type { EvidenceShown } from '../platform/api';
+import type { EvidenceShown, Task } from '../platform/api';
+import { showReportSpot } from '../platform/taskTab';
 import { useT, type Dict } from '../platform/i18n';
 import { troubleFirst } from './evidenceOrder';
 
@@ -27,8 +28,21 @@ function tipOf(t: TaskWords, one: EvidenceShown): string {
 
 const sentenceOf = (t: TaskWords, one: EvidenceShown): string => t.evidenceSaid[one.kind]?.[one.state] ?? `${t.evidenceKinds[one.kind] ?? (one.name || one.kind)}: ${valueOf(t, one)}`;
 
-export function EvidenceLine({ evidence, behind = 0 }: { evidence: EvidenceShown[]; behind?: number }) {
+function Items({ task, items }: { task: Pick<Task, 'id' | 'project_id'>; items: string[] }) {
   const t = useT();
+  if (!items.length) return null;
+  return (
+    <span className="decision-evidence-items">
+      {items.map((item) => (
+        <button key={item} type="button" className="link decision-evidence-spot" title={t.task.evidenceSpot} onClick={() => showReportSpot(task.project_id, task.id, item)}><code>{item}</code></button>
+      ))}
+    </span>
+  );
+}
+
+export function EvidenceLine({ task, behind = 0 }: { task: Pick<Task, 'id' | 'project_id' | 'evidence'>; behind?: number }) {
+  const t = useT();
+  const evidence = task.evidence ?? [];
   if (!evidence.length) return null;
   return (
     <span className="decision-evidence" aria-label={t.task.evidenceLabel}>
@@ -36,6 +50,7 @@ export function EvidenceLine({ evidence, behind = 0 }: { evidence: EvidenceShown
         <span key={one.kind} className={`decision-evidence-item is-${one.state}`} title={tipOf(t.task, one)}>
           <span className="decision-evidence-mark" aria-hidden="true">{one.state === 'passed' ? MARK.passed : '!'}</span>
           <Text type="supporting" color={one.state === 'passed' ? 'secondary' : undefined} hasTabularNumbers>{sentenceOf(t.task, one)}</Text>
+          <Items task={task} items={one.items} />
         </span>
       ))}
       {behind > 0 && <span className="decision-evidence-item is-base" title={t.task.evidenceBaseTip}><Text type="supporting" color="secondary">{t.task.evidenceBaseMoved(behind)}</Text></span>}

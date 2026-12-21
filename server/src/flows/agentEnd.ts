@@ -86,7 +86,7 @@ async function changedNothing(task: Task, run: AgentRun, writable: boolean): Pro
 function reportedInText(task: Task, run: AgentRun) {
   const said = run.lastMessage.trim();
   if (run.outcome.result || !said || stepType(run.at.stage.kind)?.readOnly) return;
-  run.outcome.result = { summary: said.slice(0, REPORT_SUMMARY_CHARS), checks: [], criteria: [], unfinished: '' };
+  run.outcome.result = { summary: said.slice(0, REPORT_SUMMARY_CHARS), checks: [], criteria: [], unfinished: '', unreported: true };
   addEvent(task.id, 'system', 'dock', m().reportedInText, { runId: run.state.runId });
 }
 
@@ -114,7 +114,7 @@ export async function conclude(task: Task, run: AgentRun): Promise<StepResult | 
     const sentBack = writable ? await withoutComments(task, run) : undefined;
     if (sentBack !== undefined) return sentBack;
     if (asksAgain(task, run)) return null;
-    if (!outcome.result) noteReport(task.id, { work: { by: stage.name, ts: Date.now(), summary: m().noReport, checks: [], criteria: [], unfinished: '' } });
+    if (!outcome.result) noteReport(task.id, { work: { by: stage.name, ts: Date.now(), summary: m().noReport, checks: [], criteria: [], unfinished: '', unreported: true } });
     return ends(PASS, { output: outcome.result || outcome.files.length ? { ...outcome.result, ...(outcome.files.length ? { files: outcome.files } : {}) } : undefined });
   }
   return judged(task, run);

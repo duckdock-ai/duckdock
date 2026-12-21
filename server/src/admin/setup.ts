@@ -56,12 +56,14 @@ function projectStep(): SetupStep {
 }
 
 const TERMS_DEFAULT = 'haiku';
+const termsPlace = (model: string) => placeService({ connectionId: serviceRun('terms').connectionId, model }).catch(() => null);
 async function termsStep(): Promise<SetupStep> {
   const words = m().setup;
   const model = termsModel();
-  const place = model ? null : await placeService({ connectionId: serviceRun('terms').connectionId, model: TERMS_DEFAULT }).catch(() => null);
-  const fix = model ? null : { kind: 'setting' as const, key: serviceKeys('terms').model, value: TERMS_DEFAULT, label: words.termsOn(place?.model || TERMS_DEFAULT) };
-  return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(model) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
+  const place = await termsPlace(model || TERMS_DEFAULT);
+  const runs = place?.model || model || TERMS_DEFAULT;
+  const fix = model ? null : { kind: 'setting' as const, key: serviceKeys('terms').model, value: TERMS_DEFAULT, label: words.termsOn(runs) };
+  return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(runs) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
 }
 
 const OLLAMA_OPENAI = 'ollama-openai';
@@ -141,7 +143,7 @@ export const setupKnowledge = define({
     const globs = documentGlobs(project);
     const preview = await previewDocuments(project, globs.length ? globs : DEFAULT_DOCUMENT_GLOBS);
     const terms = { model: termsModel(), connectionId: serviceRun('terms').connectionId };
-    const place = terms.model ? await placeService(terms).catch(() => null) : null;
+    const place = terms.model ? await termsPlace(terms.model) : null;
     const embedder = embedderNow();
     return {
       documents: { on: globs.length > 0, globs: globs.length ? globs : DEFAULT_DOCUMENT_GLOBS, files: preview.documents, rules: preview.rules },

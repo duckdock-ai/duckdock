@@ -24,7 +24,7 @@ import { MeContext } from '../settings/People.ee';
 const TICK_MS = 30_000;
 const SHOWN_PARTS: StatePart[] = ['knowledge', 'changes'];
 const CHANGES_SHOWN = 8;
-const WAIT_TONES: Record<WaitKind, 'purple' | 'orange' | 'red' | 'blue'> = { repeated: 'red', stopped: 'red', question: 'blue', held: 'orange', accept: 'purple', start: 'blue' };
+const WAIT_TONES: Record<WaitKind, 'purple' | 'orange' | 'red' | 'blue'> = { repeated: 'red', stopped: 'red', question: 'blue', held: 'orange', unfinished: 'orange', unreported: 'orange', accept: 'purple', start: 'blue' };
 const CHANGE_ICONS: Record<ChangeKind, IconName> = { done: 'board', decision: 'memory', diagram: 'pipelines' };
 
 interface Acts { openTask: (id: string) => void; openDiagram: (id: string) => void; projectId: string }

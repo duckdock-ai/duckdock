@@ -1,6 +1,4 @@
-import { z } from 'zod';
 import { redacted } from '../platform/redact.js';
-import { readJson } from '../platform/stored.js';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lt, max, or, sql, type SQL } from 'drizzle-orm';
 import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
@@ -125,13 +123,6 @@ export function listChat(conversationId: string): ChatMessage[] {
   if (!open) return [];
   const shown = and(eq(chat.conversation_id, open.id), open.rewound ? lt(chat.id, open.rewound) : undefined);
   return orm.select().from(chat).where(shown).orderBy(desc(chat.id)).limit(SHOWN_LINES).all().reverse();
-}
-const attachedNames = z.array(z.string());
-export function conversationAttachments(conversationId: string): string[] {
-  const open = getConversation(conversationId);
-  if (!open) return [];
-  const asked = and(eq(chat.conversation_id, open.id), eq(chat.role, 'user'), open.rewound ? lt(chat.id, open.rewound) : undefined);
-  return orm.select({ images: chat.images }).from(chat).where(asked).all().flatMap((row) => readJson(row.images, attachedNames, []));
 }
 export function addChat(projectId: string, role: ChatMessage['role'], text: string, { images: imageNames = [], conversationId, uuid = undefined }: ChatExtra): ChatMessage {
   const ts = Date.now();

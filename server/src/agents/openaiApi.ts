@@ -11,10 +11,8 @@ export const chatModel = (id: string) => !NOT_CHAT_PREFIXES.some((prefix) => id.
 
 const clientOf = (connection: Reached): OpenAI | null => (connection.auth === 'api_key' && connection.secret ? new OpenAI({ apiKey: open(connection.secret) }) : null);
 
-export const OPENAI_PICTURE_EDGE = 2048;
 export const openaiApi = sdkApi<OpenAI>({
   clientOf,
-  pictureEdge: OPENAI_PICTURE_EDGE,
   listed: async (client) => {
     const ids: string[] = [];
     for await (const model of client.models.list()) if (chatModel(model.id)) ids.push(model.id);

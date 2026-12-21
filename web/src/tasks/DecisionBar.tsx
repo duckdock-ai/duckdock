@@ -8,10 +8,10 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import type { Task } from '../platform/api';
 import { NavIcon } from '../platform/icons';
-import { useT } from '../platform/i18n';
+import { useT, type Dict } from '../platform/i18n';
 import { useChangeTotals } from '../projects/Review';
 import { PullRow } from '../platform/PullRow';
-import { branchShown, copySourceOf, decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
+import { branchShown, copySourceOf, decisionOutcome, isHeld, mergesNext, middleCut, openWaitOf, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
 import { EvidenceLine } from './EvidenceLine';
 import { GateLine } from './GateLine';
@@ -65,22 +65,30 @@ export function ReasonForm({ busy, words, onAccept }: { busy: boolean; words: Re
   );
 }
 
+function leadOf(t: Dict, task: Task, merge: MergeState | null, label: string): string {
+  const open = openWaitOf(task);
+  if (open) return t.mine.kinds[open].title;
+  const into = mergesNext(task) && merge?.into && (merge.files || merge.conflicts.length) ? merge.into : '';
+  return into ? t.task.readyToApply(into) : `${t.task.decisionYours} · ${decisionOutcome(t.task, task, merge, label)}`;
+}
+
 interface TextProps { task: Task; merge: MergeState | null; label: string; held: boolean; hasTotals: { files: number; plus: number; minus: number } | null; onReview: () => void; notify: (m: string) => void }
 function DecisionText({ task, merge, label, held, hasTotals, onReview, notify }: TextProps) {
   const t = useT();
   const clash = !!merge?.conflicts.length;
-  const into = mergesNext(task) && merge?.into && (merge.files || merge.conflicts.length) ? merge.into : '';
+  const open = openWaitOf(task);
   return (
     <div className="review-bar-text">
       <span className="decision-sentence">
-        <Text weight="medium">{into ? t.task.readyToApply(into) : `${t.task.decisionYours} · ${decisionOutcome(t.task, task, merge, label)}`}</Text>
+        <Text weight="medium">{leadOf(t, task, merge, label)}</Text>
         {hasTotals && <Text color="secondary" hasTabularNumbers>{t.code.totals(hasTotals.files, hasTotals.plus, hasTotals.minus)}</Text>}
         {hasTotals && <button type="button" className="link" onClick={onReview}>{t.task.seeChanges}</button>}
         {hasTotals && task.branch && <BranchFrom branch={task.branch} taskId={task.id} notify={notify} />}
       </span>
+      {open && task.waiting?.why && <span className="decision-open"><Text type="supporting" maxLines={3}>{task.waiting.why}</Text></span>}
       {clash && merge && <span className="decision-clash">{outlookLine(t, merge)}</span>}
       <span className="decision-checks">
-        <EvidenceLine evidence={task.evidence ?? []} behind={merge?.behind ?? 0} />
+        <EvidenceLine task={task} behind={merge?.behind ?? 0} />
         <Details task={task} merge={merge} />
       </span>
       <GateLine gate={task.gate} />
@@ -100,18 +108,19 @@ export function DecisionBar({ task, merge, label, busy, isBlocked, onAccept, onR
   const back = task.return_label || t.moves.sendBack;
   const send = () => { onReturn(text.trim()); setText(''); setReturning(false); };
   const noted = held ? t.task.gateAnyway : t.task.acceptWithNote(label);
+  const settle = openWaitOf(task) ? 'secondary' : 'primary';
   return (
     <div className="review-bar-box">
       <div className={`review-bar decision-bar${merge?.conflicts.length ? ' clash' : ''}`}>
         <DecisionText task={task} merge={merge} label={label} held={held} hasTotals={totals} onReview={onReview} notify={notify} />
         <div className="decision-actions">
-          <Button size="sm" variant="secondary" label={`${back}…`} isDisabled={busy} onClick={() => setReturning((was) => !was)} />
+          <Button size="sm" variant={settle === 'primary' ? 'secondary' : 'primary'} label={`${back}…`} isDisabled={busy} onClick={() => setReturning((was) => !was)} />
           {held
-            ? <Button variant="primary" size="sm" label={`${noted}…`} isDisabled={busy} onClick={() => setReasoning((was) => !was)} />
+            ? <Button variant={settle} size="sm" label={`${noted}…`} isDisabled={busy} onClick={() => setReasoning((was) => !was)} />
             : (
               <ButtonGroup label={label} size="sm">
-                <Button variant="primary" size="sm" label={label} isDisabled={busy || isBlocked} onClick={() => onAccept()} />
-                <DropdownMenu items={[{ label: noted, description: t.task.decideWhyHint, onClick: () => setReasoning(true) }]} alignment="end" renderTrigger={(props) => <IconButton {...props} size="sm" variant="primary" label={noted} icon={<Icon icon="chevronDown" />} isDisabled={busy || isBlocked} />} />
+                <Button variant={settle} size="sm" label={label} isDisabled={busy || isBlocked} onClick={() => onAccept()} />
+                <DropdownMenu items={[{ label: noted, description: t.task.decideWhyHint, onClick: () => setReasoning(true) }]} alignment="end" renderTrigger={(props) => <IconButton {...props} size="sm" variant={settle} label={noted} icon={<Icon icon="chevronDown" />} isDisabled={busy || isBlocked} />} />
               </ButtonGroup>
             )}
         </div>

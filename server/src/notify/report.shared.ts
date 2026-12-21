@@ -1,6 +1,6 @@
 import type { ScoreGroup, ScoreSum } from '../shapes/score.shared.js';
 
-export type WaitingKind = 'repeated' | 'stopped' | 'question' | 'held' | 'accept' | 'start';
+export type WaitingKind = 'repeated' | 'stopped' | 'question' | 'held' | 'unfinished' | 'unreported' | 'accept' | 'start';
 export type StuckHow = 'stopped' | 'returned' | 'failed';
 
 export interface TaskRef { id: string; project_id: string; project: string; title: string }

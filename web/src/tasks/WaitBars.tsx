@@ -49,7 +49,7 @@ export function QuestionBar({ task, busy, act }: BarProps) {
         <div className="review-bar-text">
           <Text weight="medium">{t.moves.questionTitle}</Text>
           {asked ? <Markdown density="compact" components={MARKDOWN_PARTS}>{asked}</Markdown> : <Text type="supporting" color="secondary">{t.moves.questionHow}</Text>}
-          <EvidenceLine evidence={task.evidence ?? []} />
+          <EvidenceLine task={task} />
         </div>
       </div>
       <div className="decision-form decision-return">
@@ -71,7 +71,7 @@ export function HeldBar({ task, state, busy, act }: BarProps & { state: State })
       <div className="review-bar-text">
         <Text weight="medium">{title}</Text>
         <Text type="supporting" color="secondary">{held?.text || t.task.answerHow}</Text>
-        <EvidenceLine evidence={task.evidence ?? []} />
+        <EvidenceLine task={task} />
       </div>
       {!asks && (
         <div className="decision-actions">

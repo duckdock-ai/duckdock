@@ -21,7 +21,7 @@ export type Severity = 'blocker' | 'major' | 'minor';
 export interface Finding { file: string; line: number | null; severity: Severity; text: string }
 export interface RunOutcome {
   review: { verdict: Verdict; summary: string; findings: Finding[]; earlier?: EarlierAnswer[] } | null;
-  result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown> } | null;
+  result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown>; unreported?: boolean } | null;
   files: StoredFile[];
   question: string;
   asks: string[];
@@ -211,11 +211,10 @@ export const addRunTools = (...tools: (DockTool | SlowTool)[]) => { added.push(.
 export const runTools = (): (DockTool | SlowTool)[] => [submitReview, reportResult, askOperator, ...skillTools, ...linkedTools, ...added];
 
 export function formatResult(result: NonNullable<RunOutcome['result']>): string {
-  const mark = (ok: boolean) => (ok ? '✓' : '✗');
   return [
     result.summary,
-    ...result.checks.map((c) => `- ${mark(c.passed)} \`${c.command}\``),
-    ...result.criteria.map((c) => `- ${mark(c.met)} ${c.text}${c.evidence ? ` — ${c.evidence}` : ''}`),
+    ...result.checks.map((c) => `- \`${c.command}\`: ${m().claimedCheck(c.passed)}`),
+    ...result.criteria.map((c) => `- ${c.text}: ${m().claimedCriterion(c.met)}${c.evidence ? ` — ${c.evidence}` : ''}`),
     ...(result.unfinished ? ['', result.unfinished] : []),
     ...(result.alsoChanged ? ['', `${m().alsoChangedTitle}: ${result.alsoChanged}`] : []),
     ...(result.unverified ? ['', `${m().unverifiedTitle}: ${result.unverified}`] : []),

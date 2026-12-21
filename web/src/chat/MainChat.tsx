@@ -1,4 +1,6 @@
-import { waitingNow, type WaitingNow } from './waitingLines';
+import { waitingNow } from './waitingLines';
+import { tasksForMe } from '../../../server/src/notify/projectState.shared';
+import { useSnoozes } from '../platform/snoozes';
 import { stopTrying, takeDraft, tryingIds, useDraftAsked, useTrying } from './trying';
 import { SlashList, useSlash } from './SlashMenu';
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
@@ -240,8 +242,8 @@ function ChatEmpty({ project, tasks, onPost }: { project: Project; tasks: Task[]
 
 const onlyGreeted = (chat: Conversation, asked: ChatLine | undefined, tasks: Task[]) => chat.state === 'ready' && chat.lines.length > 0 && !asked && !chat.busy && !tasks.length;
 
-interface MessagesProps { project: Project; chat: Conversation; doing: LineDoing; pages: ListedPage[] | null; shown: number | null; onPost: (text: string) => void; onRetry: () => void; notify: (m: string) => void; queue: QueueActions; tasks: Task[] }
-function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify, queue, tasks }: MessagesProps) {
+interface MessagesProps { project: Project; chat: Conversation; doing: LineDoing; pages: ListedPage[] | null; shown: number | null; onPost: (text: string) => void; onRetry: () => void; notify: (m: string) => void; queue: QueueActions; tasks: Task[]; me: string | null }
+function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify, queue, tasks, me }: MessagesProps) {
   const t = useT();
   const { lines, busy, live, state, question } = chat;
   const asked = lines.findLast((line) => line.role === 'user');
@@ -256,7 +258,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   const entry = (item: FeedItem) => {
     if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} pages={pages} projectId={project.id} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
-    if (item.line.role === 'waiting') return item.line.id === waiting?.at ? <WaitingLine key={item.line.id} line={item.line} tasks={tasks} waiting={waiting} /> : null;
+    if (item.line.role === 'waiting') return item.line.id === waiting?.at ? <WaitingLine key={item.line.id} line={item.line} tasks={tasks} me={me} /> : null;
     if (item.line.role === 'interrupted') return <CutTurnCard key={item.line.id} line={item.line} path={chat.path} notify={notify} />;
     return <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} onRetry={item.line.id === failure ? onRetry : undefined} />;
   };
@@ -390,7 +392,7 @@ export function MainChat({ me, project, state: dock, tasks, onSettings, notify, 
           />
         }
       >
-        <Messages project={project} chat={chat} doing={branching} pages={context.listed} shown={shown} onPost={(text) => void post(text, [])} onRetry={retry} notify={notify} queue={queue.actions} tasks={tasks} />
+        <Messages project={project} chat={chat} doing={branching} pages={context.listed} shown={shown} onPost={(text) => void post(text, [])} onRetry={retry} notify={notify} queue={queue.actions} tasks={tasks} me={me} />
       </ChatLayout>
       <div className={`chat-under${talk ? ' talking' : ''}`} aria-live="polite">
         {talkState && <Text type="supporting" color="secondary" maxLines={1}>{talkState}</Text>}
@@ -436,15 +438,16 @@ function RanLine({ line }: { line: ChatLine }) {
   );
 }
 
-function WaitingLine({ line, tasks: now, waiting }: { line: ChatLine; tasks: Task[]; waiting: WaitingNow }) {
+function WaitingLine({ line, tasks: now, me }: { line: ChatLine; tasks: Task[]; me: string | null }) {
   const t = useT();
-  const tasks = waiting.tasks.filter((task) => !!now.find((x) => x.id === task.id)?.waiting);
+  const { isSnoozed } = useSnoozes();
+  const tasks = tasksForMe(now, me, 'mine', isSnoozed);
   if (!tasks.length) return null;
   return (
     <ChatSystemMessage>
       <span className="waiting-line">
         {t.chat.waitingYou(tasks.length)}
-        {tasks.map((task) => <button key={task.id} type="button" className="link" title={task.kind} onClick={() => showTaskThread(line.project_id, task.id)}>{task.title}</button>)}
+        {tasks.map((task) => <button key={task.id} type="button" className="link" title={task.waiting ? t.mine.kinds[task.waiting.kind].title : ''} onClick={() => showTaskThread(line.project_id, task.id)}>{task.title}</button>)}
       </span>
     </ChatSystemMessage>
   );

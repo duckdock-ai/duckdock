@@ -7,7 +7,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { type Project, type State, type Task } from '../platform/api';
 import { Lane } from '../tasks/Lane';
 import { tasksSignature } from './tasksSignature';
-import { NeedCard, WAIT_ACTIONS } from '../tasks/NeedCard';
+import { NeedCard } from '../tasks/NeedCard';
 import { Hint, useHint } from '../platform/Hint';
 import { useT, type Dict } from '../platform/i18n';
 import { Improvements, openProposals, useProposals } from './Improvements';
@@ -31,18 +31,17 @@ import { ProjectGlyph } from './ProjectGlyph';
 import { ProjectBadge } from '../platform/projectBadge';
 import { MadeChips } from '../chat/LiveRefs';
 import { useTaskOutputs } from '../chat/taskOutputs';
+import { tasksForMe } from '../../../server/src/notify/projectState.shared';
 
 const RECENT_MS = 604_800_000;
 const RECENT_TICK_MS = 3_600_000;
 const RECENT_SHOWN = 12;
 
-const URGENCY = Object.keys(WAIT_ACTIONS);
-const urgency = (task: Task) => URGENCY.indexOf(task.waiting?.kind ?? '');
 
 export function useForMe(tasks: Task[], me: string | null, projectId: string, notify: (m: string) => void, scope: Scope = 'mine') {
   const { isSnoozed } = useSnoozes();
   const own = tasks.filter((task) => task.kind !== 'epic' && concerns(task, me, scope));
-  const needs = own.filter((task) => task.waiting && !isSnoozed('task', task.id, task.waiting.kind)).sort((a, b) => urgency(a) - urgency(b) || a.updated - b.updated);
+  const needs = tasksForMe(tasks, me, scope, isSnoozed);
   const pages = useWaitingPages(projectId).filter((page) => !isSnoozed('page', page.id));
   const pulls = usePullWaits(projectId).filter((wait) => !isSnoozed('pull', wait.pull.id, wait.kind));
   const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && !isSnoozed('ask', ask.id) && (!me || !ask.person || ask.person === me || scope === 'team'));
