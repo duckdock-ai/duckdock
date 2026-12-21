@@ -3,6 +3,7 @@ import type { ModelPort, Picture } from './adapters/duckdock/transcript.js';
 import type { Billed } from '../shapes/tokens.shared.js';
 import type { Searched } from './webSearch.js';
 
+export const SERVICE_ANSWER_TOKENS = 16_000;
 export interface Asked { system: string; prompt: string; images?: Picture[]; model?: string | undefined; connectionId?: string | null }
 export interface Answered { text: string; spent: Billed }
 export interface ListedModel { id: string; name: string }

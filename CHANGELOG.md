@@ -7,6 +7,12 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A local model no longer stalls DuckDock on background work.** Search terms and the other background roles
+  asked through Claude Code had no limit on the answer, so a small Ollama model could write for half an hour and hold
+  Ollama while your tasks waited. The answer is now capped as it is for a direct request.
+
+### Fixed
+
 - **Default runs on the model it names.** With no model chosen for a Claude sign-in, the lead agent and the task agents
   run on the model the menu shows under Default. Before, Claude Code could start on another one, such as Fable 5.2,
   while the menu said Opus 5.5.

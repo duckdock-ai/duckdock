@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os';
 import { runtimes } from './adapters/index.js';
 import type { AgentRuntime } from './adapters/types.js';
 import { directApiOf, DUCKDOCK_RUNTIME, type Answered, type Asked } from './directApi.js';
+import { SERVICE_ANSWER_TOKENS } from './sdkApi.js';
 import { connectionEnv, limitedUntil, modelFor, runtimeRuns } from './connections.js';
 import { listModels } from './models.js';
 import { pulseSpent } from './runSpend.js';
@@ -47,7 +48,7 @@ async function throughRuntime(runtime: AgentRuntime, connection: Connection, { s
   let pulse: Pulse | null = null;
   const spec = {
     cwd: tmpdir(), connectionId: connection.id, prompt, ...(images?.length ? { images } : {}), systemPrompt: system, base: 'none' as const, model: model ? modelFor(connection, model) : '',
-    maxTurns: ONE_TURN, sessionId: null, keep: false, abort: new AbortController(), env: runtime.ownTools ? {} : connectionEnv(connection),
+    maxTurns: ONE_TURN, maxOutput: SERVICE_ANSWER_TOKENS, sessionId: null, keep: false, abort: new AbortController(), env: runtime.ownTools ? {} : connectionEnv(connection),
     tools: {}, builtins: [], readsOnly: true, guard: () => ({ allow: false, reason: m().deniedByPolicy }),
   };
   if (images?.length && !runtime.meets('pictures')) throw new Error(m().picturesNotSeen(runtime.label));
