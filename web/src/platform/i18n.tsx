@@ -1514,6 +1514,7 @@ const en: Dict = {
     steeredInput: 'The agent reads it before its next step',
     sendNow: 'Send now',
     placeholderLead: 'Ask the lead agent about this task',
+    placeholderTalkOver: 'What should change? The lead agent answers here',
     emptyChat: 'This is the whole conversation about the task: your messages, the lead agent\'s replies, the brief each step got and what its agents ask or report. Nothing here yet: ask the lead about the task.',
     feedFailed: 'Could not load the task feed: no connection to the DuckDock server.',
     binaryFile: '(binary file or mode change only)',

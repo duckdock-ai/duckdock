@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useTalkOver } from '../platform/talkOver';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { ChatComposer, ChatLayout, ChatMessageList, ChatSystemMessage } from '@astryxdesign/core/Chat';
@@ -72,15 +73,18 @@ function ThreadComposer({ task, thread, value, onChange, onSend, act, onStop, on
   const t = useT();
   const running = task.status === 'running';
   const waiting = running && task.steers ? task.pending_input.trim() : '';
+  const talking = useTalkOver(task.id);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (talking) box.current?.querySelector<HTMLElement>('textarea, [contenteditable="true"]')?.focus(); }, [talking]);
   return (
-    <div {...fieldMark('text')}><ChatComposer
+    <div ref={box} {...fieldMark('text')}><ChatComposer
       density="compact"
       onSubmit={onSend}
       value={value}
       onChange={onChange}
       isStopShown={running || thread.busy}
       onStop={running ? onStop : onStopLead}
-      placeholder={running ? t.task.placeholderRunning : t.task.placeholderLead}
+      placeholder={running ? t.task.placeholderRunning : talking ? t.task.placeholderTalkOver : t.task.placeholderLead}
       drawer={waiting ? (
         <div className="task-waiting">
           <Text type="supporting" color="secondary">{task.steered ? t.task.steeredInput : t.task.waitingInput}</Text>
