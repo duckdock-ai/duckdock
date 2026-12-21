@@ -63,3 +63,14 @@ test('cancelling a one-go setup deletes the part of its model already downloaded
   expect(partialSourcesOf({ kind: 'setup', target: entry.id }).map((one) => one.url)).toEqual(partialSourcesOf({ kind: 'model', target: entry.id }).map((one) => one.url));
   expect(partialSourcesOf({ kind: 'setup', target: entry.id }).length).toBeGreaterThan(0);
 });
+
+test('a cancelled download tells the screens it is gone, so its progress row does not stay', async () => {
+  const { onAnnounced } = await import('../src/platform/bus.js');
+  registerRunner('engine', (_target: string, control: JobControl) => new Promise<void>((_done, failed) => control.signal.addEventListener('abort', () => failed(new Error('aborted')), { once: true })));
+  const job = await startJob('engine', 'cancel-me');
+  const gone: string[] = [];
+  const stop = onAnnounced({ local_job_removed: ({ id }) => gone.push(id) });
+  await removeJob(job.id);
+  stop();
+  expect(gone).toEqual([job.id]);
+});

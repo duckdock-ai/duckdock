@@ -75,7 +75,7 @@ export interface Problems { groups: ProblemGroup[]; load: () => void }
 const NO_PROBLEMS: ProblemGroup[] = [];
 
 export function useProblems(projectId: string, signature: string, notify: (m: string) => void): Problems {
-  const groups = useQuery(listQuery(LIST.problems, [projectId, signature], () => command<ProblemGroup[]>('problem.list', { project_id: projectId })));
+  const groups = useQuery(listQuery(LIST.problems, [projectId], () => command<ProblemGroup[]>('problem.list', { project_id: projectId }), signature));
   useToldFailure(groups.error, notify);
   const load = useCallback(() => { void groups.refetch(); }, [groups]);
   return { groups: groups.data ?? NO_PROBLEMS, load };

@@ -168,6 +168,7 @@ export async function removeJob(id: string): Promise<LocalJob | null> {
   live?.abort.abort();
   await live?.ended;
   await save();
+  announce({ type: 'local_job_removed', id });
   return job;
 }
 
