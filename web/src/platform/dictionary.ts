@@ -4359,6 +4359,32 @@ export interface Dict {
     saidMet: string;
     saidUnmet: string;
   };
+  sidebar: {
+    aria: string;
+    expand: string;
+    collapse: string;
+    newMenu: string;
+    newTask: string;
+    newConversation: string;
+    newPage: string;
+    newProject: string;
+    search: string;
+    screens: string;
+    fold: (name: string) => string;
+    showAll: (n: number) => string;
+    showFewer: string;
+    working: string;
+    waiting: (n: number) => string;
+    running: (n: number) => string;
+    openProject: (name: string) => string;
+    conversationMenu: (title: string) => string;
+    moveTo: (name: string) => string;
+    whereAgentsRun: string;
+    thisMachine: string;
+    slotsUsed: (used: number, all: number) => string;
+    placeStates: Record<string, string>;
+    untitled: string;
+  };
   statusLine: {
     stopping: string;
     working: string;

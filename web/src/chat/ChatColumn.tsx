@@ -28,8 +28,9 @@ interface ChatColumnProps {
   footer: (controls: ReactNode) => ReactNode;
   waiting?: ReactNode;
   across?: ReactNode;
+  canStart: boolean;
 }
-export function ChatColumn({ me, project, state, tasks, onSettings, notify, onPanel, onHide, footer, waiting, across }: ChatColumnProps) {
+export function ChatColumn({ me, project, state, tasks, onSettings, notify, onPanel, onHide, footer, waiting, across, canStart }: ChatColumnProps) {
   const t = useT();
   const scope = useMemo(() => ({ projectId: project.id, copy: '' }), [project.id]);
   const [working, setWorking] = useState(false);
@@ -38,7 +39,7 @@ export function ChatColumn({ me, project, state, tasks, onSettings, notify, onPa
     <section className="chat-col" aria-label={t.chat.agent}>
       <div className="chat-head">
         <span className="chat-title"><LeadBlob size={LEAD_SIZE} busy={working} still /><Text weight="semibold">{t.chat.tab}</Text></span>
-        <Conversations key={project.id} projectId={project.id} notify={notify} />
+        <Conversations key={project.id} projectId={project.id} canStart={canStart} notify={notify} />
         {across}
         <ContextToggle />
         {onPanel && <button type="button" className="icon-btn" aria-label={t.app.panelOpen} title={t.app.panelOpen} onClick={onPanel}><NavIcon name="split" /></button>}
