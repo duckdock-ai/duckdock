@@ -10,7 +10,7 @@ import { useMergeState } from './MergeNote';
 import { AcceptNotes, useAcceptLabel } from './Acceptance';
 import { ReasonForm } from './DecisionBar';
 import { GateLine } from './GateLine';
-import { isHeld, reasonOf } from './decision';
+import { isHeld, openWaitOf, reasonOf } from './decision';
 import { Account } from './Account';
 import { HostNeed } from './HostNeed';
 import { useT } from '../platform/i18n';
@@ -22,12 +22,14 @@ export const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | '
   question: { again: false, tone: 'blue' },
   stopped: { again: true, tone: 'red' },
   held: { again: false, tone: 'orange' },
+  unfinished: { again: false, tone: 'orange' },
+  unreported: { again: false, tone: 'orange' },
   accept: { again: false, tone: 'purple' },
   start: { again: true, tone: 'blue' },
 };
 interface CardProps { task: Task; startsOpen?: boolean; isOpen: boolean; onOpen?: (id: string) => void; notify: (m: string) => void }
 
-const gist = (task: Task): string => { const { held, work } = reportOf(task); return (held?.text ?? work?.summary ?? '').replace(/\s+/g, ' ').trim(); };
+const gist = (task: Task): string => { const { held, work } = reportOf(task); return (held?.text ?? (task.waiting?.why || work?.summary) ?? '').replace(/\s+/g, ' ').trim(); };
 
 interface Accepting { held: boolean; reasoning: boolean; label: string; busy: boolean; accept: (reason?: string) => void; anyway: () => void }
 function AcceptButton({ accepting, primary }: { accepting: Accepting; primary?: boolean }) {
@@ -113,7 +115,7 @@ export function NeedCard({ task, startsOpen = false, isOpen, onOpen, notify }: C
         {actions.accept && <HeldNotes task={task} accepting={accepting} onDone={() => setReasoning(false)} />}
         <TextArea label={words.reply} isLabelHidden placeholder={words.placeholder} value={text} onChange={setText} rows={2} />
         <footer className="ask-card-foot">
-          {actions.accept && <AcceptButton accepting={accepting} primary />}
+          {actions.accept && <AcceptButton accepting={accepting} primary={!openWaitOf(task)} />}
           <ReplyButton text={text} primary={!actions.accept} busy={busy} label={replyLabel} onSend={() => act(tellTask(task, text.trim()))} />
           {againButton}
           <span className="spacer" />

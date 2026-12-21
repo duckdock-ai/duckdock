@@ -2426,6 +2426,16 @@ export interface Dict {
         reply: string;
         placeholder: string;
       };
+      unfinished: {
+        title: string;
+        reply: string;
+        placeholder: string;
+      };
+      unreported: {
+        title: string;
+        reply: string;
+        placeholder: string;
+      };
       repeated: {
         title: string;
         reply: string;
@@ -2632,6 +2642,7 @@ export interface Dict {
     evidenceOpen: (n: number) => string;
     evidenceLinksMissing: (n: number) => string;
     evidenceLinksFound: string;
+    evidenceSpot: string;
     evidenceOn: (head: string, uncommitted: boolean) => string;
     evidenceUncommittedTip: string;
     evidenceMissing: string;
@@ -2718,15 +2729,6 @@ export interface Dict {
     tabDiff: string;
     tabShots: (count: number) => string;
     noShots: string;
-    picturesAttached: (n: number) => string;
-    pictureLarge: (n: number) => string;
-    pictureOf: (n: number, total: number) => string;
-    pictureSize: (width: number, height: number) => string;
-    picturePrevious: string;
-    pictureNext: string;
-    pictureScale: string;
-    pictureFitWidth: string;
-    pictureFullSize: string;
     noChanges: string;
     diffFailed: (message: string) => string;
     placeholderReview: string;
@@ -4350,6 +4352,12 @@ export interface Dict {
     claims: string;
     claimsHint: string;
     noClaims: string;
+    unfound: string;
+    unfoundKinds: {
+      files: string;
+      commands: string;
+      tasks: string;
+    };
     confirmed: {
       passed: string;
       failed: string;

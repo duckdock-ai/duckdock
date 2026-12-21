@@ -5,6 +5,7 @@ import { AskList, usePermissions } from '../platform/AskCard';
 import { tokensCount, tokensOf } from '../platform/PulseNote';
 import { reportOf, type Task } from '../platform/api';
 import { useT } from '../platform/i18n';
+import { markSaid } from '../../../server/src/shapes/pipeline.shared';
 
 export function TaskAsks({ task, notify }: { task: Task; notify: (m: string) => void }) {
   const list = usePermissions(task.project_id);
@@ -26,7 +27,7 @@ export function Account({ task, notify }: { task: Task; notify: (m: string) => v
         <div className="account-part account-latest">
           <Text type="label">{t.task.accountWork(work.by)}</Text>
           <Markdown components={MARKDOWN_PARTS}>{work.summary}</Markdown>
-          {work.unfinished && <div className="account-left"><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{work.unfinished}</Markdown></div>}
+          {markSaid(work.unfinished) && <div className="account-left"><Text type="supporting" color="secondary">{t.task.accountUnfinished}</Text><Markdown density="compact" components={MARKDOWN_PARTS}>{work.unfinished}</Markdown></div>}
           {work.checks.length > 0 && <ul className="account-list">{work.checks.map((c, i) => <li key={i} className={c.passed ? 'ok' : 'bad'}><span aria-hidden="true">{c.passed ? '✓' : '✗'}</span><code>{c.command}</code></li>)}</ul>}
         </div>
       )}

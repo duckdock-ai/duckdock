@@ -23,7 +23,6 @@ import { readEntry } from '../knowledge/memory.js';
 import { KNOWLEDGE_SOURCES, epicTasks, searchConversations, taskReport, waitsFor } from '../db.js';
 import { pageLink } from '../knowledge/links.shared.js';
 import { CHANGES_FILES, taskCreate, taskMessage, taskUpdate } from '../tasks/taskCommands.js';
-import { MAX_TASK_ATTACHMENTS } from '../tasks/taskAttachments.js';
 import { ENDS_SAID, pipelineEnds } from '../flows/ends.js';
 import { foundByMeaning, outline, readSection } from '../knowledge/memory.js';
 import { outlineIndexed, readIndexed } from '../knowledge/sources.js';
@@ -69,13 +68,13 @@ export function inProject(home: Project, ref: string | undefined, work: (project
 }
 const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
-const URGENCY: WaitKind[] = ['repeated', 'stopped', 'question', 'held', 'accept', 'start'];
+const URGENCY: WaitKind[] = ['repeated', 'stopped', 'question', 'held', 'unfinished', 'unreported', 'accept', 'start'];
 function waitingFor(projectId: string, personId: string | undefined) {
   return listTasks().filter((t) => t.project_id === projectId && !t.archived).flatMap((t) => {
     const waiting = waitingOf(t);
     if (!waiting || (personId && waiting.people.length && !waiting.people.includes(personId))) return [];
     const { held, work, review } = taskReport(t);
-    return [{ id: t.id, title: t.title, waits: waiting.kind, why: held?.text, done: work?.summary, unfinished: work?.unfinished || undefined, review: review ? `${review.verdict}: ${review.summary}` : undefined, posted_by: authorName(t) || undefined, repeats: t.hold_repeats > 1 ? t.hold_repeats : undefined }];
+    return [{ id: t.id, title: t.title, waits: waiting.kind, why: held?.text ?? (waiting.why || undefined), done: work?.summary, unfinished: work?.unfinished || undefined, review: review ? `${review.verdict}: ${review.summary}` : undefined, posted_by: authorName(t) || undefined, repeats: t.hold_repeats > 1 ? t.hold_repeats : undefined }];
   }).sort((a, b) => URGENCY.indexOf(a.waits) - URGENCY.indexOf(b.waits));
 }
 
@@ -155,13 +154,12 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       criteria: z.array(z.string()).optional().describe('Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.'),
       follow_up: z.string().optional().describe('When this task does only part of what the person asked: what you will do with its result to finish the request (for example: write the two skills from this study). The chat shows that you will continue, and the person can cancel it. DuckDock brings you back once with the result when the task is accepted. Leave it out when the task is the whole request: you hear about it with the person\'s next message.'),
       pages: z.array(z.string()).optional().describe('Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.'),
-      attachments: z.array(z.string()).max(MAX_TASK_ATTACHMENTS).optional().describe('Names of the screenshots and files attached in this conversation that the worker must see (the "Attached to this message" line gives them). Name a picture in the description as ![what to look at in it](name) where it matters; one the description does not name goes under it.'),
     }, async (a) => inProject(project, a.project, (to) => {
       if (a.kind !== 'epic' && a.changes_files === undefined) return text(m().changesFilesNeeded);
       const unbriefed = a.kind === 'epic' ? [] : briefMissing(a);
       if (unbriefed.length) return text(briefNeeded(unbriefed));
       try {
-        const made = run(taskCreate, { project_id: to.id, title: a.title, description: a.description, brief: briefFrom(a), pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, attachments: a.attachments, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
+        const made = run(taskCreate, { project_id: to.id, title: a.title, description: a.description, brief: briefFrom(a), pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
         return text({ ...brief(made), ...(to.id === project.id ? {} : { project: to.name }), pipeline: getPipeline(made.pipeline_id)?.name });
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
     })),

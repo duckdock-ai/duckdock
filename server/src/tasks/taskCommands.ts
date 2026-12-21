@@ -9,7 +9,6 @@ import { flowOf, runEnds, taskRuns } from '../flows/flow.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import { COMMENT } from '../shapes/taskComments.shared.js';
 import { knownFiles } from '../fields/inputFiles.js';
-import { MAX_TASK_ATTACHMENTS, withAttachments } from './taskAttachments.js';
 import { changesFilesAt, stepType } from '../flows/steps.js';
 import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps } from '../fields/properties.js';
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
@@ -188,7 +187,6 @@ export const taskCreate = define({
     follow_up: z.string().trim().max(MAX_FOLLOW_UP).optional().describe('What the lead agent will do with the result to finish the person\'s request, when the task does only part of it; DuckDock brings the lead agent back once with the result when the task is accepted.'),
     route_reason: z.string().trim().max(MAX_ROUTE_REASON).optional().describe('Why this pipeline or agent: kept on the task so a person sees the choice and can change it.'),
     inputs: z.record(z.string(), z.unknown()).optional().describe('Values of the start form of the pipeline (its inputs, a JSON Schema): field id to value; a file field takes the id file.upload answered.'),
-    attachments: z.array(z.string()).max(MAX_TASK_ATTACHMENTS).default([]).describe('Names of files attached to messages of the conversation this task is created in. Each is copied into the task: a picture is put into the description where the description names it (as ![what to look at](name) or the bare name), else under it; any other file becomes a link the same way. Only the lead agent of that conversation passes them.'),
   }),
   run: (input, actor): Task => {
     const project = getProject(input.project_id);
@@ -198,9 +196,8 @@ export const taskCreate = define({
     const inputs = startValues(project.id, pipeline, input.inputs);
     const epic = input.kind === 'epic';
     if (epic && (input.parent_id || input.start)) throw new CommandError('invalid', m().epicHoldsOnly);
-    const description = withAttachments(project.id, input.description, input.attachments, actor);
     const task = createTask({
-      project_id: project.id, title: input.title, description, kind: input.kind, author: authorFor(actor) ?? '', origin: originOf(actor),
+      project_id: project.id, title: input.title, description: input.description, kind: input.kind, author: authorFor(actor) ?? '', origin: originOf(actor),
       parent_id: input.parent_id ? epicFor(input.parent_id) : null,
       pipeline_id: epic ? null : pipeline?.id ?? null, agent_id: epic ? null : agent?.id ?? (pipeline ? null : listAgents()[0]?.id ?? null),
     });

@@ -21,7 +21,7 @@ export type Severity = 'blocker' | 'major' | 'minor';
 export interface Finding { file: string; line: number | null; severity: Severity; text: string }
 export interface RunOutcome {
   review: { verdict: Verdict; summary: string; findings: Finding[]; earlier?: EarlierAnswer[] } | null;
-  result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown> } | null;
+  result: { summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; alsoChanged?: string; unverified?: string; data?: Record<string, unknown>; unreported?: boolean } | null;
   files: StoredFile[];
   question: string;
   asks: string[];

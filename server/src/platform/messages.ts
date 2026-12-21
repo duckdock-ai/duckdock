@@ -27,17 +27,7 @@ type ChatCommands = Record<'help' | 'tasks' | 'task' | 'board' | 'approve' | 're
 export interface Messages {
   operator: string;
   skillsAttached: (names: string) => string;
-  taskFilesGiven: (lines: string) => string;
-  taskPictureShown: (n: number, shown: number, path: string) => string;
-  taskPictureByPath: (n: number, path: string) => string;
-  taskFileByPath: (n: number, name: string, path: string) => string;
-  taskFilesAway: (lines: string) => string;
-  taskPictureShownAway: (n: number, shown: number) => string;
-  taskPictureAway: (n: number) => string;
-  taskFileAway: (n: number, name: string) => string;
-  attachmentsOutsideChat: string;
-  pictureBelow: string;
-  attachmentNotInChat: (name: string) => string;
+  picturesAttached: (n: number) => string;
   proposedFrom: (project: string, task: string) => string;
   statusNames: {
     backlog: string;
@@ -724,6 +714,8 @@ export interface Messages {
   askedReport: string;
   reportedInText: string;
   noReport: string;
+  waitUnreported: (said: string) => string;
+  waitUnmet: (criteria: string) => string;
   researchMoved: (small: string, own: string, reason: string) => string;
   researchMovedInput: (reason: string) => string;
   researchReason: Record<'web' | 'turns' | 'no_report' | 'failed', string>;
@@ -1461,7 +1453,6 @@ export interface Messages {
   leadSwitched: (was: string, now: string) => string;
   chatNoProject: string;
   chatSeeImage: string;
-  chatAttachmentNames: (names: string) => string;
   chatSeeFile: string;
   chatAttachedPage: (page: number, text: string) => string;
   chatFileUnreadable: (name: string, why: string) => string;
@@ -1557,6 +1548,8 @@ export interface Messages {
     stopped: string;
     question: string;
     held: string;
+    unfinished: string;
+    unreported: string;
     accept: string;
     start: string;
   };
@@ -1756,6 +1749,8 @@ export interface Messages {
         question: string;
         stopped: string;
         held: string;
+        unfinished: string;
+        unreported: string;
         accept: string;
         start: string;
       };

@@ -9,6 +9,7 @@ import { EVIDENCE_KIND } from '../shapes/evidence.shared.js';
 
 export const EVIDENCE_SOURCE = { review: 'review', check: 'check', worker: 'worker', doubter: 'doubter', person: 'person', risk: 'risk' } as const;
 export const OPEN_FIELD = 'open';
+export const ITEMS_FIELD = 'items';
 const YES = 'yes';
 const hasStep = (kind: string): Check => ({ left: `{{task.has.${kind}}}`, operator: 'equals', right: YES });
 const SHIPPED: { key: string; applies: Check[]; counts: string; shows: string }[] = [
@@ -58,7 +59,7 @@ export async function evidenceMoved(taskId: string, project: Pick<Project, 'base
 
 export const EVIDENCE_STATES = ['passed', 'failed', 'outdated', 'missing'] as const;
 export type EvidenceState = (typeof EVIDENCE_STATES)[number];
-export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; shown: string }
+export interface EvidenceShown { kind: string; name: string; state: EvidenceState; open: number | null; head: string; uncommitted: boolean; sources: string[]; shown: string; items: string[] }
 export const kindApplies = (kind: Pick<EvidenceKind, 'applies' | 'applies_combine'>, fill: (text: string) => string): boolean => passes(checksOf(kind.applies), kind.applies_combine === 'any' ? 'any' : 'all', fill);
 
 const dataShape = z.record(z.string(), z.unknown());
@@ -66,18 +67,22 @@ const counted = (row: Evidence, field: string): number => {
   const value = readJson(row.data, dataShape, {})[field];
   return typeof value === 'number' ? value : 0;
 };
+const itemsOf = (row: Evidence | undefined): string[] => {
+  const value = row ? readJson(row.data, dataShape, {})[ITEMS_FIELD] : undefined;
+  return Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
+};
 const latestPerSource = (rows: Evidence[]): Evidence[] => rows.filter((row, at) => rows.findIndex((other) => other.source === row.source) === at);
 
 function shownKind(rows: Evidence[], counts: string, shows: string): Omit<EvidenceShown, 'kind' | 'name'> {
   const current = latestPerSource(rows.filter((row) => !row.stale));
   if (!current.length) {
     const last = rows[0];
-    return { state: last ? 'outdated' : 'missing', open: null, head: last?.head ?? '', uncommitted: last?.uncommitted === 1, sources: last ? [last.source] : [], shown: '' };
+    return { state: last ? 'outdated' : 'missing', open: null, head: last?.head ?? '', uncommitted: last?.uncommitted === 1, sources: last ? [last.source] : [], shown: '', items: [] };
   }
   const state: EvidenceState = current.some((row) => row.status === 'failed') ? 'failed' : 'passed';
   const open = counts ? current.reduce((sum, row) => sum + counted(row, counts), 0) : null;
   const value = shows ? readJson(current[0]?.data ?? '', dataShape, {})[shows] : undefined;
-  return { state, open, head: current[0]?.head ?? '', uncommitted: current[0]?.uncommitted === 1, sources: current.map((row) => row.source), shown: typeof value === 'string' || typeof value === 'number' ? String(value) : '' };
+  return { state, open, head: current[0]?.head ?? '', uncommitted: current[0]?.uncommitted === 1, sources: current.map((row) => row.source), shown: typeof value === 'string' || typeof value === 'number' ? String(value) : '', items: state === 'failed' ? [...new Set(current.flatMap(itemsOf))] : [] };
 }
 
 export function evidenceShown(task: Pick<Task, 'id'>, fill: (text: string) => string): EvidenceShown[] {

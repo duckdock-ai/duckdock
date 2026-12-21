@@ -16,7 +16,7 @@ export interface GuardVerdict { allow: boolean; reason?: string; host?: string; 
 export interface ToolOutcome { tool: string; input: Record<string, unknown>; ok: boolean; ms: number }
 export interface AfterVerdict { note?: string; end?: string }
 
-export interface Picture { type: string; data: string; path?: string }
+export interface Picture { type: string; data: string }
 export type Steered = string | { text: string; images: Picture[]; id?: string };
 
 export type ToolSpec = ({ command: string; args: string[]; env?: Record<string, string> } | { type: 'http'; url: string; headers: Record<string, string> });
@@ -162,7 +162,6 @@ export interface AgentRuntime {
   id: string;
   label: string;
   meets(need: RuntimeNeed): boolean;
-  pictureEdge(connectionId: string): number;
   forks?: boolean;
   ownTools?: boolean;
   guardsEveryCall?: boolean;
