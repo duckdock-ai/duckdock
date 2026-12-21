@@ -1,5 +1,6 @@
 import { getMemory, getProject, listMemory, mapStateOf, saveMemory, setPageData, type MemoryEntry } from '../db.js';
 import { m } from '../platform/i18n.js';
+import { outsideRecording } from '../platform/command.js';
 import { printDiagram, type Diagram } from '../knowledge/diagram.shared.js';
 import { mapIndexOf, type MapIndex } from './mapIndex.js';
 import { areaDiagram, areasDiagram, DIAGRAM_KIND, flowDiagram, groupsDiagram, slugOf, type DiagramKind, type DiagramWords } from './mapDiagram.js';
@@ -43,7 +44,7 @@ export async function drawMapDiagram(ask: DrawAsk): Promise<MemoryEntry | null> 
   const id = mapPageId(ask.projectId, ask.kind, ask.target);
   const existing = getMemory(id);
   const page = { project_id: ask.projectId, kind: 'diagram' as const, title: titleOf(ask.kind, ask.target, index, words), body: printDiagram(diagram), author: AUTHOR, origin: 'dock' as const, accepted: true };
-  const saved = existing ? saveMemory({ ...page, id }) : saveMemory({ ...page, as: id });
+  const saved = existing ? outsideRecording(() => saveMemory({ ...page, id })) : saveMemory({ ...page, as: id });
   if (!existing) setPageData(saved.id, { layout: EMPTY_LAYOUT });
   return saved;
 }

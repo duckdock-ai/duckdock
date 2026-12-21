@@ -3,7 +3,7 @@ import { useDark } from '../platform/theme';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { FullScreen } from '../platform/FullScreen';
 import { More } from '../platform/More';
-import { Background, ConnectionMode, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { Background, ConnectionMode, Controls, MiniMap, Panel, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useViewportStore } from '@xyflow/react';
 import { Button } from '@astryxdesign/core/Button';
 import { ITEM_KINDS, PLAIN_SHAPE, type ItemKind, type Shape } from '../../../server/src/knowledge/diagram.shared';
 import { useT } from '../platform/i18n';
@@ -18,7 +18,12 @@ import { NO_PLACES, useDiagram, type DiagramPage, type Drawn, type Edit } from '
 export type { DiagramPage };
 
 const GRID = 12;
-const FIT = { padding: 0.12, maxZoom: 1 };
+const EDGE_ROOM = '24px' as const;
+const PALETTE_ROOM = '72px' as const;
+const FIT = { padding: { top: EDGE_ROOM, right: EDGE_ROOM, bottom: EDGE_ROOM, left: PALETTE_ROOM }, maxZoom: 1 };
+const READABLE = 0.8;
+const FIT_SHARE = 0.85;
+const FRAME = 'frame';
 const MIN_ZOOM = 0.1;
 const CONNECT_REACH = 70;
 const HALF = 2;
@@ -102,6 +107,26 @@ function useNaming(nodes: DiagramNode[]) {
   const [whenDrawn, nameSoon] = useState<string | null>(null);
   if (whenDrawn && nodes.some((n) => n.id === whenDrawn && n.measured)) { setNaming(whenDrawn); nameSoon(null); }
   return { naming, setNaming, nameSoon };
+}
+
+function OpenReadable({ on, links }: { on: boolean; links: { from: string; to: string }[] }) {
+  const flow = useReactFlow();
+  const ready = useNodesInitialized();
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!on || !ready || !width || opened.current) return;
+    opened.current = true;
+    const all = flow.getNodesBounds(flow.getNodes());
+    if (Math.min(width / Math.max(all.width, 1), height / Math.max(all.height, 1)) * FIT_SHARE >= READABLE) { void flow.fitView(FIT); return; }
+    const degree = new Map<string, number>();
+    for (const link of links) for (const end of [link.from, link.to]) degree.set(end, (degree.get(end) ?? 0) + 1);
+    const focus = flow.getNodes().filter((node) => node.type !== FRAME).sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))[0];
+    const box = flow.getNodesBounds(focus ? [focus] : flow.getNodes());
+    void flow.setCenter(box.x + box.width / HALF, box.y + box.height / HALF, { zoom: READABLE });
+  }, [on, ready, width, height, flow, links]);
+  return null;
 }
 
 function useFits(layout: string) {
@@ -245,7 +270,7 @@ function Canvas({ page, onChanged, notify, full, onFull }: Props & Full) {
       <div className={`diagram${full ? ' full' : ''}`}>
         <div className={`dg-canvas${tool ? ' placing' : ''}`} ref={surface} role="application" aria-label={t.diagram.canvas} tabIndex={-1} onKeyDown={onKey} onDoubleClick={onDouble}>
           <ReactFlow proOptions={canvasOptions}
-            nodes={shown.nodes} edges={shown.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} forceColorMode={canvasMode} fitView={fitsAtFirst} fitViewOptions={FIT} minZoom={MIN_ZOOM} connectionMode={ConnectionMode.Loose} connectionRadius={CONNECT_REACH} snapToGrid snapGrid={[GRID, GRID]}
+            nodes={shown.nodes} edges={shown.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} forceColorMode={canvasMode} fitViewOptions={FIT} minZoom={MIN_ZOOM} connectionMode={ConnectionMode.Loose} connectionRadius={CONNECT_REACH} snapToGrid snapGrid={[GRID, GRID]}
             nodesDraggable={editable} nodesConnectable={editable} edgesReconnectable={editable} deleteKeyCode={null} zoomOnDoubleClick={false}
             onNodesChange={(changes) => shown.changeNodes((list) => pulled(changes.applyTo(list)))} onEdgesChange={(changes) => shown.changeEdges((list) => changes.applyTo(list))}
             onPaneClick={(e) => { if (!put(e)) surface.current?.focus(); }}
@@ -274,6 +299,7 @@ function Canvas({ page, onChanged, notify, full, onFull }: Props & Full) {
             {editable && <SelectionBar diagram={diagram} ids={items} show={items.length > 0 && !naming && !view.dragging} edit={edit} run={run} onMark={(n) => setLegendAt({ mark: n })} />}
             <GuideLines guides={guides} />
             {view.help && <KeysHelp editable={editable} />}
+            <OpenReadable on={fitsAtFirst} links={diagram.links} />
             {!diagram.items.length && <Panel position="top-center" className="dg-empty">{editable ? t.diagram.emptyHint : t.diagram.empty}</Panel>}
           </ReactFlow>
           {menu.asked && <ContextMenu at={menu.asked.at} rows={menu.rows} onClose={menu.close} />}

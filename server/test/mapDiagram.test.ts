@@ -3,8 +3,9 @@ import { execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createProject, getMemory, setPageData } from '../src/db.js';
-import { run, type Actor } from '../src/platform/command.js';
+import { createProject, getMemory, saveMemory, setPageData } from '../src/db.js';
+import { actorKey, run, type Actor } from '../src/platform/command.js';
+import { lastUndoable, rowsOf } from '../src/db/changes.js';
 import { runMapPass } from '../src/map/mapQueue.js';
 import { mapDiagram, mapFlows } from '../src/map/mapCommands.js';
 import { parseDiagram } from '../src/knowledge/diagram.shared.js';
@@ -52,4 +53,15 @@ test('an update of the map redraws the page and keeps the positions a person gav
 
 test('a part that is not in the map is not drawn', async () => {
   await expect(run(mapDiagram, { project_id: project.id, kind: 'area', target: 'nowhere' }, operator)).rejects.toThrow('Nothing named');
+});
+
+test('drawing a page again is DuckDock redrawing it: the person gets no undo for it', async () => {
+  const first = await run(mapDiagram, { project_id: project.id, kind: 'groups' }, operator);
+  const created = lastUndoable(actorKey(operator));
+  expect(rowsOf(created ?? { rows: '[]' }).some((row) => JSON.stringify(row.key).includes(first.page_id))).toBe(true);
+  const page = getMemory(first.page_id);
+  if (page) saveMemory({ id: page.id, project_id: project.id, kind: 'diagram', title: page.title, body: 'block [x] Moved by hand', author: 'someone', origin: 'person' });
+  await run(mapDiagram, { project_id: project.id, kind: 'groups' }, operator);
+  expect(getMemory(first.page_id)?.body).not.toContain('Moved by hand');
+  expect(lastUndoable(actorKey(operator))?.id).toBe(created?.id);
 });
