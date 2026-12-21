@@ -28,6 +28,8 @@ import { setAcross, useAcross } from '../platform/across';
 import { AcrossSwitch } from './AcrossSwitch';
 import { ProjectGlyph } from './ProjectGlyph';
 import { ProjectBadge } from '../platform/projectBadge';
+import { MadeChips } from '../chat/LiveRefs';
+import { useTaskOutputs } from '../chat/taskOutputs';
 
 const RECENT_MS = 604_800_000;
 const RECENT_TICK_MS = 3_600_000;
@@ -153,6 +155,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
   const now = useNow(RECENT_TICK_MS);
   const elsewhere = waitingElsewhere(useAwakeTasks(state.tasks), me, projectId).reduce((sum, one) => sum + one.waiting, 0);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
+  const madeBy = useTaskOutputs(recent);
 
   return (
     <main className="mine">
@@ -209,6 +212,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
                   {task.author_name && <Text type="supporting" color="secondary">{task.author_name}</Text>}
                   {across && <ProjectBadge id={task.project_id} home="" />}
                 </button>
+                <MadeChips made={madeBy(task.id)} projectId={task.project_id} copy={task.worktree ? task.id : ''} />
                 <WhereChip task={task} />
               </li>
             ))}

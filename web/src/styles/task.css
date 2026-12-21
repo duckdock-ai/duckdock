@@ -306,6 +306,15 @@
 
 .tab-more { margin-inline-start: var(--spacing-1); }
 .task-tabs { min-width: 0; }
+.brief-lines { flex: none; display: flex; flex-direction: column; gap: var(--spacing-1); margin: var(--spacing-4) var(--spacing-5) 0; }
+.brief-lines-list { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.brief-line { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--spacing-3); align-items: baseline; }
+.brief-line dt { color: var(--color-text-secondary); font-size: 13px; }
+.brief-line dd { margin: 0; min-width: 0; }
+.brief-line-text { display: block; width: 100%; padding: 2px var(--spacing-1); margin-inline-start: calc(-1 * var(--spacing-1)); border: 0; border-radius: var(--radius-inner); background: none; color: inherit; font: inherit; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.brief-line-text:hover { background: var(--color-background-hover); }
+.brief-line-input { width: 100%; height: 28px; padding: 0 var(--spacing-1); border: var(--border-width) solid var(--color-accent); border-radius: var(--radius-inner); background: none; color: inherit; font: inherit; outline: 0; }
+.brief-lines-add { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); }
 .task-tab-strip { display: flex; align-items: center; gap: var(--spacing-1); min-width: 0; }
 .task-tab-strip > :first-child { flex: 1; min-width: 0; }
 .folded-line { display: flex; align-items: baseline; gap: var(--spacing-2); min-width: 0; }
@@ -313,3 +322,4 @@
 .folded-line-text > * { display: inline; }
 .folded-line.open .folded-line-text { white-space: normal; }
 .folded-line-more { flex: none; font-size: 12.5px; }
+.task-made { flex: none; display: flex; flex-direction: column; gap: var(--spacing-2); margin: var(--spacing-4) var(--spacing-5) 0; }

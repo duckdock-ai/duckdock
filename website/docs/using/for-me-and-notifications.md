@@ -46,7 +46,8 @@ not shown. The same cards also sit at the end of each task's thread, on its
 4. **<Label>Harness improvements</Label>.** Proposals to change pipelines, prompts, skills or tools, each folded to
    its title, the first line of why and <Label>Accept</Label>; the rest opens on a click. See
    [Improving the harness](./improvements.md).
-5. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**.
+5. **<Label>Going on now</Label>** and **<Label>Finished recently</Label>**. Each finished task carries chips for the
+   pages and files it made, and where its work went: the branch, the pull request or the merge.
 
 When people sign in to DuckDock, <Label>Whose tasks</Label> at the top switches between <Label>Mine</Label>
 (tasks you posted) and <Label>The whole team</Label>. When nothing waits, the page says so: the agents manage by

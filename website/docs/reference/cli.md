@@ -364,7 +364,9 @@ duckdock update status [--json]
 ```
 
 Update DuckDock to the newest stable release, or along the git branch its checkout follows, then install
-dependencies, build the interface and restart the running service. On a release, only stable versions
+dependencies, build the interface and restart the running service. An installed copy downloads the release,
+checks it against the release's `SHA256SUMS`, installs it next to the running version and switches `current`
+to it; `DUCKDOCK_DOWNLOAD_URL` takes the release from another folder or server. On a release, only stable versions
 (`vX.Y.Z`) count: a release candidate (`vX.Y.Z-rc.N`) or a preview build (`vX.Y.Z-canary.<stamp>`) is never
 taken. Preview builds reach only the desktop app; see [Updates](../using/updates.md).
 
@@ -374,7 +376,7 @@ taken. Preview builds reach only the desktop app; see [Updates](../using/updates
 | `--no-restart` | Leave the running service as it is. |
 | `--json` | Print JSON. |
 
-`update` refuses when the checkout has changes of its own, or follows nothing to update from.
+In a clone, `update` refuses when the checkout has changes of its own, or follows nothing to update from.
 `update status` exits with `2` when there is something to update to.
 
 ## acp

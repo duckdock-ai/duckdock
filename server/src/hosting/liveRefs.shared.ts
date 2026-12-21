@@ -10,12 +10,14 @@ const HAS_DIGIT = /\d/;
 const HAS_LETTER = /[a-f]/;
 
 export interface KnownTask { id: string; title: string }
-export interface Known { pulls: PullShown[]; repos: RepoShown[]; tasks: KnownTask[] }
+export interface KnownPage { id: string; title: string; kind: string }
+export interface Known { pulls: PullShown[]; repos: RepoShown[]; tasks: KnownTask[]; pages: KnownPage[] }
 
 export type LiveRef =
   | { kind: 'pull'; label: string; url: string; host: string; pull: PullShown | null }
   | { kind: 'commit'; label: string; url: string; host: string; pull: PullShown | null }
-  | { kind: 'task'; id: string };
+  | { kind: 'task'; id: string }
+  | { kind: 'page'; page: KnownPage };
 
 const sameRepo = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const hostPath = (host: string, path: string) => (host === GITLAB ? `-/${path}` : path);
@@ -30,6 +32,8 @@ function pullRef(known: Known, named: string | undefined, number: number, label:
 
 function hexRef(known: Known, hex: string): LiveRef | null {
   if (hex.length === TASK_ID_CHARS && known.tasks.some((task) => task.id === hex)) return { kind: 'task', id: hex };
+  const page = hex.length === TASK_ID_CHARS ? known.pages.find((one) => one.id === hex) : undefined;
+  if (page) return { kind: 'page', page };
   const place = known.repos[0];
   if (!place || !HAS_DIGIT.test(hex) || !HAS_LETTER.test(hex)) return null;
   const pull = known.pulls.find((one) => one.head_sha && one.head_sha.startsWith(hex)) ?? null;

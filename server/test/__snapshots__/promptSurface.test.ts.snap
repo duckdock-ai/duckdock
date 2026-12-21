@@ -610,7 +610,7 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "task_details",
   },
   {
-    "description": "Create a task for a worker agent, in the home project of this chat or in the project you name. Use it for every change to files, for reading the person asked for as a result (find out, investigate, review, compare), for anything that needs the web or running code, and for each phase of an epic. Not for a direct question a few places you read answer: answer that in the chat. Not for your own checklist (TodoWrite, TaskCreate). The worker does not see this chat, so the description must be self-contained: what to do, where, how to check it. It lands in the backlog and waits there until the person starts it.",
+    "description": "Create a task for a worker agent, in the home project of this chat or in the project you name. Use it for every change to files, for reading the person asked for as a result (find out, investigate, review, compare), for anything that needs the web or running code, and for each phase of an epic. Not for a direct question a few places you read answer: answer that in the chat. Not for your own checklist (TodoWrite, TaskCreate). Give it a brief of four fields, objective, deliver, write_scope and check, and put everything else the worker needs into the description; the worker does not see this chat, so together they must stand on their own. It lands in the backlog and waits there until the person starts it.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -622,6 +622,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "description": "Whether the result of the task is a change to files (true) or an answer, a page or a decision (false). DuckDock refuses a route that does not fit and names the ones that do; without a route, work that changes no files goes to an agent that changes no files. Required for every task but an epic.",
           "type": "boolean",
         },
+        "check": {
+          "description": "Brief: how to check the result is right: a command to run, a behaviour to see, the question it answers. A final check step of the pipeline reads it.",
+          "type": "string",
+        },
         "criteria": {
           "description": "Acceptance criteria: what must be true for the task to be accepted, one checkable statement each. The worker and the reviewer are given them.",
           "items": {
@@ -629,7 +633,12 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           },
           "type": "array",
         },
+        "deliver": {
+          "description": "Brief: what the worker hands back (a change, an answer, a page, a decision) and in what form.",
+          "type": "string",
+        },
         "description": {
+          "description": "Free text for what the brief does not hold: context, constraints, what was already tried, links.",
           "type": "string",
         },
         "follow_up": {
@@ -650,6 +659,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             "type": "string",
           },
           "type": "array",
+        },
+        "objective": {
+          "description": "Brief: why the task exists, the outcome it serves, in one or two sentences.",
+          "type": "string",
         },
         "pages": {
           "description": "Ids of knowledge pages the worker must follow: they are put into its prompt in full. Attach the pages the task depends on instead of retelling them.",
@@ -687,6 +700,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "description": "Task type, an option of the project property Type (for example task, bug, small, research). A type may carry its own pipeline.",
           "type": "string",
         },
+        "write_scope": {
+          "description": "Brief: where the worker may change things: the folders or files it may write, or "nothing" when it only reads.",
+          "type": "string",
+        },
       },
       "required": [
         "title",
@@ -699,16 +716,24 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
     "name": "create_task",
   },
   {
-    "description": "Change a task: title, description, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.",
+    "description": "Change a task: title, description, a field of its brief, or move it. status "ready" queues it for agents, only when the person asked to start it; "backlog" parks it; a running task is stopped first. "done" and review decisions belong to the operator.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "check": {
+          "description": "Brief: how to check the result is right: a command to run, a behaviour to see, the question it answers. A final check step of the pipeline reads it.",
+          "type": "string",
+        },
         "criteria": {
           "description": "The whole list of acceptance criteria; replaces the old one and clears the ticks",
           "items": {
             "type": "string",
           },
           "type": "array",
+        },
+        "deliver": {
+          "description": "Brief: what the worker hands back (a change, an answer, a page, a decision) and in what form.",
+          "type": "string",
         },
         "description": {
           "type": "string",
@@ -722,6 +747,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
             "type": "string",
           },
           "type": "array",
+        },
+        "objective": {
+          "description": "Brief: why the task exists, the outcome it serves, in one or two sentences.",
+          "type": "string",
         },
         "parent_id": {
           "description": "Id of the epic to put the task into; null takes it out",
@@ -746,6 +775,10 @@ exports[`the lead agent tool list changes only with its snapshot 1`] = `
           "type": "string",
         },
         "title": {
+          "type": "string",
+        },
+        "write_scope": {
+          "description": "Brief: where the worker may change things: the folders or files it may write, or "nothing" when it only reads.",
           "type": "string",
         },
       },

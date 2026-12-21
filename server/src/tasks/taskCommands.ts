@@ -14,7 +14,7 @@ import { changeProps, flowOfType, projectProperties, taskProps, type TaskProps }
 import { setPluginFields, splitProps } from '../fields/taskExtensions.js';
 import { taskChangeAllowed } from '../flows/extensionPoints.js';
 import { CommandError, actorName, allows, define, isPerson, personOf } from '../platform/command.js';
-import { STATUSES, addChat, addEvent, listEvents, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
+import { STATUSES, taskBrief, addChat, addEvent, listEvents, noteReport, transaction, createTask, deleteTask, taskNeeds, epicTasks, TASK_KINDS, type Criterion, getAgent, getMemory, getPipeline, getProject, getTask, inputAdded, listAgents, listPipelines, movedBy, setTask, type Agent, type Mover, type Pipeline, type Project, type Status, type Task, listTasks, listProjects, placeChoice } from '../db.js';
 import { LOCAL_PLACE } from '../db/schema/places.js';
 import { endRun, steer } from '../flows/agentRun.js';
 import { sharesCopy } from '../flows/joinStep.js';
@@ -37,6 +37,15 @@ const MAX_CRITERIA = 30;
 const CRITERION_LENGTH = 500;
 const criterion = z.union([z.string().trim().min(1).max(CRITERION_LENGTH).transform((text): Criterion => ({ text, done: false })), z.object({ text: z.string().trim().min(1).max(CRITERION_LENGTH), done: z.boolean().default(false) })]);
 const criteriaInput = z.array(criterion).max(MAX_CRITERIA);
+const BRIEF_FIELD_CHARS = 2000;
+const briefField = (what: string) => z.string().trim().max(BRIEF_FIELD_CHARS).optional().describe(what);
+const briefInput = z.object({
+  objective: briefField('Why the task exists: the outcome it serves, in one or two sentences.'),
+  deliver: briefField('What the task hands back: a change, an answer, a page, a decision.'),
+  scope: briefField('Where it may change things: the folders or files it may write, or "nothing" for work that only reads.'),
+  check: briefField('How to check it is done: a command to run, a behaviour to see, a question the result answers.'),
+}).describe('The brief of the task: objective, what to deliver, where it may change things (write scope) and how to check it. The task agent and the reviewer are given it; a pipeline step reads it as {{task.objective}}, {{task.deliver}}, {{task.scope}} and {{task.check}}. Only the fields given change.');
+const briefOf = (task: Pick<Task, 'brief'>, given: z.infer<typeof briefInput>): string => JSON.stringify({ ...taskBrief(task), ...Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)) });
 
 function epicFor(id: string): string {
   const epic = getTask(id);
@@ -136,6 +145,7 @@ function fillNew(task: Task, input: CreateInput, free: boolean) {
   fieldsFor(task.id, input.props);
   if (input.needs.length) setTask(task.id, { needs: JSON.stringify(needsFor(task, input.needs)) }, false);
   if (input.criteria.length) setTask(task.id, { criteria: JSON.stringify(input.criteria) }, false);
+  if (input.brief) setTask(task.id, { brief: briefOf(task, input.brief) }, false);
   if (free && input.place_id !== undefined) setTask(task.id, placeChoice(input.place_id), false);
 }
 
@@ -172,6 +182,7 @@ export const taskCreate = define({
     kind: z.enum(TASK_KINDS).default('task'),
     parent_id: z.string().nullish(),
     criteria: criteriaInput.default([]),
+    brief: briefInput.optional(),
     changes_files: z.boolean().optional().describe(CHANGES_FILES),
     follow_up: z.string().trim().max(MAX_FOLLOW_UP).optional().describe('What the lead agent will do with the result to finish the person\'s request, when the task does only part of it; DuckDock brings the lead agent back once with the result when the task is accepted.'),
     route_reason: z.string().trim().max(MAX_ROUTE_REASON).optional().describe('Why this pipeline or agent: kept on the task so a person sees the choice and can change it.'),
@@ -240,6 +251,7 @@ function contentFor(task: Task, input: UpdateInput): Partial<Task> {
   if (input.props) f.props = JSON.stringify(propsFor(task.project_id, taskProps(task), input.props));
   if (input.needs) f.needs = JSON.stringify(needsFor(task, input.needs));
   if (input.criteria) f.criteria = JSON.stringify(input.criteria);
+  if (input.brief) f.brief = briefOf(task, input.brief);
   if (input.parent_id !== undefined) {
     if (task.kind === 'epic') throw new CommandError('invalid', m().epicHoldsOnly);
     f.parent_id = input.parent_id ? epicFor(input.parent_id) : null;
@@ -302,6 +314,7 @@ export const taskUpdate = define({
     needs: z.array(z.string()).max(MAX_NEEDS).optional(),
     parent_id: z.string().nullable().optional(),
     criteria: criteriaInput.optional(),
+    brief: briefInput.optional(),
     pipeline_id: z.string().optional(),
     agent_id: z.string().optional(),
     place_id: z.string().nullish().describe('Where the agents and DuckDock\'s own steps of this task run: a place id from place.list; null or local for this machine. Otherwise the step, the agent or the project decides. Fixed once the task has started working somewhere.'),

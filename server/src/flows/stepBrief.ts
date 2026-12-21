@@ -4,7 +4,7 @@ import { readJson } from '../platform/stored.js';
 import { projectProperties, readableProps } from '../fields/properties.js';
 import { taskValues } from '../fields/taskExtensions.js';
 import { type StepContract } from '../knowledge/memory.js';
-import { getAgent, getTask, listEvents, taskCriteria, taskSpentWeighted, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { BRIEF_FIELDS, getAgent, getTask, listEvents, taskBrief, taskCriteria, taskSpentWeighted, type BriefField, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { PASS, recordsEvidence, skipped } from './steps.js';
 import { policyOf } from './stepPolicy.js';
 import { MINUTE_MS } from '../platform/units.js';
@@ -26,6 +26,12 @@ function accepted(task: Task): string {
   const own = list(task);
   const parts = [own ? `## ${m().criteriaTitle}\n${own}` : '', epic ? `${m().epicBrief(epic.title)}${list(epic) ? `\n${list(epic)}` : ''}` : ''];
   return parts.filter(Boolean).join('\n\n');
+}
+const BRIEF_TITLES: Record<BriefField, string> = { objective: 'Objective', deliver: 'Deliver', scope: 'Where you may change things (change nothing outside it; if the work needs more, say so in your report)', check: 'How the result is checked' };
+export function briefText(task: Pick<Task, 'brief'>): string {
+  const brief = taskBrief(task);
+  const rows = BRIEF_FIELDS.filter((field) => brief[field].trim()).map((field) => `${BRIEF_TITLES[field]}: ${brief[field].trim()}`);
+  return rows.length ? `## Brief\n${rows.join('\n')}` : '';
 }
 const BRIEF_COMMENTS = 10;
 function commentsBrief(taskId: string): string {
@@ -66,7 +72,7 @@ type BriefPlace = Pick<AgentRun['at'], 'project' | 'pipeline' | 'stage'>;
 export function taskStatement(fresh: Task, at: BriefPlace, now: number, first: boolean): string[] {
   const stated = Object.entries(readableProps(projectProperties(at.project), taskValues(fresh))).map(([k, v]) => `${k}: ${v}`).join(' · ');
   const route = first && fresh.pipeline_id ? routeLine(at.project, at.pipeline, at.stage) : '';
-  return [stated, startBrief(fresh, at.pipeline.inputs, LANGUAGE), fresh.description, accepted(fresh), first ? neededBrief(fresh) : '', first ? pastAttempts(fresh, at.stage, now) : '', commentsBrief(fresh.id), outputBrief(askedOutput(at.stage), LANGUAGE), route].filter(Boolean);
+  return [stated, startBrief(fresh, at.pipeline.inputs, LANGUAGE), briefText(fresh), fresh.description, accepted(fresh), first ? neededBrief(fresh) : '', first ? pastAttempts(fresh, at.stage, now) : '', commentsBrief(fresh.id), outputBrief(askedOutput(at.stage), LANGUAGE), route].filter(Boolean);
 }
 export interface Shown { turns: number; at: number }
 export async function promptFor(run: AgentRun, fresh: Task, sessionId: string | null, shown: Shown): Promise<string> {

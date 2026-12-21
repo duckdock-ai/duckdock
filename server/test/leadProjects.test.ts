@@ -14,7 +14,7 @@ import { present } from '../src/platform/present.shared.js';
 const folder = (name: string) => mkdtempSync(join(tmpdir(), `duckdock-${name}-`));
 const server = createProject({ name: 'Server', repo_path: folder('server'), base_branch: 'main', slots: 1 });
 const web = createProject({ name: 'Web', repo_path: folder('web'), base_branch: 'main', slots: 1 });
-const task = (title: string) => ({ title, description: 'From the chat.', changes_files: true, route_reason: 'It changes code.' });
+const task = (title: string) => ({ title, description: 'From the chat.', changes_files: true, route_reason: 'It changes code.', objective: 'Show the change.', deliver: 'A change to the code.', write_scope: 'src/', check: 'bun test passes.' });
 
 function conversationIn(mode: LeadMode): Conversation {
   const conversation = openConversation(server.id, signedBy());
