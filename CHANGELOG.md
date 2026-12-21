@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
+  named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
+  hook stops the prompt, the session's end hook now runs too.
 - **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
   DuckDock to keep the step in the system sandbox". Agents there now work by the rules of their mode with no question
   first, and the project's Isolation setting says it is not available on this system.
