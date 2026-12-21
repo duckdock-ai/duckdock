@@ -1554,6 +1554,7 @@ The version pull request may be merged only when its checks are green on a head 
   chatFileNotText: (name) => `${name}: DuckDock does not read this kind of file. Put it in the project folder and point at it with @`,
   chatAttachedFile: (name, text, cut) => `Attached file ${name}${cut ? ` (the first ${cut} characters)` : ''}:\n<file name="${name}">\n${text}\n</file>`,
   chatStopped: 'Stopped by you.',
+  laterRunFailed: (command, reason) => `${command}, waiting for the answer to end, did not run: ${reason}`,
   leadStoppedAt: (partial: string) => `The person stopped your last answer. They saw only this much of it:\n${partial}`,
   leadCutAt: (partial: string) => `The person cut your last answer short with a new message. They saw only this much of it:\n${partial}`,
   chatInterrupted: 'Interrupted so the agent reads the new message at once.',

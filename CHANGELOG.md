@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **A conversation moved during an answer can be undone.** A move asked while the lead agent was answering ran after
+  the answer outside the person's changes, so Undo did not know it, and its note said "Moved" before it happened. It now
+  runs as the person's own change when the answer ends, and if it can no longer run, the conversation says why.
 - **A read-only step without a system sandbox asks before reading outside the project.** A command that reached
   outside through `$HOME`, a brace list, a variable or a bare `cd` ran without a question. Such a command now asks,
   and the permission rules and the dangerous-command list apply to every read-only command, inside the project too.
