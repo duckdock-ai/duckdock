@@ -5,6 +5,7 @@ import { cameTo, followedLink, leftTasks, TaskTrail } from './TaskTrail';
 import { PluginGuard, useSlot } from '../platform/slots';
 import { BranchFact } from './BranchFact';
 import { AddLine } from './AddLine';
+import { TaskBriefLines } from './TaskBriefLines';
 import { TaskSpend } from '../projects/Spend';
 import { TaskOutcome } from './TaskOutcome';
 import { Fragment, useEffect, useMemo, useState } from 'react';
@@ -55,7 +56,7 @@ import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { shownStatusOf } from './StatusLine';
 import { HeldBar, QuestionBar, StoppedBar } from './WaitBars';
-import { agentLine, api, tellTask, BRIEF_FIELDS, briefOf, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
+import { agentLine, api, tellTask, criteriaOf, isEpic, isStopped, reportOf, needsOf, epicProgress, onTaskEvent, routeBody, routeValue, taskRoute, type Project, type State, type Artifact, type Task, type TaskEvent } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { PickField, type Choice } from '../platform/PickList';
 import { MiniRoute } from '../flows/MiniRoute';
@@ -86,21 +87,6 @@ function Criteria({ task, onChange }: { task: Task; onChange: (criteria: { text:
       {!list.length && <Text type="supporting" color="secondary">{t.task.criteriaNone}</Text>}
       <AddLine label={t.task.criterionAdd} hint={t.task.criterionHint} onAdd={(text) => onChange([...list, { text, done: false }])} />
     </div>
-  );
-}
-
-function TaskBrief({ task }: { task: Task }) {
-  const t = useT();
-  const brief = briefOf(task);
-  const given = BRIEF_FIELDS.filter((field) => brief[field].trim());
-  if (!given.length) return null;
-  return (
-    <section {...fieldMark('brief')}>
-      <h3>{t.task.brief.title}</h3>
-      <dl className="task-brief">
-        {given.map((field) => <div key={field} className="task-brief-row"><dt>{t.task.brief[field]}</dt><dd><Text>{brief[field]}</Text></dd></div>)}
-      </dl>
-    </section>
   );
 }
 
@@ -296,7 +282,6 @@ function Overview({ task, state, events, editable, typed, act, notify }: Pick<Pr
   const brief = firstBrief(events);
   return (
     <div className="task-overview">
-      <TaskBrief task={task} />
       {(!brief || editable || typed !== undefined) && <div {...fieldMark('description')}><TaskDescription task={task} editable={editable} typed={typed} notify={notify} /></div>}
       <StartValues task={task} state={state} />
       <CallLinks task={task} state={state} />
@@ -539,7 +524,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><CatchUpNote task={task} /><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
+          {tab === OVERVIEW && <><TaskBriefLines task={task} notify={notify} /><CatchUpNote task={task} /><FirstBrief events={feed.events} /><Account task={task} notify={notify} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}
