@@ -25,6 +25,10 @@ version is cut is in `RELEASING.md`.
 - **What you type is saved when you act at once.** A task description typed and sent straight away with Start or
   To backlog was saved empty, and the same could happen to an agent's rules and to edits in a task or a knowledge page.
   The text is now saved the moment you press a button or leave the editor.
+- **Local models download whole, and one job at a time.** A model or engine file that took longer than 20 seconds to
+  arrive failed or kept restarting. A download, a one-go setup and an engine install of the same files no longer run
+  together; the second says which job holds them. A crashed engine no longer comes back as a second copy after you
+  restart it, and one killed while starting is reported at once.
 - **Files DuckDock places in a repository stay where they belong.** The files of a new project and the files carried
   into a task's copy are checked more strictly, and DuckDock's own commits of them run nothing the repository sets.
 
