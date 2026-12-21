@@ -12,6 +12,7 @@ const WAIT_MS = 60_000;
 const TURN_INPUT = 100_000;
 const TURN_OUTPUT = 10;
 const TURNS_PAID_FOR = 1.5;
+const WINDOW_ABOVE_TURN = 400_000;
 const idShape = z.object({ id: z.string() });
 const reportShape = z.object({ held: z.object({ text: z.string() }).nullish() });
 const taskShape = z.object({ id: z.string(), status: z.string(), report: z.string() });
@@ -35,6 +36,7 @@ beforeAll(async () => {
   projectId = (await dock.call('project.create', { repo_path: repo, name: 'Budget mid run' }, idShape)).id;
   await dock.call('project.update', { id: projectId, isolation: 'off' }, z.unknown());
   const connection = await dock.call('connection.create', { name: 'Gift credits', runtime: 'duckdock', auth: 'endpoint', base_url: model.url, models: 'm', budget: { amount: turnCost * TURNS_PAID_FOR, period: 'none' } }, idShape);
+  await dock.call('connection.model_property_set', { id: connection.id, model: 'm', window: WINDOW_ABOVE_TURN }, z.unknown());
   await dock.call('connection.check', { id: connection.id }, z.unknown());
   agentId = (await dock.call('agent.create', { name: 'Coder on credits', runtime: 'duckdock', model: 'm', connection_id: connection.id }, idShape)).id;
 }, TEST_WITHIN_MS);

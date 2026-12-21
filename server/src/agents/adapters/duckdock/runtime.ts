@@ -9,6 +9,8 @@ import { directApiOf, DUCKDOCK_RUNTIME } from '../../directApi.js';
 import { modelFor } from '../../connections.js';
 import { serviceRun } from '../../../settings/config.js';
 import { skillsText } from '../codexTools.js';
+import { pluginCommands, pluginRoots, withCalledSkill, type SkillRef } from '../pluginParts.js';
+import { pluginRun, sessionSource } from './pluginRun.js';
 import { READS_ITSELF, nearRules, rulesChain } from '../projectRules.js';
 import { NETWORK_ASK, type AgentEvent, type AgentRuntime, type NativeTool, type RunSpec, SANDBOXED_NEEDS } from '../types.js';
 import { MCP_CALL_MS, mcpTools } from './mcpTools.js';
@@ -43,7 +45,7 @@ export function nativeTool(tool: NativeTool): LoopTool {
   };
 }
 
-export const systemOf = (spec: RunSpec): string => [(spec.base ?? 'coding') === 'coding' ? BASE_PROMPT : '', spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.nothing), skillsText(spec.pluginParts?.skills ?? [])].filter(Boolean).join('\n\n');
+export const systemOf = (spec: RunSpec, skills: SkillRef[] = spec.pluginParts?.skills ?? []): string => [(spec.base ?? 'coding') === 'coding' ? BASE_PROMPT : '', spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.nothing), skillsText(skills)].filter(Boolean).join('\n\n');
 
 const placeOf = (spec: RunSpec): string[] => (spec.sessionId ? [] : [`Working copy: ${spec.cwd}`]);
 export const promptOf = (spec: RunSpec, notes: string[] = []): Part[] => [...(spec.images ?? []).map((picture): Part => ({ type: 'image', picture })), { type: 'text', text: [...placeOf(spec), ...notes, spec.prompt].join('\n\n') }];
@@ -65,6 +67,7 @@ export function searchOf(connectionId: string | undefined, model: string): Searc
 }
 
 const noLimits = (): null => null;
+const SESSION_END = 'other';
 
 async function compactorOf(spec: RunSpec, port: ModelPort): Promise<Compactor | undefined> {
   const picked = serviceRun('compaction', { model: spec.model, connectionId: spec.connectionId ?? null });
@@ -76,11 +79,11 @@ async function compactorOf(spec: RunSpec, port: ModelPort): Promise<Compactor | 
   return limits ? { port: own, model, output: limits.output } : undefined;
 }
 
-export interface Workbench { tools: LoopTool[]; notes: string[]; scratch: string; shells: ShellLog; close(): Promise<void> }
+export interface Workbench { tools: LoopTool[]; notes: string[]; scratch: string; shells: ShellLog; place: ShellPlace; close(): Promise<void> }
 
 export async function workbench(spec: RunSpec): Promise<Workbench> {
   const scratch = mkdtempSync(join(spec.env.TMPDIR ?? tmpdir(), 'duckdock-run-'));
-  const scope = scopeOf(spec.cwd, [...(spec.isolation?.read ?? []), ...(spec.reads ?? [])], scratch);
+  const scope = scopeOf(spec.cwd, [...(spec.isolation?.read ?? []), ...(spec.reads ?? []), ...pluginRoots(spec.pluginParts)], scratch);
   const proxy = spec.isolation ? await startProxy(async (host) => spec.guard(NETWORK_ASK, { host }, false), undefined, { privates: true }) : null;
   const pages = await startProxy(privateReach(spec.guard), undefined, { privates: true });
   const env = agentEnv(spec.env);
@@ -94,6 +97,7 @@ export async function workbench(spec: RunSpec): Promise<Workbench> {
     tools: [...builtins.tools.filter((tool) => !given || given.has(tool.name)), ...(spec.native ?? []).map(nativeTool), ...servers.tools].filter((tool) => !without.has(tool.name)),
     scratch,
     shells,
+    place,
     notes: servers.failed.length ? [`These tool servers did not start, so their tools are missing: ${servers.failed.join('; ')}`] : [],
     close: async () => {
       builtins.close();
@@ -117,6 +121,7 @@ export const duckdock: AgentRuntime = {
   available: async () => true,
   meets: (need) => (SANDBOXED_NEEDS.has(need) ? sandboxReady() : true),
   searches: (connectionId, model) => searchOf(connectionId, model) !== null,
+  commands: async (spec) => pluginCommands(spec.pluginParts),
   refusal: async (connectionId, model) => {
     const limits = await portOf(connectionId)?.limits(model).catch(noLimits);
     return limits ? windowRefusal(limits.window) : null;
@@ -129,15 +134,23 @@ export const duckdock: AgentRuntime = {
     if (spec.sessionId && spec.fork !== true) reapShells(dbSessionStore, spec.sessionId);
     const bench = await workbench(spec);
     const compactor = await compactorOf(spec, port);
+    const plugins = pluginRun(spec, bench.place, { port, scratch: bench.scratch, system: (own) => [BASE_PROMPT, own].filter(Boolean).join('\n\n'), tools: () => bench.tools });
+    const source = sessionSource(spec);
+    const started = await plugins.hooks.fire('SessionStart', { source }, source);
+    const submitted = await plugins.hooks.fire('UserPromptSubmit', { prompt: spec.prompt });
+    if (submitted.blocked !== null) { await bench.close(); yield { type: 'finished', ok: false, error: m().pluginHookStopped(submitted.blocked) }; return; }
+    const tools = plugins.agent ? [...bench.tools, plugins.agent] : bench.tools;
+    const prompt = promptOf({ ...spec, prompt: withCalledSkill(spec.prompt, spec.pluginParts, plugins.place) }, [...bench.notes, ...started.context, ...submitted.context]);
     try {
       for await (const ev of runLoop({
-        port, model: spec.model, effort: spec.effort, system: systemOf(spec), tools: bench.tools, prompt: promptOf(spec, bench.notes),
+        port, model: spec.model, effort: spec.effort, system: systemOf(spec, plugins.skills), tools, prompt, hooks: plugins.loop,
         maxTurns: spec.maxTurns, elapsed: elapsedNotes(spec.clock), signal: spec.halt ? AbortSignal.any([spec.abort.signal, spec.halt]) : spec.abort.signal, guard: spec.guard, after: spec.after, store: dbSessionStore, scratch: bench.scratch, inbox: spec.inbox, waitsOnPerson: spec.waitsOnPerson, sessionId: spec.sessionId, fork: spec.fork === true, taskId: spec.taskId ?? null, compactor, streams: spec.streams, compactOnly: spec.compact, nearRules: nearRules(spec.cwd, READS_ITSELF.nothing), nearKnowledge: spec.nearKnowledge,
       })) {
-        if (ev.type === 'started') bench.shells.bind(ev.sessionId);
+        if (ev.type === 'started') { bench.shells.bind(ev.sessionId); plugins.hooks.boundTo(ev.sessionId); }
         yield ev;
       }
     } finally {
+      await plugins.hooks.fire('SessionEnd', { reason: SESSION_END });
       await bench.close();
     }
   },

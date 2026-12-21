@@ -64,12 +64,8 @@ serves. The first model in the list is the default.
 | Claude | Claude Code | The Claude Code sign-in on this machine, a subscription token, or an API key. |
 | ChatGPT · OpenAI | Codex | The Codex sign-in on this machine, or an API key. |
 | OpenRouter | Claude Code | Address and key (Anthropic-compatible API). |
-| Ollama, LM Studio | Claude Code | Address on this machine (Anthropic-compatible API). |
 | DeepSeek, Z.ai · GLM, Moonshot · Kimi | Claude Code | Address and key (Anthropic-compatible API). |
-| <Label>Your own server</Label> | Claude Code | Any server with an Anthropic-compatible API. |
-| OpenAI API · compatible | DuckDock | Any server with an OpenAI-compatible API. |
-| Ollama · OpenAI API, LM Studio · OpenAI API | DuckDock | The server on this machine, through its OpenAI API. |
-| vLLM | DuckDock | Address of your vLLM server, `http://localhost:8000/v1` by default. |
+| <Label>Own address</Label> | Found from the address | Any server: DuckDock asks it what it is (Ollama, LM Studio, vLLM, llama.cpp, an OpenAI- or Anthropic-compatible API) and picks the runtime. Embedding models it lists are left out: they do not chat. |
 | Groq, Mistral, Gemini · Google | DuckDock | The provider's OpenAI-compatible address and your key. |
 | Azure OpenAI | DuckDock | The OpenAI-compatible address of your Azure resource and its key. |
 
@@ -102,9 +98,30 @@ model the rest:
 
 ## Local models
 
-Run the model with [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai) or
-[vLLM](https://docs.vllm.ai), then connect it in <Label>Settings › Models</Label>. Ollama and LM Studio are
-found on their usual ports on this machine.
+### On this computer
+
+<Label>Settings › Models</Label> sizes every model of the catalog that ships with DuckDock for this computer and
+recommends one. <Label>Set up</Label> installs the engine (llama.cpp, a pinned build), downloads the model,
+checks its sha256, starts it and makes it the model for new chats. The download can be paused and resumed;
+what is downloaded stays. The model is reached as the connection <Label>This computer</Label>.
+
+While a model loads into memory, the row shows how far it got. A model with no work for 15 minutes leaves
+memory and loads again on the next request. <Label>Settings</Label> on the row picks the context window it
+starts with; the window also grows by itself while it still fits in memory.
+
+### A server you run
+
+Run the model with [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai),
+[vLLM](https://docs.vllm.ai) or llama.cpp. Ollama and LM Studio are found on their usual ports on this machine
+and offered under <Label>On this computer</Label>. For any other server use <Label>Own address</Label>:
+<Label>Find models</Label> asks the server what it is and which models it serves.
+
+### Model properties
+
+<Label>Settings</Label> on a connection shows, for each model, its context window, whether it calls tools and
+whether it reads images, and where each value comes from: the server, the model catalog, you, or an
+assumption. Set a value when the server says nothing or says it wrongly. A model with tool calls off gets
+them written as text; a model that does not read images gets a note in their place.
 
 ### The context window
 
@@ -117,7 +134,9 @@ conversation and how large a tool result may be. It finds the window in this ord
      the model was trained for.
    - **LM Studio:** the context of the loaded model, then the model's maximum.
 3. A catalog of models that comes with DuckDock. It is read from disk; nothing is fetched while agents run.
-4. Otherwise, 128,000 tokens.
+4. Otherwise, 32,768 tokens, shown as assumed until you set it under the model's properties.
+
+A window you set under the model's properties wins over all of these.
 
 Ollama gives a model the context it was started with and cuts a longer prompt without saying so. That is why
 the running context wins over the trained length. A model that isn't loaded yet is measured again on the next

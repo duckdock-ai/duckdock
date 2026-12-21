@@ -187,7 +187,7 @@ export async function ollamaModels(origin: string): Promise<{ name: string; byte
   const able = await Promise.all(models.map((x) => ollamaEmbeds(origin, x.name)));
   return models.filter((_, i) => able[i]).map((x) => ({ name: x.name.replace(DEFAULT_TAG, ''), bytes: x.size }));
 }
-const OLLAMA = 'ollama-openai';
+const OLLAMA = 'ollama';
 async function servedModels(c: Connection): Promise<{ name: string; bytes: number }[]> {
   if (c.provider === OLLAMA) return ollamaModels(ollamaOrigin(c.base_url));
   const names: { name: string; bytes: number }[] = [];

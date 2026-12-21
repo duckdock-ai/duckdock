@@ -1,8 +1,8 @@
 import type { Migration } from '../migrate.js';
 
 export const migration: Migration = {
-  id: '20261221150625_change',
+  id: '20261221143256_change',
   statements: [
-    "ALTER TABLE `tasks` ADD `touched` text DEFAULT '{}' NOT NULL;",
+    "ALTER TABLE `connections` ADD `properties` text DEFAULT '{}' NOT NULL;",
   ],
 };

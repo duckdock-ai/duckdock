@@ -30,6 +30,6 @@ test('a plugin gives its skills with their files and its MCP servers with placeh
   writeFileSync(join(folder, 'skills', 'tidy', 'SKILL.md'), '---\nname: tidy\ndescription: Tidy imports\n---\nSort.\n');
   writeFileSync(join(folder, '.mcp.json'), JSON.stringify({ mcpServers: { kit: { command: '${CLAUDE_PLUGIN_ROOT}/bin/serve', args: ['--data', '${CLAUDE_PLUGIN_DATA}'], env: { KEY: '${user_config.API_KEY}', MODE: '${KIT_MODE:-fast}' } } } }));
   const parts = runPartsOf(folder, '/data/kit', { API_KEY: 'k9' });
-  expect(parts.skills).toEqual([{ name: 'tidy', description: 'Tidy imports', path: join(folder, 'skills', 'tidy', 'SKILL.md') }]);
+  expect(parts.skills).toEqual([{ name: 'tidy', description: 'Tidy imports', path: join(folder, 'skills', 'tidy', 'SKILL.md'), hint: '', plugin: 'kit', root: folder, data: '/data/kit' }]);
   expect(parts.mcp.kit).toEqual({ command: `${folder}/bin/serve`, args: ['--data', '/data/kit'], env: { KEY: 'k9', MODE: 'fast' } });
 });

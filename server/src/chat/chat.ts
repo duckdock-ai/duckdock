@@ -3,7 +3,7 @@ export type { Measured, MeasuredPart } from '../agents/adapters/contextUsage.js'
 import { claudeReads, knowledgeOnce, nearRulesOnce, trustsRepoSettings, type RulesGiven } from '../agents/adapters/projectRules.js';
 import type { KnowledgeGiven } from '../agents/adapters/types.js';
 import { cache } from '../platform/cache.js';
-import { enabledPluginPaths, pluginConfigsFor } from '../plugins/standard/library.js';
+import { enabledPluginPaths, pluginConfigsFor, pluginRunParts } from '../plugins/standard/library.js';
 import { CHAT_EFFORT, effortOf } from '../platform/effort.shared.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { handleAgentEvent, type AgentEventHandlers, type AgentEventOf, type ContextFilled, type GuardVerdict, type RunSpec, type Steered } from '../agents/adapters/types.js';
@@ -130,7 +130,7 @@ export function leadSpec({ project, turn, abort, conversation, place, tools }: L
     maxTurns: LEAD_MAX_TURNS, ...sessionOf(conversation, place), abort,
     env: place.runtime.ownTools ? {} : connectionEnv(place.connection),
     guard: leadGuard(project), asksPerson: true, repoSettings: trustsRepoSettings(project), rulesGiven: leadRulesGiven(project, conversation), nearKnowledge: knowledgeNear(project.id, project.repo_path), knowledgeGiven: leadKnowledgeGiven(project, conversation),
-    plugins: enabledPluginPaths(project.id, turn.trying), pluginConfigs: pluginConfigsFor(project.id, turn.trying),
+    plugins: enabledPluginPaths(project.id, turn.trying), pluginConfigs: pluginConfigsFor(project.id, turn.trying), pluginParts: pluginRunParts(project.id, turn.trying ?? []),
     builtins: LEAD_BUILTIN_TOOLS, withoutTools: LEAD_WITHOUT, readsOnly: true, reads: [...projectFolders(project).slice(1), dockSkillsDir()],
     resumedAfterPerson: hourly(), waitsOnPerson: hourly,
   };

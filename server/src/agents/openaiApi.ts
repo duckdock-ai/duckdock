@@ -3,6 +3,7 @@ import { open } from './connections.js';
 import { sdkApi, type Reached } from './sdkApi.js';
 import { dataUrl, openaiTurn } from './openaiTurn.js';
 import { modelPort } from './modelPort.js';
+import { chosenProperties } from './modelLimits.js';
 import { openaiSearch } from './webSearch.js';
 
 const NOT_CHAT_PREFIXES = ['babbage', 'davinci', 'computer-use', 'dall-e', 'text-embedding', 'tts', 'whisper', 'omni-moderation', 'sora'];
@@ -23,9 +24,9 @@ export const openaiApi = sdkApi<OpenAI>({
     const response = await client.responses.create({ model, instructions: system, input, store: false });
     return { text: response.output_text.trim(), spent: { tokens_in: response.usage?.input_tokens ?? 0, tokens_out: response.usage?.output_tokens ?? 0 } };
   },
-  port: (client) => {
+  port: (client, connection) => {
     const own = client.withOptions({ maxRetries: 0 });
-    return modelPort({ baseUrl: own.baseURL }, (request, output, quiet, shape) => openaiTurn(own, request, output, quiet, shape));
+    return modelPort({ baseUrl: own.baseURL, chosen: chosenProperties(connection.properties) }, (request, output, quiet, shape) => openaiTurn(own, request, output, quiet, shape));
   },
   search: (client, query, model, signal) => openaiSearch(client.withOptions({ maxRetries: 0 }), query, model, signal),
 });
