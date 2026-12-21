@@ -93,13 +93,17 @@ function ProjectWaits({ project, tasks, state, me, scope, openTask, onOpen, onCo
     <section className="mine-part mine-project" aria-label={project.name}>
       <header><span className="mine-project-name"><ProjectGlyph project={project} /><Text weight="semibold">{project.name}</Text></span><Text color="secondary" hasTabularNumbers>{waits}</Text></header>
       {questions.length > 0 && <AskList asks={questions} notify={notify} />}
-      {needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
+      <NeedCards needs={needs} openTask={openTask} onOpen={onOpen} notify={notify} />
       <PullsWaiting projectId={project.id} waits={pulls} onOpenTask={onOpen} notify={notify} />
       <KnowledgeWaiting projectId={project.id} pages={pages} notify={notify} />
       <Problems problems={problems} projectId={project.id} state={state} onOpen={onOpen} notify={notify} />
       <Improvements proposals={proposals} projectId={project.id} state={state} onOpen={onOpen} notify={notify} />
     </section>
   );
+}
+
+function NeedCards({ needs, openTask, onOpen, notify }: { needs: Task[]; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }) {
+  return <>{needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}</>;
 }
 
 const hereHeading = (t: Dict, waits: number, elsewhere: number) => (waits ? t.mine.heading(waits) : elsewhere ? t.mine.headingElsewhere(elsewhere) : t.mine.headingClear);
@@ -113,7 +117,7 @@ function Needs({ needs, waits, hint, empty, state, me, projectId, openTask, onOp
       {!waits && <Text color="secondary">{empty}</Text>}
       {!waits && <ElsewhereWaiting state={state} me={me} projectId={projectId} />}
       {hint.shown && <Hint id="waiting" onDismiss={hint.dismiss} />}
-      {needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}
+      <NeedCards needs={needs} openTask={openTask} onOpen={onOpen} notify={notify} />
     </section>
   );
 }
