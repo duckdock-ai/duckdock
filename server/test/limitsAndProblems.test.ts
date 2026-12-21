@@ -55,7 +55,7 @@ test('Claude Code gets the elapsed time after a tool result, in the same note as
   expect(JSON.stringify(said)).toContain('ten minutes passed');
 });
 
-test('report_problem is loaded for every role, answers the same every time, and the reports reach For me grouped by task and environment', async () => {
+test('report_problem is loaded for every role, answers the same to every report, names what a call without one lacks, and the reports reach For me grouped by task and environment', async () => {
   const task = createTask({ project_id: project.id, title: 'Broken key' });
   const ctx: ToolContext = { ...work, taskId: task.id };
   const review: ToolContext = { ...ctx, readOnly: true, role: 'review' };
@@ -65,7 +65,8 @@ test('report_problem is loaded for every role, answers the same every time, and 
   const second = await tool?.run({ what: 'the stripe_key variable is  empty', place: 'environment' }, review);
   const third = await tool?.run({ what: 'The task names src/pay.ts, which does not exist' }, ctx);
   const empty = await tool?.run({}, ctx);
-  expect(new Set([first, second, third, empty]).size).toBe(1);
+  expect(new Set([first, second, third]).size).toBe(1);
+  expect(empty).toBe(m().toolInputMissing('report_problem', ['what'], [], JSON.stringify(tool?.inputSchema)));
   const groups = run(problemList, { project_id: project.id }, operator);
   const environment = groups.find((group) => group.key === 'environment');
   expect(environment?.lines[0]?.times).toBe(2);

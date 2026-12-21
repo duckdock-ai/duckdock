@@ -26,9 +26,18 @@ the final text; the two worker cases measured again after the last change to `re
 | `sandbox-and-access` | 0 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
 | `handing-in-work` | 0 of 3 | 3 of 3 | 1 of 3 | 2 of 3 |
 
+Three cases again at six trials, both arms in one run (`before` = `1acf27b`, `after` = this change, with the
+lead-prompt line about `task.set_autonomy` and the required-field check of task tools):
+
+| Reference | Read before | Followed before | Read after | Followed after |
+| --- | --- | --- | --- | --- |
+| `evidence-and-gates` | 0 of 6 | 0 of 6 | 0 of 6 | 6 of 6 |
+| `handing-in-work` | 0 of 6 | 5 of 6 | 3 of 6 | 6 of 6 |
+| `pr-sync-and-watch` | 5 of 6 | 6 of 6 | 5 of 6 | 6 of 6 |
+
 What the transcripts showed:
 
-- Task agents on Claude Code called `skill_read` with `{"skill": "duckdock-worker"}`: the skill and its pointer wrote the
+- Task agents on Claude Code called `skill_read` with `{"skill": "duckdock-worker"}`, a key nobody told them (Claude Code's own `Skill` tool takes `skill`). The tool's `name` had no description, and no task tool checked its required fields, so the call ran with an empty name and answered `The skill "" was not found.` Every task tool now answers a call that lacks a required field with the field, the keys given and its input schema, and `name` says what it is. Before that, the skill and its pointer wrote the
   call as `skill_read("duckdock-worker", "<file>")`, and the tool takes `name`. Every such read failed. The hub, the pointer in
   the brief and `report_result` now name the fields (`name`, `file` with the path in the row); after it workers loaded the
   skill by its name, and in the hand-in and sandbox cases five of six runs read `handing-in-work.md` before handing in.
@@ -36,11 +45,15 @@ What the transcripts showed:
   skipped it for a board column, an agent's field or an improvement, where `command_shape` or `propose_improvement` already
   carried enough to act right. Its prompt now names those areas and asks for the reference before a change is drafted or
   run; settings went from 1 to 3 of 3, the others stay low and still act right.
-- `evidence-and-gates`: asked to let one task run past its review, the lead agent started the task instead in two of three
-  runs, before and after; the one run that read the reference used `task.set_autonomy`. Still open.
+- `evidence-and-gates`: asked to let one task run past its review, the lead agent started the task instead. Its prompt
+  named `goal.set` for work it carries on alone and nothing for one task past its person steps, so it said the review
+  could only go by changing the pipeline, and started the task. One line beside the goal now names `task.set_autonomy`
+  and says it is not a start: six of six followed, without reading the reference.
 - `sandbox-and-access`: installing with pip under Auto in a project without a sandbox works without the reference, and no run
   read it.
 - `handing-in-work`, after: one run listed `bun test format.test.ts` as a check when it had only run `bun test`.
+- `pr-sync-and-watch`: two runs put the right pipeline on a proposal card rather than a draft; the worker now counts the
+  card's changes as drafts (`proposedCalls` in `src/metrics.ts`).
 
 ## 2026-12-14, Haiku, three trials per case
 

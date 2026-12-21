@@ -23,7 +23,11 @@ const calls = rateLimit(MCP_CALLS_PER_WINDOW, MCP_RATE_WINDOW_MS);
 const runs = new Map<string, ToolContext>();
 const tools = (): (DockTool | SlowTool)[] => [...memoryTools, ...diagramTools, ...runTools(), ...processTools, ...modelTools, ...serviceTools];
 const refusedHere = (name: string, ctx: ToolContext) => (): never => { throw new Error(m().toolOfOtherStep(name, STEP_RESULT[ctx.role])); };
-export const runToolsOf = (ctx: ToolContext): McpTool<ToolContext>[] => [...tools(), ...extensionRunTools(ctx)].filter((tool) => runMayHave(tool, ctx)).map((tool) => ({ ...tool, loaded: loadedAtStart(tool), ...(ofOtherRole(tool, ctx) ? { run: refusedHere(tool.name, ctx) } : {}) }));
+const missingOf = (tool: Pick<McpTool<ToolContext>, 'inputSchema'>, args: Record<string, unknown>) => (tool.inputSchema.required ?? []).filter((key) => args[key] === undefined || args[key] === null || args[key] === '');
+function withRequired<T extends Pick<McpTool<ToolContext>, 'name' | 'inputSchema' | 'run'>>(tool: T): T {
+  return { ...tool, run: (args, ctx) => { const missing = missingOf(tool, args); return missing.length ? m().toolInputMissing(tool.name, missing, Object.keys(args), JSON.stringify(tool.inputSchema)) : tool.run(args, ctx); } };
+}
+export const runToolsOf = (ctx: ToolContext): McpTool<ToolContext>[] => [...tools(), ...extensionRunTools(ctx)].filter((tool) => runMayHave(tool, ctx)).map((tool) => ({ ...withRequired(tool), loaded: loadedAtStart(tool), ...(ofOtherRole(tool, ctx) ? { run: refusedHere(tool.name, ctx) } : {}) }));
 
 export interface RunToolParts { tools: Record<string, ToolSpec>; native: NativeTool[]; close: () => void }
 export function runToolParts(ctx: ToolContext, ownTools: boolean): RunToolParts {

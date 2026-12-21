@@ -98,6 +98,9 @@ const leadCall = (row: ChatRow): ToolCall => {
 };
 export const toolCalls = (snap: Pick<Snapshot, 'events' | 'chat'>): ToolCall[] => [...snap.events.filter((e) => e.kind === 'tool').map(agentCall), ...snap.chat.filter((c) => c.role === 'tool').map(leadCall)];
 
+const proposalShape = z.object({ items: z.array(z.object({ command: z.string(), input: z.record(z.string(), z.unknown()).default({}) })) });
+export const proposedCalls = (chat: ChatRow[]): { command: string; input: Record<string, unknown> }[] => chat.filter((c) => c.role === 'proposal').flatMap((c) => { const read = proposalShape.safeParse(parsedOr(c.text)); return read.success ? read.data.items.map(({ command, input }) => ({ command, input })) : []; });
+
 export const leadToolCounts = (chat: ChatRow[]) => count(chat.filter((c) => c.role === 'tool').map((c) => c.text.trim().split(/[\s(:]/)[0] ?? 'unknown'));
 
 export function routeOf(snap: Snapshot) {

@@ -8,6 +8,7 @@ import { emptyOutcome } from '../src/flows/runtools.js';
 import type { ToolContext } from '../src/knowledge/memory.js';
 import { setSkillEnabled, skillsPrompt, taskSkills } from '../src/knowledge/skills.js';
 import { WORKER_SKILL } from '../src/knowledge/skills.shared.js';
+import { m } from '../src/platform/i18n.js';
 
 afterAll(() => setSkillEnabled(WORKER_SKILL, true));
 
@@ -37,6 +38,7 @@ test('a task agent reads the worker skill and its references on demand with skil
   for (const file of ['handing-in-work.md', 'asking-or-deciding.md', 'project-knowledge.md', 'references-and-results.md', 'sandbox-and-access.md', 'budget-and-limits.md']) expect(hub).toContain(`references/${file}`);
   expect(await read.run({ name: WORKER_SKILL, file: 'references/handing-in-work.md' }, ctx)).toContain('only the commands a tool call of this run really ran');
   expect(await read.run({ name: WORKER_SKILL, file: 'references/sandbox-and-access.md' }, ctx)).toContain('TMPDIR');
+  expect(await read.run({ skill: WORKER_SKILL }, ctx)).toBe(m().toolInputMissing('skill_read', ['name'], ['skill'], JSON.stringify(read.inputSchema)));
 });
 
 test('the pointer and the skill leave the run while the worker skill is off', () => {

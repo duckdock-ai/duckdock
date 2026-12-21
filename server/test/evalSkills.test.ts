@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import type { BatteryTask } from '../../evals/src/battery/types.js';
 import { applyEdits } from '../../evals/src/lib/fixture.js';
 import { nothingMade, type GradeContext, type ToolCall } from '../../evals/src/lib/grade.js';
+import { proposedCalls } from '../../evals/src/metrics.js';
 import { suite } from '../../evals/src/skills/index.js';
 import { LEAD_SKILL, readReference, SHARE, WORKER_SKILL } from '../../evals/src/skills/reading.js';
 
@@ -72,5 +73,10 @@ describe('the suite that checks agents read and follow the built-in skill refere
     expect((await handing.grade(contextOf(treeOf(handing, true), { calls: [ran, shortened] }))).score).toBe(SHARE.followed);
     const graph = { command: 'pipeline.graph', input: { name: 'Pull request', stages: [{ id: 'pull', kind: 'pull' }, { id: 'fresh', kind: 'fresh' }] } };
     expect((await one('skill-pr-sync-and-watch').grade(contextOf('', { drafts: [graph] }))).score).toBe(SHARE.followed);
+  });
+
+  test('a change the lead agent proposes on a card counts like a draft', () => {
+    const card = { id: 1, role: 'proposal', ts: 0, text: JSON.stringify({ items: [{ command: 'pipeline.from_template', title: 'x', shown: 'template: work_with_prs', input: { template: 'work_with_prs' } }], done: null }) };
+    expect(proposedCalls([card, { ...card, role: 'agent' }])).toEqual([{ command: 'pipeline.from_template', input: { template: 'work_with_prs' } }]);
   });
 });
