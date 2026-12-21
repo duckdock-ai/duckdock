@@ -35,6 +35,7 @@ import { listModels } from '../agents/models.js';
 import { Turn } from './chatTurn.js';
 import { threadSaid } from './threadContext.js';
 import { overlapsOf } from '../tasks/overlap.js';
+import { queueWaitOf } from '../shapes/queueWait.shared.js';
 
 const DETAIL_EVENTS = 5;
 const MAX_DETAIL_EVENTS = 50;
@@ -69,9 +70,10 @@ export function inProject(home: Project, ref: string | undefined, work: (project
 }
 const overlapsSaid = (t: Task) => {
   const found = overlapsOf(t);
-  return found.length ? { overlaps: found.map((one) => ({ task: one.b.id, title: one.b.title, status: getTask(one.b.id)?.status, files: one.where })) } : {};
+  return found.length ? { overlaps: found.map((one) => ({ task: one.b.id, title: one.b.title, status: getTask(one.b.id)?.status, kind: one.kind, where: one.where })) } : {};
 };
-const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
+const waitsOn = (t: Task) => { const wait = queueWaitOf(t); return wait ? { waits_on: wait } : {}; };
+const brief = (t: Task) => ({ id: t.id, title: t.title, ...waitsOn(t), ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
 const URGENCY: WaitKind[] = ['repeated', 'stopped', 'question', 'conflict', 'held', 'unfinished', 'unreported', 'accept', 'start'];
 function waitingFor(projectId: string, personId: string | undefined) {

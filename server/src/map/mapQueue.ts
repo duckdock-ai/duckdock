@@ -1,6 +1,7 @@
 import { getProject, listProjects, mapStateOf, setMapState } from '../db.js';
 import { outsideRecording } from '../platform/command.js';
 import { announce, when } from '../platform/lifecycle.js';
+import { announce as tell } from '../platform/bus.js';
 import { baseCommit } from './baseTree.js';
 import { buildMap } from './mapBuild.js';
 import { BASE_MOVE, MAP_STATUS, type BaseMove } from './mapShapes.shared.js';
@@ -16,11 +17,13 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function pass(projectId: string, full: boolean): Promise<void> {
   const project = getProject(projectId);
   if (!project?.repo_path) return;
+  tell({ type: 'map', project_id: projectId });
   try {
     await buildMap(project, full);
   } catch (e) {
     setMapState(projectId, { status: MAP_STATUS.failed, stage: '', last_error: said(e) });
   }
+  tell({ type: 'map', project_id: projectId });
 }
 
 export function runMapPass(projectId: string, full = false): Promise<void> {

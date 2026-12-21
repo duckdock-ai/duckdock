@@ -33,6 +33,7 @@ export async function start(instance: Instance, projectId: string, task: Battery
   const sentAt = Date.now();
   if (task.entry.kind === 'task') await command(instance, 'task.create', { project_id: projectId, title: task.entry.title, description: task.entry.description, start: true, ...(task.entry.pipeline ? { pipeline: task.entry.pipeline } : {}) }, z.unknown());
   else await command(instance, 'chat.send', { project_id: projectId, request_id: randomUUID(), text: task.entry.text }, z.unknown());
+  for (const also of task.also ?? []) await command(instance, 'task.create', { project_id: projectId, title: also.title, description: also.description, start: true, ...(also.pipeline ? { pipeline: also.pipeline } : {}) }, z.unknown());
   return sentAt;
 }
 

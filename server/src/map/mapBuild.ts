@@ -1,5 +1,6 @@
 import { filesUsing, mapFilesOf, mapNodesOf, mapStateOf, nodesIn, setMapState, writeMap, type MapEdgeRow, type MapFileRow, type MapNodeRow, type Project } from '../db.js';
 import { readJson } from '../platform/stored.js';
+import { announce } from '../platform/bus.js';
 import { areaOf } from '../models/codeMap.shared.js';
 import { unitKey, withTypeScript, type FileUnits, type TreeText } from '../models/codeGraph.js';
 import { installed, LANGUAGE_SERVERS, readWith, type LanguageServer } from '../models/lspReader.js';
@@ -46,7 +47,9 @@ const printOf = (row: MapFileRow | undefined): FileFingerprint | null => (row?.p
 function tick(pass: Pass): void {
   pass.done += 1;
   if (Date.now() > pass.deadline) throw new MapTimeout(`the map took longer than ${BUILD_TIMEOUT_MS / MS_PER_SECOND} s`);
-  if (pass.done % PROGRESS_EVERY_FILES === 0) setMapState(pass.project.id, { done: pass.done });
+  if (pass.done % PROGRESS_EVERY_FILES !== 0) return;
+  setMapState(pass.project.id, { done: pass.done });
+  announce({ type: 'map', project_id: pass.project.id });
 }
 
 function textReader(tree: BaseTree, preloaded: Map<string, string>): TreeText {
@@ -194,7 +197,7 @@ export async function buildMap(project: Project, full: boolean): Promise<PassCla
     files, dropped: removed, reread: paths, nodes, edges,
     changes: pass.prior.size ? changeRows({ projectId: project.id, head: pass.tree.commit }, before, nodes.filter((node) => changedNow.has(node.file))) : [],
     state: {
-      head: pass.tree.commit, built_at: Date.now(), status: pass.partial ? MAP_STATUS.partial : MAP_STATUS.ready, pass: decision.action, reason: decision.reason, stage: '', done: 0, of: 0,
+      head: pass.tree.commit, ...(pass.prior.size ? {} : { first_head: pass.tree.commit }), built_at: Date.now(), status: pass.partial ? MAP_STATUS.partial : MAP_STATUS.ready, pass: decision.action, reason: decision.reason, stage: '', done: 0, of: 0,
       took_ms: Date.now() - started, last_error: '', files: pass.tree.blobs.size, unread: JSON.stringify(pass.unread), missing: JSON.stringify(pass.missing), schema_version: MAP_SCHEMA, grammar: SYNTAX_GRAMMAR_VERSION,
     },
   });

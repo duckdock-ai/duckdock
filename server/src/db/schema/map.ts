@@ -7,6 +7,7 @@ import type { Change, UnitKind } from '../../models/codeGraph.shared.js';
 export const mapState = sqliteTable('map_state', {
     project_id: projectId().primaryKey(),
     head: text().notNull().default(''),
+    first_head: text().notNull().default(''),
     built_at: integer().notNull().default(0),
     status: text().$type<MapStatus>().notNull().default('empty'),
     pass: text().$type<PassClass | ''>().notNull().default(''),
@@ -87,3 +88,21 @@ export type MapFileRow = typeof mapFiles.$inferSelect;
 export type MapNodeRow = typeof mapNodes.$inferSelect;
 export type MapEdgeRow = typeof mapEdges.$inferSelect;
 export type MapChangeRow = typeof mapChanges.$inferInsert;
+
+export const mapSeen = sqliteTable('map_seen', {
+    project_id: projectId(),
+    person: text().notNull(),
+    head: text().notNull(),
+    at: integer().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.project_id, table.person] }),
+]);
+
+export const mapTouch = sqliteTable('map_touch', {
+    project_id: projectId(),
+    task_id: text().notNull(),
+    node_id: text().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.task_id, table.node_id] }),
+  index('map_touch_project').on(table.project_id),
+]);

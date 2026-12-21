@@ -65,6 +65,9 @@ export interface Messages {
   closedUnmerged: (title: string, branch: string) => string;
   projectMissing: string;
   mapPlaceMissing: (place: string) => string;
+  mapImpactNoTargets: string;
+  mapNothingSeen: string;
+  mapNotBuilt: string;
   viewMissing: string;
   viewNoProperty: (name: string, known: string) => string;
   viewBadOp: (name: string, op: string, known: string) => string;
@@ -76,6 +79,7 @@ export interface Messages {
   decisionIsPersons: string;
   acceptPending: string;
   acceptNotPending: string;
+  singleWhy: { waits: string; held: string; notGreen: (what: string) => string; evidence: (kind: string, state: string) => string; unchecked: string; risky: (paths: string) => string };
   acceptTakenBack: (who: string) => string;
   acceptDropped: (why: string) => string;
   roleNames: Record<string, string>;
@@ -521,6 +525,7 @@ export interface Messages {
   pullMergedNote: (step: string, url: string, sha: string) => string;
   refreshReading: (step: string) => string;
   refreshMerged: (base: string, sha: string) => string;
+  overlapWhere: { files: (list: string) => string; symbols: (list: string) => string; dependency: (list: string) => string };
   overlapPlanned: (title: string, files: string) => string;
   overlapFound: (title: string, files: string) => string;
   baseMovedLine: (title: string, files: string) => string;
@@ -1192,6 +1197,11 @@ export interface Messages {
   contextEpic: (title: string, description: string, tasks: string) => string;
   contextDone: (lines: string) => string;
   contextDiagrams: (lines: string) => string;
+  contextMap: (lines: string) => string;
+  contextMapStamp: (head: string, behind: number, state: string) => string;
+  contextMapArea: (area: string, files: string, tasks: string) => string;
+  contextMapScope: (areas: string, tests: string) => string;
+  contextOverlaps: (lines: string) => string;
   contextReferences: (lines: string) => string;
   openEpics: (epics: string, more: number) => string;
   openEpic: (e: OpenEpicWords) => string;
@@ -1265,6 +1275,7 @@ export interface Messages {
   repoDirty: string;
   operatorName: string;
   leftoverGone: string;
+  toolInputMissing: (tool: string, missing: string[], given: string[], schema: string) => string;
   undoNothing: string;
   undoAlready: string;
   undoConflict: (base: string) => string;

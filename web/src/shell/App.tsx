@@ -20,6 +20,7 @@ import { ServerUnreachable } from '../settings/ServerUnreachable';
 import { ScreenGuard } from './ScreenGuard';
 import { HeldAction } from '../platform/held';
 import { CHARTS_CHANGED } from '../review/charts';
+import { MAP_CHANGED } from '../review/projectMap';
 import { ReviewPage } from '../review/ReviewPage';
 import { EvalsPage } from '../evals/EvalsPage';
 import { WeekPage } from '../projects/WeekPage';
@@ -115,6 +116,7 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     memory: (detail) => { void refreshList(LIST.memory); window.dispatchEvent(new CustomEvent('duckdock-memory', { detail })); },
     knowledge_index: announces(INDEX_CHANGED),
     charts: announces(CHARTS_CHANGED),
+    map: announces(MAP_CHANGED),
     notice: ({ notice }) => window.dispatchEvent(new CustomEvent('duckdock-notice', { detail: notice })),
     notices: announces('duckdock-notices'),
     people: () => { void refreshList(LIST.people); emitPeople(); },

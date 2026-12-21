@@ -13,8 +13,10 @@ import { performedFor } from './stepPerformer.js';
 import { agentMaxLoops, ownStepSlots } from '../settings/config.js';
 import { emptyOutcome } from './runtools.js';
 import { handleAgentEvent } from '../agents/adapters/types.js';
-import { watchOf, claimWaiting, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskReport, waitsFor, END, setTask, START, LIFTED_BY, liftProblemsOfConnection, openProblemWith, type RunFailed, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { watchOf, claimWaiting, addEvent, addTaskSpent, inputAdded, releaseRun, stillHeld, runningTasks, endRunRow, NO_RUN, getAgent, getProject, getTask, listAgents, listProjects, listTasks, claimTask, moveTask, pullsOfTask, newId, noLayout, noteReport, readyTasks, taskBrief, taskReport, taskTouched, waitsFor, END, setTask, START, LIFTED_BY, liftProblemsOfConnection, openProblemWith, type RunFailed, type Agent, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { STEP } from '../shapes/steps.shared.js';
+import { QUEUE_OVERLAPS, sharedPaths, touchedPaths } from '../shapes/touched.shared.js';
+import { queueWaitText, type QueueWait, type QueueWaitKind } from '../shapes/queueWait.shared.js';
 import { collectScreenshots } from './browser.js';
 import { ConnectionLimited, ConnectionRefused, limitLiftsAt } from '../agents/connections.js';
 import { openingLine, setTaskPulse } from '../agents/pulse.js';
@@ -107,15 +109,17 @@ function waitForMachine(task: Task, wait: MachineWait, gate: Gate) {
   say(task.id, null, wait === 'slots' ? m().waitsForMachineLine(machine.slots.agent) : wait === 'memory' ? m().waitsForMemoryLine(machine.free ?? 0, machine.floor) : m().memoryUnknown);
 }
 
-function roomFor(task: Task, work: Performer, seat: Seat, gate: Gate): boolean {
+function roomWhy(task: Task, work: Performer, seat: Seat, gate: Gate): QueueWaitKind | null {
   if (seat.taken[work] + 1 > seat.places[work]) {
     if (machineLabels().includes(task.activity)) setTask(task.id, { activity: '' }, false);
-    return false;
+    return 'slot';
   }
   const wait = work === PERFORMER.human ? null : machineWait(gate.machine, gate.taken, work);
-  if (wait) waitForMachine(task, wait, gate);
-  return wait === null;
+  if (!wait) return null;
+  waitForMachine(task, wait, gate);
+  return wait === 'slots' ? 'machine' : 'memory';
 }
+const roomFor = (task: Task, work: Performer, seat: Seat, gate: Gate): boolean => roomWhy(task, work, seat, gate) === null;
 
 function seated(work: Performer, seat: Seat, gate: Gate) {
   seat.taken[work] += 1;
@@ -135,24 +139,49 @@ function wakeHere(seat: Seat, gate: Gate) {
   }
 }
 
-function queued(seats: Seat[]): { task: Task; seat: Seat }[] {
+const [QUEUE_APART] = QUEUE_OVERLAPS;
+const pathsOfTask = (task: Task): string[] => touchedPaths(taskTouched(task), taskBrief(task).scope);
+function runningMet(project: Project): (task: Task) => Task | undefined {
+  if (project.queue_overlaps !== QUEUE_APART) return () => undefined;
+  const running = runningTasks(project.id).map((one) => ({ one, paths: pathsOfTask(one) }));
+  return (task) => { const mine = pathsOfTask(task); return running.find(({ paths }) => sharedPaths(mine, paths).length > 0)?.one; };
+}
+interface Queued { task: Task; seat: Seat; after: Task | undefined }
+function queued(seats: Seat[]): Queued[] {
   const ranked = seats.flatMap((seat) => {
     const schema = projectProperties(seat.project);
-    return readyTasks(seat.project.id).filter((task) => !task.problem_id && !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, seat, rank: priorityRank(schema, taskProps(task)) }));
+    const met = runningMet(seat.project);
+    return readyTasks(seat.project.id).filter((task) => !task.problem_id && !waitsFor(task).length && !sleeps(task)).map((task) => ({ task, seat, rank: priorityRank(schema, taskProps(task)), after: met(task) }));
   });
-  return ranked.sort((a, b) => a.rank - b.rank || a.task.updated - b.task.updated);
+  const apart = (one: { after: Task | undefined }) => (one.after ? 1 : 0);
+  return ranked.sort((a, b) => a.rank - b.rank || apart(a) - apart(b) || a.task.updated - b.task.updated);
 }
 
-function startIfRoom(t: Task, seat: Seat, gate: Gate) {
+function noteWait(task: Task, kind: QueueWaitKind | null, after: Task | undefined): void {
+  if (!kind) return;
+  const wait: QueueWait = after ? { kind: kind === 'needs' ? kind : 'overlap', task_id: after.id, title: after.title } : { kind };
+  const said = queueWaitText(wait);
+  if (task.waits_on !== said) setTask(task.id, { waits_on: said }, false);
+}
+function noteNeeds(seats: Seat[]): void {
+  for (const seat of seats) for (const task of readyTasks(seat.project.id)) {
+    const [first] = waitsFor(task);
+    if (first) noteWait(task, 'needs', first);
+  }
+}
+
+function startIfRoom(t: Task, seat: Seat, gate: Gate): QueueWaitKind | null {
   const alone = aloneAt(t, false);
-  if (alone.some((name) => seat.held.has(name))) return;
+  if (alone.some((name) => seat.held.has(name))) return 'alone';
   const work = workOf(t);
-  if (!roomFor(t, work, seat, gate)) return;
+  const full = roomWhy(t, work, seat, gate);
+  if (full) return full;
   const claimed = claimTask(t.id, m().preparingWorktree);
-  if (!claimed) return;
+  if (!claimed) return null;
   seated(work, seat, gate);
   for (const name of alone) seat.held.add(name);
   void runTask(claimed, seat.project);
+  return null;
 }
 
 function recheckMemory(waiting: boolean) {
@@ -167,7 +196,8 @@ export function tick() {
   const gate: Gate = { machine: machineNow(), taken: { agent: 0, dock: 0 }, waitsForMemory: 0 };
   for (const seat of seats) { gate.taken.agent += seat.taken.agent; gate.taken.dock += seat.taken.dock; }
   for (const seat of seats) wakeHere(seat, gate);
-  for (const { task, seat } of queued(seats)) startIfRoom(task, seat, gate);
+  for (const { task, seat, after } of queued(seats)) noteWait(task, startIfRoom(task, seat, gate), after);
+  noteNeeds(seats);
   noteMachineLoad(gate.taken, gate.waitsForMemory);
   recheckMemory(gate.waitsForMemory > 0);
 }

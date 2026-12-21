@@ -1,9 +1,10 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import './core.js';
 import { orm } from './connection.js';
-import { mapChanges, mapEdges, mapFiles, mapNodes, mapState, type MapChangeRow, type MapEdgeRow, type MapFileRow, type MapNodeRow, type MapStateRow } from './schema/index.js';
+import { mapChanges, mapEdges, mapFiles, mapNodes, mapSeen, mapState, mapTouch, type MapChangeRow, type MapEdgeRow, type MapFileRow, type MapNodeRow, type MapStateRow } from './schema/index.js';
 
 export type { MapChangeRow, MapEdgeRow, MapFileRow, MapNodeRow, MapStateRow } from './schema/index.js';
+export type MapChangeStored = typeof mapChanges.$inferSelect;
 
 const ROWS_PER_INSERT = 400;
 const KEPT_HEADS = 500;
@@ -69,4 +70,39 @@ export function writeMap(projectId: string, write: MapWrite): void {
     tx.insert(mapState).values({ project_id: projectId, ...write.state }).onConflictDoUpdate({ target: mapState.project_id, set: write.state }).run();
   });
   pruneChanges(projectId);
+}
+
+export const seenHeadOf = (projectId: string, person: string): string | undefined => orm.select({ head: mapSeen.head }).from(mapSeen).where(and(eq(mapSeen.project_id, projectId), eq(mapSeen.person, person))).get()?.head;
+
+export function markMapSeen(projectId: string, person: string, head: string): void {
+  orm.insert(mapSeen).values({ project_id: projectId, person, head, at: Date.now() }).onConflictDoUpdate({ target: [mapSeen.project_id, mapSeen.person], set: { head, at: Date.now() } }).run();
+}
+
+export function changesAt(projectId: string, heads: string[]): MapChangeStored[] {
+  const found: MapChangeStored[] = [];
+  inParts(heads, (part) => { found.push(...orm.select().from(mapChanges).where(and(eq(mapChanges.project_id, projectId), inArray(mapChanges.head, part))).all()); });
+  return found;
+}
+
+export const touchedNodes = (taskId: string): string[] => orm.select({ id: mapTouch.node_id }).from(mapTouch).where(eq(mapTouch.task_id, taskId)).all().map((row) => row.id);
+
+export function keepTouchedNodes(projectId: string, taskId: string, nodes: string[]): void {
+  orm.transaction((tx) => {
+    tx.delete(mapTouch).where(eq(mapTouch.task_id, taskId)).run();
+    inParts([...new Set(nodes)], (part) => { tx.insert(mapTouch).values(part.map((node_id) => ({ project_id: projectId, task_id: taskId, node_id }))).run(); });
+  });
+}
+
+export const mapFilesAt = (projectId: string, paths: string[]): MapFileRow[] => {
+  const found: MapFileRow[] = [];
+  inParts(paths, (part) => { found.push(...orm.select().from(mapFiles).where(and(eq(mapFiles.project_id, projectId), inArray(mapFiles.path, part))).all()); });
+  return found;
+};
+
+export function callsBetween(projectId: string, from: string[], to: string[]): MapEdgeRow[] {
+  if (!from.length || !to.length) return [];
+  const targets = new Set(to);
+  const found: MapEdgeRow[] = [];
+  inParts(from, (part) => { found.push(...orm.select().from(mapEdges).where(and(eq(mapEdges.project_id, projectId), eq(mapEdges.kind, 'calls'), inArray(mapEdges.from_id, part))).all().filter((edge) => targets.has(edge.to_id))); });
+  return found;
 }

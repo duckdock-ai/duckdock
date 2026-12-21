@@ -22,7 +22,7 @@ test('a work step and a review step start with one working set loaded, so both s
   expect(loaded(base)).toEqual(WORKING_SET);
   expect(loaded(reviewer)).toEqual(WORKING_SET);
   const names = offered(base);
-  for (const deferred of ['memory_save', 'diagram_create', 'skill_create', 'start_process', 'map_search', 'map_area', 'map_explain', 'ask_doubter', 'attach_file', 'skill_read']) expect(names).toContain(deferred);
+  for (const deferred of ['memory_save', 'diagram_create', 'skill_create', 'start_process', 'map_search', 'map_area', 'map_explain', 'map_impact', 'map_path', 'map_diff', 'ask_doubter', 'attach_file', 'skill_read']) expect(names).toContain(deferred);
 });
 
 test('a work step and a review step are offered the same tools, and a tool of the other role is refused when it is called', async () => {

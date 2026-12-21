@@ -11,7 +11,7 @@ import { m } from '../platform/i18n.js';
 import { checkedValues } from '../platform/fieldCheck.js';
 import type { StoredFile } from '../platform/fields.shared.js';
 import { modelCheck, modelConfirm, taskPlan } from '../models/modelCommands.js';
-import { mapArea, mapExplain, mapSearch } from '../map/mapCommands.js';
+import { mapArea, mapDiff, mapExplain, mapImpact, mapPath, mapSearch } from '../map/mapCommands.js';
 import type { DockTool, RunRole, ToolContext } from '../knowledge/memory.js';
 import { FINDING_STATES, type EarlierAnswer } from './reviewRounds.js';
 
@@ -111,7 +111,7 @@ const strings = (value: unknown): string[] => [...new Set((Array.isArray(value) 
 const reportResult: DockTool = {
   name: 'report_result',
   roles: ['work'],
-  description: 'Hand in finished work, once; list only checks your own tool calls ran. See duckdock-worker handing-in-work.md.',
+  description: 'Hand in finished work, once; list only checks your own tool calls ran. First skill_read name duckdock-worker, file references/handing-in-work.md.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -207,6 +207,9 @@ export const modelTools: SlowTool[] = [
   commandTool('map_search', mapSearch, { fixed: ownProject, advice: 'Ask it before searching text to find where code lives.' }),
   commandTool('map_area', mapArea, { fixed: ownProject, advice: 'Ask it for what an area holds and what depends on it, or which code a finding is about.' }),
   commandTool('map_explain', mapExplain, { fixed: ownProject, advice: 'Ask it before changing a function to see who uses it and which tests reach it.' }),
+  commandTool('map_impact', mapImpact, { fixed: ownProject, advice: 'Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.' }),
+  commandTool('map_path', mapPath, { fixed: ownProject, advice: 'Ask it when you need to know how one place reaches another.' }),
+  commandTool('map_diff', mapDiff, { fixed: ownProject, advice: 'Ask it with since task:<this task id> to see what changed on the base branch since this task started.' }),
   commandTool('plan_change', taskPlan, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.' }),
 ];
 export const serviceTools: SlowTool[] = [commandTool('list_services', serviceConnections, { roles: WORK_ONLY }), commandTool('service_request', serviceRequest, { roles: WORK_ONLY })];

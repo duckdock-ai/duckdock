@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "5715f735-195d-4db5-8329-d9f7d58b5022",
+  "id": "212227f8-9225-42a1-83dc-19ff612f160d",
   "prevIds": [
-    "4a36a284-d014-4b73-ba59-66635468ca07"
+    "ca8a3f3e-5c92-4c53-a048-d51fba951271"
   ],
   "ddl": [
     {
@@ -323,7 +323,15 @@
       "entityType": "tables"
     },
     {
+      "name": "map_seen",
+      "entityType": "tables"
+    },
+    {
       "name": "map_state",
+      "entityType": "tables"
+    },
+    {
+      "name": "map_touch",
       "entityType": "tables"
     },
     {
@@ -4598,6 +4606,16 @@
     },
     {
       "table": "projects",
+      "name": "queue_overlaps",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'apart'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
       "name": "repo_settings",
       "type": "text",
       "notNull": true,
@@ -6193,6 +6211,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "waits_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
@@ -9947,6 +9975,46 @@
       "entityType": "columns"
     },
     {
+      "table": "map_seen",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_seen",
+      "name": "person",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_seen",
+      "name": "head",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_seen",
+      "name": "at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "map_state",
       "name": "project_id",
       "type": "text",
@@ -9959,6 +10027,16 @@
     {
       "table": "map_state",
       "name": "head",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_state",
+      "name": "first_head",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -10103,6 +10181,36 @@
       "notNull": true,
       "autoincrement": false,
       "default": "''",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_touch",
+      "name": "project_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_touch",
+      "name": "task_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "map_touch",
+      "name": "node_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -11125,6 +11233,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "map_touch",
+      "name": "map_touch_project",
+      "columns": [
+        {
+          "value": "project_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "agent_session_entries",
       "name": "fk_agent_session_entries_session_id_agent_sessions_id_fk",
       "columns": [
@@ -12040,8 +12162,38 @@
       "entityType": "fks"
     },
     {
+      "table": "map_seen",
+      "name": "fk_map_seen_project_id_projects_id_fk",
+      "columns": [
+        "project_id"
+      ],
+      "tableTo": "projects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "map_state",
       "name": "fk_map_state_project_id_projects_id_fk",
+      "columns": [
+        "project_id"
+      ],
+      "tableTo": "projects",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "map_touch",
+      "name": "fk_map_touch_project_id_projects_id_fk",
       "columns": [
         "project_id"
       ],
@@ -12219,6 +12371,26 @@
       "columns": [
         "project_id",
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "map_seen",
+      "name": "map_seen_pk",
+      "columns": [
+        "project_id",
+        "person"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "map_touch",
+      "name": "map_touch_pk",
+      "columns": [
+        "task_id",
+        "node_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

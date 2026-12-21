@@ -108,22 +108,22 @@ interface MadeSkill { name: string; description: string; title: string; hub: str
 const SKILLS: MadeSkill[] = [
   {
     name: DUCKDOCK_SKILL,
-    description: 'How DuckDock itself works and is set up: tasks and epics, pipelines and step types, forks and joins, rules, permissions, evidence and gates, pull requests, knowledge, agents and connections, settings, troubleshooting. Load it before you propose a change to the process or say what DuckDock can or cannot do.',
+    description: 'How DuckDock itself works and is set up: tasks and epics, pipelines and step types, forks and joins, rules, permissions, evidence and gates, pull requests, knowledge, agents and connections, settings, troubleshooting. Load it before you change or propose a change to how DuckDock is set up (the board, settings and limits, agents, permissions, pipelines, how a task runs past a person, an improvement) or say what DuckDock can or cannot do.',
     title: 'DuckDock',
-    hub: `This skill is a map. Each row names a reference made from DuckDock's documentation; load the one for the question with skill_read("${DUCKDOCK_SKILL}", "<file>") before you answer or propose a change, and do not answer details from this page alone.
+    hub: `This skill is a map. Each row names a reference made from DuckDock's documentation; load the one for the question with skill_read, name "${DUCKDOCK_SKILL}" and file the path in the row, before you answer or propose a change, and do not answer details from this page alone.
 
 Never answer "DuckDock can't do that" from memory: check the reference or \`commands\` first. A setting you are not sure of is in the reference or in list_workflow; the input of a command is in command_shape.`,
     areas: LEAD_AREAS,
   },
   {
     name: WORKER_SKILL,
-    description: 'How to work on a task inside DuckDock: hand in work with evidence, ask the person or decide, find and keep the project knowledge, cite references and keep results, the sandbox and how to get access, the budget and limits. Load the reference before you hand in, ask, change knowledge or need access.',
+    description: 'How to work on a task inside DuckDock: hand in work with evidence, ask the person or decide, find and keep the project knowledge, cite references and keep results, the sandbox, installing packages and reaching hosts, and how to get access, the budget and limits. Load the reference before you hand in, ask, change knowledge, install or reach the network, or need access.',
     title: 'Working on a task in DuckDock',
-    hub: `You work on one task inside DuckDock, a harness that runs tasks through steps and people. This skill is a map. Each row names a reference made from DuckDock's documentation; load the one you need with skill_read("${WORKER_SKILL}", "<file>") when you reach that moment, and do not act on this page alone.
+    hub: `You work on one task inside DuckDock, a harness that runs tasks through steps and people. This skill is a map. Each row names a reference made from DuckDock's documentation; load the one you need with skill_read, name "${WORKER_SKILL}" and file the path in the row, when you reach that moment, and do not act on this page alone.
 
 What this task is, its route and current step, who it is for and who decides at its person steps, its epic, what was already done, its diagrams and references, and the plan and decisions that bear on it: task_context gives them as DuckDock holds them now. Call it at the start of a session and whenever you are unsure, instead of guessing from memory.
 
-To find where code lives or who uses it, ask the project map before searching text: map_search by words, map_explain for one function or file and its callers and tests, map_area for an area and what depends on it. The map shows the base branch, not your own edits.`,
+To find where code lives or who uses it, ask the project map before searching text: map_search by words, map_explain for one function or file and its callers and tests, map_area for an area and what depends on it; before changing an exported function ask map_impact, and map_path shows how one place reaches another. The map shows the base branch, not your own edits.`,
     areas: WORKER_AREAS,
   },
 ];

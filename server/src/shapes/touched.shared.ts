@@ -38,4 +38,6 @@ const narrower = (a: string, b: string): string => (trimmed(a).length >= trimmed
 export function sharedPaths(a: string[], b: string[]): string[] {
   return [...new Set(a.flatMap((one) => b.filter((two) => pathsMeet(one, two)).map((two) => narrower(one, two))))].sort();
 }
+export const QUEUE_OVERLAPS = ['apart', 'together'] as const;
+export type QueueOverlaps = (typeof QUEUE_OVERLAPS)[number];
 export const touchedPaths = (touched: Touched, scope: string): string[] => (touched.files.length ? touched.files : scopePaths(scope));
