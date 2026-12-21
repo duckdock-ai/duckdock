@@ -261,5 +261,6 @@
 .tour-lesson:not(.ask) { border-color: var(--color-accent); color: var(--color-text-primary); }
 .tour-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2); width: 100%; font-family: var(--font-family-body, inherit); }
 .tour-nav { display: flex; justify-content: space-between; gap: var(--spacing-2); padding-block-start: var(--spacing-2); border-block-start: var(--border-width) solid var(--color-border); }
-.tour-bar { display: flex; align-items: center; gap: var(--spacing-3); padding-inline-end: var(--spacing-3); }
+.tour-bar { display: none; align-items: center; gap: var(--spacing-3); padding-inline-end: var(--spacing-3); }
 .tour-bar-text { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; overflow-wrap: anywhere; }
+@container panel (max-width: 900px) { .tour-bar { display: flex; } }
