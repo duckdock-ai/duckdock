@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { resolve, sep } from 'node:path';
+import { DUCKDOCK_HOME } from '../platform/home.js';
 import { blockersOf, changeById, deletedOf, emptyTrash, lastRedoable, lastUndoable, fieldText, laterChangeOf, putBefore, recentChanges, rowsOf, shownValue, summaryOf, trashed, type Blocker, type ChangeRow } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, actorKey, allows, define, isPerson, reverting, type Actor, type Effect } from '../platform/command.js';
@@ -29,6 +31,12 @@ function mayRevert(change: ChangeRow, actor: Actor): void {
   if (own || !allows(actor, effect)) throw new CommandError('forbidden', m().changes.notYours);
 }
 
+const PROJECTS_TABLE = 'projects';
+const foldersLeft = (change: ChangeRow): string[] => rowsOf(change).flatMap((row) => {
+  const folder = row.table === PROJECTS_TABLE && !row.before ? row.after?.repo_path : undefined;
+  return typeof folder === 'string' && resolve(folder).startsWith(DUCKDOCK_HOME + sep) ? [folder] : [];
+});
+
 function revert(change: ChangeRow, actor: Actor, kind: 'undo' | 'redo'): { id: number; summary: string } {
   mayRevert(change, actor);
   const blockers = blockersOf(change);
@@ -39,7 +47,8 @@ function revert(change: ChangeRow, actor: Actor, kind: 'undo' | 'redo'): { id: n
   announce({ type: 'state' });
   queueChanged();
   const what = summaryOf(rowsOf(change));
-  return { id: change.id, summary: kind === 'undo' ? m().changes.undone(what) : m().changes.redone(what) };
+  if (kind === 'redo') return { id: change.id, summary: m().changes.redone(what) };
+  return { id: change.id, summary: [m().changes.undone(what), ...foldersLeft(change).map((folder) => m().changes.folderStays(folder))].join('. ') };
 }
 
 export const changeUndo = define({

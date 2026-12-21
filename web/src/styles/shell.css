@@ -32,7 +32,7 @@
 .resizer.end::after { inset-inline-end: 0; } .resizer.start::after { inset-inline-start: 0; }
 
 .shell { flex: 1; min-height: 0; display: flex; }
-.shell > .chat-col { flex: none; width: min(var(--w-chat, 400px), 60vw); }
+.shell > .chat-col { flex: none; width: min(var(--w-chat, 400px), max(60vw, 100vw - 560px)); }
 .shell-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .panel-body { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: panel / inline-size; }
 @media (max-width: 900px) { .shell { flex-direction: column; } .shell > .chat-col { order: 1; width: auto; height: 46dvh; border-inline-end: none; border-top: var(--border-width) solid var(--color-border); } }
