@@ -6,7 +6,7 @@ import { createProject, currentConversation, listChat, listTasks, openConversati
 import { signedBy } from '../src/people/people.ee.js';
 import { dockTools } from '../src/chat/leadTools.js';
 import { proposalOf } from '../src/chat/proposal.shared.js';
-import { proposalRun } from '../src/chat/proposals.js';
+import { proposalRun, proposeChange } from '../src/chat/proposals.js';
 import { CommandError, run } from '../src/platform/command.js';
 import { present } from '../src/platform/present.shared.js';
 
@@ -32,6 +32,16 @@ test('the same change proposed again in a turn replaces itself on the card', asy
   const card = proposalOf(present(cards().at(-1), 'card').text);
   expect(card?.items.map((one) => one.shown)).toEqual(['Second try.']);
   expect(String(said)).toContain('do not call it again');
+});
+
+test('two changes of one command with no title of their own stay two changes on the card', () => {
+  const place = { projectId: home.id, conversationId: openConversation(home.id, signedBy()).id, turn: {} };
+  const autonomy = (id: string) => ({ command: 'task.set_autonomy', title: 'task.set_autonomy', shown: `id: ${id}`, input: { id, autonomy: 'autonomous' } });
+  proposeChange(place, autonomy('A'));
+  proposeChange(place, autonomy('B'));
+  proposeChange(place, autonomy('A'));
+  const card = proposalOf(present(listChat(place.conversationId).filter((line) => line.role === 'proposal').at(-1), 'card').text);
+  expect(card?.items.map((one) => one.input.id)).toEqual(['A', 'B']);
 });
 
 test('Do it runs only the changes the person kept', async () => {

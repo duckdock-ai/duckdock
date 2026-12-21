@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Proposals of one kind no longer replace each other.** In Discuss, two changes of the same command with no title of
+  their own, such as making task A and then task B autonomous, kept only the last one on the proposal card. Each
+  change now stays; the same change proposed again still replaces itself.
 - **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
   DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
   crash in that moment goes to the restart like any other.
