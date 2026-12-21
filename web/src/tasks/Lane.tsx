@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useWaitReason } from './waitReason';
 import { PulseNote } from '../platform/PulseNote';
 import { useClock } from '../platform/clock';
 import { Badge } from '@astryxdesign/core/Badge';
@@ -40,9 +41,10 @@ export function Lane({ task, state, isOpen, onOpen, notify }: Props) {
   const now = useClock(working);
   const stalled = isStalled(task, now);
   const filled = Math.max(0, Math.min(current, stations.length - 1)) / (stations.length - 1);
+  const reason = useWaitReason(task);
   const status: ReactNode = working
     ? <span className="lane-live"><StatusDot variant={stalled ? 'error' : 'warning'} isPulsing={!stalled} label={stalled ? t.common.noActivity : t.common.working} /><code>{stalled ? t.common.noActivityFor(elapsed(task.heartbeat, now, t)) : task.activity || t.common.workingNow}</code>{!stalled && <PulseNote pulse={task.pulse} />}</span>
-    : <Text type="supporting" color="secondary">{task.watch && !task.watch.ended && task.stage_id === WATCH_STATION ? watchText(task.watch) : t.dispatch.statusReady(!!task.session_id)}</Text>;
+    : <Text type="supporting" color="secondary">{task.watch && !task.watch.ended && task.stage_id === WATCH_STATION ? watchText(task.watch) : reason ?? t.dispatch.statusReady(!!task.session_id)}</Text>;
 
   return (
     <article className={`lane ${task.status}${isOpen ? ' open' : ''}`}>

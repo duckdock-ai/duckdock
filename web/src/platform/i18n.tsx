@@ -1393,6 +1393,7 @@ const en: Dict = {
     stationNotSelected: 'not selected',
     stationReview: 'review',
     stationDone: 'Done',
+    waitsOn: { slot: 'Waiting for a free slot of the project.', machine: 'Waiting: every agent place on this computer is busy.', memory: 'Waiting for free memory on this computer.', alone: 'Waiting: its step runs one task at a time.', needs: (title: string) => `Starts after «${title}» is done.`, overlap: (title: string) => `Starts after «${title}»: both change the same files.` },
     statusReady: (resumes) => `Waiting for a free slot${resumes ? ', will resume the previous session' : ''}.`,
     runAgain: 'Run again',
     stop: 'Stop',

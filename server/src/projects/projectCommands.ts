@@ -17,6 +17,7 @@ import { homedir } from 'node:os';
 import { browse, pickFolder, picksNatively, recentRepos, workspaceKind } from './sources.js';
 import { projectStatusesSet } from '../fields/statuses.js';
 import { repositoryFacts, startersOf } from './repository.js';
+import { QUEUE_OVERLAPS } from '../shapes/touched.shared.js';
 import { carriedPath, MAX_CARRIED } from './carried.js';
 import { namedCommands } from './namedCommands.js';
 import { projectSettingsForm } from '../platform/settingPlaces.shared.js';
@@ -116,7 +117,7 @@ export const projectBranches = define({
 });
 
 const ICON_LENGTH = 8;
-const PROJECT_FIELDS = ['slots', 'place_id', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths'] as const;
+const PROJECT_FIELDS = ['slots', 'place_id', 'pipeline_id', 'base_branch', 'archive_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths', 'queue_overlaps'] as const;
 const unique = (list: string[]) => JSON.stringify([...new Set(list)]);
 interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
 function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens, weekly_budget_tokens, gate, risk_paths }: Extras) {
@@ -172,6 +173,7 @@ export const projectUpdate = define({
     icon: z.string().transform((icon) => icon.trim().slice(0, ICON_LENGTH)).optional(),
     isolation: z.enum(ISOLATION).optional(),
     agents_start: z.enum(ISOLATION).optional(),
+    queue_overlaps: z.enum(QUEUE_OVERLAPS).optional().describe('apart (the default): when several tasks wait for a free slot, one that changes none of the files a running task changes starts first, so tasks on the same files run one after another; priority still comes first, and overlapping tasks start when nothing else waits. together: by priority and age only.'),
     repo_settings: z.enum(ISOLATION).optional(),
     hosts: z.array(hostRule).max(MAX_HOSTS).optional(),
     remove_hosts: z.array(hostRule).max(MAX_HOSTS).optional(),
@@ -205,6 +207,7 @@ export const projectUpdate = define({
       ...(input.check_command !== undefined ? { check_command: input.check_command } : {}),
       ...(input.prepare_command !== undefined ? { prepare_command: input.prepare_command } : {}),
       ...(input.icon !== undefined ? { icon: input.icon } : {}),
+      ...(input.queue_overlaps ? { queue_overlaps: input.queue_overlaps } : {}),
       ...extrasOf({ ...input, hosts: hostsAfter(input) }),
       ...(input.commands ? { commands: JSON.stringify(input.commands) } : {}),
       ...(input.notify !== undefined ? { notify: JSON.stringify(parseRules(input.notify)) } : {}),

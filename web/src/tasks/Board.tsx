@@ -1,4 +1,6 @@
 import { tokensOf, tokensCount } from '../platform/PulseNote';
+import { useWaitReason } from './waitReason';
+import { queueWaitOf } from '../../../server/src/shapes/queueWait.shared';
 import { TaskWatchers } from '../settings/People.ee';
 import { fieldsOf, missingOf, SchemaForm, startingValues, type FieldValues } from '../platform/SchemaForm';
 import { PagePicker } from '../platform/PagePicker';
@@ -433,11 +435,13 @@ function routeOwner(t: Dict, task: Task, state: State, names: DeciderNames): str
   return stage ? performerText(t, stage, state.agents, names) : t.board.withoutAgent;
 }
 
+const byPeopleOrAgents = (step: { kind: string }): boolean => stepType(step.kind)?.performer !== 'dock';
+
 function soloRoute(t: Dict, task: Task, state: State, names: DeciderNames): string {
   const { agent } = taskRoute(task, state);
   const project = state.projects.find((p) => p.id === task.project_id);
   if (!agent || !project || task.called_by) return '';
-  return routeText(t, agentSteps(agent, project).map((step) => ({ ...step, agent_id: agent.id })), state.agents, names);
+  return routeText(t, agentSteps(agent, project).filter(byPeopleOrAgents).map((step) => ({ ...step, agent_id: agent.id })), state.agents, names);
 }
 
 function CardRoute({ task, state }: { task: Task; state: State }) {
@@ -455,9 +459,17 @@ function CardRoute({ task, state }: { task: Task; state: State }) {
   );
 }
 
+const WAIT_LINES = 2;
+function ReadyLine({ task }: { task: Task }) {
+  const reason = useWaitReason(task);
+  const said = queueWaitOf(task)?.kind === 'needs' ? null : reason;
+  if (said) return <div className="card-wait" title={said}><Text type="supporting" color="secondary" maxLines={WAIT_LINES}>{said}</Text></div>;
+  return task.activity ? <div className="activity"><code>{task.activity}</code></div> : null;
+}
+
 function CardActivity({ task, stalled, now }: { task: Task; stalled: boolean; now: number }) {
   const t = useT();
-  if (task.status === 'ready') return task.activity ? <div className="activity"><code>{task.activity}</code></div> : null;
+  if (task.status === 'ready') return <ReadyLine task={task} />;
   if (task.hold_repeats > 1 && (task.status === 'review' || task.status === 'blocked')) return <div className="card-meta"><Badge variant="red" label={t.board.repeats(task.hold_repeats)} /></div>;
   if (task.status !== 'running') return null;
   return <div className="activity"><code>{stalled ? t.common.noActivityFor(elapsed(task.heartbeat, now, t)) : task.activity || `${harbourWord(t.common.harbour, task.id, now)}…`}</code></div>;

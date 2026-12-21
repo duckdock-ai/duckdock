@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2203d06e-0ba7-4593-ab68-9d87d4005f4e",
+  "id": "ca8a3f3e-5c92-4c53-a048-d51fba951271",
   "prevIds": [
-    "5715f735-195d-4db5-8329-d9f7d58b5022"
+    "2203d06e-0ba7-4593-ab68-9d87d4005f4e"
   ],
   "ddl": [
     {
@@ -4602,6 +4602,16 @@
     },
     {
       "table": "projects",
+      "name": "queue_overlaps",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'apart'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
       "name": "repo_settings",
       "type": "text",
       "notNull": true,
@@ -6197,6 +6207,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "waits_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },

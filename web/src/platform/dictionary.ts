@@ -2486,6 +2486,7 @@ export interface Dict {
     stationNotSelected: string;
     stationReview: string;
     stationDone: string;
+    waitsOn: { slot: string; machine: string; memory: string; alone: string; needs: (title: string) => string; overlap: (title: string) => string };
     statusReady: (resumes: boolean) => string;
     runAgain: string;
     stop: string;
