@@ -12,8 +12,8 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { agoText, useAgo } from '../platform/PullRow';
 import { SettingDisclosure, SettingGroup, SettingRow } from '../platform/SettingRows';
 import { useT, type Dict } from '../platform/i18n';
+import { PERMISSION_TEMPLATES } from '../../../server/src/shapes/permissionTemplates.shared';
 
-const TEMPLATES = ['read', 'ask', 'auto', 'full'] as const;
 const KINDS = ['command', 'edit', 'host', 'page', 'search', 'tool', 'app'] as const;
 const EFFECTS = ['ask', 'deny', 'allow'] as const;
 const SCOPES = ['project', 'person', 'workspace'] as const;
@@ -87,7 +87,7 @@ function PresetChoice({ project, current, notify }: { project: Project; current:
   return (
     <div className="set-free perm-presets">
       <SelectableCardGroup label={t.permissions.template} description={t.permissions.templateHint} value={current || null} onChange={pick} isDisabled={busy} controlClassName="perm-preset-cards">
-        {TEMPLATES.map((preset) => (
+        {PERMISSION_TEMPLATES.map((preset) => (
           <SelectableCard key={preset} value={preset} label={word(t.permissions.templates, preset)} padding={3} width="100%" height="100%">
             <span className="perm-preset">
               <Text weight="semibold">{word(t.permissions.templates, preset)}</Text>

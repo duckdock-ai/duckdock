@@ -33,13 +33,14 @@ import { ProjectBadge } from '../platform/projectBadge';
 import { MadeChips } from '../chat/LiveRefs';
 import { useTaskOutputs } from '../chat/taskOutputs';
 import { tasksForMe } from '../../../server/src/notify/projectState.shared';
+import { useToldFailure } from '../platform/lists';
 
 const RECENT_MS = 604_800_000;
 const RECENT_TICK_MS = 3_600_000;
 const RECENT_SHOWN = 12;
 
 
-export function useForMe(tasks: Task[], me: string | null, projectId: string, notify: (m: string) => void, scope: Scope = 'mine') {
+function useWaiting(tasks: Task[], me: string | null, projectId: string, scope: Scope) {
   const { isSnoozed } = useSnoozes();
   const own = tasks.filter((task) => task.kind !== 'epic' && concerns(task, me, scope));
   const needs = tasksForMe(tasks, me, scope, isSnoozed);
@@ -47,9 +48,18 @@ export function useForMe(tasks: Task[], me: string | null, projectId: string, no
   const pulls = usePullWaits(projectId).filter((wait) => !isSnoozed('pull', wait.pull.id, wait.kind));
   const questions = (usePermissions(projectId)?.open ?? []).filter((ask) => !ask.task_id && !isSnoozed('ask', ask.id) && (!me || !ask.person || ask.person === me || scope === 'team'));
   const signature = tasksSignature(tasks, projectId);
-  const proposals = useProposals(projectId, signature, notify);
-  const problems = useProblems(projectId, signature, notify);
+  const proposals = useProposals(projectId, signature);
+  const problems = useProblems(projectId, signature);
   return { own, needs, pages, pulls, questions, proposals, problems, waits: needs.length + pages.length + pulls.length + questions.length + openProposals(proposals.items) + problems.groups.length };
+}
+
+export const useWaitTotal = (tasks: Task[], me: string | null, projectId: string): number => useWaiting(tasks, me, projectId, 'mine').waits;
+
+export function useForMe(tasks: Task[], me: string | null, projectId: string, notify: (m: string) => void, scope: Scope = 'mine') {
+  const waiting = useWaiting(tasks, me, projectId, scope);
+  useToldFailure(waiting.proposals.failure, notify);
+  useToldFailure(waiting.problems.failure, notify);
+  return waiting;
 }
 
 interface Props {
@@ -101,7 +111,7 @@ function ProjectWaits({ project, tasks, state, me, scope, openTask, onOpen, onCo
       <PullsWaiting projectId={project.id} waits={pulls} onOpenTask={onOpen} notify={notify} />
       <KnowledgeWaiting projectId={project.id} pages={pages} notify={notify} />
       <Problems problems={problems} projectId={project.id} state={state} onOpen={onOpen} notify={notify} />
-      <Improvements proposals={proposals} projectId={project.id} state={state} onOpen={onOpen} notify={notify} />
+      {openProposals(proposals.items) > 0 && <Improvements proposals={proposals} projectId={project.id} state={state} onOpen={onOpen} notify={notify} />}
     </section>
   );
 }
@@ -146,8 +156,8 @@ export function useWaitCounts(): [number, (project: string, waits: number) => vo
   return [Object.values(counts).reduce((sum, n) => sum + n, 0), onCount, counts];
 }
 
-export function WaitCount({ tasks, me, projectId, onCount, notify }: { tasks: Task[]; me: string | null; projectId: string; onCount: (project: string, waits: number) => void; notify: (m: string) => void }) {
-  const { waits } = useForMe(tasks, me, projectId, notify);
+export function WaitCount({ tasks, me, projectId, onCount }: { tasks: Task[]; me: string | null; projectId: string; onCount: (project: string, waits: number) => void }) {
+  const waits = useWaitTotal(tasks, me, projectId);
   useEffect(() => onCount(projectId, waits), [onCount, projectId, waits]);
   return null;
 }
@@ -175,7 +185,7 @@ export function Mine({ tasks, state, openTask, me, before, projectId, onOpen, no
   const now = useNow(RECENT_TICK_MS);
   const elsewhere = waitingElsewhere(useAwakeTasks(state.tasks), me, projectId).reduce((sum, one) => sum + one.waiting, 0);
   const recent = own.filter((task) => task.status === 'done' && now - task.updated < RECENT_MS).sort((a, b) => b.updated - a.updated).slice(0, RECENT_SHOWN);
-  const madeBy = useTaskOutputs(recent);
+  const madeBy = useTaskOutputs(recent, notify);
 
   return (
     <main className="mine">

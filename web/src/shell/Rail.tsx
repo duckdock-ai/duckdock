@@ -14,12 +14,14 @@ import { ProjectSwitch, type Layout } from './Shell';
 import { isIconName, NavIcon } from '../platform/icons';
 import { viewLabels } from '../platform/viewLabels';
 import { useT } from '../platform/i18n';
+import { withMod } from '../platform/modKey';
 import { PANEL_VIEWS, type PanelView } from '../../../server/src/platform/screens.shared';
 import { SETTINGS_HOME, type Place, type View } from '../platform/route';
 import type { Notice, PluginShown, Project, State } from '../platform/api';
 
 export const setupStamp = (state: State) => `${state.projects.length}:${state.connections.map((c) => `${c.id}${c.ok}`).join()}`;
 const RAIL_MENU_WIDTH = 240;
+export const SIDEBAR_TOGGLE_KEY = '\\';
 export const RAIL_VIEWS = ['mine', 'board', 'live', 'memory', 'agents', 'pipelines', 'state', 'week', 'review', 'pulls', 'evals', 'customize'] as const;
 const RAIL_FIRST: readonly string[] = ['mine', 'board', 'live', 'memory', 'agents', 'pipelines'];
 const RAIL_BREAK = 'memory';
@@ -122,6 +124,8 @@ export function Rail(props: RailProps) {
       <>
         {props.activity}
         <SettingsButton state={state} view={view} waitingPeople={props.waitingPeople} onSettings={onSettings} wide={props.person || t.settings.button} />
+        <PluginSlot name="rail" />
+        <ChatToggle layout={layout} onLayout={onLayout} />
         <UpdateEntry />
         <ThemeButton />
         <NoticeBell notices={notices} state={state} onOpen={onNotice} />
@@ -130,7 +134,7 @@ export function Rail(props: RailProps) {
   }
   return (
     <nav className="rail" aria-label={t.app.navAria}>
-      <button type="button" className="rail-expand" aria-label={`${t.sidebar.expand} · ⌘\\`} onClick={() => onExpand(true)}><NavIcon name="rail" /></button>
+      <button type="button" className="rail-expand" aria-label={`${t.sidebar.expand} · ${withMod(SIDEBAR_TOGGLE_KEY)}`} onClick={() => onExpand(true)}><NavIcon name="rail" /></button>
       {project && <ProjectSwitch state={state} project={project} onSelect={onProject} onAdd={onAddProject} />}
       {groups.first.map((item) => <Fragment key={item.view}>{item.view === RAIL_BREAK && <span className="rail-rule" aria-hidden="true" />}<RailButton item={item} plugins={state.plugins ?? []} view={view} counts={counts} waits={waits} labels={labels} onView={onView} /></Fragment>)}
       <RailMore items={groups.more} plugins={state.plugins ?? []} view={view} labels={labels} onView={onView} />

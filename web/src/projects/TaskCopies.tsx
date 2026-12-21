@@ -34,11 +34,11 @@ export function TaskCopies({ project, notify }: { project: Project; notify: (m: 
     if (!await ask(words.cleanConfirm(finished.length, kept), words.clean)) return;
     setCleaning(true);
     command<{ removed: number; bytes: number }>('project.copies_clean', { project_id: project.id })
-      .then((done) => notify(words.cleaned(done.removed, sizeText(done.bytes))))
+      .then((done) => notify(words.cleaned(done.removed, sizeText(t.common.sizes, done.bytes))))
       .catch((e: Error) => notify(e.message))
       .finally(() => { setCleaning(false); load(); });
   };
-  const used = !copies ? words.counting : copies.copies.length ? words.used(sizeText(copies.bytes), copies.copies.length, finished.length, kept) : words.none;
+  const used = !copies ? words.counting : copies.copies.length ? words.used(sizeText(t.common.sizes, copies.bytes), copies.copies.length, finished.length, kept) : words.none;
   return (
     <SettingGroup mark="copy_days" title={words.title} hint={words.hint}>
       {!keep && (
