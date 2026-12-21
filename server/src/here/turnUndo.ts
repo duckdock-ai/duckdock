@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { HereSession } from '../db.js';
-import { asDuckDock, git, gitWith } from '../platform/gitRun.js';
+import { asDuckDock, git, gitPlacing, gitWith } from '../platform/gitRun.js';
 import type { TurnChange } from './here.shared.js';
 
 const NUL = '\0';
@@ -22,7 +22,7 @@ async function treeOf(folder: string): Promise<string> {
   if (existsSync(realIndex)) copyFileSync(realIndex, index);
   try {
     const own = { GIT_INDEX_FILE: index };
-    await gitWith(folder, own, ['add', '-A', '--', '.']);
+    await gitPlacing(folder, own, ['add', '-A', '--', '.']);
     return (await gitWith(folder, own, ['write-tree'])).trim();
   } finally {
     rmSync(index, { force: true });

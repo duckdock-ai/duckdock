@@ -7,6 +7,7 @@ import { DUCKDOCK_HOME } from '../../platform/home.js';
 import { announce } from '../../platform/bus.js';
 import { CommandError, define } from '../../platform/command.js';
 import { git } from '../../platform/gitRun.js';
+import { isGitFolderName } from '../../platform/pathGuard.js';
 import { m } from '../../platform/i18n.js';
 import { readJson } from '../../platform/stored.js';
 import { manage } from '../folder.js';
@@ -30,7 +31,6 @@ const INSTALLED = 'standard_plugins';
 const SHA_CHARS = 12;
 const MAX_SOURCE_CHARS = 500;
 const ALL = 'all';
-const GIT_FOLDER = '.git';
 const SAFE = /[^A-Za-z0-9._-]/g;
 const REMOTE = /^(https:\/\/|ssh:\/\/|git@|file:\/\/)/;
 const OWNER_REPO = /^[\w.-]+\/[\w.-]+$/;
@@ -211,7 +211,7 @@ export function materialized(folder: string, entry: Entry, marketplace: string, 
   const path = join(HOME(), 'cache', safe(marketplace), safe(entry.name), safe(version));
   rmSync(path, { recursive: true, force: true });
   mkdirSync(path, { recursive: true });
-  cpSync(folder, path, { recursive: true, filter: (from) => basename(from) !== GIT_FOLDER });
+  cpSync(folder, path, { recursive: true, filter: (from) => !isGitFolderName(basename(from)) });
   const found = findManifest(path);
   if (found.dialect === 'bare') { mkdirSync(join(path, '.claude-plugin'), { recursive: true }); writeFileSync(join(path, '.claude-plugin', 'plugin.json'), JSON.stringify({ ...entry.manifest, name: entry.name }, null, 2)); }
   else asClaude(path, found, shown);

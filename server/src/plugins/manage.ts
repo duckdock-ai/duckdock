@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getSetting, setSetting } from '../db.js';
 import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
+import { isGitFolderName } from '../platform/pathGuard.js';
 import { readJson } from '../platform/stored.js';
 import { runProgram } from '../platform/shell.js';
 import { drop, pluginNamed } from './host.js';
@@ -18,7 +19,7 @@ const MAX_SOURCE_CHARS = 500;
 const MAX_REF_CHARS = 200;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const REMOTE = /^(https:\/\/|ssh:\/\/|git@|file:\/\/)/;
-const SKIPPED = new Set(['node_modules', '.git']);
+const DEPENDENCIES = 'node_modules';
 
 const source = z.object({ from: z.string(), ref: z.string(), sha: z.string(), linked: z.boolean() });
 type Source = z.infer<typeof source>;
@@ -58,7 +59,7 @@ async function fromFolder(from: string, linked: boolean): Promise<string> {
   mkdirSync(pluginsDir(), { recursive: true });
   if (linked) symlinkSync(from, placeOf(id));
   else {
-    cpSync(from, placeOf(id), { recursive: true, filter: (path) => !SKIPPED.has(basename(path)) });
+    cpSync(from, placeOf(id), { recursive: true, filter: (path) => basename(path) !== DEPENDENCIES && !isGitFolderName(basename(path)) });
     await dependencies(placeOf(id));
   }
   setSource(id, { from, ref: '', sha: '', linked });

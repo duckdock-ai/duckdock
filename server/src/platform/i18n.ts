@@ -88,6 +88,11 @@ const en: Messages = {
   mapPlaceMissing: (place) => `No area, folder or file "${place}" in the code map`,
   mapImpactNoTargets: 'Name at least one place in the code, or a task that changed files',
   mapNothingSeen: 'There is no earlier visit to compare with yet: name a commit in since',
+  mapDiagramNote: (head) => `Drawn from the code at ${head} and redrawn when the map updates, so edits here are replaced.`,
+  mapDiagramUses: (n) => counted('en', n, { one: 'use', other: 'uses' }),
+  mapDiagramOutside: 'outside:',
+  mapDiagramTitle: (kind, name) => ({ areas: 'Code map: areas and their links', groups: 'Code map: top folders and their links', area: `Code map: inside ${name}`, flow: `Code map: what ${name} calls` })[kind],
+  mapDiagramMissing: (target) => `Nothing named "${target}" to draw in the code map: name an area for kind area, or a declaration that calls others for kind flow`,
   mapTourAbout: ({ files, units, uses, usedBy, entry }) => [
     `${files} ${pluralWord('en', files, { one: 'file', other: 'files' })}, ${units} ${pluralWord('en', units, { one: 'declaration', other: 'declarations' })}.`,
     usedBy.length ? `Used by ${usedBy.join(', ')}.` : 'Nothing else in the project calls into it: a place where work starts.',

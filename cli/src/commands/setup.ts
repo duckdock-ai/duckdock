@@ -126,13 +126,13 @@ async function setup(opts: Options) {
   if (!report.ready) process.exitCode = broken ? EXIT.failed : EXIT.incomplete;
   if (quiet) { printJson({ ok: report.ready, ...report }); return; }
   if (broken) { console.log(`\n${theme.error('Fix what is marked FAIL above, then run this again.')}`); hint('Next', say('doctor --fix')); return; }
-  if (report.server.answers) summary(report, singleUse);
+  if (!report.server.answers) { console.log(`\n${theme.muted(`Nothing else was checked: start DuckDock, then run ${say('setup')} again. Interface: ${interfaceUrl()}`)}`); return; }
+  summary(report, singleUse);
   if (report.server.here) console.log(`\n${theme.heading('DuckDock runs in this terminal.')} ${theme.muted(`Press Ctrl+C to stop it; ${say('service install')} starts it when you log in instead.`)}`);
-  else console.log(`\n${theme.muted(`Nothing else was checked: start DuckDock, then run ${say('setup')} again. Interface: ${interfaceUrl()}`)}`);
 }
 
 export const setupDone = async () => status.parse(await api('/setup', 'GET', undefined, STATUS_WAIT_MS)).ready;
-export const firstRun = () => setup({ open: true, check: true });
+export const firstRun = () => setup({ open: true, check: false });
 
 export function registerSetup(program: Command) {
   program.command('setup').description('First-time setup: checks this machine, starts DuckDock, verifies the agent connection with a real request and shows what is left')
