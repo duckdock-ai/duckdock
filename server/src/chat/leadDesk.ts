@@ -34,6 +34,7 @@ import { improvementPropose, proposalShape } from '../improve/improvements.js';
 import { listModels } from '../agents/models.js';
 import { Turn } from './chatTurn.js';
 import { threadSaid } from './threadContext.js';
+import { overlapsOf } from '../tasks/overlap.js';
 
 const DETAIL_EVENTS = 5;
 const MAX_DETAIL_EVENTS = 50;
@@ -66,6 +67,10 @@ export function inProject(home: Project, ref: string | undefined, work: (project
   const project = ref ? projectNamed(ref) : home;
   return project ? work(project) : text(unknownProject(ref ?? ''));
 }
+const overlapsSaid = (t: Task) => {
+  const found = overlapsOf(t);
+  return found.length ? { overlaps: found.map((one) => ({ task: one.b.id, title: one.b.title, status: getTask(one.b.id)?.status, files: one.where })) } : {};
+};
 const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
 const URGENCY: WaitKind[] = ['repeated', 'stopped', 'question', 'held', 'unfinished', 'unreported', 'accept', 'start'];
@@ -160,7 +165,7 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       if (unbriefed.length) return text(briefNeeded(unbriefed));
       try {
         const made = run(taskCreate, { project_id: to.id, title: a.title, description: a.description, brief: briefFrom(a), pages: a.pages, pipeline: a.pipeline_id, agent_id: a.agent_id, changes_files: a.changes_files, start: a.start, needs: a.needs, kind: a.kind, parent_id: a.parent_id, criteria: a.criteria, route_reason: a.route_reason, follow_up: a.follow_up, ...(a.type ? { props: { [TYPE]: a.type } } : {}) }, lead);
-        return text({ ...brief(made), ...(to.id === project.id ? {} : { project: to.name }), pipeline: getPipeline(made.pipeline_id)?.name });
+        return text({ ...brief(made), ...(to.id === project.id ? {} : { project: to.name }), pipeline: getPipeline(made.pipeline_id)?.name, ...overlapsSaid(made) });
       } catch (e) { if (e instanceof CommandError) return text(e.message); throw e; }
     })),
 
@@ -171,7 +176,7 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       parent_id: z.string().nullable().optional().describe('Id of the epic to put the task into; null takes it out'),
       criteria: z.array(z.string()).optional().describe('The whole list of acceptance criteria; replaces the old one and clears the ticks'),
       ...briefShape,
-    }, async ({ objective, deliver, write_scope, check, ...a }) => attempt(() => brief(run(taskUpdate, { ...a, brief: briefFrom({ objective, deliver, write_scope, check }) }, lead)))),
+    }, async ({ objective, deliver, write_scope, check, ...a }) => attempt(() => { const changed = run(taskUpdate, { ...a, brief: briefFrom({ objective, deliver, write_scope, check }) }, lead); return { ...brief(changed), ...(write_scope === undefined ? {} : overlapsSaid(changed)) }; })),
 
     tool('message_task', "Send a comment to a task's agent. It is delivered on the task's next run; if the task is waiting for review or blocked, it is queued again.", { id: z.string(), text: z.string().min(1) }, async (a) => attempt(() => brief(run(taskMessage, a, lead)))),
   ];
