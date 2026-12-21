@@ -1210,6 +1210,11 @@ const en: Dict = {
     accepted: (title) => `Accepted: ${title}`,
     rejected: (title) => `Rejected: ${title}`,
   },
+  palette: {
+    label: 'Find anything', placeholder: 'Find a task, page, screen, setting or command',
+    groups: { recent: 'Recent', tasks: 'Tasks', pages: 'Knowledge pages', screens: 'Screens', settings: 'Settings', pipelines: 'Pipelines', agents: 'Agents', chat: 'Chat commands', commands: 'Commands' },
+    open: 'Open', run: 'Run', write: 'Write in the chat', archived: 'Archived', screenAbout: 'Screen of this project',
+  },
   keysHelp: {
     title: 'Keys', subtitle: 'Open this list with ? where you are not typing, or in an empty chat field.',
     chat: 'Chat', busy: 'While the agent works', asks: 'Permission question', tasks: 'Tasks', elsewhere: 'Search',
@@ -1218,7 +1223,7 @@ const en: Dict = {
     nextStep: 'Arrives at the next step', now: 'Send now', afterTurn: 'After this turn', stop: 'Stop the turn',
     pickFirst: 'Allow once (or Enter)', pickSecond: 'Allow for longer', pickThird: 'Deny', deny: 'Deny', or: 'or',
     nextTask: 'Previous or next task', closeTask: 'Close the task',
-    searchSettings: 'Search settings', findFile: 'Find a file in the code', undo: 'undo your last change (outside a text field)', redo: 'redo what you undid',
+    findAnything: 'Find a task, page, screen, setting or command', findFile: 'Find a file in the code', undo: 'undo your last change (outside a text field)', redo: 'redo what you undid',
   },
   asks: {
     kinds: { command: 'Run a command', tool: 'Use a tool', host: 'Reach an address', search: 'Search the web', edit: 'Change a file', app: 'Run a DuckDock action', pause: 'Whether the agent goes on' },

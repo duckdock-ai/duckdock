@@ -43,7 +43,7 @@ export function useLanding(place: string) {
   }, [place]);
 }
 
-const pick = (entry: SearchEntry) => { landing = entry.mark ?? null; entry.open(); };
+export const openSettingEntry = (entry: SearchEntry) => { landing = entry.mark ?? null; entry.open(); };
 
 function useBackOnEscape(back: (() => void) | undefined) {
   useEffect(() => {
@@ -79,7 +79,7 @@ function SettingsSearch({ entries }: { entries: SearchEntry[] }) {
     window.addEventListener('keydown', focus);
     return () => window.removeEventListener('keydown', focus);
   }, []);
-  const choose = (entry: SearchEntry | undefined) => { if (!entry) return; setQuery(''); field.current?.blur(); pick(entry); };
+  const choose = (entry: SearchEntry | undefined) => { if (!entry) return; setQuery(''); field.current?.blur(); openSettingEntry(entry); };
   const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setChosen((at) => (found.length ? (at + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length : 0)); }
     if (e.key === 'Enter') { e.preventDefault(); choose(found[chosen]); }
