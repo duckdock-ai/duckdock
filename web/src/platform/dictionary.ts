@@ -1154,6 +1154,8 @@ export interface Dict {
     configureHint: string;
     secretsKept: (keys: string) => string;
     missing: (keys: string) => string;
+    agentsBlocked: (steps: string) => string;
+    stepIn: (pipeline: string, step: string) => string;
     install: string;
     installed: (name: string) => string;
     inProject: string;

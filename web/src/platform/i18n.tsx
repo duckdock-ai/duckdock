@@ -78,7 +78,7 @@ const en: Dict = {
     runsCode: 'This plugin runs code on this machine (hooks, MCP servers or programs). Install it only if you trust where it comes from.',
     upload: 'Upload a plugin or a skill', uploadHint: 'Drop a .zip, .plugin or .skill archive or a SKILL.md here, several at once if you like. A plugin comes in off.', choose: 'Choose files', uploaded: (ids) => `Installed: ${ids}`,
     tryIt: 'Try',
-    configure: 'Set up', configureTitle: (name) => `Settings of "${name}"`, configureHint: 'Secret fields are kept encrypted and not shown again.', secretsKept: (keys) => `Already stored: ${keys}. Leave empty to keep them.`, missing: (keys) => `Still to fill in: ${keys}`,
+    configure: 'Set up', configureTitle: (name) => `Settings of "${name}"`, configureHint: 'Secret fields are kept encrypted and not shown again.', secretsKept: (keys) => `Already stored: ${keys}. Leave empty to keep them.`, missing: (keys) => `Still to fill in: ${keys}`, agentsBlocked: (steps) => `Its agents cannot run in steps that turn sub-agents off: ${steps}`, stepIn: (pipeline, step) => `${pipeline} › ${step}`,
     install: 'Install', installed: (name) => `The plugin "${name}" is installed; turn it on for a project`, inProject: 'In this project', everywhere: 'In every project', remove: 'Remove',
     addMarket: 'Add a marketplace', addMarketHint: 'An owner/repo on GitHub, a git address or a folder with a marketplace.json', add: 'Add', marketAdded: (name) => `The marketplace "${name}" is added`, market: (name, n) => `${name} · ${n}`,
     find: 'Find a plugin in the marketplaces', look: 'Look', have: 'Installed', unsupported: 'Source not supported yet',

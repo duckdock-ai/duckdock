@@ -19,5 +19,5 @@ export const stepLimits = z.object({
   network: z.enum(['local']).optional().describe('The step reaches only this machine; it runs isolated even when the project is not'),
   browser: z.enum(['off']).optional().describe('The step gets no browser even when its agent has one'),
   tools: z.array(z.string().max(MAX_TOOL_SLUG_CHARS)).max(MAX_STEP_TOOLS).optional().describe('Slugs of the tool servers the step may use; an empty list means none, leaving it out means all'),
-  subagents: z.number().int().min(0).max(MAX_SUBAGENTS).optional().describe(`How many sub-agents one run of the step may start (the Agent tool), 0 to ${MAX_SUBAGENTS}; leaving it out takes the agent's own setting, which is 0, off, unless changed`),
+  subagents: z.number().int().min(0).max(MAX_SUBAGENTS).optional().describe(`How many sub-agents one run of the step may start (the Agent tool), 0 to ${MAX_SUBAGENTS}; leaving it out takes the agent's own setting, which is 0, off, unless changed; 0 here also keeps out the agents of the project's plugins`),
 });

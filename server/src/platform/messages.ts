@@ -258,6 +258,9 @@ export interface Messages {
   noticeKinds: Record<string, string>;
   subagentsBrief: (count: number) => string;
   subagentsSpent: (count: number) => string;
+  pluginAgentsBrief: (names: string[], count: number) => string;
+  pluginAgentsSpent: (count: number) => string;
+  onlyPluginAgents: (names: string[]) => string;
   mailboxLine: (id: string, title: string, kind: string) => string;
   leadMailbox: (lines: string, more: number) => string;
   archiveOnlyDone: string;
@@ -1237,6 +1240,8 @@ export interface Messages {
   endpointAddressRequired: string;
   endpointModelRequired: string;
   noFolderChooser: string;
+  noDesktopHere: string;
+  noDialogsHere: string;
   noFolderOpener: string;
   noWorkingCopy: string;
   chooseProjectFolder: string;

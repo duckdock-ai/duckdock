@@ -235,6 +235,12 @@ set its own number in its limits, which wins over the agent's. When they are all
 start them only when the task, the person or the project's rules ask for it, and a run that has used its
 number is told to finish the work itself.
 
+A plugin turned on for the project can bring agents of its own. They run through the same `Agent` tool, and
+turning the plugin on is the ask: the agent keeps the tool for them, is told their names, and may start up to
+6 of them in a run even with its own sub-agents off. Other sub-agents stay as its field says. A step whose
+limits set sub-agents to 0 keeps the plugin agents out too, and the plugin's row in **Settings › Plugins**
+names those steps.
+
 #### The turn limit is a budget
 
 The turn limit is the budget of a step, not a failure. When it is used up, the step goes on hold with a clear

@@ -6,7 +6,7 @@ description: Check a change to the DuckDock interface on a running copy before c
 # Verify an interface change
 
 1. Run a copy of your own: `DUCKDOCK_PORT`, `DUCKDOCK_WEB_PORT` and `DUCKDOCK_HOME` set to free ports and a scratch
-   folder. Never 4400, 4401 or `~/.duckdock`.
+   folder, and `DUCKDOCK_NO_DIALOGS=1` so it opens nothing on the desktop. Never 4400, 4401 or `~/.duckdock`.
 2. Put realistic content in it: a title of two lines, a description of several paragraphs, a list of
    thirty items, an empty list.
 3. Open the screen you changed and go through every state it has: empty, loading, filled, error,
