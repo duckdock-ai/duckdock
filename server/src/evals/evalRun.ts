@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { evalTrialsOf, keepEvalTrial, setEvalRun, type EvalRun } from '../db.js';
+import { announce } from '../platform/bus.js';
 import { runBounded } from '../platform/shell.js';
 import { readJson } from '../platform/stored.js';
 import { differs } from './stats.shared.js';
@@ -18,6 +19,7 @@ const RECORD = /^(.+?)__.+?__(.+?)__rep(\d+)\.json$/;
 const NOTES_KEPT = 12;
 
 export interface Arm { name: string; seed: unknown }
+export const runChanged = (run: EvalRun | undefined): void => { if (run) announce({ type: 'improve', project_id: run.project_id }); };
 export interface ConnectionSpec { name: string; runtime: string; auth: string; provider: string; base_url: string; models: string; agent_runtime: string }
 export interface RunPlan { run: EvalRun; cases: StoredCase[]; arms: Arm[]; connection: ConnectionSpec; secret: string; model: string; budget: number; onEnd: (run: EvalRun) => Promise<void> }
 
@@ -87,9 +89,10 @@ export async function runEval(plan: RunPlan): Promise<void> {
     if (whole && contested.length) await pass(plan, env, { caseIds: contested, trials: EXTRA_TRIALS, signal: stopper.signal });
     ingest(plan.run);
     const ended = setEvalRun(plan.run.id, { state: stopper.signal.aborted ? 'stopped' : 'done', ended: Date.now() });
+    runChanged(ended);
     if (ended && !stopper.signal.aborted) await plan.onEnd(ended);
   } catch (failure) {
-    setEvalRun(plan.run.id, { state: 'failed', note: failure instanceof Error ? failure.message : String(failure), ended: Date.now() });
+    runChanged(setEvalRun(plan.run.id, { state: 'failed', note: failure instanceof Error ? failure.message : String(failure), ended: Date.now() }));
   } finally { stoppers.delete(plan.run.id); }
 }
 

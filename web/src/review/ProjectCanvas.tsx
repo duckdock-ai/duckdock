@@ -4,6 +4,7 @@ import { areaOf } from '../../../server/src/models/codeMap.shared';
 import { CHANGE, FINDING, PLANNED, type ChangedUnit, type CodeUnit, type ProjectGraph } from '../../../server/src/models/codeGraph.shared';
 import { NavIcon } from '../platform/icons';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Selector } from '@astryxdesign/core/Selector';
 import { useT, type Dict } from '../platform/i18n';
 import { pointAt } from '../platform/point';
 import { BOX, measurer, STATE_FONT, type Arrow, type Laid, type Size } from './chartLayout';
@@ -23,6 +24,16 @@ const TOUR_ITEM = 'tour';
 export interface TourOn { n: number; total: number; title: string; areas: string[]; onStep: (by: number) => void; onExit: () => void }
 type Detail = (typeof DETAIL)[keyof typeof DETAIL];
 const isDetail = (value: string): value is Detail => Object.values<string>(DETAIL).includes(value);
+function MapDetail({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT();
+  const items = [{ value: DETAIL.areas, label: t.review.detailAreas }, { value: DETAIL.files, label: t.review.detailFiles }, { value: DETAIL.all, label: t.review.detailAll }, { value: TOUR_ITEM, label: t.review.detailTour }];
+  return (
+    <>
+      <span className="map-detail wide"><SegmentedControl label={t.review.detail} size="sm" value={value} onChange={onChange}>{items.map((item) => <SegmentedControlItem key={item.value} value={item.value} label={item.label} />)}</SegmentedControl></span>
+      <span className="map-detail compact"><Selector label={t.review.detail} isLabelHidden size="sm" width="100%" placeholder={t.review.detail} options={items} value={value || undefined} onChange={(next) => { if (next) onChange(next); }} /></span>
+    </>
+  );
+}
 function openedAt(graph: ProjectGraph, detail: Detail): Set<string> {
   if (detail === DETAIL.areas) return new Set();
   const areas = graph.units.map((unit) => areaOf(unit.file).id);
@@ -411,12 +422,7 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView, tou
         tools={(surfaceFull) => (
           <>
             <MapSearch query={query} found={hits ? hits.length : null} capped={(searched?.more ?? 0) > 0} onQuery={(next) => { setQuery(next); if (view.aim) onView({ ...view, aim: null }); }} onFirst={first} inputRef={surfaceFull ? finds.full : finds.inline} />
-            <span className="map-detail"><SegmentedControl label={t.review.detail} size="sm" value={tour ? TOUR_ITEM : detailOf(index, view.opened)} onChange={(value) => { if (value === TOUR_ITEM) { onTour(); return; } tour?.onExit(); if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }}>
-              <SegmentedControlItem value={DETAIL.areas} label={t.review.detailAreas} />
-              <SegmentedControlItem value={DETAIL.files} label={t.review.detailFiles} />
-              <SegmentedControlItem value={DETAIL.all} label={t.review.detailAll} />
-              <SegmentedControlItem value={TOUR_ITEM} label={t.review.detailTour} />
-            </SegmentedControl></span>
+            <MapDetail value={tour ? TOUR_ITEM : detailOf(index, view.opened)} onChange={(value) => { if (value === TOUR_ITEM) { onTour(); return; } tour?.onExit(); if (isDetail(value)) onView({ opened: openedAt(graph, value), picked: null, aim: null }); }} />
             <button type="button" className="map-keys" aria-label={t.review.mapKeysTitle} title={t.review.mapKeysTitle} aria-pressed={help} onClick={() => setHelp((was) => !was)}>?</button>
           </>
         )}

@@ -1105,6 +1105,7 @@ export interface Messages {
   marketplaceTaken: (name: string) => string;
   standardSourceUnsupported: (plugin: string, type: string) => string;
   standardPathMissing: (plugin: string, path: string) => string;
+  standardNameNotAFolder: (name: string) => string;
   standardPluginMissing: (plugin: string, market: string) => string;
   standardInstalled: (id: string) => string;
   standardMissing: (id: string) => string;

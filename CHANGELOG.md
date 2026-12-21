@@ -10,6 +10,15 @@ version is cut is in `RELEASING.md`.
 - **A conversation moved during an answer can be undone.** A move asked while the lead agent was answering ran after
   the answer outside the person's changes, so Undo did not know it, and its note said "Moved" before it happened. It now
   runs as the person's own change when the answer ends, and if it can no longer run, the conversation says why.
+- **A conflict found while bringing in the base names its files.** When the merge itself failed after the preview saw
+  no conflict, the task was told of a conflict in no file and blamed every task that had landed since it started. It
+  now names the files and only the tasks that changed them.
+- **A plugin or marketplace name can no longer reach outside its folder.** A marketplace named `..` removed every
+  installed plugin, a plugin with the version `..` removed the others of its marketplace, and a skill name could write
+  outside the run's folder. Such a name is now refused before anything is touched.
+- **Proposals of one kind no longer replace each other.** In Discuss, two changes of the same command with no title of
+  their own, such as making task A and then task B autonomous, kept only the last one on the proposal card. Each
+  change now stays; the same change proposed again still replaces itself.
 - **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
   DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
   crash in that moment goes to the restart like any other.

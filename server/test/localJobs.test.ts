@@ -86,3 +86,14 @@ test('two jobs never work on the same files: a setup, a download and an engine i
   await removeJob(download.id);
   for (const job of [setup, other]) await removeJob(job.id);
 });
+
+test('a cancelled download tells the screens it is gone, so its progress row does not stay', async () => {
+  const { onAnnounced } = await import('../src/platform/bus.js');
+  registerRunner('engine', (_target: string, control: JobControl) => new Promise<void>((_done, failed) => control.signal.addEventListener('abort', () => failed(new Error('aborted')), { once: true })));
+  const job = await startJob('engine', 'cancel-me');
+  const gone: string[] = [];
+  const stop = onAnnounced({ local_job_removed: ({ id }) => gone.push(id) });
+  await removeJob(job.id);
+  stop();
+  expect(gone).toEqual([job.id]);
+});

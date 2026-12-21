@@ -119,7 +119,10 @@ export async function stageAll(project: GitProject, worktree: string): Promise<s
   return (await git(worktree, 'merge-base', project.base_branch, 'HEAD')).trim();
 }
 
-export class MergeConflict extends Error {}
+export class MergeConflict extends Error {
+  constructor(message: string, readonly files: string[] = []) { super(message); }
+}
+const conflictedFiles = async (worktree: string): Promise<string[]> => (await git(worktree, 'diff', '--name-only', '--diff-filter=U')).split('\n').filter(Boolean);
 
 export async function branchFrom(repoPath: string, branch: string, from: string): Promise<void> {
   await git(repoPath, 'branch', '--force', branch, from);
@@ -128,7 +131,7 @@ export async function branchFrom(repoPath: string, branch: string, from: string)
 export async function mergeBranchIn(worktree: string, branch: string): Promise<string[]> {
   return inTurn(worktree, async () => {
     try { await gitWith(worktree, asDuckDock, ['merge', '--no-ff', '--no-edit', branch]); return []; } catch {
-      const clashing = (await git(worktree, 'diff', '--name-only', '--diff-filter=U')).split('\n').filter(Boolean);
+      const clashing = await conflictedFiles(worktree);
       await git(worktree, 'merge', '--abort').catch(() => '');
       return clashing.length ? clashing : [branch];
     }
@@ -163,8 +166,9 @@ export async function syncWithBase(project: GitProject, task: GitTask, target = 
   try {
     await git(worktree, 'merge', '--no-edit', target);
   } catch {
+    const files = await conflictedFiles(worktree);
     await git(worktree, 'merge', '--abort').catch(() => {});
-    throw new MergeConflict(m().mergeConflict(target));
+    throw new MergeConflict(m().mergeConflict(target), files);
   }
   return true;
 }
