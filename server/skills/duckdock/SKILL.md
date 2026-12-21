@@ -1,11 +1,11 @@
 ---
 name: duckdock
-description: "How DuckDock itself works and is set up: tasks and epics, pipelines and step types, forks and joins, rules, permissions, evidence and gates, pull requests, knowledge, agents and connections, settings, troubleshooting. Load it before you propose a change to the process or say what DuckDock can or cannot do."
+description: "How DuckDock itself works and is set up: tasks and epics, pipelines and step types, forks and joins, rules, permissions, evidence and gates, pull requests, knowledge, agents and connections, settings, troubleshooting. Load it before you change or propose a change to how DuckDock is set up (the board, settings and limits, agents, permissions, pipelines, how a task runs past a person, an improvement) or say what DuckDock can or cannot do."
 ---
 
 # DuckDock
 
-This skill is a map. Each row names a reference made from DuckDock's documentation; load the one for the question with skill_read("duckdock", "<file>") before you answer or propose a change, and do not answer details from this page alone.
+This skill is a map. Each row names a reference made from DuckDock's documentation; load the one for the question with skill_read, name "duckdock" and file the path in the row, before you answer or propose a change, and do not answer details from this page alone.
 
 Never answer "DuckDock can't do that" from memory: check the reference or `commands` first. A setting you are not sure of is in the reference or in list_workflow; the input of a command is in command_shape.
 

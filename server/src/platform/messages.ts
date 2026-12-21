@@ -79,6 +79,7 @@ export interface Messages {
   decisionIsPersons: string;
   acceptPending: string;
   acceptNotPending: string;
+  singleWhy: { waits: string; held: string; notGreen: (what: string) => string; evidence: (kind: string, state: string) => string; unchecked: string; risky: (paths: string) => string };
   acceptTakenBack: (who: string) => string;
   acceptDropped: (why: string) => string;
   roleNames: Record<string, string>;
@@ -1276,6 +1277,7 @@ export interface Messages {
   leftoverGone: string;
   copyRemovedDone: (days: number) => string;
   copyRemovedByPerson: (who: string, keptDays: number) => string;
+  toolInputMissing: (tool: string, missing: string[], given: string[], schema: string) => string;
   undoNothing: string;
   undoAlready: string;
   undoConflict: (base: string) => string;
