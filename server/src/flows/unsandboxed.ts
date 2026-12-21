@@ -18,7 +18,7 @@ const FLAG_VALUE = /^--?[^=]+=(.*)$/s;
 
 export class AskedFirst extends Error {}
 
-export const allowsUnsandboxedReads = (project: Pick<Project, 'unsandboxed_reads'>): boolean => project.unsandboxed_reads === ON;
+export const allowsUnsandboxed = (project: Pick<Project, 'unsandboxed'>): boolean => project.unsandboxed === ON;
 
 export function unattended(task: Pick<Task, 'origin' | 'autonomy' | 'parent_id'>): boolean {
   if (task.origin === STARTED_ORIGIN) return true;
@@ -31,7 +31,7 @@ export const wordsInside = (argv: string[]): boolean => argv.every(wordInside);
 
 function allowForProject(ask: Ask, choice: AskChoice, actor: Actor): void {
   if (choice !== ALLOWED) return;
-  runCommand(projectUpdate, { id: ask.project_id, unsandboxed_reads: ON }, actor);
+  runCommand(projectUpdate, { id: ask.project_id, unsandboxed: ON }, actor);
   if (ask.task_id) addEvent(ask.task_id, 'system', 'dock', m().unsandboxedAllowed(getProject(ask.project_id)?.name ?? ''));
 }
 
@@ -46,12 +46,9 @@ function askFirst(run: AgentRun): never {
   throw new AskedFirst(m().unsandboxedAsk);
 }
 
-export function guardInsteadOfSandbox(run: AgentRun, runtime: AgentRuntime): void {
+export function guardInsteadOfSandbox(run: AgentRun, runtime: AgentRuntime, readsOnly: boolean): void {
   if (!runtime.guardsEveryCall) throw new PlaceRefused(m().unsandboxedRuntime(runtime.label));
-  if (!allowsUnsandboxedReads(getProject(run.at.project.id) ?? run.at.project)) {
-    if (unattended(run.task)) throw new PlaceRefused(m().unsandboxedUnattended);
-    askFirst(run);
-  }
+  if (!allowsUnsandboxed(getProject(run.at.project.id) ?? run.at.project)) askFirst(run);
   run.guardOnly = true;
-  addEvent(run.task.id, 'system', 'dock', m().unsandboxedStarted, { runId: run.state.runId });
+  addEvent(run.task.id, 'system', 'dock', readsOnly ? m().unsandboxedStarted : m().unsandboxedWorkStarted, { runId: run.state.runId });
 }

@@ -154,22 +154,24 @@ try {
   const coder = agents.find((one) => one.seed === 'coder') ?? fail('no built-in Coder');
   const reader = agents.find((one) => one.read_only === 1) ?? fail('no built-in agent that only reads');
 
-  step('a task on the DuckDock runtime writes a file');
+  step(noSandbox ? 'a task on the DuckDock runtime asks once to run without a system sandbox, runs after the person allows it, and writes a file' : 'a task on the DuckDock runtime writes a file in the system sandbox');
   const work = Made.parse(await duckdock('task.create', { project_id: project.id, title: 'Write the smoke file', description: WORK_ASK, agent_id: coder.id, start: true }));
-  console.log(`smoke: work task ended as ${await explained(work.id, finished(work.id))}`);
-  const report = JSON.stringify(await duckdock('task.report', { id: work.id }));
-  if (!report.includes(WORK_FILE)) fail(`the report of the work task does not name ${WORK_FILE}: ${report}`);
-
-  step(noSandbox ? 'a task that only reads asks once to run without a system sandbox, and runs after the person allows it' : 'a task that only reads runs in the system sandbox');
-  const read = Made.parse(await duckdock('task.create', { project_id: project.id, title: 'Read the readme', description: READ_ASK, agent_id: reader.id, start: true }));
   let allowed = false;
-  console.log(`smoke: reading task ended as ${await explained(read.id, finished(read.id, async () => {
-    const ask = allowed ? undefined : await unsandboxedAsk(read.id);
+  console.log(`smoke: work task ended as ${await explained(work.id, finished(work.id, async () => {
+    const ask = allowed ? undefined : await unsandboxedAsk(work.id);
     if (!ask) return;
     await duckdock('ask.answer', { id: ask.id, choice: ALLOW_FOR_PROJECT });
     allowed = true;
   }))}`);
-  if (noSandbox && !allowed) fail('the reading task ran without asking to run without a system sandbox');
+  if (noSandbox && !allowed) fail('the work task ran without asking to run without a system sandbox');
+  const report = JSON.stringify(await duckdock('task.report', { id: work.id }));
+  if (!report.includes(WORK_FILE)) fail(`the report of the work task does not name ${WORK_FILE}: ${report}`);
+
+  step(noSandbox ? 'a task that only reads runs without asking again, since the project allows it' : 'a task that only reads runs in the system sandbox');
+  const read = Made.parse(await duckdock('task.create', { project_id: project.id, title: 'Read the readme', description: READ_ASK, agent_id: reader.id, start: true }));
+  let askedAgain = false;
+  console.log(`smoke: reading task ended as ${await explained(read.id, finished(read.id, async () => { if (await unsandboxedAsk(read.id)) askedAgain = true; }))}`);
+  if (askedAgain) fail('the reading task asked again although the project allows running without a system sandbox');
   if (!modelAsked.some((one) => one.includes(READ_ASK))) fail('the reading task never reached the model');
 } catch (e) {
   failure = e;

@@ -37,7 +37,7 @@ import { remember } from './forkedReview.js';
 import { onAgentEvent } from './agentEvents.js';
 import { heldForAsks, readsOnly } from './agentLimits.js';
 import { PlaceRefused } from './policy.js';
-import { AskedFirst } from './unsandboxedReads.js';
+import { AskedFirst } from './unsandboxed.js';
 import { learnsFrom } from './stepBrief.js';
 import { enterForSteps, startAgent, workplace } from './agentStart.js';
 import type { Entered } from '../places/place.js';

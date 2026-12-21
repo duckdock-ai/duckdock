@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1673682f-77bb-49ee-add8-a64b95976514",
+  "id": "067618d2-01b3-4c92-b733-4ea94e9acb0e",
   "prevIds": [
-    "4abfd256-e66e-4906-86c4-2e12a2ecf6bd"
+    "433b597e-075c-4854-8a63-6d1442209300"
   ],
   "ddl": [
     {
@@ -4578,7 +4578,7 @@
     },
     {
       "table": "projects",
-      "name": "unsandboxed_reads",
+      "name": "unsandboxed",
       "type": "text",
       "notNull": true,
       "autoincrement": false,

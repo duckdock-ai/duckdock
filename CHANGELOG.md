@@ -7,6 +7,14 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
+  DuckDock to keep the step in the system sandbox". Now the first step of a project asks once: "Run steps in this
+  project without a system sandbox?". Allowed, DuckDock checks every action itself and the project's permissions decide
+  each command. The project's Isolation settings show it and turn it off again. Scheduled tasks wait for the question
+  instead of failing.
+
+### Fixed
+
 - **Default runs on the model it names.** With no model chosen for a Claude sign-in, the lead agent and the task agents
   run on the model the menu shows under Default. Before, Claude Code could start on another one, such as Fable 5.2,
   while the menu said Opus 5.5.

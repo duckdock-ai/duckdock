@@ -20,12 +20,12 @@ export function IsolationSettings({ project, systemSandbox, notify }: Props) {
   const stored = hostsOf(project).join('\n');
   const [hosts, setHosts] = useState(stored);
   const on = project.isolation !== ISOLATION_OFF;
-  const unsandboxed = project.unsandboxed_reads === ISOLATION_ON;
-  const send = (body: { isolation?: string; unsandboxed_reads?: string; hosts?: string[]; remove_hosts?: string[] }, done: string) => api(`/projects/${project.id}`, 'PATCH', body).then(() => notify(done)).catch((e: Error) => notify(e.message));
+  const unsandboxed = project.unsandboxed === ISOLATION_ON;
+  const send = (body: { isolation?: string; unsandboxed?: string; hosts?: string[]; remove_hosts?: string[] }, done: string) => api(`/projects/${project.id}`, 'PATCH', body).then(() => notify(done)).catch((e: Error) => notify(e.message));
   return (
     <SettingGroup title={t.isolation.title}>
       <SettingRow label={t.isolation.toggle} hint={on ? t.isolation.onHint : t.isolation.offHint}><Switch label={t.isolation.toggle} isLabelHidden value={on} onChange={(next) => { void send({ isolation: next ? 'on' : ISOLATION_OFF }, next ? t.isolation.turnedOn : t.isolation.turnedOff); }} /></SettingRow>
-      {!systemSandbox && <SettingRow label={t.isolation.unsandboxed} hint={unsandboxed ? t.isolation.unsandboxedOn : t.isolation.unsandboxedOff}><Switch label={t.isolation.unsandboxed} isLabelHidden value={unsandboxed} onChange={(next) => { void send({ unsandboxed_reads: next ? ISOLATION_ON : ISOLATION_OFF }, next ? t.isolation.unsandboxedAllowed : t.isolation.unsandboxedRefused); }} /></SettingRow>}
+      {!systemSandbox && <SettingRow label={t.isolation.unsandboxed} hint={unsandboxed ? t.isolation.unsandboxedOn : t.isolation.unsandboxedOff}><Switch label={t.isolation.unsandboxed} isLabelHidden value={unsandboxed} onChange={(next) => { void send({ unsandboxed: next ? ISOLATION_ON : ISOLATION_OFF }, next ? t.isolation.unsandboxedAllowed : t.isolation.unsandboxedRefused); }} /></SettingRow>}
       {on && (
         <div className="set-free set-stack">
           <TextArea label={t.isolation.hosts} description={t.isolation.hostsHint} isOptional rows={HOST_ROWS} value={hosts} onChange={(v) => setHosts(v ?? '')} placeholder={t.isolation.hostsNone} />

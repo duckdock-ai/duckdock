@@ -199,29 +199,34 @@ isolation is off: otherwise nothing would enforce it. A run that may only read c
 ### On a machine without a system sandbox
 
 Windows has neither `sandbox-exec` nor bubblewrap, and the Docker place doesn't take a Claude subscription
-sign-in. So a step that only reads, such as a Researcher or a Reviewer, would never start there. Instead,
-the first time such a step needs it, DuckDock asks you once:
+sign-in. So a step that needs a sandbox (any step that only reads, and every step of a project whose
+isolation is on, which is the default) would never start there. Instead, the first time a step of a project
+needs it, DuckDock asks you once:
 
-> On this machine the agent can't be put in a system sandbox; DuckDock will block writes itself.
+> Run steps in this project without a system sandbox?
 
-<Label>Allow for this project</Label> turns on <Label>Read without a system sandbox</Label> for the project
-(the setting `unsandboxed_reads`, in <Label>Project settings › Access and environments</Label>, shown only on
-a machine without a system sandbox). <Label>Stop the task</Label> stops it. Only a person can change it.
+<Label>Allow for this project</Label> turns on <Label>Run without a system sandbox</Label> for the project
+(the setting `unsandboxed`, in <Label>Project settings › Access and environments</Label>, shown only on
+a machine without a system sandbox, where you can also turn it off again). <Label>Stop the task</Label> stops it.
+Only a person can change it. A scheduled or autonomous task waits for this question like any other.
 
-With it on, a step that only reads runs, and DuckDock checks each call itself:
+With it on, the step runs and DuckDock checks each call itself:
 
-- **Writing.** Every tool that changes a file is refused.
-- **The shell** runs on its own only read-only commands inside the project: `ls`, `cat`, `rg`, `grep`,
-  `find` without `-delete` or `-exec`, `git log`, `git diff`, `git show` and the like, joined only by pipes,
-  without redirections, substitutions or flags that write files or start programs. Any other command, a
-  command it can't read, and a path outside the project are asked first, the way a host is.
+- **A step that only reads** gets no tool that changes a file. Its shell runs on its own only read-only
+  commands inside the project: `ls`, `cat`, `rg`, `grep`, `find` without `-delete` or `-exec`, `git log`,
+  `git diff`, `git show` and the like, joined only by pipes, without redirections, substitutions or flags that
+  write files or start programs. Any other command, a command it can't read, and a path outside the project
+  are asked first, the way a host is.
+- **A step that changes files** works in its own working copy, as everywhere. Nothing confines its shell to
+  that copy, so the project's permissions decide each command, as they do in a project with isolation off:
+  with the Auto preset a command they allow runs, one they don't is asked or refused.
 - **The network.** The browser, web fetches and searches reach the project's hosts. A new address or a search
   is asked first, and you can allow it for the task, the project or always for you.
-- **Nobody to ask.** A scheduled task or an autonomous one gets a refusal with the reason in its feed instead
-  of a question. Allow the setting once by hand before a schedule needs it.
+- **Nobody to ask.** In a scheduled or autonomous task, a later question (a command, an address) is refused
+  with the reason in its feed instead of asked.
 - **Codex** can't have each of its commands checked by DuckDock, so such a step is refused on it. Use the
   DuckDock runtime or Claude Code.
-- A step limited to this machine and every step that writes still need a system sandbox.
+- A step limited to this machine still needs a system sandbox.
 
 macOS and Linux keep the full sandbox: there the setting changes nothing. Running the shell inside WSL2 or
 Windows Sandbox would give Windows a real sandbox later.
