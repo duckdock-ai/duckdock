@@ -23,11 +23,11 @@ function runOf(stage: Stage, readOnly = false): AgentRun {
 }
 
 test('a task agent gets no sub-agents unless its agent or step allows them', () => {
-  const researcher = run(agentCreate, { name: 'Researcher', read_only: true }, operator);
+  const researcher = run(agentCreate, { name: 'Lookout', read_only: true }, operator);
   const research = runOf({ id: 's1', name: 'Research', agent_id: researcher.id, kind: 'work' }, true);
   expect(withoutToolsOf(research).withoutTools).toContain('Agent');
   expect(subagentBrief(research)).toBe('');
-  const coder = run(agentCreate, { name: 'Coder' }, operator);
+  const coder = run(agentCreate, { name: 'Builder' }, operator);
   expect(withoutToolsOf(runOf({ id: 's2', name: 'Work', agent_id: coder.id, kind: 'work' })).withoutTools).toEqual(['Agent']);
 });
 

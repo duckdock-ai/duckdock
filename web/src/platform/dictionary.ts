@@ -2959,6 +2959,9 @@ export interface Dict {
     };
     lookTitle: string;
     leadTitle: string;
+    startTitle: string;
+    startAtLogin: string;
+    startAtLoginHint: string;
     dangerTitle: string;
     removeHint: string;
     unsaved: string;
