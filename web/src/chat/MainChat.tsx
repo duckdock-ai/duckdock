@@ -237,6 +237,8 @@ function ChatEmpty({ project, tasks, onPost }: { project: Project; tasks: Task[]
   );
 }
 
+const onlyGreeted = (chat: Conversation, asked: ChatLine | undefined, tasks: Task[]) => chat.state === 'ready' && chat.lines.length > 0 && !asked && !chat.busy && !tasks.length;
+
 interface MessagesProps { project: Project; chat: Conversation; doing: LineDoing; pages: ListedPage[] | null; shown: number | null; onPost: (text: string) => void; onRetry: () => void; notify: (m: string) => void; queue: QueueActions; tasks: Task[] }
 function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify, queue, tasks }: MessagesProps) {
   const t = useT();
@@ -248,6 +250,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   const tail = items.at(-1);
   const current = busy && tail?.kind === 'answer' && tail.id > lastAsked ? tail.id : null;
   const failure = busy ? null : lastFailure(lines);
+  const greeted = onlyGreeted(chat, asked, tasks);
   const entry = (item: FeedItem) => {
     if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} pages={pages} projectId={project.id} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
@@ -265,6 +268,7 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
       {busy && current === null && live.parts.length > 0 && <LiveAnswer parts={live.parts} />}
       {question && <QuestionCard key={question.id} question={question} onAnswer={(answers) => { api(`${chat.path}/answer`, 'POST', { id: question.id, answers }).catch((e: Error) => notify(e.message)); }} onDismiss={() => { api(`${chat.path}/dismiss`, 'POST', { id: question.id }).catch((e: Error) => notify(e.message)); }} />}
       {busy && !question && <WorkingLine live={live} lines={lines} />}
+      {greeted && <div className="chat-empty"><FirstAsks projectId={project.id} onPost={onPost} /></div>}
       <QueuedMessages queued={chat.queued} held={chat.held} {...queue} />
     </ChatMessageList>
   );
