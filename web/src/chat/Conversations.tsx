@@ -7,7 +7,7 @@ import { useT } from '../platform/i18n';
 interface Conversation { id: string; title: string; messages: number; context: ContextFill | null }
 export const OPEN_CONVERSATIONS = 'duckdock-open-conversations';
 
-export function Conversations({ projectId, notify }: { projectId: string; notify: (m: string) => void }) {
+export function Conversations({ projectId, canStart, notify }: { projectId: string; canStart: boolean; notify: (m: string) => void }) {
   const t = useT();
   const [now, setNow] = useState<Conversation | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
     <div className="chat-top">
       <span className="chat-current" title={now?.title || t.chat.newTitle}><Text type="supporting" color="secondary" maxLines={1}>{now?.title || t.chat.newTitle}</Text></span>
       <ContextMeter fill={now?.context ?? null} busy={busy} onCompact={() => { api(`/projects/${projectId}/chat/compact`, 'POST', { conversation_id: shownNow.current }).catch(fail); }} />
-      <button className="chat-new" onClick={() => void start()} disabled={busy || !now?.messages} title={busy ? t.chat.busySwitch : t.chat.clearHint}>+ {t.chat.newShort}</button>
+      {canStart && <button className="chat-new" onClick={() => void start()} disabled={busy || !now?.messages} title={busy ? t.chat.busySwitch : t.chat.clearHint}>+ {t.chat.newShort}</button>}
     </div>
   );
 }

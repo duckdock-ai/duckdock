@@ -18,7 +18,7 @@ import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatResolv
 import { CommandError, personOf, run } from '../platform/command.js';
 import { taskTalk, taskThread } from '../chat/taskThread.js';
 import { conversationShown } from '../chat/chatShown.js';
-import { currentConversation, listConversations, listProjects } from '../db.js';
+import { currentConversation, listConversations, listProjects, personWrote } from '../db.js';
 import { HTTP, body, command, type Env } from '../platform/http.js';
 
 export function chatRoutes(app: Hono<Env>): void {
@@ -57,7 +57,7 @@ export function chatRoutes(app: Hono<Env>): void {
     const person = signedBy(personOf(c.get('actor')));
     const recent = listProjects().flatMap((project) => {
       const open = currentConversation(project.id, person).id;
-      return listConversations(project.id, person).filter((x) => !x.task_id && !x.archived && (x.messages > 0 || x.id === open)).map((x) => ({ id: x.id, project_id: project.id, title: x.title, updated: x.updated, messages: x.messages, mine: x.person_id === person, shared: x.shared, current: x.id === open, busy: chatBusy(x.id) }));
+      return listConversations(project.id, person).filter((x) => !x.task_id && !x.archived && personWrote(x.id)).map((x) => ({ id: x.id, project_id: project.id, title: x.title, updated: x.updated, messages: x.messages, mine: x.person_id === person, shared: x.shared, current: x.id === open, busy: chatBusy(x.id) }));
     });
     return c.json(recent.sort((a, b) => b.updated - a.updated));
   });

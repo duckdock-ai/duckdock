@@ -85,19 +85,19 @@ export function RailMore({ items, plugins, view, labels, onView, wide = false }:
 interface RailProps {
   state: State; project: Project | undefined; view: View; counts: RailCounts;
   layout: Layout | null; onLayout: (next: Layout) => void;
-  notices: Notice[]; waitingPeople: number; waits: ReactNode; activity: ReactNode;
+  notices: Notice[]; waitingPeople: number; waits: ReactNode; activity: ReactNode; person: string;
   expanded: boolean; onExpand: (open: boolean) => void; sidebar: (bottom: ReactNode) => ReactNode;
   onView: (view: View) => void; onSettings: (section: Place) => void; onNotice: (notice: Notice) => void; onProject: (id: string) => void; onAddProject: () => void;
 }
 
-function SettingsButton({ state, view, waitingPeople, wide, onSettings }: Pick<RailProps, 'state' | 'view' | 'waitingPeople' | 'onSettings'> & { wide: boolean }) {
+function SettingsButton({ state, view, waitingPeople, wide, onSettings }: Pick<RailProps, 'state' | 'view' | 'waitingPeople' | 'onSettings'> & { wide: string | false }) {
   const t = useT();
   const brokenConnection = state.connections.some((c) => c.checked && !c.ok);
   const setupOpen = useSetupOpen(setupStamp(state));
   const on = view === 'settings';
   return (
     <button className={wide ? `sidebar-row${on ? ' on' : ''}` : on ? 'active' : ''} aria-current={on ? 'page' : undefined} data-keys={goSaid(t, 'settings')} aria-label={waitingPeople ? t.people.someoneWaits(waitingPeople) : t.settings.button} onClick={() => onSettings(brokenConnection ? 'models' : waitingPeople ? 'people' : setupOpen ? 'general' : SETTINGS_HOME)}>
-      <NavIcon name="settings" />{wide && <span className="sidebar-label">{t.settings.button}</span>}
+      <NavIcon name="settings" />{wide && <span className="sidebar-label">{wide}</span>}
       {brokenConnection && <span className="rail-flag"><StatusDot variant="error" label={t.connections.failed} /></span>}
       {!brokenConnection && waitingPeople > 0 && <span className="bell-count">{waitingPeople}</span>}
       {!brokenConnection && !waitingPeople && setupOpen > 0 && <span className="rail-flag"><StatusDot variant="warning" label={t.setup.notReady(setupOpen)} /></span>}
@@ -121,14 +121,10 @@ export function Rail(props: RailProps) {
     return props.sidebar(
       <>
         {props.activity}
-        <div className="sidebar-tools">
-          <SettingsButton state={state} view={view} waitingPeople={props.waitingPeople} onSettings={onSettings} wide />
-          <span className="spacer" />
-          <ChatToggle layout={layout} onLayout={onLayout} />
-          <UpdateEntry />
-          <ThemeButton />
-          <NoticeBell notices={notices} state={state} onOpen={onNotice} />
-        </div>
+        <SettingsButton state={state} view={view} waitingPeople={props.waitingPeople} onSettings={onSettings} wide={props.person || t.settings.button} />
+        <UpdateEntry />
+        <ThemeButton />
+        <NoticeBell notices={notices} state={state} onOpen={onNotice} />
       </>,
     );
   }

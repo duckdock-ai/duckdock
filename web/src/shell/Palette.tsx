@@ -123,8 +123,10 @@ function useSource(t: Dict, state: State, local: Local): Source {
   }, [t, state, local]);
 }
 
+export const OPEN_PALETTE = 'duckdock-open-palette';
 function usePaletteKeys(open: () => void) {
   useEffect(() => {
+    window.addEventListener(OPEN_PALETTE, open);
     const key = (e: KeyboardEvent) => {
       const word = e.key.toLowerCase();
       const mod = word === PALETTE_KEY ? e.metaKey || e.ctrlKey : word === FILE_KEY && e.ctrlKey && !e.metaKey;
@@ -134,7 +136,7 @@ function usePaletteKeys(open: () => void) {
       open();
     };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener(OPEN_PALETTE, open); };
   }, [open]);
 }
 

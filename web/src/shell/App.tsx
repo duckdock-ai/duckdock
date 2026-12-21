@@ -342,12 +342,12 @@ export function App() {
 
   const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); resetChat(); go({ project: id, task: null, modal: null }); };
   const chatTasks = chatProject ? state.tasks.filter((x) => x.project_id === chatProject.id && !x.archived) : tasks;
-  const activity = project ? <><WhereAgentsRun state={state} /><Activity className="sidebar-row activity-row" placement="end" project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify} /></> : null;
+  const activity = project ? <WhereAgentsRun state={state} activity={<Activity className="sidebar-row activity-row" placement="end" project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify} />} /> : null;
   const sidebar = (bottom: ReactNode) => project && (
     <Sidebar
-      state={state} project={project} view={view} me={me} chatOn={chatOn} counts={{ live: tasks.filter((x) => x.status === 'running').length }} waits={railWaits(project, tasks, me, notify)} bottom={bottom} notify={notify}
-      onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))} onProject={selectProject} onAddProject={() => setModal('project')}
-      onNewTask={() => { askNewTask(''); setView('board'); }} onConversation={openConversation} onTask={(id, task) => showTask(id, task)} onCollapse={() => setSidebarOpen(false)}
+      state={state} project={project} view={view} me={me} chatOn={chatOn} waits={railWaits(project, tasks, me, notify)} bottom={bottom} notify={notify}
+      onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))} onBoard={(id) => { localStorage.setItem('duckdock.project', id); resetChat(); withPanel(); go({ project: id, view: 'board', task: null, modal: null }); }} onAddProject={() => setModal('project')}
+      onNewTask={() => { askNewTask(''); setView('board'); }} onConversation={openConversation} onCollapse={() => setSidebarOpen(false)}
     />
   );
   const openMade = (id: string) => load().then(() => selectProject(id));
@@ -373,10 +373,10 @@ export function App() {
           state={state} project={project} view={view} counts={{ live: tasks.filter((x) => x.status === 'running').length }} layout={side} onLayout={setLayout}
           notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={openSettings}
           onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))}
-          waits={railWaits(project, tasks, me, notify)} activity={activity} expanded={sidebarOpen} onExpand={setSidebarOpen} sidebar={sidebar}
+          waits={railWaits(project, tasks, me, notify)} activity={activity} person={session.person?.name ?? ''} expanded={sidebarOpen} onExpand={setSidebarOpen} sidebar={sidebar}
         />}
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
-        {chatProject && side && side !== 'panel' && <ChatColumn me={me} project={chatProject} state={state} tasks={chatTasks} onSettings={openSettings} notify={notify} across={chatOnly && !sidebarOpen ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={chatTasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={chatProject} state={state} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
+        {chatProject && side && side !== 'panel' && <ChatColumn canStart={!sidebarOpen} me={me} project={chatProject} state={state} tasks={chatTasks} onSettings={openSettings} notify={notify} across={chatOnly && !sidebarOpen ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={chatTasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={chatProject} state={state} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (
           <Panel across={sidebarOpen ? null : across} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>

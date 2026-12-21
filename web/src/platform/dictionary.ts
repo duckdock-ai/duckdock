@@ -4369,24 +4369,21 @@ export interface Dict {
     newConversation: string;
     newPage: string;
     newProject: string;
-    conversations: string;
-    projects: string;
+    search: string;
+    screens: string;
+    fold: (name: string) => string;
     showAll: (n: number) => string;
     showFewer: string;
     working: string;
     waiting: (n: number) => string;
     running: (n: number) => string;
     openProject: (name: string) => string;
-    expandProject: (name: string) => string;
-    epics: string;
-    noConversations: string;
     conversationMenu: (title: string) => string;
     moveTo: (name: string) => string;
     whereAgentsRun: string;
     thisMachine: string;
     slotsUsed: (used: number, all: number) => string;
     placeStates: Record<string, string>;
-    activity: string;
     untitled: string;
   };
   statusLine: {
