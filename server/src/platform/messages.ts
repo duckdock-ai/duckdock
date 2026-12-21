@@ -118,6 +118,7 @@ export interface Messages {
     notCheckable: (step: string) => string;
   };
   needManage: string;
+  startAtLoginUnavailable: string;
   teamsUnlicensed: string;
   seatsTaken: (limit: number) => string;
   licenseBad: string;
