@@ -743,6 +743,7 @@ export interface Messages {
   claimedCheck: (passed: boolean) => string;
   claimedCriterion: (met: boolean) => string;
   researchMoved: (small: string, own: string, reason: string) => string;
+  researchModelUnchecked: (small: string, own: string, reason: string) => string;
   researchMovedInput: (reason: string) => string;
   researchReason: Record<'web' | 'turns' | 'no_report' | 'failed', string>;
   checkRunning: (command: string) => string;

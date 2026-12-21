@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Research that moved to the agent's model stays there after a restart.** DuckDock kept that choice only in memory, so
+  after a restart the task went back to the small model. It now reads the choice from the task's history. When the
+  small model cannot be checked, the task's history says why the research ran on the agent's own model.
 - **A read-only step without a system sandbox asks before reading outside the project.** A command that reached
   outside through `$HOME`, a brace list, a variable or a bare `cd` ran without a question. Such a command now asks,
   and the permission rules and the dangerous-command list apply to every read-only command, inside the project too.
