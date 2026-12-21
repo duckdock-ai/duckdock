@@ -7,6 +7,7 @@ import { CommandError, define, isPerson, mayManage, run, type Actor } from '../p
 import { cutRules } from '../agents/adapters/projectRules.js';
 import { deleteProject, getProject, listTasks, placeChoice, updateProject } from '../db.js';
 import { ISOLATION } from '../shapes/isolation.shared.js';
+import { KEEP_COPIES } from '../shapes/copies.shared.js';
 import { branchesOf, hasBranchNow } from '../platform/git.js';
 import { m } from '../platform/i18n.js';
 import { parseLinks } from './linked.js';
@@ -25,6 +26,7 @@ import { allowedHosts } from './hosts.js';
 import type { DraftForm } from '../platform/draft.shared.js';
 
 const MAX_ARCHIVE_DAYS = 365;
+const KEEP_WORD = 'keep';
 
 export const manage = (actor: Actor) => { if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage); };
 function managed(id: string, actor: Actor) {
@@ -119,7 +121,7 @@ export const projectBranches = define({
 const ICON_LENGTH = 8;
 const PROJECT_FIELDS = ['slots', 'place_id', 'pipeline_id', 'base_branch', 'archive_days', 'copy_days', 'check_command', 'prepare_command', 'isolation', 'agents_start', 'repo_settings', 'hosts', 'carried', 'commands', 'task_budget_tokens', 'daily_budget_tokens', 'weekly_budget_tokens', 'gate', 'risk_paths', 'queue_overlaps'] as const;
 const unique = (list: string[]) => JSON.stringify([...new Set(list)]);
-interface Extras { isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; copy_days?: number | undefined; gate?: unknown; risk_paths?: unknown }
+interface Extras { copy_days?: number | 'keep' | undefined; isolation?: string; agents_start?: string; repo_settings?: string; hosts?: string[]; carried?: string[]; task_budget_tokens?: number; daily_budget_tokens?: number; weekly_budget_tokens?: number; gate?: unknown; risk_paths?: unknown }
 function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task_budget_tokens, daily_budget_tokens, weekly_budget_tokens, copy_days, gate, risk_paths }: Extras) {
   return {
     ...(gate ? { gate: JSON.stringify(gate) } : {}),
@@ -132,7 +134,7 @@ function extrasOf({ isolation, agents_start, repo_settings, hosts, carried, task
     ...(task_budget_tokens !== undefined ? { task_budget_tokens } : {}),
     ...(daily_budget_tokens !== undefined ? { daily_budget_tokens } : {}),
     ...(weekly_budget_tokens !== undefined ? { weekly_budget_tokens } : {}),
-    ...(copy_days !== undefined ? { copy_days: Math.min(copy_days, MAX_ARCHIVE_DAYS) } : {}),
+    ...(copy_days !== undefined ? { copy_days: copy_days === KEEP_WORD ? KEEP_COPIES : Math.min(copy_days, MAX_ARCHIVE_DAYS) } : {}),
   };
 }
 
@@ -166,7 +168,7 @@ export const projectUpdate = define({
     name: z.string().optional(),
     slots: z.number().optional(),
     archive_days: z.number().int().min(0).optional(),
-    copy_days: z.number().int().min(0).optional().describe('How many days the working copy of a finished task stays before DuckDock removes it; 0 at once. A copy with uncommitted work stays until project.copies_clean.'),
+    copy_days: z.union([z.literal('keep'), z.number().int().min(0)]).optional().describe('How many days the working copy of a finished task stays before DuckDock removes it; 0 at once; keep: never by age. A copy with uncommitted work stays until project.copies_clean.'),
     base_branch: z.string().optional(),
     pipeline_id: z.string().nullable().optional(),
     place_id: z.string().nullable().optional().describe('Where the agents and DuckDock\'s own steps of the project\'s tasks run: a place id from place.list; null or local for this machine. A task keeps the place it started on.'),

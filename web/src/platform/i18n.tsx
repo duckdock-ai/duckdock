@@ -719,6 +719,10 @@ const en: Dict = {
     cleanConfirm: (finished, kept) => `Remove the working copies of ${finished} finished ${finished === 1 ? 'task' : 'tasks'} now, with their dependencies and build output? The branches stay.${kept ? ` Uncommitted work in ${kept} of them is kept as a snapshot under Snapshots.` : ''}`,
     cleaned: (removed, size) => `Removed ${removed} ${removed === 1 ? 'copy' : 'copies'}, ${size} freed`,
     saved: 'Saved: finished copies follow the new rule',
+    keep: 'Keep them',
+    keptHint: 'Finished tasks keep their copies until you clean them up.',
+    keptNow: 'Finished copies are kept until you clean them up',
+    turnOn: 'Remove after a day',
   },
   agentsStart: { title: 'Agents start their subtasks', toggle: 'Start subtasks agents propose at once', onHint: 'An agent splits its work into subtasks in the same epic, starts them itself within the project\'s slots and budgets, and waits for them. A person is needed only at the steps the pipeline gives them.', offHint: 'Subtasks agents propose wait in the backlog until a person or the lead agent starts them.', turnedOn: 'Agents now start their own subtasks', turnedOff: 'Agents\' subtasks wait to be started again' },
   isolation: {

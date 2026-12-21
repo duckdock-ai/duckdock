@@ -937,6 +937,10 @@ export interface Dict {
     cleanConfirm: (finished: number, kept: number) => string;
     cleaned: (removed: number, size: string) => string;
     saved: string;
+    keep: string;
+    keptHint: string;
+    keptNow: string;
+    turnOn: string;
   };
   agentsStart: {
     title: string;

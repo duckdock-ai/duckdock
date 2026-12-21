@@ -9,6 +9,7 @@ import { git } from '../platform/gitRun.js';
 import { m } from '../platform/i18n.js';
 import { queueChanged } from '../platform/lifecycle.js';
 import { DAY_MS } from '../platform/units.js';
+import { keepsCopies } from '../shapes/copies.shared.js';
 import { signed } from './taskCommands.js';
 
 const FINISHED = 'done';
@@ -37,6 +38,7 @@ export async function taskCopies(projectId: string): Promise<{ bytes: number; co
 
 export async function removeFinishedCopies(now = Date.now()): Promise<void> {
   for (const project of listProjects()) {
+    if (keepsCopies(project.copy_days)) continue;
     const due = copiesOf(project.id).filter((task) => finished(task) && now - task.updated >= project.copy_days * DAY_MS);
     for (const task of due) {
       if (existsSync(task.worktree) && await uncommitted(task.worktree)) continue;
@@ -53,7 +55,7 @@ const projectOf = (id: string): Project => { const project = getProject(id); if 
 export const projectCopies = define({
   name: 'project.copies',
   effect: 'read',
-  description: 'The working copies of a project\'s tasks on this machine: for each its task, its size in bytes with the folders git ignores (dependencies, build output), whether the task is finished and whether the copy holds uncommitted work; and the total. A finished task\'s copy is removed copy_days after it is done (a project setting); a copy with uncommitted work stays until project.copies_clean.',
+  description: 'The working copies of a project\'s tasks on this machine: for each its task, its size in bytes with the folders git ignores (dependencies, build output), whether the task is finished and whether the copy holds uncommitted work; and the total. A finished task\'s copy is removed copy_days after it is done (a project setting; keep: never by age); a copy with uncommitted work stays until project.copies_clean.',
   input: z.object({ project_id: z.string() }),
   run: async ({ project_id }) => { projectOf(project_id); return taskCopies(project_id); },
 });
