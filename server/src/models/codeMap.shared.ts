@@ -2,6 +2,15 @@ const SOURCE_ROOT = 'src';
 export const WHOLE = '·';
 const JOIN = '/';
 
+export interface AreaWords { project: string; rootFiles: string }
+export function areaTitle(id: string, words: AreaWords): string {
+  const cut = id.lastIndexOf(JOIN);
+  const group = cut < 0 ? WHOLE : id.slice(0, cut);
+  const name = cut < 0 ? id : id.slice(cut + 1);
+  if (name !== WHOLE) return group === WHOLE ? name : `${group}${JOIN}${name}`;
+  return group === WHOLE ? `${words.project} · ${words.rootFiles}` : `${group} · ${words.rootFiles}`;
+}
+
 export function areaOf(path: string): { id: string; group: string; name: string } {
   const parts = path.split(JOIN);
   const folders = parts.slice(0, -1);

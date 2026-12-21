@@ -11,15 +11,21 @@ import { alternativesOf, explainNode, resolveNode } from './mapExplain.js';
 import { pathAnswer, PATH_EDGES } from './mapPath.js';
 import { impactOf } from './mapImpact.js';
 import { diffOf } from './mapDiff.js';
-import { getProject, getTask, mapStateOf, markMapSeen, seenHeadOf, type MapNodeRow } from '../db.js';
+import { getProject, getTask, mapLessonFiles, mapStateOf, markMapSeen, seenHeadOf, type MapNodeRow } from '../db.js';
 import { CommandError, define, personOf, type Actor } from '../platform/command.js';
 import { missingOf } from './mapBuild.js';
 import { taskDiff } from '../platform/git.js';
 import { pathsOf } from '../models/changeMap.js';
 import { reachableTask } from '../people/taskAccess.js';
 import type { MapIndex } from './mapIndex.js';
+import { derivedTour, ONBOARD } from './mapTour.js';
+import { lessonCost, readLesson, writeLesson } from './mapLesson.js';
+import { MAP_NODE } from './mapShapes.shared.js';
 
 const MAX_QUERY_CHARS = 200;
+const LESSON_STATE = { fresh: 'fresh', stale: 'stale' } as const;
+const TOUR_BUDGET = { min: 200, max: 3500, fallback: 1500 };
+const MAX_STEP = 12;
 const MAX_PLACE_CHARS = 300;
 const SEARCH_LIMIT = { min: 1, max: 30, fallback: 10 };
 const SEARCH_BUDGET = { min: 200, max: 6000, fallback: 2000 };
@@ -86,13 +92,14 @@ export const mapArea = define({
 export const mapExplain = define({
   name: 'map.explain',
   effect: 'read',
-  description: "One place in a project's code and its links: `node` is a declaration (`path#name` or `path:name`), a file path or a unique name. It gives its place, first line and area, what it contains, what it uses and what uses it (with how each link was found: `extracted` from the compiler or the parser, `inferred` by name), the tests that reach it, the last commit that changed its file, and `read`: the lines to open. When the name is not unique it answers `alts` to choose from. The map shows the base branch, not your own edits.",
+  description: "One place in a project's code and its links: `node` is a declaration (`path#name` or `path:name`), a file path or a unique name. It gives its place, first line and area, what it contains, what it uses and what uses it (with how each link was found: `extracted` from the compiler or the parser, `inferred` by name), the tests that reach it, the last commit that changed its file, and `read`: the lines to open; a file with a lesson written gives `lesson` (`fresh`, or `stale` when the file changed since). When the name is not unique it answers `alts` to choose from. The map shows the base branch, not your own edits.",
   input: z.object({ project_id: z.string(), node: z.string().trim().min(1).max(MAX_PLACE_CHARS), budget: budgetOf(EXPLAIN_BUDGET) }),
   run: async ({ project_id, node, budget }) => {
     const { found, index, stamp } = await ready(project_id);
     const target = resolveNode(index, node);
     if (!target) return { stamp, found: false as const, alts: alternativesOf(index, node) };
-    return { stamp, found: true as const, ...await explainNode(index, target, { root: found.repo_path, branch: found.base_branch, budget }) };
+    const lesson = target.kind === MAP_NODE.file ? readLesson(project_id, target.file) : null;
+    return { stamp, found: true as const, ...await explainNode(index, target, { root: found.repo_path, branch: found.base_branch, budget }), ...(lesson ? { lesson: lesson.stale ? LESSON_STATE.stale : LESSON_STATE.fresh } : {}) };
   },
 });
 
@@ -191,4 +198,34 @@ export const mapSeen = define({
     markMapSeen(project_id, personKey(actor), head);
     return { seen: head };
   },
+});
+
+export const mapTour = define({
+  name: 'map.tour',
+  effect: 'read',
+  description: "A reading order through a project's code, built from the map without a model: up to twelve steps, one area each, from the areas where work enters (they call much more than they are called) down to the ones they use. Each step has its area, a line on its size and links, and up to three files to `read` first (`lesson` names those with a lesson written). `goal` is `onboard` (the default: the entry areas, then the most connected ones), `area:<id>` (that area, what it uses, then what calls into it) or words (the areas those words find and what they use). `step` returns one step. The map shows the base branch, not your own edits.",
+  input: z.object({ project_id: z.string(), goal: z.string().trim().max(MAX_QUERY_CHARS).default(ONBOARD), step: z.number().int().min(1).max(MAX_STEP).optional(), budget: budgetOf(TOUR_BUDGET) }),
+  run: async ({ project_id, goal, step, budget }) => {
+    const { found, index, stamp } = await ready(project_id);
+    return { stamp, ...derivedTour(index, { goal, step, budget, lessons: mapLessonFiles(project_id), words: { project: found.name, rootFiles: m().mapRootFiles } }) };
+  },
+});
+
+const lessonInput = z.object({ project_id: z.string(), file: z.string().trim().min(1).max(MAX_PLACE_CHARS) });
+
+export const mapLesson = define({
+  name: 'map.lesson',
+  effect: 'read',
+  description: "The lesson written for one file of a project's code map: an overview and the parts of the file, each tied to its lines. `stale` says the file changed after the lesson was written. `lesson: null` when none is written, with `cost`: the tokens a lesson would read and whether the file fits; map.lesson_write writes one.",
+  input: lessonInput,
+  run: async ({ project_id, file }) => { const found = project(project_id); const lesson = readLesson(project_id, file); return lesson ? { lesson } : { lesson, cost: await lessonCost(found, file) }; },
+});
+
+export const mapLessonWrite = define({
+  name: 'map.lesson_write',
+  effect: 'write',
+  lead: 'ask',
+  description: "Write the lesson for one file of a project's code map with the small model of the code map lessons role: it reads the file from the base branch (up to 8,000 tokens) and keeps an overview and up to ten parts tied to lines that exist in the file. It is paid: ask the person first.",
+  input: lessonInput,
+  run: async ({ project_id, file }) => { const found = project(project_id); await mapReady(project_id); return { lesson: await writeLesson(found, file) }; },
 });

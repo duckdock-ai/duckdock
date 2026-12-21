@@ -191,7 +191,7 @@ export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(na
 export const LEAD_READS = ['Read', 'Grep', 'Glob'];
 export const LEAD_BUILTIN_TOOLS = [...LEAD_READS, 'ToolSearch', ...PLAN_TOOLS];
 const MIN_ASKED_CHARS = 2;
-const personAskedField = z.string().optional().describe('The words of the person\'s message that ask for this change, copied exactly (for example: create a task for this, start it). Leave it out when the change is your own idea.');
+const personAskedField = z.string().optional().describe('The words of the person\'s message that ask for this change, copied exactly (for example: create a task for this, start it). An epic and the tasks of a plan you make for what the person asked carry the words of that request. Leave it out when the change is your own idea.');
 const plainWords = (said: string) => said.normalize('NFKC').toLowerCase().replace(/[\s"'«»“”.,!?;:]+/g, ' ').trim();
 export const saidInMessage = (words: string, message: string): boolean => { const plain = plainWords(words); return plain.length >= MIN_ASKED_CHARS && plainWords(message).includes(plain); };
 const notSaid = (words: string, said: Said): Said => ({ content: [{ type: 'text', text: m().personAskedNotSaid(words) }, ...said.content] });
