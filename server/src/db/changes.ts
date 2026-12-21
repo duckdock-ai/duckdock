@@ -9,6 +9,7 @@ import { actorKey, actorName, onRecorded, recordingNow, type ChangeNote, type Re
 import { announce } from '../platform/lifecycle.js';
 import { m } from '../platform/i18n.js';
 import { readJson } from '../platform/stored.js';
+import { isBookkeeping } from './settings.js';
 
 export const CHANGES_KEPT_DAYS = 30;
 const DAY_MS = 86_400_000;
@@ -29,13 +30,14 @@ const rowChange = z.object({ table: z.string(), key: fields, label: z.string(), 
 export type RowChange = z.infer<typeof rowChange>;
 const rowChanges = z.array(rowChange);
 
-interface Shape { columns: string[]; key: string[] }
+interface Shape { columns: string[]; key: string[]; links: string[] }
 const shapes = new Map<string, Shape>();
 interface Logged { take: Statement; clear: Statement }
 let logged: Logged | null = null;
 
 const tableList = z.array(z.object({ name: z.string(), sql: z.string().nullable() }));
 const columnList = z.array(z.object({ name: z.string(), type: z.string(), pk: z.number() }));
+const linkList = z.array(z.object({ from: z.string() }));
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 function once(client: Database, sql: string): unknown[] {
@@ -51,7 +53,8 @@ function readShapes(client: Database): void {
     const columns = columnList.parse(once(client, `PRAGMA table_info(${quoted(table.name)})`));
     const key = columns.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
     if (!key.length || columns.some((c) => /BLOB/i.test(c.type))) continue;
-    shapes.set(table.name, { columns: columns.map((c) => c.name), key });
+    const links = linkList.parse(once(client, `PRAGMA foreign_key_list(${quoted(table.name)})`)).map((link) => link.from);
+    shapes.set(table.name, { columns: columns.map((c) => c.name), key, links });
   }
 }
 
@@ -127,12 +130,17 @@ function merged(done: Recording): RowChange[] {
   return [...rows.values()].flatMap(narrowed);
 }
 
+const recordedFields = (table: string): ((field: string) => boolean) => {
+  const links = HISTORY_TABLES.has(table) ? shapes.get(table)?.links ?? [] : null;
+  return (field) => !STAMP_FIELDS.has(field) && (!links || links.includes(field));
+};
+
 function narrowed(row: RowChange): RowChange[] {
   const { before, after } = row;
-  if (!before && !after) return [];
-  if (HISTORY_TABLES.has(row.table) && !(before && !after)) return [];
-  if (!before || !after) return [row];
-  const differ = Object.keys(after).filter((f) => !STAMP_FIELDS.has(f) && before[f] !== after[f]);
+  if (!before) return after && !HISTORY_TABLES.has(row.table) ? [row] : [];
+  if (!after) return [row];
+  const recorded = recordedFields(row.table);
+  const differ = Object.keys(after).filter((f) => recorded(f) && before[f] !== after[f]);
   return differ.length ? [{ ...row, before: pick(before, differ), after: pick(after, differ) }] : [];
 }
 
@@ -185,14 +193,16 @@ function keepChange(done: Recording): ChangeNote | null {
   const rows = merged(done);
   if (!named(rows).length) return null;
   const trash = done.kind === 'do' && done.effect === 'destructive' && named(rows).some(isDeletion);
-  const saved = orm.insert(changes).values({ created: Date.now(), command: done.command, effect: done.effect, kind: done.kind, by: actorKey(done.actor), by_name: actorName(done.actor), rows: JSON.stringify(rows), trash: trash ? 1 : 0, reverts: done.reverts }).returning({ id: changes.id }).get();
+  const saved = orm.insert(changes).values({ created: Date.now(), command: done.command, effect: done.effect, kind: done.kind, by: actorKey(done.actor), by_name: actorName(done.actor), rows: JSON.stringify(rows), action: done.action, trash: trash ? 1 : 0, reverts: done.reverts }).returning({ id: changes.id }).get();
   if (done.reverts !== null) orm.update(changes).set({ reverted_by: saved.id }).where(eq(changes.id, done.reverts)).run();
   forgetOld();
   announce('changeKept', { id: saved.id, command: done.command, by: actorName(done.actor), tables: [...new Set(rows.map((row) => row.table))] });
-  return { id: saved.id, summary: summaryOf(rows) };
+  return { id: saved.id, summary: done.action ?? summaryOf(rows) };
 }
 
 export const rowsOf = (change: Pick<ChangeRow, 'rows'>): RowChange[] => readJson(change.rows, rowChanges, []);
+export const whatOf = (change: Pick<ChangeRow, 'rows' | 'action'>): string => change.action ?? summaryOf(rowsOf(change));
+export const recordedBookkeeping = (change: Pick<ChangeRow, 'rows'>): boolean => rowsOf(change).some((row) => row.table === SETTINGS_TABLE && isBookkeeping(String(row.key.key ?? '')));
 export const changeById = (id: number): ChangeRow | undefined => orm.select().from(changes).where(eq(changes.id, id)).get();
 export const lastUndoable = (by: string): ChangeRow | undefined => orm.select().from(changes).where(and(eq(changes.by, by), inArray(changes.kind, ['do', 'redo']), isNull(changes.reverted_by))).orderBy(desc(changes.id)).limit(1).get();
 export function lastRedoable(by: string): ChangeRow | undefined {

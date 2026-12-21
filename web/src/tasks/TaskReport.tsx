@@ -40,8 +40,7 @@ export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }
   return (
     <div className="task-report">
       <TaskDiagrams taskId={taskId} projectId={projectId} stamp={stamp} editable={false} notify={notify} />
-      <Part title={t.report.checked} hint={t.report.checkedHint}>
-        {!checked.length && <Text color="secondary">{t.report.notChecked}</Text>}
+      {checked.length > 0 && <Part title={t.report.checked} hint={t.report.checkedHint}>
         {checked.map((c) => (
           <details key={`${c.step}:${c.command}`} className="report-ran">
             <summary>
@@ -53,7 +52,7 @@ export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }
             <pre>{c.output || t.report.noOutput}</pre>
           </details>
         ))}
-      </Part>
+      </Part>}
       <Part title={t.report.changed} hint={changed?.length ? t.report.changedTotal(changed.length, lines('added'), lines('removed')) : ''}>
         {changed === null && <Text color="secondary">{t.report.noWorktree}</Text>}
         {changed?.length === 0 && <Text color="secondary">{t.task.noChanges}</Text>}
@@ -66,10 +65,8 @@ export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }
           </>
         )}
       </Part>
-      <Part title={t.report.review} hint={review ? `${review.step} · ${time(review.ts)}` : ''}>
-        {!review && <Text color="secondary">{t.report.noReview}</Text>}
-        {review && (
-    <>
+      {review && <Part title={t.report.review} hint={`${review.step} · ${time(review.ts)}`}>
+          <>
             <div className="report-verdict"><span className={`chip chip-${passColor(review.passed)}`}>{review.passed ? t.report.reviewPassed : t.report.reviewChanges}</span><Text type="supporting" color="secondary">{t.report.findings(review.findings.length)}</Text></div>
             {review.findings.map((f, i) => (
               <div key={i} className="report-finding">
@@ -80,10 +77,8 @@ export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }
             ))}
             {review.summary && <Markdown density="compact" components={MARKDOWN_PARTS}>{review.summary}</Markdown>}
           </>
-        )}
-      </Part>
-      <Part title={t.report.runs} hint="">
-        {!environments.length && !processes.length && <Text color="secondary">{t.report.runsNowhere}</Text>}
+      </Part>}
+      {(environments.length > 0 || processes.length > 0 || shots > 0) && <Part title={t.report.runs} hint="">
         {environments.map((e) => (
           <div key={e.id} className="report-run">
             <span className={`run-dot run-${e.state}`} aria-hidden="true" />
@@ -99,7 +94,7 @@ export function TaskReport({ taskId, projectId, stamp, onDiff, onShots, notify }
           </div>
         ))}
         {shots > 0 && <button type="button" className="link" onClick={onShots}>{t.task.tabShots(shots)}</button>}
-      </Part>
+      </Part>}
       <Part title={t.report.claims} hint={t.report.claimsHint} claimed>
         <Claims claims={claims} time={time} />
       </Part>

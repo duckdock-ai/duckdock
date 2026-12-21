@@ -4,7 +4,7 @@ import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
 import { orm } from './connection.js';
 import { chat, chatInputs, conversations, leadGoals, settings, type ChatRow, type Conversation } from './schema/index.js';
-import { getSetting, setSetting } from './settings.js';
+import { forgetBookkeeping, getSetting, keepsForItself, setBookkeeping } from './settings.js';
 
 export type { ChatRole, Conversation } from './schema/index.js';
 export type ChatMessage = ChatRow;
@@ -13,10 +13,13 @@ const SHOWN_LINES = 300;
 const SPOKEN = inArray(chat.role, ['user', 'agent']);
 const titleOf = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, TITLE_LENGTH);
 const containsWord = (word: string): SQL => like(sql`LOWER(${chat.text})`, `%${word}%`);
+export const personWrote = (conversationId: string): boolean => !!orm.select({ id: chat.id }).from(chat).where(and(eq(chat.conversation_id, conversationId), eq(chat.role, 'user'))).limit(1).get();
 const hasLines = (conversationId: string): boolean => !!orm.select({ id: chat.id }).from(chat).where(eq(chat.conversation_id, conversationId)).limit(1).get();
 const setConversation = (id: string, f: Partial<Conversation>) => { if (Object.keys(f).length) orm.update(conversations).set(f).where(eq(conversations.id, id)).run(); };
 
-export const currentKey = (projectId: string, personId: string) => `chat_current:${projectId}:${personId}`;
+const CURRENT_PREFIX = 'chat_current:';
+keepsForItself(CURRENT_PREFIX);
+export const currentKey = (projectId: string, personId: string) => `${CURRENT_PREFIX}${projectId}:${personId}`;
 export const getConversation = (id: string): Conversation | undefined => orm.select().from(conversations).where(eq(conversations.id, id)).get();
 export const seesConversation = (conversation: Pick<Conversation, 'person_id' | 'shared'>, personId: string): boolean => conversation.person_id === personId || conversation.shared === 1;
 const seenBy = (projectId: string, personId: string) => and(eq(conversations.project_id, projectId), or(eq(conversations.person_id, personId), eq(conversations.shared, 1)));
@@ -55,7 +58,7 @@ export function currentConversation(projectId: string, personId: string): Conver
   const found = openedConversation(projectId, personId) ?? createConversation(projectId, personId);
   if (getSetting(currentKey(projectId, personId)) === found.id) return found;
   adoptLooseLines(projectId, found);
-  setSetting(currentKey(projectId, personId), found.id);
+  setBookkeeping(currentKey(projectId, personId), found.id);
   return getConversation(found.id) ?? found;
 }
 export function openedConversation(projectId: string, personId: string): Conversation | undefined {
@@ -68,7 +71,7 @@ export function openConversation(projectId: string, personId: string, id?: strin
   if (!next || next.project_id !== projectId || !seesConversation(next, personId)) throw new Error('conversation not found');
   const left = getConversation(getSetting(currentKey(projectId, personId)) ?? '');
   if (left && left.id !== next.id && left.person_id === personId && !hasLines(left.id)) orm.delete(conversations).where(eq(conversations.id, left.id)).run();
-  setSetting(currentKey(projectId, personId), next.id);
+  setBookkeeping(currentKey(projectId, personId), next.id);
   announce({ type: 'chat_cleared', project_id: projectId, person: personId });
   return next;
 }
@@ -90,7 +93,7 @@ export function deleteConversation(id: string) {
 function dropCurrent(c: Conversation) {
   const pointing = orm.select({ key: settings.key }).from(settings).where(and(like(settings.key, `${currentKey(c.project_id, '')}%`), eq(settings.value, c.id))).all();
   for (const { key } of pointing) {
-    orm.delete(settings).where(eq(settings.key, key)).run();
+    forgetBookkeeping(key);
     announce({ type: 'chat_cleared', project_id: c.project_id, person: key.slice(currentKey(c.project_id, '').length) });
   }
 }

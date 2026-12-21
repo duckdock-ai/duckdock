@@ -5,7 +5,7 @@ import { memoryBriefFor, memoryTools, type ToolContext } from '../src/knowledge/
 import { emptyOutcome } from '../src/flows/runtools.js';
 import { linkedTools } from '../src/projects/linked.js';
 
-setSetting('knowledge_terms_model', '');
+setSetting('service_terms_model', '');
 
 const projectNamed = (name: string) => createProject({ name, repo_path: '', base_branch: 'main', slots: 1 });
 const contextOf = (projectId: string, extra: Partial<ToolContext> = {}): ToolContext => ({ projectId, taskId: null, author: 'tester', readOnly: true, role: 'work', outcome: emptyOutcome(), ...extra });

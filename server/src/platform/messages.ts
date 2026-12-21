@@ -255,6 +255,7 @@ export interface Messages {
   decisionTaken: string;
   chatProposalMissing: string;
   chatProposalDone: string;
+  chatProposalNothingKept: string;
   decisionOutdated: string;
   decisionDone: (label: string, by?: string) => string;
   noticeKinds: Record<string, string>;
@@ -682,6 +683,7 @@ export interface Messages {
   systemProblemTitle: (n: number) => string;
   startingAgent: string;
   thinking: string;
+  doingTool: { read: (what: string) => string; edit: (what: string) => string; run: (what: string) => string; search: (what: string) => string; web: string; helper: string; plan: string; report: string; knowledge: string; other: (tool: string) => string };
   verdictAsk: string;
   reviewTools: string;
   workTools: string;
@@ -898,6 +900,16 @@ export interface Messages {
     changedSetting: (name: string) => string;
     settings: Partial<Record<string, string>>;
     someSetting: string;
+    movedTo: (project: string) => string;
+    recordedBeforeFix: string;
+    taskMoved: {
+      backlog: (title: string) => string;
+      ready: (title: string) => string;
+      running: (title: string) => string;
+      review: (title: string) => string;
+      done: (title: string) => string;
+      blocked: (title: string) => string;
+    };
     more: (first: string, count: number) => string;
     undone: (what: string) => string;
     redone: (what: string) => string;
@@ -1224,6 +1236,8 @@ export interface Messages {
   endpointAddressRequired: string;
   endpointModelRequired: string;
   noFolderChooser: string;
+  noFolderOpener: string;
+  noWorkingCopy: string;
   chooseProjectFolder: string;
   notARepo: string;
   folderTooBroad: string;

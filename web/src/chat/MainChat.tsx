@@ -1,3 +1,4 @@
+import { waitingNow, type WaitingNow } from './waitingLines';
 import { stopTrying, takeDraft, tryingIds, useDraftAsked, useTrying } from './trying';
 import { SlashList, useSlash } from './SlashMenu';
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
@@ -251,10 +252,11 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   const current = busy && tail?.kind === 'answer' && tail.id > lastAsked ? tail.id : null;
   const failure = busy ? null : lastFailure(lines);
   const greeted = onlyGreeted(chat, asked, tasks);
+  const waiting = waitingNow(lines);
   const entry = (item: FeedItem) => {
     if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} pages={pages} projectId={project.id} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
-    if (item.line.role === 'waiting') return <WaitingLine key={item.line.id} line={item.line} tasks={tasks} />;
+    if (item.line.role === 'waiting') return item.line.id === waiting?.at ? <WaitingLine key={item.line.id} line={item.line} tasks={tasks} waiting={waiting} /> : null;
     if (item.line.role === 'interrupted') return <CutTurnCard key={item.line.id} line={item.line} path={chat.path} notify={notify} />;
     return <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} onRetry={item.line.id === failure ? onRetry : undefined} />;
   };
@@ -434,17 +436,9 @@ function RanLine({ line }: { line: ChatLine }) {
   );
 }
 
-interface WaitingTask { id: string; title: string; kind: string }
-function waitingOf(text: string): WaitingTask[] {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    const tasks = parsed && typeof parsed === 'object' && 'tasks' in parsed && Array.isArray(parsed.tasks) ? parsed.tasks as unknown[] : [];
-    return tasks.flatMap((x) => (x && typeof x === 'object' && 'id' in x && 'title' in x && typeof x.id === 'string' && typeof x.title === 'string' ? [{ id: x.id, title: x.title, kind: 'kind' in x && typeof x.kind === 'string' ? x.kind : '' }] : []));
-  } catch { return []; }
-}
-function WaitingLine({ line, tasks: now }: { line: ChatLine; tasks: Task[] }) {
+function WaitingLine({ line, tasks: now, waiting }: { line: ChatLine; tasks: Task[]; waiting: WaitingNow }) {
   const t = useT();
-  const tasks = waitingOf(line.text).filter((task) => !!now.find((x) => x.id === task.id)?.waiting);
+  const tasks = waiting.tasks.filter((task) => !!now.find((x) => x.id === task.id)?.waiting);
   if (!tasks.length) return null;
   return (
     <ChatSystemMessage>

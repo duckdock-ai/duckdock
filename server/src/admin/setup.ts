@@ -11,7 +11,8 @@ import { accounts } from '../people/auth.js';
 import { cache } from '../platform/cache.js';
 import { CommandError, define, mayManage } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
-import { embedderSettings, MODEL_ROLES, roleRun, setupLater, termsModel } from '../settings/config.js';
+import { embedderSettings, serviceRun, setupLater, termsModel } from '../settings/config.js';
+import { serviceKeys } from '../settings/serviceRoles.shared.js';
 import { installCommand, machineSteps } from './programs.js';
 import { SETUP_STATE, SETUP_STEPS, type SetupChecked, type SetupFix, type SetupStatus, type SetupStep } from './setup.shared.js';
 
@@ -59,8 +60,8 @@ const TERMS_DEFAULT = 'haiku';
 async function termsStep(): Promise<SetupStep> {
   const words = m().setup;
   const model = termsModel();
-  const place = model ? null : await placeService({ connectionId: roleRun('terms').connectionId, model: TERMS_DEFAULT }).catch(() => null);
-  const fix = model ? null : { kind: 'setting' as const, key: MODEL_ROLES.terms.model, value: TERMS_DEFAULT, label: words.termsOn(place?.model || TERMS_DEFAULT) };
+  const place = model ? null : await placeService({ connectionId: serviceRun('terms').connectionId, model: TERMS_DEFAULT }).catch(() => null);
+  const fix = model ? null : { kind: 'setting' as const, key: serviceKeys('terms').model, value: TERMS_DEFAULT, label: words.termsOn(place?.model || TERMS_DEFAULT) };
   return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(model) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
 }
 
@@ -140,7 +141,7 @@ export const setupKnowledge = define({
     if (!project) throw new CommandError('not_found', m().projectMissing);
     const globs = documentGlobs(project);
     const preview = await previewDocuments(project, globs.length ? globs : DEFAULT_DOCUMENT_GLOBS);
-    const terms = roleRun('terms');
+    const terms = { model: termsModel(), connectionId: serviceRun('terms').connectionId };
     const place = terms.model ? await placeService(terms).catch(() => null) : null;
     const embedder = embedderNow();
     return {

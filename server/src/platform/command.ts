@@ -19,7 +19,7 @@ export class ConsentNeeded extends Error {
 }
 
 export class ProposeInstead extends Error {
-  constructor(readonly command: string, readonly input: unknown) { super(command); }
+  constructor(readonly command: string, readonly input: unknown, readonly elsewhere = false) { super(command); }
 }
 
 export interface PersonRef { id: string; name: string; effects: Effect[]; manage: boolean }
@@ -48,6 +48,7 @@ export interface Command<I, O> {
   grants?: true | ((input: I) => boolean);
   rules?: Exclude<RuleUse, 'never'>;
   form?: (input: I) => DraftForm;
+  action?(input: I, output: O): string | null;
 }
 
 export const RULE_USES = ['free', 'decides', 'never'] as const;
@@ -107,7 +108,7 @@ function leadMay<I>(actor: Actor, command: { name: string; effect: Effect; lead?
   if (actor.confirmed?.() || (!changes && use !== 'ask')) return;
   const outer = outerCall.getStore() ?? { name: command.name, input };
   const ownInitiative = changes && !personAsked();
-  if ((ownInitiative || (changes && elsewhere(actor, outer.input))) && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input);
+  if ((ownInitiative || (changes && elsewhere(actor, outer.input))) && actor.mode === 'read') throw new ProposeInstead(outer.name, outer.input, !ownInitiative);
   if (consented.getStore() === outer.name || actor.agreed?.(outer.name)) return;
   if (ownInitiative && actor.mode === 'ask') throw new CommandError('forbidden', planOnly(outer.name));
   if (use !== 'ask') return;
@@ -161,7 +162,7 @@ function runNamed<I, O>(command: Command<I, O>, input: unknown, actor: Actor): O
 }
 
 export type ChangeKind = 'do' | 'undo' | 'redo';
-export interface Recording { id: number; command: string; effect: Effect; actor: Actor; kind: ChangeKind; reverts: number | null; open: boolean }
+export interface Recording { id: number; command: string; effect: Effect; actor: Actor; kind: ChangeKind; reverts: number | null; open: boolean; action: string | null }
 export interface ChangeNote { id: number | null; summary: string }
 const recording = new AsyncLocalStorage<Recording | null>();
 const noting = new AsyncLocalStorage<ChangeNote>();
@@ -171,9 +172,9 @@ export const onRecorded = (store: (done: Recording) => ChangeNote | null): void 
 export const recordingNow = (): Recording | undefined => { const now = recording.getStore(); return now?.open ? now : undefined; };
 export const outsideRecording = <T>(work: () => T): T => recording.run(null, work);
 export const notingChange = <T>(note: ChangeNote, work: () => T): T => noting.run(note, work);
-export function reverting(id: number, kind: Exclude<ChangeKind, 'do'>): void {
+export function reverting(id: number, kind: Exclude<ChangeKind, 'do'>, action: string | null): void {
   const now = recordingNow();
-  if (now) { now.reverts = id; now.kind = kind; }
+  if (now) { now.reverts = id; now.kind = kind; now.action = action; }
 }
 export function actorKey(a: Actor): string {
   if (a.kind === 'operator') return a.person ? `person:${a.person.id}` : 'operator';
@@ -182,19 +183,20 @@ export function actorKey(a: Actor): string {
   return `${a.kind}:${a.name}`;
 }
 
-function closed(done: Recording, ok: boolean): void {
+function closed(done: Recording, ok: boolean, action: string | null = null): void {
   done.open = false;
   if (!ok) return;
+  if (action !== null) done.action = action;
   const note = keep(done);
   const asked = noting.getStore();
   if (note && asked) Object.assign(asked, note);
 }
 
-function recorded<O>(done: Recording, work: () => O): O {
+function recorded<O>(done: Recording, work: () => O, said: (output: O) => string | null): O {
   let output: O;
   try { output = recording.run(done, work); } catch (e) { closed(done, false); throw e; }
-  if (!(output instanceof Promise)) { closed(done, true); return output; }
-  output.then(() => closed(done, true), () => closed(done, false));
+  if (!(output instanceof Promise)) { closed(done, true, said(output)); return output; }
+  output.then(() => closed(done, true, said(output)), () => closed(done, false));
   return output;
 }
 
@@ -212,5 +214,6 @@ export function run<I, O>(command: Command<I, O>, input: unknown, actor: Actor):
   });
   if (command.effect === 'read' || recordingNow()) return work();
   recordings += 1;
-  return recorded({ id: recordings, command: command.name, effect: command.effect, actor, kind: 'do', reverts: null, open: true }, work);
+  const said = (output: O): string | null => command.action?.(parsed.data, output) ?? null;
+  return recorded({ id: recordings, command: command.name, effect: command.effect, actor, kind: 'do', reverts: null, open: true, action: null }, work, said);
 }

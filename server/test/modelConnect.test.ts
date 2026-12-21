@@ -109,3 +109,17 @@ test('an agent keeps its own runtime when a working connection serves it', async
     deleteAgent(agent.id);
   }
 });
+
+test('the model chosen for an agent reaches its run when the agent leaves the runtime and the account on their defaults', async () => {
+  const server = started((request) => (keyOf(request) === GOOD_KEY ? new Response('here') : unauthorized()));
+  const { id } = createConnection({ name: 'Own', runtime: 'claude-code', provider: 'custom', auth: 'endpoint', base_url: server.url, models: 'fake-model,chosen-model', secret: seal(GOOD_KEY) });
+  const agent = createAgent({ name: 'Coder', runtime: '', model: 'chosen-model' });
+  try {
+    const { setConnection } = await import('../src/db.js');
+    setConnection(id, { ok: 1, checked: Date.now() });
+    const place = await placeAgent(agent);
+    expect({ connection: place.connection.id, model: place.model }).toEqual({ connection: id, model: 'chosen-model' });
+  } finally {
+    deleteAgent(agent.id);
+  }
+});

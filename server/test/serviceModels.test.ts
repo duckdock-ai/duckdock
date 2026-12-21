@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { createConnection, createProject, deleteConnection, forgetSettingsStartingWith, getSetting, setConnection, setSetting } from '../src/db.js';
 import { CommandError, consentedTo, run, type Actor } from '../src/platform/command.js';
 import { assistRewrite } from '../src/knowledge/memoryCommands.js';
-import { configGet, configSet, roleRun, serviceModelSet, serviceRun } from '../src/settings/config.js';
+import { configGet, configSet, roleRun, serviceModelList, serviceModelSet, serviceRun } from '../src/settings/config.js';
 import { SERVICE_ROLES } from '../src/settings/serviceRoles.shared.js';
 
 const MAIN = 'main-model';
@@ -47,7 +47,7 @@ test('every service role runs on its main model until a person picks another one
   forgetSettingsStartingWith('service_');
   const task = { model: 'task-model', connectionId: 'task-account' };
   expect(serviceRun('writing')).toEqual(roleRun('lead'));
-  expect(serviceRun('memory')).toEqual(roleRun('terms'));
+  expect(serviceRun('memory')).toEqual({ model: 'haiku', connectionId: roleRun('lead').connectionId });
   expect(serviceRun('lessons', task)).toEqual(task);
   expect(serviceRun('compaction', task)).toEqual(task);
   run(serviceModelSet, { role: 'lessons', model: SMALL }, operator);
@@ -79,4 +79,13 @@ test('the lead agent proposes a service model only as a draft, never by changing
   expect(serviceRun('writing')).toEqual(roleRun('lead'));
   const listed = run(configGet, { key: 'service_writing_model' }, lead);
   expect(listed[0]?.value).toBe('');
+});
+
+test('one command lists the model of every kind of work with its default and what empty means', () => {
+  forgetSettingsStartingWith('service_');
+  const rows = run(serviceModelList, {}, lead);
+  expect(rows.map((row) => row.role)).toEqual(expect.arrayContaining(['terms', 'doubt', 'research', 'memory', 'writing']));
+  expect(rows.find((row) => row.role === 'terms')).toMatchObject({ model: 'haiku', empty_means: 'off' });
+  expect(rows.find((row) => row.role === 'doubt')).toMatchObject({ model: '', empty_means: 'the lead agent' });
+  expect(rows.find((row) => row.role === 'research')).toMatchObject({ model: 'haiku', empty_means: 'the agent of the run' });
 });

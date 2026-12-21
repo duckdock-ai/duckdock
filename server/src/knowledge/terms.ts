@@ -1,4 +1,4 @@
-import { roleRun, termsModel } from '../settings/config.js';
+import { serviceRun, termsModel } from '../settings/config.js';
 import { askService } from '../agents/ask.js';
 import { chunksWithoutTerms, refOutline, RUN_KIND, saveTerms, type Chunk } from '../db.js';
 
@@ -24,7 +24,7 @@ async function write(chunk: Chunk, model: string): Promise<void> {
   if (!chunk.text.trim()) { saveTerms(chunk.id, NOTHING_TO_INDEX, ''); return; }
   const outline = refOutline(chunk.project_id, chunk.source, chunk.ref).join('\n').slice(0, MAX_OUTLINE_CHARS);
   const prompt = `<outline title=${JSON.stringify(chunk.title)}>\n${outline}\n</outline>\n<section heading=${JSON.stringify(chunk.heading)}>\n${chunk.text.slice(0, MAX_PAGE_CHARS)}\n</section>`;
-  const terms = (await askService({ kind: RUN_KIND.terms, agent: TERMS_AGENT, projectId: chunk.project_id }, { system: TERMS_SYSTEM, prompt, model, connectionId: roleRun('terms').connectionId })).text;
+  const terms = (await askService({ kind: RUN_KIND.terms, agent: TERMS_AGENT, projectId: chunk.project_id }, { system: TERMS_SYSTEM, prompt, model, connectionId: serviceRun('terms').connectionId })).text;
   saveTerms(chunk.id, model, terms.slice(0, MAX_TERMS_CHARS));
 }
 

@@ -418,14 +418,10 @@ export interface Dict {
     counts: {
       running: string;
       waiting: string;
-      stuck: string;
-      done: string;
     };
     countsHint: {
       running: string;
       waiting: string;
-      stuck: string;
-      done: string;
     };
     work: string;
     workHint: string;
@@ -437,11 +433,8 @@ export interface Dict {
     elsewhereHint: string;
     noWork: string;
     agents: string;
-    agentsNone: string;
     agentsHint: (running: number, slots: number) => string;
     dock: string;
-    attention: string;
-    attentionNone: string;
     exists: string;
     existsHint: string;
     plan: string;
@@ -818,12 +811,14 @@ export interface Dict {
   processFile: {
     title: string;
     hint: string;
-    statusLabel: string;
-    notKept: (path: string) => string;
-    inStep: (path: string) => string;
-    differ: (path: string) => string;
-    fileSide: (who: string) => string;
-    settingsSide: (who: string) => string;
+    statusMissing: (path: string) => string;
+    statusSame: (path: string) => string;
+    statusDiffer: string;
+    missingHint: string;
+    sameHint: string;
+    fileFact: (when: string) => string;
+    settingsFact: (when: string) => string;
+    by: (who: string, when: string) => string;
     notCommitted: string;
     takeFile: string;
     writeSettings: string;
@@ -1000,11 +995,7 @@ export interface Dict {
     runsHere: string;
   };
   modelRoles: {
-    title: string;
-    hint: string;
-    off: string;
     automatic: string;
-    change: string;
     leadRuntime: string;
     leadRuntimeHint: string;
     notInstalled: (name: string) => string;
@@ -1017,14 +1008,6 @@ export interface Dict {
         name: string;
         about: string;
       };
-      doubt: {
-        name: string;
-        about: string;
-      };
-      terms: {
-        name: string;
-        about: string;
-      };
     };
   };
   serviceModels: {
@@ -1032,15 +1015,14 @@ export interface Dict {
     hint: string;
     same: {
       lead: string;
-      terms: string;
       run: string;
     };
     accountHint: string;
     sameAccount: {
       lead: string;
-      terms: string;
       run: string;
     };
+    off: string;
     roles: {
       writing: {
         name: string;
@@ -1071,6 +1053,14 @@ export interface Dict {
         about: string;
       };
       research: {
+        name: string;
+        about: string;
+      };
+      terms: {
+        name: string;
+        about: string;
+      };
+      doubt: {
         name: string;
         about: string;
       };
@@ -1682,7 +1672,7 @@ export interface Dict {
     toBacklog: string;
     heldTitle: string;
     accessTitle: string;
-    returnLabel: string;
+    sendBack: string;
     stoppedTitle: (time: string, who: string) => string;
     stoppedNow: string;
     notStartedTitle: (time: string) => string;
@@ -1762,7 +1752,6 @@ export interface Dict {
     slashNothingToCopy: string;
     paletteLabel: string;
     paletteSkill: string;
-    paletteRun: (name: string) => string;
     slashAria: string;
     effort: string;
     effortHint: string;
@@ -2006,9 +1995,12 @@ export interface Dict {
     proposal: {
       title: (n: number) => string;
       run: string;
+      runSome: (n: number) => string;
       done: string;
       doneBy: (name: string) => string;
       refused: string;
+      keep: (title: string) => string;
+      leftOut: string;
     };
     decisionOutdated: string;
     decisionOutdatedHint: string;
@@ -2119,7 +2111,7 @@ export interface Dict {
   palette: {
     label: string;
     placeholder: string;
-    groups: { recent: string; tasks: string; pages: string; screens: string; settings: string; pipelines: string; agents: string; chat: string; commands: string };
+    groups: { recent: string; tasks: string; conversations: string; pages: string; screens: string; settings: string; pipelines: string; agents: string; chat: string; skills: string };
     open: string;
     run: string;
     write: string;
@@ -2273,7 +2265,7 @@ export interface Dict {
     };
   };
   taskContext: {
-    worktree: string; agent: string; place: string; inherited: (names: string) => string;
+    worktree: string; openFolder: string; agent: string; place: string; inherited: (names: string) => string;
   };
   chatContext: {
     title: string; toggle: string; close: string;
@@ -2553,7 +2545,13 @@ export interface Dict {
     epicAddHint: string;
     epicDone: (done: number, all: number) => string;
     epicInProject: (project: string, done: number, all: number) => string;
-    brief: { title: string; objective: string; deliver: string; scope: string; check: string; edit: string; hints: { objective: string; deliver: string; scope: string; check: string } };
+    brief: {
+      title: string; objective: string; deliver: string; scope: string; check: string; edit: string;
+      hints: { objective: string; deliver: string; scope: string; check: string };
+      named: { objective: string; deliver: string; scope: string; check: string };
+      add: string;
+      addMissing: (parts: string[]) => string;
+    };
     propCriteria: string;
     criterionAdd: string;
     criterionHint: string;
@@ -2621,6 +2619,10 @@ export interface Dict {
     accept: string;
     acceptResult: string;
     applyChanges: string;
+    applyTo: (into: string) => string;
+    readyToApply: (into: string) => string;
+    seeChanges: string;
+    acceptWithNote: (label: string) => string;
     sending: string;
     fieldDamaged: string;
     fieldOff: (plugin: string) => string;
@@ -2641,6 +2643,7 @@ export interface Dict {
     evidenceOutdatedTip: string;
     evidenceMissingTip: string;
     evidenceGoals: Record<string, string>;
+    evidenceSaid: Record<string, Record<string, string>>;
     evidenceSources: Record<string, string>;
     evidenceBy: (who: string) => string;
     evidenceLabel: string;
@@ -2650,7 +2653,6 @@ export interface Dict {
     decisionPage: string;
     gateSays: GateSays;
     gateRaw: (text: string, value: string) => string;
-    decideWhy: string;
     decideWhyLabel: string;
     decideWhyHint: string;
     gateField: Record<string, string>;
@@ -2669,8 +2671,6 @@ export interface Dict {
     decisionKept: string;
     decisionSnapshot: string;
     decisionThen: (steps: string) => string;
-    decisionFrom: string;
-    decisionChanges: string;
     decisionDetails: string;
     decisionCommits: (n: number) => string;
     decisionUncommitted: string;
@@ -2730,6 +2730,7 @@ export interface Dict {
     steeredInput: string;
     sendNow: string;
     placeholderLead: string;
+    placeholderTalkOver: string;
     emptyChat: string;
     feedFailed: string;
     binaryFile: string;
@@ -4325,7 +4326,6 @@ export interface Dict {
     tab: string;
     checked: string;
     checkedHint: string;
-    notChecked: string;
     passed: string;
     failed: string;
     noOutput: string;
@@ -4337,13 +4337,11 @@ export interface Dict {
     noWorktree: string;
     openDiff: string;
     review: string;
-    noReview: string;
     reviewPassed: string;
     reviewChanges: string;
     findings: (n: number) => string;
     severity: Record<string, string>;
     runs: string;
-    runsNowhere: string;
     claims: string;
     claimsHint: string;
     noClaims: string;
@@ -4356,6 +4354,32 @@ export interface Dict {
     saidFailed: string;
     saidMet: string;
     saidUnmet: string;
+  };
+  sidebar: {
+    aria: string;
+    expand: string;
+    collapse: string;
+    newMenu: string;
+    newTask: string;
+    newConversation: string;
+    newPage: string;
+    newProject: string;
+    search: string;
+    screens: string;
+    fold: (name: string) => string;
+    showAll: (n: number) => string;
+    showFewer: string;
+    working: string;
+    waiting: (n: number) => string;
+    running: (n: number) => string;
+    openProject: (name: string) => string;
+    conversationMenu: (title: string) => string;
+    moveTo: (name: string) => string;
+    whereAgentsRun: string;
+    thisMachine: string;
+    slotsUsed: (used: number, all: number) => string;
+    placeStates: Record<string, string>;
+    untitled: string;
   };
   statusLine: {
     stopping: string;

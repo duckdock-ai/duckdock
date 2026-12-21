@@ -5,7 +5,7 @@ import { memoryTools, type ToolContext } from '../src/knowledge/memory.js';
 import { indexStatus } from '../src/knowledge/embeddings.js';
 import { emptyOutcome } from '../src/flows/runtools.js';
 
-setSetting('knowledge_terms_model', '');
+setSetting('service_terms_model', '');
 
 const project = createProject({ name: 'Suspicious', repo_path: '', base_branch: 'main', slots: 1 });
 const context: ToolContext = { projectId: project.id, taskId: null, author: 'tester', readOnly: true, role: 'work', outcome: emptyOutcome() };

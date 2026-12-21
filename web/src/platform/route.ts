@@ -90,6 +90,7 @@ const showPlace = (place: Partial<Route>) => window.dispatchEvent(new CustomEven
 export const besidePlace = (task: string): Partial<Route> => ({ task, ...(opensTasks(parse().view) ? {} : { view: TASK_VIEW }) });
 export const showTaskBeside = (task: string) => showPlace(besidePlace(task));
 export const showProjectView = (project: string, view: View) => showPlace({ project, view, task: null });
+export const showProject = (project: string) => showPlace({ project, task: null, item: null });
 export const showTask = (project: string, task: string) => showPlace({ ...(parse().project ? {} : { project }), ...besidePlace(task) });
 export const showSection = (section: Section) => showPlace({ view: sectionView(section), section, item: null });
 export const showSettingsHome = () => showPlace({ view: 'settings', section: SETTINGS_HOME, item: null });
