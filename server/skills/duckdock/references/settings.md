@@ -237,6 +237,7 @@ Only a person who manages DuckDock may change a setting. Most of them also have 
 | `knowledge_embed_connection` | empty | Connection with the OpenAI API (Ollama, LM Studio, vLLM or a cloud service) that computes the vectors. A connection that is not on this machine receives the text of the knowledge. |
 | `setup_later` | `off` | Whether the introduction is finished or put away. `off` shows it; `on` leaves only the setup list in *Settings › General*. |
 | `desktop_update_check` | `on` | Whether the desktop app looks for a new version by itself: a short while after it starts, then every hour. `off` leaves only *Check for updates*. See Updates. |
+| `local_engine` | `off` | Whether the engine that runs downloaded models on this computer starts with DuckDock: `on` after starting it from Settings → Models, `off` after turning it off, which frees all the memory the models held. |
 | `desktop_update_preview` | `off` | Whether the desktop app is offered preview versions: the canary builds of `main`, about once a day and tested less. `off` offers only stable versions. |
 | `chat_connection` | empty | The connection (id) the lead agent and the writing help run on. Empty picks the first working one of their runtime. |
 | `chat_model` | empty | Model the lead agent runs on. Empty means the default of its runtime. |

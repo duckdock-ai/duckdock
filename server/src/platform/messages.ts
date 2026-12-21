@@ -1289,6 +1289,10 @@ export interface Messages {
   localJobNotPaused: string;
   localModelBusy: string;
   localNoEngineChoice: string;
+  localNoEngine: string;
+  localNoModels: string;
+  localNotRunning: string;
+  localWindowNotOnLadder: (steps: string) => string;
   vectorsNeedOpenAiApi: string;
   vectorsNeedModel: string;
   vectorsCheckFailed: (why: string) => string;

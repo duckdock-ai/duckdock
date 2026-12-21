@@ -9,6 +9,8 @@ import { activeJob, listJobs, pauseJob, registerRunner, removeJob, resumeJob, st
 import { BACKENDS, type Backend, type LocalJob } from './local.shared.js';
 import { partialsDir } from './localHome.js';
 import { deleteModel, modelSources } from './models.js';
+import { serverView } from './server.js';
+import { refreshLocal } from './serverCommands.js';
 
 const manage = (actor: Actor) => { if (!mayManage(actor)) throw new CommandError('forbidden', m().needManage); };
 function entryOf(id: string): CatalogEntry {
@@ -16,6 +18,7 @@ function entryOf(id: string): CatalogEntry {
   if (!entry) throw new CommandError('not_found', m().localUnknownModel(id));
   return entry;
 }
+const nothingLeftToServe = (): null => null;
 const isBackend = (name: string): name is Backend => (BACKENDS as readonly string[]).includes(name);
 
 async function engineChoice(): Promise<{ order: Backend[]; skipped: Skipped[] }> {
@@ -31,6 +34,7 @@ async function runEngine(target: string, control: JobControl): Promise<void> {
 
 async function runModel(target: string, control: JobControl): Promise<void> {
   await download(modelSources(entryOf(target)), { partials: partialsDir(), signal: control.signal, onProgress: control.progress, onVerify: () => control.phase('verifying') });
+  if (serverView().status === 'running') await refreshLocal();
 }
 
 registerRunner('engine', runEngine);
@@ -132,6 +136,7 @@ export const localModelDelete = define({
     const entry = entryOf(model_id);
     if (await activeJob('model', entry.id)) throw new CommandError('conflict', m().localModelBusy);
     await deleteModel(entry);
+    if (serverView().status === 'running') await refreshLocal(actor).catch(nothingLeftToServe);
     return { ok: true };
   },
 });
