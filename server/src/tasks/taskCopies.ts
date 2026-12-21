@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
-import { addEvent, getProject, listProjects, listTasks, setTask, type Project, type Task } from '../db.js';
+import { addEvent, getProject, getTask, listProjects, listTasks, setTask, type Project, type Task } from '../db.js';
 import { sharesCopy } from '../flows/joinStep.js';
 import { CommandError, define, mayManage, type Actor } from '../platform/command.js';
 import { bytesOf } from '../platform/diskUse.js';
@@ -20,9 +20,16 @@ const ownCopy = (task: Task): task is Task & { worktree: string } => task.worktr
 const copiesOf = (projectId: string) => listTasks().filter((task) => task.project_id === projectId).filter(ownCopy);
 const finished = (task: Task) => task.status === FINISHED;
 
+const unreadableCountsAsWork = (): string => '?';
+
 export async function uncommitted(worktree: string): Promise<boolean> {
-  return (await git(worktree, 'status', '--porcelain').catch(() => '')).trim() !== '';
+  return (await git(worktree, 'status', '--porcelain').catch(unreadableCountsAsWork)).trim() !== '';
 }
+
+const stillDue = (seen: Task & { worktree: string }): boolean => {
+  const now = getTask(seen.id);
+  return !!now && ownCopy(now) && finished(now) && now.updated === seen.updated && now.worktree === seen.worktree;
+};
 
 async function forget(project: Project, task: Task): Promise<void> {
   await removeWorktree(project, task);
@@ -42,6 +49,7 @@ export async function removeFinishedCopies(now = Date.now()): Promise<void> {
     const due = copiesOf(project.id).filter((task) => finished(task) && now - task.updated >= project.copy_days * DAY_MS);
     for (const task of due) {
       if (existsSync(task.worktree) && await uncommitted(task.worktree)) continue;
+      if (!stillDue(task)) continue;
       const gone = await forget(project, task).then(() => true, () => false);
       if (gone) addEvent(task.id, 'system', 'dock', m().copyRemovedDone(project.copy_days));
     }

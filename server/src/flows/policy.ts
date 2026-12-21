@@ -9,7 +9,8 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach, type ShutReads } from '../agents/adapters/types.js';
 import { ownPorts } from '../platform/http.js';
-import { isPrivateName } from '../platform/net.js';
+import { isPrivateName, privateAddressesOf } from '../platform/net.js';
+import { isIPv6 } from 'node:net';
 import { m } from '../platform/i18n.js';
 import { touchesGitFolder } from '../platform/pathGuard.js';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
@@ -97,6 +98,16 @@ function pageVerdict(url: unknown, at: Guarded): GuardVerdict {
   if (!verdict.host) return verdict;
   const { name } = hostParts(verdict.host);
   return isLocalName(name) || isPrivateName(name) ? verdict : { allow: false, reason: m().denyPage(verdict.host), page: { host: verdict.host, url: String(url) } };
+}
+const addressHost = (address: string, port: number | null): string => `${isIPv6(address) ? `[${address}]` : address}:${port ?? ''}`;
+export async function pageAddressVerdict(tool: string, input: Record<string, unknown>, at: Guarded): Promise<GuardVerdict | null> {
+  if (!PAGE_TOOLS.has(tool) || !at.hosts) return null;
+  const { name, port } = hostParts(hostOfUrl(input.url));
+  for (const address of await privateAddressesOf(name)) {
+    const verdict = hostVerdict(addressHost(address, port), at);
+    if (!verdict.allow) return verdict;
+  }
+  return null;
 }
 function webVerdict(tool: string, input: Record<string, unknown>, at: Guarded): GuardVerdict | null {
   if (tool === SEARCH_TOOL) return at.hosts ? { allow: false, reason: m().denyWebSearch, search: String(input.query ?? '').trim() } : null;
