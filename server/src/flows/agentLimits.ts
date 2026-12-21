@@ -132,6 +132,7 @@ export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort
 }
 export const tempBrief = (boxed: boolean): string => (boxed ? m().tempBrief : '');
 const ANY_SITE = 'any.site';
+export const reachesPublic = (run: AgentRun) => !localOnly(run) && decide({ kind: 'host', subject: ANY_SITE, where: whereOf(run), scoped: scopedOf(run) }).effect === 'allow';
 export const readsPages = (run: AgentRun) => !localOnly(run) && decide({ kind: 'page', subject: ANY_SITE, where: whereOf(run), scoped: scopedOf(run) }).effect === 'allow';
 export function reachBrief(run: AgentRun, port: number, searches: boolean): string {
   const reach = hostsFor(run);
@@ -260,7 +261,8 @@ export function isolationFor(run: AgentRun, scratch: string, runtime: string[]):
   if (!runIsolated(run) && !guardOnly(run)) return {};
   const branch = run.inPlace ? null : getTask(run.task.id)?.branch ?? null;
   const local = localReachOf(hostsFor(run));
-  return { isolation: isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime, branch, local }) };
+  const isolation = isolationOf({ worktree: run.worktree, repo: project.repo_path, home: DUCKDOCK_HOME, scratch, readOnly: readsOnly(run), user: homedir(), runtime, branch, local });
+  return { isolation: reachesPublic(run) ? { ...isolation, trustStore: true } : isolation };
 }
 export const REPEAT_NOTE = 3;
 export const REPEAT_LIMIT = 20;

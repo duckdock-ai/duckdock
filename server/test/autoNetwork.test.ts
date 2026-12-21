@@ -10,6 +10,7 @@ import { guardOf, isolationFor } from '../src/flows/agentLimits.js';
 import { applyTemplate, replaceTemplateRules, seedTemplates, templateRules } from '../src/flows/permissionTemplates.js';
 import { PRIVATE_NETWORK } from '../src/flows/policy.js';
 import { startProxy } from '../src/agents/adapters/duckdock/proxy.js';
+import { optionsFor, turnsOf } from '../src/agents/adapters/claude.js';
 import { NETWORK_ASK } from '../src/agents/adapters/types.js';
 import type { AgentRun } from '../src/flows/agentRun.js';
 import { createProject, createTask, getProject, openAsksOfTask, templateRulesOf, unaskedAsks, updateProject, type Stage, type Task } from '../src/db.js';
@@ -25,7 +26,7 @@ function runOf(task: Task): AgentRun {
   const at = { project: getProject(project.id) ?? project, pipeline: { id: 'p', name: 'p', max_loops: 1 } as never, stage: work, runId: null, token: '' };
   return { task, at, type: { readOnly: false } as never, state: { abort: new AbortController(), runId: `r-${task.id}`, detached: false, timedOut: false }, pulse: null, spend: runSpend(''), ok: true, error: '', lastMessage: '', outcome: emptyOutcome(), worktree: copy, closeBridge: () => undefined, calls: new Map(), called: 0 };
 }
-function guarded(preset: 'auto' | 'ask' | 'full') {
+function guarded(preset: 'auto' | 'ask' | 'full' | 'read') {
   applyTemplate(project.id, preset, 'test');
   const task = createTask({ project_id: project.id, title: `Reach the network under ${preset}` });
   const agentRun = runOf(task);
@@ -91,4 +92,15 @@ test('a project whose Auto rules were stored before this change gets the current
   seedTemplates('test');
   const now = templateRulesOf('project', old.id).filter((rule) => rule.kind === 'host').map((rule) => [rule.pattern, rule.effect]);
   expect(now.sort()).toEqual([[PRIVATE_NETWORK, 'deny'], ['*', 'allow']].sort());
+});
+
+test('a Claude Code sandbox opens the system trust store only where the preset already lets the shell reach the public internet', () => {
+  const opened: Record<string, string[] | undefined> = {};
+  for (const preset of ['auto', 'full', 'ask', 'read'] as const) {
+    const { agentRun } = guarded(preset);
+    const isolation = isolationFor(agentRun, scratch, []).isolation;
+    const spec = { cwd: copy, prompt: '', systemPrompt: '', model: 'claude-test', maxTurns: 1, sessionId: null, abort: new AbortController(), env: {}, tools: {}, guard: async () => ({ allow: true }), ...(isolation ? { isolation } : {}) };
+    opened[preset] = optionsFor(spec, turnsOf()).sandbox?.network?.allowMachLookup;
+  }
+  expect(opened).toEqual({ auto: ['com.apple.trustd.agent'], full: ['com.apple.trustd.agent'], ask: undefined, read: undefined });
 });
