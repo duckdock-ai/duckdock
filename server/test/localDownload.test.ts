@@ -183,3 +183,41 @@ test('hashing finishes every time: a thousand rounds over the same file, none st
     for (let round = 0; round < HASH_ROUNDS; round++) expect(await Promise.race([sha256Of(path), stalled()])).toBe(expected);
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }, MANY_HASHES_MS);
+
+const CONNECT_WITHIN_MS = 300;
+const SLOW_PIECES = 6;
+const PIECE_EVERY_MS = 150;
+
+function serveSlowly(ranged: boolean) {
+  const server = Bun.serve({
+    hostname: '127.0.0.1', port: 0,
+    fetch(request) {
+      const bounds = RANGE.exec(request.headers.get('range') ?? '');
+      const start = ranged && bounds ? Number(bounds[1]) : 0;
+      const end = ranged && bounds ? Number(bounds[2]) + 1 : payload.length;
+      const body = payload.subarray(start, end);
+      const headers: Record<string, string> = ranged && bounds ? { 'content-range': `bytes ${start}-${end - 1}/${payload.length}`, etag: '"slow"' } : { 'content-length': String(payload.length) };
+      const status = ranged && bounds ? STATUS_PARTIAL : STATUS_OK;
+      if (end - start <= 1) return new Response(body, { status, headers });
+      const piece = Math.ceil(body.length / SLOW_PIECES);
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          for (let at = 0; at < body.length; at += piece) { await Bun.sleep(PIECE_EVERY_MS); controller.enqueue(body.slice(at, at + piece)); }
+          controller.close();
+        },
+      });
+      return new Response(stream, { status, headers });
+    },
+  });
+  return { server, url: `http://127.0.0.1:${server.port}/model.gguf` };
+}
+
+for (const ranged of [true, false]) {
+  test(`a body that takes longer than the wait for an answer still arrives (${ranged ? 'byte ranges' : 'one stream'})`, async () => {
+    const { server, url } = serveSlowly(ranged);
+    const { partials, dest } = place();
+    await download([{ url, dest, sha256: SHA }], { partials, signal: new AbortController().signal, connections: 1, connectWithinMs: CONNECT_WITHIN_MS });
+    server.stop(true);
+    expect(sha(new Uint8Array(readFileSync(dest)))).toBe(SHA);
+  });
+}
