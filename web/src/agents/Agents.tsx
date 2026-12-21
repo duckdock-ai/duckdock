@@ -39,7 +39,7 @@ function useAgentPlace(agent: Agent | null, { state, tasks, onOpenTask, onOpenFl
   const work = workOf(agent, tasks, state);
   const places = placesOf(agent, state);
   const standing = standingOf(work, places);
-  const badge = <Badge variant={standing === 'busy' ? 'info' : standing === 'free' ? 'neutral' : 'warning'} label={standing === 'busy' ? t.agents.busy(work.length) : standing === 'free' ? t.agents.free : t.agents.unplaced} />;
+  const badge = standing === 'unplaced' ? undefined : <Badge variant={standing === 'busy' ? 'info' : 'neutral'} label={standing === 'busy' ? t.agents.busy(work.length) : t.agents.free} />;
   const rows: LinkRow[] = [
     ...work.map((x) => ({ label: x.title, hint: taskRoute(x, state).stage?.name ?? '', value: t.agents.working, onOpen: () => onOpenTask(x.id) })),
     ...places.map((p) => ({ label: p.name, hint: t.agents.placeSteps, value: p.steps.join(' · '), onOpen: () => onOpenFlow(p.id, agent.name) })),
@@ -72,7 +72,7 @@ export function Agents({ state, tasks, projectId, picked, onPick, onOpenTask, on
             <button key={a.id} type="button" {...pointMark('agent', a.id)} className={a.id === id ? 'active' : ''} aria-current={a.id === id ? 'true' : undefined} onClick={() => setId(a.id)}>
               <Blob look={lookOf(a)} size={LIST_BLOB} busy={standing === 'busy'} />
               <span className="agents-name"><Text weight="medium" maxLines={1}>{a.name}</Text>
-              <Text type="supporting" color="secondary" maxLines={1}>{standing === 'busy' ? (busy.length === 1 ? busy[0]?.title : t.agents.busy(busy.length)) : standing === 'free' ? t.agents.free : t.agents.unplaced}</Text></span>
+              <Text type="supporting" color="secondary" maxLines={1}>{standing === 'busy' ? (busy.length === 1 ? busy[0]?.title : t.agents.busy(busy.length)) : standing === 'free' ? t.agents.free : ''}</Text></span>
             </button>
           );
         })}

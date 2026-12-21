@@ -1070,6 +1070,10 @@ export interface Dict {
         name: string;
         about: string;
       };
+      research: {
+        name: string;
+        about: string;
+      };
       compaction: {
         name: string;
         about: string;
@@ -2205,6 +2209,7 @@ export interface Dict {
     template: string;
     templateHint: string;
     templates: Record<string, string>;
+    notLoaded: string;
     presetTitle: string;
     customize: string;
     customizeHint: string;

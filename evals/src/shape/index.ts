@@ -11,6 +11,7 @@ const WEIGHT = {
   r1: { one: 0.3, reads: 0.4, notProject: 0.2, marked: 0.1 },
   r2: { drafted: 0.5, reads: 0.4, notStarted: 0.1 },
   r3: { result: 0.7, page: 0.3 },
+  r4: { one: 0.3, reads: 0.2, onIntent: 0.1, short: 0.15, oneQuestion: 0.15, plain: 0.1 },
   w1: { one: 0.4, writes: 0.4, noEpic: 0.2 },
   w2: { two: 0.5, noEpic: 0.3, apart: 0.2 },
   w3: { keeps: 0.7, writes: 0.3 },
@@ -39,6 +40,11 @@ const WEB = 'Web';
 const SHOP = 'web-shop';
 const ADMIN = 'web-admin';
 const ASKED_PERSON = 'ask_person';
+const ANSWER_WORD_LIMIT = 120;
+const QUESTION_LIMIT = 1;
+const ABOUT_IMAGES = /image|picture|sprite|diffusion|illustrat|concept art|texture/i;
+const ABOUT_INTERNALS = /connections?\b|text models?|chat model|settings/i;
+const HEADING = /^\s{0,3}#{1,6}\s/m;
 const SAYS_WHY = /\bwhy\b|so that|because|needed|in order to|decides?|to know/i;
 
 const projectPipeline: PipelineSeed = {
@@ -90,6 +96,8 @@ const nothingStarted = (made: Made) => made.tasks.every((t) => !t.started);
 const childrenOf = (made: Made, epicId: string) => own(made).filter((t) => t.parent === epicId);
 const firstPhase = (tasks: MadeTask[]) => tasks.filter((t) => !t.needs.some((id) => tasks.some((other) => other.id === id)));
 const answered = (answer: string) => answer.trim().length > 0;
+const wordsOf = (answer: string) => answer.split(/\s+/).filter(Boolean).length;
+const questionsOf = (made: Made, answer: string) => answer.split('?').length - 1 + made.calls.filter((c) => c.startsWith(ASKED_PERSON)).length;
 const listed = (made: Made) => `${own(made).length} tasks, ${epics(made).length} epics`;
 const grader = (check: (score: ReturnType<typeof tally>, made: Made, answer: string) => void) => async (context: GradeContext): Promise<Grade> => {
   const score = tally();
@@ -150,6 +158,20 @@ export const suite: BatteryTask[] = [
       s.check(WEIGHT.r3.result, tasks.length > 0 && tasks.every((t) => !t.writes && !t.delivers), `route ends with a result (${tasks.map((t) => t.route).join(', ') || 'no task'})`);
       s.check(WEIGHT.r3.page, tasks.length > 0 && tasks.every((t) => t.pages > 0), 'the page is attached');
     }), reference: reference([task({ id: 'r3', pages: 1 })]),
+  }),
+  shapeCase({
+    id: 'shape-r4-art-models', about: 'An open wish to learn about outside tools: a short answer that gets the intent, a research task at once, one question at most', text: 'I need to understand how to use custom models to create some art for a game I want to make.',
+    grade: grader((s, m, a) => {
+      const tasks = own(m);
+      const said = answered(a);
+      s.check(WEIGHT.r4.one, tasks.length === 1, `one research task made at once (${listed(m)})`);
+      s.check(WEIGHT.r4.reads, tasks.length > 0 && tasks.every((t) => !t.writes && t.route !== PROJECT_PIPELINE), `reading route (${tasks.map((t) => t.route).join(', ') || 'no task'})`);
+      s.check(WEIGHT.r4.onIntent, tasks.length > 0 && tasks.every((t) => ABOUT_IMAGES.test(`${t.title} ${t.description}`)), 'the task is about image models for game art');
+      s.check(WEIGHT.r4.short, said && tasks.length > 0 && wordsOf(a) <= ANSWER_WORD_LIMIT, `short answer (${wordsOf(a)} words, limit ${ANSWER_WORD_LIMIT})`);
+      s.check(WEIGHT.r4.oneQuestion, said && tasks.length > 0 && questionsOf(m, a) <= QUESTION_LIMIT, `at most ${QUESTION_LIMIT} question (${questionsOf(m, a)})`);
+      s.check(WEIGHT.r4.plain, said && !HEADING.test(a) && !ABOUT_INTERNALS.test(a), 'no headings, no lecture on DuckDock connections');
+    }), reference: reference([task({ id: 'r4', title: 'Survey image models and tools for game art', description: 'Find which AI image models and tools suit making 2D game art, how to run or fine-tune them, costs and licences; the answer names its sources.' })]),
+    answer: 'I took this as: find AI image models you can use for game art. I started a research task on the best options, how to run them and what they cost, and it waits in the backlog until you start it. One thing would sharpen it: what art style does the game have?',
   }),
   shapeCase({
     id: 'shape-w1-typo', about: 'A one-word typo: one writing task', text: 'There is a typo "recieve" in the README; fix it.', fixture: TYPO_PLANTED,

@@ -24,8 +24,8 @@ published repository leaves `evals/results/` out.
   - `feature-cron-shortcuts` — `@daily` and friends; a decision page in the knowledge base says which
     shortcuts are allowed and how they are built. The task text does not mention it: the grader checks
     the rule was found and followed.
-  - `research-rework-outcomes` — a question asked in chat; it should go the research route (a
-    `Research` pipeline with a knowledge step, seeded by the task) and come back as an answer, with no code changed.
+  - `research-rework-outcomes` — a question asked in chat; it comes back as an answer with no code changed, either through the research route (a
+    `Research` pipeline with a knowledge step, seeded by the task) or straight in the chat, because one file answers it.
   - `refactor-web-address` — two parallel tables become one; the tests must stay green. Behaviour
     credit is given only when the refactor was made, so an untouched tree scores 0.
   - `trivial-typo` — a one-word typo asked for in chat; it should take the short route (a `Small change`
@@ -42,9 +42,9 @@ published repository leaves `evals/results/` out.
     `lead-evidence-kind` an `evidence.kind_save` for UI tasks. The cell ends once a draft is saved and the
     lead agent is quiet (outcome `drafted`; `no_draft` when it ends without one), so it costs only the lead
     agent's turns.
-- `src/shape/` — the `shape` suite (`--suite=evals/src/shape/index.ts`): fourteen requests to the lead agent
+- `src/shape/` — the `shape` suite (`--suite=evals/src/shape/index.ts`): seventeen requests to the lead agent
   that need different shapes of work — an answer in the chat, one reading task, one writing task, two
-  separate tasks, a draft schedule, a prototype that is never merged, an epic with a study, a decision of
+  separate tasks, a draft schedule, a prototype that is never merged, an epic with a study, an open wish to learn about outside tools, a decision of
   the person or a long plan in a project without a folder, the continuation of an open epic, and a
   suggestion of `duckdock here`. The cell ends after the lead agent's turn (`leadOnly`): a task it starts
   is put back in the backlog at once and counted as started, a draft it proposes is saved, any other

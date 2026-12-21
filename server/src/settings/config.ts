@@ -7,7 +7,7 @@ import { CommandError, define, leadDrafted, mayManage, type Actor } from '../pla
 import { DEFAULT_LOOPS, getConnection, getSetting, setSetting } from '../db.js';
 import { MAX_LOOPS } from '../shapes/pipeline.shared.js';
 import { present } from '../platform/present.shared.js';
-import { SERVICE_ROLE_IDS, SERVICE_ROLES, serviceKeys, type ServiceRole } from './serviceRoles.shared.js';
+import { SERVICE_DEFAULT_MODELS, SERVICE_ROLE_IDS, SERVICE_ROLES, serviceKeys, type ServiceRole } from './serviceRoles.shared.js';
 import { m } from '../platform/i18n.js';
 
 const HOST = 'host';
@@ -61,7 +61,7 @@ const MAIN_NAMES = { lead: 'the lead agent', terms: 'the knowledge terms', run: 
 const serviceSettings = (): Setting[] => SERVICE_ROLE_IDS.flatMap((role) => {
   const shape = SERVICE_ROLES[role];
   const keys = serviceKeys(role);
-  const model: Setting = { key: keys.model, drafted: true, description: `Model of ${shape.does}. Empty runs it on the model of ${MAIN_NAMES[shape.main]}. Changed with ${SERVICE_MODEL_SET}.`, value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' };
+  const model: Setting = { key: keys.model, drafted: true, description: `Model of ${shape.does}. Empty runs it on the model of ${MAIN_NAMES[shape.main]}. Changed with ${SERVICE_MODEL_SET}.`, value: z.string().trim().max(MAX_MODEL_CHARS), fallback: SERVICE_DEFAULT_MODELS[role] ?? '' };
   const account: Setting = { key: keys.connection, drafted: true, description: `Account (connection id) of ${shape.does}. Empty runs it on the account of ${MAIN_NAMES[shape.main]}. Changed with ${SERVICE_MODEL_SET}.`, value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' };
   return shape.account ? [model, account] : [model];
 });

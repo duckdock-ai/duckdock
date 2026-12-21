@@ -7,7 +7,8 @@ import { SelectableCardGroup } from '@astryxdesign/core/SelectableCardGroup';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { command, type AskShown, type PermissionRule, type Project, type UnaskedShown } from '../platform/api';
-import { AskList, askHeadline, choiceLabel, usePermissions } from '../platform/AskCard';
+import { AskList, askHeadline, choiceLabel, usePermissionsNow } from '../platform/AskCard';
+import { Banner } from '@astryxdesign/core/Banner';
 import { agoText, useAgo } from '../platform/PullRow';
 import { SettingDisclosure, SettingGroup, SettingRow } from '../platform/SettingRows';
 import { useT, type Dict } from '../platform/i18n';
@@ -126,8 +127,8 @@ function NewRule({ project, notify }: { project: Project; notify: (m: string) =>
 
 export function PermissionsPanel({ project, focus, notify }: { project: Project | undefined; focus: string | null; notify: (m: string) => void }) {
   const t = useT();
-  const list = usePermissions(project?.id ?? null);
-  if (!list) return null;
+  const { list, failed } = usePermissionsNow(project?.id ?? null);
+  if (!list) return failed ? <Banner status="error" title={t.permissions.notLoaded} description={failed} /> : <div className="perm-empty"><Text color="secondary">{t.common.loading}</Text></div>;
   const fromTemplate = list.rules.filter((rule) => rule.origin === 'template');
   const own = list.rules.filter((rule) => rule.origin !== 'template');
   const live = new Set(list.rules.map((rule) => rule.ask_id).filter(Boolean));

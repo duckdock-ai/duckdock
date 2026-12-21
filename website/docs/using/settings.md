@@ -50,8 +50,9 @@ described in [For me and notifications](./for-me-and-notifications.md),
 <Label>Models</Label> page picks the account and model of DuckDock's own roles: the lead agent (and its
 runtime), the doubter and the writer of knowledge search terms. <Label>Service models</Label> below it picks a
 model for background work that does not need the main one: the writing help, the digest, the improvement
-review, the review of a conversation, the lesson review, commit messages and compaction. Until you pick one,
-each runs on the model of its main role; see [Configuration](../reference/configuration.md#settings).
+review, the review of a conversation, the lesson review, commit messages and compaction, and the research of the
+Researcher agent, which starts on a small model (Haiku) and moves once to the agent's own model when it goes to the
+web, runs out of turns or ends without a report. Until you pick one, each runs on the model of its main role; see [Configuration](../reference/configuration.md#settings).
 
 <Label>People</Label> also lists the <Label>Browsers signed in on this machine</Label>, with
 <Label>Sign out</Label> for each and <Label>Sign out everywhere</Label>. <Label>Accounts</Label> holds
