@@ -2279,9 +2279,9 @@ const en: Dict = {
     maxTurns: 'Turn limit per run',
     saved: 'Agent saved',
     free: 'Free',
-    unplaced: 'In no flow',
+    unplaced: 'Not in a pipeline',
     placeHint: (flow, steps) => `Flow “${flow}”, steps: ${steps}`,
-    placesNone: 'Stands in no flow: no task reaches it until it is picked on a step.',
+    placesNone: 'No pipeline step uses it yet; it still works on the tasks given to it directly.',
     busy: (n) => `in progress: ${n}`,
   },
   report: {

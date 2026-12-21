@@ -21,7 +21,7 @@ export function AgentModelFields<F extends Engine>({ form, setForm, connections,
   };
   return (
     <ModelPickFields
-      runtime={null} connections={connections} emptyModel={t.agents.modelDefault} withEffort
+      runtime={null} listFor={form.runtime} connections={connections} emptyModel={t.agents.modelDefault} withEffort
       marks={{ account: fieldMark('connection_id'), model: fieldMark('model'), effort: fieldMark('effort') }}
       value={{ account: form.connection_id ?? '', model: form.model, effort: form.effort }}
       onChange={pick}
