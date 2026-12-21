@@ -46,6 +46,7 @@ import { StatusMark } from '../platform/StatusMark';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { MARKDOWN_PARTS } from '../platform/Formula';
 import { TaskReport } from './TaskReport';
+import { PicturesLarge, PicturesLine } from './TaskPictures';
 import { Account } from './Account';
 import { TaskThread } from './TaskThread';
 import { TaskMadePart } from './TaskMadePart';
@@ -293,6 +294,7 @@ function OverviewTop({ task, events, typed, notify }: { task: Task; events: Task
   return (
     <>
       <TaskBriefLines task={task} typed={typedBrief(typed)} notify={notify} />
+      <PicturesLine markdown={task.description} />
       <CatchUpNote task={task} />
       {first && <Account task={task} notify={notify} />}
       <FirstBrief events={events} open={!first} />
@@ -324,8 +326,8 @@ function TaskDescription({ task, editable, typed, notify }: Pick<Props, 'task' |
   const mentions = usePageMentions(task.project_id);
   if (typed !== undefined) return <div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{typed}</Markdown></div>;
   if (editable && !description.trim() && !writing) return <button type="button" className="line-add" onClick={() => setWriting(true)}><span aria-hidden="true">+</span>{t.task.describeAdd}</button>;
-  if (editable) return <KnowledgeEditor compact flat focused={writing} mentions={mentions} notify={notify} value={description} onChange={(next) => { setDescription(next); api(`/tasks/${task.id}`, 'PATCH', { description: next }).catch((e) => notify(e.message)); }} />;
-  return task.description ? <div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{task.description}</Markdown></div> : null;
+  if (editable) return <PicturesLarge markdown={description}><KnowledgeEditor compact flat focused={writing} mentions={mentions} notify={notify} value={description} onChange={(next) => { setDescription(next); api(`/tasks/${task.id}`, 'PATCH', { description: next }).catch((e) => notify(e.message)); }} /></PicturesLarge>;
+  return task.description ? <PicturesLarge markdown={task.description}><div className="task-doc"><Markdown density="compact" components={MARKDOWN_PARTS}>{task.description}</Markdown></div></PicturesLarge> : null;
 }
 
 function StartBar({ task, busy, act }: Pick<Props, 'task'> & { busy: boolean; act: Act }) {

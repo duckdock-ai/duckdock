@@ -27,7 +27,17 @@ type ChatCommands = Record<'help' | 'tasks' | 'task' | 'board' | 'approve' | 're
 export interface Messages {
   operator: string;
   skillsAttached: (names: string) => string;
-  picturesAttached: (n: number) => string;
+  taskFilesGiven: (lines: string) => string;
+  taskPictureShown: (n: number, shown: number, path: string) => string;
+  taskPictureByPath: (n: number, path: string) => string;
+  taskFileByPath: (n: number, name: string, path: string) => string;
+  taskFilesAway: (lines: string) => string;
+  taskPictureShownAway: (n: number, shown: number) => string;
+  taskPictureAway: (n: number) => string;
+  taskFileAway: (n: number, name: string) => string;
+  attachmentsOutsideChat: string;
+  pictureBelow: string;
+  attachmentNotInChat: (name: string) => string;
   proposedFrom: (project: string, task: string) => string;
   statusNames: {
     backlog: string;
@@ -1451,6 +1461,7 @@ export interface Messages {
   leadSwitched: (was: string, now: string) => string;
   chatNoProject: string;
   chatSeeImage: string;
+  chatAttachmentNames: (names: string) => string;
   chatSeeFile: string;
   chatAttachedPage: (page: number, text: string) => string;
   chatFileUnreadable: (name: string, why: string) => string;
