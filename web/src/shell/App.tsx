@@ -83,6 +83,7 @@ import { PipelineEditor } from '../flows/PipelineEditor';
 import { CustomizePage, SettingsPage } from '../settings/Settings';
 import { ConfirmHost } from '../platform/confirm';
 import { TaskPanel } from '../tasks/TaskPanel';
+import { LIST, refreshList } from '../platform/lists';
 
 
 const TOAST_MS = 7000;
@@ -112,22 +113,22 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     task_deleted: ({ id }) => setState((s) => s && { ...s, tasks: s.tasks.filter((t) => t.id !== id) }),
     event: ({ event }) => emitTaskEvent(event),
     auth: announces('duckdock-auth'),
-    memory: (detail) => window.dispatchEvent(new CustomEvent('duckdock-memory', { detail })),
+    memory: (detail) => { void refreshList(LIST.memory); window.dispatchEvent(new CustomEvent('duckdock-memory', { detail })); },
     knowledge_index: announces(INDEX_CHANGED),
     charts: announces(CHARTS_CHANGED),
     notice: ({ notice }) => window.dispatchEvent(new CustomEvent('duckdock-notice', { detail: notice })),
     notices: announces('duckdock-notices'),
-    people: emitPeople,
+    people: () => { void refreshList(LIST.people); emitPeople(); },
     show: (detail) => window.dispatchEvent(new CustomEvent<Shown>(SHOW, { detail })),
     point: (detail) => window.dispatchEvent(new CustomEvent<Pointed>(POINTED, { detail })),
     draft: (detail) => window.dispatchEvent(new CustomEvent<DraftShown>(DRAFTED, { detail })),
-    conversations: announces('duckdock-conversations'),
+    conversations: () => { void refreshList(LIST.conversations); announces('duckdock-conversations')(); },
     chat: emitChat, chat_update: emitChat, chat_busy: emitChat, chat_queue: emitChat, chat_returned: emitChat, chat_aside: emitChat, chat_cleared: emitChat, chat_draft: emitChat, chat_question: emitChat, chat_step: () => {},
     here_line: () => {}, here_step: () => {}, here_busy: () => {}, here_live: () => {}, here_ask: () => {}, here_queue: () => {}, here_returned: () => {}, here_session: () => {},
     flow_edit: (edit) => { flowEdited(edit); pointAtFlow(edit.pipeline); load(); },
-    pulls: announces(PULLS_CHANGED),
+    pulls: () => { void refreshList(LIST.pullWaits); announces(PULLS_CHANGED)(); },
     snoozes: announces(SNOOZES_CHANGED),
-    asks: announces(ASKS_CHANGED),
+    asks: () => { void refreshList(LIST.asks); announces(ASKS_CHANGED)(); },
   };
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;

@@ -1,5 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
-import { sharedLoad, useShared } from './sharedLoad';
+import { LIST, listQuery, refreshList } from './lists';
 
 export const PEOPLE_EVENT = 'duckdock-people';
 export type PeopleMode = 'local' | 'shared';
@@ -11,7 +12,6 @@ export interface LogEntry { id: number; ts: number; by: string; action: string; 
 interface Invite { id: string; role: string; note: string; created: number; expires: number }
 export interface People { mode: PeopleMode; roles: Role[]; people: Person[]; invites: Invite[]; log: LogEntry[] }
 
-const PEOPLE_KEY = 'people';
-const peopleList = sharedLoad(() => api<People>('/people'), [PEOPLE_EVENT]);
-export const reloadPeople = () => peopleList.reload(PEOPLE_KEY);
-export const usePeopleList = (enabled = true): People | null => useShared(peopleList, enabled ? PEOPLE_KEY : null).value ?? null;
+const peopleQuery = listQuery(LIST.people, [], () => api<People>('/people'));
+export const reloadPeople = () => { void refreshList(LIST.people); };
+export const usePeopleList = (enabled = true): People | null => useQuery({ ...peopleQuery, enabled }).data ?? null;

@@ -4,7 +4,8 @@ import { Button } from '@astryxdesign/core/Button';
 import { Text } from '@astryxdesign/core/Text';
 import { command, type ProblemGroup, type State } from '../platform/api';
 import { useT } from '../platform/i18n';
-import { sharedLoad, useShared, useToldFailure } from '../platform/sharedLoad';
+import { useQuery } from '@tanstack/react-query';
+import { LIST, listQuery, useToldFailure } from '../platform/lists';
 
 const TRAILING_STOP = /[.\s]+$/;
 interface Props { problems: Problems; projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }
@@ -71,14 +72,13 @@ function GroupCard({ group, state, isFirst, busy, onOpen, onResolve, onProbe }: 
 }
 
 export interface Problems { groups: ProblemGroup[]; load: () => void }
-const problemLists = sharedLoad((projectId) => command<ProblemGroup[]>('problem.list', { project_id: projectId }), []);
 const NO_PROBLEMS: ProblemGroup[] = [];
 
 export function useProblems(projectId: string, signature: string, notify: (m: string) => void): Problems {
-  const groups = useShared(problemLists, projectId, signature);
-  useToldFailure(groups, notify);
-  const load = useCallback(() => problemLists.reload(projectId), [projectId]);
-  return { groups: groups.value ?? NO_PROBLEMS, load };
+  const groups = useQuery(listQuery(LIST.problems, [projectId, signature], () => command<ProblemGroup[]>('problem.list', { project_id: projectId })));
+  useToldFailure(groups.error, notify);
+  const load = useCallback(() => { void groups.refetch(); }, [groups]);
+  return { groups: groups.data ?? NO_PROBLEMS, load };
 }
 
 export function Problems({ problems, projectId, state, onOpen, notify }: Props) {

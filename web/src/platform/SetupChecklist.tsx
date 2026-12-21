@@ -3,7 +3,8 @@ import { Button } from '@astryxdesign/core/Button';
 import type { SetupChecked, SetupFix, SetupItem, SetupStatus, SetupStep, SetupStepId } from '../../../server/src/admin/setup.shared';
 import { RECHECK_QUERY, SETUP_STATE } from '../../../server/src/admin/setup.shared';
 import { api } from './api';
-import { sharedLoad, useShared } from './sharedLoad';
+import { useQuery } from '@tanstack/react-query';
+import { LIST, listQuery, refreshList } from './lists';
 import { NavIcon } from './icons';
 import { useT } from './i18n';
 
@@ -12,13 +13,12 @@ export const INTRO_AGAIN = 'duckdock-intro-again';
 type Check = { at: 'running' } | { at: 'done'; result: SetupChecked };
 export type SetupAction = { label: string; run: () => void } | null;
 
-const SETUP_KEY = 'setup';
-const setupStatus = sharedLoad(() => api<SetupStatus>('/setup').catch(() => null), []);
-const reloadSetup = () => setupStatus.reload(SETUP_KEY);
+const setupQuery = (stamp: string) => listQuery(LIST.setup, [stamp], () => api<SetupStatus>('/setup').catch(() => null));
+const reloadSetup = () => { void refreshList(LIST.setup); };
 const recheckSetup = () => { api<SetupStatus>(`/setup?${RECHECK_QUERY}`).catch(() => null).finally(reloadSetup); };
 
 export function useSetup(stamp: string) {
-  const status = useShared(setupStatus, SETUP_KEY, stamp).value ?? null;
+  const status = useQuery(setupQuery(stamp)).data ?? null;
   return { status, load: reloadSetup, recheck: recheckSetup };
 }
 

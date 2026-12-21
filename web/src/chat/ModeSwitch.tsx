@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { LEAD_MODES, nextLeadMode, type LeadMode } from '../../../server/src/platform/leadModes.shared';
 import { api } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
+import { changeConversations, refreshConversations, useConversationList } from './conversationList';
 
-interface Listed { list: { id: string; mode: string; mine: boolean }[] }
-const CONVERSATIONS_CHANGED = 'duckdock-conversations';
 const modeOf = (value: string | undefined): LeadMode => LEAD_MODES.find((mode) => mode === value) ?? 'read';
 
 const MODE_WORDS: Record<string, LeadMode> = { discuss: 'read', plan: 'ask', do: 'auto' };
@@ -18,22 +16,15 @@ export const modeNamed = (t: Dict, word: string): LeadMode | undefined => {
 export interface LeadModeState { mode: LeadMode | null; mine: boolean; pick: (value: string) => void; cycle: () => void }
 
 export function useLeadMode(projectId: string, conversation: string, notify: (m: string) => void): LeadModeState {
-  const [mode, setMode] = useState<LeadMode | null>(null);
-  const [mine, setMine] = useState(true);
-  const load = useCallback(() => api<Listed>(`/projects/${projectId}/conversations`)
-    .then((d) => { const found = d.list.find((c) => c.id === conversation); setMode(modeOf(found?.mode)); setMine(found?.mine !== false); })
-    .catch(() => setMode(null)), [projectId, conversation]);
-  useEffect(() => {
-    void load();
-    const again = () => void load();
-    window.addEventListener(CONVERSATIONS_CHANGED, again);
-    return () => window.removeEventListener(CONVERSATIONS_CHANGED, again);
-  }, [load]);
+  const { data, error } = useConversationList(projectId);
+  const found = data?.list.find((c) => c.id === conversation);
+  const mode = data && !error ? modeOf(found?.mode) : null;
+  const mine = found?.mine !== false;
   const pick = (value: string) => {
     if (!conversation || !mine) return;
     const next = modeOf(value);
-    setMode(next);
-    api(`/conversations/${conversation}`, 'PATCH', { mode: next }).catch((e: Error) => { notify(e.message); void load(); });
+    changeConversations(projectId, (was) => ({ ...was, list: was.list.map((c) => (c.id === conversation ? { ...c, mode: next } : c)) }));
+    api(`/conversations/${conversation}`, 'PATCH', { mode: next }).catch((e: Error) => { notify(e.message); void refreshConversations(); });
   };
   return { mode, mine, pick, cycle: () => { if (mode) pick(nextLeadMode(mode)); } };
 }

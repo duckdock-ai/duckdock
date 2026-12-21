@@ -1,24 +1,19 @@
-import { ContextMeter, type ContextFill } from './ContextMeter';
+import { ContextMeter } from './ContextMeter';
+import { refreshConversations, useConversationsShown, type Conversation } from './conversationList';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ask } from '../platform/confirm';
 import { Text } from '@astryxdesign/core/Text';
-import { api, onChat } from '../platform/api';
+import { api } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { NavIcon } from '../platform/icons';
 import { ProjectsContext } from '../platform/projectBadge';
 import { showProjectView } from '../platform/route';
-import { conversationsFor, searched, type Found } from './conversationSearch';
+import { conversationsFor, searched } from './conversationSearch';
 
-interface Conversation { id: string; title: string; updated: number; created: number; archived: number; shared: number; mine: boolean; messages: number; context: ContextFill | null }
-const SEARCH_DELAY_MS = 200;
 export const OPEN_CONVERSATIONS = 'duckdock-open-conversations';
 
 export function Conversations({ projectId, notify }: { projectId: string; notify: (m: string) => void }) {
   const t = useT();
-  const [all, setAll] = useState<Conversation[]>([]);
-  const [found, setFound] = useState<Found<Conversation> | null>(null);
-  const [current, setCurrent] = useState('');
-  const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [archived, setArchived] = useState(false);
@@ -28,25 +23,8 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
   const box = useRef<HTMLDivElement>(null);
   const fail = useCallback((e: unknown) => notify(e instanceof Error ? e.message : String(e)), [notify]);
 
-  const shownNow = useRef('');
-  const fetchList = useCallback((q: string) => api<{ current: string; busy: boolean; list: Conversation[] }>(`/projects/${projectId}/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`)
-    .then((d) => { shownNow.current = d.current; setCurrent(d.current); setBusy(d.busy); return d.list; }), [projectId]);
-  const load = useCallback((q = '') => {
-    const asked = searched(q);
-    return Promise.all([fetchList('').then(setAll), asked ? fetchList(asked).then((list) => setFound({ query: asked, list })) : undefined]).catch(fail);
-  }, [fetchList, fail]);
-  useEffect(() => {
-    void load();
-    const again = () => void load(query);
-    window.addEventListener('duckdock-conversations', again);
-    const off = onChat((s) => {
-      if (s.type === 'chat_busy' && s.conversation_id === shownNow.current) { setBusy(s.busy); if (!s.busy) again(); }
-      else if (s.type === 'chat' && s.message.conversation_id === shownNow.current && s.message.role === 'user') again();
-      else if (s.type === 'chat_cleared' && s.project_id === projectId) again();
-    });
-    return () => { window.removeEventListener('duckdock-conversations', again); off(); };
-  }, [load, query, projectId]);
-  useEffect(() => { const timer = setTimeout(() => void load(query), SEARCH_DELAY_MS); return () => clearTimeout(timer); }, [query, load]);
+  const { all, current, busy, found } = useConversationsShown(projectId, query, fail);
+  const load = () => refreshConversations();
   useEffect(() => { const show = () => setOpen(true); window.addEventListener(OPEN_CONVERSATIONS, show); return () => window.removeEventListener(OPEN_CONVERSATIONS, show); }, []);
   useEffect(() => {
     if (!open) return;
@@ -56,21 +34,21 @@ export function Conversations({ projectId, notify }: { projectId: string; notify
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
   }, [open]);
 
-  const go = (id: string) => api(`/projects/${projectId}/conversations/${id}/open`, 'POST').then(() => { setOpen(false); return load(query); }).catch(fail);
+  const go = (id: string) => api(`/projects/${projectId}/conversations/${id}/open`, 'POST').then(() => { setOpen(false); return load(); }).catch(fail);
   const start = () => api(`/projects/${projectId}/chat`, 'DELETE').then(() => { setOpen(false); return load(); }).catch(fail);
-  const rename = () => { if (!renaming) return; const { id, title } = renaming; setRenaming(null); api(`/conversations/${id}`, 'PATCH', { title }).then(() => load(query)).catch(fail); };
-  const share = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { shared: !c.shared }).then(() => load(query)).catch(fail);
-  const archive = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { archived: !c.archived }).then(() => load(query)).catch(fail);
+  const rename = () => { if (!renaming) return; const { id, title } = renaming; setRenaming(null); api(`/conversations/${id}`, 'PATCH', { title }).then(() => load()).catch(fail); };
+  const share = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { shared: !c.shared }).then(() => load()).catch(fail);
+  const archive = (c: Conversation) => api(`/conversations/${c.id}`, 'PATCH', { archived: !c.archived }).then(() => load()).catch(fail);
   const move = (c: Conversation, to: string) => {
     setMoving(null);
     api<{ moved: 'now' | 'after' }>(`/conversations/${c.id}/move`, 'POST', { project_id: to }).then((r) => {
-      if (r.moved === 'after') { notify(t.chat.moveAfter); return load(query); }
+      if (r.moved === 'after') { notify(t.chat.moveAfter); return load(); }
       setOpen(false);
       showProjectView(to, 'board');
       return undefined;
     }).catch(fail);
   };
-  const remove = async (c: Conversation) => { if (await ask(t.chat.removeConversation(c.title || t.chat.untitled), t.common.delete)) api(`/conversations/${c.id}`, 'DELETE').then(() => load(query)).catch(fail); };
+  const remove = async (c: Conversation) => { if (await ask(t.chat.removeConversation(c.title || t.chat.untitled), t.common.delete)) api(`/conversations/${c.id}`, 'DELETE').then(() => load()).catch(fail); };
 
   const list = conversationsFor(all, found, query);
   const now = all.find((c) => c.id === current);

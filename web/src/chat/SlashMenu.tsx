@@ -3,6 +3,8 @@ import { listKeys } from '../platform/ChatContext';
 import { EFFORT_LEVELS } from '../../../server/src/platform/effort.shared';
 import { slashFound, slashTyped, type SlashEntry } from '../../../server/src/chat/slashList.shared';
 import { api } from '../platform/api';
+import { useQuery } from '@tanstack/react-query';
+import { LIST, listQuery } from '../platform/lists';
 import { useT, type Dict } from '../platform/i18n';
 import { slashActions, type SlashDeps } from './slashActions';
 
@@ -14,10 +16,12 @@ const EFFORT_TYPED = /^\/effort (\S*)$/;
 const EFFORT_WORD = 'effort';
 const SAID_ARGS = '{}';
 
+const NO_SLASH: SlashShown[] = [];
+const slashQuery = listQuery(LIST.slash, [], () => api<SlashShown[]>('/chat/slash').catch(() => NO_SLASH));
+
 export function useSlashSources(projectId: string, wanted: boolean) {
-  const [shared, setShared] = useState<SlashShown[]>([]);
+  const shared = useQuery(slashQuery).data ?? NO_SLASH;
   const [lead, setLead] = useState<LeadCommand[]>([]);
-  useEffect(() => { api<SlashShown[]>('/chat/slash').then(setShared).catch(() => setShared([])); }, []);
   useEffect(() => { if (wanted && !lead.length) api<LeadCommand[]>(`/projects/${projectId}/chat/commands`).then(setLead).catch(() => setLead([])); }, [wanted, lead.length, projectId]);
   return { shared, lead };
 }

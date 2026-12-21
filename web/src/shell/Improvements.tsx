@@ -8,7 +8,8 @@ import { CheckDialog } from '../evals/CheckDialog';
 import { verdictWords } from '../evals/verdictWords';
 import { showEvalRun } from '../platform/route';
 import { useT } from '../platform/i18n';
-import { sharedLoad, useShared, useToldFailure } from '../platform/sharedLoad';
+import { useQuery } from '@tanstack/react-query';
+import { LIST, listQuery, useToldFailure } from '../platform/lists';
 
 const KIND_TONE: Record<ImprovementKind, 'purple' | 'blue' | 'teal' | 'orange' | 'cyan' | 'pink' | 'yellow'> = { pipeline: 'purple', purpose: 'blue', prompt: 'teal', skill: 'cyan', tools: 'orange', missing: 'pink', rule: 'yellow' };
 const EVAL_TONE: Record<ImprovementEval, 'neutral' | 'warning' | 'success' | 'error'> = { none: 'neutral', needed: 'warning', better: 'success', same: 'neutral', worse: 'error' };
@@ -166,17 +167,15 @@ export interface Proposals { items: Improvement[] | null; checks: EvalRun[]; loa
 const isOpen = (item: Improvement) => item.status === 'open' || item.status === 'failed';
 export const openProposals = (items: Improvement[] | null) => (items ?? []).filter(isOpen).length;
 
-const proposalLists = sharedLoad((projectId) => command<Improvement[]>('improvement.list', { project_id: projectId }), []);
-const checkLists = sharedLoad((projectId) => command<EvalRun[]>('eval.run_list', { project_id: projectId }), []);
 const NO_CHECKS: EvalRun[] = [];
 
 export function useProposals(projectId: string, signature: string, notify: (m: string) => void): Proposals {
-  const items = useShared(proposalLists, projectId, signature);
-  const checks = useShared(checkLists, projectId, signature);
-  useToldFailure(items, notify);
-  useToldFailure(checks, notify);
-  const load = useCallback(() => { proposalLists.reload(projectId); checkLists.reload(projectId); }, [projectId]);
-  return { items: items.value ?? null, checks: checks.value ?? NO_CHECKS, load };
+  const items = useQuery(listQuery(LIST.improvements, [projectId, signature], () => command<Improvement[]>('improvement.list', { project_id: projectId })));
+  const checks = useQuery(listQuery(LIST.checks, [projectId, signature], () => command<EvalRun[]>('eval.run_list', { project_id: projectId })));
+  useToldFailure(items.error, notify);
+  useToldFailure(checks.error, notify);
+  const load = useCallback(() => { void items.refetch(); void checks.refetch(); }, [items, checks]);
+  return { items: items.data ?? null, checks: checks.data ?? NO_CHECKS, load };
 }
 
 interface Props { proposals: Proposals; projectId: string; state: State; onOpen: (id: string) => void; notify: (m: string) => void }

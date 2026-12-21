@@ -9,8 +9,9 @@ import { Kbd } from '@astryxdesign/core/Kbd';
 import { Link } from '@astryxdesign/core/Link';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
-import { ASKS_CHANGED, command, type AskShown, type PermissionList } from './api';
-import { sharedLoad, useShared } from './sharedLoad';
+import { command, type AskShown, type PermissionList } from './api';
+import { useQuery } from '@tanstack/react-query';
+import { LIST, listQuery } from './lists';
 import { askButtons, choiceForKey, keyedChoices, REFUSE, STOP, type AskButtons } from './askButtons';
 import { useT, type Dict } from './i18n';
 import { layerOpen, typingIn } from './keys';
@@ -28,11 +29,11 @@ const ACTIVE_MARK = 'data-ask-active';
 
 const firstActiveCard = () => [...document.querySelectorAll(`[${ACTIVE_MARK}]`)].find((card) => card.checkVisibility()) ?? null;
 
-const permissionLists = sharedLoad((key) => command<PermissionList>('permission.list', key ? { project_id: key } : {}), [ASKS_CHANGED]);
+const permissionQuery = (projectId: string | null) => listQuery(LIST.asks, [projectId ?? ''], () => command<PermissionList>('permission.list', projectId ? { project_id: projectId } : {}));
 export interface PermissionsNow { list: PermissionList | null; failed: string }
 export function usePermissionsNow(projectId: string | null): PermissionsNow {
-  const { value, failed } = useShared(permissionLists, projectId ?? '');
-  return { list: value ?? null, failed };
+  const { data, error } = useQuery(permissionQuery(projectId));
+  return { list: data ?? null, failed: error?.message ?? '' };
 }
 export const usePermissions = (projectId: string | null): PermissionList | null => usePermissionsNow(projectId).list;
 
