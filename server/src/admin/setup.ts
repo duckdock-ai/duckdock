@@ -65,7 +65,7 @@ async function termsStep(): Promise<SetupStep> {
   return { id: 'terms', required: false, state: model ? SETUP_STATE.done : SETUP_STATE.optional, title: words.terms, value: model ? words.onWith(model) : words.off, hint: '', checkable: false, benefit: words.termsBenefit, fix };
 }
 
-const OLLAMA_OPENAI = 'ollama-openai';
+const OLLAMA_OPENAI = 'ollama';
 async function localWithSuggested(): Promise<string> {
   for (const c of embedConnections().filter((x) => x.local)) if ((await findEmbedders(c.id)).models.some((x) => x.name === suggestedEmbedder)) return c.id;
   return '';
