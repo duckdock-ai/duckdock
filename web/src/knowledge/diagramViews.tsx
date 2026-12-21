@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { BaseEdge, EdgeLabelRenderer, EdgeToolbar, getBezierPath, Handle, NodeResizeControl, NodeResizer, Position, type EdgeProps, type NodeProps, type ResizeParams } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, EdgeToolbar, getBezierPath, Handle, NodeResizeControl, NodeResizer, Position, useInternalNode, type EdgeProps, type NodeProps, type ResizeParams } from '@xyflow/react';
 import { Button } from '@astryxdesign/core/Button';
 import { TONES, type Tone } from '../../../server/src/knowledge/diagram.shared';
 import { useT } from '../platform/i18n';
@@ -87,9 +87,18 @@ function EntryView({ data, isConnectable }: NodeProps<DiagramNode>) {
   return <div className="dg-entry" title={data.item.title}><Handles on={isConnectable} /></div>;
 }
 
-function LinkView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<LinkEdge>) {
+function LinkLabel({ id, link, at, selected }: { id: string; link: { label: string; tone?: Tone }; at: { transform: string }; selected: boolean }) {
+  const acts = useContext(DiagramActs);
+  if (!link.label) return null;
+  return <button type="button" className={`dg-label nodrag nopan${link.tone ? ` tone-${link.tone}` : ''}${selected ? ' on' : ''}`} style={at} onClick={() => acts.chooseLink(id)} onDoubleClick={(e) => { if (acts.editable) { e.stopPropagation(); acts.name(id); } }}>{link.label}</button>;
+}
+
+function LinkView({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, selected }: EdgeProps<LinkEdge>) {
   const t = useT();
   const acts = useContext(DiagramActs);
+  const sourceNode = useInternalNode(source);
+  const targetNode = useInternalNode(target);
+  const endChosen = !!sourceNode?.selected || !!targetNode?.selected;
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
   const link = data?.link;
   if (!link) return <BaseEdge path={path} />;
@@ -97,15 +106,15 @@ function LinkView({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
   const y = data.met ? (sourceY + labelY) / HALF : labelY;
   const naming = acts.naming === id;
   const at = { transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` };
+  const shown = !link.weight || !!selected || endChosen;
   const ends = { from: link.from, to: link.to };
   return (
     <>
-      <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} />
+      <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} {...(link.weight ? { className: `dg-weight-${link.weight}` } : {})} />
+      {link.weight && link.label && <path d={path} className="dg-link-hint"><title>{link.label}</title></path>}
       <EdgeLabelRenderer>
         {naming && <span className="dg-label naming" style={at}><NameBox className="" label={t.diagram.link} value={link.label} onDone={(text) => acts.relabel(id, text)} /></span>}
-        {!naming && link.label && (
-          <button type="button" className={`dg-label nodrag nopan${link.tone ? ` tone-${link.tone}` : ''}${selected ? ' on' : ''}`} style={at} onClick={() => acts.chooseLink(id)} onDoubleClick={(e) => { if (acts.editable) { e.stopPropagation(); acts.name(id); } }}>{link.label}</button>
-        )}
+        {!naming && shown && <LinkLabel id={id} link={link} at={at} selected={!!selected} />}
       </EdgeLabelRenderer>
       <EdgeToolbar edgeId={id} x={x} y={Math.min(sourceY, targetY, y) - TOOLS_RISE} isVisible={acts.editable && !!selected && !naming} className="dg-tools">
         <ToneRow value={link.tone} onPick={(tone) => void acts.edit([{ op: 'link', ...ends, tone }])} />

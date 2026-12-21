@@ -12,7 +12,7 @@ import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, type RoutedEdge, flipped, 
 import { TourBar, CardActs, cardBeside, CARD_ROOM, ChangedToggle, GroupChips, LensNote, MapKeysHelp, MapSearch, PickedCard, type LensItem } from './mapTools';
 import { hasMarks, mapActOf, type MapAct } from './mapKeys';
 import { hereOf, LENS, titleOfDrawn, useLens, type Lens, type LensActs } from './mapLens';
-import { areaTitle, groupTitle, pileTitle, useMapSearch, usePickedCard, type AreaWords, type MapFound, type MapHit, type Picked } from './projectMap';
+import { DIAGRAM, areaTitle, groupTitle, pileTitle, useMapSearch, usePickedCard, type AreaWords, type DiagramKind, type MapFound, type MapHit, type Picked } from './projectMap';
 
 export const AREA = 'area:';
 export const FILE = 'file:';
@@ -349,8 +349,14 @@ function useMarks(lens: Lens | null, tour: TourOn | null, hits: MapHit[] | null,
   return { lensOn, lensIds, anchors, touring: !!tour?.areas.length, found };
 }
 
-interface CanvasProps { projectId: string; projectName: string; graph: ProjectGraph; view: MapView; onView: (next: MapView) => void; tour: TourOn | null; onTour: () => void }
-export function ProjectCanvas({ projectId, projectName, graph, view, onView, tour, onTour }: CanvasProps) {
+function drawPicked(picked: string | null, onDraw: (kind: DiagramKind, target: string) => void): void {
+  if (!picked || picked.startsWith(FILE)) return;
+  if (picked.startsWith(AREA)) onDraw(DIAGRAM.area, picked.slice(AREA.length));
+  else onDraw(DIAGRAM.flow, picked);
+}
+
+interface CanvasProps { projectId: string; projectName: string; graph: ProjectGraph; view: MapView; onView: (next: MapView) => void; tour: TourOn | null; onTour: () => void; onDraw: (kind: DiagramKind, target: string) => void }
+export function ProjectCanvas({ projectId, projectName, graph, view, onView, tour, onTour, onDraw }: CanvasProps) {
   const t = useT();
   const [full, setFull] = useState(false);
   const index = useMemo(() => indexOf(graph), [graph]);
@@ -419,7 +425,7 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView, tou
         {built && <Aim laid={built.laid} id={tour?.areas[0] && !view.opened.has(tour.areas[0]) ? AREA + tour.areas[0] : view.aim} underNote={!!lens.lens && !view.picked} />}
         <RingScale within={within} />
         {built && <FitTo ids={fitIds} laid={built.laid} />}
-        {view.picked && <PickedCard card={card} words={words} onShow={show} onClose={() => onView({ ...view, picked: null, aim: null })} acts={<CardActs isArea={view.picked.startsWith(AREA)} onPath={() => act('path')} onImpact={() => act('impact')} />} />}
+        {view.picked && <PickedCard card={card} words={words} onShow={show} onClose={() => onView({ ...view, picked: null, aim: null })} acts={<CardActs isArea={view.picked.startsWith(AREA)} isDeclaration={index.areaOfUnit.has(view.picked)} onDraw={() => drawPicked(view.picked, onDraw)} onPath={() => act('path')} onImpact={() => act('impact')} />} />}
         {tour && !lens.lens && tour.total > 0 && <TourBar n={tour.n} total={tour.total} title={areaTitle(tour.title, words)} onStep={tour.onStep} onExit={tour.onExit} />}
         {lens.lens && <LensNote note={lens.lens.note} items={items} chain={lens.lens.kind === LENS.path} onGo={goTo} onClose={lens.clear} />}
         {help && <MapKeysHelp />}

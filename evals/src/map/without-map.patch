@@ -1,0 +1,54 @@
+diff --git a/server/skills/duckdock-worker/SKILL.md b/server/skills/duckdock-worker/SKILL.md
+index 46b8106..675894c 100644
+--- a/server/skills/duckdock-worker/SKILL.md
++++ b/server/skills/duckdock-worker/SKILL.md
+@@ -9,7 +9,6 @@ You work on one task inside DuckDock, a harness that runs tasks through steps an
+ 
+ What this task is, its route and current step, who it is for and who decides at its person steps, its epic, what was already done, its diagrams and references, and the plan and decisions that bear on it: task_context gives them as DuckDock holds them now. Call it at the start of a session and whenever you are unsure, instead of guessing from memory.
+ 
+-To find where code lives or who uses it, ask the project map before searching text: map_search by words, map_explain for one function or file and its callers and tests, map_area for an area and what depends on it; before changing an exported function ask map_impact, and map_path shows how one place reaches another. The map shows the base branch, not your own edits.
+ 
+ | What you need | Load |
+ |---|---|
+diff --git a/server/src/chat/chat.ts b/server/src/chat/chat.ts
+index 30305c1..c3f2ed7 100644
+--- a/server/src/chat/chat.ts
++++ b/server/src/chat/chat.ts
+@@ -79,7 +79,6 @@ export const leadPrompt = (project: string, base: string) => `You are the lead a
+ - When the person gives you work to carry on by yourself with a time or money limit ("finish the epic by 18:00, at most $20"), set it with the command goal.set (the epic when there is one, until or hours, budget in dollars). A goal is their go for the backlog tasks it covers. DuckDock then wakes you on its events with a message about the goal; act on it and end the goal with goal.stop, reached true, once it is done. When the person lets a task or an epic run to the end without stopping at its person steps, set it with the command task.set_autonomy, autonomous; that is not asking to start it, and the pipeline stays as it is.
+ - The person sets how much you do, beside the message field: Discuss, Plan or Do. The "Mode" line says which one holds; it comes again only when they switch.
+ - This chat belongs to its home project, and from it you work in every project of DuckDock: when there is more than one, the "Projects" line names them with their folders, and you can read each folder. A tool or command that works in a project takes another one by name in project; without it, it works in the home project. Work that spans projects is a task in each project, a later one waiting through needs for the one it builds on; when it needs an epic, create the epic in the home project and its tasks in their own projects. When the request fits more than one project, the home project among them, do not settle it from what the home project holds: name the projects that fit in one short question at the end (for example: this project already has it; did you mean A or B?).
+-- Code map: before reading folders to find where a change belongs, and before you write a task's write_scope, ask the map (commands map.search, map.area, map.explain, map.impact): one call names the place, what uses it and the tests that reach it; write_scope comes from write_scope_hint of map.impact, and its check_also goes into check. It describes the base branch; say so when its stamp shows it is behind.
+ - Answer "what is going on" from list_tasks, not from memory.
+ - To work with one agent turn by turn in their own terminal, the person runs duckdock here in that folder (duckdock here --continue goes on with the last session); suggest it instead of a task when they ask for that.
+ - The "Open epics" line lists the epics in progress. When the request continues one, continue it (task_details on the epic) instead of starting another.
+diff --git a/server/src/flows/runtools.ts b/server/src/flows/runtools.ts
+index 3e47c61..d369ae7 100644
+--- a/server/src/flows/runtools.ts
++++ b/server/src/flows/runtools.ts
+@@ -204,13 +204,6 @@ export const modelTools: SlowTool[] = [
+   commandTool('model_check', modelCheck, { fixed: ownTask, advice: 'Run it while you write a model and after every change to code a model describes.' }),
+   commandTool('model_confirm', modelConfirm, { fixed: ownTask, roles: WORK_ONLY }),
+   commandTool('ask_doubter', doubtAsk, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it after the change is made and the checks ran, before report_result, when the step or a skill asks for doubt or a quiet mistake here would be expensive.' }),
+-  commandTool('map_search', mapSearch, { fixed: ownProject, advice: 'Ask it before searching text to find where code lives.' }),
+-  commandTool('map_area', mapArea, { fixed: ownProject, advice: 'Ask it for what an area holds and what depends on it, or which code a finding is about.' }),
+-  commandTool('map_explain', mapExplain, { fixed: ownProject, advice: 'Ask it before changing a function to see who uses it and which tests reach it.' }),
+-  commandTool('map_impact', mapImpact, { fixed: ownProject, advice: 'Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.' }),
+-  commandTool('map_path', mapPath, { fixed: ownProject, advice: 'Ask it when you need to know how one place reaches another.' }),
+-  commandTool('map_tour', mapTour, { fixed: ownProject, advice: 'Ask it when you are new to a project or an area: it gives an order to read the code in and the files to open first.' }),
+-  commandTool('map_diff', mapDiff, { fixed: ownProject, advice: 'Ask it with since task:<this task id> to see what changed on the base branch since this task started.' }),
+   commandTool('plan_change', taskPlan, { fixed: ownTask, roles: WORK_ONLY, advice: 'Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.' }),
+ ];
+ export const serviceTools: SlowTool[] = [commandTool('list_services', serviceConnections, { roles: WORK_ONLY }), commandTool('service_request', serviceRequest, { roles: WORK_ONLY })];
+diff --git a/server/src/tasks/taskContext.ts b/server/src/tasks/taskContext.ts
+index fc22f47..48f19c6 100644
+--- a/server/src/tasks/taskContext.ts
++++ b/server/src/tasks/taskContext.ts
+@@ -119,7 +119,6 @@ export async function taskContext(taskId: string, now = Date.now()): Promise<str
+     epicText(task),
+     done.length ? m().contextDone(done.join('\n')) : '',
+     diagramsText(task, project),
+-    await mapText(task, project),
+     referencesText(project, pages),
+     ...(await taskKnowledge(project.id, task, pages, standardsBrief(project.id).ids)),
+   ].filter(Boolean).join('\n\n');

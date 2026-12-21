@@ -9,13 +9,15 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type LocalReach, type ShutReads } from '../agents/adapters/types.js';
 import { ownPorts } from '../platform/http.js';
-import { isPrivateName } from '../platform/net.js';
+import { isPrivateName, privateAddressesOf } from '../platform/net.js';
+import { isIPv6 } from 'node:net';
 import { m } from '../platform/i18n.js';
+import { touchesGitFolder } from '../platform/pathGuard.js';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { grantedSockets } from '../settings/config.js';
 
-const PROTECTED = [/(^|\/)\.env(\.|$)/, /(^|\/)\.git\//, /(^|\/)id_(rsa|ed25519)/, /\.pem$/];
+const PROTECTED = [/(^|\/)\.env(\.|$)/, /(^|\/)id_(rsa|ed25519)/, /\.pem$/];
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', PATCH_TOOL]);
 export const fileWriters = (): string[] => [...WRITE_TOOLS];
 const HOST_COMMAND_TOOLS = new Set([`${DUCKDOCK_TOOL}start_process`]);
@@ -96,6 +98,16 @@ function pageVerdict(url: unknown, at: Guarded): GuardVerdict {
   if (!verdict.host) return verdict;
   const { name } = hostParts(verdict.host);
   return isLocalName(name) || isPrivateName(name) ? verdict : { allow: false, reason: m().denyPage(verdict.host), page: { host: verdict.host, url: String(url) } };
+}
+const addressHost = (address: string, port: number | null): string => `${isIPv6(address) ? `[${address}]` : address}:${port ?? ''}`;
+export async function pageAddressVerdict(tool: string, input: Record<string, unknown>, at: Guarded): Promise<GuardVerdict | null> {
+  if (!PAGE_TOOLS.has(tool) || !at.hosts) return null;
+  const { name, port } = hostParts(hostOfUrl(input.url));
+  for (const address of await privateAddressesOf(name)) {
+    const verdict = hostVerdict(addressHost(address, port), at);
+    if (!verdict.allow) return verdict;
+  }
+  return null;
 }
 function webVerdict(tool: string, input: Record<string, unknown>, at: Guarded): GuardVerdict | null {
   if (tool === SEARCH_TOOL) return at.hosts ? { allow: false, reason: m().denyWebSearch, search: String(input.query ?? '').trim() } : null;
@@ -246,7 +258,7 @@ function writeVerdict(cwd: string, raw: string): GuardVerdict | null {
   const abs = realOf(resolve(cwd, raw));
   if (!inside(abs, root)) return { allow: false, reason: m().denyOutsideWorktree(raw) };
   const rel = abs.slice(root.length + 1);
-  return PROTECTED.some((re) => re.test(rel)) ? { allow: false, reason: m().denyProtectedPath(rel) } : null;
+  return touchesGitFolder(rel) || PROTECTED.some((re) => re.test(rel)) ? { allow: false, reason: m().denyProtectedPath(rel) } : null;
 }
 
 export interface Guarded { cwd: string; readOnly: boolean; hosts: string[] | null; unreadable?: string[]; shut?: ShutReads; localPorts?: () => number[] }

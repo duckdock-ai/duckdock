@@ -48,8 +48,9 @@ let live = false;
 
 async function noArguments(program: Command) {
   if (bannerFits([])) console.log(`${banner(version())}\n`);
-  if (live && await setupDone() && chatHere()) { await program.parseAsync(['chat'], { from: 'user' }); return; }
-  if (live && await setupDone()) { await program.parseAsync(['dashboard'], { from: 'user' }); return; }
+  const ready = live && await setupDone();
+  if (ready && chatHere()) { await program.parseAsync(['chat'], { from: 'user' }); return; }
+  if (ready) { await program.parseAsync(['dashboard'], { from: 'user' }); return; }
   await firstRun();
 }
 const bare = (argv: string[]) => argv.every((word, at) => word === '--no-color' || word === '--profile' || argv[at - 1] === '--profile');

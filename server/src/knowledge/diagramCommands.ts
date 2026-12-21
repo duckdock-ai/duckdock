@@ -5,7 +5,7 @@ import { CommandError, define } from '../platform/command.js';
 import { getMemory, getProject, getTask, saveMemory, setPageData, taskDiagrams, type MemoryEntry } from '../db.js';
 import { linkedPages } from './links.shared.js';
 import { m } from '../platform/i18n.js';
-import { applyOps, DiagramRefusal, EMPTY_DIAGRAM, ITEM_KINDS, MAX_ID_CHARS, MAX_MARKS, parseDiagram, printDiagram, SHAPES, TONES, type DiagramFault, type DiagramOp } from './diagram.shared.js';
+import { applyOps, DiagramRefusal, EMPTY_DIAGRAM, ITEM_KINDS, MAX_ID_CHARS, MAX_MARKS, parseDiagram, printDiagram, SHAPES, TONES, WEIGHTS, type DiagramFault, type DiagramOp } from './diagram.shared.js';
 import { readJson } from '../platform/stored.js';
 
 const MAX_OPS = 200;
@@ -18,7 +18,7 @@ const op: z.ZodType<DiagramOp> = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add'), kind: z.enum(ITEM_KINDS), title: title.optional(), id: id.optional(), tone: tone.optional(), shape: shape.optional(), group: id.optional() }),
   z.object({ op: z.literal('change'), id, title: title.optional(), tone: tone.nullable().optional(), shape: shape.nullable().optional(), group: id.nullable().optional() }),
   z.object({ op: z.literal('remove'), id }),
-  z.object({ op: z.literal('link'), from: id, to: id, label: z.string().optional(), tone: tone.nullable().optional() }),
+  z.object({ op: z.literal('link'), from: id, to: id, label: z.string().optional(), tone: tone.nullable().optional(), weight: z.union(WEIGHTS.map((one) => z.literal(one))).nullable().optional() }),
   z.object({ op: z.literal('unlink'), from: id, to: id }),
   z.object({ op: z.literal('mark'), n, text: title.optional(), items: z.array(id).optional() }),
   z.object({ op: z.literal('unmark'), n }),
