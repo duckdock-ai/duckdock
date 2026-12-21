@@ -790,6 +790,7 @@ const en: Dict = {
     mapPathNone: (from, to) => `No path between ${from} and ${to}`,
     mapOnPath: (n) => `${n} on the path`,
     mapLensClose: 'Stop highlighting',
+    mapDrawArea: 'Draw as a diagram', mapDrawFlow: 'Draw what it calls', mapDrawAreas: 'Draw the areas',
     mapGoTo: 'Show it on the map',
     findings: 'What is wrong', findNone: 'No findings.', findMore: (n) => `and ${n} more`,
     loopTitle: 'Mutual dependencies', loopAbout: 'Two areas use each other. The weaker side of the loop is shown: that many uses have to go to break it.', loopRow: (n) => counted('en', n, { one: 'use', other: 'uses' }),

@@ -1453,6 +1453,9 @@ export interface Dict {
     mapPathNone: (from: string, to: string) => string;
     mapOnPath: (n: number) => string;
     mapLensClose: string;
+    mapDrawArea: string;
+    mapDrawFlow: string;
+    mapDrawAreas: string;
     mapGoTo: string;
     findings: string;
     findNone: string;

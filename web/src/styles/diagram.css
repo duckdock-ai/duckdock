@@ -125,3 +125,9 @@ button.dg-badge.on { background: var(--color-error); color: var(--color-backgrou
 .diagram .dg-size-line { border-color: var(--color-accent); }
 .diagram .dg-size-grip { width: 8px; height: 8px; border: var(--border-width) solid var(--color-accent); border-radius: 2px; background: var(--color-background-body); }
 .diagram .dg-size-grip.corner { position: absolute; }
+.react-flow__edge-path.dg-weight-1 { stroke-width: 1.25; }
+.react-flow__edge-path.dg-weight-2 { stroke-width: 2.75; }
+.react-flow__edge-path.dg-weight-3 { stroke-width: 4.5; }
+.dg-link-hint { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.dg-canvas { container: diagram / inline-size; }
+@container diagram (max-width: 760px) { .dg-canvas .react-flow__minimap { display: none; } }

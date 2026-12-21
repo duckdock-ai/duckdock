@@ -18,6 +18,8 @@ import { taskDiff } from '../platform/git.js';
 import { pathsOf } from '../models/changeMap.js';
 import { reachableTask } from '../people/taskAccess.js';
 import type { MapIndex } from './mapIndex.js';
+import { DIAGRAM_KIND, flowsOf } from './mapDiagram.js';
+import { drawMapDiagram } from './mapDiagramPages.js';
 import { derivedTour, ONBOARD } from './mapTour.js';
 import { lessonCost, readLesson, writeLesson } from './mapLesson.js';
 import { MAP_NODE } from './mapShapes.shared.js';
@@ -200,6 +202,27 @@ export const mapSeen = define({
   },
 });
 
+export const mapFlows = define({
+  name: 'map.flows',
+  effect: 'read',
+  description: "The main flows of a project's code, found from the map without a model: declarations nothing else calls (entry points) that call the most code, with how many steps their flow has. map.diagram with kind flow draws one.",
+  input: z.object({ project_id: z.string() }),
+  run: async ({ project_id }) => { const { index, stamp } = await ready(project_id); return { stamp, flows: flowsOf(index) }; },
+});
+
+export const mapDiagram = define({
+  name: 'map.diagram',
+  effect: 'write',
+  description: "Draw part of a project's code map as a diagram page in its knowledge: `areas` (the most connected areas and the uses between them, grouped by top folder), `groups` (the top folders), `area` with `target` an area (its files and the areas they use or are used by) or `flow` with `target` a declaration (what it calls, up to twelve steps). The page is redrawn after every update of the map and keeps the positions a person gave its boxes; changes made to it by hand are replaced.",
+  input: z.object({ project_id: z.string(), kind: z.enum(Object.values(DIAGRAM_KIND)), target: z.string().trim().max(MAX_PLACE_CHARS).default('') }),
+  run: async ({ project_id, kind, target }) => {
+    project(project_id);
+    await mapReady(project_id);
+    const page = await drawMapDiagram({ projectId: project_id, kind, target });
+    if (!page) throw new CommandError('not_found', m().mapDiagramMissing(target));
+    return { page_id: page.id, title: page.title };
+  },
+});
 export const mapTour = define({
   name: 'map.tour',
   effect: 'read',
