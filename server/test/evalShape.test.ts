@@ -5,8 +5,8 @@ import { suite } from '../../evals/src/shape/index.js';
 const FULL = 1;
 const contextOf = (given: Partial<GradeContext>): GradeContext => ({ checkout: '', changed: [], delivered: false, route: null, routeEvent: null, answer: '', tasksCreated: 0, tools: {}, drafts: [], made: nothingMade(), calls: null, ...given });
 
-test('the shape suite has the sixteen cases and each grader gives its reference the full score', async () => {
-  expect(suite).toHaveLength(16);
+test('the shape suite has the seventeen cases and each grader gives its reference the full score', async () => {
+  expect(suite).toHaveLength(17);
   for (const one of suite) {
     const graded = await one.grade(contextOf(one.reference.context));
     expect({ id: one.id, score: graded.score, notes: graded.score === FULL ? [] : graded.notes }).toEqual({ id: one.id, score: FULL, notes: [] });

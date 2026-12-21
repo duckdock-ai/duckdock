@@ -141,8 +141,8 @@ function pluginTools(desk: Desk) {
 
 const modeOf = (conversation: Pick<Conversation, 'mode'>): LeadMode => LEAD_MODES.find((mode) => mode === conversation.mode) ?? 'read';
 const MODE_LINES: Record<LeadMode, string> = {
-  read: `Mode: Discuss. What the person asks for in their message you do, giving their words in ${PERSON_ASKED}. A change that is your own idea is not made: it goes on a proposal card the person runs once with Do it.`,
-  ask: `Mode: Plan. What the person asks for in their message you do, giving their words in ${PERSON_ASKED}. Every change that is your own idea you propose with draft; nothing of it is saved until the person saves it.`,
+  read: `Mode: Discuss. What the person asks for in their message you do, giving their words in ${PERSON_ASKED}. For a change that is your own idea, call its tool without ${PERSON_ASKED}: DuckDock does not make it and puts it on a proposal card the person runs once with Do it.`,
+  ask: `Mode: Plan. What the person asks for in their message you do, giving their words in ${PERSON_ASKED}. Every change that is your own idea you propose with draft (a task of your own idea as the command task.create); nothing of it is saved until the person saves it.`,
   auto: 'Mode: Do. You act on your own and still ask before what removes something or belongs to the person.',
 };
 export const modeLine = (conversation: Pick<Conversation, 'mode'>): string => MODE_LINES[modeOf(conversation)];
@@ -185,7 +185,7 @@ function skillTool({ project, tool }: Desk) {
   });
 }
 
-const LEAD_ALWAYS_LOADED = new Set(['list_tasks', 'create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft', LEAD_SKILL_TOOL, ASK_TOOL]);
+const LEAD_ALWAYS_LOADED = new Set(['list_agents', 'list_tasks','create_task', 'update_task', 'task_details', 'waiting_tasks', 'message_task', 'show', 'memory_search', 'memory_read', 'commands', 'command', 'draft', LEAD_SKILL_TOOL, ASK_TOOL]);
 const PLUGIN_DESCRIPTION_CHARS = 1024;
 export const alwaysLoaded = (name: string): boolean => LEAD_ALWAYS_LOADED.has(name);
 export const LEAD_READS = ['Read', 'Grep', 'Glob'];

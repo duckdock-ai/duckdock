@@ -137,7 +137,7 @@ export function taskTools({ project, lead, tool, turn: { sender } }: Desk) {
       return text(taskDetails(t, events, signedBy(sender)));
     }),
 
-    tool('create_task', 'Create a task for a worker agent, in the home project of this chat or in the project you name. Give it a brief of four fields, objective, deliver, write_scope and check, and put everything else the worker needs into the description; together they must stand on their own. It lands in the backlog and waits there until the person starts it.', {
+    tool('create_task', 'Create a task for a worker agent, in the home project of this chat or in the project you name. Use it for every change to files, for reading the person asked for as a result (find out, investigate, review, compare), for anything that needs the web or running code, and for each phase of an epic. Not for a direct question a few places you read answer: answer that in the chat. Not for your own checklist (TodoWrite, TaskCreate). Give it a brief of four fields, objective, deliver, write_scope and check, and put everything else the worker needs into the description; the worker does not see this chat, so together they must stand on their own. It lands in the backlog and waits there until the person starts it.', {
       project: projectField(),
       title: z.string().min(MIN_TASK_TITLE_CHARS),
       ...briefShape,
