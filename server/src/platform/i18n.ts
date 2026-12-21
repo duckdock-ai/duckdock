@@ -769,6 +769,7 @@ The version pull request may be merged only when its checks are green on a head 
   askedReport: 'The worker stopped without a report: DuckDock asked it to report.',
   reportedInText: 'The worker ended with a message and no report_result: its message is the report (reported in text).',
   researchMoved: (small, own, reason) => `The research moved from ${small} to ${own}, the model of its agent, once for this task: ${reason}.`,
+  researchModelUnchecked: (small, own, reason) => `The research ran on ${own}, the model of its agent: DuckDock could not check that the account serves ${small} (${reason}).`,
   researchMovedInput: (reason) => `The first pass of this research ran on a small model and ${reason}. Continue from what it found, check it with your own judgement, and finish with a report that names its sources.`,
   researchReason: { web: 'it read the web, where sources must be weighed', turns: 'it used all its turns', no_report: 'it ended without a report', failed: 'its run failed' },
   noReport: 'The worker left no report although DuckDock asked for one. What was done is seen only from the changes.',

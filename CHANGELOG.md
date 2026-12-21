@@ -7,6 +7,9 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Research that moved to the agent's model stays there after a restart.** DuckDock kept that choice only in memory, so
+  after a restart the task went back to the small model. It now reads the choice from the task's history. When the
+  small model cannot be checked, the task's history says why the research ran on the agent's own model.
 - **A conversation moved during an answer can be undone.** A move asked while the lead agent was answering ran after
   the answer outside the person's changes, so Undo did not know it, and its note said "Moved" before it happened. It now
   runs as the person's own change when the answer ends, and if it can no longer run, the conversation says why.
