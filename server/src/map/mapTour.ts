@@ -4,6 +4,7 @@ import type { MapIndex } from './mapIndex.js';
 import { fitList } from './budget.js';
 import { TEST_PLACE } from './mapSearch.js';
 import { MAP_NODE } from './mapShapes.shared.js';
+import { areaTitle, type AreaWords } from '../models/codeMap.shared.js';
 
 const MAX_STEPS = 12;
 const MAX_READ = 3;
@@ -134,22 +135,22 @@ function readOf(index: MapIndex, area: AreaFacts): string[] {
   return code.sort((a, b) => (score.get(b) ?? 0) - (score.get(a) ?? 0) || a.localeCompare(b)).slice(0, MAX_READ);
 }
 
-const named = (counts: Map<string, number>) => [...counts].sort(([, a], [, b]) => b - a).slice(0, MAX_NAMED).map(([id]) => id);
+const named = (counts: Map<string, number>, words: AreaWords) => [...counts].sort(([, a], [, b]) => b - a).slice(0, MAX_NAMED).map(([id]) => areaTitle(id, words));
 
-function stepOf(index: MapIndex, area: AreaFacts, n: number, lessons: Set<string>): TourStep {
+function stepOf(index: MapIndex, area: AreaFacts, n: number, ask: TourAsk): TourStep {
   const read = readOf(index, area);
   const entry = area.entries.map((id) => index.nodes.get(id)?.name ?? '').find((name) => name && !name.includes(MEMBER_MARK)) ?? '';
-  return { n, title: area.id, about: m().mapTourAbout({ files: area.files.length, units: area.units, uses: named(area.calls), usedBy: named(area.calledBy), entry }), areas: [area.id], read, lesson: read.filter((file) => lessons.has(file)) };
+  return { n, title: area.id, about: m().mapTourAbout({ files: area.files.length, units: area.units, uses: named(area.calls, ask.words), usedBy: named(area.calledBy, ask.words), entry }), areas: [area.id], read, lesson: read.filter((file) => ask.lessons.has(file)) };
 }
 
-export interface TourAsk { goal: string; step: number | undefined; budget: number; lessons: Set<string> }
+export interface TourAsk { goal: string; step: number | undefined; budget: number; lessons: Set<string>; words: AreaWords }
 export function derivedTour(index: MapIndex, ask: TourAsk) {
   const facts = areaFactsOf(index);
   const goal = ask.goal.trim();
   const areas = goal === ONBOARD || !goal ? onboardAreas(facts)
     : goal.startsWith(AREA_GOAL) ? (facts.has(goal.slice(AREA_GOAL.length)) ? aroundArea(facts, goal.slice(AREA_GOAL.length)) : [])
     : goalAreas(index, facts, goal);
-  const steps = areas.flatMap((id, at) => { const area = facts.get(id); return area ? [stepOf(index, area, at + 1, ask.lessons)] : []; });
+  const steps = areas.flatMap((id, at) => { const area = facts.get(id); return area ? [stepOf(index, area, at + 1, ask)] : []; });
   const shown = ask.step ? steps.filter((step) => step.n === ask.step) : steps;
   const part = fitList(shown, ask.budget);
   return { source: TOUR_SOURCE.derived, total: steps.length, steps: part.kept, drift: [] as number[], cut: part.cut };

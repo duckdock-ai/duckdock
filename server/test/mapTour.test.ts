@@ -46,7 +46,7 @@ test('the onboarding tour starts where nothing calls in and walks down to what i
   const tour = await run(mapTour, { project_id: project.id }, operator);
   expect(tour.source).toBe('derived');
   expect(tour.steps.map((step) => step.areas[0])).toEqual(['·/cli', '·/flows', '·/db']);
-  expect(tour.steps[1]?.about).toContain('Used by ·/cli');
+  expect(tour.steps[1]?.about).toContain('Used by cli');
   expect(tour.steps[0]?.read).toEqual(['src/cli/main.ts']);
 });
 

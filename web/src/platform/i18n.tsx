@@ -752,7 +752,7 @@ const en: Dict = {
     mapFind: 'Find in the map', mapFound: (n) => `${n} found`, mapFoundMore: (n) => `${n}+ found`, mapNoMatch: 'No matches', mapFoundHere: (n) => `${n} found here`, mapGroups: 'Groups', mapRootGroup: 'top folder', chipsLess: 'Fewer', mapLines: 'Lines',
     cardUsedBy: (n) => `Used by ${n}`, cardUses: (n) => `Uses ${n}`, cardTests: 'Tests that reach it', cardChanged: (commit, subject) => `Last change ${commit}: ${subject}`, cardInto: 'Called from', cardOutOf: 'Calls into',
     cardFiles: (files, units) => `${counted('en', files, { one: 'file', other: 'files' })} · ${counted('en', units, { one: 'declaration', other: 'declarations' })}`, cardClose: 'Close', cardReading: 'Reading…',
-    mapKeysTitle: 'Keys', mapKeys: { find: 'Find in the map', clear: 'Clear the search, the highlight and the pick', areas: 'Show areas', files: 'Show files', all: 'Show everything', changed: 'Show what changed since your last visit', path: 'Path from the picked card', impact: 'What depends on the picked card' },
+    mapKeysTitle: 'Keys', mapKeys: { find: 'Find in the map', clear: 'Clear the search, the highlight and the pick', areas: 'Show areas', files: 'Show files', all: 'Show everything', changed: 'Show what changed since your last visit', path: 'Path from the picked card', impact: 'What depends on the picked card', tour: 'Start or leave the tour', next: 'Next step of the tour', prev: 'Previous step of the tour' },
     mapChanged: (n) => (n ? `Changed ${n}` : 'Changed'),
     mapChangedTitle: 'Highlight the code changed on the base branch since your last visit',
     mapChangedNone: 'Nothing changed on the base branch since your last visit',

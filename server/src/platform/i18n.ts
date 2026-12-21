@@ -97,6 +97,7 @@ const en: Messages = {
   mapLessonNoFile: (file) => `No file "${file}" on the base branch`,
   mapLessonTooLong: (file) => `"${file}" is too long for one lesson; a lesson reads a file of up to 8,000 tokens`,
   mapLessonUnreadable: 'The model did not answer with a lesson that fits the file; nothing was kept',
+  mapRootFiles: 'root files',
   mapNotBuilt: 'The code map is not built yet',
   viewMissing: 'No such view',
   viewNoProperty: (name, known) => `Tasks have no property “${name}”. They have: ${known}`,

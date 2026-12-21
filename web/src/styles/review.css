@@ -241,7 +241,25 @@
 .map-toggle[aria-pressed="true"] { border-color: var(--color-border-blue); color: var(--color-text-primary); font-weight: 600; }
 .map-toggle:disabled { cursor: default; opacity: 0.55; }
 .map-card-acts { display: flex; flex-wrap: wrap; gap: var(--spacing-2); padding-block-start: var(--spacing-1); }
-.map-lens { inset-block-end: auto; display: block; height: auto; max-width: min(560px, calc(100% - 120px)); padding: var(--spacing-2) var(--spacing-3); padding-inline-end: var(--spacing-6); border: var(--border-width) solid var(--color-border-blue); border-radius: var(--radius-container); background: var(--color-background-popover); box-shadow: var(--shadow-med); overflow-wrap: anywhere; }
+.map-lens { inset-block-end: auto; display: block; height: auto; width: max-content; max-width: min(560px, calc(100% - 120px)); padding: var(--spacing-2) var(--spacing-3); padding-inline-end: var(--spacing-6); border: var(--border-width) solid var(--color-border-blue); border-radius: var(--radius-container); background: var(--color-background-popover); box-shadow: var(--shadow-med); overflow-wrap: anywhere; }
 .map-lens-items { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); margin: var(--spacing-2) 0 0; padding: 0; list-style: none; }
 .map-lens-items.chain li + li::before { content: '→'; margin-inline-end: var(--spacing-2); color: var(--color-text-secondary); }
 .change-canvas .cc-edge.on-path .react-flow__edge-path { stroke: var(--color-accent); stroke-width: 4; opacity: 1; }
+.map-canvas { container-type: inline-size; }
+@container (max-width: 760px) { .change-canvas .react-flow__minimap { display: none; } }
+.tour-panel { gap: var(--spacing-3); }
+.tour-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-2); }
+.tour-dots { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tour-dot { width: 10px; height: 10px; padding: 0; border: var(--border-width) solid var(--color-border-emphasized); border-radius: 999px; background: none; cursor: pointer; }
+.tour-dot.done { background: var(--color-border-emphasized); }
+.tour-dot.on { border-color: var(--color-accent); background: var(--color-accent); }
+.tour-step { display: flex; flex-direction: column; gap: var(--spacing-2); }
+.tour-area { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: 16px; font-weight: 600; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.tour-reads { display: flex; flex-direction: column; gap: var(--spacing-2); margin: 0; padding: 0; list-style: none; }
+.tour-read { display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-1); font-family: var(--font-family-code); font-size: 12px; overflow-wrap: anywhere; }
+.tour-lesson { padding: 1px 8px; border: var(--border-width) solid var(--color-border); border-radius: 999px; background: var(--color-background-card); color: var(--color-text-secondary); font-family: var(--font-family-body, inherit); font-size: 12px; cursor: pointer; }
+.tour-lesson:not(.ask) { border-color: var(--color-accent); color: var(--color-text-primary); }
+.tour-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2); width: 100%; font-family: var(--font-family-body, inherit); }
+.tour-nav { display: flex; justify-content: space-between; gap: var(--spacing-2); padding-block-start: var(--spacing-2); border-block-start: var(--border-width) solid var(--color-border); }
+.tour-bar { display: flex; align-items: center; gap: var(--spacing-3); padding-inline-end: var(--spacing-3); }
+.tour-bar-text { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; overflow-wrap: anywhere; }

@@ -9,10 +9,11 @@ import { FINDING, type Finding, type FindingKind, type ProjectGraph } from '../.
 import { useT, type Dict } from '../platform/i18n';
 import { ModelChart } from './ModelChart';
 import { AREA, CLOSED, ProjectCanvas, type MapView } from './ProjectCanvas';
+import { TourPanel, useTour } from './mapTourPanel';
 import { useCharts } from './charts';
 import { useMapStatus, type MapStatus } from './projectMap';
 
-interface Props { project: Project; tasks: Task[]; onOpenTask: (id: string) => void; notify: (m: string) => void }
+interface Props { project: Project; tasks: Task[]; onOpenTask: (id: string) => void; onOpenFile: (file: string) => void; notify: (m: string) => void }
 
 function Sketch() {
   return (
@@ -132,11 +133,13 @@ function aboutOf(t: Dict, graph: ProjectGraph | null | undefined): string {
   return t.review.mapCounts(new Set(graph.units.map((unit) => areaOf(unit.file).id)).size, new Set(graph.units.map((unit) => unit.file)).size, graph.units.length);
 }
 
-function CodeMap({ projectId, projectName, notify }: { projectId: string; projectName: string; notify: (m: string) => void }) {
+function CodeMap({ projectId, projectName, notify, onOpenFile }: { projectId: string; projectName: string; notify: (m: string) => void; onOpenFile: (file: string) => void }) {
   const t = useT();
   const { status, rebuild } = useMapStatus(projectId);
   const graph = useProjectGraph(projectId, status?.building ? '' : `${status?.head ?? ''} ${status?.took_ms ?? 0}`);
   const [view, setView] = useState<MapView>(CLOSED);
+  const { tourAt, setTourAt, tour, reload, touring } = useTour(projectId);
+  const words = { project: projectName, rootFiles: t.review.rootFiles };
   return (
     <section className="model-chart">
       <header>
@@ -153,8 +156,10 @@ function CodeMap({ projectId, projectName, notify }: { projectId: string; projec
       )}
       {graph?.analysed && (
         <div className="review-map">
-          <ProjectCanvas projectId={projectId} projectName={projectName} graph={graph} view={view} onView={setView} />
-          <Findings graph={graph} onShow={(finding) => setView((was) => shownBy(finding, was))} />
+          <ProjectCanvas projectId={projectId} projectName={projectName} graph={graph} view={view} onView={setView} tour={touring} onTour={() => { setTourAt(1); setView(CLOSED); }} />
+          {tourAt === null
+            ? <Findings graph={graph} onShow={(finding) => setView((was) => shownBy(finding, was))} />
+            : <TourPanel projectId={projectId} tour={tour} at={tourAt} words={words} onStep={setTourAt} onExit={() => setTourAt(null)} onArea={(area) => setView({ opened: new Set(), picked: null, aim: AREA + area })} onOpen={onOpenFile} onWritten={reload} notify={notify} />}
         </div>
       )}
     </section>
@@ -177,7 +182,7 @@ function AnalysisRun({ task, bare, onOpenTask }: { task: Task | undefined; bare:
   );
 }
 
-export function ReviewPage({ project, tasks, onOpenTask, notify }: Props) {
+export function ReviewPage({ project, tasks, onOpenTask, onOpenFile, notify }: Props) {
   const t = useT();
   const { charts } = useCharts(project.id, notify);
   const [checking, setChecking] = useState(false);
@@ -189,7 +194,7 @@ export function ReviewPage({ project, tasks, onOpenTask, notify }: Props) {
   return (
     <div className="review-page">
       <header className="review-head"><div><Text type="large" weight="semibold">{t.review.title}</Text><Text color="secondary">{t.review.pageAbout}</Text></div></header>
-      <CodeMap key={project.id} projectId={project.id} projectName={project.name} notify={notify} />
+      <CodeMap key={project.id} projectId={project.id} projectName={project.name} notify={notify} onOpenFile={onOpenFile} />
       <header className="review-head">
         <div><Text type="large" weight="semibold">{t.review.models}</Text><Text color="secondary">{t.review.about}</Text></div>
         <span className="spacer" />

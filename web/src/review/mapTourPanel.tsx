@@ -5,6 +5,7 @@ import { api } from '../platform/api';
 import { useT } from '../platform/i18n';
 import { LESSON_WRITTEN, type LessonRead } from '../projects/LessonStrip';
 import { areaTitle, type AreaWords } from './projectMap';
+import type { TourOn } from './ProjectCanvas';
 
 export interface TourStep { n: number; title: string; about: string; areas: string[]; read: string[]; lesson: string[] }
 export interface Tour { total: number; steps: TourStep[]; source: string }
@@ -20,6 +21,14 @@ export function useMapTour(projectId: string, on: boolean): { tour: Tour | null;
   }, [projectId, on, round]);
   const reload = useCallback(() => setRound((n) => n + 1), []);
   return { tour: on && got?.of === projectId ? got.tour : null, reload };
+}
+
+export function useTour(projectId: string) {
+  const [tourAt, setTourAt] = useState<number | null>(null);
+  const { tour, reload } = useMapTour(projectId, tourAt !== null);
+  const step = tour?.steps.find((one) => one.n === tourAt) ?? null;
+  const touring: TourOn | null = tourAt === null ? null : { n: step?.n ?? 0, total: tour?.total ?? 0, title: step?.title ?? '', areas: step?.areas ?? [], onStep: (by) => setTourAt((at) => Math.min(Math.max((at ?? 1) + by, 1), tour?.total ?? 1)), onExit: () => setTourAt(null) };
+  return { tourAt, setTourAt, tour, reload, touring };
 }
 
 const LESSON_PHASE = { idle: 'idle', asking: 'asking', writing: 'writing' } as const;

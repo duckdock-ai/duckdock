@@ -1415,7 +1415,7 @@ export interface Dict {
     cardClose: string;
     cardReading: string;
     mapKeysTitle: string;
-    mapKeys: { find: string; clear: string; areas: string; files: string; all: string; changed: string; path: string; impact: string };
+    mapKeys: { find: string; clear: string; areas: string; files: string; all: string; changed: string; path: string; impact: string; tour: string; next: string; prev: string };
     mapChanged: (n: number) => string;
     mapChangedTitle: string;
     mapChangedNone: string;

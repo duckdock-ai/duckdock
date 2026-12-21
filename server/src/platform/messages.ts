@@ -71,6 +71,7 @@ export interface Messages {
   mapLessonNoFile: (file: string) => string;
   mapLessonTooLong: (file: string) => string;
   mapLessonUnreadable: string;
+  mapRootFiles: string;
   mapNotBuilt: string;
   viewMissing: string;
   viewNoProperty: (name: string, known: string) => string;

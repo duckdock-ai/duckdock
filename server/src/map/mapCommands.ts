@@ -206,16 +206,18 @@ export const mapTour = define({
   description: "A reading order through a project's code, built from the map without a model: up to twelve steps, one area each, from the areas where work enters (they call much more than they are called) down to the ones they use. Each step has its area, a line on its size and links, and up to three files to `read` first (`lesson` names those with a lesson written). `goal` is `onboard` (the default: the entry areas, then the most connected ones), `area:<id>` (that area, what it uses, then what calls into it) or words (the areas those words find and what they use). `step` returns one step. The map shows the base branch, not your own edits.",
   input: z.object({ project_id: z.string(), goal: z.string().trim().max(MAX_QUERY_CHARS).default(ONBOARD), step: z.number().int().min(1).max(MAX_STEP).optional(), budget: budgetOf(TOUR_BUDGET) }),
   run: async ({ project_id, goal, step, budget }) => {
-    const { index, stamp } = await ready(project_id);
-    return { stamp, ...derivedTour(index, { goal, step, budget, lessons: mapLessonFiles(project_id) }) };
+    const { found, index, stamp } = await ready(project_id);
+    return { stamp, ...derivedTour(index, { goal, step, budget, lessons: mapLessonFiles(project_id), words: { project: found.name, rootFiles: m().mapRootFiles } }) };
   },
 });
+
+const lessonInput = z.object({ project_id: z.string(), file: z.string().trim().min(1).max(MAX_PLACE_CHARS) });
 
 export const mapLesson = define({
   name: 'map.lesson',
   effect: 'read',
   description: "The lesson written for one file of a project's code map: an overview and the parts of the file, each tied to its lines. `stale` says the file changed after the lesson was written. `lesson: null` when none is written, with `cost`: the tokens a lesson would read and whether the file fits; map.lesson_write writes one.",
-  input: z.object({ project_id: z.string(), file: z.string().trim().min(1).max(MAX_PLACE_CHARS) }),
+  input: lessonInput,
   run: async ({ project_id, file }) => { const found = project(project_id); const lesson = readLesson(project_id, file); return lesson ? { lesson } : { lesson, cost: await lessonCost(found, file) }; },
 });
 
@@ -224,6 +226,6 @@ export const mapLessonWrite = define({
   effect: 'write',
   lead: 'ask',
   description: "Write the lesson for one file of a project's code map with the small model of the code map lessons role: it reads the file from the base branch (up to 8,000 tokens) and keeps an overview and up to ten parts tied to lines that exist in the file. It is paid: ask the person first.",
-  input: z.object({ project_id: z.string(), file: z.string().trim().min(1).max(MAX_PLACE_CHARS) }),
+  input: lessonInput,
   run: async ({ project_id, file }) => { const found = project(project_id); await mapReady(project_id); return { lesson: await writeLesson(found, file) }; },
 });
