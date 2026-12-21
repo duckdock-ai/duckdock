@@ -4,6 +4,7 @@ import { printDiagram, type Diagram } from '../knowledge/diagram.shared.js';
 import { mapIndexOf, type MapIndex } from './mapIndex.js';
 import { areaDiagram, areasDiagram, DIAGRAM_KIND, flowDiagram, groupsDiagram, slugOf, type DiagramKind, type DiagramWords } from './mapDiagram.js';
 import { MAP_NODE } from './mapShapes.shared.js';
+import { areaTitle } from '../models/codeMap.shared.js';
 
 const PAGE_PREFIX = 'map-';
 const PART = '-';
@@ -26,10 +27,9 @@ function drawn(index: MapIndex, kind: DiagramKind, target: string, words: Diagra
   return index.nodes.get(target)?.kind === MAP_NODE.symbol ? flowDiagram(index, target, words) : null;
 }
 
-const titleOf = (kind: DiagramKind, target: string, index: MapIndex): string => {
-  const words = m();
-  if (kind === DIAGRAM_KIND.flow) return words.mapDiagramTitle(kind, index.nodes.get(target)?.name ?? target);
-  return words.mapDiagramTitle(kind, target);
+const titleOf = (kind: DiagramKind, target: string, index: MapIndex, words: DiagramWords): string => {
+  if (kind === DIAGRAM_KIND.flow) return m().mapDiagramTitle(kind, index.nodes.get(target)?.name ?? target);
+  return m().mapDiagramTitle(kind, areaTitle(target, words.area));
 };
 
 export interface DrawAsk { projectId: string; kind: DiagramKind; target: string }
@@ -37,11 +37,12 @@ export async function drawMapDiagram(ask: DrawAsk): Promise<MemoryEntry | null> 
   const project = getProject(ask.projectId);
   if (!project) return null;
   const index = await mapIndexOf(ask.projectId);
-  const diagram = drawn(index, ask.kind, ask.target, wordsOf(project.name, mapStateOf(ask.projectId)?.head ?? ''));
+  const words = wordsOf(project.name, mapStateOf(ask.projectId)?.head ?? '');
+  const diagram = drawn(index, ask.kind, ask.target, words);
   if (!diagram) return null;
   const id = mapPageId(ask.projectId, ask.kind, ask.target);
   const existing = getMemory(id);
-  const page = { project_id: ask.projectId, kind: 'diagram' as const, title: titleOf(ask.kind, ask.target, index), body: printDiagram(diagram), author: AUTHOR, origin: 'dock' as const, accepted: true };
+  const page = { project_id: ask.projectId, kind: 'diagram' as const, title: titleOf(ask.kind, ask.target, index, words), body: printDiagram(diagram), author: AUTHOR, origin: 'dock' as const, accepted: true };
   const saved = existing ? saveMemory({ ...page, id }) : saveMemory({ ...page, as: id });
   if (!existing) setPageData(saved.id, { layout: EMPTY_LAYOUT });
   return saved;
@@ -49,7 +50,7 @@ export async function drawMapDiagram(ask: DrawAsk): Promise<MemoryEntry | null> 
 
 function targetsOf(index: MapIndex, kind: DiagramKind): string[] {
   if (kind === DIAGRAM_KIND.area) return [...new Set([...index.nodes.values()].map((node) => node.area))];
-  if (kind === DIAGRAM_KIND.flow) return [...index.nodes.values()].filter((node) => node.kind === MAP_NODE.symbol && node.entry).map((node) => node.id);
+  if (kind === DIAGRAM_KIND.flow) return [...index.nodes.values()].filter((node) => node.kind === MAP_NODE.symbol).map((node) => node.id);
   return [''];
 }
 

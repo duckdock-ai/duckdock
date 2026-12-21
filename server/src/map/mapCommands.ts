@@ -213,7 +213,7 @@ export const mapFlows = define({
 export const mapDiagram = define({
   name: 'map.diagram',
   effect: 'write',
-  description: "Draw part of a project's code map as a diagram page in its knowledge: `areas` (the areas and the uses between them, grouped by top folder), `groups` (the top folders), `area` with `target` an area (its files and the areas they use or are used by) or `flow` with `target` a declaration (what it calls, up to twelve steps). The page is redrawn after every update of the map and keeps the positions a person gave its boxes; changes made to it by hand are replaced.",
+  description: "Draw part of a project's code map as a diagram page in its knowledge: `areas` (the most connected areas and the uses between them, grouped by top folder), `groups` (the top folders), `area` with `target` an area (its files and the areas they use or are used by) or `flow` with `target` a declaration (what it calls, up to twelve steps). The page is redrawn after every update of the map and keeps the positions a person gave its boxes; changes made to it by hand are replaced.",
   input: z.object({ project_id: z.string(), kind: z.enum(Object.values(DIAGRAM_KIND)), target: z.string().trim().max(MAX_PLACE_CHARS).default('') }),
   run: async ({ project_id, kind, target }) => {
     project(project_id);

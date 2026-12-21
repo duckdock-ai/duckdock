@@ -68,6 +68,10 @@ export { areaTitle } from '../../../server/src/models/codeMap.shared';
 export const groupTitle = (group: string, words: AreaWords): string => (group === WHOLE ? words.project : group);
 export const pileTitle = (name: string, words: AreaWords): string => (name === WHOLE ? words.rootFiles : name);
 
+export const DIAGRAM = { areas: 'areas', area: 'area', flow: 'flow' } as const;
+export type DiagramKind = (typeof DIAGRAM)[keyof typeof DIAGRAM];
+export const drawDiagram = (projectId: string, kind: DiagramKind, target: string) => api<{ page_id: string; title: string }>(`/projects/${projectId}/map/diagram`, 'POST', { kind, target });
+
 export interface MapDiffed { commits: number; files: number; ids: string[] }
 export function useMapDiff(projectId: string): MapDiffed | null {
   const [got, setGot] = useState<{ of: string; diff: MapDiffed | null } | null>(null);

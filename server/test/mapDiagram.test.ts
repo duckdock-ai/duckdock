@@ -30,14 +30,14 @@ test('the areas of the map become a diagram page with their uses, saying it is b
   const diagram = bodyOf(drawn.page_id);
   expect(diagram.items.filter((item) => item.kind === 'block').map((item) => item.title).sort()).toEqual(['cli', 'db', 'flows']);
   expect(diagram.links).toHaveLength(2);
-  expect(diagram.items.find((item) => item.kind === 'note')?.title).toContain('redrawn after every update');
+  expect(diagram.items.find((item) => item.kind === 'note')?.title).toContain('redrawn when the map updates');
 });
 
 test('a flow starts at an entry point and follows what it calls', async () => {
   const flows = await run(mapFlows, { project_id: project.id }, operator);
   expect(flows.flows[0]).toMatchObject({ id: 'src/cli/main.ts#main', steps: 3 });
   const drawn = await run(mapDiagram, { project_id: project.id, kind: 'flow', target: 'src/cli/main.ts#main' }, operator);
-  expect(bodyOf(drawn.page_id).items.filter((item) => item.kind === 'block').map((item) => item.title)).toEqual(['1. main', '2. runFlow', '3. saveOrder']);
+  expect(bodyOf(drawn.page_id).items.filter((item) => item.kind === 'block').map((item) => item.title).sort()).toEqual(['1. main', '2. runFlow', '3. saveOrder']);
 });
 
 test('an update of the map redraws the page and keeps the positions a person gave its boxes', async () => {

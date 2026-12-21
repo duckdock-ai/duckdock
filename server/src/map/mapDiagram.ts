@@ -9,9 +9,9 @@ import { MAP_NODE } from './mapShapes.shared.js';
 
 export const DIAGRAM_KIND = { areas: 'areas', groups: 'groups', area: 'area', flow: 'flow' } as const;
 export type DiagramKind = (typeof DIAGRAM_KIND)[keyof typeof DIAGRAM_KIND];
-const MAX_AREAS = 60;
+const MAX_AREAS = 24;
 const MAX_FILES = 60;
-const MAX_LINKS = 150;
+const MAX_LINKS = 60;
 const MAX_FLOWS = 8;
 const FLOW = { steps: 12, depth: 6 } as const;
 const SLUG_CHARS = 10;
@@ -115,7 +115,8 @@ export function flowDiagram(index: MapIndex, entry: string, words: DiagramWords)
 
 const MEMBER_MARK = '.';
 export function flowsOf(index: MapIndex): { id: string; name: string; area: string; steps: number }[] {
-  const entries = [...index.nodes.values()].filter((node) => node.kind === MAP_NODE.symbol && node.entry && !node.name.includes(MEMBER_MARK) && !TEST_PLACE.test(node.file));
+  const called = new Set(index.edges.filter((edge) => edge.kind === FLOW_EDGE && !TEST_PLACE.test(index.nodes.get(edge.from_id)?.file ?? '')).map((edge) => edge.to_id));
+  const entries = [...index.nodes.values()].filter((node) => node.kind === MAP_NODE.symbol && !called.has(node.id) && !node.name.includes(MEMBER_MARK) && !TEST_PLACE.test(node.file));
   return entries.map((node) => ({ id: node.id, name: node.name, area: node.area, steps: flowSteps(index, node.id).steps.length }))
     .filter((flow) => flow.steps > 1).sort((a, b) => b.steps - a.steps || a.id.localeCompare(b.id)).slice(0, MAX_FLOWS);
 }

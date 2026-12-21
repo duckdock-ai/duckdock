@@ -88,7 +88,7 @@ const en: Messages = {
   mapPlaceMissing: (place) => `No area, folder or file "${place}" in the code map`,
   mapImpactNoTargets: 'Name at least one place in the code, or a task that changed files',
   mapNothingSeen: 'There is no earlier visit to compare with yet: name a commit in since',
-  mapDiagramNote: (head) => `Built from the code of the base branch at ${head} and redrawn after every update of the map: changes made here by hand are replaced. Keep notes in a diagram of your own.`,
+  mapDiagramNote: (head) => `Drawn from the code at ${head} and redrawn when the map updates: edits here are replaced; keep notes in your own diagram.`,
   mapDiagramUses: (n) => counted('en', n, { one: 'use', other: 'uses' }),
   mapDiagramOutside: 'outside:',
   mapDiagramTitle: (kind, name) => ({ areas: 'Code map: areas and their links', groups: 'Code map: top folders and their links', area: `Code map: inside ${name}`, flow: `Code map: what ${name} calls` })[kind],
