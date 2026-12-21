@@ -697,6 +697,18 @@ The version pull request may be merged only when its checks are green on a head 
   systemProblemTitle: (n) => `One cause stopped ${counted('en', n, enWords.tasks)}`,
   startingAgent: 'Starting agent',
   thinking: 'Thinking',
+  doingTool: {
+    read: (what) => (what ? `Reading ${what}` : 'Reading files'),
+    edit: (what) => (what ? `Editing ${what}` : 'Editing files'),
+    run: (what) => (what ? `Running ${what}` : 'Running a command'),
+    search: (what) => (what ? `Searching for ${what}` : 'Searching the code'),
+    web: 'Reading the web',
+    helper: 'Working with a helper',
+    plan: 'Planning the steps',
+    report: 'Writing the report',
+    knowledge: 'Looking in the project knowledge',
+    other: (tool) => `Using ${tool}`,
+  },
 
   verdictAsk: 'When you finish, give the verdict by calling the submit_review tool (duckdock): the pipeline moves on by that call. If you have no such tool, end your reply with exactly `VERDICT: PASS` or `VERDICT: CHANGES` on the last line.',
   reviewTools: 'DuckDock tools for this stage: submit_review — the verdict and findings (required, once, at the end); ask_operator — a question for the operator when the work cannot be judged without their decision; propose_task — propose a separate task for later.',

@@ -370,8 +370,7 @@ const en: Dict = {
     elsewhereHint: 'Tasks of this project that are part of an epic another project holds',
     noWork: 'No tasks yet. Ask the lead in the chat to plan the work.',
     agents: 'Agents now',
-   
-    agentsHint: (running, slots) => `${running} of ${slots} places taken`,
+    agentsHint: (running, slots) => `${running} of ${slots} agents working`,
     dock: 'DuckDock',
     exists: 'What exists',
     existsHint: 'From the project knowledge',
@@ -950,7 +949,7 @@ const en: Dict = {
     tabPipelines: 'Pipelines',
     agents: 'Agents',
     offline: (command) => <>No connection to the DuckDock server: what you see may be out of date. Start the server with {command} in the project folder and this page will reconnect on its own.</>,
-    slots: (busy, total) => `Slots ${busy}/${total}`,
+    slots: (busy, total) => `${busy} of ${total} agents working`,
     addProject: 'Add project',
   },
   moves: {

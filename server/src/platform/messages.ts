@@ -683,6 +683,7 @@ export interface Messages {
   systemProblemTitle: (n: number) => string;
   startingAgent: string;
   thinking: string;
+  doingTool: { read: (what: string) => string; edit: (what: string) => string; run: (what: string) => string; search: (what: string) => string; web: string; helper: string; plan: string; report: string; knowledge: string; other: (tool: string) => string };
   verdictAsk: string;
   reviewTools: string;
   workTools: string;
