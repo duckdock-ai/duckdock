@@ -50,6 +50,7 @@ export const mapNodes = sqliteTable('map_node', {
     area: text().notNull(),
     starts: text().notNull().default(''),
     hash: text().notNull().default(''),
+    words: text().notNull().default(''),
 }, (table) => [
   primaryKey({ columns: [table.project_id, table.id] }),
   index('map_node_file').on(table.project_id, table.file),

@@ -14,10 +14,12 @@ const SMALL_BUDGET = 200;
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-map-search-'));
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 const files: Record<string, string> = {
-  'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext' }, include: ['src', 'test'] }),
+  'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext' }, include: ['src', 'test', 'test-d'] }),
   'src/db/store.ts': "export function saveOrder(value: string): string {\n  return value.trim();\n}\n",
   'src/flows/run.ts': "import { saveOrder } from '../db/store.js';\n\nexport function runFlow(input: string): string {\n  return saveOrder(input);\n}\n",
   'src/flows/other.ts': "export function runFlow(): number {\n  return 1;\n}\n",
+  'src/db/ids.ts': "export function newId(): string {\n  return crypto.randomUUID().replaceAll('-', '').slice(0, 24);\n}\n",
+  'test-d/store.test-d.ts': "import { saveOrder } from '../src/db/store.js';\n\nexport const typed: string = saveOrder('x');\n",
   'test/store.test.ts': "import { saveOrder } from '../src/db/store.js';\n\nexport function checkSaveOrder(): string {\n  return saveOrder(' a ');\n}\n",
   ...Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`src/many/item${i}.ts`, `export function itemNumber${i}(): number {\n  return ${i};\n}\n`])),
 };
@@ -54,8 +56,8 @@ test('an answer stays inside its budget and says how much it left out', async ()
 test('explain names who calls a function and the tests that reach it, and where to read', async () => {
   const explained = await run(mapExplain, { project_id: project.id, node: 'src/db/store.ts:saveOrder' }, operator);
   if (!explained.found) throw new Error('saveOrder was not found');
-  expect(explained.used_by.map((link) => link.id).sort()).toEqual(['src/flows/run.ts#runFlow', 'test/store.test.ts#checkSaveOrder']);
-  expect(explained.tests).toEqual(['test/store.test.ts']);
+  expect(explained.used_by.map((link) => link.id).sort()).toEqual(['src/flows/run.ts#runFlow', 'test-d/store.test-d.ts#typed', 'test/store.test.ts#checkSaveOrder']);
+  expect(explained.tests.sort()).toEqual(['test-d/store.test-d.ts', 'test/store.test.ts']);
   expect(explained.read).toBe('src/db/store.ts:1-3');
 });
 
@@ -69,7 +71,17 @@ test('a name two places share is answered with the places to choose from', async
 test('an area card lists its files, the areas that call into it and its tests', async () => {
   const card = await run(mapArea, { project_id: project.id, area: 'src/db' }, operator);
   if (!('files' in card)) throw new Error('no area card');
-  expect(card.files).toEqual([{ path: 'src/db/store.ts', units: 1 }]);
-  expect(card.in.map((crossing) => crossing.area).sort()).toEqual(['test/·', '·/flows']);
-  expect(card.tests).toEqual(['test/store.test.ts']);
+  expect(card.files.map((file) => file.path).sort()).toEqual(['src/db/ids.ts', 'src/db/store.ts']);
+  expect(card.in.map((crossing) => crossing.area).sort()).toEqual(['test-d/·', 'test/·', '·/flows']);
+  expect(card.tests.sort()).toEqual(['test-d/store.test-d.ts', 'test/store.test.ts']);
+});
+
+test('words used inside a function find it when its name does not say them', async () => {
+  const found = await run(mapSearch, { project_id: project.id, query: 'random uuid slice' }, operator);
+  expect(found.hits[0]?.id).toBe('src/db/ids.ts#newId');
+});
+
+test('type tests in test-d folders also come after the code', async () => {
+  const found = await run(mapSearch, { project_id: project.id, query: 'save order' }, operator);
+  expect(found.hits.findIndex((hit) => hit.id.startsWith('test-d/'))).toBeGreaterThan(found.hits.findIndex((hit) => hit.id === 'src/db/store.ts#saveOrder'));
 });

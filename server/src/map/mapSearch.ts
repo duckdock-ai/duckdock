@@ -1,5 +1,4 @@
 import type { MapEdgeRow, MapNodeRow } from '../db.js';
-import { TEST_FILE } from '../models/projectGraph.js';
 import type { EdgeType } from './mapTypes.shared.js';
 import type { MapIndex } from './mapIndex.js';
 import type { SearchResult } from './search.js';
@@ -13,6 +12,7 @@ const DEFAULT_EDGE_WEIGHT = 0.5;
 const STRONG = 1;
 const MEDIUM = 0.7;
 const WEAK = 0.35;
+export const TEST_PLACE = /(^|\/)(test|tests|__tests__|test-d|spec)\/|\.(test|spec|test-d)\.[cm]?[jt]sx?$/;
 const TEST_WORD = /\btests?\b|\bspec\b/i;
 const EDGE_WEIGHTS: Partial<Record<EdgeType, number>> = { calls: STRONG, contains: MEDIUM, inherits: MEDIUM, implements: MEDIUM, imports: WEAK, tested_by: WEAK, documents: WEAK, depends_on: WEAK };
 const BUILT_WEIGHTS: Partial<Record<EdgeType, number>> = { contains: 1, imports: 0.7, calls: 0.8 };
@@ -33,7 +33,7 @@ function whyOf(result: SearchResult): string {
 
 function testsLast(results: SearchResult[], index: MapIndex, query: string): SearchResult[] {
   if (TEST_WORD.test(query)) return results;
-  const isTest = (result: SearchResult) => TEST_FILE.test(index.nodes.get(result.nodeId)?.file ?? '');
+  const isTest = (result: SearchResult) => TEST_PLACE.test(index.nodes.get(result.nodeId)?.file ?? '');
   return [...results.filter((result) => !isTest(result)), ...results.filter(isTest)];
 }
 
