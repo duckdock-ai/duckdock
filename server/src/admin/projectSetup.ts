@@ -56,6 +56,7 @@ async function repoOf(from: Source, actor: Actor, name = ''): Promise<{ repo_pat
 
 export const projectCreate = define({
   name: 'project.create',
+  grants: true,
   effect: 'write',
   description: 'Create a project. Every field is optional; the project settings change later. `clone` is an address or a GitHub owner/name to clone; `connection` (a working GitHub or GitLab connection for that host, from source.hosts) signs the clone, so a private repository needs no login on this machine. `repo_path` is a folder on this machine: a repository is used as it is; a plain folder stays without git, and DuckDock keeps the history of its changes in its own data, so the diff, accepting and rolling back work the same; `init` makes the plain folder a repository instead. Without a folder or a clone (or with `own: true`) the project has no folder of the person: DuckDock keeps its files itself, and `files` (each a path inside the project and its content in base64) are put there and committed. `goal` is what the person wants to work on, in their words. With `greet: true` or a goal, when a person creates the project, the lead agent greets them in its chat and proposes first steps (toward the goal when there is one); it needs a working model connection. A new project has no pipeline: each task goes to one agent chosen for it. The name is the folder name unless given.',
   input: z.object({ ...source, name: z.string().optional(), slots: z.number().optional(), goal: z.string().optional(), greet: z.boolean().optional() }),

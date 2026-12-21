@@ -22,9 +22,13 @@ version is cut is in `RELEASING.md`.
 - **What you type is saved when you act at once.** A task description typed and sent straight away with Start or
   To backlog was saved empty, and the same could happen to an agent's rules and to edits in a task or a knowledge page.
   The text is now saved the moment you press a button or leave the editor.
+- **Files DuckDock places in a repository stay where they belong.** The files of a new project and the files carried
+  into a task's copy are checked more strictly, and DuckDock's own commits of them run nothing the repository sets.
 
 ### Changed
 
+- **The lead agent asks before it creates a project.** Making a project can link a folder of this machine, clone a
+  repository or commit files, so the lead agent now asks you each time, as it does for importing one.
 - **Auto doesn't stop work to ask about addresses.** Under Auto the shell reaches the public internet without a
   question (installing packages, downloading files), and each address is listed under Ran without asking. The private
   network stays closed: this machine, private ranges, link-local and cloud metadata addresses and the like are refused,

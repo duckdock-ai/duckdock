@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { keepFolder } from './folderHistory.js';
-import { asDuckDock, git, gitWith, inTurn, TRIALS_HOME, WORKTREES_HOME } from './gitRun.js';
+import { asDuckDock, git, gitPlacing, gitWith, inTurn, TRIALS_HOME, WORKTREES_HOME } from './gitRun.js';
 import { forgetStepStart } from './stepStart.js';
 import { m } from './i18n.js';
 import { DAY_MS, SECOND_MS } from './units.js';
@@ -208,7 +208,7 @@ export async function undoMerge(project: GitProject, task: GitTask): Promise<voi
   await onBranchAndClean(project, deliveryOf(task)?.into ?? project.base_branch);
   try {
     await revertDelivery(project, task);
-    await git(project.repo_path, 'commit', '--quiet', '-m', `${undoneAs(task)} ${task.title}`);
+    await gitPlacing(project.repo_path, {}, ['commit', '--quiet', '-m', `${undoneAs(task)} ${task.title}`]);
   } catch {
     await git(project.repo_path, 'revert', '--abort').catch(() => {});
     throw new MergeConflict(m().undoConflict(deliveryOf(task)?.into ?? project.base_branch));
