@@ -23,6 +23,7 @@ const KNOWN: Record<string, string> = {
   'services/hostCommands.ts': 'gh and other host programs with fixed arguments',
   'platform/machine.ts': 'vm_stat, sysctl, nvidia-smi and PowerShell Get-CimInstance for the memory and the graphics of the machine, fixed arguments',
   'local/archive.ts': 'tar unpacks a pinned engine archive after its sha256 is checked, into a fresh folder that is then checked for links leaving it',
+  'local/server.ts': 'runs the installed engine as the local model server, without the keys of DuckDock\'s environment, held as a child the server stops',
   'local/engine.ts': 'runs llama-server --version of an engine just unpacked from a pinned archive, without the keys of DuckDock\'s environment',
   'agents/connections.ts': 'version and sign-in checks of agent programs',
   'people/auth.ts': 'sign-in programs the operator starts',

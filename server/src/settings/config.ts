@@ -35,6 +35,7 @@ const DEFAULT_REMEMBER_INTERVAL = 0;
 const SETUP_LATER = 'setup_later';
 const UPDATE_CHECK = 'desktop_update_check';
 const UPDATE_PREVIEW = 'desktop_update_preview';
+export const LOCAL_ENGINE = 'local_engine';
 const REQUEST_CAPTURE = 'model_request_capture';
 const DEFAULT_OWN_STEPS = 4;
 const AGENT_LOOPS = 'agent_max_loops';
@@ -82,6 +83,7 @@ export const SETTINGS: Setting[] = [
   { key: EMBED_MODEL, description: 'Model that turns knowledge into vectors for search by meaning, as the connection names it (for example bge-m3, which finds a page written in another language than the question). Empty means search by words only. Changed with knowledge.vectors, which checks the model with a real request first.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: EMBED_CONNECTION, description: 'Connection (id) whose OpenAI-compatible API turns knowledge into vectors. A connection that is not on this machine sends the text of the knowledge to that service. Changed with knowledge.vectors.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: SETUP_LATER, bookkeeping: true, description: 'Whether the first-run introduction is finished or put away: off opens it (welcome, how DuckDock works, connecting a model, the first project, the first piece of work) over the interface; on leaves only the setup list in Settings → General.', value: z.enum(['on', 'off']), fallback: 'off' },
+  { key: LOCAL_ENGINE, description: 'Whether the engine that runs downloaded models on this computer starts with DuckDock: on after local.start, off after local.stop, which frees all the memory the models held.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: UPDATE_CHECK, description: 'Whether the desktop app looks for a new version by itself: a short while after it starts, then every hour. on or off; off leaves only Check for updates in Settings and in the menu bar or tray menu.', value: z.enum(['on', 'off']), fallback: 'on' },
   { key: UPDATE_PREVIEW, description: 'Whether the desktop app is offered preview versions: on also offers the canary builds of main, published as pre-releases about once a day and tested less; off (the default) offers only published stable versions.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: MODEL_ROLES.lead.connection, description: 'Account (connection id) the lead agent and the writing help run on; empty picks the first working account in the order they were added, so the one connected first, usually in the first-run introduction, leads.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
