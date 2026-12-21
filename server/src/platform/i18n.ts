@@ -1141,6 +1141,7 @@ The version pull request may be merged only when its checks are green on a head 
   marketplaceTaken: (name: string) => `The marketplace "${name}" is already added.`,
   standardSourceUnsupported: (plugin: string, type: string) => `The plugin "${plugin}" comes from a "${type}" source; DuckDock installs from paths and git for now.`,
   standardPathMissing: (plugin: string, path: string) => `The plugin "${plugin}" has no folder ${path}.`,
+  standardNameNotAFolder: (name: string) => `"${name}" cannot name a folder: a marketplace name, a plugin name and a version must each be one plain name, not ".", ".." or ".git".`,
   standardPluginMissing: (plugin: string, market: string) => `The marketplace "${market}" has no plugin "${plugin}".`,
   standardInstalled: (id: string) => `The plugin ${id} is already installed.`,
   standardMissing: (id: string) => `The plugin ${id} is not installed.`,

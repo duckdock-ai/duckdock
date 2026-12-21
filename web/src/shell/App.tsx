@@ -1,6 +1,6 @@
 import { Activity, StatusLine, WorkingDucks } from './StatusLine';
 import type { LocalJob } from '../../../server/src/local/local.shared';
-import { LOCAL_JOB_CHANGED, LOCAL_SERVER_CHANGED } from '../settings/localHooks';
+import { LOCAL_JOB_CHANGED, LOCAL_JOB_REMOVED, LOCAL_SERVER_CHANGED } from '../settings/localHooks';
 import '../tasks/Release';
 import '../flows/Triggers';
 import '../flows/Webhooks';
@@ -83,7 +83,7 @@ import { TaskPanel } from '../tasks/TaskPanel';
 import { Rail, setupStamp } from './Rail';
 import { Sidebar, useSidebar, WhereAgentsRun } from './Sidebar';
 import { askNewTask } from '../platform/newTask';
-import { LIST, refreshList } from '../platform/lists';
+import { LIST, refreshList, refreshLists } from '../platform/lists';
 
 
 const TOAST_MS = 12000;
@@ -131,7 +131,9 @@ function streamHandlers(setState: (change: (s: State | null) => State | null) =>
     snoozes: announces(SNOOZES_CHANGED),
     asks: () => { void refreshList(LIST.asks); announces(ASKS_CHANGED)(); },
     local_job: ({ job }) => window.dispatchEvent(new CustomEvent<LocalJob>(LOCAL_JOB_CHANGED, { detail: job })),
+    local_job_removed: ({ id }) => window.dispatchEvent(new CustomEvent<string>(LOCAL_JOB_REMOVED, { detail: id })),
     local_server: () => window.dispatchEvent(new Event(LOCAL_SERVER_CHANGED)),
+    improve: () => { void refreshList(LIST.improvements); void refreshList(LIST.checks); void refreshList(LIST.problems); },
   };
 }
 type Go = (change: Partial<Route>, replace?: boolean) => void;
@@ -180,7 +182,12 @@ function useServerState(signedIn: boolean, notify: Notify, reloadSession: () => 
       const event = received<StreamedEntities>(JSON.parse(m.data));
       if (event) deliver(handlers, event);
     };
-    es.onopen = () => { setOnline(true); void load(); window.dispatchEvent(new Event('duckdock-online')); };
+    let opened = false;
+    es.onopen = () => {
+      setOnline(true); void load(); window.dispatchEvent(new Event('duckdock-online'));
+      if (opened) void refreshLists();
+      opened = true;
+    };
     es.onerror = () => { setOnline(false); void reloadSession(); };
     return () => es.close();
   }, [load, signedIn, reloadSession]);
@@ -331,12 +338,13 @@ function Navigation({ state, project, tasks, view, me, session, layout, notices,
 
 const unlessSidebar = (sidebarOpen: boolean, node: ReactNode): ReactNode => (sidebarOpen ? null : node);
 
-interface ChatAt { project: string; conversation: string | null }
+interface ChatAt { project: string; conversation: string | null; from: string | undefined }
 function useChatPlace(project: Project | undefined, state: State | null, layout: Layout, setLayout: (next: Layout) => void, notify: Notify) {
-  const [at, setAt] = useState<ChatAt | null>(null);
+  const [opened, setAt] = useState<ChatAt | null>(null);
+  const at = opened && opened.from === project?.id ? opened : null;
   const chatProject = (at && state?.projects.find((p) => p.id === at.project)) || project;
   const open = (projectId: string, conversation: string | null) => {
-    const shown = () => { setAt({ project: projectId, conversation }); if (layout === 'panel') setLayout('split'); };
+    const shown = () => { setAt({ project: projectId, conversation, from: project?.id }); if (layout === 'panel') setLayout('split'); };
     if (!conversation) { shown(); return; }
     api(`/projects/${projectId}/conversations/${conversation}/open`, 'POST').then(shown).catch((e: Error) => notify(e.message));
   };

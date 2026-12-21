@@ -23,7 +23,9 @@ export const staysInside = (path: string): boolean => {
   return parts.length > 0 && !parts.some((part) => part === PARENT || isGitFolderName(part));
 };
 
-const isLink = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+export const isOneName = (name: string): boolean => staysInside(name) && pathParts(name).join('/') === name && pathParts(name).length === 1;
+
+const isLink =(path: string) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
 
 export function placeInside(folder: string, path: string): string | null {
   if (!staysInside(path)) return null;

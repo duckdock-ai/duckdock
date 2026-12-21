@@ -13,7 +13,7 @@ export const INTRO_AGAIN = 'duckdock-intro-again';
 type Check = { at: 'running' } | { at: 'done'; result: SetupChecked };
 export type SetupAction = { label: string; run: () => void } | null;
 
-const setupQuery = (stamp: string) => listQuery(LIST.setup, [stamp], () => api<SetupStatus>('/setup').catch(() => null));
+const setupQuery = (stamp: string) => listQuery(LIST.setup, [], () => api<SetupStatus>('/setup'), stamp);
 const reloadSetup = () => { void refreshList(LIST.setup); };
 const recheckSetup = () => { api<SetupStatus>(`/setup?${RECHECK_QUERY}`).catch(() => null).finally(reloadSetup); };
 
