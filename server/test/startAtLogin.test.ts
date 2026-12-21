@@ -1,8 +1,9 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, realpathSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOGIN_STARTS, installRootOf, launchRootOf, runningPid, RUN_FILE, type Launch } from '../src/admin/startAtLogin.js';
+import { checksumOf, pointCurrent, pruneVersions } from '../../cli/src/lib/bundle.js';
 
 const work = realpathSync(mkdtempSync(join(tmpdir(), 'duckdock-start-at-login-')));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
@@ -68,4 +69,22 @@ test('an installed copy starts through the current link, so an update does not c
   expect(installRootOf(join(root, 'versions', '0.1.0'))).toBe(root);
   expect(launchRootOf(join(root, 'current'))).toBe(join(root, 'current'));
   expect(installRootOf(join(work, 'app'))).toBeNull();
+});
+
+test('an update points current at the new version and keeps one earlier version', () => {
+  const root = join(work, 'update');
+  for (const version of ['0.1.0', '0.2.0', '0.3.0']) mkdirSync(join(root, 'versions', version), { recursive: true });
+  pointCurrent(root, '0.2.0');
+  pointCurrent(root, '0.3.0');
+  expect(readlinkSync(join(root, 'current'))).toBe(join('versions', '0.3.0'));
+  pruneVersions(root, '0.3.0');
+  const left = readdirSync(join(root, 'versions'));
+  expect(left).toHaveLength(2);
+  expect(left).toContain('0.3.0');
+});
+
+test('the checksum of the bundle is read from the release list, with or without the binary mark', () => {
+  const sums = 'abc123  DuckDock-Linux.AppImage\nDEF456 *DuckDock-source.tar.gz\n';
+  expect(checksumOf(sums, 'DuckDock-source.tar.gz')).toBe('def456');
+  expect(checksumOf(sums, 'missing.tar.gz')).toBeNull();
 });

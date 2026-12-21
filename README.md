@@ -56,6 +56,43 @@ local Ollama or LM Studio.
 
 ## Install
 
+### From the command line
+
+One line installs DuckDock and the `duckdock` command. The installer downloads the newest release, checks it
+against the checksums the release publishes, and installs [Bun](https://bun.sh) first when it is missing.
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/duckdock-ai/duckdock/main/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/duckdock-ai/duckdock/main/install.ps1 | iex
+```
+
+Then run:
+
+```sh
+duckdock
+```
+
+The first run checks the machine, offers to start DuckDock whenever you log in, starts it, and opens the
+interface in your browser, already signed in. It ends with what is left to set up. Later, `duckdock` in a
+terminal talks to the lead agent, and `duckdock dashboard` opens the interface again.
+
+- `duckdock service install` and `duckdock service uninstall` turn starting at login on and off (launchd on
+  macOS, systemd on Linux, Task Scheduler on Windows; no administrator rights). *Settings → General →
+  Start DuckDock when I log in* does the same.
+- `duckdock update` moves to the newest release and restarts the service.
+
+The browser needs a sign-in link: the first run opens the interface with one, and `duckdock dashboard` does
+the same later. The link works once and the browser stays signed in with a credential of its own. A browser
+opened at the plain address shows an **Open DuckDock** button, which opens a signed-in page in your default
+browser. *Settings › People* lists the signed-in browsers and signs any of them out.
+
 ### Desktop app
 
 | Platform | File |
@@ -72,24 +109,6 @@ anyway**. On Linux make the AppImage executable and run it (Ubuntu 22.04 and lat
 The app checks for new releases: on Windows and Linux it installs them, on macOS it shows the download.
 0.1.0 had no update address, so if you have it, download the newer version by hand once. To get daily
 preview builds of `main`, turn on **Get preview versions** in *Settings → General → Updates*.
-
-### Server from the command line
-
-macOS and Linux, with [git](https://git-scm.com) and [Bun](https://bun.sh) 1.3 or newer:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/duckdock-ai/duckdock/main/install.sh | sh
-duckdock setup
-```
-
-`setup` checks the machine, starts DuckDock, checks the model connection with one real request and
-opens the interface at `http://127.0.0.1:4401`. It offers to install DuckDock as a background service;
-without one, run `duckdock server run` in a terminal. `duckdock update` moves to a newer release.
-
-The browser needs a sign-in link: `setup` opens the interface with one, and later `duckdock dashboard`
-does the same. The link works once and the browser stays signed in with a credential of its own. A browser
-opened at the plain address shows an **Open DuckDock** button, which opens a signed-in page in your default
-browser. *Settings › People* lists the signed-in browsers and signs any of them out.
 
 ## Quick start
 
@@ -164,9 +183,10 @@ commands. Programs that speak the OpenAI chat completions API reach the agents a
 with an API token from *Settings › Accounts › API tokens*.
 
 ```sh
-duckdock                         # talk to the lead agent of this project in the terminal
+duckdock                         # first run: start DuckDock and open it; then talk to the lead agent here
 duckdock here                    # work with one agent directly in this folder
 duckdock dashboard               # open the interface, signed in
+duckdock service install         # start DuckDock when you log in
 duckdock acp                     # let an editor use an agent in a folder over ACP
 duckdock process export          # write the project's process to .duckdock/ in its repository
 duckdock status                  # what each project is doing
@@ -184,7 +204,7 @@ Everything is at **[docs.duckdock.ai](https://docs.duckdock.ai/)**:
 
 | Section | What it covers |
 |---|---|
-| [Get started](https://docs.duckdock.ai/getting-started/install) | The desktop app or the command line, the introduction, the first project and task |
+| [Get started](https://docs.duckdock.ai/getting-started/install) | The command line or the desktop app, the introduction, the first project and task |
 | [Concepts](https://docs.duckdock.ai/concepts/tasks) | Projects, tasks, agents and routes, the lead agent, pipelines, review, knowledge, skills and plugins, isolation, permissions, rules, tokens, spending and the score of a task |
 | [Using DuckDock](https://docs.duckdock.ai/using/for-me-and-notifications) | Settings, For me and notifications, the Week view, code hosts and services, harness improvements, schedules and webhooks, execution places, updates |
 | [Guides](https://docs.duckdock.ai/guides/pull-request-and-ci) | Providers and local models, pull requests and CI, schedules, provider limits, measuring pipelines with evals, writing a plugin |
