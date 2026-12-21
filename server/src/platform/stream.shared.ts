@@ -5,6 +5,7 @@ import type { DraftShown } from './draft.shared.js';
 import type { Pointed } from './pointer.shared.js';
 import type { PanelView, Section } from './screens.shared.js';
 import type { HereAsk, HereLineShown, HereLive } from '../here/here.shared.js';
+import type { LocalJob } from '../local/local.shared.js';
 
 export interface StreamEntities { task: unknown; event: unknown; message: unknown; notice: unknown; pipeline: unknown }
 export interface Shown { project_id: string; person: string | null; view: PanelView; task: string | null; section?: Section; item?: string }
@@ -52,6 +53,8 @@ export interface StreamEvents<E extends StreamEntities> {
   pulls: Nothing;
   asks: InProject;
   snoozes: Nothing;
+  local_job: { job: LocalJob };
+  local_server: Nothing;
 }
 export const conversationOf = (event: object): string | null => {
   if ('conversation_id' in event && typeof event.conversation_id === 'string') return event.conversation_id;
@@ -71,7 +74,7 @@ export function deliver<E extends StreamEntities>(handlers: Partial<StreamHandle
 const KINDS: Record<StreamKind, true> = {
   state: true, task: true, task_deleted: true, event: true, auth: true, memory: true, knowledge_index: true, charts: true, notice: true, notices: true, people: true, show: true,
   point: true, draft: true, conversations: true, chat: true, chat_update: true, chat_busy: true, chat_queue: true, chat_returned: true, chat_aside: true, chat_cleared: true, chat_draft: true, chat_step: true, chat_question: true, flow_edit: true, pulls: true,
-  here_line: true, here_step: true, here_busy: true, here_live: true, here_ask: true, here_queue: true, here_returned: true, here_session: true, asks: true, snoozes: true,
+  here_line: true, here_step: true, here_busy: true, here_live: true, here_ask: true, here_queue: true, here_returned: true, here_session: true, asks: true, snoozes: true, local_job: true, local_server: true,
 };
 export function received<E extends StreamEntities>(data: unknown): StreamEvent<E> | null {
   if (typeof data !== 'object' || data === null || !('type' in data) || typeof data.type !== 'string' || !Object.hasOwn(KINDS, data.type)) return null;

@@ -229,6 +229,12 @@ function pruned(run: Run): { before: number; after: number } | null {
   return { before, after };
 }
 
+async function* roomOrGrowth(run: Run): AsyncGenerator<AgentEvent> {
+  const grown = await run.spec.port.grow?.(run.spec.model);
+  if (grown?.window && grown.window > (run.limits.window ?? 0) && !compactionDue(run.lastInput, grown.window)) { run.limits = grown; return; }
+  yield* makeRoom(run);
+}
+
 async function* makeRoom(run: Run): AsyncGenerator<AgentEvent> {
   const cut = pruned(run);
   if (cut) yield { type: 'compacted', ...cut, how: 'pruned' };
@@ -385,7 +391,7 @@ async function* step(run: Run): AsyncGenerator<AgentEvent, Finished | null> {
   if (steered.length) remember(run, { role: 'user', parts: steered.flatMap(steeredParts) });
   let answer: Answer;
   try {
-    if (compactionDue(run.lastInput, run.limits.window)) yield* makeRoom(run);
+    if (compactionDue(run.lastInput, run.limits.window)) yield* roomOrGrowth(run);
     answer = yield* ask(run);
   } catch (error) { return (yield* droppedFromNowOn(run, error)) ? null : yield* overflowed(run, error); }
   run.lastInput = answer.usage.input;
