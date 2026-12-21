@@ -30,7 +30,7 @@ import { reachServer, ServerUnreachable } from './reach';
 const STALLED_AFTER_MS = 180_000;
 
 export type Status = TaskState;
-export type WaitKind = 'repeated' | 'question' | 'unfinished' | 'unreported' | 'accept' | 'held' | 'stopped' | 'start';
+export type WaitKind = 'repeated' | 'question' | 'unfinished' | 'unreported' | 'accept' | 'conflict' | 'held' | 'stopped' | 'start';
 export type ImprovementKind = 'pipeline' | 'purpose' | 'prompt' | 'skill' | 'tools' | 'missing' | 'rule';
 export type ImprovementState = 'open' | 'accepted' | 'rejected' | 'failed';
 export type ImprovementEval = 'none' | 'needed' | 'better' | 'same' | 'worse';

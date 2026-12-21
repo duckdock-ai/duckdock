@@ -50,7 +50,7 @@ export function routeLayers(lines: RouteLine[]): string[][] {
 export interface TaskReport {
   work?: { by: string; ts: number; summary: string; checks: { command: string; passed: boolean }[]; criteria: { text: string; met: boolean; evidence: string }[]; unfinished: string; unverified?: string; alsoChanged?: string; data?: Record<string, unknown>; unreported?: boolean };
   review?: { by: string; ts: number; verdict: string; summary: string; findings: number };
-  held?: { ts: number; text: string; question?: boolean; asks?: string[]; turns?: number; unstarted?: boolean } | null;
+  held?: { ts: number; text: string; question?: boolean; asks?: string[]; turns?: number; unstarted?: boolean; conflict?: { with: string[]; files: string[]; tries: number; back: string } } | null;
   decided?: { ts: number; kind: 'accepted' | 'returned' | 'closed'; text: string; override?: string } | null;
 }
 export const NOTHING_MARK = 'nothing';

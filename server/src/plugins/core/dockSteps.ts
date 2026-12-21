@@ -8,11 +8,11 @@ import { stepRuns, type StepRun } from '../../flows/stepRegistry.js';
 import { type StepResult, type Waiting, ends, holds, waits } from '../../shapes/stepResult.shared.js';
 import { PASS, stepType } from '../../flows/steps.js';
 import { STEP } from '../../shapes/steps.shared.js';
-import { getTask, noteReport, setTask, type Project, type Stage, type Task } from '../../db.js';
+import { getTask, noteReport, setTask, taskReport, type Project, type Stage, type Task } from '../../db.js';
 import { echoDecision } from '../../people/attention.js';
 import { modelStep } from '../../models/modelCommands.js';
 import { MergeConflict, mergeState, syncWithBase } from '../../platform/git.js';
-import { mergeInto, type MergePlan } from '../../platform/merge.js';
+import { mergeInto, tasksLandedOn, type MergePlan } from '../../platform/merge.js';
 import { mergeMethodOf } from '../../platform/merge.shared.js';
 import { announce } from '../../platform/lifecycle.js';
 import { BASE_MOVE } from '../../map/mapShapes.shared.js';
@@ -67,14 +67,19 @@ export function mergePlanOf(project: Project, task: Task, stage: Stage): MergePl
   };
 }
 
+interface AfterBase { stage: Stage; into: string; at: RunsAt | undefined }
+async function redAfterBase(project: Project, task: Task, { stage, into, at }: AfterBase): Promise<Exclude<StepResult, Waiting> | null> {
+  if (!project.check_command.trim() || !task.worktree) return null;
+  const check = await checked(project, getTask(task.id) ?? task, { worktree: task.worktree, step: stage.name, timeoutMs: CHECK_TIMEOUT_MS, at });
+  return check.ok ? null : ends('fail', { note: m().checkAfterBase(into, project.check_command), input: checkFailedInput(project.check_command, check.output) });
+}
+
 async function deliver(project: Project, task: Task, stage: Stage, at: RunsAt | undefined): Promise<Exclude<StepResult, Waiting>> {
   const plan = mergePlanOf(project, task, stage);
   const moved = plan.sync ? await syncWithBase(project, task, plan.into) : false;
   if (moved && plan.into === project.base_branch) announce('baseMoved', { projectId: project.id, by: BASE_MOVE.sync });
-  if (moved && project.check_command && task.worktree) {
-    const check = await checked(project, getTask(task.id) ?? task, { worktree: task.worktree, step: stage.name, timeoutMs: CHECK_TIMEOUT_MS, at });
-    if (!check.ok) return ends('fail', { note: m().checkAfterBase(plan.into, project.check_command), input: checkFailedInput(project.check_command, check.output) });
-  }
+  const red = moved ? await redAfterBase(project, task, { stage, into: plan.into, at }) : null;
+  if (red) return red;
   const delivered = await mergeInto(project, getTask(task.id) ?? task, plan);
   setTask(task.id, { delivered: JSON.stringify(delivered), ...(delivered.cleanup === 'removed' ? { worktree: null } : {}) }, false);
   if (delivered.after !== delivered.before && plan.into === project.base_branch) announce('baseMoved', { projectId: project.id, by: BASE_MOVE.merge });
@@ -104,6 +109,37 @@ export function mergeIntoTarget(project: Project, task: Task, stage: Stage, at?:
       return holds(e instanceof Error ? e.message : String(e));
     } finally { setTask(task.id, { activity: '' }, false); }
   }, () => setTask(task.id, { activity: m().mergeQueued }, false));
+}
+
+const mergeTarget = (project: Project, task: Task): string => {
+  const stage = stepsAhead(task, project).find(mergesAt) ?? routeIfAny(task)?.stages.find(mergesAt);
+  return stage ? mergePlanOf(project, task, stage).into : project.base_branch;
+};
+const noLandedTasks = (): string[] => [];
+async function landedTasks(task: Task, into: string, files: string[]): Promise<Task[]> {
+  const ids = await tasksLandedOn(task.worktree ?? '', into, files).catch(noLandedTasks);
+  return ids.flatMap((id) => getTask(id) ?? []);
+}
+async function conflictAt(task: Task, into: string, files: string[]): Promise<Exclude<StepResult, Waiting>> {
+  const named = files.join(', ');
+  const landed = await landedTasks(task, into, files);
+  const said = landed.map((one) => m().syncLanded(one.title, taskReport(one).work?.summary ?? '')).join('\n');
+  return ends('conflict', { note: m().syncConflict(into, named), input: m().syncConflictInput(into, named, said), conflict: { with: landed.map((one) => one.title), files } });
+}
+
+export async function syncStep(project: Project, task: Task, stage: Stage, at?: RunsAt): Promise<Exclude<StepResult, Waiting>> {
+  if (!task.worktree) return ends(PASS, { note: m().syncUpToDate(project.base_branch) });
+  const into = mergeTarget(project, task);
+  const outlook = await mergeState(project, task, into);
+  if (!outlook.behind) return ends(PASS, { note: m().syncUpToDate(into) });
+  if (outlook.conflicts.length) return conflictAt(task, into, outlook.conflicts);
+  try { await syncWithBase(project, task, into); } catch (e) {
+    if (e instanceof MergeConflict) return conflictAt(task, into, outlook.conflicts);
+    throw e;
+  }
+  const red = await redAfterBase(project, task, { stage, into, at });
+  if (red) return red;
+  return ends(PASS, { note: m().syncMerged(into, outlook.behind) });
 }
 
 function waitUntil(task: Task, stage: Stage): StepResult {
@@ -213,6 +249,13 @@ const DUCKDOCK_STEPS: Record<string, StepRun> = {
     run: ({ task, project, stage }) => {
       awake(task, m().refreshReading(stage.name));
       return refreshStep(getTask(task.id) ?? task, stage, { project, since: stepStarted(task.id), withinMs: policyOf(stage).timeoutMs || CHECKS_WITHIN_MS });
+    },
+  },
+  [STEP.sync]: {
+    inWorktree: true,
+    run: ({ task, project, stage, at }) => {
+      awake(task, m().syncReading(stage.name));
+      return syncStep(project, getTask(task.id) ?? task, stage, at);
     },
   },
   [STEP.fresh]: {

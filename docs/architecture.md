@@ -656,6 +656,18 @@ A pair that meets for the first time is told once (`touched.told`): a line in bo
 and files to both agents (mid-run where the runtime takes messages), the public task event `overlap.found`
 for rules and hooks, and a line in the lead agent's mailbox on its next turn. Nothing goes to the person: two
 agents on the same files are not their concern until the agents fail to bring the changes together.
+When a task lands (a step that merges passes), every other live task whose touched paths meet the landed files gets
+a line in its feed and the public task event `base.moved`, with the step of its own route that brings the base in
+(`sync`, or `refresh` for pull requests), empty when it has none. What happens then is the pipeline's and the rules'
+business, not the core's. The step `sync` merges the branch the task will go into into the task branch and runs the
+project check again when that branch moved; a conflict or a red check goes back along the pipeline's own lines, with
+the files and the tasks that landed on them, which it reads from the `DuckDock-Task` trailers. Its standard place is
+before the person, so the route of one agent and the shipped local templates reach the person reconciled and green,
+and the person never sees the same task twice for a conflict. The shipped rule set `keep_fresh`, on by default and
+editable like any rule, sends a task that waits for the person back to that step on `base.moved`, unless a person has
+the task open (`task.open`): a decision being made is never pulled away, and the merge step brings the base in again
+anyway. When the agents cannot settle it within the rework rounds, the hold names the reason the step gave.
+`bun run prove` walks every shipped template and fails when one hands a conflict to a person before an agent.
 
 ## People
 

@@ -192,7 +192,7 @@ export function agentRoute(agent: Pick<Agent, 'id' | 'name' | 'read_only'>, rout
   const solo = [{ id: '$agent', name: agent.name, agent_id: agent.id, kind: authorType() }];
   const reads = agent.read_only === 1;
   if (!reads && route.delivery && route.watch) return watchingRoute(solo, route.delivery, route.watch, m().stepNames);
-  const ids = reads ? ['$human'] : ['$check', '$human', '$delivery'];
+  const ids = reads ? ['$human'] : route.delivery ? ['$check', '$human', '$delivery'] : ['$check', '$sync', '$human', '$delivery'];
   const next = () => present(ids.shift(), 'step id');
   if (reads && route.answers) return solo;
   return reads ? readingRoute(solo, next, m().stepNames) : standardRoute(solo, next, m().stepNames, route.delivery);
@@ -331,9 +331,9 @@ async function tried(taskId: string, at: Place, state: Active, once: () => Promi
 const say = (taskId: string, runId: string | null, text: string) => addEvent(taskId, 'system', 'dock', text, { runId });
 
 function hold(taskId: string, at: Pick<Place, 'stage' | 'runId'>, held: Omit<Held, 'kind'>) {
-  const { text, question, asks = [], turns } = held;
+  const { text, question, asks = [], turns, conflict } = held;
   say(taskId, at.runId, text);
-  noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(asks.length ? { asks } : {}), ...(turns ? { turns } : {}) } });
+  noteReport(taskId, { held: { ts: Date.now(), text, ...(question ? { question } : {}), ...(asks.length ? { asks } : {}), ...(turns ? { turns } : {}), ...(conflict ? { conflict } : {}) } });
   noteHold(taskId, at.stage.id, text);
   moveTask(taskId, question ? m().whyAsks : turns ? m().whyTurns : m().whyHeld, { status: 'review', activity: '' });
   announce('waitsForPerson', { taskId });
@@ -377,7 +377,7 @@ function settleEnded(task: Task, at: Place, result: Ended) {
   if (result.note) say(task.id, runId, result.note);
   const move = moveBy(pipeline, stage, result.outcome, task.loops, (step) => skipped(step, project));
   if (move.kind === 'done') { moveTask(task.id, m().whyRouteDone, { status: 'done', activity: '', stage_id: null }); finish(task.id); return; }
-  if (move.kind === 'stuck') { hold(task.id, at, { text: STUCK[move.why](stage.name, result.outcome, pipeline.max_loops) }); return; }
+  if (move.kind === 'stuck') { hold(task.id, at, { text: [result.note, STUCK[move.why](stage.name, result.outcome, pipeline.max_loops)].filter(Boolean).join('\n'), ...(result.conflict ? { conflict: { ...result.conflict, tries: task.loops, back: lineFrom(pipeline.edges, stage.id, result.outcome) ?? '' } } : {}) }); return; }
   const next = move.kind === 'fork' ? move.join : move.next;
   if (arrivesAt(task, next)) { arrive(task, next, result.outcome, result.input); finish(task.id); return; }
   handOver(task, at, result, next);

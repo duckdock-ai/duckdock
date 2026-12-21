@@ -31,6 +31,7 @@ model: A model check: tries every order of events of the TLA+ models and shows w
   settings:
   - folder (required): The repository folder whose .model.json files are checked.
 environment: DuckDock refreshes the project's environments and waits until they answer. performed by dock; outcomes: pass → next, fail → author (counts as a rework round)
+sync: DuckDock brings the branch the task will merge into into the task branch; when that branch moved, it runs the project check again. A conflict or a red check goes back to the author with the files and the tasks that landed on them. performed by dock; outcomes: pass → next, conflict → author (counts as a rework round), fail → author (counts as a rework round)
 merge: DuckDock merges the task branch into the target branch, after bringing the target in and checking again. performed by dock; outcomes: pass → next, conflict → author (counts as a rework round), fail → author (counts as a rework round); needs proof before it
   settings:
   - into: The branch the work goes into; empty means the base branch.
@@ -368,6 +369,7 @@ here; a plugin can add more through the same registry.
 | `check` | DuckDock | Runs the project's check command. | `pass`, `fail` |
 | `command` | DuckDock | Runs the command from the step settings. | `pass`, `fail` |
 | `model` | DuckDock | Model check: tries every order of events and shows where the code breaks its own rules. | `pass`, `fail` |
+| `sync` | DuckDock | Brings what landed on the target into the branch and checks again. | `pass`, `conflict`, `fail` |
 | `merge` | DuckDock | Merges the task into the base branch. | `pass`, `conflict`, `fail` |
 | `push` | DuckDock | Pushes the base branch to a remote. | `pass` |
 | `pull` | DuckDock | Pushes the task branch and opens a pull request. | `pass` |
@@ -497,6 +499,26 @@ built-in skill `model-check` tells it how.
 - Java 11 or newer must be on the machine (`JAVA_HOME` or `PATH`). The checker program is installed from the
   step's panel with one button, into DuckDock's own folder, verified against a checksum. Without them the
   step does not fail: it waits for a person and says what is missing.
+
+#### `sync`
+
+Two tasks can change the same files side by side. When one of them lands, the other was checked against a
+base that no longer exists. The sync step closes that gap before the person decides, so they never see work
+that conflicts with what already landed.
+
+1. DuckDock finds the branch the task will go into: the target of the merge step ahead, else the base branch.
+2. If the task branch already holds it, the step passes at once.
+3. Otherwise DuckDock merges it into the task branch in the task's working copy and runs the project check
+   again.
+
+- **Outcomes:** `pass`; `conflict` returns the task to its author with the conflicting files and the title and
+  summary of each task that landed on them (read from the `DuckDock-Task` trailer of its merge); `fail` returns
+  it when the check fails after the target was brought in.
+- The route of one agent has it before the person: work, check, sync, your decision, merge. The shipped
+  template "Three reviewers" has it after the remarks.
+- When another task lands on files this task also changed, the task gets the event `base.moved`. The shipped
+  rule set `keep_fresh` sends a task that waits for your decision back to this step then, unless you have it
+  open.
 
 #### `merge`
 

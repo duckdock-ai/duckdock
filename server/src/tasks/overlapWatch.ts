@@ -1,20 +1,31 @@
 import { existsSync } from 'node:fs';
-import { addEvent, getProject, getTask, inputAdded, noteTouched, setTask, taskTouched, type Task } from '../db.js';
+import { addEvent, getAgent, getProject, getTask, inputAdded, listTasks, noteTouched, setTask, taskTouched, type Task } from '../db.js';
 import { changedPaths } from '../platform/git.js';
 import { announce, when } from '../platform/lifecycle.js';
 import { m } from '../platform/i18n.js';
-import { steer } from '../flows/agentRun.js';
-import { overlapsOf } from './overlap.js';
+import { steer, steerable } from '../flows/agentRun.js';
+import { NOTE, noteTo } from '../flows/stepNotes.js';
+import { isLive, overlapOf, overlapsOf } from './overlap.js';
+import { routeIfAny } from '../flows/dispatcher.js';
+import { PASS, stepType } from '../flows/steps.js';
+import { STEP } from '../shapes/steps.shared.js';
 
 const keepsLastRead = (): null => null;
 const logged = (e: unknown) => { console.error('duckdock overlap watch failed:', e instanceof Error ? e.message : String(e)); };
 
+const noteTarget = (task: Task): string => (task.stage_id ? routeIfAny(task)?.stages.find((stage) => stage.id === task.stage_id)?.name : undefined) ?? getAgent(task.agent_id)?.name ?? '';
+function toAgent(task: Task, text: string): void {
+  if (task.status === 'running' && steerable(task.id)) {
+    setTask(task.id, { pending_input: inputAdded(task.id, text) }, false);
+    steer(task.id);
+    return;
+  }
+  const target = noteTarget(task);
+  if (target) addEvent(task.id, NOTE, 'dock', text, { detail: noteTo(target) });
+}
 function tell(task: Task, other: Task, files: string): void {
   addEvent(task.id, 'system', 'dock', m().overlapFound(other.title, files));
-  if (task.status === 'running' || task.status === 'ready') {
-    setTask(task.id, { pending_input: inputAdded(task.id, m().overlapNote(other.title, files)) }, false);
-    if (task.status === 'running') steer(task.id);
-  }
+  if (task.status === 'running' || task.status === 'ready') toAgent(task, m().overlapNote(other.title, files));
   announce('overlapFound', { taskId: task.id, other: other.id, title: other.title, files });
 }
 
@@ -47,8 +58,28 @@ async function reread(taskId: string): Promise<void> {
   if (now) newPairs(now);
 }
 
+const BRINGS_BASE: readonly string[] = [STEP.sync, STEP.refresh];
+const baseStepOf = (task: Task): string => routeIfAny(task)?.stages.find((stage) => BRINGS_BASE.includes(stage.kind))?.id ?? '';
+
+export function landed(taskId: string): void {
+  const task = getTask(taskId);
+  if (!task) return;
+  const others = listTasks().filter((other) => other.project_id === task.project_id && other.id !== task.id && !!other.worktree && isLive(other));
+  for (const other of others) {
+    const pair = overlapOf(other, task);
+    if (!pair) continue;
+    const files = pair.where.join(', ');
+    addEvent(other.id, 'system', 'dock', m().baseMovedLine(task.title, files));
+    announce('taskBehind', { taskId: other.id, landed: task.id, title: task.title, files, step: baseStepOf(other) });
+  }
+}
+
+const landsBy = (kind: string, outcome: string): boolean => stepType(kind)?.merges === true && outcome === PASS;
 export function watchOverlaps(): void {
   when('agentRunOver', ({ taskId }) => { reread(taskId).catch(logged); });
-  when('stepFinished', ({ taskId }) => { reread(taskId).catch(logged); });
+  when('stepFinished', ({ taskId, kind, outcome }) => {
+    if (landsBy(kind, outcome)) landed(taskId);
+    else reread(taskId).catch(logged);
+  });
   when('filesTouched', ({ taskId }) => { const task = getTask(taskId); if (task) newPairs(task); });
 }
