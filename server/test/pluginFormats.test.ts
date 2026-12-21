@@ -183,3 +183,15 @@ test('a root plugin.json without the Agent Plugins schema is a Copilot plugin, w
   const contents = contentsOf(root, found, 'folder');
   expect([contents.name, contents.skills.map((one) => one.name), contents.hooks.map((one) => one.command)]).toEqual(['pilot', ['fly'], ['echo hi']]);
 });
+
+test('a plugin with a Claude manifest and an Antigravity one is read as Claude, and its own Claude manifest is kept', () => {
+  const claude = { name: 'both', version: '2.0.0', hooks: './hooks/extra.json' };
+  const root = folder({
+    '.claude-plugin/plugin.json': JSON.stringify(claude),
+    '.antigravity-plugin/plugin.json': JSON.stringify({ name: 'both', version: '1.0.0' }),
+  });
+  const found = findManifest(root);
+  expect(found.dialect).toBe('claude');
+  asClaude(root, found, contentsOf(root, found, 'both'));
+  expect(JSON.parse(readFileSync(join(root, '.claude-plugin/plugin.json'), 'utf8'))).toEqual(claude);
+});

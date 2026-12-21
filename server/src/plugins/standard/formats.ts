@@ -17,7 +17,7 @@ export interface Contents {
 }
 
 const AP_SCHEMA = 'agent-plugins';
-const MANIFESTS: [Dialect, string][] = [['antigravity', '.antigravity-plugin/plugin.json'], ['claude', '.claude-plugin/plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['codex', '.codex-plugin/plugin.json'], ['copilot', '.plugin/plugin.json'], ['copilot', '.github/plugin/plugin.json']];
+const MANIFESTS: [Dialect, string][] = [['claude', '.claude-plugin/plugin.json'], ['cursor', '.cursor-plugin/plugin.json'], ['codex', '.codex-plugin/plugin.json'], ['antigravity', '.antigravity-plugin/plugin.json'], ['copilot', '.plugin/plugin.json'], ['copilot', '.github/plugin/plugin.json']];
 const COMMAND_EXTENSIONS: Record<Dialect, string[]> = { claude: ['.md'], codex: ['.md'], 'agent-plugins': ['.md'], bare: ['.md'], antigravity: ['.md'], copilot: ['.md'], cursor: ['.md', '.mdc', '.markdown', '.txt'] };
 const MCP_FILES: Partial<Record<Dialect, string[]>> = { cursor: ['mcp.json'], 'agent-plugins': ['mcp.json'], antigravity: ['mcp_config.json', 'mcp.json'] };
 const HOOK_FILES: Partial<Record<Dialect, string>> = { antigravity: 'hooks.json', copilot: 'hooks.json' };
