@@ -4,7 +4,7 @@ import { command, type PluginShown } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
 import { useBusy } from '../platform/useBusy';
 import { PluginDetail, type DetailView, type RelatedView } from './PluginDetail';
-import { notesOf, partsOf, type Contents, type Installed, type Offered } from './StandardPlugins';
+import { notesOf, partsOf, runsOf, type Contents, type Installed, type Offered } from './StandardPlugins';
 
 type Notify = (m: string) => void;
 const RELATED_COUNT = 3;
@@ -13,7 +13,7 @@ const dialectOf = (t: Dict, dialect: string) => t.standard.dialects[dialect] ?? 
 export function standardView(t: Dict, one: Installed): DetailView {
   return {
     kind: 'standard', id: one.id, name: one.name, version: one.version, description: one.description ?? '', described: one.described,
-    badges: [dialectOf(t, one.dialect), one.marketplace], installed: one.installed, commit: one.sha, parts: partsOf(t, one), runsCode: one.runsCode, notes: notesOf(t, one),
+    badges: [dialectOf(t, one.dialect), one.marketplace], installed: one.installed, commit: one.sha, parts: partsOf(t, one), runsCode: one.runsCode, notes: notesOf(t, one), runs: runsOf(t, one),
   };
 }
 
@@ -30,7 +30,7 @@ export function offerView(t: Dict, offer: Offered, contents: Contents | null): D
   return {
     kind: 'market', id: `${offer.name}@${offer.marketplace}`, name: offer.name, version: offer.version || contents?.version || '', description: offer.description || contents?.description || '',
     described: contents?.described ?? offer.described, badges: [...(contents ? [dialectOf(t, contents.dialect)] : []), offer.marketplace, ...(offer.category ? [offer.category] : [])],
-    parts: contents ? partsOf(t, contents) : [], runsCode: contents?.runsCode, notes: contents ? notesOf(t, contents) : [t.common.loading],
+    parts: contents ? partsOf(t, contents) : [], runsCode: contents?.runsCode, notes: contents ? notesOf(t, contents) : [t.common.loading], runs: contents ? runsOf(t, contents) : [],
   };
 }
 

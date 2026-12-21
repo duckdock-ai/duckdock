@@ -11,8 +11,10 @@ import { holdChild } from '../../platform/serverStop.js';
 import { m } from '../../platform/i18n.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { codexTools, skillsText } from './codexTools.js';
-import { allowHook, denyHook, guardedCall, guardHookConfig } from './codexHooks.js';
+import { codexRoles, codexTools, skillsText } from './codexTools.js';
+import { NO_PLUGIN_PARTS, pluginCommands, withCalledSkill, writtenSkills, type SkillPlace, type SkillRef } from './pluginParts.js';
+import { SUBAGENT_TOOL } from './claudeSubagents.js';
+import { allowHook, denyHook, guardedCall, hooksConfig } from './codexHooks.js';
 import { failsClosed } from './guarded.js';
 import { agentEnv } from './hostEnv.js';
 import { noticeDue } from './turnsNotice.js';
@@ -34,6 +36,7 @@ const OWN_SANDBOX = 'workspace-write';
 const OWN_READ_SANDBOX = 'read-only';
 const NO_OWN_SANDBOX = 'danger-full-access';
 const DECLINED = 'declined';
+const WINDOWS = 'win32';
 
 export const codexEnv = (passed: Record<string, string>, toolServers: Record<string, string>): Record<string, string> => agentEnv({ ...passed, ...toolServers });
 export const codexHome = (env: Record<string, string>): string => env.CODEX_HOME ?? join(homedir(), CODEX_HOME);
@@ -59,8 +62,11 @@ const SPAWN = 'spawn_agent';
 const kindOfTool = (tool: string): CallKind | null => TOOL_KINDS[tool] ?? (tool.startsWith(MCP_PREFIX) ? 'tool' : null);
 const kindOfItem = (it: z.infer<typeof item>): CallKind | null => (it.type === 'collab_tool_call' ? (it.tool === SPAWN ? 'agent' : null) : ITEM_KINDS[it.type ?? ''] ?? null);
 
-export function argsFor(spec: RunSpec, toolArgs: string[], hook: string): string[] {
-  const prompt = spec.sessionId ? spec.prompt : [spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.agents), skillsText(spec.pluginParts?.skills ?? []), spec.prompt].filter(Boolean).join('\n\n');
+export const skillPlaceOf = (spec: RunSpec): SkillPlace => ({ projectDir: spec.cwd, ...(spec.sessionId ? { sessionId: spec.sessionId } : {}), ...(spec.effort ? { effort: spec.effort } : {}) });
+
+export function argsFor(spec: RunSpec, toolArgs: string[], hook: string, skills: SkillRef[] = spec.pluginParts?.skills ?? []): string[] {
+  const asked = withCalledSkill(spec.prompt, spec.pluginParts, skillPlaceOf(spec));
+  const prompt = spec.sessionId ? asked : [spec.systemPrompt, rulesChain(spec.cwd, READS_ITSELF.agents), skillsText(skills), asked].filter(Boolean).join('\n\n');
   const settings = [
     '-c', `sandbox_mode="${spec.isolation || spec.at?.confines ? NO_OWN_SANDBOX : spec.readsOnly ? OWN_READ_SANDBOX : OWN_SANDBOX}"`, '-c', 'approval_policy="never"', '-c', `hooks=${hook}`,
     ...(spec.isolation ? ['-c', 'web_search="disabled"'] : []), ...effortArgs(spec), ...toolArgs,
@@ -208,6 +214,7 @@ export const codex: AgentRuntime = {
   meets: codexMeets,
   searches: (_connectionId, _model, isolated) => !isolated,
   sessionFiles: (_cwd, env) => [codexHome(env)],
+  commands: async (spec) => pluginCommands(spec.pluginParts),
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {
     if (spec.isolation && !sandboxReady()) { yield { type: 'finished', ok: false, error: m().sandboxMissing }; return; }
@@ -226,9 +233,12 @@ export const codex: AgentRuntime = {
 };
 
 async function* run(spec: RunSpec, gate: Gate, place: { token: string; gateway: Proxy; scratch: string }): AsyncGenerator<AgentEvent> {
-  const tools = codexTools({ ...spec.tools, ...spec.pluginParts?.mcp });
-  const hook = guardHookConfig({ command: hookCommand(place.gateway.url, place.token, GUARD_HOOK_S), timeout: GUARD_HOOK_S });
-  const how = launchOf(spec, argsFor(spec, tools.args, hook), codexEnv(spec.env, tools.env), { proxy: place.gateway.url, scratch: place.scratch });
+  const parts = spec.pluginParts ?? NO_PLUGIN_PARTS;
+  const tools = codexTools({ ...spec.tools, ...parts.mcp });
+  const roles = (spec.withoutTools ?? []).includes(SUBAGENT_TOOL) ? [] : codexRoles(parts.agents, place.scratch);
+  const hook = hooksConfig({ command: hookCommand(place.gateway.url, place.token, GUARD_HOOK_S), timeout: GUARD_HOOK_S }, parts.hooks, process.platform === WINDOWS);
+  const skills = writtenSkills(parts.skills, place.scratch, skillPlaceOf(spec));
+  const how = launchOf(spec, argsFor(spec, [...tools.args, ...roles], hook, skills), codexEnv(spec.env, tools.env), { proxy: place.gateway.url, scratch: place.scratch });
   const child = spawn(how.file, how.args, { cwd: spec.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: how.env });
   gate.child = child;
   holdChild(child);
