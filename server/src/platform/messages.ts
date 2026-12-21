@@ -255,6 +255,7 @@ export interface Messages {
   decisionTaken: string;
   chatProposalMissing: string;
   chatProposalDone: string;
+  chatProposalNothingKept: string;
   decisionOutdated: string;
   decisionDone: (label: string, by?: string) => string;
   noticeKinds: Record<string, string>;

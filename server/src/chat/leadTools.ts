@@ -36,11 +36,11 @@ function shownInput(input: unknown, home: string): string {
 }
 const recordOf = (input: unknown): Record<string, unknown> => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input)) : {});
 const titleOf = (command: string, input: Record<string, unknown>): string => (typeof input.title === 'string' && input.title ? input.title : command);
-function proposeCall(place: ProposalPlace, command: string, given: unknown, title?: string) {
+function proposeCall(place: ProposalPlace, command: string, given: unknown, title?: string, elsewhere = false) {
   const input = recordOf(given);
   const { title: _title, description, ...rest } = input;
   const shown = typeof description === 'string' && description.trim() ? description.trim() : shownInput(rest, place.projectId);
-  return text(proposeChange(place, { command, title: title || titleOf(command, input), shown, input }));
+  return text(proposeChange(place, { command, title: title || titleOf(command, input), shown, input }, elsewhere));
 }
 const proposalPlace = (project: Project, turn: Turn, conversationId: string): ProposalPlace => ({ projectId: project.id, conversationId, turn });
 const placeOf = ({ project, turn, signal }: Pick<Desk, 'project' | 'turn' | 'signal'>, conversationId: string): ConsentPlace => ({ project, asked: turn.asked === true, sender: turn.sender, signal, conversationId });
@@ -209,7 +209,7 @@ const askingTool = (at: Asked): MakeTool => (name, description, shape, handler) 
 });
 async function answered<A>(at: Asked, handler: (args: A) => Promise<Said>, args: A): Promise<Said> {
   try { return await handler(args); } catch (e) {
-    if (e instanceof ProposeInstead) return proposeCall(proposalPlace(at.project, at.turn, at.conversation.id), e.command, e.input);
+    if (e instanceof ProposeInstead) return proposeCall(proposalPlace(at.project, at.turn, at.conversation.id), e.command, e.input, undefined, e.elsewhere);
     if (!(e instanceof ConsentNeeded)) throw e;
     const refusal = await consent(at, e);
     return refusal ? text(refusal) : consentedTo(e.command, () => handler(args));

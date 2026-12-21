@@ -44,8 +44,8 @@ export type Evidence = z.infer<typeof evidenceShape>;
 export type Change = z.infer<typeof changeShape>;
 export const proposalShape = {
   kind: z.enum(IMPROVEMENT_KINDS).describe('pipeline (steps of a pipeline), purpose (when to use a pipeline), prompt (an agent prompt), skill (a skill or who has it), tools (tools or limits of a step or agent), missing (a tool or command that does not exist), rule (a rule that stood in the way)'),
-  title: z.string().trim().min(1).max(TITLE_CHARS).describe('The change in one line, as a person reads it in the inbox'),
-  why: z.string().trim().max(TEXT_CHARS).default('').describe('Why this change, tied to the evidence'),
+  title: z.string().trim().min(1).max(TITLE_CHARS).describe('The change in one line of plain words, as a person reads it in the inbox: say what the person gets ("make a task in another project when I ask for it"), never a tool, command, field or mode id'),
+  why: z.string().trim().max(TEXT_CHARS).default('').describe('Why this change, tied to the evidence, in the same plain words; ids belong in change'),
   evidence: z.array(evidenceShape).max(MAX_EVIDENCE).default([]),
   change: z.array(changeShape).max(MAX_CHANGES).default([]).describe('The commands DuckDock runs, in order, when a person accepts. Empty when no command can make the change (a missing tool): then accepting puts a task for it on the board.'),
 };

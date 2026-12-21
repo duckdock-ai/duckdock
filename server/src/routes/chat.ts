@@ -18,7 +18,7 @@ import { chatCompact, chatDismiss, chatAnswer, chatClear, chatDecide, chatResolv
 import { CommandError, personOf, run } from '../platform/command.js';
 import { taskTalk, taskThread } from '../chat/taskThread.js';
 import { conversationShown } from '../chat/chatShown.js';
-import { currentConversation, listConversations } from '../db.js';
+import { currentConversation, listConversations, listProjects, personWrote } from '../db.js';
 import { HTTP, body, command, type Env } from '../platform/http.js';
 
 export function chatRoutes(app: Hono<Env>): void {
@@ -43,7 +43,7 @@ export function chatRoutes(app: Hono<Env>): void {
     try { return c.json(await run(chatDecide, { ...(await body(c)), project_id: c.req.param('id') }, c.get('actor'))); }
     catch (e) { return c.json({ error: e instanceof Error ? e.message : String(e) }, e instanceof CommandError && e.code === 'conflict' ? HTTP.conflict : HTTP.invalid); }
   });
-  app.post('/api/projects/:id/chat/proposals/:mid/run', (c) => command(c, proposalRun, { project_id: c.req.param('id'), message_id: c.req.param('mid') }));
+  app.post('/api/projects/:id/chat/proposals/:mid/run', async (c) => command(c, proposalRun, { ...(await body(c)), project_id: c.req.param('id'), message_id: c.req.param('mid') }));
   app.post('/api/projects/:id/chat/unknown/:input', async (c) => command(c, chatResolveUnknown, { ...(await body(c)), project_id: c.req.param('id'), input_id: c.req.param('input') }));
   app.post('/api/projects/:id/chat/stop', (c) => command(c, chatStop, { project_id: c.req.param('id') }));
   app.delete('/api/projects/:id/chat', (c) => command(c, chatClear, { project_id: c.req.param('id') }));
@@ -52,6 +52,14 @@ export function chatRoutes(app: Hono<Env>): void {
     const person = signedBy(personOf(c.get('actor')));
     const open = currentConversation(c.req.param('id'), person);
     return c.json({ current: open.id, busy: chatBusy(open.id), list: listConversations(c.req.param('id'), person, c.req.query('q') ?? '').map(({ session_id: _s, ...x }) => ({ ...x, mine: x.person_id === person, context: contextOf({ ...x, session_id: _s }) })) });
+  });
+  app.get('/api/conversations/recent', (c) => {
+    const person = signedBy(personOf(c.get('actor')));
+    const recent = listProjects().flatMap((project) => {
+      const open = currentConversation(project.id, person).id;
+      return listConversations(project.id, person).filter((x) => !x.task_id && !x.archived && personWrote(x.id)).map((x) => ({ id: x.id, project_id: project.id, title: x.title, updated: x.updated, messages: x.messages, mine: x.person_id === person, shared: x.shared, current: x.id === open, busy: chatBusy(x.id) }));
+    });
+    return c.json(recent.sort((a, b) => b.updated - a.updated));
   });
   app.post('/api/projects/:id/conversations/:cid/open', (c) => command(c, conversationOpen, { project_id: c.req.param('id'), id: c.req.param('cid') }));
   app.post('/api/conversations/:cid/remember', (c) => command(c, conversationRemember, { id: c.req.param('cid') }));
