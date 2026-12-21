@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
+import { Link } from '@astryxdesign/core/Link';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
@@ -66,7 +67,8 @@ function ModelRow({ row, machine }: { row: LocalModelRow; machine: LocalMachine 
       </div>
       <div className="model-row-note">
         {row.recommended && <Text type="supporting">{t.models.local.reasons[row.recommended]}</Text>}
-        <Text type="supporting" color="secondary">{t.models.local.facts(sizeText(t, row), windowText(t, row), row.license)}</Text>
+        <Text type="supporting" color="secondary">{t.models.local.facts(sizeText(t, row), windowText(t, row))} · <span className="local-license"><Link href={row.license_url} isExternalLink newTabLabel={t.models.local.licenseOpens}>{row.license}</Link></span></Text>
+        {!row.license_open && <Text type="supporting" color="secondary">{t.models.local.readLicense}</Text>}
       </div>
     </section>
   );

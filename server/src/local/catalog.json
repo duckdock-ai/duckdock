@@ -6,11 +6,17 @@
       "name": "Qwen3.5 9B",
       "description": "Small hybrid model with a long context; runs on a 16 GB laptop",
       "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/c202236235762e1c871ad0ccb60c8ee5ba337b9a/LICENSE",
+      "license_open": true,
       "repo": "unsloth/Qwen3.5-9B-GGUF",
       "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
       "quant": "Q4_K_M",
       "files": [
-        { "path": "Qwen3.5-9B-Q4_K_M.gguf", "size_bytes": 5680522464, "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8" }
+        {
+          "path": "Qwen3.5-9B-Q4_K_M.gguf",
+          "size_bytes": 5680522464,
+          "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+        }
       ],
       "architecture": "qwen35",
       "native_window": 262144,
@@ -26,11 +32,17 @@
       "name": "gpt-oss 20B",
       "description": "Fast mixture-of-experts model built for agents and tool calls",
       "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/openai/gpt-oss-20b/blob/6cee5e81ee83917806bbde320786a8fb61efebee/LICENSE",
+      "license_open": true,
       "repo": "unsloth/gpt-oss-20b-GGUF",
       "revision": "d449b42d93e1c2c7bda5312f5c25c8fb91dfa9b4",
       "quant": "Q4_K_M",
       "files": [
-        { "path": "gpt-oss-20b-Q4_K_M.gguf", "size_bytes": 11624759488, "sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f" }
+        {
+          "path": "gpt-oss-20b-Q4_K_M.gguf",
+          "size_bytes": 11624759488,
+          "sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f"
+        }
       ],
       "architecture": "gpt-oss",
       "native_window": 131072,
@@ -48,11 +60,17 @@
       "name": "Qwen3 Coder 30B-A3B",
       "description": "Coding mixture-of-experts tuned for agent work in a repository",
       "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/blob/b2cff646eb4bb1d68355c01b18ae02e7cf42d120/LICENSE",
+      "license_open": true,
       "repo": "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF",
       "revision": "b17cb02dd882d5b6ab62fc777ad2995f19668350",
       "quant": "Q4_K_M",
       "files": [
-        { "path": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf", "size_bytes": 18556689568, "sha256": "fadc3e5f8d42bf7e894a785b05082e47daee4df26680389817e2093056f088ad" }
+        {
+          "path": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+          "size_bytes": 18556689568,
+          "sha256": "fadc3e5f8d42bf7e894a785b05082e47daee4df26680389817e2093056f088ad"
+        }
       ],
       "architecture": "qwen3moe",
       "native_window": 262144,
@@ -68,11 +86,17 @@
       "name": "Qwen3.8 27B",
       "description": "Strong all-round hybrid model; long context stays cheap",
       "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/Qwen/Qwen3.8-27B/blob/37561816e66b5b9153b1b64c10968c18c1e6f4a0/LICENSE",
+      "license_open": true,
       "repo": "unsloth/Qwen3.8-27B-GGUF",
       "revision": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9",
       "quant": "UD-Q4_K_M",
       "files": [
-        { "path": "Qwen3.8-27B-UD-Q4_K_M.gguf", "size_bytes": 16564259744, "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529" }
+        {
+          "path": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+          "size_bytes": 16564259744,
+          "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529"
+        }
       ],
       "architecture": "qwen35",
       "native_window": 262144,
@@ -88,12 +112,22 @@
       "name": "Qwen4 35B-A3B",
       "description": "Mixture-of-experts with a very long context; fast on a 32 GB GPU",
       "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/LICENSE",
+      "license_open": true,
       "repo": "unsloth/Qwen4-35B-A3B-GGUF",
       "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
       "quant": "UD-IQ4_XS",
       "files": [
-        { "path": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf", "size_bytes": 20516282464, "sha256": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832" },
-        { "path": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf", "size_bytes": 11520258240, "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4" }
+        {
+          "path": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+          "size_bytes": 20516282464,
+          "sha256": "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832"
+        },
+        {
+          "path": "UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+          "size_bytes": 11520258240,
+          "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"
+        }
       ],
       "architecture": "qwen4exp",
       "native_window": 1048576,
@@ -113,11 +147,17 @@
       "name": "Qwen3 Coder Next",
       "description": "Large coding mixture-of-experts for machines with 64 GB and more",
       "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/Qwen/Qwen3-Coder-Next/tree/a7fbcb5c0e12d62a448eaa0e260346bf5dcc0feb",
+      "license_open": true,
       "repo": "unsloth/Qwen3-Coder-Next-GGUF",
       "revision": "ce09c67b53bc8739eef83fe67b2f5d293c270632",
       "quant": "UD-Q4_K_M",
       "files": [
-        { "path": "Qwen3-Coder-Next-UD-Q4_K_M.gguf", "size_bytes": 49301055488, "sha256": "3a47167ad1bf9e9a79f233f799588d54f85bc65644e72c19251165823e7ae612" }
+        {
+          "path": "Qwen3-Coder-Next-UD-Q4_K_M.gguf",
+          "size_bytes": 49301055488,
+          "sha256": "3a47167ad1bf9e9a79f233f799588d54f85bc65644e72c19251165823e7ae612"
+        }
       ],
       "architecture": "qwen3next",
       "native_window": 262144,
@@ -128,6 +168,122 @@
       "moe": true,
       "quality": 88,
       "decode_fraction": 0.08
+    },
+    {
+      "id": "devstral-small-2",
+      "name": "Devstral Small 2",
+      "description": "Mistral's coding agent model, built to explore and edit a repository",
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/tree/d9ff3a2e073c5593f4d4fef4513eb067e862839f",
+      "license_open": true,
+      "repo": "unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF",
+      "revision": "6e458b8add42681bfd023de5eab93637694aaf82",
+      "quant": "Q4_K_M",
+      "files": [
+        {
+          "path": "Devstral-Small-2-24B-Instruct-2512-Q4_K_M.gguf",
+          "size_bytes": 14334446752,
+          "sha256": "d14ba9edee1bb4c4996a726deb81e49ae81800a3216f0774634238c380aee496"
+        }
+      ],
+      "architecture": "mistral3",
+      "native_window": 262144,
+      "full_layers": 40,
+      "per_layer_f16": 4096,
+      "vocab": 131072,
+      "quality": 85,
+      "decode_fraction": 1.0
+    },
+    {
+      "id": "ministral-3-14b",
+      "name": "Ministral 3 14B",
+      "description": "Mistral's compact model with tool calls and a long context",
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512/tree/d5c22c88d8d86ab6a1eb7a0a804720a111810dee",
+      "license_open": true,
+      "repo": "mistralai/Ministral-3-14B-Instruct-2512-GGUF",
+      "revision": "74fac473c43357d7fb2671713608183cc72496d0",
+      "quant": "Q4_K_M",
+      "files": [
+        {
+          "path": "Ministral-3-14B-Instruct-2512-Q4_K_M.gguf",
+          "size_bytes": 8239593024,
+          "sha256": "824e0f3373e69b84f2cae46fdcb9bd1ebc6ab3bfc7acc125d818b7b8178cc613"
+        }
+      ],
+      "architecture": "mistral3",
+      "native_window": 262144,
+      "full_layers": 40,
+      "per_layer_f16": 4096,
+      "vocab": 131072,
+      "quality": 63,
+      "decode_fraction": 1.0
+    },
+    {
+      "id": "mistral-small-4",
+      "name": "Mistral Small 4",
+      "description": "Large Mistral mixture-of-experts for machines with 96 GB and more",
+      "license": "Apache-2.0",
+      "license_url": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/tree/7ecb947bde3885a67436a956c76681660eb32456",
+      "license_open": true,
+      "repo": "unsloth/Mistral-Small-4-119B-2603-GGUF",
+      "revision": "bd93c721735aa32c035c0f19e738cb3371fd56ff",
+      "quant": "UD-Q4_K_M",
+      "files": [
+        {
+          "path": "UD-Q4_K_M/Mistral-Small-4-119B-2603-UD-Q4_K_M-00001-of-00003.gguf",
+          "size_bytes": 7875616,
+          "sha256": "fd3cc46082e4e64eb623eea4611b02583d1de4c20a59411bf1820925d5117dfe"
+        },
+        {
+          "path": "UD-Q4_K_M/Mistral-Small-4-119B-2603-UD-Q4_K_M-00002-of-00003.gguf",
+          "size_bytes": 49299298464,
+          "sha256": "f357d8dc029824fa4515ae60d7a8b7e108546763614f16c00a1b4ea0cd94145c"
+        },
+        {
+          "path": "UD-Q4_K_M/Mistral-Small-4-119B-2603-UD-Q4_K_M-00003-of-00003.gguf",
+          "size_bytes": 24456006464,
+          "sha256": "9dc960d67fb1ef23029d24878b4cf6c63b743ab26cf9137402549591bd770c50"
+        }
+      ],
+      "architecture": "mistral4",
+      "native_window": 1048576,
+      "full_layers": 36,
+      "per_layer_f16": 1152,
+      "vocab": 131072,
+      "moe": true,
+      "quality": 89,
+      "decode_fraction": 0.06
+    },
+    {
+      "id": "devstral-2",
+      "name": "Devstral 2",
+      "description": "Mistral's large coding agent model; strong, but slow on most machines",
+      "license": "Modified MIT",
+      "license_url": "https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512/blob/9e1ea36ef022e0eeee598f0edbd27a54b8e09334/LICENSE",
+      "license_open": false,
+      "repo": "unsloth/Devstral-2-123B-Instruct-2512-GGUF",
+      "revision": "1f2bfbe35f7f9071d9b318374bf5eeffefab4459",
+      "quant": "Q4_K_M",
+      "files": [
+        {
+          "path": "Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00001-of-00002.gguf",
+          "size_bytes": 49936343776,
+          "sha256": "e1d870265f1dced7ca17c198a8701c0fb2c32c5a664f71183c25bbe7dcb95ef2"
+        },
+        {
+          "path": "Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00002-of-00002.gguf",
+          "size_bytes": 24961318624,
+          "sha256": "18137111738c71ff3cda27a6012ec448c51ff0cb0cf7b20ec8d01b9801281114"
+        }
+      ],
+      "architecture": "llama",
+      "native_window": 262144,
+      "full_layers": 88,
+      "per_layer_f16": 4096,
+      "vocab": 131072,
+      "quality": 93,
+      "decode_fraction": 1.0
     }
   ]
 }

@@ -32,7 +32,7 @@ const UNIFIED_SHARE = 0.8;
 const MARGIN_FLOOR_GIB = 2;
 
 const entry = (over: Partial<CatalogEntry> = {}): CatalogEntry => ({
-  id: 'synthetic', name: 'Synthetic', description: 'A synthetic model', license: 'Apache-2.0', repo: 'owner/repo', revision: '0'.repeat(40), quant: 'Q4_K_M',
+  id: 'synthetic', name: 'Synthetic', description: 'A synthetic model', license: 'Apache-2.0', license_url: 'https://huggingface.co/owner/repo', license_open: true, repo: 'owner/repo', revision: '0'.repeat(40), quant: 'Q4_K_M',
   files: [{ path: 'model.gguf', size_bytes: DENSE_WEIGHTS_GIB * GIB, sha256: '0'.repeat(64) }],
   architecture: 'llama', native_window: MID_NATIVE, full_layers: DENSE_LAYERS, swa_layers: 0, swa_window: 0, recurrent_layers: 0, per_layer_f16: DENSE_PER_LAYER,
   vocab: 0, moe: false, kv_q8: true, lazy_bytes: 0, window_compute_bytes: 0, min_engine: '', quality: 1, decode_fraction: 1, recommend: true, ...over,
@@ -146,11 +146,18 @@ test('a recommendation runs entirely on the GPU and fast, on every machine size'
   }
 });
 
-test('where speed allows, the highest quality model that fits is the pick', () => {
+test('where speed allows, the highest quality model that fits and stays fast is the pick', () => {
   const budget = discrete(MACHINE_SIZES_GIB.at(-1) ?? 0);
   const fitting = LOCAL_CATALOG.filter((model) => model.recommend && fitOf(model, budget).spill === 0 && fitOf(model, budget).verdict !== 'none');
-  const best = fitting.reduce((a, b) => (b.quality > a.quality ? b : a));
-  expect(recommendedEntry(LOCAL_CATALOG, budget)).toEqual({ entry: best, reason: 'best-quality-resident' });
+  const fast = fitting.filter((model) => decodeTokS(model, budget, false) >= PLEASANT_DECODE_TOK_S);
+  const best = fast.reduce((a, b) => (b.quality > a.quality ? b : a));
+  const reason = fitting.some((model) => model.quality > best.quality) ? 'speed-gated-quality' : 'best-quality-resident';
+  expect(recommendedEntry(LOCAL_CATALOG, budget)).toEqual({ entry: best, reason });
+});
+
+test('every catalog model links its licence on Hugging Face, open or not', () => {
+  for (const model of LOCAL_CATALOG) expect(model.license_url.startsWith('https://huggingface.co/')).toBe(true);
+  expect(LOCAL_CATALOG.some((model) => !model.license_open)).toBe(true);
 });
 
 test('a model that would be too slow loses to a faster one, and the reason says so', () => {

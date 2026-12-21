@@ -25,6 +25,8 @@ export interface LocalModelRow {
   name: string;
   description: string;
   license: string;
+  license_url: string;
+  license_open: boolean;
   quant: string;
   download_bytes: number;
   weights_bytes: number;

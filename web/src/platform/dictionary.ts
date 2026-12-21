@@ -3856,7 +3856,9 @@ export interface Dict {
       unifiedVerdicts: { gpu_large: string; gpu: string };
       speeds: { fast: string; steady: string; slow: string };
       why: { fits: (need: string, weights: string, window: string, usable: string) => string; onDisk: (table: string) => string; ram: (need: string, usable: string) => string; none: (need: string, usable: string, ram: string) => string; noneShared: (need: string, usable: string) => string };
-      facts: (size: string, window: string, license: string) => string;
+      facts: (size: string, window: string) => string;
+      licenseOpens: string;
+      readLicense: string;
       size: (download: string) => string;
       sizeLoaded: (memory: string, download: string) => string;
       windowFull: (window: string) => string;

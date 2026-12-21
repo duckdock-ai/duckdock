@@ -11,6 +11,8 @@ const entryShape = z.strictObject({
   name: z.string().min(1),
   description: z.string().min(1),
   license: z.string().min(1),
+  license_url: z.url().startsWith('https://huggingface.co/'),
+  license_open: z.boolean(),
   repo: z.string().min(1),
   revision: z.string().regex(COMMIT),
   quant: z.string().min(1),

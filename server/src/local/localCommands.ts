@@ -17,7 +17,7 @@ export function localCatalog(found: MachineFacts): LocalCatalog {
   const pick = recommendedEntry(LOCAL_CATALOG, budget);
   const models = LOCAL_CATALOG.map((entry) => {
     const fit = fitOf(entry, budget);
-    return { id: entry.id, name: entry.name, description: entry.description, license: entry.license, quant: entry.quant, download_bytes: downloadBytes(entry), weights_bytes: weightsBytes(entry, budget), speed: speedOf(entry, budget, fit), native_window: entry.native_window, verdict: fit.verdict, start_window: fit.window, need_bytes: fit.need, recommended: pick?.entry.id === entry.id ? pick.reason : null };
+    return { id: entry.id, name: entry.name, description: entry.description, license: entry.license, license_url: entry.license_url, license_open: entry.license_open, quant: entry.quant, download_bytes: downloadBytes(entry), weights_bytes: weightsBytes(entry, budget), speed: speedOf(entry, budget, fit), native_window: entry.native_window, verdict: fit.verdict, start_window: fit.window, need_bytes: fit.need, recommended: pick?.entry.id === entry.id ? pick.reason : null };
   });
   return { machine, models, recommended: pick?.entry.id ?? null };
 }
