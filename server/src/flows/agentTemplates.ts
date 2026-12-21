@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CommandError, define, mayManage, personOf } from '../platform/command.js';
-import { createAgent, type Agent } from '../db.js';
+import { agentNameTaken, createAgent, type Agent } from '../db.js';
 import { m } from '../platform/i18n.js';
 import type { DenyKey } from './commandFloor.js';
 import { SECRET_READERS } from './catalogue.js';
@@ -68,7 +68,9 @@ export const agentFromTemplate = define({
     const template = TEMPLATES.find((one) => one.key === key);
     if (!template) throw new CommandError('not_found', m().agentTemplateMissing(key));
     const words = wordsOf(template.key);
-    const agent = createAgent({ runtime: '', name: name ?? words.name, about: words.about, prompt: words.prompt, role: template.key, look: template.look, read_only: 0 });
+    const named = name ?? words.name;
+    if (agentNameTaken(named)) throw new CommandError('conflict', m().agentNameTaken(named));
+    const agent = createAgent({ runtime: '', name: named, about: words.about, prompt: words.prompt, role: template.key, look: template.look, read_only: 0 });
     replaceTemplateRules({ scope: 'agent', id: agent.id }, templateRuleSet(template.key), template.rules(), personOf(actor)?.name ?? m().operator);
     return agent;
   },

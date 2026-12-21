@@ -336,6 +336,7 @@ export const claudeCode: AgentRuntime = {
   compacts: true,
   available: async () => true,
   meets: () => true,
+  searches: () => true,
   sessionFiles: claudeSessionFiles,
   sandboxShuts: (env) => [configDirOf(env)],
   placeRefusal: claudeOnPlace,
