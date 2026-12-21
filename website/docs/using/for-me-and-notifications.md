@@ -31,6 +31,15 @@ not shown. The same cards also sit at the end of each task's thread, on its
    | <Label>Your decision is needed</Label> | Return it with directions on what to do next. |
    | <Label>The work stopped</Label> | Write to the agent; it starts from what you wrote. |
 
+   When two or more tasks wait only to be accepted and are alike, they share one row: <Label>5 tasks are ready,
+   all green, none touch risky paths</Label> with <Label>Accept all</Label>. A task joins that row when its agent
+   reported it finished, every check was really run and passed, nothing its report names is missing, it touches
+   none of the project's [risky places](../concepts/rules.md) and no hold stands on the decision. Anything else keeps
+   its own card. A click on the row opens the tasks one by one. <Label>Accept all</Label> accepts each task the way
+   its own <Label>Accept</Label> does: each goes through its own merge and, on a conflict, its own conflict route,
+   and one <Label>Undo</Label> takes them all back while the acceptance waits to be carried out. The lead agent can
+   do the same with the commands `task.ready_to_accept` and `task.accept_ready`, after you agree.
+
    Above the cards, <Label>Questions from agents</Label> lists what agents asked to be allowed to do, with the
    answers of [Permissions and questions](../concepts/permissions.md).
 

@@ -8,6 +8,7 @@ import { type Project, type State, type Task } from '../platform/api';
 import { Lane } from '../tasks/Lane';
 import { tasksSignature } from './tasksSignature';
 import { NeedCard } from '../tasks/NeedCard';
+import { ReadyBatch, useReadyTogether } from './ReadyBatch';
 import { Hint, useHint } from '../platform/Hint';
 import { useT, type Dict } from '../platform/i18n';
 import { Improvements, openProposals, useProposals } from './Improvements';
@@ -96,7 +97,7 @@ function ProjectWaits({ project, tasks, state, me, scope, openTask, onOpen, onCo
     <section className="mine-part mine-project" aria-label={project.name}>
       <header><span className="mine-project-name"><ProjectGlyph project={project} /><Text weight="semibold">{project.name}</Text></span><Text color="secondary" hasTabularNumbers>{waits}</Text></header>
       {questions.length > 0 && <AskList asks={questions} notify={notify} />}
-      <NeedCards needs={needs} openTask={openTask} onOpen={onOpen} notify={notify} />
+      <NeedCards needs={needs} projectId={project.id} openTask={openTask} onOpen={onOpen} notify={notify} />
       <PullsWaiting projectId={project.id} waits={pulls} onOpenTask={onOpen} notify={notify} />
       <KnowledgeWaiting projectId={project.id} pages={pages} notify={notify} />
       <Problems problems={problems} projectId={project.id} state={state} onOpen={onOpen} notify={notify} />
@@ -105,8 +106,20 @@ function ProjectWaits({ project, tasks, state, me, scope, openTask, onOpen, onCo
   );
 }
 
-function NeedCards({ needs, openTask, onOpen, notify }: { needs: Task[]; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }) {
-  return <>{needs.map((task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />)}</>;
+function NeedCards({ needs, projectId, openTask, onOpen, notify }: { needs: Task[]; projectId: string; openTask: string | null; onOpen: (id: string) => void; notify: (m: string) => void }) {
+  const together = useReadyTogether(projectId, needs, notify);
+  const first = needs.findIndex((task) => together.includes(task));
+  const card = (task: Task) => <NeedCard key={task.id} task={task} isOpen={openTask === task.id} onOpen={onOpen} notify={notify} />;
+  if (first < 0) return <>{needs.map(card)}</>;
+  const single = needs.filter((task) => !together.includes(task));
+  const before = needs.slice(0, first).filter((task) => !together.includes(task));
+  return (
+    <>
+      {before.map(card)}
+      <ReadyBatch tasks={together} projectId={projectId} openTask={openTask} onOpen={onOpen} notify={notify} />
+      {single.slice(before.length).map(card)}
+    </>
+  );
 }
 
 const hereHeading = (t: Dict, waits: number, elsewhere: number) => (waits ? t.mine.heading(waits) : elsewhere ? t.mine.headingElsewhere(elsewhere) : t.mine.headingClear);
@@ -120,7 +133,7 @@ function Needs({ needs, waits, hint, empty, state, me, projectId, openTask, onOp
       {!waits && <Text color="secondary">{empty}</Text>}
       {!waits && <ElsewhereWaiting state={state} me={me} projectId={projectId} />}
       {hint.shown && <Hint id="waiting" onDismiss={hint.dismiss} />}
-      <NeedCards needs={needs} openTask={openTask} onOpen={onOpen} notify={notify} />
+      <NeedCards needs={needs} projectId={projectId} openTask={openTask} onOpen={onOpen} notify={notify} />
     </section>
   );
 }

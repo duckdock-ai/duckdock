@@ -168,6 +168,7 @@ export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by
   skills: string;
   props: string;
 }
+export interface ReadySorted { ready: { id: string; title: string }[]; accepting: { id: string; title: string }[]; single: { id: string; title: string; why: string }[] }
 export interface TaskEvent { id: number; task_id: string; ts: number; kind: string; actor: string; text: string; detail?: string }
 export interface Machine { load: number; cpus: number; mem_total: number; mem_free: number }
 export interface Runtime { id: string; label: string; available: boolean; install: string }

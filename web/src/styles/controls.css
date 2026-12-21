@@ -298,16 +298,16 @@ button.run-row:hover b { color: var(--color-accent); }
 .ask-card-title { min-width: 0; }
 .ask-card-gist { grid-column: 2 / -1; grid-row: 2; min-width: 0; }
 .ask-card-quick { grid-column: 4; grid-row: 1; display: flex; align-items: center; gap: var(--spacing-2); }
-.ask-card[open] .ask-card-quick > :not(.icon-btn) { display: none; }
-.ask-card[open] .ask-card-gist, .ask-card-gist:empty { display: none; }
+.ask-card[open] > .ask-card-head > .ask-card-quick > :not(.icon-btn) { display: none; }
+.ask-card[open] > .ask-card-head > .ask-card-gist, .ask-card-gist:empty { display: none; }
 .ask-card-body { display: flex; flex-direction: column; gap: var(--spacing-3); padding: 0 var(--spacing-4) var(--spacing-4); }
 @container askcard (max-width: 620px) {
   .ask-card-head { grid-template-columns: auto minmax(0, 1fr); }
   .ask-card-head > .astryx-text { display: none; }
   .ask-card-quick { grid-column: 1 / -1; grid-row: 3; flex-wrap: wrap; }
   .ask-card-gist { grid-column: 1 / -1; }
-  .ask-card[open] .ask-card-head { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .ask-card[open] .ask-card-quick { grid-column: 3; grid-row: 1; }
+  .ask-card[open] > .ask-card-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ask-card[open] > .ask-card-head > .ask-card-quick { grid-column: 3; grid-row: 1; }
 }
 .ask-card-foot { display: flex; gap: var(--spacing-2); align-items: center; flex-wrap: wrap; }
 .ask-card .account { margin: 0; padding: 0; border: none; background: none; }
