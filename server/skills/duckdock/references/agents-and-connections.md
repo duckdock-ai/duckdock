@@ -367,8 +367,11 @@ What happens at a provider limit.
 An agent that runs outside DuckDock, such as Claude Code in a terminal, connects to it over MCP at
 `/mcp/operator` on the server. *Settings › Accounts*, under *External connection (MCP)*,
 issues a key and shows the command with it once; DuckDock keeps only a hash of the key, so a lost command means
-issuing a new key, which ends the earlier one. It gets tools for projects, tasks, agents, pipelines and knowledge,
-each limited by what its key allows. Accepting a task and merging it into the base branch is not possible over
+issuing a new key, which ends the earlier one. It gets tools for projects, tasks, agents, pipelines, knowledge and the code map,
+each limited by what its key allows. The code map tools are `map_status`, `map_search`, `map_area`, `map_explain`,
+`map_path`, `map_impact`, `map_diff`, `map_tour`, `map_overlap` (what a task's change reaches and the tasks that
+touch the same code) and `map_build`: they name the project by its name or id, never a folder, answer within a
+budget, and say which commit of the base branch they describe and how far the branch has moved since. Accepting a task and merging it into the base branch is not possible over
 this connection.
 
 ## The lead agent

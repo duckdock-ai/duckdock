@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Project } from '../db.js';
 import { run as execute, type Actor, type Command } from '../platform/command.js';
 import type { McpTool } from '../flows/bridge.js';
-import { mapArea, mapBuild, mapDiff, mapExplain, mapImpact, mapPath, mapSearch, mapStatus } from '../map/mapCommands.js';
+import { mapArea, mapBuild, mapDiff, mapExplain, mapImpact, mapPath, mapSearch, mapStatus, mapTour } from '../map/mapCommands.js';
 import { taskCodeReach } from '../tasks/overlapCommands.js';
 
 type Outside = Extract<Actor, { kind: 'external' }>;
@@ -40,6 +40,7 @@ export const mapTools = (projectOf: (ref: unknown) => Project): McpTool<Outside>
   projectCommandTool('map_path', mapPath, projectOf),
   projectCommandTool('map_impact', mapImpact, projectOf),
   projectCommandTool('map_diff', mapDiff, projectOf),
+  projectCommandTool('map_tour', mapTour, projectOf),
   projectCommandTool('map_build', mapBuild, projectOf),
   commandTool('map_overlap', taskCodeReach),
 ];

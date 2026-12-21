@@ -21,7 +21,7 @@ await buildMap(project, false);
 const tool = (name: string) => { const found = operatorTools.find((one) => one.name === name); if (!found) throw new Error(`no tool ${name}`); return found; };
 
 test('the map tools of the outside connection come from the map commands, named by project instead of by id', () => {
-  const names = ['map_status', 'map_search', 'map_area', 'map_explain', 'map_path', 'map_impact', 'map_diff', 'map_build', 'map_overlap'];
+  const names = ['map_status', 'map_search', 'map_area', 'map_explain', 'map_path', 'map_impact', 'map_diff', 'map_tour', 'map_build', 'map_overlap'];
   expect(names.filter((name) => !operatorTools.some((one) => one.name === name))).toEqual([]);
   const search = tool('map_search');
   expect(Object.keys(search.inputSchema.properties ?? {})).toContain('project');
