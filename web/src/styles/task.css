@@ -308,13 +308,16 @@
 .task-tabs { min-width: 0; }
 .brief-lines { flex: none; display: flex; flex-direction: column; gap: var(--spacing-1); margin: var(--spacing-4) var(--spacing-5) 0; }
 .brief-lines-list { display: flex; flex-direction: column; gap: 2px; margin: 0; }
-.brief-line { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--spacing-3); align-items: baseline; }
+.brief-line { display: grid; grid-template-columns: minmax(96px, 168px) minmax(0, 1fr); gap: var(--spacing-3); align-items: baseline; }
+@container task (max-width: 559px) { .brief-lines-list { gap: var(--spacing-2); } .brief-line { grid-template-columns: minmax(0, 1fr); gap: 0; } .brief-line dt { font-size: 12px; } }
 .brief-line dt { color: var(--color-text-secondary); font-size: 13px; }
 .brief-line dd { margin: 0; min-width: 0; }
 .brief-line-text { display: block; width: 100%; padding: 2px var(--spacing-1); margin-inline-start: calc(-1 * var(--spacing-1)); border: 0; border-radius: var(--radius-inner); background: none; color: inherit; font: inherit; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .brief-line-text:hover { background: var(--color-background-hover); }
 .brief-line-input { width: 100%; height: 28px; padding: 0 var(--spacing-1); border: var(--border-width) solid var(--color-accent); border-radius: var(--radius-inner); background: none; color: inherit; font: inherit; outline: 0; }
-.brief-lines-add { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-3); }
+.brief-invite { align-self: flex-start; display: inline-flex; align-items: baseline; gap: var(--spacing-1); padding: 2px 0; border: 0; background: none; color: var(--color-text-secondary); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.brief-invite:hover { color: var(--color-text-primary); }
+.brief-form { display: flex; flex-direction: column; gap: var(--spacing-3); padding: var(--spacing-3) var(--spacing-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-surface); }
 .task-tab-strip { display: flex; align-items: center; gap: var(--spacing-1); min-width: 0; }
 .task-tab-strip > :first-child { flex: 1; min-width: 0; }
 .folded-line { display: flex; align-items: baseline; gap: var(--spacing-2); min-width: 0; }
