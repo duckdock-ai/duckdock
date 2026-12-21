@@ -8,10 +8,11 @@ import { DISCUSSED, rowMoves } from './bulkPick';
 import { showChatLine } from '../platform/chatPlace';
 import { showTaskThread } from '../platform/taskTab';
 import { More } from '../platform/More';
+import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 
 export type Act = (work: Promise<unknown>) => void;
 export interface Doing { task: Task; act: Act; notify: (m: string) => void; onOpen?: (id: string) => void; onGone?: () => void; steps?: string[] }
-interface Item { label: string; onClick: () => void }
+interface Item { label: string; onClick: () => void; description?: string; isDisabled?: boolean }
 const TASK_MENU_WIDTH = 280;
 const moved = (task: Task, status: Status) => api(`/tasks/${task.id}`, 'PATCH', { status });
 export interface Discussed { conversation_id: string; line_id: number; results: { id: string; ok: boolean; error?: string }[] }
@@ -67,11 +68,13 @@ export function useTaskActions({ task, act, notify, onOpen, onGone }: Doing): { 
   };
 }
 
-export function TaskMenu(doing: Doing) {
+export function TaskMenu({ first = [], view = [], ...doing }: Doing & { first?: Item[]; view?: DropdownMenuOption[] }) {
   const t = useT();
   const { items } = useTaskActions(doing);
   const restarts = (doing.steps ?? []).map((step) => ({ label: t.task.restartAt(step), onClick: () => doing.act(command('task.restart_at', { id: doing.task.id, step })) }));
-  return <More label={t.task.actions} alignment="end" menuWidth={TASK_MENU_WIDTH} items={[...items, ...restarts]} />;
+  const actions = [...first, ...items, ...restarts];
+  const shown: DropdownMenuOption[] = view.length ? [...actions, { type: 'divider' }, ...view] : actions;
+  return <More label={t.task.actions} alignment="end" menuWidth={TASK_MENU_WIDTH} items={shown} />;
 }
 
 export function TaskQuick({ menuOnly = false, ...doing }: Doing & { menuOnly?: boolean }) {
