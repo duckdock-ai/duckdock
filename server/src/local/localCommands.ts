@@ -1,0 +1,39 @@
+import { z } from 'zod';
+import { cache } from '../platform/cache.js';
+import { define } from '../platform/command.js';
+import { machineFacts, type MachineFacts } from '../platform/machine.js';
+import { downloadBytes, LOCAL_CATALOG } from './catalog.js';
+import { budgetOf, fitOf } from './fit.js';
+import type { LocalCatalog, LocalMachine } from './local.shared.js';
+import { recommendedEntry } from './recommend.js';
+
+const MACHINE_TTL_MS = 30_000;
+const MACHINE_KEY = 'this';
+const facts = cache<MachineFacts>({ name: 'local.machine', ttlMs: MACHINE_TTL_MS, maxEntries: 1 });
+const readFacts = () => facts.load(MACHINE_KEY, machineFacts);
+
+export function localCatalog(found: MachineFacts): LocalCatalog {
+  const { budget, machine } = budgetOf(found);
+  const pick = recommendedEntry(LOCAL_CATALOG, budget);
+  const models = LOCAL_CATALOG.map((entry) => {
+    const fit = fitOf(entry, budget);
+    return { id: entry.id, name: entry.name, description: entry.description, license: entry.license, quant: entry.quant, download_bytes: downloadBytes(entry), native_window: entry.native_window, verdict: fit.verdict, start_window: fit.window, need_bytes: fit.need, recommended: pick?.entry.id === entry.id ? pick.reason : null };
+  });
+  return { machine, models, recommended: pick?.entry.id ?? null };
+}
+
+export const localMachine = define({
+  name: 'local.machine',
+  effect: 'read',
+  description: 'What this computer offers for running a model on it: the processor, the GPU and its memory (or unified memory shared with the processor, or none: the processor runs the model), the RAM, and how much of it a model may use. gpu_known is false when the GPU memory could not be read and was counted from RAM.',
+  input: z.object({}),
+  run: async (): Promise<LocalMachine> => budgetOf(await readFacts()).machine,
+});
+
+export const localCatalogList = define({
+  name: 'local.catalog',
+  effect: 'read',
+  description: 'The models DuckDock can run on this computer, each priced for it: the download size, whether it runs entirely on the GPU with a large context (gpu_large), entirely on the GPU (gpu), partly from RAM and slower (ram) or not at all (none), the context window it starts with, the memory it needs, and which one is recommended here and why. Answers with the machine as local.machine does.',
+  input: z.object({}),
+  run: async (): Promise<LocalCatalog> => localCatalog(await readFacts()),
+});

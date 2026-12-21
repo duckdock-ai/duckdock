@@ -3845,6 +3845,24 @@ export interface Dict {
     failed: string;
   };
   models: {
+    local: {
+      title: string;
+      hint: string;
+      machine: { gpu: (gpu: string, memory: string, ram: string) => string; unified: (chip: string, memory: string) => string; processor: (processor: string, ram: string) => string; usable: (memory: string) => string; unknown: string };
+      recommended: string;
+      reasons: { 'best-quality-resident': string; 'speed-gated-quality': string };
+      none: { title: string; detail: (memory: string) => string };
+      verdicts: { gpu_large: string; gpu: string; ram: string; none: string };
+      unifiedVerdicts: { gpu_large: string; gpu: string };
+      why: { fits: (need: string, window: string, usable: string) => string; ram: (need: string, usable: string) => string; none: (need: string, usable: string, ram: string) => string; noneShared: (need: string, usable: string) => string };
+      facts: (download: string, window: string, license: string) => string;
+      windowFull: (window: string) => string;
+      windowGrows: (start: string, native: string) => string;
+      gb: (amount: string) => string;
+      tokensK: (count: number) => string;
+      tokensM: (count: number) => string;
+      loading: string;
+    };
     subtitle: string;
     connected: string;
     add: string;
