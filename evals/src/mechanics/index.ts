@@ -1,5 +1,6 @@
 import { MINUTE_MS, smallChangeSteps, type BatteryTask } from '../battery/types.js';
 import { fileText, runTest, tally } from '../lib/grade.js';
+import { overlapReconciled } from './overlap.js';
 
 const FILE = 'greet.ts';
 const TEST = 'greet.test.ts';
@@ -43,4 +44,4 @@ export const greetFix: BatteryTask = {
   },
 };
 
-export const suite: BatteryTask[] = [greetFix];
+export const suite: BatteryTask[] = [greetFix, overlapReconciled];
