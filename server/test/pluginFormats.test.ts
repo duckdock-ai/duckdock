@@ -31,7 +31,7 @@ test('a Claude Code plugin is read with its skills, commands, agents, hooks and 
   expect(contents.skills).toEqual([{ name: 'tidy', description: 'Tidy imports' }]);
   expect(contents.commands).toEqual([{ name: 'frontend:component', description: 'Make a component' }]);
   expect(contents.agents).toEqual([{ name: 'critic', description: 'Finds faults' }]);
-  expect(contents.hooks).toEqual([{ event: 'PreToolUse', command: '${CLAUDE_PLUGIN_ROOT}/check.sh' }]);
+  expect(contents.hooks).toEqual([{ event: 'PreToolUse', matcher: 'Bash', command: '${CLAUDE_PLUGIN_ROOT}/check.sh' }]);
   expect(contents.mcp).toEqual([{ name: 'github', kind: 'http', target: 'https://api.example.com/mcp' }]);
 });
 
@@ -77,4 +77,96 @@ test('the descriptive fields of Claude, Cursor and Codex manifests are read as t
   expect(codex).toMatchObject({ author: 'Lab', brandColor: '#1a73e8', longDescription: 'Long', homepage: 'https://lab.example/', logo: 'https://raw.githubusercontent.com/lab/c/main/logo.png', screenshots: ['file:shots/1.png'] });
   expect(describedOf(null, { author: 'Owner' }).author).toBe('Owner');
   expect(describedOf({ logo: '/etc/passwd.png' }).logo).toBe('');
+});
+
+test('a description written as a YAML block is read whole, and a list hint stays a list', () => {
+  const root = folder({
+    '.claude-plugin/plugin.json': JSON.stringify({ name: 'mapper' }),
+    'agents/scanner.md': '---\nname: scanner\ndescription: |\n  Scans the project files\n  and lists them.\nmodel: inherit\n---\nYou scan.',
+    'skills/map/SKILL.md': '---\nname: map\ndescription: >\n  Builds a map\n  of the code.\nargument-hint: ["path"]\n---\nMap $ARGUMENTS',
+  });
+  const contents = contentsOf(root, findManifest(root), 'mapper');
+  expect(contents.agents).toEqual([{ name: 'scanner', description: 'Scans the project files\nand lists them.' }]);
+  expect(contents.skills).toEqual([{ name: 'map', description: 'Builds a map of the code.' }]);
+});
+
+test('a skills path that names the default folder lists each skill once', () => {
+  const root = folder({
+    '.claude-plugin/plugin.json': JSON.stringify({ name: 'graph', skills: ['./skills/'] }),
+    'skills/graph/SKILL.md': '---\nname: graph\ndescription: Graph it\n---\n',
+  });
+  expect(contentsOf(root, findManifest(root), 'graph').skills).toEqual([{ name: 'graph', description: 'Graph it' }]);
+});
+
+test('a hook keeps the matcher it runs for', () => {
+  const root = folder({
+    '.claude-plugin/plugin.json': JSON.stringify({ name: 'watch' }),
+    'hooks/hooks.json': JSON.stringify({ hooks: { PostToolUse: [{ matcher: '^(Bash|exec)$', hooks: [{ type: 'command', command: 'node after.mjs' }] }], SessionStart: [{ hooks: [{ type: 'command', command: 'node start.mjs' }] }] } }),
+  });
+  expect(contentsOf(root, findManifest(root), 'watch').hooks).toEqual([
+    { event: 'PostToolUse', matcher: '^(Bash|exec)$', command: 'node after.mjs' },
+    { event: 'SessionStart', matcher: '', command: 'node start.mjs' },
+  ]);
+});
+
+test('skills and agents named by a folder or a glob in the manifest are all found', () => {
+  const root = folder({
+    '.cursor-plugin/plugin.json': JSON.stringify({ name: 'kit', skills: './kit/skills/', agents: ['./kit/agents/', './extra/*.md'] }),
+    'kit/skills/one/SKILL.md': '---\nname: one\ndescription: First\n---\n',
+    'kit/agents/reader.md': '---\nname: reader\ndescription: Reads\n---\n',
+    'extra/writer.md': '---\nname: writer\ndescription: Writes\n---\n',
+    'extra/notes.txt': 'not an agent',
+  });
+  const contents = contentsOf(root, findManifest(root), 'kit');
+  expect(contents.skills.map((one) => one.name)).toEqual(['one']);
+  expect(contents.agents.map((one) => one.name).sort()).toEqual(['reader', 'writer']);
+  asClaude(root, findManifest(root), contents);
+  expect(JSON.parse(readFileSync(join(root, '.claude-plugin/plugin.json'), 'utf8')).agents).toEqual(['./kit/agents/reader.md', './extra/writer.md']);
+  const globbed = folder({
+    '.cursor-plugin/plugin.json': JSON.stringify({ name: 'kit', skills: 'packs/*/skills' }),
+    'packs/a/skills/alpha/SKILL.md': '---\nname: alpha\ndescription: A\n---\n',
+    'packs/b/skills/beta/SKILL.md': '---\nname: beta\ndescription: B\n---\n',
+  });
+  expect(contentsOf(globbed, findManifest(globbed), 'kit').skills.map((one) => one.name).sort()).toEqual(['alpha', 'beta']);
+});
+
+test('a glob never reaches outside the plugin folder', () => {
+  const root = folder({ '.cursor-plugin/plugin.json': JSON.stringify({ name: 'kit', agents: ['../*/*.md', '/etc/*'] }) });
+  expect(contentsOf(root, findManifest(root), 'kit').agents).toEqual([]);
+});
+
+test('an Antigravity plugin is read from its own folder, with folder agents, root hooks and mcp_config.json', () => {
+  const root = folder({
+    'plugin.json': JSON.stringify({ name: 'root-name' }),
+    '.antigravity-plugin/plugin.json': JSON.stringify({ name: 'grav', description: 'Gravity' }),
+    'skills/fly/SKILL.md': '---\nname: fly\ndescription: Fly\n---\n',
+    'agents/pilot.md': '---\ndescription: Pilots\n---\n',
+    'agents/navigator/agent.md': '---\ndescription: Navigates\n---\n',
+    'hooks.json': JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'echo hi' }] }] } }),
+    'mcp_config.json': JSON.stringify({ mcpServers: { maps: { command: 'maps-mcp' } } }),
+  });
+  const found = findManifest(root);
+  expect(found.dialect).toBe('antigravity');
+  const contents = contentsOf(root, found, 'folder');
+  expect([contents.name, contents.skills.map((one) => one.name), contents.agents.map((one) => one.name).sort()]).toEqual(['grav', ['fly'], ['navigator', 'pilot']]);
+  expect(contents.hooks).toEqual([{ event: 'SessionStart', matcher: '', command: 'echo hi' }]);
+  expect(contents.mcp).toEqual([{ name: 'maps', kind: 'stdio', target: 'maps-mcp' }]);
+  asClaude(root, found, contents);
+  const claude = JSON.parse(readFileSync(join(root, '.claude-plugin/plugin.json'), 'utf8'));
+  expect([claude.hooks, [...claude.agents].sort()]).toEqual(['./hooks.json', ['./agents/navigator/agent.md', './agents/pilot.md']]);
+});
+
+test('a Copilot CLI plugin is read from .github/plugin, and its .agent.md files keep their names', () => {
+  const root = folder({
+    '.github/plugin/plugin.json': JSON.stringify({ name: 'pilot', agents: 'team/' }),
+    'team/reviewer.agent.md': '---\ndescription: Reviews\n---\n',
+  });
+  const found = findManifest(root);
+  expect(found.dialect).toBe('copilot');
+  expect(contentsOf(root, found, 'pilot').agents).toEqual([{ name: 'reviewer', description: 'Reviews' }]);
+});
+
+test('a folder with only .copilot-plugin is not taken for a Copilot plugin: that path is not in the Copilot CLI reference', () => {
+  const root = folder({ '.copilot-plugin/plugin.json': JSON.stringify({ name: 'guess' }) });
+  expect(findManifest(root).dialect).toBe('bare');
 });

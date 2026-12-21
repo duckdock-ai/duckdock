@@ -12,12 +12,12 @@ const files = {
   '.claude-plugin/marketplace.json': JSON.stringify({
     name: 'team-tools', owner: { name: 'Team' },
     plugins: [
-      { name: 'reviewer', source: './plugins/reviewer', description: 'Reviews code' },
+      { name: 'reviewer', source: './plugins/reviewer' },
       { name: 'pstack', source: './plugins/pstack', description: 'Playbooks' },
       { name: 'from-npm', source: { source: 'npm', package: 'x' }, description: 'Elsewhere' },
     ],
   }),
-  'plugins/reviewer/.claude-plugin/plugin.json': JSON.stringify({ name: 'reviewer', version: '1.0.0', userConfig: { API_KEY: { type: 'string', title: 'API key', sensitive: true, required: true }, REGION: { type: 'string', options: ['eu', 'us'] } } }),
+  'plugins/reviewer/.claude-plugin/plugin.json': JSON.stringify({ name: 'reviewer', version: '1.0.0', description: 'Reviews code', userConfig: { API_KEY: { type: 'string', title: 'API key', sensitive: true, required: true }, REGION: { type: 'string', options: ['eu', 'us'] } } }),
   'plugins/reviewer/skills/tidy/SKILL.md': '---\nname: tidy\ndescription: Tidy imports\n---\n',
   'plugins/reviewer/hooks/hooks.json': JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: './check.sh' }] }] } }),
   'plugins/pstack/.cursor-plugin/plugin.json': JSON.stringify({ name: 'pstack', description: 'Playbooks' }),
@@ -44,8 +44,8 @@ afterAll(async () => { await dock.stop(); rmSync(market, { recursive: true, forc
 test('a marketplace is added, its plugins are looked at, installed in their own format and turned on for a project', async () => {
   const added = await dock.call('marketplace.add', { source: market }, z.object({ name: z.string(), owner: z.string(), plugins: z.number() }));
   expect(added).toEqual({ name: 'team-tools', owner: 'Team', plugins: 3 });
-  const offered = await dock.call('marketplace.plugins', {}, z.array(z.object({ name: z.string(), supported: z.boolean(), installed: z.boolean() })));
-  expect(offered.map((one) => [one.name, one.supported])).toEqual([['reviewer', true], ['pstack', true], ['from-npm', false]]);
+  const offered = await dock.call('marketplace.plugins', {}, z.array(z.object({ name: z.string(), description: z.string(), supported: z.boolean(), installed: z.boolean() })));
+  expect(offered.map((one) => [one.name, one.supported, one.description])).toEqual([['reviewer', true, 'Reviews code'], ['pstack', true, 'Playbooks'], ['from-npm', false, 'Elsewhere']]);
   const looked = await dock.call('standard.inspect', { marketplace: 'team-tools', plugin: 'reviewer' }, z.object({ runsCode: z.boolean(), hooks: z.array(z.object({ command: z.string() })) }));
   expect(looked.runsCode).toBe(true);
   const pstack = await dock.call('standard.install', { marketplace: 'team-tools', plugin: 'pstack' }, z.object({ id: z.string(), version: z.string(), dialect: z.string(), skipped: z.array(z.string()) }));
