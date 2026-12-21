@@ -11,11 +11,12 @@ import { NETWORK_ASK, type AgentRuntime, type GuardVerdict, type Isolation, type
 import { ownPorts } from '../platform/http.js';
 import { isPrivateName } from '../platform/net.js';
 import { m } from '../platform/i18n.js';
+import { touchesGitFolder } from '../platform/pathGuard.js';
 import { commandDenial, GLOB_MARK } from './commandFloor.js';
 import { DUCKDOCK_TOOL } from '../platform/toolServer.js';
 import { grantedSockets } from '../settings/config.js';
 
-const PROTECTED = [/(^|\/)\.env(\.|$)/, /(^|\/)\.git\//, /(^|\/)id_(rsa|ed25519)/, /\.pem$/];
+const PROTECTED = [/(^|\/)\.env(\.|$)/, /(^|\/)id_(rsa|ed25519)/, /\.pem$/];
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', PATCH_TOOL]);
 export const fileWriters = (): string[] => [...WRITE_TOOLS];
 const HOST_COMMAND_TOOLS = new Set([`${DUCKDOCK_TOOL}start_process`]);
@@ -246,7 +247,7 @@ function writeVerdict(cwd: string, raw: string): GuardVerdict | null {
   const abs = realOf(resolve(cwd, raw));
   if (!inside(abs, root)) return { allow: false, reason: m().denyOutsideWorktree(raw) };
   const rel = abs.slice(root.length + 1);
-  return PROTECTED.some((re) => re.test(rel)) ? { allow: false, reason: m().denyProtectedPath(rel) } : null;
+  return touchesGitFolder(rel) || PROTECTED.some((re) => re.test(rel)) ? { allow: false, reason: m().denyProtectedPath(rel) } : null;
 }
 
 export interface Guarded { cwd: string; readOnly: boolean; hosts: string[] | null; unreadable?: string[]; shut?: ShutReads; localPorts?: () => number[] }

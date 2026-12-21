@@ -7,12 +7,12 @@ import { notifySave } from '../src/notify/notifyCommands.js';
 import '../src/plugins/manage.js';
 import '../src/plugins/folder.js';
 import '../src/plugins/standard/library.js';
-import '../src/admin/projectSetup.js';
 import '../src/admin/processCommands.js';
 import '../src/agents/registryCommands.js';
 import '../src/knowledge/indexCommands.js';
 import { commands, consentedTo, ConsentNeeded, run, type Actor } from '../src/platform/command.js';
 import { settingsSet } from '../src/admin/systemCommands.js';
+import { projectCreate } from '../src/admin/projectSetup.js';
 import { commandShape, commandsPage } from '../src/chat/leadTools.js';
 
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-consent-'));
@@ -43,12 +43,18 @@ test('consent to one command does not cover another', () => {
   expect(asked?.command).toBe('settings.set');
 });
 
-const GRANTING = ['config.set', 'knowledge.vectors', 'mcp_registry.install', 'notify.save', 'plugin.enable', 'plugin.install', 'process_file.import', 'project.import', 'settings.set', 'standard.enable', 'standard.install', 'marketplace.add'];
+const GRANTING = ['config.set', 'knowledge.vectors', 'mcp_registry.install', 'notify.save', 'plugin.enable', 'plugin.install', 'process_file.import', 'project.create', 'project.import', 'settings.set', 'standard.enable', 'standard.install', 'marketplace.add'];
 
 test('every command that widens what agents reach or where data goes is asked of the person each time', () => {
   const granting = commands().filter((command) => command.grants).map((command) => command.name).sort();
   expect(granting).toEqual([...GRANTING].sort());
   expect(commands().filter((one) => one.grants && one.lead === 'free').map((one) => one.name).sort()).toEqual(['knowledge.vectors', 'notify.save']);
+});
+
+test('the lead asks the person before it makes a project, which may link a folder, clone or commit files', () => {
+  const asked = consentOf(() => run(projectCreate, { name: 'Elsewhere', repo_path: repo }, lead('auto')));
+  expect(asked?.command).toBe('project.create');
+  expect(asked?.lasting).toBe(false);
 });
 
 test('notifications are the lead\'s to change until they would go to a chat service', () => {

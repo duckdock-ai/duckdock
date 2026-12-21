@@ -10,6 +10,9 @@ version is cut is in `RELEASING.md`.
 - **Proposals of one kind no longer replace each other.** In Discuss, two changes of the same command with no title of
   their own, such as making task A and then task B autonomous, kept only the last one on the proposal card. Each
   change now stays; the same change proposed again still replaces itself.
+- **A read-only step without a system sandbox asks before reading outside the project.** A command that reached
+  outside through `$HOME`, a brace list, a variable or a bare `cd` ran without a question. Such a command now asks,
+  and the permission rules and the dangerous-command list apply to every read-only command, inside the project too.
 - **Tasks run on Windows.** On a machine without a system sandbox, a task that changes files was blocked with "it needs
   DuckDock to keep the step in the system sandbox". Agents there now work by the rules of their mode with no question
   first, and the project's Isolation setting says it is not available on this system.
@@ -25,9 +28,17 @@ version is cut is in `RELEASING.md`.
 - **What you type is saved when you act at once.** A task description typed and sent straight away with Start or
   To backlog was saved empty, and the same could happen to an agent's rules and to edits in a task or a knowledge page.
   The text is now saved the moment you press a button or leave the editor.
+- **Local models download whole, and one job at a time.** A model or engine file that took longer than 20 seconds to
+  arrive failed or kept restarting. A download, a one-go setup and an engine install of the same files no longer run
+  together; the second says which job holds them. A crashed engine no longer comes back as a second copy after you
+  restart it, and one killed while starting is reported at once.
+- **Files DuckDock places in a repository stay where they belong.** The files of a new project and the files carried
+  into a task's copy are checked more strictly, and DuckDock's own commits of them run nothing the repository sets.
 
 ### Changed
 
+- **The lead agent asks before it creates a project.** Making a project can link a folder of this machine, clone a
+  repository or commit files, so the lead agent now asks you each time, as it does for importing one.
 - **Auto doesn't stop work to ask about addresses.** Under Auto the shell reaches the public internet without a
   question (installing packages, downloading files), and each address is listed under Ran without asking. The private
   network stays closed: this machine, private ranges, link-local and cloud metadata addresses and the like are refused,
