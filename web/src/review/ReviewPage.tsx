@@ -12,6 +12,7 @@ import { AREA, CLOSED, ProjectCanvas, type MapView } from './ProjectCanvas';
 import { TourPanel, useTour } from './mapTourPanel';
 import { useCharts } from './charts';
 import { DIAGRAM, drawDiagram, useMapStatus, type DiagramKind, type MapStatus } from './projectMap';
+import { MAP_STATUS } from '../../../server/src/map/mapShapes.shared';
 
 interface Props { project: Project; tasks: Task[]; onOpenTask: (id: string) => void; onOpenFile: (file: string) => void; onOpenPage: (id: string) => void; notify: (m: string) => void }
 
@@ -28,9 +29,10 @@ function Sketch() {
   );
 }
 
-function useProjectGraph(projectId: string, version: string): ProjectGraph | null | undefined {
+function useProjectGraph(projectId: string, version: string | null): ProjectGraph | null | undefined {
   const [got, setGot] = useState<{ of: string; at: string; graph: ProjectGraph | null } | null>(null);
   useEffect(() => {
+    if (version === null) return undefined;
     let current = true;
     api<ProjectGraph>(`/projects/${projectId}/code-graph`).then((graph) => { if (current) setGot({ of: projectId, at: version, graph }); }).catch(() => { if (current) setGot({ of: projectId, at: version, graph: null }); });
     return () => { current = false; };
@@ -44,9 +46,9 @@ function statusLine(t: Dict, status: MapStatus | null): string {
   if (!status) return '';
   const head = status.head.slice(0, SHORT_HEAD);
   if (status.building) return [head && t.review.mapAt(head), status.building.of ? t.review.mapBuilding(Math.round((status.building.done / status.building.of) * PERCENT)) : t.review.mapStarting].filter(Boolean).join(' · ');
-  if (status.state === 'failed') return t.review.mapFailed(status.last_error, head);
+  if (status.state === MAP_STATUS.failed) return t.review.mapFailed(status.last_error, head);
   const parts = [t.review.mapAt(head), status.behind > 0 ? t.review.mapBehind(status.behind) : t.review.mapFresh];
-  if (status.unread_total && status.state === 'partial') parts.push(t.review.mapPartial(status.unread_total));
+  if (status.unread_total && status.state === MAP_STATUS.partial) parts.push(t.review.mapPartial(status.unread_total));
   return parts.join(' · ');
 }
 
@@ -134,11 +136,16 @@ function aboutOf(t: Dict, graph: ProjectGraph | null | undefined): string {
   return t.review.mapCounts(new Set(graph.units.map((unit) => areaOf(unit.file).id)).size, new Set(graph.units.map((unit) => unit.file)).size, graph.units.length);
 }
 
+function graphVersion(status: MapStatus | null | undefined): string | null {
+  if (status === undefined) return null;
+  return status?.building ? '' : `${status?.head ?? ''} ${status?.took_ms ?? 0}`;
+}
+
 interface CodeMapProps { projectId: string; projectName: string; notify: (m: string) => void; onOpenFile: (file: string) => void; onOpenPage: (id: string) => void }
 function CodeMap({ projectId, projectName, notify, onOpenFile, onOpenPage }: CodeMapProps) {
   const t = useT();
   const { status, rebuild } = useMapStatus(projectId);
-  const graph = useProjectGraph(projectId, status?.building ? '' : `${status?.head ?? ''} ${status?.took_ms ?? 0}`);
+  const graph = useProjectGraph(projectId, graphVersion(status));
   const [view, setView] = useState<MapView>(CLOSED);
   const { tourAt, setTourAt, tour, reload, touring } = useTour(projectId);
   const words = { project: projectName, rootFiles: t.review.rootFiles };
@@ -148,7 +155,7 @@ function CodeMap({ projectId, projectName, notify, onOpenFile, onOpenPage }: Cod
       <header>
         <Text type="large" weight="semibold">{t.review.map}</Text><Text type="supporting" color="secondary">{aboutOf(t, graph)}</Text>
         {graph && graph.missing.length > 0 && <Text type="supporting" color="secondary">{t.review.mapMissing(graph.missing.join(', '))}</Text>}
-        <MapState status={status} onRebuild={() => { rebuild().catch((e: Error) => notify(e.message)); }} onDraw={() => draw(DIAGRAM.areas, '')} />
+        <MapState status={status ?? null} onRebuild={() => { rebuild().catch((e: Error) => notify(e.message)); }} onDraw={() => draw(DIAGRAM.areas, '')} />
       </header>
       {graph === undefined && <div className="sc-loading" role="status"><Spinner size="sm" /><Text color="secondary">{t.review.mapReading}</Text></div>}
       {graph && !graph.analysed && (

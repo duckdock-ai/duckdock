@@ -3,17 +3,14 @@ import { Kbd } from '@astryxdesign/core/Kbd';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useT } from '../platform/i18n';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { Button } from '@astryxdesign/core/Button';
+import { Icon } from '@astryxdesign/core/Icon';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { MAP_SHORTCUTS } from './mapKeys';
 import { areaTitle, groupTitle, isAreaCard, type AreaCard, type AreaWords, type Explained, type MapDiffed, type MapLink } from './projectMap';
 
-export type MapAct = 'find' | 'clear' | 'areas' | 'files' | 'all' | 'changed' | 'path' | 'impact' | 'tour' | 'next' | 'prev';
-export const MAP_SHORTCUTS: { key: string; combo: string; act: MapAct }[] = [
-  { key: '/', combo: '/', act: 'find' }, { key: 'Escape', combo: 'esc', act: 'clear' },
-  { key: '1', combo: '1', act: 'areas' }, { key: '2', combo: '2', act: 'files' }, { key: '3', combo: '3', act: 'all' },
-  { key: 'd', combo: 'd', act: 'changed' }, { key: 'p', combo: 'p', act: 'path' }, { key: 'i', combo: 'i', act: 'impact' },
-  { key: 't', combo: 't', act: 'tour' }, { key: 'ArrowRight', combo: 'right', act: 'next' }, { key: 'ArrowLeft', combo: 'left', act: 'prev' },
-];
 const SHOWN_LINKS = 5;
 export const CARD_ROOM = 340;
 const EDGE_GAP = 16;
@@ -23,12 +20,12 @@ const SHOWN_TESTS = 5;
 const SHOWN_AREAS = 4;
 const nameOfId = (id: string) => id.slice(id.lastIndexOf('#') + 1) || id;
 
-interface SearchProps { query: string; found: number | null; capped: boolean; onQuery: (query: string) => void; onFirst: () => void; inputId: string }
-export function MapSearch({ query, found, capped, onQuery, onFirst, inputId }: SearchProps) {
+interface SearchProps { query: string; found: number | null; capped: boolean; onQuery: (query: string) => void; onFirst: () => void; inputRef: Ref<HTMLInputElement> }
+export function MapSearch({ query, found, capped, onQuery, onFirst, inputRef }: SearchProps) {
   const t = useT();
   return (
     <div className="map-search">
-      <TextInput label={t.review.mapFind} isLabelHidden size="sm" type="search" startIcon="search" hasClear placeholder={t.review.mapFind} value={query} onChange={onQuery} onEnter={onFirst} containerClassName="map-search-field" controlClassName="map-search-control" htmlName={inputId} />
+      <TextInput label={t.review.mapFind} isLabelHidden size="sm" type="search" startIcon="search" hasClear placeholder={t.review.mapFind} value={query} onChange={onQuery} onEnter={onFirst} containerClassName="map-search-field" controlClassName="map-search-control" ref={inputRef} />
       {query.trim() && found !== null && <Text type="supporting" color="secondary">{!found ? t.review.mapNoMatch : capped ? t.review.mapFoundMore(found) : t.review.mapFound(found)}</Text>}
     </div>
   );
@@ -44,9 +41,9 @@ export function GroupChips({ groups, focus, onFocus, words }: { groups: string[]
   return (
     <span className={`map-groups${open ? ' open' : ''}`} role="group" aria-label={t.review.mapGroups}>
       {shown.map((group) => (
-        <button key={group} type="button" className={`map-chip${focus === group ? ' on' : ''}`} aria-pressed={focus === group} title={groupTitle(group, words)} onClick={() => onFocus(focus === group ? null : group)}>{groupTitle(group, words)}</button>
+        <ToggleButton key={group} size="sm" label={groupTitle(group, words)} isPressed={focus === group} onPressedChange={(pressed) => onFocus(pressed ? group : null)} />
       ))}
-      {(rest > 0 || open) && <button type="button" className="map-chip more" aria-expanded={open} onClick={() => setOpen((was) => !was)}>{open ? t.review.chipsLess : `+${rest}`}</button>}
+      {(rest > 0 || open) && <Button variant="ghost" size="sm" label={open ? t.review.chipsLess : t.review.chipsMore(rest)} aria-expanded={open} onClick={() => setOpen((was) => !was)} />}
     </span>
   );
 }
@@ -97,7 +94,7 @@ export function PickedCard({ card, words, onShow, onClose, acts }: { card: Expla
   const beside = cardBeside(width, TYPICAL_NODE);
   return (
     <Panel position={beside ? 'top-right' : 'bottom-right'} className={`map-card${beside ? '' : ' below'}`}>
-      <button type="button" className="map-card-close" aria-label={t.review.cardClose} title={t.review.cardClose} onClick={onClose}>×</button>
+      <span className="map-card-close"><IconButton variant="ghost" size="sm" label={t.review.cardClose} tooltip={t.review.cardClose} icon={<Icon icon="close" />} onClick={onClose} /></span>
       {!card && <Text type="supporting" color="secondary">{t.review.cardReading}</Text>}
       {card && (isAreaCard(card) ? <AreaFacts card={card} words={words} /> : <NodeCard card={card} onShow={onShow} />)}
       {card && <div className="map-card-acts">{acts}</div>}
@@ -132,7 +129,7 @@ export function ChangedToggle({ diff, on, onToggle }: { diff: MapDiffed | null; 
   const t = useT();
   const count = diff?.ids.length ?? 0;
   const title = !diff ? t.review.mapChangedFirst : count ? t.review.mapChangedTitle : t.review.mapChangedNone;
-  return <button type="button" className="map-toggle" aria-pressed={on} disabled={!count} title={title} aria-label={title} onClick={onToggle}>{t.review.mapChanged(diff?.files ?? 0)}</button>;
+  return <span className="map-toggle"><ToggleButton size="sm" label={t.review.mapChanged(diff?.files ?? 0)} tooltip={title} isPressed={on} isDisabled={!count} onPressedChange={onToggle} /></span>;
 }
 
 export interface LensItem { key: string; label: string; go: string }
@@ -146,7 +143,7 @@ export function LensNote({ note, items, chain, onGo, onClose }: { note: string; 
           {items.map((item) => <li key={item.key}><button type="button" className="map-card-link" title={t.review.mapGoTo} onClick={() => onGo(item.go)}>{item.label}</button></li>)}
         </ol>
       )}
-      <button type="button" className="map-card-close" aria-label={t.review.mapLensClose} title={t.review.mapLensClose} onClick={onClose}>×</button>
+      <span className="map-card-close"><IconButton variant="ghost" size="sm" label={t.review.mapLensClose} tooltip={t.review.mapLensClose} icon={<Icon icon="close" />} onClick={onClose} /></span>
     </Panel>
   );
 }
