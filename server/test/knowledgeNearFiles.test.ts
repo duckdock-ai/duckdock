@@ -6,7 +6,7 @@ import { createProject, saveMemory, setSetting } from '../src/db.js';
 import { knowledgeNear } from '../src/knowledge/nearFiles.js';
 import { knowledgeOnce } from '../src/agents/adapters/projectRules.js';
 
-setSetting('knowledge_terms_model', '');
+setSetting('service_terms_model', '');
 
 const OVERVIEW_PATHS = 14;
 const root = mkdtempSync(join(tmpdir(), 'duckdock-near-'));

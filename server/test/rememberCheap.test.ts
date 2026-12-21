@@ -21,12 +21,12 @@ const model = Bun.serve({
     return Response.json({ id: 'm', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', content: [{ type: 'text', text: review ? answer : 'ru: x\nen: x' }], usage: { input_tokens: 900, output_tokens: 60 } });
   },
 });
-const TERMS_KEYS = ['knowledge_terms_model', 'knowledge_terms_connection'];
+const TERMS_KEYS = ['service_memory_model', 'service_memory_connection'];
 const termsBefore = TERMS_KEYS.map((key) => [key, getSetting(key)] as const);
 const endpoint = createConnection({ name: 'Local', runtime: 'claude-code', auth: 'endpoint', base_url: `http://127.0.0.1:${model.port}` });
 setConnection(endpoint.id, { ok: 1, checked: Date.now() });
-setSetting('knowledge_terms_model', SMALL);
-setSetting('knowledge_terms_connection', endpoint.id);
+setSetting('service_memory_model', SMALL);
+setSetting('service_memory_connection', endpoint.id);
 const project = createProject({ name: 'Remember', repo_path: '/nowhere', base_branch: 'main', slots: 1 });
 afterAll(() => {
   model.stop(true);
