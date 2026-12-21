@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
+import { SelectableCard } from '@astryxdesign/core/SelectableCard';
+import { SelectableCardGroup } from '@astryxdesign/core/SelectableCardGroup';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { command, type AskShown, type PermissionRule, type Project, type UnaskedShown } from '../platform/api';
@@ -73,21 +75,27 @@ function UnaskedRow({ ask, notify }: { ask: UnaskedShown; notify: (m: string) =>
   );
 }
 
-function TemplateChoice({ project, current, notify }: { project: Project; current: string; notify: (m: string) => void }) {
+function PresetChoice({ project, current, notify }: { project: Project; current: string; notify: (m: string) => void }) {
   const t = useT();
-  const [chosen, setChosen] = useState(current || 'auto');
   const [busy, setBusy] = useState(false);
-  const apply = () => {
+  const pick = (chosen: string) => {
+    if (chosen === current) return;
     setBusy(true);
     command('permission.template_apply', { project_id: project.id, template: chosen }).then(() => notify(t.permissions.applied(word(t.permissions.templates, chosen))), (e: Error) => notify(e.message)).finally(() => setBusy(false));
   };
   return (
-    <SettingRow label={`${t.permissions.template}: ${word(t.permissions.templates, current)}`} hint={t.permissions.templateHint}>
-      <span className="perm-template">
-        <Selector label={t.permissions.template} isLabelHidden options={options(TEMPLATES, t.permissions.templates)} value={chosen} onChange={(v) => setChosen(v ?? chosen)} />
-        <Button size="sm" variant="secondary" label={t.permissions.apply} isLoading={busy} isDisabled={chosen === current} onClick={apply} />
-      </span>
-    </SettingRow>
+    <div className="set-free perm-presets">
+      <SelectableCardGroup label={t.permissions.template} description={t.permissions.templateHint} value={current || null} onChange={pick} isDisabled={busy} controlClassName="perm-preset-cards">
+        {TEMPLATES.map((preset) => (
+          <SelectableCard key={preset} value={preset} label={word(t.permissions.templates, preset)} padding={3} width="100%" height="100%">
+            <span className="perm-preset">
+              <Text weight="semibold">{word(t.permissions.templates, preset)}</Text>
+              <Text type="supporting" color="secondary">{word(t.permissions.presetSays, preset)}</Text>
+            </span>
+          </SelectableCard>
+        ))}
+      </SelectableCardGroup>
+    </div>
   );
 }
 
@@ -128,16 +136,12 @@ export function PermissionsPanel({ project, focus, notify }: { project: Project 
       <SettingGroup title={t.permissions.open}>
         {list.open.length ? <div className="set-free"><AskList asks={list.open} notify={notify} /></div> : <div className="perm-empty"><Text color="secondary">{t.permissions.openEmpty}</Text></div>}
       </SettingGroup>
-      <SettingGroup title={t.permissions.rules}>
-        {project && <TemplateChoice key={list.template} project={project} current={list.template} notify={notify} />}
+      {project && <SettingGroup title={t.permissions.presetTitle}><PresetChoice project={project} current={list.template} notify={notify} /></SettingGroup>}
+      <SettingDisclosure title={t.permissions.customize} hint={t.permissions.customizeHint} isOpen={list.rules.some((rule) => rule.id === focus)}>
         {own.map((rule) => <RuleRow key={rule.id} rule={rule} focus={focus} notify={notify} />)}
-        {!own.length && !fromTemplate.length && <div className="perm-empty"><Text color="secondary">{t.permissions.rulesEmpty}</Text></div>}
-      </SettingGroup>
-      {fromTemplate.length > 0 && (
-        <SettingDisclosure title={t.permissions.fromTemplate(word(t.permissions.templates, list.template), fromTemplate.length)} isOpen={fromTemplate.some((rule) => rule.id === focus)}>
-          {fromTemplate.map((rule) => <RuleRow key={rule.id} rule={rule} focus={focus} notify={notify} />)}
-        </SettingDisclosure>
-      )}
+        {fromTemplate.length > 0 && <div className="perm-empty"><Text type="label" color="secondary">{t.permissions.fromTemplate(word(t.permissions.templates, list.template), fromTemplate.length)}</Text></div>}
+        {fromTemplate.map((rule) => <RuleRow key={rule.id} rule={rule} focus={focus} notify={notify} />)}
+      </SettingDisclosure>
       {project && <NewRule project={project} notify={notify} />}
       <SettingGroup title={t.permissions.unasked} hint={t.permissions.unaskedHint}>
         {list.unasked.length ? <div className="perm-unasked">{list.unasked.map((ask) => <UnaskedRow key={ask.id} ask={ask} notify={notify} />)}</div> : <div className="perm-empty"><Text color="secondary">{t.permissions.unaskedEmpty}</Text></div>}

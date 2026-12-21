@@ -16,10 +16,13 @@ export const effortsOf = (models: OfferedModel[] | null, model: string) => (mode
 export const accountName = (t: Dict, connections: Connection[], id: string | null) => connections.find((c) => c.id === id)?.name ?? t.modelRoles.automatic;
 
 interface FieldProps { runtime: string | null; connections: Connection[]; value: Picked; emptyModel: string; emptyAccount?: string | null; accountHint?: string; withEffort?: boolean; marks?: Partial<Record<keyof Picked, Record<string, string>>>; onChange: (picked: Picked) => void }
+const listedAccount = (account: string, offered: Connection[]): string => account || offered.find((c) => c.ok)?.id || '';
+
 export function ModelPickFields({ runtime, connections, value, emptyModel, emptyAccount, accountHint, withEffort, marks = {}, onChange }: FieldProps) {
   const t = useT();
   const offered = runtime === null ? connections : connections.filter((c) => c.runtimes.includes(runtime));
-  const models = useModels(runtime ?? connections.find((c) => c.id === value.account)?.runtime ?? '', value.account || null);
+  const listed = listedAccount(value.account, offered);
+  const models = useModels(runtime ?? connections.find((c) => c.id === listed)?.runtime ?? '', listed || null);
   const set = (part: Partial<Picked>) => onChange({ ...value, ...part });
   const efforts = withEffort ? effortsOf(models, value.model) : [];
   return (

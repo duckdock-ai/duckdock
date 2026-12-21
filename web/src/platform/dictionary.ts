@@ -2196,6 +2196,10 @@ export interface Dict {
     template: string;
     templateHint: string;
     templates: Record<string, string>;
+    presetTitle: string;
+    customize: string;
+    customizeHint: string;
+    presetSays: Record<string, string>;
     unasked: string;
     unaskedHint: string;
     unaskedEmpty: string;
@@ -4119,6 +4123,10 @@ export interface Dict {
   };
   agents: {
     abilities: string;
+    access: string;
+    accessHint: string;
+    accessAsProject: string;
+    advancedHint: string;
     working: string;
     placeSteps: string;
     create: string;
