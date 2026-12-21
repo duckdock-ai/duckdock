@@ -10,6 +10,9 @@ version is cut is in `RELEASING.md`.
 - **A conflict found while bringing in the base names its files.** When the merge itself failed after the preview saw
   no conflict, the task was told of a conflict in no file and blamed every task that had landed since it started. It
   now names the files and only the tasks that changed them.
+- **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
+  DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
+  crash in that moment goes to the restart like any other.
 - **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
   named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
   hook stops the prompt, the session's end hook now runs too.
