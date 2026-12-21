@@ -34,7 +34,7 @@ test('the command tool refuses an unknown field instead of dropping it', async (
 });
 
 test('a lead tool refuses a field it does not take', async () => {
-  const said = await leadTool('auto', 'create_task')({ title: 'Extra field', description: 'x', changes_files: false, route_reason: 'reads', pipeline: 'p1' });
+  const said = await leadTool('auto', 'create_task')({ title: 'Extra field', description: 'x', changes_files: false, route_reason: 'reads', pipeline: 'p1', objective: 'Answer the person.', deliver: 'An answer.', check: 'The person reads it.' });
   expect(said).toContain('pipeline');
   expect(titled('Extra field')).toHaveLength(0);
 });
