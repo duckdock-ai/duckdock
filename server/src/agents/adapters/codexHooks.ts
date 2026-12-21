@@ -31,6 +31,7 @@ const CODEX_EVENTS: Record<string, string> = {
   PreToolUse: PRE_TOOL_USE_KEY, PermissionRequest: 'permission_request', PostToolUse: 'post_tool_use', PreCompact: 'pre_compact', PostCompact: 'post_compact',
   SessionStart: 'session_start', SessionEnd: 'session_end', UserPromptSubmit: 'user_prompt_submit', SubagentStart: 'subagent_start', SubagentStop: 'subagent_stop', Stop: 'stop',
 };
+export const CODEX_HOOK_EVENTS = Object.keys(CODEX_EVENTS);
 const SHORT_EVENTS = new Set(['session_end']);
 const SHORT_MAX_S = 3;
 const MIN_S = 1;

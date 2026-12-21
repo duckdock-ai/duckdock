@@ -1056,6 +1056,7 @@ export interface Messages {
   picturesNotSeen: (runtime: string) => string;
   documentNotWaiting: string;
   codexHookUnread: string;
+  standardPrepareDenied: (command: string) => string;
   pluginHookStopped: (reason: string) => string;
   noSubagent: (name: string, names: string[]) => string;
   codexOutOfTurns: (max: number) => string;

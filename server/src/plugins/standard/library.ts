@@ -17,6 +17,10 @@ import { fieldsOf } from '../../platform/fields.shared.js';
 import { runPartsOf, type RunParts } from './runParts.js';
 import { describedOf, type Described } from '../described.js';
 import { textOf } from '../../platform/jsonish.shared.js';
+import { reachOf, type PartReach } from './reach.js';
+import { buildNeedOf, type BuildNeed } from './prepare.js';
+import { runShell } from '../../platform/shell.js';
+import { decide } from '../../flows/permissions.js';
 import { gitUrl, readMarketplace, type Entry, type Marketplace } from './marketplace.js';
 
 const HOME = () => join(DUCKDOCK_HOME, 'standard-plugins');
@@ -163,12 +167,12 @@ const entryOf = (read: Marketplace, plugin: string): Entry => {
   return entry;
 };
 
-export interface Shown extends Contents { dialect: Dialect; runsCode: boolean; settingsSchema: Record<string, unknown> | null; described: Described }
+export interface Shown extends Contents { dialect: Dialect; runsCode: boolean; settingsSchema: Record<string, unknown> | null; described: Described; reach: PartReach[]; build: BuildNeed | null }
 function shownOf(folder: string, entry: Entry): Shown {
   const found = findManifest(folder);
   const manifest = found.manifest ?? entry.manifest;
   const contents = contentsOf(folder, { dialect: found.dialect, manifest }, entry.name);
-  return { ...contents, dialect: found.dialect, described: describedOf(found.manifest, entry.manifest), settingsSchema: settingsSchemaOf({ dialect: found.dialect, manifest }), runsCode: contents.hooks.length > 0 || contents.mcp.some((one) => one.kind === 'stdio') || contents.bin };
+  return { ...contents, dialect: found.dialect, described: describedOf(found.manifest, entry.manifest), settingsSchema: settingsSchemaOf({ dialect: found.dialect, manifest }), reach: reachOf(contents), build: buildNeedOf(folder), runsCode: contents.hooks.length > 0 || contents.mcp.some((one) => one.kind === 'stdio') || contents.bin };
 }
 
 function offerFolderManifest(read: Marketplace | null, entry: Entry): Record<string, unknown> | null {
@@ -293,6 +297,34 @@ export const standardEnable = turned('standard.enable', 'Turn an installed plugi
 export const standardDisable = turned('standard.disable', 'Turn an installed plugin off for one project (project_id) or everywhere (no project_id).', (one, projectId) => {
   const left = projectId && one.projects !== ALL ? one.projects.filter((p) => p !== projectId) : [];
   return { ...one, projects: left, enabled: left.length > 0 };
+});
+
+const PREPARE_STEP_MS = 600_000;
+const PREPARE_OUTPUT_CHARS = 20_000;
+const NO_SCOPE = { project: '', person: '', step: '', agent: '', task: '', session: '' };
+
+export const standardPrepare = define({
+  name: 'standard.prepare',
+  effect: 'write',
+  lead: 'ask',
+  description: "Run a plugin's own install and build in its folder when it needs them (node_modules or its build output missing, as standard.list says under build): the package manager's install, then its build. It runs the plugin's code and reaches the network, so it runs only after the person agrees. The permission rules for commands apply; the answer has each command with its output.",
+  input: z.object({ id: z.string().min(1), project_id: z.string().optional() }),
+  run: async ({ id, project_id }, actor) => {
+    manage(actor);
+    const one = installedOne(id);
+    const need = buildNeedOf(one.path);
+    if (!need) return { id, ok: true, steps: [] };
+    const refused = need.steps.find((step) => decide({ kind: 'command', subject: step, where: { folder: one.path, boxed: false }, scoped: { ...NO_SCOPE, project: project_id ?? '' } }).effect === 'deny');
+    if (refused) throw new CommandError('forbidden', m().standardPrepareDenied(refused));
+    const steps: { command: string; ok: boolean; output: string }[] = [];
+    for (const command of need.steps) {
+      const ran = await runShell(command, { cwd: one.path, timeoutMs: PREPARE_STEP_MS, tail: PREPARE_OUTPUT_CHARS });
+      steps.push({ command, ...ran });
+      if (!ran.ok) break;
+    }
+    announce({ type: 'state' });
+    return { id, ok: steps.every((step) => step.ok) && buildNeedOf(one.path) === null, steps };
+  },
 });
 
 export const standardRemove = define({

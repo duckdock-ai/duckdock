@@ -1085,6 +1085,7 @@ The version pull request may be merged only when its checks are green on a head 
     askPerson: 'stop the work until a person answers', tokens: 'report the tokens it spends for the budget', pictures: 'show pictures to the model',
   },
   codexHookUnread: 'DuckDock could not read the call Codex sent for checking, so it did not let it run.',
+  standardPrepareDenied: (command) => `A permission rule refuses the command "${command}", so the plugin was not installed or built.`,
   pluginHookStopped: (reason) => `A plugin hook stopped the run before it began: ${reason}`,
   noSubagent: (name, names) => `There is no sub-agent "${name}". Available: ${names.join(', ')}.`,
   codexOutOfTurns: (max) => `The agent made ${counted('en', max, enWords.calls)}, the turn limit of the step. The work stopped; the next message continues from the same place.`,
