@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../platform/api';
-import { WHOLE } from '../../../server/src/models/codeMap.shared';
+import { WHOLE, type AreaWords } from '../../../server/src/models/codeMap.shared';
 
 export const MAP_CHANGED = 'duckdock-map';
 const SEARCH_SETTLE_MS = 200;
@@ -63,16 +63,9 @@ export function usePickedCard(projectId: string, picked: Picked | null): Explain
 
 export const isAreaCard = (card: Explained | AreaCard): card is AreaCard => 'files_total' in card;
 
-const AREA_JOIN = '/';
-export interface AreaWords { project: string; rootFiles: string }
+export type { AreaWords } from '../../../server/src/models/codeMap.shared';
+export { areaTitle } from '../../../server/src/models/codeMap.shared';
 export const groupTitle = (group: string, words: AreaWords): string => (group === WHOLE ? words.project : group);
-export function areaTitle(id: string, words: AreaWords): string {
-  const cut = id.lastIndexOf(AREA_JOIN);
-  const group = cut < 0 ? WHOLE : id.slice(0, cut);
-  const name = cut < 0 ? id : id.slice(cut + 1);
-  if (name !== WHOLE) return group === WHOLE ? name : `${group}${AREA_JOIN}${name}`;
-  return group === WHOLE ? `${words.project} · ${words.rootFiles}` : `${group} · ${words.rootFiles}`;
-}
 export const pileTitle = (name: string, words: AreaWords): string => (name === WHOLE ? words.rootFiles : name);
 
 export interface MapDiffed { commits: number; files: number; ids: string[] }
