@@ -1146,6 +1146,8 @@ export interface Dict {
     whereTitle: string;
     runtimes: Record<string, string>;
     reachParts: Record<'skills' | 'commands' | 'agents' | 'hooks' | 'mcp', string>;
+    reachPartsInList: Record<'skills' | 'commands' | 'agents' | 'hooks' | 'mcp', string>;
+    allWorkEverywhere: (parts: string) => string;
     worksEverywhere: (part: string) => string;
     worksOn: (part: string, runtimes: string) => string;
     hookOnlyOn: (event: string, runtimes: string) => string;

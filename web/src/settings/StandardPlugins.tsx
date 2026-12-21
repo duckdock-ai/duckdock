@@ -11,11 +11,11 @@ import { tryPlugin } from '../chat/trying';
 import { SchemaForm, uploadFile } from '../platform/SchemaForm';
 import { SourceField } from './Plugins';
 import { triedPart } from './triedPart';
+import { reachLines, type Reach } from './reachLines';
 
 type Notify = (m: string) => void;
 interface Named { name: string; description: string }
 export interface Contents { described?: Described; name: string; version: string; description: string; skills: Named[]; commands: Named[]; agents: Named[]; hooks: { event: string; matcher?: string; command: string }[]; mcp: { name: string; kind: string; target: string }[]; bin: boolean; skipped: string[]; dialect: string; runsCode: boolean; reach?: Reach[]; build?: BuildNeed | null }
-export interface Reach { part: 'skills' | 'commands' | 'agents' | 'hooks' | 'mcp'; runtimes: string[]; event?: string }
 export interface BuildNeed { missing: ('modules' | 'build')[]; steps: string[] }
 interface Prepared { ok: boolean; steps: { command: string; ok: boolean; output: string }[] }
 interface Market { name: string; source: string; owner: string; description: string; plugins: number }
@@ -122,17 +122,7 @@ export function partsOf(t: Dict, contents: Partial<Contents>): { title: string; 
   ];
 }
 
-const LIST = new Intl.ListFormat('en', { type: 'conjunction' });
-const ALL_RUNTIMES = 3;
-
-export function runsOf(t: Dict, contents: Partial<Contents>): string[] {
-  const named = (runtimes: string[]) => LIST.format(runtimes.map((one) => t.standard.runtimes[one] ?? one));
-  return (contents.reach ?? []).map((one) => {
-    if (one.event) return t.standard.hookOnlyOn(one.event, named(one.runtimes));
-    const part = t.standard.reachParts[one.part];
-    return one.runtimes.length >= ALL_RUNTIMES ? t.standard.worksEverywhere(part) : t.standard.worksOn(part, named(one.runtimes));
-  });
-}
+export const runsOf = (t: Dict, contents: Partial<Contents>): string[] => reachLines(t.standard, contents.reach ?? []);
 
 export function notesOf(t: Dict, contents: Partial<Contents>): string[] {
   return [contents.bin ? t.standard.bin : '', contents.skipped?.length ? t.standard.skipped(contents.skipped.join(', ')) : ''].filter(Boolean);

@@ -76,6 +76,8 @@ const en: Dict = {
     skills: 'Skills', commands: 'Commands', agents: 'Agents', hooks: 'Hooks', mcp: 'MCP servers', bin: 'Puts programs into bin/, which go on the agents\' PATH.', skipped: (parts) => `DuckDock does not load yet: ${parts}`,
     whereTitle: 'Where it works', runtimes: { 'claude-code': 'Claude Code', duckdock: 'DuckDock\u2019s own engine', codex: 'Codex' },
     reachParts: { skills: 'Skills', commands: 'Commands', agents: 'Agents', hooks: 'Hooks', mcp: 'MCP servers' },
+    reachPartsInList: { skills: 'skills', commands: 'commands', agents: 'agents', hooks: 'hooks', mcp: 'MCP servers' },
+    allWorkEverywhere: (parts) => `${parts} work the same on Claude Code, DuckDock\u2019s own engine and Codex.`,
     worksEverywhere: (part) => `${part} work the same on every engine: Claude Code, DuckDock\u2019s own engine and Codex.`,
     worksOn: (part, runtimes) => `${part} work on ${runtimes}.`,
     hookOnlyOn: (event, runtimes) => `The ${event} hook runs only on ${runtimes}; the other engines have no such moment.`,
