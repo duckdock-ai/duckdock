@@ -80,7 +80,7 @@ You can hand the lead agent work to carry on by itself: "finish the epic by 18:0
 
 The lead agent runs on any working connection, like a task agent. Its model, its connection and its runtime
 (<Setting>chat_runtime</Setting>: Claude Code, Codex or DuckDock's own) are set in
-<Label>Settings › Models</Label>, under <Label>Models by role</Label>. When the connection cannot serve that
+<Label>Settings › Models</Label>, under <Label>Model for each kind of work</Label>. When the connection cannot serve that
 runtime, or its program is not installed, the lead agent moves to DuckDock's own runtime, then to the runtime
 of the connection. So with only an OpenAI key, or your own OpenAI-compatible server, the chat works on
 DuckDock's own runtime. On Codex it answers without streaming and takes your next message as a new turn.

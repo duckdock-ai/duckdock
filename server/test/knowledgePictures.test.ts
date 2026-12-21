@@ -15,7 +15,7 @@ import { serviceKeys } from '../src/settings/serviceRoles.shared.js';
 import { scriptedModel } from './fakeTurns.js';
 import { pngOf } from '../src/knowledge/png.js';
 
-setSetting('knowledge_terms_model', '');
+setSetting('service_terms_model', '');
 const READING = 'A sign-in form with a red error under the password.\nText in the picture:\nWrong password, try again';
 const model = scriptedModel([{ text: READING }]);
 const connection = createConnection({ name: 'Sees pictures', runtime: 'duckdock', auth: 'endpoint', base_url: model.url, models: 'm' });
