@@ -283,6 +283,19 @@ function TaskProps({ task, project, state, act, notify }: Pick<Props, 'task' | '
 const RESULT_FIRST: readonly Task['status'][] = ['review', 'done'];
 const resultFirst = (task: Pick<Task, 'status'>) => RESULT_FIRST.includes(task.status);
 
+function OverviewTop({ task, events, notify }: { task: Task; events: TaskEvent[]; notify: (m: string) => void }) {
+  const first = resultFirst(task);
+  return (
+    <>
+      <TaskBriefLines task={task} notify={notify} />
+      <CatchUpNote task={task} />
+      {first && <Account task={task} notify={notify} />}
+      <FirstBrief events={events} open={!first} />
+      {!first && <Account task={task} notify={notify} />}
+    </>
+  );
+}
+
 function Overview({ task, state, events, editable, typed, act, notify }: Pick<Props, 'task' | 'state' | 'notify'> & { events: TaskEvent[]; editable: boolean; typed: string | undefined; act: Act }) {
   const t = useT();
   const brief = firstBrief(events);
@@ -561,7 +574,7 @@ export function TaskPanel({ task, project, state, arriving, onArrived, onOpen, o
       </div>
       <div className="task-body">
         <div className="task-col">
-          {tab === OVERVIEW && <><TaskBriefLines task={task} notify={notify} /><CatchUpNote task={task} />{resultFirst(task) && <Account task={task} notify={notify} />}<FirstBrief events={feed.events} open={!resultFirst(task)} />{!resultFirst(task) && <Account task={task} notify={notify} />}<TaskMadePart task={task} /></>}
+          {tab === OVERVIEW && <><OverviewTop task={task} events={feed.events} notify={notify} /><TaskMadePart task={task} /></>}
           {tab === OVERVIEW && <Overview task={task} state={state} events={feed.events} editable={editable} typed={typedText(typed, 'description')} act={act} notify={notify} />}
           {tab === OVERVIEW && !epic && <TaskComments task={task} events={feed.events} act={act} />}
           {tab === THREAD_TAB && <TaskThread task={task} project={project} feed={feed} typed={typedText(typed, 'text')} act={act} onStop={stop} notify={notify} />}
