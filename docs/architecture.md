@@ -644,6 +644,12 @@ tasks already ordered by `needs` and branches of one fork do not count. The proj
 meeting inside the same function, so every reader gets them. A task that is created or given a new write scope
 names the running and queued tasks it meets in its feed, and `create_task` and `update_task` answer the lead
 with them; the lead decides whether the new task waits, is folded into the other one or runs beside it.
+While tasks run, the facts are kept by DuckDock's events, never by polling: an edit tool call adds its file at
+once (no git), and the end of an agent run or a step reads the worktree's changes against its fork point once.
+A pair that meets for the first time is told once (`touched.told`): a line in both feeds, the other task's title
+and files to both agents (mid-run where the runtime takes messages), the public task event `overlap.found`
+for rules and hooks, and a line in the lead agent's mailbox on its next turn. Nothing goes to the person: two
+agents on the same files are not their concern until the agents fail to bring the changes together.
 
 ## People
 

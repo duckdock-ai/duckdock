@@ -39,3 +39,11 @@ export function notePlannedOverlaps(task: Task): Overlap[] {
   for (const one of found) addEvent(task.id, 'system', 'dock', m().overlapPlanned(one.b.title, one.where.join(', ')));
   return found;
 }
+
+export function toldPairs(projectId: string, tasks: Task[] = listTasks()): Overlap[] {
+  const live = tasks.filter((task) => task.project_id === projectId && isLive(task));
+  return live.flatMap((task) => taskTouched(task).told.filter((id) => id > task.id).flatMap((id) => {
+    const other = live.find((one) => one.id === id);
+    return (other && overlapOf(task, other)) ?? [];
+  }));
+}

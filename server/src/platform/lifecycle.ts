@@ -32,12 +32,14 @@ export interface Lifecycle {
   changeKept: { id: number; command: string; by: string; tables: string[] };
   rowsForgotten: { table: string; rows: Record<string, unknown>[] };
   rowsRestored: { table: string; keys: Record<string, unknown>[] };
+  filesTouched: { taskId: string };
+  overlapFound: { taskId: string; other: string; title: string; files: string };
   rowsPutBack: { table: string; rows: { key: Record<string, unknown>; before: Record<string, unknown> | null; after: Record<string, unknown> | null }[] };
 }
 type Handler<K extends keyof Lifecycle> = (event: Lifecycle[K]) => void;
 const handlers: { [K in keyof Lifecycle]: Handler<K>[] } = {
   runOver: [], taskFailed: [], agentRunOver: [], leadAnswered: [], queueChanged: [], waitsForPerson: [], pullPushed: [],
-  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], taskScored: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], holdRepeated: [], deliveryFailed: [], systemProblem: [], systemProblemLifted: [], changeKept: [], rowsForgotten: [], rowsRestored: [], rowsPutBack: [],
+  taskCreated: [], taskMoved: [], stepFinished: [], forkStarted: [], branchArrived: [], evidenceRecorded: [], evidenceOutdated: [], decisionMade: [], taskScored: [], scheduleFired: [], serviceEvent: [], pullChanged: [], reviewRepeated: [], askAnswered: [], lessonKept: [], runFailed: [], holdRepeated: [], deliveryFailed: [], systemProblem: [], systemProblemLifted: [], changeKept: [], rowsForgotten: [], rowsRestored: [], rowsPutBack: [], filesTouched: [], overlapFound: [],
 };
 export const queueChanged = () => announce('queueChanged', {});
 
@@ -57,7 +59,7 @@ type TaskKey = { [K in keyof Lifecycle]: Lifecycle[K] extends { taskId: string }
 const PUBLIC: Record<TaskEventName, TaskKey> = {
   'task.created': 'taskCreated', 'task.moved': 'taskMoved', 'task.waits': 'waitsForPerson', 'step.finished': 'stepFinished', 'fork.started': 'forkStarted', 'branch.arrived': 'branchArrived',
   'evidence.recorded': 'evidenceRecorded', 'evidence.outdated': 'evidenceOutdated', 'decision.made': 'decisionMade', 'task.scored': 'taskScored',
-  'run.over': 'runOver', 'task.failed': 'taskFailed', 'schedule.fired': 'scheduleFired', 'service.event': 'serviceEvent', 'pull_request.changed': 'pullChanged', 'lesson.kept': 'lessonKept', 'review.repeated': 'reviewRepeated', 'run.failed': 'runFailed', 'hold.repeated': 'holdRepeated',
+  'run.over': 'runOver', 'task.failed': 'taskFailed', 'schedule.fired': 'scheduleFired', 'service.event': 'serviceEvent', 'pull_request.changed': 'pullChanged', 'lesson.kept': 'lessonKept', 'review.repeated': 'reviewRepeated', 'run.failed': 'runFailed', 'hold.repeated': 'holdRepeated', 'overlap.found': 'overlapFound',
 };
 
 export type TaskEventFields = Record<string, string | number>;
