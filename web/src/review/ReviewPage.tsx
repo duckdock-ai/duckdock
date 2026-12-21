@@ -58,8 +58,10 @@ function MapState({ status, onRebuild, onDraw }: { status: MapStatus | null; onR
   return (
     <div className="map-state" role="status">
       <span title={status.unread.map((one) => `${one.file} (${one.reason})`).join('\n') || undefined}><Text type="supporting" color="secondary">{statusLine(t, status)}</Text></span>
-      <Button variant="ghost" size="sm" label={t.review.mapRebuild} isDisabled={!!status.building} onClick={onRebuild} />
-      <Button variant="ghost" size="sm" label={t.review.mapDrawAreas} isDisabled={!status.head} onClick={onDraw} />
+      <div className="map-state-acts">
+        <Button variant="ghost" size="sm" label={t.review.mapRebuild} isDisabled={!!status.building} onClick={onRebuild} />
+        <Button variant="ghost" size="sm" label={t.review.mapDrawAreas} isDisabled={!status.head} onClick={onDraw} />
+      </div>
     </div>
   );
 }

@@ -10,6 +10,9 @@ version is cut is in `RELEASING.md`.
 - **Auto closes the private network in every IPv6 spelling.** An IPv6 address that carries a private IPv4 address
   in the IPv4-compatible, NAT64 or 6to4 form, or one in the old site-local range, counted as public. These are now
   refused like the IPv4 address inside them.
+- **Stopping a local engine that died at start no longer hangs.** An engine killed the moment it was launched left
+  DuckDock waiting for it to exit, so stopping or starting the engine again hung. It now ends as Failed at once, and a
+  crash in that moment goes to the restart like any other.
 - **A plugin skill with an unusual argument name no longer breaks the run.** On DuckDock's own runtime, an argument
   named with a character such as `(` stopped the task with an error and left its tool servers running. When a plugin
   hook stops the prompt, the session's end hook now runs too.
