@@ -2410,6 +2410,9 @@ export interface Dict {
   mine: {
     repeatedLine: (n: number, text: string) => string;
     repeatedHint: string;
+    conflictLine: (landed: string, files: string, more: number, tries: number) => string;
+    resolveYourself: string;
+    resolveHint: string;
     heading: (count: number) => string;
     headingClear: string;
     headingElsewhere: (n: number) => string;
@@ -2432,6 +2435,11 @@ export interface Dict {
     knowledgeHint: string;
     kinds: {
       question: {
+        title: string;
+        reply: string;
+        placeholder: string;
+      };
+      conflict: {
         title: string;
         reply: string;
         placeholder: string;

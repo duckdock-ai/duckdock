@@ -4,6 +4,7 @@ import { stageAt } from './route.js';
 import { skipped, stageHas, stepType } from './steps.js';
 import { lendHas, lendValue } from './stepText.js';
 import { taskScore } from '../projects/score.js';
+import { openByPerson } from '../people/people.ee.js';
 
 const YES = 'yes';
 const NO = 'no';
@@ -26,4 +27,5 @@ lendValue('task.step', (task) => { const route = routeIfAny(task); return (route
 lendValue('task.score', (task) => taskScore(task)?.outcome ?? '');
 lendValue('task.score.returns', (task) => { const score = taskScore(task); return score ? String(score.returns) : ''; });
 lendValue('task.score.cost', (task) => { const score = taskScore(task); return score ? String(score.weighted) : ''; });
+lendValue('task.open', (task) => said(openByPerson(task.id)));
 lendHas((task, kind) => said(hasStep(task, kind)));

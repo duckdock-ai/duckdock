@@ -10,6 +10,7 @@ import { taskCreate } from '../src/tasks/taskCommands.js';
 import { watchOverlaps } from '../src/tasks/overlapWatch.js';
 import { editedPath } from '../src/flows/agentEvents.js';
 import { mailbox } from '../src/chat/mailbox.js';
+import { NOTE } from '../src/flows/stepNotes.js';
 import { repository, until } from './instance.js';
 
 const SEEN_WITHIN_MS = 5000;
@@ -41,8 +42,10 @@ test('two running tasks that edit the same file are both told, once, and so is t
   writeFileSync(join(tax.worktree ?? '', 'cart.ts'), 'export const total = 1.2;\n');
   ranOver(tax);
   await until(async () => (toldAbout(fresh(totals), tax) && toldAbout(fresh(tax), totals) ? true : undefined), SEEN_WITHIN_MS, 'both tasks told about each other');
-  expect(fresh(totals).pending_input).toContain('Add the tax line');
-  expect(fresh(tax).pending_input).toContain('Round the totals');
+  const noted = (task: Task, other: Task) => listEvents(task.id).some((event) => event.kind === NOTE && event.text.includes(other.title));
+  expect(noted(fresh(totals), tax) && noted(fresh(tax), totals)).toBe(true);
+  expect(fresh(totals).pending_input).toBe('');
+  expect(fresh(tax).pending_input).toBe('');
   expect(found.toSorted()).toEqual([`${tax.id}>${totals.id}`, `${totals.id}>${tax.id}`].toSorted());
 
   const before = taskTouched(fresh(tax)).at;

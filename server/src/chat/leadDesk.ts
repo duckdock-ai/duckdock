@@ -73,7 +73,7 @@ const overlapsSaid = (t: Task) => {
 };
 const brief = (t: Task) => ({ id: t.id, title: t.title, ...(t.kind === 'epic' ? { kind: t.kind } : {}), epic: t.parent_id ?? undefined, status: t.status, props: propsOf(t), waits_for: waitsFor(t).map((x) => x.id), activity: t.activity || undefined, branch: t.branch ?? undefined, tokens: t.tokens_in + t.tokens_out, loops: t.loops || undefined });
 
-const URGENCY: WaitKind[] = ['repeated', 'stopped', 'question', 'held', 'unfinished', 'unreported', 'accept', 'start'];
+const URGENCY: WaitKind[] = ['repeated', 'stopped', 'question', 'conflict', 'held', 'unfinished', 'unreported', 'accept', 'start'];
 function waitingFor(projectId: string, personId: string | undefined) {
   return listTasks().filter((t) => t.project_id === projectId && !t.archived).flatMap((t) => {
     const waiting = waitingOf(t);

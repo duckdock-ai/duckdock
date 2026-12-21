@@ -49,6 +49,8 @@ export function standardRoute(stages: Stage[], id: () => string, names: StepName
     out.push(s);
     if (after && isAuthor(s) && stages[i + 1]?.kind !== after.id) out.push(made(after, id, names));
   });
+  const before = standardType('before-person');
+  if (before && delivery?.merges === true && lacksDelivery(out)) out.push(made(before, id, names));
   if (last && out.length && !out.some((s) => s.kind === last.id)) out.push(made(last, id, names));
   if (delivery && lacksDelivery(out)) out.push(made(delivery, id, names));
   return out;

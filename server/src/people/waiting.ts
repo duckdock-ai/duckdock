@@ -5,7 +5,7 @@ import { stepDeciders } from './deciders.js';
 import { members, mode } from './people.ee.js';
 import { holdRepeatLimit } from '../settings/config.js';
 
-export const WAIT_KINDS = ['repeated', 'stopped', 'question', 'held', 'unfinished', 'unreported', 'accept', 'start'] as const;
+export const WAIT_KINDS = ['repeated', 'stopped', 'question', 'conflict', 'held', 'unfinished', 'unreported', 'accept', 'start'] as const;
 export type WaitKind = (typeof WAIT_KINDS)[number];
 type Audience = 'author' | 'managers';
 interface WaitRule { kind: WaitKind; when: (task: Task, report: TaskReport) => boolean; to: Audience[] }
@@ -14,6 +14,7 @@ const WAITS: WaitRule[] = [
   { kind: 'repeated', when: (task) => (task.status === 'review' || task.status === 'blocked') && task.hold_repeats >= holdRepeatLimit(), to: ['author', 'managers'] },
   { kind: 'stopped', when: (task) => task.status === 'blocked', to: ['author', 'managers'] },
   { kind: 'question', when: (task, report) => task.status === 'review' && report.held?.question === true, to: ['author'] },
+  { kind: 'conflict', when: (task, report) => task.status === 'review' && !!report.held?.conflict, to: ['author', 'managers'] },
   { kind: 'held', when: (task, report) => task.status === 'review' && !!report.held, to: ['author', 'managers'] },
   { kind: 'unfinished', when: (task, report) => task.status === 'review' && openWorkOf(report.work)?.how === 'unfinished', to: ['author'] },
   { kind: 'unreported', when: (task, report) => task.status === 'review' && openWorkOf(report.work)?.how === 'unreported', to: ['author'] },
