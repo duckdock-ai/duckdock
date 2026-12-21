@@ -170,8 +170,8 @@ export const openProposals = (items: Improvement[] | null) => (items ?? []).filt
 const NO_CHECKS: EvalRun[] = [];
 
 export function useProposals(projectId: string, signature: string): Proposals {
-  const items = useQuery(listQuery(LIST.improvements, [projectId, signature], () => command<Improvement[]>('improvement.list', { project_id: projectId })));
-  const checks = useQuery(listQuery(LIST.checks, [projectId, signature], () => command<EvalRun[]>('eval.run_list', { project_id: projectId })));
+  const items = useQuery(listQuery(LIST.improvements, [projectId], () => command<Improvement[]>('improvement.list', { project_id: projectId }), signature));
+  const checks = useQuery(listQuery(LIST.checks, [projectId], () => command<EvalRun[]>('eval.run_list', { project_id: projectId }), signature));
   const load = useCallback(() => { void items.refetch(); void checks.refetch(); }, [items, checks]);
   return { items: items.data ?? null, checks: checks.data ?? NO_CHECKS, load, failure: items.error ?? checks.error };
 }

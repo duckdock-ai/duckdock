@@ -7,6 +7,7 @@ import type { ProblemGroup, ProblemLine, ProblemPlace } from '../shapes/problems
 import { actorName, agentActor, CommandError, define, isPerson, run, type Actor } from '../platform/command.js';
 import { addRunTools } from '../flows/runtools.js';
 import type { DockTool } from '../knowledge/memory.js';
+import { announce } from '../platform/bus.js';
 import { m } from '../platform/i18n.js';
 
 const WHAT_CHARS = 600;
@@ -17,6 +18,7 @@ const TASK_GROUP = 'task:';
 
 const groupKeyOf = (problem: Pick<Problem, 'place' | 'task_id'>): string => (problem.place === 'task' && problem.task_id ? `${TASK_GROUP}${problem.task_id}` : ENVIRONMENT_GROUP);
 const subjectOf = (projectId: string, key: string): string => `problem:${projectId}:${key}`;
+const told = (projectId: string): void => announce({ type: 'improve', project_id: projectId });
 const sameWhat = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').trim();
 const added = <T>(list: T[], value: T | null): T[] => (value === null || list.includes(value) ? list : [...list, value]);
 
@@ -92,6 +94,7 @@ export const problemReport = define({
     const problem = addProblem({ id: newId(), project_id: agent.projectId, task_id: agent.taskId, place, what, seen: input.what ? input.seen : '', agent: agent.name, run_id: null, fingerprint: null, connection_id: null });
     const key = groupKeyOf(problem);
     announceGroup(agent.projectId, key, titleOf(key, problem.task_id), what);
+    told(agent.projectId);
     return { recorded: true };
   },
 });
@@ -117,14 +120,16 @@ export const problemResolve = define({
     if (!group) throw new CommandError('not_found', m().problemGroupMissing);
     const resolved = resolveProblems(group.lines.flatMap((line) => line.ids), actorName(actor));
     settle(subjectOf(input.project_id, group.key));
+    told(input.project_id);
     return { resolved };
   },
 });
 
 when('systemProblem', (event) => {
+  told(event.projectId);
   if (event.opened) raise({ project_id: event.projectId, subject: subjectOf(event.projectId, `${SYSTEM_GROUP}${event.problemId}`), kind: 'problem', title: m().problemNoticeTitle(m().systemProblemTitle(event.tasks)), text: event.what, people: [] });
 });
-when('systemProblemLifted', (event) => settle(subjectOf(event.projectId, `${SYSTEM_GROUP}${event.problemId}`)));
+when('systemProblemLifted', (event) => { settle(subjectOf(event.projectId, `${SYSTEM_GROUP}${event.problemId}`)); told(event.projectId); });
 
 export const PROBLEM_RECORDED = 'Recorded for a person. Nobody answers during this run; go on with the work.';
 const fromTool = (value: unknown): string => (typeof value === 'string' ? value : '');

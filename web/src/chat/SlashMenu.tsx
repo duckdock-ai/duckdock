@@ -17,7 +17,7 @@ const EFFORT_WORD = 'effort';
 const SAID_ARGS = '{}';
 
 const NO_SLASH: SlashShown[] = [];
-const slashQuery = listQuery(LIST.slash, [], () => api<SlashShown[]>('/chat/slash').catch(() => NO_SLASH));
+const slashQuery = listQuery(LIST.slash, [], () => api<SlashShown[]>('/chat/slash'));
 
 export function useSlashSources(projectId: string, wanted: boolean) {
   const shared = useQuery(slashQuery).data ?? NO_SLASH;

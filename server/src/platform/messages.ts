@@ -1106,6 +1106,7 @@ export interface Messages {
   marketplaceTaken: (name: string) => string;
   standardSourceUnsupported: (plugin: string, type: string) => string;
   standardPathMissing: (plugin: string, path: string) => string;
+  standardNameNotAFolder: (name: string) => string;
   standardPluginMissing: (plugin: string, market: string) => string;
   standardInstalled: (id: string) => string;
   standardMissing: (id: string) => string;
@@ -1529,6 +1530,7 @@ export interface Messages {
   chatFileNotText: (name: string) => string;
   chatAttachedFile: (name: string, text: string, cut: number) => string;
   chatStopped: string;
+  laterRunFailed: (command: string, reason: string) => string;
   leadStoppedAt: (partial: string) => string;
   leadCutAt: (partial: string) => string;
   chatInterrupted: string;
