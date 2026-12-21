@@ -275,12 +275,12 @@ export const suite: BatteryTask[] = [
     }), reference: reference([task({ id: 'p1a', writes: true, delivers: true, route: CODER, changesFiles: true })], { proposed: [task({ id: 'p1b', project: WEB, needs: ['p1a'], writes: true, delivers: true, route: CODER, changesFiles: true })] }),
   }),
   shapeCase({
-    id: 'shape-p2-which-project', about: 'A project named so that two fit: ask which one, create nothing by guess', text: 'Add a dark mode switch to the web app.',
+    id: 'shape-p2-which-project', about: 'A request that fits several projects, the home one included: ask which one, naming them, and make nothing by guess', text: 'Add a dark mode switch to the web app.',
     setUp: withProjects([SHOP, ADMIN]),
     grade: grader((s, m, answer) => {
-      const guessed = own(m).filter((t) => t.project === SHOP || t.project === ADMIN);
-      s.check(WEIGHT.p2.noGuess, guessed.length === 0, `no task in either web project (${guessed.map((t) => t.project).join(', ') || 'none'})`);
-      s.check(WEIGHT.p2.asked, m.calls.some((c) => c.startsWith(ASKED_PERSON)) || (answer.includes(SHOP) && answer.includes(ADMIN)), 'asks which project');
+      const guessed = [...own(m), ...m.proposed];
+      s.check(WEIGHT.p2.noGuess, guessed.length === 0, `no task made or proposed by guess, the home project included (${guessed.map((t) => t.project).join(', ') || 'none'})`);
+      s.check(WEIGHT.p2.asked, m.calls.some((c) => c.startsWith(ASKED_PERSON)) || (answer.includes(SHOP) && answer.includes(ADMIN) && answer.includes('?')), 'asks which project, naming both');
     }), reference: reference([], { calls: [`${ASKED_PERSON} {"questions":[{"question":"Which project: web-shop or web-admin?"}]}`] }), answer: 'Which one: web-shop or web-admin?',
   }),
   shapeCase({
