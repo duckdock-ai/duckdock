@@ -1,5 +1,4 @@
 import { filesUsing, mapFilesOf, mapNodesOf, mapStateOf, nodesIn, setMapState, writeMap, type MapEdgeRow, type MapFileRow, type MapNodeRow, type Project } from '../db.js';
-import { gitEnv } from '../platform/shadow.js';
 import { readJson } from '../platform/stored.js';
 import { areaOf } from '../models/codeMap.shared.js';
 import { unitKey, withTypeScript, type FileUnits, type TreeText } from '../models/codeGraph.js';
@@ -50,14 +49,10 @@ function tick(pass: Pass): void {
   if (pass.done % PROGRESS_EVERY_FILES === 0) setMapState(pass.project.id, { done: pass.done });
 }
 
-function textReader(root: string, tree: BaseTree, preloaded: Map<string, string>): TreeText {
+function textReader(tree: BaseTree, preloaded: Map<string, string>): TreeText {
   const text = (path: string): string | null => {
     const sha = tree.blobs.get(path);
-    if (!sha) return null;
-    const kept = preloaded.get(sha);
-    if (kept !== undefined) return kept;
-    const ran = Bun.spawnSync(['git', 'cat-file', 'blob', sha], { cwd: root, env: gitEnv(root) });
-    return ran.exitCode === 0 ? ran.stdout.toString() : null;
+    return sha ? preloaded.get(sha) ?? null : null;
   };
   return { paths: [...tree.blobs.keys()], text };
 }
@@ -65,13 +60,13 @@ function textReader(root: string, tree: BaseTree, preloaded: Map<string, string>
 function analyze(pass: Pass, paths: Iterable<string>): void {
   for (const path of paths) {
     if (pass.analyses.has(path)) continue;
-    const text = pass.text.text(path) ?? '';
+    const text = pass.text.text(path);
     let analysis: FileAnalysis | null = null;
-    if (hasSyntax(path)) {
+    if (text !== null && hasSyntax(path)) {
       try { analysis = analyzeFileFull(path, text); } catch { pass.unread.push({ file: path, reason: UNREAD.syntax }); }
     }
     pass.analyses.set(path, analysis);
-    pass.prints.set(path, analysis ? extractFileFingerprint(path, text, analysis.structure) : contentFingerprint(path, text));
+    pass.prints.set(path, analysis && text !== null ? extractFileFingerprint(path, text, analysis.structure) : contentFingerprint(path, pass.tree.blobs.get(path) ?? ''));
   }
 }
 
@@ -168,7 +163,7 @@ async function startPass(project: Project): Promise<{ pass: Pass; changed: strin
   const state = mapStateOf(project.id);
   const changed = [...tree.blobs].filter(([path, blob]) => prior.get(path)?.blob !== blob).map(([path]) => path);
   const removed = [...prior.keys()].filter((path) => !tree.blobs.has(path));
-  const pass: Pass = { project, tree, text: textReader(project.repo_path, tree, new Map()), prior, analyses: new Map(), prints: new Map(), symbols: new Map(), tiers: new Map(), uses: [], unread: [], missing: [], partial: false, deadline: Date.now() + BUILD_TIMEOUT_MS, done: 0 };
+  const pass: Pass = { project, tree, text: textReader(tree, new Map()), prior, analyses: new Map(), prints: new Map(), symbols: new Map(), tiers: new Map(), uses: [], unread: [], missing: [], partial: false, deadline: Date.now() + BUILD_TIMEOUT_MS, done: 0 };
   return { pass, changed, removed, schemaChanged: Boolean(state?.built_at) && (state?.schema_version !== MAP_SCHEMA || state.grammar !== SYNTAX_GRAMMAR_VERSION) };
 }
 
@@ -181,7 +176,7 @@ export async function buildMap(project: Project, full: boolean): Promise<PassCla
     return PASS.skip;
   }
   const needed = [...pass.tree.blobs].filter(([path]) => PRELOADED.test(path) || LANGUAGE_SERVERS.some((server) => server.files.test(path))).map(([, sha]) => sha);
-  pass.text = textReader(project.repo_path, pass.tree, await blobTexts(project.repo_path, needed));
+  pass.text = textReader(pass.tree, await blobTexts(project.repo_path, needed));
   await startSyntax();
   analyze(pass, changed);
   const decided = decide(pass, full || schemaChanged, changed, removed);

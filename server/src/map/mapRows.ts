@@ -18,7 +18,8 @@ export interface FileSymbols { path: string; units: CodeUnit[]; starts: [string,
 export interface RowSource { projectId: string; text: (path: string) => string | null; exists: (path: string) => boolean }
 
 export function fileNode(source: RowSource, path: string): MapNodeRow {
-  const lines = (source.text(path) ?? '').split('\n').length;
+  const text = source.text(path);
+  const lines = text === null ? 0 : text.split('\n').length;
   return { project_id: source.projectId, id: fileIdOf(path), kind: MAP_NODE.file, sub: '', name: path.split(PATH_JOIN).pop() ?? path, file: path, line: 1, end: lines, head: '', entry: false, area: areaOf(path).id, starts: '', hash: '' };
 }
 
