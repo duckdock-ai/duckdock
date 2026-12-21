@@ -6,7 +6,7 @@ export interface Leaf { id: string; size: Size }
 export interface Inner { id: string; label: string; leaves: Leaf[] }
 export interface Link { from: string; to: string }
 export interface MapArea { id: string; label: string; closed: Size | null; leaves: Leaf[]; inners: Inner[]; links: Link[] }
-export interface MapGroup { name: string; areas: MapArea[] }
+export interface MapGroup { name: string; label: string; areas: MapArea[] }
 export interface MapInput { groups: MapGroup[]; links: Link[] }
 export type AreaCache = Map<string, Promise<Laid>>;
 export type LabelWidth = (label: string) => number;
@@ -79,9 +79,9 @@ export async function layOutMap(input: MapInput, width: LabelWidth, cache: AreaC
     return area.closed ?? { width: (laid?.width ?? 0) + INSET * 2, height: (laid?.height ?? 0) + HEAD + INSET };
   };
   const children = input.groups.map((group): ElkNode => {
-    drawn.set(GROUP + group.name, { kind: BOX.region, lines: [group.name], state: null });
+    drawn.set(GROUP + group.name, { kind: BOX.region, lines: [group.label], state: null });
     return {
-      id: GROUP + group.name, layoutOptions: { ...fitting(width(group.name)), ...(packed ? PACKED : {}) },
+      id: GROUP + group.name, layoutOptions: { ...fitting(width(group.label)), ...(packed ? PACKED : {}) },
       children: group.areas.map((area) => { drawn.set(area.id, { kind: area.closed ? BOX.state : BOX.parent, lines: [area.label], state: null }); return { id: area.id, ...sizeOf(area) }; }),
     };
   });

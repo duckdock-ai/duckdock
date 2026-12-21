@@ -5,7 +5,8 @@ import { announce, when } from '../platform/lifecycle.js';
 import { m } from '../platform/i18n.js';
 import { steer, steerable } from '../flows/agentRun.js';
 import { NOTE, noteTo } from '../flows/stepNotes.js';
-import { isLive, overlapOf, overlapsOf } from './overlap.js';
+import { isLive, overlapOf, overlapsOf, whereOf } from './overlap.js';
+import { noteChangedDeclarations } from '../map/taskTouch.js';
 import { routeIfAny } from '../flows/dispatcher.js';
 import { PASS, stepType } from '../flows/steps.js';
 import { STEP } from '../shapes/steps.shared.js';
@@ -41,7 +42,7 @@ export function newPairs(given: Task): void {
     const other = getTask(pair.b.id);
     if (!other || taskTouched(task).told.includes(other.id) || !changedAny(task, other)) continue;
     toldNow(task, other);
-    const files = pair.where.join(', ');
+    const files = whereOf(pair);
     tell(getTask(task.id) ?? task, other, files);
     tell(getTask(other.id) ?? other, getTask(task.id) ?? task, files);
   }
@@ -54,6 +55,7 @@ async function reread(taskId: string): Promise<void> {
   const files = await changedPaths(project, task.worktree).catch(keepsLastRead);
   if (files === null) return;
   noteTouched(task.id, { files, at: Date.now() });
+  await noteChangedDeclarations(project, task).catch(logged);
   const now = getTask(task.id);
   if (now) newPairs(now);
 }
@@ -68,7 +70,7 @@ export function landed(taskId: string): void {
   for (const other of others) {
     const pair = overlapOf(other, task);
     if (!pair) continue;
-    const files = pair.where.join(', ');
+    const files = whereOf(pair);
     addEvent(other.id, 'system', 'dock', m().baseMovedLine(task.title, files));
     announce('taskBehind', { taskId: other.id, landed: task.id, title: task.title, files, step: baseStepOf(other) });
   }

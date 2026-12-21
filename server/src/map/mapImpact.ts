@@ -10,7 +10,8 @@ const IMPACT_EDGES = new Set(['calls', 'imports', 'inherits', 'implements']);
 const MAX_SAMPLES = 3;
 const SHARES = 3;
 
-export interface ImpactAsk { targets: MapNodeRow[]; depth: number; tests: boolean; budget: number; missing: string[] }
+export interface ImpactAsk { targets: MapNodeRow[]; depth: number; tests: boolean; budget: number; missing: string[]; ids?: boolean }
+const MAX_IDS = 5000;
 interface AreaTouch { id: string; files: Set<string>; units: number; min_dist: number; sample: string[] }
 
 function dependentsOf(index: MapIndex, targets: MapNodeRow[], depth: number): Map<string, number> {
@@ -57,5 +58,6 @@ export function impactOf(index: MapIndex, ask: ImpactAsk) {
     check_also: checkPart.kept,
     unseen: { languages: ask.missing, note: 'uses through a string, a dynamic import or another language are not seen' },
     cut: areaPart.cut + testPart.cut + checkPart.cut,
+    ...(ask.ids ? { ids: [...dependents.keys()].slice(0, MAX_IDS) } : {}),
   };
 }

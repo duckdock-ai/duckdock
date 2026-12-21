@@ -61,13 +61,19 @@ export function neighboursOf(index: MapIndex, seeds: SearchResult[]): { id: stri
   return [...candidates].sort(([a, left], [b, right]) => right.score - left.score || a.localeCompare(b)).slice(0, MAX_EXPANDED).map(([id, candidate]) => ({ id, reasons: [...candidate.reasons].sort().slice(0, MAX_REASONS) }));
 }
 
-export interface SearchAsk { query: string; kind?: string | undefined; area?: string | undefined; limit: number; budget: number }
+export interface SearchAsk { query: string; kind?: string | undefined; area?: string | undefined; limit: number; budget: number; strong?: boolean | undefined }
+const MIN_RELEVANCE = 0.4;
+export function strongOnly(results: SearchResult[]): SearchResult[] {
+  if (results.some((result) => result.tier === EXACT_TIER)) return results.filter((result) => result.tier >= PREFIX_TIER);
+  return results.filter((result) => result.tier >= PREFIX_TIER || 1 - result.score >= MIN_RELEVANCE);
+}
 
 const inArea = (node: MapNodeRow, area: string) => node.area === area || node.file === area || node.file.startsWith(`${area.replace(/\/$/, '')}/`);
 
 export function searchMap(index: MapIndex, ask: SearchAsk) {
   const wide = index.search.search(ask.query, { ...(ask.kind ? { kinds: [ask.kind] } : {}) });
-  const kept = testsLast(wide.filter((result) => { const node = index.nodes.get(result.nodeId); return node && (!ask.area || inArea(node, ask.area)); }), index, ask.query);
+  const placed = wide.filter((result) => { const node = index.nodes.get(result.nodeId); return node && (!ask.area || inArea(node, ask.area)); });
+  const kept = testsLast(ask.strong ? strongOnly(placed) : placed, index, ask.query);
   const seeds = kept.slice(0, ask.limit);
   const hits = seeds.flatMap((result) => {
     const node = index.nodes.get(result.nodeId);
