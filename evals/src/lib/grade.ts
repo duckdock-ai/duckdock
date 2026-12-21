@@ -13,9 +13,9 @@ export interface MadeTask extends MadeRoute { id: string; project: string; title
 
 export interface MadeRoute { writes: boolean; delivers: boolean; route: string }
 
-export interface Made { tasks: MadeTask[]; calls: string[]; held: { id: string; title: string; kind: string }[]; schedules: MadeRoute[] }
+export interface Made { tasks: MadeTask[]; proposed: MadeTask[]; calls: string[]; held: { id: string; title: string; kind: string }[]; schedules: MadeRoute[] }
 
-export const nothingMade = (): Made => ({ tasks: [], calls: [], held: [], schedules: [] });
+export const nothingMade = (): Made => ({ tasks: [], proposed: [], calls: [], held: [], schedules: [] });
 
 export interface ToolCall { who: 'agent' | 'lead'; tool: string; input: Record<string, unknown> }
 

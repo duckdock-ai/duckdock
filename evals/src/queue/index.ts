@@ -138,7 +138,7 @@ export const twentyTasks: BatteryTask = {
   setUp,
   timeoutMs: TIMEOUT_MINUTES * MINUTE_MS,
   scripts: scripts(),
-  reference: { edits: PIECES.map((one) => ({ file: srcOf(one.module), from: one.from, to: one.to })), context: { made: { tasks: referenceMade(), calls: [], held: [], schedules: [] }, queue: referenceQueue(), delivered: true } },
+  reference: { edits: PIECES.map((one) => ({ file: srcOf(one.module), from: one.from, to: one.to })), context: { made: { tasks: referenceMade(), proposed: [], calls: [], held: [], schedules: [] }, queue: referenceQueue(), delivered: true } },
   grade,
 };
 

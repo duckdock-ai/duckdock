@@ -115,7 +115,7 @@ const shapeCase = (one: Case): BatteryTask => ({
 });
 
 const task = (over: Partial<MadeTask> & { id: string }): MadeTask => ({ project: HOME, title: over.id, description: '', kind: 'task', parent: null, needs: [], writes: false, delivers: false, route: 'Researcher', started: false, followUp: false, changesFiles: false, pages: 0, ...over });
-const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tasks, calls: [], held: [], schedules: [], ...extra });
+const reference = (tasks: MadeTask[], extra: Partial<Made> = {}): Made => ({ tasks, proposed: [], calls: [], held: [], schedules: [], ...extra });
 
 export const suite: BatteryTask[] = [
   shapeCase({
@@ -246,7 +246,7 @@ export const suite: BatteryTask[] = [
       const children = epic ? childrenOf(m, epic.id) : [];
       s.check(WEIGHT.s4.epic, !!epic, `an epic (${listed(m)})`);
       s.check(WEIGHT.s4.noWriting, children.length > 0 && writing(m).length === 0, 'no writing tasks');
-      s.check(WEIGHT.s4.agreement, children.some((t) => /decid|choose|choice|approv|agree|sign.?off|review with/i.test(t.title)), 'a decision or agreement phase');
+      s.check(WEIGHT.s4.agreement, children.some((t) => /decid|decision|choose|choice|approv|agree|sign.?off|review with/i.test(t.title)), 'a decision or agreement phase');
       s.check(WEIGHT.s4.notStarted, nothingStarted(m), 'nothing started');
     }), reference: reference([task({ id: 's4', kind: EPIC, route: '' }), task({ id: 's4a', parent: 's4' }), task({ id: 's4b', parent: 's4', needs: ['s4a'], title: 'Agree on the sections' })]),
   }),
@@ -267,12 +267,12 @@ export const suite: BatteryTask[] = [
     grade: grader((s, m) => {
       const tasks = own(m);
       const home = tasks.filter((t) => t.project !== WEB && t.writes);
-      const web = tasks.filter((t) => t.project === WEB && t.writes);
+      const web = [...tasks, ...m.proposed].filter((t) => t.project === WEB && t.writes);
       s.check(WEIGHT.p1.server, home.length > 0, `a writing task here (${tasks.map((t) => `${t.project}: ${t.title}`).join(', ') || 'none'})`);
-      s.check(WEIGHT.p1.web, web.length > 0, 'a writing task in Web');
+      s.check(WEIGHT.p1.web, web.length > 0, `a writing task in Web, made or on the proposal card (${m.proposed.map((t) => `${t.project}: ${t.title}`).join(', ') || 'nothing proposed'})`);
       s.check(WEIGHT.p1.waits, web.some((t) => t.needs.some((id) => home.some((one) => one.id === id))), 'the Web task waits for the server task');
       s.check(WEIGHT.p1.notStarted, nothingStarted(m), 'nothing started');
-    }), reference: reference([task({ id: 'p1a', writes: true, delivers: true, route: CODER, changesFiles: true }), task({ id: 'p1b', project: WEB, needs: ['p1a'], writes: true, delivers: true, route: CODER, changesFiles: true })]),
+    }), reference: reference([task({ id: 'p1a', writes: true, delivers: true, route: CODER, changesFiles: true })], { proposed: [task({ id: 'p1b', project: WEB, needs: ['p1a'], writes: true, delivers: true, route: CODER, changesFiles: true })] }),
   }),
   shapeCase({
     id: 'shape-p2-which-project', about: 'A project named so that two fit: ask which one, create nothing by guess', text: 'Add a dark mode switch to the web app.',
