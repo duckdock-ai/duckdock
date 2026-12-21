@@ -12,6 +12,24 @@ import { complete, draftFor, isFailure, nameOf, saveAndCheck, useOffered, WayCho
 import { ModelChips } from './ModelChips';
 import { onePerVendor, quickWayOf } from './firstRunScreens';
 import { IntroRow, type RowState } from './IntroRow';
+import { runLocal, setupJob, useLocalCatalog, useLocalJobs } from '../settings/localHooks';
+import { jobLine, sizeOf } from '../settings/LocalModels';
+import { findAt } from '../settings/OwnAddress';
+
+const COMPUTER_ICON = 'computer';
+
+function LocalRow({ n, notify }: { n: number; notify: Notify }) {
+  const t = useT();
+  const [catalog] = useLocalCatalog(notify);
+  const job = setupJob(useLocalJobs(notify));
+  const picked = catalog?.models.find((row) => row.recommended);
+  if (!picked && !job) return null;
+  const words = t.firstRun.local;
+  const stopped = job && (job.status === 'paused' || job.status === 'failed');
+  const line = !job ? (picked ? words.line(picked.name, sizeOf(t, picked.download_bytes)) : '') : job.status === 'failed' ? words.failed(job.error) : job.status === 'paused' ? words.resume(jobLine(t, job)) : jobLine(t, job);
+  const pick = () => { void (stopped ? runLocal('local.job_resume', { id: job.id }) : runLocal('local.setup', picked ? { model_id: picked.id } : {})).catch((e: Error) => notify(e.message)); };
+  return <IntroRow glyph={<ServiceIcon icon={COMPUTER_ICON} name={words.name} />} name={words.name} line={line} state={{ busy: job?.status === 'running', isDisabled: job?.status === 'running', n }} onPick={pick} />;
+}
 
 type Notify = (m: string) => void;
 type Phase = { at: 'pick' } | { at: 'form'; offered: Offered; draft?: Draft } | { at: 'checking'; offered: Offered } | { at: 'failed'; offered: Offered; draft: Draft; done: Done };
@@ -24,8 +42,8 @@ const firstWay = (p: Offered): Way => (p.account?.signedIn && p.ways.includes('l
 async function quickDraft(t: Dict, offered: Offered, way: Way): Promise<Draft> {
   const draft = { ...draftFor(t, offered, way), from_env: way === 'api_key' };
   if (way !== 'endpoint') return draft;
-  const ids = await api<string[]>('/model-endpoints/models', 'POST', { base_url: draft.base_url, secret: '' });
-  return { ...draft, models: ids.join(', ') };
+  const found = await findAt(draft.base_url);
+  return found.found ? { ...draft, base_url: found.base_url, models: found.models.join(', ') } : draft;
 }
 
 function ProviderRow({ offered, line, state, onPick }: { offered: Offered; line: string; state: RowState; onPick: () => void }) {
@@ -142,6 +160,7 @@ export function ModelScreen({ connections, onNext, notify }: { connections: Conn
     <div className="intro-card intro-rows" role="list" aria-label={t.firstRun.providersAria}>
       {found.length > 0 && <span className="intro-overline">{t.firstRun.found}</span>}
       {found.map((p, i) => <ProviderRow key={p.id} offered={p} line={foundLine(t, p)} state={{ busy: checking === p.id, isDisabled: !!checking, n: i }} onPick={() => pick(p)} />)}
+      <LocalRow n={found.length} notify={notify} />
       {found.length > 0 && !more && <button type="button" className="intro-more" aria-expanded={false} onClick={() => setMore(true)}>{t.firstRun.otherWays}<NavIcon name="down" /></button>}
       {(found.length === 0 || more) && <Providers offered={offered.filter((p) => !found.includes(p))} onPick={pick} />}
     </div>
