@@ -4169,9 +4169,9 @@ exports[`the tool list of DuckDock's own runtime changes only with its snapshot 
             "type": "integer",
           },
           "offset": {
-            "description": "The line to start from, counted from 1",
+            "description": "The line to start from, counted from 1; 0 also means the first line",
             "maximum": 9007199254740991,
-            "minimum": 1,
+            "minimum": 0,
             "type": "integer",
           },
         },
@@ -4530,9 +4530,9 @@ Make a plan when the work has three or more steps. Mark an item in_progress befo
             "type": "integer",
           },
           "offset": {
-            "description": "The line to start from, counted from 1",
+            "description": "The line to start from, counted from 1; 0 also means the first line",
             "maximum": 9007199254740991,
-            "minimum": 1,
+            "minimum": 0,
             "type": "integer",
           },
         },

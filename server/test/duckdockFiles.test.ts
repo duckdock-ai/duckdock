@@ -28,6 +28,11 @@ async function call(name: string, input: Record<string, unknown>): Promise<ToolA
 const put = (path: string, text: string) => { mkdirSync(join(root, path, '..'), { recursive: true }); writeFileSync(join(root, path), text); };
 const body = (path: string) => readFileSync(join(root, path), 'utf8');
 
+test('Read takes offset 0 as the start of the file, as Claude Code does, so a small model that counts from 0 reads the file', async () => {
+  put('a.txt', 'one\ntwo\nthree');
+  expect((await call('Read', { file_path: 'a.txt', offset: 0, limit: 2000 })).text).toBe('1\tone\n2\ttwo\n3\tthree');
+});
+
 test('Read numbers the lines, pages with an offset, lists a folder and refuses what lies outside the working copy', async () => {
   put('a.txt', 'one\ntwo\nthree');
   expect((await call('Read', { file_path: 'a.txt' })).text).toBe('1\tone\n2\ttwo\n3\tthree');

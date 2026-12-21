@@ -7,6 +7,12 @@ version is cut is in `RELEASING.md`.
 
 ### Fixed
 
+- **Small local models read files again.** DuckDock's own Read refused `offset: 0`, which small models send for "from
+  the start"; a Researcher on `qwen3:1.7b` then concluded the file did not exist. 0 now means the first line, as in
+  Claude Code.
+
+### Fixed
+
 - **Default runs on the model it names.** With no model chosen for a Claude sign-in, the lead agent and the task agents
   run on the model the menu shows under Default. Before, Claude Code could start on another one, such as Fable 5.2,
   while the menu said Opus 5.5.
