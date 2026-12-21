@@ -900,6 +900,16 @@ export interface Messages {
     changedSetting: (name: string) => string;
     settings: Partial<Record<string, string>>;
     someSetting: string;
+    movedTo: (project: string) => string;
+    recordedBeforeFix: string;
+    taskMoved: {
+      backlog: (title: string) => string;
+      ready: (title: string) => string;
+      running: (title: string) => string;
+      review: (title: string) => string;
+      done: (title: string) => string;
+      blocked: (title: string) => string;
+    };
     more: (first: string, count: number) => string;
     undone: (what: string) => string;
     redone: (what: string) => string;

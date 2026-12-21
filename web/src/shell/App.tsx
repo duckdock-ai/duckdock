@@ -81,7 +81,7 @@ import { Sidebar, useSidebar, WhereAgentsRun } from './Sidebar';
 import { askNewTask } from '../platform/newTask';
 
 
-const TOAST_MS = 7000;
+const TOAST_MS = 12000;
 const SHOW = 'duckdock-show';
 const DRAFTED = 'duckdock-drafted';
 function pointAtFlow(flow: Pipeline) {
@@ -135,12 +135,14 @@ function useServerTheme(state: State | null) {
 function useToast() {
   const [toast, setToast] = useState<{ text: string; act?: () => void; action?: ToastAction } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const notify: Notify = useCallback((text, act, action) => { setToast({ text, act, action }); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), TOAST_MS); }, []);
+  const goLater = useCallback(() => { clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), TOAST_MS); }, []);
+  const notify: Notify = useCallback((text, act, action) => { setToast({ text, act, action }); goLater(); }, [goLater]);
   if (!toast) return { notify, notes: <MissedNote /> };
   const { action } = toast;
+  const stay = { onMouseEnter: () => clearTimeout(timer.current), onMouseLeave: goLater, onFocus: () => clearTimeout(timer.current), onBlur: goLater };
   const notes = action
-    ? <div className="toast toast-action" role="status"><span>{toast.text}</span><Button size="sm" variant="ghost" label={action.label} onClick={() => { action.run(); setToast(null); }} /></div>
-    : <button className="toast" onClick={() => { toast.act?.(); setToast(null); }}>{toast.text}</button>;
+    ? <div className="toast toast-action" role="status" {...stay}><span>{toast.text}</span><Button size="sm" variant="ghost" label={action.label} onClick={() => { action.run(); setToast(null); }} /></div>
+    : <button className="toast" {...stay} onClick={() => { toast.act?.(); setToast(null); }}>{toast.text}</button>;
   return { notify, notes };
 }
 function placeNotes(notes: ReactNode, chatOnly: boolean, intro: boolean): { panel: ReactNode; screen: ReactNode } {

@@ -138,7 +138,17 @@ any feature (`server/src/db/changes.ts`):
   title or name), and `before → after` of the fields that changed. Timestamps (`updated`, `changed`,
   `heartbeat`, `last_used`) do not count as a change. Inserts and updates of history tables (chat,
   events, runs, notices and similar) are not undone; their deletes are kept, so a restored task comes
-  back with its history. A failed command records nothing.
+  back with its history, and so is a change of a column that points at another row (a foreign key):
+  the messages of a moved conversation move back with it. A failed command records nothing.
+- Settings DuckDock keeps for itself are written outside the recording (`setBookkeeping` and
+  `forgetBookkeeping` in `server/src/db/settings.ts`, `bookkeeping` on a setting in
+  `server/src/settings/config.ts`): the conversation a person has open in a project (`chat_current:*`),
+  whether the introduction is put away, the mark that task types were given, and preferences that only
+  change the screen (the theme). Nobody asked to change the first ones, the interface rewrites them as the
+  person moves around, and an undo would find them changed since and refuse the change the person did ask
+  for; a screen preference shows at once and is set back the same way, so an undo step adds nothing.
+  Screen preferences kept in the browser (the sidebar, panel widths) never reach the server. Anything
+  that changes how agents or tasks work stays undoable.
 - Lifecycle announcements run outside the recording (`announce` in `server/src/platform/lifecycle.ts`):
   what the engine does in answer, such as the dispatcher starting a task, is not part of the person's change. They run
   with an empty recording (`run(null, …)`), not with `AsyncLocalStorage.exit`: under Bun the dispatcher's
@@ -160,12 +170,24 @@ The **trash** is the recorded changes of destructive commands that deleted rows.
 announce `rowsForgotten`, so an area deletes what lives outside the database only then: the input files
 of a deleted task go when its deletion is forgotten, not when the task is deleted. An undo that brings
 rows back announces `rowsRestored`; a task that was running when it was deleted has no agent any more,
-so `server/src/flows/recovery.ts` puts it back in the queue the way it does after a restart.
+so `server/src/flows/recovery.ts` puts it back in the queue the way it does after a restart. Every undo
+and redo announces `rowsPutBack` per table, so an area tells the screens that show its rows: the chat
+area announces the conversations of both projects of a moved conversation, and an open chat reloads.
 
 The interface reads the id and summary of the change a request made from the `x-duckdock-change`
-headers (`noteChange` in `server/src/platform/http.ts`), shows them with an Undo button, and sends
+headers (`noteChange` in `server/src/platform/http.ts`), shows them with an Undo button that stays while
+the pointer or the focus is on it (`TOAST_MS` in `web/src/shell/App.tsx`), and sends
 Ctrl/Cmd+Z and Shift+Ctrl/Cmd+Z outside text fields to `change.undo` and `change.redo`
 (`web/src/shell/Undo.tsx`).
+
+The summary says what the person did when the command can name it: `action` on a command turns its
+input and output into words from the dictionary ("Moved to Shop API", "Started "Round cart tax""). A command without one, or whose action has nothing to say for this input, is summed up
+from its rows as below. The action is kept with the change (`action` in `changes`; an undo or redo keeps
+the action of the change it reverts), so the undo reads "Undone: Moved to Shop API" and the change list
+names it the same way; a change without one is described from its rows. A change recorded before these
+settings were kept out of the history still holds their rows: its undo is refused with "This change was
+recorded before a fix and can't be undone" (`recordedBookkeeping`, from the keys each area declares with
+`keepsForItself`).
 
 One command is one change for the person, so its summary names what the command made, not every row it
 wrote (`summaryOf` and `wholesOf` in `server/src/db/changes.ts`): a row made or removed in the same change
