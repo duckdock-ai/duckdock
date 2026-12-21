@@ -2,10 +2,10 @@ name: install
 
 on:
   pull_request:
-    paths: [install.sh, cli/**, server/src/admin/startAtLogin*.ts, package.json, bun.lock, .github/workflows/install.yml]
+    paths: [install.sh, install.ps1, cli/**, server/src/admin/startAtLogin*.ts, server/src/platform/opener.ts, scripts/source-bundle.ts, package.json, bun.lock, .github/workflows/install.yml]
   push:
     branches: [main, 'release/**']
-    paths: [install.sh, cli/**, server/src/admin/startAtLogin*.ts, package.json, bun.lock, .github/workflows/install.yml]
+    paths: [install.sh, install.ps1, cli/**, server/src/admin/startAtLogin*.ts, server/src/platform/opener.ts, scripts/source-bundle.ts, package.json, bun.lock, .github/workflows/install.yml]
   workflow_call:
     inputs:
       commit:
@@ -22,13 +22,19 @@ concurrency:
 
 jobs:
   install:
-    name: Fresh install (${{ matrix.os }})
+    name: Install and update (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.commit && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(inputs.commit && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      DUCKDOCK_PORT: '4810'
+      DUCKDOCK_WEB_PORT: '4811'
     steps:
       - name: Check out the commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -40,73 +46,62 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: ${{ inputs.commit && 'true' || 'false' }}
-      - name: Install from this commit into an empty folder
-        env:
-          DUCKDOCK_REPO: ${{ github.workspace }}
-          DUCKDOCK_DIR: ${{ runner.temp }}/duckdock
+      - name: Make a release of this commit, with its checksums, and serve it
         run: |
-          git branch -f installed HEAD
-          sh install.sh --version installed --bin-dir "$RUNNER_TEMP/bin"
+          echo "DUCKDOCK_HOME=$RUNNER_TEMP/duckdock-data" >> "$GITHUB_ENV"
+          bun scripts/source-bundle.ts "$RUNNER_TEMP/release" --sums
+          cat "$RUNNER_TEMP/release/SHA256SUMS"
+          python3 -m http.server 4890 --bind 127.0.0.1 --directory "$RUNNER_TEMP/release" > "$RUNNER_TEMP/http.log" 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:4890/SHA256SUMS && exit 0; sleep 1; done
+          echo "::error title=No release server::the local release did not answer"; exit 1
+      - name: Install with install.sh
+        if: runner.os != 'Windows'
+        env:
+          DUCKDOCK_DOWNLOAD_URL: http://127.0.0.1:4890
+        run: sh install.sh --dir "$RUNNER_TEMP/duckdock" --bin-dir "$RUNNER_TEMP/bin" --no-modify-path
+      - name: Install with install.ps1
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          DUCKDOCK_DOWNLOAD_URL: http://127.0.0.1:4890
+        run: |
+          $env:DUCKDOCK_DIR = Join-Path $env:RUNNER_TEMP 'duckdock'
+          Get-Content -Raw .\install.ps1 | Invoke-Expression
+          $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (($user -split ';') -notcontains (Join-Path $env:DUCKDOCK_DIR 'bin')) { throw 'the installer did not put DuckDock on the user PATH' }
       - name: The installed command answers
         run: |
-          "$RUNNER_TEMP/bin/duckdock" --version
-          "$RUNNER_TEMP/bin/duckdock" --help
-
-  update:
-    name: Newest stable updated to this commit (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.commit && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - name: Check out the commit with every tag
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install Bun from package.json
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: package.json
-          no-cache: ${{ inputs.commit && 'true' || 'false' }}
-      - name: Find the newest stable version
-        id: stable
-        run: |
-          newest="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
-          echo "tag=$newest" >> "$GITHUB_OUTPUT"
-          echo "newest stable version: ${newest:-none}"
-      - name: Install the newest stable version with the install script it shipped
-        if: steps.stable.outputs.tag != ''
+          if [ "$RUNNER_OS" = Windows ]; then command="$(cygpath -u "$RUNNER_TEMP")/duckdock/bin/duckdock.cmd"; else command="$RUNNER_TEMP/bin/duckdock"; fi
+          echo "DUCKDOCK_COMMAND=$command" >> "$GITHUB_ENV"
+          "$command" --version
+          "$command" --help
+      - name: A tampered download is refused
+        if: runner.os != 'Windows'
         env:
-          STABLE: ${{ steps.stable.outputs.tag }}
-          DUCKDOCK_REPO: ${{ github.workspace }}
-          DUCKDOCK_DIR: ${{ runner.temp }}/duckdock
+          DUCKDOCK_DOWNLOAD_URL: http://127.0.0.1:4890
         run: |
-          git show "$STABLE:install.sh" > "$RUNNER_TEMP/install-stable.sh"
-          sh "$RUNNER_TEMP/install-stable.sh" --version "$STABLE" --bin-dir "$RUNNER_TEMP/bin"
-          "$RUNNER_TEMP/bin/duckdock" --version
-      - name: Update that install to this commit with this install script
-        if: steps.stable.outputs.tag != ''
+          cp "$RUNNER_TEMP/release/SHA256SUMS" "$RUNNER_TEMP/SHA256SUMS.good"
+          printf '%064d  DuckDock-source.tar.gz\n' 0 > "$RUNNER_TEMP/release/SHA256SUMS"
+          if sh install.sh --dir "$RUNNER_TEMP/tampered" --bin-dir "$RUNNER_TEMP/tampered-bin" --no-modify-path; then
+            echo "::error title=Checksum not checked::the installer took a download that does not match the checksum"; exit 1
+          fi
+          cp "$RUNNER_TEMP/SHA256SUMS.good" "$RUNNER_TEMP/release/SHA256SUMS"
+      - name: Make a newer release and serve it instead
+        run: |
+          bun -e 'const f = "package.json"; const p = await Bun.file(f).json(); p.version = "99.0.0"; await Bun.write(f, JSON.stringify(p, null, 2) + "\n");'
+          bun scripts/source-bundle.ts "$RUNNER_TEMP/release" --sums
+          git checkout -- package.json
+      - name: duckdock update takes the newer release
         env:
-          DUCKDOCK_REPO: ${{ github.workspace }}
-          DUCKDOCK_DIR: ${{ runner.temp }}/duckdock
+          DUCKDOCK_DOWNLOAD_URL: http://127.0.0.1:4890
         run: |
-          git branch -f installed HEAD
-          sh install.sh --version installed --bin-dir "$RUNNER_TEMP/bin"
-      - name: The updated command answers as this commit
-        if: steps.stable.outputs.tag != ''
-        run: |
-          expected="$(git rev-parse --short=7 HEAD)"
-          answer="$("$RUNNER_TEMP/bin/duckdock" --version)"
+          "$DUCKDOCK_COMMAND" update --no-restart
+          answer="$("$DUCKDOCK_COMMAND" --version)"
           echo "$answer"
           case "$answer" in
-            *"$expected"*) ;;
-            *) echo "::error title=Update did not land::the updated install answers $answer, not the commit $expected"; exit 1 ;;
+            *99.0.0*) ;;
+            *) echo "::error title=Update did not land::the updated install answers $answer, not 99.0.0"; exit 1 ;;
           esac
-          "$RUNNER_TEMP/bin/duckdock" --help
 
   service:
     name: Start at login (${{ matrix.os }})
