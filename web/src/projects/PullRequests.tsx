@@ -128,7 +128,7 @@ export function PullRequests({ project, tasks, connect, onOpenTask, notify }: Pr
 }
 
 const NO_WAITS: PullWaiting[] = [];
-const pullWaitsQuery = (projectId: string) => listQuery(LIST.pullWaits, [projectId], () => command<PullWaiting[]>('pull.waiting', { project_id: projectId }).catch(() => NO_WAITS));
+const pullWaitsQuery = (projectId: string) => listQuery(LIST.pullWaits, [projectId], () => command<PullWaiting[]>('pull.waiting', { project_id: projectId }));
 export const usePullWaits = (projectId: string): PullWaiting[] => useQuery(pullWaitsQuery(projectId)).data ?? NO_WAITS;
 
 const WAIT_TONES = { review_requested: 'blue', checks_failed: 'red', watch_handed: 'orange', ready_to_merge: 'green' } as const;
