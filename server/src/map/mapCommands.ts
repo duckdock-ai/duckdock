@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { getProject } from '../db.js';
-import { CommandError, define } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
 import { findingsOf } from '../models/projectGraph.js';
 import { FINDING } from '../models/codeGraph.shared.js';
@@ -10,6 +8,16 @@ import { mapIndexOf } from './mapIndex.js';
 import { searchMap } from './mapSearch.js';
 import { areaCard, areaIdOf, areasOverview } from './mapArea.js';
 import { alternativesOf, explainNode, resolveNode } from './mapExplain.js';
+import { pathAnswer, PATH_EDGES } from './mapPath.js';
+import { impactOf } from './mapImpact.js';
+import { diffOf } from './mapDiff.js';
+import { getProject, getTask, mapStateOf, markMapSeen, seenHeadOf, type MapNodeRow } from '../db.js';
+import { CommandError, define, personOf, type Actor } from '../platform/command.js';
+import { missingOf } from './mapBuild.js';
+import { taskDiff } from '../platform/git.js';
+import { pathsOf } from '../models/changeMap.js';
+import { reachableTask } from '../people/taskAccess.js';
+import type { MapIndex } from './mapIndex.js';
 
 const MAX_QUERY_CHARS = 200;
 const MAX_PLACE_CHARS = 300;
@@ -95,4 +103,92 @@ export const projectCodeWhole = define({
   description: "Every declaration of a project's code and every use between them, with the findings, from the code map of the base branch. It is large: the interface draws the project map from it. An agent asks map.search, map.area and map.explain instead.",
   input: z.object({ project_id: z.string() }),
   run: async ({ project_id }) => { project(project_id); return storedProjectGraph(project_id); },
+});
+
+const PATH_BUDGET = { min: 200, max: 2000, fallback: 800 };
+const IMPACT_BUDGET = { min: 200, max: 6000, fallback: 2500 };
+const DIFF_BUDGET = { min: 200, max: 5000, fallback: 2000 };
+const HOPS = { min: 1, max: 10, fallback: 8 };
+const DEPTH = { min: 1, max: 4, fallback: 2 };
+const MAX_TARGETS = 20;
+const VISIT = 'visit';
+const TASK_PREFIX = 'task:';
+const OPERATOR_PERSON = 'operator';
+
+function nodeOrThrow(index: MapIndex, asked: string): MapNodeRow {
+  const node = resolveNode(index, asked);
+  if (!node) throw new CommandError('not_found', m().mapPlaceMissing(asked));
+  return node;
+}
+
+export const mapPath = define({
+  name: 'map.path',
+  effect: 'read',
+  description: "How one place in a project's code reaches another: the shortest chain of calls and imports from `from` to `to` (each a declaration `path#name`, a file or a unique name), each hop with the link that joins it. Links are followed in their direction unless `directed: false`; `via` limits the kinds of links. When there is no path it says how far each side reaches and whether a path exists ignoring direction.",
+  input: z.object({ project_id: z.string(), from: z.string().trim().min(1).max(MAX_PLACE_CHARS), to: z.string().trim().min(1).max(MAX_PLACE_CHARS), via: z.array(z.enum(PATH_EDGES)).optional(), directed: z.boolean().default(true), max_hops: z.number().int().min(HOPS.min).max(HOPS.max).default(HOPS.fallback), budget: budgetOf(PATH_BUDGET) }),
+  run: async ({ project_id, from, to, via, directed, max_hops }) => {
+    const { index, stamp } = await ready(project_id);
+    const ask = { from: nodeOrThrow(index, from).id, to: nodeOrThrow(index, to).id, via: new Set<string>(via ?? PATH_EDGES), directed, maxHops: max_hops };
+    return { stamp, ...pathAnswer(index, ask) };
+  },
+});
+
+async function taskTargets(index: MapIndex, taskId: string, actor: Actor): Promise<MapNodeRow[]> {
+  const task = reachableTask(taskId, actor);
+  const files = pathsOf(await taskDiff(project(task.project_id), task));
+  return files.flatMap((file) => { const node = index.nodes.get(`file:${file}`); return node ? [node] : []; });
+}
+
+export const mapImpact = define({
+  name: 'map.impact',
+  effect: 'read',
+  description: "What a change would touch: from `targets` (declarations, files or areas) or the files a task changed (`task_id`), the code that calls or imports them up to `depth` steps back, grouped by area with the nearest distance, the tests that reach them, `write_scope_hint` (the folders of the targets themselves) and `check_also` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope.",
+  input: z.object({ project_id: z.string(), targets: z.array(z.string().trim().min(1).max(MAX_PLACE_CHARS)).max(MAX_TARGETS).optional(), task_id: z.string().optional(), depth: z.number().int().min(DEPTH.min).max(DEPTH.max).default(DEPTH.fallback), tests: z.boolean().default(true), budget: budgetOf(IMPACT_BUDGET) }),
+  run: async ({ project_id, targets, task_id, depth, tests, budget }, actor) => {
+    const { index, stamp } = await ready(project_id);
+    const areaNodes = (asked: string) => { const area = areaIdOf(index, asked); return area && !resolveNode(index, asked) ? [...index.nodes.values()].filter((node) => node.area === area && node.kind === 'file') : [nodeOrThrow(index, asked)]; };
+    const chosen = task_id ? await taskTargets(index, task_id, actor) : (targets ?? []).flatMap(areaNodes);
+    if (!chosen.length) throw new CommandError('invalid', m().mapImpactNoTargets);
+    return { stamp, ...impactOf(index, { targets: chosen, depth, tests, budget, missing: missingOf(mapStateOf(project_id)?.missing ?? '') }) };
+  },
+});
+
+const personKey = (actor: Actor) => personOf(actor)?.id ?? OPERATOR_PERSON;
+
+async function sinceOf(projectId: string, asked: string, actor: Actor): Promise<string> {
+  if (asked === VISIT) return seenHeadOf(projectId, personKey(actor)) ?? mapStateOf(projectId)?.first_head ?? '';
+  if (!asked.startsWith(TASK_PREFIX)) return asked;
+  const task = getTask(asked.slice(TASK_PREFIX.length));
+  if (!task) throw new CommandError('not_found', m().taskNotFound);
+  return task.start_commit;
+}
+
+export const mapDiff = define({
+  name: 'map.diff',
+  effect: 'read',
+  description: "What changed in a project's code on the base branch since a point: `since` is a commit, `visit` (the last time this person marked the map seen) or `task:<id>` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. `files_only` says the map has no record of declarations that far back, so only files are listed.",
+  input: z.object({ project_id: z.string(), since: z.string().trim().min(1).max(MAX_PLACE_CHARS).default(VISIT), budget: budgetOf(DIFF_BUDGET) }),
+  run: async ({ project_id, since, budget }, actor) => {
+    const found = project(project_id);
+    await mapReady(project_id);
+    const stamp = await mapStampOf(found);
+    const state = mapStateOf(project_id);
+    const from = await sinceOf(project_id, since, actor);
+    if (!from) throw new CommandError('invalid', m().mapNothingSeen);
+    return { stamp, ...await diffOf({ projectId: project_id, root: found.repo_path, since: from, until: state?.head ?? found.base_branch, firstHead: state?.first_head ?? '', budget }) };
+  },
+});
+
+export const mapSeen = define({
+  name: 'map.seen',
+  effect: 'write',
+  description: "Mark that the person has seen a project's code map as it is now; map.diff with since `visit` later shows what changed after this point.",
+  input: z.object({ project_id: z.string() }),
+  run: ({ project_id }, actor) => {
+    project(project_id);
+    const head = mapStateOf(project_id)?.head ?? '';
+    if (!head) throw new CommandError('conflict', m().mapNotBuilt);
+    markMapSeen(project_id, personKey(actor), head);
+    return { seen: head };
+  },
 });
