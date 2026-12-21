@@ -106,3 +106,16 @@ export const mapTouch = sqliteTable('map_touch', {
   primaryKey({ columns: [table.task_id, table.node_id] }),
   index('map_touch_project').on(table.project_id),
 ]);
+
+export const mapLessons = sqliteTable('map_lesson', {
+    project_id: projectId(),
+    file: text().notNull(),
+    blob: text().notNull(),
+    overview: text().notNull(),
+    sections: text().notNull().default('[]'),
+    model: text().notNull().default(''),
+    written_at: integer().notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.project_id, table.file] }),
+]);
+export type MapLessonRow = typeof mapLessons.$inferSelect;

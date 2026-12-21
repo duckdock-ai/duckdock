@@ -13,7 +13,7 @@ import { flowChartDraw } from './flows/chartCommands.js';
 import { projectAnalyse } from './tasks/analysis.js';
 import { modelCharts, modelCheck, modelInstall, modelReview, modelToolState, taskChangeMap, taskPlan } from './models/modelCommands.js';
 import { taskCodeReach } from './tasks/overlapCommands.js';
-import { mapArea, mapBuild, mapExplain, mapSearch, mapStatus, projectCodeWhole } from './map/mapCommands.js';
+import { mapArea, mapBuild, mapExplain, mapLesson, mapLessonWrite, mapSearch, mapStatus, mapTour, projectCodeWhole } from './map/mapCommands.js';
 import { startMapUpdates } from './map/mapQueue.js';
 import { diagramCreate, diagramsOfTask } from './knowledge/diagramCommands.js';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -214,6 +214,9 @@ app.post('/api/projects/:id/map/build', (c) => command(c, mapBuild, { project_id
 app.get('/api/projects/:id/map/search', (c) => command(c, mapSearch, { project_id: c.req.param('id'), query: c.req.query('q') ?? '', limit: MAP_SEARCH_SHOWN, budget: MAP_SEARCH_BUDGET, strong: true }));
 app.get('/api/projects/:id/map/explain', (c) => command(c, mapExplain, { project_id: c.req.param('id'), node: c.req.query('node') ?? '' }));
 app.get('/api/projects/:id/map/area', (c) => command(c, mapArea, { project_id: c.req.param('id'), area: c.req.query('area') ?? '' }));
+app.get('/api/projects/:id/map/tour', (c) => command(c, mapTour, { project_id: c.req.param('id'), goal: c.req.query('goal') ?? undefined, step: c.req.query('step') ? Number(c.req.query('step')) : undefined }));
+app.get('/api/projects/:id/map/lesson', (c) => command(c, mapLesson, { project_id: c.req.param('id'), file: c.req.query('file') ?? '' }));
+app.post('/api/projects/:id/map/lesson', async (c) => command(c, mapLessonWrite, { ...(await body(c)), project_id: c.req.param('id') }));
 app.get('/api/projects/:id/charts', (c) => command(c, modelCharts, { project_id: c.req.param('id') }));
 app.post('/api/projects/:id/analyse', (c) => command(c, projectAnalyse, { project_id: c.req.param('id') }));
 app.post('/api/projects/:id/charts/check', async (c) => command(c, modelReview, { ...(await body(c)), project_id: c.req.param('id') }));

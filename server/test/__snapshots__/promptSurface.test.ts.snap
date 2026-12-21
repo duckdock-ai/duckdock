@@ -3042,7 +3042,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "map_area",
     },
     {
-      "description": "One place in a project's code and its links: \`node\` is a declaration (\`path#name\` or \`path:name\`), a file path or a unique name. It gives its place, first line and area, what it contains, what it uses and what uses it (with how each link was found: \`extracted\` from the compiler or the parser, \`inferred\` by name), the tests that reach it, the last commit that changed its file, and \`read\`: the lines to open. When the name is not unique it answers \`alts\` to choose from. The map shows the base branch, not your own edits. Ask it before changing a function to see who uses it and which tests reach it.",
+      "description": "One place in a project's code and its links: \`node\` is a declaration (\`path#name\` or \`path:name\`), a file path or a unique name. It gives its place, first line and area, what it contains, what it uses and what uses it (with how each link was found: \`extracted\` from the compiler or the parser, \`inferred\` by name), the tests that reach it, the last commit that changed its file, and \`read\`: the lines to open; a file with a lesson written gives \`lesson\` (\`fresh\`, or \`stale\` when the file changed since). When the name is not unique it answers \`alts\` to choose from. The map shows the base branch, not your own edits. Ask it before changing a function to see who uses it and which tests reach it.",
       "effect": null,
       "input": {
         "properties": {
@@ -3158,6 +3158,34 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": false,
       "name": "map_path",
+    },
+    {
+      "description": "A reading order through a project's code, built from the map without a model: up to twelve steps, one area each, from the areas where work enters (they call much more than they are called) down to the ones they use. Each step has its area, a line on its size and links, and up to three files to \`read\` first (\`lesson\` names those with a lesson written). \`goal\` is \`onboard\` (the default: the entry areas, then the most connected ones), \`area:<id>\` (that area, what it uses, then what calls into it) or words (the areas those words find and what they use). \`step\` returns one step. The map shows the base branch, not your own edits. Ask it when you are new to a project or an area: it gives an order to read the code in and the files to open first.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 1500,
+            "maximum": 3500,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "goal": {
+            "default": "onboard",
+            "maxLength": 200,
+            "type": "string",
+          },
+          "step": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_tour",
     },
     {
       "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
@@ -4313,7 +4341,7 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "map_area",
     },
     {
-      "description": "One place in a project's code and its links: \`node\` is a declaration (\`path#name\` or \`path:name\`), a file path or a unique name. It gives its place, first line and area, what it contains, what it uses and what uses it (with how each link was found: \`extracted\` from the compiler or the parser, \`inferred\` by name), the tests that reach it, the last commit that changed its file, and \`read\`: the lines to open. When the name is not unique it answers \`alts\` to choose from. The map shows the base branch, not your own edits. Ask it before changing a function to see who uses it and which tests reach it.",
+      "description": "One place in a project's code and its links: \`node\` is a declaration (\`path#name\` or \`path:name\`), a file path or a unique name. It gives its place, first line and area, what it contains, what it uses and what uses it (with how each link was found: \`extracted\` from the compiler or the parser, \`inferred\` by name), the tests that reach it, the last commit that changed its file, and \`read\`: the lines to open; a file with a lesson written gives \`lesson\` (\`fresh\`, or \`stale\` when the file changed since). When the name is not unique it answers \`alts\` to choose from. The map shows the base branch, not your own edits. Ask it before changing a function to see who uses it and which tests reach it.",
       "effect": null,
       "input": {
         "properties": {
@@ -4429,6 +4457,34 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       },
       "loaded": false,
       "name": "map_path",
+    },
+    {
+      "description": "A reading order through a project's code, built from the map without a model: up to twelve steps, one area each, from the areas where work enters (they call much more than they are called) down to the ones they use. Each step has its area, a line on its size and links, and up to three files to \`read\` first (\`lesson\` names those with a lesson written). \`goal\` is \`onboard\` (the default: the entry areas, then the most connected ones), \`area:<id>\` (that area, what it uses, then what calls into it) or words (the areas those words find and what they use). \`step\` returns one step. The map shows the base branch, not your own edits. Ask it when you are new to a project or an area: it gives an order to read the code in and the files to open first.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 1500,
+            "maximum": 3500,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "goal": {
+            "default": "onboard",
+            "maxLength": 200,
+            "type": "string",
+          },
+          "step": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_tour",
     },
     {
       "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
@@ -5220,7 +5276,7 @@ exports[`the deferred tools of DuckDock's own runtime are offered through a sear
     "description": 
 "Some tools are deferred: only their names are listed here, and their definitions are loaded on demand.
 Search them by words, or load them by name with "select:name1,name2". The answer gives each tool's description and input schema; call the tool with ToolCall then.
-Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, memory_table, memory_move, diagram_create, diagram_edit, skill_read, skill_list, skill_create, skill_patch, skill_edit, skill_write_file, skill_remove_file, attach_file, start_process, list_processes, process_poll, process_log, stop_process, model_check, model_confirm, ask_doubter, map_search, map_area, map_explain, map_impact, map_path, map_diff, plan_change, list_services, service_request"
+Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, memory_table, memory_move, diagram_create, diagram_edit, skill_read, skill_list, skill_create, skill_patch, skill_edit, skill_write_file, skill_remove_file, attach_file, start_process, list_processes, process_poll, process_log, stop_process, model_check, model_confirm, ask_doubter, map_search, map_area, map_explain, map_impact, map_path, map_tour, map_diff, plan_change, list_services, service_request"
 ,
     "inputSchema": {
       "properties": {

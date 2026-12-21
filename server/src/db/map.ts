@@ -1,9 +1,9 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import './core.js';
 import { orm } from './connection.js';
-import { mapChanges, mapEdges, mapFiles, mapNodes, mapSeen, mapState, mapTouch, type MapChangeRow, type MapEdgeRow, type MapFileRow, type MapNodeRow, type MapStateRow } from './schema/index.js';
+import { mapChanges, mapEdges, mapFiles, mapLessons, mapNodes, mapSeen, mapState, mapTouch, type MapChangeRow, type MapLessonRow, type MapEdgeRow, type MapFileRow, type MapNodeRow, type MapStateRow } from './schema/index.js';
 
-export type { MapChangeRow, MapEdgeRow, MapFileRow, MapNodeRow, MapStateRow } from './schema/index.js';
+export type { MapChangeRow, MapEdgeRow, MapFileRow, MapLessonRow, MapNodeRow, MapStateRow } from './schema/index.js';
 export type MapChangeStored = typeof mapChanges.$inferSelect;
 
 const ROWS_PER_INSERT = 400;
@@ -105,4 +105,10 @@ export function callsBetween(projectId: string, from: string[], to: string[]): M
   const found: MapEdgeRow[] = [];
   inParts(from, (part) => { found.push(...orm.select().from(mapEdges).where(and(eq(mapEdges.project_id, projectId), eq(mapEdges.kind, 'calls'), inArray(mapEdges.from_id, part))).all().filter((edge) => targets.has(edge.to_id))); });
   return found;
+}
+
+export const mapLessonOf = (projectId: string, file: string): MapLessonRow | undefined => orm.select().from(mapLessons).where(and(eq(mapLessons.project_id, projectId), eq(mapLessons.file, file))).get();
+export const mapLessonFiles = (projectId: string): Set<string> => new Set(orm.select({ file: mapLessons.file }).from(mapLessons).where(eq(mapLessons.project_id, projectId)).all().map((row) => row.file));
+export function saveMapLesson(row: MapLessonRow): void {
+  orm.insert(mapLessons).values(row).onConflictDoUpdate({ target: [mapLessons.project_id, mapLessons.file], set: { blob: row.blob, overview: row.overview, sections: row.sections, model: row.model, written_at: row.written_at } }).run();
 }
