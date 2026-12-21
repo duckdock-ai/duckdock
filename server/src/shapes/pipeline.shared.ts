@@ -63,6 +63,14 @@ export function taskCriteria(task: { criteria?: string }): Criterion[] {
   const v = stored(task.criteria, '[]');
   return Array.isArray(v) ? v.flatMap((x: unknown) => (x && typeof x === 'object' && 'text' in x && typeof x.text === 'string' ? [{ text: x.text, done: 'done' in x && x.done === true }] : [])) : [];
 }
+export const BRIEF_FIELDS = ['objective', 'deliver', 'scope', 'check'] as const;
+export type BriefField = (typeof BRIEF_FIELDS)[number];
+export type TaskBrief = Record<BriefField, string>;
+export function taskBrief(task: { brief?: string }): TaskBrief {
+  const v = stored(task.brief, '{}');
+  const field = (key: BriefField): string => { const value: unknown = v && typeof v === 'object' ? Reflect.get(v, key) : undefined; return typeof value === 'string' ? value : ''; };
+  return { objective: field('objective'), deliver: field('deliver'), scope: field('scope'), check: field('check') };
+}
 export function taskNeeds(task: { needs?: string }): string[] {
   const v = stored(task.needs, '[]');
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];

@@ -1,6 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import type { Command } from 'commander';
-import { root, say } from '../lib/env.js';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { installRoot, root, say } from '../lib/env.js';
+import { fetchVerified, newestRelease, pointCurrent, pruneVersions, unpack } from '../lib/bundle.js';
+import { release } from '../lib/version.js';
 import { stableReleases } from '../lib/releases.js';
 import { EXIT, Expected, hint, label, printJson, wantsJson } from '../lib/output.js';
 import { manager } from '../lib/service.js';
@@ -43,10 +47,56 @@ function take(now: Standing) {
   step('Building the interface', 'bun', ['run', '--filter', '@duckdock/web', 'build']);
 }
 
+interface UpdateOptions { dryRun?: boolean; restart: boolean; json?: boolean }
+
+function restartService(restart: boolean) {
+  const service = (() => { try { return manager(); } catch { return null; } })();
+  if (restart && service?.state().running) { console.log('→ Restarting the service'); service.stop(); service.start(); }
+  else hint('Next', say('server restart'));
+}
+
+interface Installed { installed: string; newest: string | null; pinned: boolean; behind: boolean }
+async function installedStanding(): Promise<Installed> {
+  const newest = await newestRelease();
+  const pinned = Boolean(process.env.DUCKDOCK_DOWNLOAD_URL);
+  return { installed: `v${release()}`, newest, pinned, behind: pinned || (newest !== null && newest !== `v${release()}`) };
+}
+
+async function updateInstalled(at: string, opts: UpdateOptions) {
+  const now = await installedStanding();
+  if (!now.pinned && !now.newest) throw new Expected('Could not find the newest release of DuckDock.', ['check the connection to github.com, then run this again']);
+  if (wantsJson(opts) && opts.dryRun) { printJson({ ...now, would_update: now.behind }); return; }
+  if (!now.behind) { console.log(`DuckDock is up to date (${now.installed}).`); return; }
+  if (opts.dryRun) { console.log(`Release ${now.newest ?? ''} is out. An update would download it, check it against the release checksums, install dependencies, build the interface${opts.restart ? ' and restart the service' : ''}.`); return; }
+  console.log(`→ Downloading DuckDock ${now.newest ?? ''}`);
+  const bundle = await fetchVerified(now.newest);
+  console.log('→ The download matches the release checksum');
+  const { version, folder } = unpack(at, bundle);
+  const inFolder = (title: string, args: string[]) => { console.log(`→ ${title}`); execFileSync(process.execPath, args, { cwd: folder, stdio: 'inherit' }); };
+  inFolder('Installing dependencies', ['install', '--frozen-lockfile']);
+  inFolder('Building the interface', ['run', '--filter', '@duckdock/web', 'build']);
+  pointCurrent(at, version);
+  pruneVersions(at, version);
+  restartService(opts.restart);
+  console.log(`DuckDock is now at ${version}.`);
+}
+
+async function installedStatus(opts: { json?: boolean }) {
+  const now = await installedStanding();
+  if (wantsJson(opts)) { printJson(now); return; }
+  label('Release', now.installed);
+  label('Newest', now.newest ?? (now.pinned ? (process.env.DUCKDOCK_DOWNLOAD_URL ?? '') : 'unknown'));
+  if (now.behind) { hint('Next', say('update')); process.exitCode = EXIT.incomplete; }
+}
+
+const isCheckout = () => existsSync(join(root, '.git'));
+
 export function registerUpdate(program: Command) {
   const update = program.command('update').description('Update DuckDock to the newest release, or along its git branch, and restart it')
     .option('--dry-run', 'Say what would happen and change nothing').option('--no-restart', 'Leave the running service as it is').option('--json', 'Print JSON')
-    .action((opts: { dryRun?: boolean; restart: boolean; json?: boolean }) => {
+    .action(async (opts: UpdateOptions) => {
+      const folder = installRoot();
+      if (folder && !isCheckout()) { await updateInstalled(folder, opts); return; }
       const now = standing(true);
       if (!now.follows) throw new Expected(now.branch ? `The branch ${now.branch} follows no remote branch: there is nowhere to update from.` : 'This checkout is on no branch and the repository has no releases: there is nowhere to update from.', [now.branch ? 'git branch --set-upstream-to=origin/main' : 'git checkout main']);
       if (now.dirty) throw new Expected('The checkout has changes of its own; an update would mix with them.', ['git status']);
@@ -54,13 +104,12 @@ export function registerUpdate(program: Command) {
       if (!now.behind) { console.log(`DuckDock is up to date (${at(now)}).`); return; }
       if (opts.dryRun) { console.log(`${news(now)}. An update would take it, install dependencies, build the interface${opts.restart ? ' and restart the service' : ''}.`); return; }
       take(now);
-      const service = (() => { try { return manager(); } catch { return null; } })();
-      if (opts.restart && service?.state().running) { console.log('→ Restarting the service'); service.stop(); service.start(); }
-      else hint('Next', say('server restart'));
+      restartService(opts.restart);
       console.log(`DuckDock is now at ${at(standing(false))}.`);
     });
   update.command('status').description('Whether there is something to update to').option('--json', 'Print JSON')
-    .action((opts: { json?: boolean }) => {
+    .action(async (opts: { json?: boolean }) => {
+      if (installRoot() && !isCheckout()) { await installedStatus(opts); return; }
       const now = standing(true);
       if (wantsJson(opts)) { printJson(now); return; }
       label(now.branch ? 'Branch' : 'Release', at(now));

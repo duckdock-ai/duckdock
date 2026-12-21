@@ -1,5 +1,5 @@
 import { taskValues } from '../fields/taskExtensions.js';
-import { flowStore, getTask, lastEndedRun, taskCriteria, taskReport, tasksFailedWith, type FlowStep, type Task } from '../db.js';
+import { flowStore, getTask, lastEndedRun, taskBrief, taskCriteria, taskReport, tasksFailedWith, type FlowStep, type Task } from '../db.js';
 import { stepValue, type FinishedStep } from './stepField.js';
 import { EVIDENCE_DATA, EVIDENCE_FIELDS, EVIDENCE_VALUE, HAS_VALUE, INPUT_VALUE, PROP_VALUE, SAME_FAILURES_VALUE, STEP_VALUE, TASK_VALUES, type LentValue } from '../shapes/stepValues.shared.js';
 import { MINUTE_MS } from '../platform/units.js';
@@ -34,7 +34,7 @@ const doneSteps = (task: Task | TrialTask): FinishedStep[] => {
 export function withTask(text: string, task: Task | null, shape: (value: string) => string = (value) => value): string {
   if (!task) return text.replace(PLACE, '');
   const values: Record<string, () => string> = {
-    'task.id': () => task.id, 'task.title': () => task.title, 'task.status': () => task.status, 'task.criteria': () => String(taskCriteria(task).length), 'task.description': () => task.description, 'task.branch': () => task.branch ?? '', 'task.project': () => task.project_id,
+    'task.id': () => task.id, 'task.title': () => task.title, 'task.status': () => task.status, 'task.criteria': () => String(taskCriteria(task).length), 'task.description': () => task.description, 'task.objective': () => taskBrief(task).objective, 'task.deliver': () => taskBrief(task).deliver, 'task.scope': () => taskBrief(task).scope, 'task.check': () => taskBrief(task).check, 'task.branch': () => task.branch ?? '', 'task.project': () => task.project_id,
     report: () => taskReport(task).work?.summary ?? '', previous: () => doneSteps(task).at(-1)?.note ?? '',
   };
   const named = (key: string): string => {
