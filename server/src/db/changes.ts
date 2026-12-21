@@ -151,12 +151,34 @@ function changedText(row: RowChange): string {
   return m().changes.changed(known.slice(0, SUMMARY_FIELDS).join(', '), row.label);
 }
 
-export function summaryOf(rows: RowChange[]): string {
+const soleKey = (row: RowChange): Cell | undefined => { const values = Object.values(row.key); return values.length === 1 ? values[0] : undefined; };
+const madeOrGone = (row: RowChange): Fields | null => (row.before && row.after ? null : row.after ?? row.before);
+
+export function wholesOf(rows: RowChange[]): RowChange[] {
   const shown = named(rows);
-  const first = shown[0];
+  const keys = new Map(shown.flatMap((row) => { const key = soleKey(row); return madeOrGone(row) && typeof key === 'string' ? [[key, row.table] as const] : []; }));
+  const partOfAnother = (row: RowChange): boolean => {
+    const whole = madeOrGone(row);
+    const own = soleKey(row);
+    return !!whole && Object.values(whole).some((value) => typeof value === 'string' && value !== own && keys.has(value) && keys.get(value) !== row.table);
+  };
+  return shown.filter((row) => !partOfAnother(row));
+}
+
+const entityOf = (row: RowChange): string | undefined => m().changes.entities[row.table];
+function rowText(row: RowChange): string {
+  const entity = entityOf(row);
+  if (row.table === SETTINGS_TABLE) return settingText(row);
+  if (!row.before) return entity ? m().changes.createdEntity(entity, row.label) : m().changes.created(row.label);
+  if (!row.after) return entity ? m().changes.deletedEntity(entity, row.label) : m().changes.deleted(row.label);
+  return changedText(row);
+}
+
+export function summaryOf(rows: RowChange[]): string {
+  const wholes = wholesOf(rows);
+  const first = wholes[0];
   if (!first) return '';
-  const one = first.table === SETTINGS_TABLE ? settingText(first) : !first.before ? m().changes.created(first.label) : !first.after ? m().changes.deleted(first.label) : changedText(first);
-  return shown.length > 1 ? m().changes.more(one, shown.length - 1) : one;
+  return wholes.length > 1 ? m().changes.more(rowText(first), wholes.length - 1) : rowText(first);
 }
 
 function keepChange(done: Recording): ChangeNote | null {

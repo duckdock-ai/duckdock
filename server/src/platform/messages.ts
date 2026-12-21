@@ -872,6 +872,9 @@ export interface Messages {
   notAtPersonStep: string;
   changes: {
     created: (label: string) => string;
+    createdEntity: (entity: string, label: string) => string;
+    deletedEntity: (entity: string, label: string) => string;
+    folderStays: (folder: string) => string;
     deleted: (label: string) => string;
     changed: (fields: string, label: string) => string;
     changedEntity: (entity: string, label: string) => string;
