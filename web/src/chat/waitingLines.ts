@@ -8,8 +8,14 @@ export function waitingOf(text: string): WaitingTask[] {
     return tasks.flatMap((x) => (x && typeof x === 'object' && 'id' in x && 'title' in x && typeof x.id === 'string' && typeof x.title === 'string' ? [{ id: x.id, title: x.title, kind: 'kind' in x && typeof x.kind === 'string' ? x.kind : '' }] : []));
   } catch { return []; }
 }
-export function lastWaitingLines(lines: Line[]): Map<string, number> {
-  const latest = new Map<string, number>();
-  for (const line of lines) if (line.role === 'waiting') for (const task of waitingOf(line.text)) latest.set(task.id, line.id);
-  return latest;
+export interface WaitingNow { at: number; tasks: WaitingTask[] }
+export function waitingNow(lines: Line[]): WaitingNow | null {
+  const byTask = new Map<string, WaitingTask>();
+  let at = 0;
+  for (const line of lines) {
+    if (line.role !== 'waiting') continue;
+    at = line.id;
+    for (const task of waitingOf(line.text)) { byTask.delete(task.id); byTask.set(task.id, task); }
+  }
+  return at ? { at, tasks: [...byTask.values()] } : null;
 }

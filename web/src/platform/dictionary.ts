@@ -2269,7 +2269,7 @@ export interface Dict {
     };
   };
   taskContext: {
-    worktree: string; agent: string; place: string; inherited: (names: string) => string;
+    worktree: string; openFolder: string; agent: string; place: string; inherited: (names: string) => string;
   };
   chatContext: {
     title: string; toggle: string; close: string;

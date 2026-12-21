@@ -1,4 +1,4 @@
-import { lastWaitingLines, waitingOf } from './waitingLines';
+import { waitingNow, type WaitingNow } from './waitingLines';
 import { stopTrying, takeDraft, tryingIds, useDraftAsked, useTrying } from './trying';
 import { SlashList, useSlash } from './SlashMenu';
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
@@ -252,11 +252,11 @@ function Messages({ project, chat, doing, pages, shown, onPost, onRetry, notify,
   const current = busy && tail?.kind === 'answer' && tail.id > lastAsked ? tail.id : null;
   const failure = busy ? null : lastFailure(lines);
   const greeted = onlyGreeted(chat, asked, tasks);
-  const latestWaiting = lastWaitingLines(lines);
+  const waiting = waitingNow(lines);
   const entry = (item: FeedItem) => {
     if (item.kind === 'answer') return <AnswerMessage key={`answer:${item.id}`} item={item} live={item.id === current ? live.parts : []} running={item.id === current} past={item.id < lastAsked} shown={shown} doing={doing} root={project.repo_path} pages={pages} projectId={project.id} />;
     if (item.line.role === 'follow_up') return <FollowUpLine key={item.line.id} line={item.line} tasks={tasks} notify={notify} />;
-    if (item.line.role === 'waiting') return <WaitingLine key={item.line.id} line={item.line} tasks={tasks} latest={latestWaiting} />;
+    if (item.line.role === 'waiting') return item.line.id === waiting?.at ? <WaitingLine key={item.line.id} line={item.line} tasks={tasks} waiting={waiting} /> : null;
     if (item.line.role === 'interrupted') return <CutTurnCard key={item.line.id} line={item.line} path={chat.path} notify={notify} />;
     return <Line key={item.line.id} line={item.line} doing={doing} pages={pages} shown={item.line.id === shown} past={item.line.id < lastAsked} onRetry={item.line.id === failure ? onRetry : undefined} />;
   };
@@ -436,9 +436,9 @@ function RanLine({ line }: { line: ChatLine }) {
   );
 }
 
-function WaitingLine({ line, tasks: now, latest }: { line: ChatLine; tasks: Task[]; latest: Map<string, number> }) {
+function WaitingLine({ line, tasks: now, waiting }: { line: ChatLine; tasks: Task[]; waiting: WaitingNow }) {
   const t = useT();
-  const tasks = waitingOf(line.text).filter((task) => latest.get(task.id) === line.id && !!now.find((x) => x.id === task.id)?.waiting);
+  const tasks = waiting.tasks.filter((task) => !!now.find((x) => x.id === task.id)?.waiting);
   if (!tasks.length) return null;
   return (
     <ChatSystemMessage>

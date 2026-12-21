@@ -9,6 +9,7 @@ import { HTTP, body, command, storedContent, type Ctx, type Env } from '../platf
 import { filePath, fileUpload, storedFile } from '../fields/inputFiles.js';
 import { m } from '../platform/i18n.js';
 import { sourceHosts } from '../admin/versionControl.js';
+import { taskOpenCopy } from '../tasks/openCopy.js';
 import { onProjectDelete, projectBranches, projectRepository, projectDelete, projectUpdate, sourceFolders, sourcePick } from '../projects/projectCommands.js';
 import { projectCreate, projectImport } from '../admin/projectSetup.js';
 import { skillCreate, skillDelete, skillEdit, skillEnable, skillFileRemove, skillFileWrite, skillHistory, skillImport, skillInspect, skillInstall, skillDiscard, skillList, skillPin, skillRollback, skillShow } from '../knowledge/skillCommands.js';
@@ -41,6 +42,7 @@ export function projectRoutes(app: Hono<Env>): void {
 
   app.get('/api/fs', (c) => command(c, sourceFolders, { path: c.req.query('path') }));
   app.post('/api/fs/pick', async (c) => command(c, sourcePick, await body(c)));
+  app.post('/api/tasks/:id/open-copy', (c) => command(c, taskOpenCopy, { id: c.req.param('id') }));
   app.get('/api/sources/hosts', (c) => command(c, sourceHosts, { path: c.req.query('path'), url: c.req.query('url') }));
   app.get('/api/github', async (c) => {
     try { return c.json(await github()); }
