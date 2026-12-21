@@ -133,11 +133,17 @@ export function ChangedToggle({ diff, on, onToggle }: { diff: MapDiffed | null; 
   return <button type="button" className="map-toggle" aria-pressed={on} disabled={!count} title={title} aria-label={title} onClick={onToggle}>{t.review.mapChanged(diff?.files ?? 0)}</button>;
 }
 
-export function LensNote({ note, onClose }: { note: string; onClose: () => void }) {
+export interface LensItem { key: string; label: string; go: string }
+export function LensNote({ note, items, chain, onGo, onClose }: { note: string; items: LensItem[]; chain: boolean; onGo: (id: string) => void; onClose: () => void }) {
   const t = useT();
   return (
     <Panel position="top-center" className="map-lens" role="status">
       <Text type="supporting">{note}</Text>
+      {items.length > 0 && (
+        <ol className={`map-lens-items${chain ? ' chain' : ''}`}>
+          {items.map((item) => <li key={item.key}><button type="button" className="map-card-link" title={t.review.mapGoTo} onClick={() => onGo(item.go)}>{item.label}</button></li>)}
+        </ol>
+      )}
       <button type="button" className="map-card-close" aria-label={t.review.mapLensClose} title={t.review.mapLensClose} onClick={onClose}>×</button>
     </Panel>
   );

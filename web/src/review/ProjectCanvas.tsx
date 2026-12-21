@@ -9,8 +9,8 @@ import { pointAt } from '../platform/point';
 import { BOX, measurer, STATE_FONT, type Arrow, type Laid, type Size } from './chartLayout';
 import { layOutMap, type AreaCache, type Link, type MapArea, type MapInput } from './mapLayout';
 import { boundsOf, CARD, CodeCanvas, dimmed, edgesOf, type RoutedEdge, flipped, Frame, Opening, placing, READABLE, sizeOf, UnitCard, type Drawing, type FrameNode, type UnitNode, type UnitWords } from './codeCards';
-import { CardActs, cardBeside, CARD_ROOM, ChangedToggle, GroupChips, LensNote, MAP_SHORTCUTS, MapKeysHelp, MapSearch, PickedCard, type MapAct } from './mapTools';
-import { hereOf, LENS, useLens } from './mapLens';
+import { CardActs, cardBeside, CARD_ROOM, ChangedToggle, GroupChips, LensNote, MAP_SHORTCUTS, MapKeysHelp, MapSearch, PickedCard, type LensItem, type MapAct } from './mapTools';
+import { hereOf, LENS, titleOfDrawn, useLens, type Lens } from './mapLens';
 import { areaTitle, groupTitle, pileTitle, useMapSearch, usePickedCard, type AreaWords, type Picked } from './projectMap';
 
 export const AREA = 'area:';
@@ -38,6 +38,7 @@ const AIM_MS = 350;
 const AIM_IN = { x: 420, y: 240 };
 const FIT = { padding: 0.2, min: 0.45, max: 1, whole: 0.15 };
 const ABOVE_CARD = 0.28;
+const UNDER_NOTE = 0.62;
 const WEIGHT = { some: 5, many: 20 };
 const LINK = '→';
 const PILE: Size = { width: CARD.narrow, height: CARD.head + CARD.line * 2 + CARD.foot };
@@ -189,7 +190,7 @@ function drawingOf(counts: Map<string, number>, picked: string | null): (arrow: 
   };
 }
 
-function Aim({ laid, id }: { laid: Laid; id: string | null }) {
+function Aim({ laid, id, underNote }: { laid: Laid; id: string | null; underNote: boolean }) {
   const flow = useReactFlow();
   const width = useViewportStore((state) => state.width);
   const height = useViewportStore((state) => state.height);
@@ -201,9 +202,9 @@ function Aim({ laid, id }: { laid: Laid; id: string | null }) {
     const zoom = Math.max(flow.getZoom(), READABLE);
     const centre = { x: box.x + Math.min(box.width / 2, AIM_IN.x), y: box.y + Math.min(box.height / 2, AIM_IN.y) };
     const beside = cardBeside(width, Math.min(box.width, AIM_IN.x * 2) * zoom);
-    const at = beside ? { x: (width - CARD_ROOM) / 2, y: height / 2 } : { x: width / 2, y: height * ABOVE_CARD };
+    const at = underNote ? { x: width / 2, y: height * UNDER_NOTE } : beside ? { x: (width - CARD_ROOM) / 2, y: height / 2 } : { x: width / 2, y: height * ABOVE_CARD };
     void flow.setViewport({ x: at.x - centre.x * zoom, y: at.y - centre.y * zoom, zoom }, { duration: AIM_MS });
-  }, [flow, laid, id, width, height]);
+  }, [flow, laid, id, width, height, underNote]);
   return null;
 }
 
@@ -257,7 +258,7 @@ function RingScale({ within }: { within: React.RefObject<HTMLDivElement | null> 
   return null;
 }
 
-function FitTo({ ids, laid, whole }: { ids: string[]; laid: Laid; whole: boolean }) {
+function FitTo({ ids, laid }: { ids: string[]; laid: Laid }) {
   const flow = useReactFlow();
   const width = useViewportStore((state) => state.width);
   const height = useViewportStore((state) => state.height);
@@ -267,15 +268,39 @@ function FitTo({ ids, laid, whole }: { ids: string[]; laid: Laid; whole: boolean
     if (!ids.length || !width || fitted.current === key) return;
     fitted.current = key;
     const all = boundsOf(laid, new Set(ids));
-    const fits = whole || Math.min(width / Math.max(all.width, 1), height / Math.max(all.height, 1)) * (1 - FIT.padding) >= FIT.min;
+    const fits = Math.min(width / Math.max(all.width, 1), height / Math.max(all.height, 1)) * (1 - FIT.padding) >= FIT.min;
     const chosen = fits ? ids : ids.slice(0, 1);
-    void flow.fitView({ nodes: chosen.map((id) => ({ id })), padding: FIT.padding, minZoom: whole ? FIT.whole : FIT.min, maxZoom: FIT.max, duration: AIM_MS });
-  }, [flow, ids, laid, width, height, whole]);
+    void flow.fitView({ nodes: chosen.map((id) => ({ id })), padding: FIT.padding, minZoom: FIT.min, maxZoom: FIT.max, duration: AIM_MS });
+  }, [flow, ids, laid, width, height]);
   return null;
 }
 
-function keptEdges(edges: RoutedEdge[], keep: (id: string) => boolean): RoutedEdge[] {
-  return edges.map((edge) => (keep(edge.source) && keep(edge.target) ? edge : { ...edge, className: `${edge.className ?? ''} dim`, animated: false }));
+function keptEdges(edges: RoutedEdge[], keep: (id: string) => boolean, onPath: Set<string>): RoutedEdge[] {
+  return edges.map((edge) => {
+    if (onPath.has(`${edge.source} ${edge.target}`) || onPath.has(`${edge.target} ${edge.source}`)) return { ...edge, className: `${edge.className ?? ''} on-path`, zIndex: 2 };
+    return keep(edge.source) && keep(edge.target) ? edge : { ...edge, className: `${edge.className ?? ''} dim`, animated: false };
+  });
+}
+
+const LIST_SHOWN = 5;
+const ONE_BY_ONE = 6;
+function pathPairs(lens: Lens | null, index: Index, opened: Set<string>): Set<string> {
+  if (lens?.kind !== LENS.path) return new Set();
+  const drawnHops = lens.ids.flatMap((id) => drawnOf(id, index, opened) ?? []).filter((id, at, all) => id !== all[at - 1]);
+  return new Set(drawnHops.slice(1).map((id, at) => `${drawnHops[at] ?? ''} ${id}`));
+}
+const TEST_AREA = /(^|\/)(test|tests|__tests__|spec|test-d)(\/|$)/;
+function lensItems(lens: Lens | null, index: Index, words: AreaWords, here: (count: number) => string): LensItem[] {
+  if (!lens || lens.kind === LENS.pick) return [];
+  if (lens.kind === LENS.path || lens.ids.length <= ONE_BY_ONE) return lens.ids.map((id) => ({ key: id, label: titleOfDrawn(id, words), go: id }));
+  const byArea = new Map<string, { count: number; first: string }>();
+  for (const id of lens.ids) {
+    const area = index.areaOfUnit.get(id) ?? (id.startsWith(FILE) ? areaOf(id.slice(FILE.length)).id : '');
+    const known = byArea.get(area);
+    if (known) known.count += 1; else if (area) byArea.set(area, { count: 1, first: id });
+  }
+  const testFirst = (area: string) => Number(TEST_AREA.test(area));
+  return [...byArea].sort(([a, x], [b, y]) => testFirst(a) - testFirst(b) || y.count - x.count).slice(0, LIST_SHOWN).map(([area, { count, first }]) => ({ key: area, label: `${areaTitle(area, words)}: ${here(count)}`, go: first }));
 }
 
 export function ProjectCanvas({ projectId, projectName, graph, view, onView }: { projectId: string; projectName: string; graph: ProjectGraph; view: MapView; onView: (next: MapView) => void }) {
@@ -312,14 +337,22 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView }: {
     if (!nodes || !built) return null;
     const plain = dimmed(nodes, built.laid, view.picked);
     const edges = edgesOf(built.laid, view.picked, drawingOf(built.counts, view.picked));
-    return keep ? { nodes: marked(plain, keep, found, hereOf(lensOn ? lens.lens?.kind ?? null : null, t), anchors), edges: keptEdges(edges, keep) } : { nodes: plain, edges };
-  }, [nodes, built, view.picked, found, keep, t, lensOn, lens.lens?.kind, anchors]);
-  const fitIds = useMemo(() => ((found?.size || anchors.size) && !view.aim ? [...new Set([...anchors, ...(found?.keys() ?? [])])] : []), [found, anchors, view.aim]);
+    return keep ? { nodes: marked(plain, keep, found, hereOf(lensOn ? lens.lens?.kind ?? null : null, t), anchors), edges: keptEdges(edges, keep, pathPairs(lens.lens, index, view.opened)) } : { nodes: plain, edges };
+  }, [nodes, built, view.picked, found, keep, t, lensOn, lens.lens, anchors, index, view.opened]);
+  const items = useMemo(() => lensItems(lens.lens, index, words, hereOf(lens.lens?.kind ?? null, t)), [lens.lens, index, words, t]);
+  const fitIds = useMemo(() => ((found?.size || anchors.size) && !view.aim ? [...new Set(lensOn ? [...anchors, ...(found?.keys() ?? [])] : [...(found?.keys() ?? []), ...anchors])] : []), [found, anchors, view.aim, lensOn]);
   const bounds = useMemo(() => (built ? boundsOf(built.laid, null) : null), [built]);
   const card = usePickedCard(projectId, pickedOf(view.picked));
   const within = useRef<HTMLDivElement>(null);
   const pick = (id: string | null) => { if (id && lens.lens?.kind === LENS.pick) lens.pathTo(id); else onView({ ...view, picked: id, aim: null }); };
   const first = () => { const id = hits?.map((hit) => drawnOf(hit.id, index, view.opened)).find(Boolean); if (id) onView({ ...view, picked: id, aim: id }); };
+  const goTo = (id: string) => {
+    const file = index.fileOfUnit.get(id) ?? (id.startsWith(FILE) ? id.slice(FILE.length) : '');
+    const area = index.areaOfUnit.get(id) ?? (file ? areaOf(file).id : '');
+    const deep = lens.lens?.kind === LENS.path;
+    const opened = deep ? new Set([...view.opened, area, ...(index.areaOfUnit.has(id) ? [file] : [])]) : view.opened;
+    onView({ opened, picked: null, aim: drawnOf(id, index, opened) ?? AREA + area });
+  };
   const show = (id: string) => { const file = index.fileOfUnit.get(id); if (file) onView({ opened: new Set([...view.opened, areaOf(file).id, file]), picked: id, aim: id }); };
   const act = (what: MapAct) => {
     if (what === 'find') within.current?.querySelector<HTMLInputElement>(`input[name="${SEARCH_INPUT}"]`)?.focus();
@@ -347,11 +380,11 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView }: {
         )}
       >
         {bounds && <Opening bounds={bounds} smallest={WHOLE_FROM} />}
-        {built && <Aim laid={built.laid} id={view.aim} />}
+        {built && <Aim laid={built.laid} id={view.aim} underNote={!!lens.lens && !view.picked} />}
         <RingScale within={within} />
-        {built && <FitTo ids={fitIds} laid={built.laid} whole={lensOn} />}
+        {built && <FitTo ids={fitIds} laid={built.laid} />}
         {view.picked && <PickedCard card={card} words={words} onShow={show} onClose={() => onView({ ...view, picked: null, aim: null })} acts={<CardActs isArea={view.picked.startsWith(AREA)} onPath={() => act('path')} onImpact={() => act('impact')} />} />}
-        {lens.lens && <LensNote note={lens.lens.note} onClose={lens.clear} />}
+        {lens.lens && <LensNote note={lens.lens.note} items={items} chain={lens.lens.kind === LENS.path} onGo={goTo} onClose={lens.clear} />}
         {help && <MapKeysHelp />}
       </CodeCanvas>
     </div>
