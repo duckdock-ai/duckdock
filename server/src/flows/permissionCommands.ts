@@ -87,10 +87,14 @@ export const permissionTemplates = define({
   run: () => PERMISSION_TEMPLATES.map((id) => ({ id, rules: templateRules(id).map((rule) => ({ ...rule, risk: rule.risk ? m()[rule.risk] : '' })) })),
 });
 
-const presetTarget = z.object({ project_id: z.string(), agent_id: z.string().optional(), task_id: z.string().optional() });
+const presetTarget = z.object({ project_id: z.string().optional(), agent_id: z.string().optional(), task_id: z.string().optional() });
 type PresetTarget = z.infer<typeof presetTarget>;
 function ownerOf(input: PresetTarget): { scope: 'project' | 'agent' | 'task'; id: string } {
-  if (!getProject(input.project_id)) throw new CommandError('not_found', m().projectMissing);
+  if (!input.project_id && input.agent_id && !input.task_id) {
+    if (!getAgent(input.agent_id)) throw new CommandError('not_found', m().agentMissing);
+    return { scope: 'agent', id: input.agent_id };
+  }
+  if (!input.project_id || !getProject(input.project_id)) throw new CommandError('not_found', m().projectMissing);
   if (input.task_id) {
     if (getTask(input.task_id)?.project_id !== input.project_id) throw new CommandError('not_found', m().taskNotFound);
     return { scope: 'task', id: input.task_id };
@@ -107,15 +111,15 @@ export const permissionTemplateApply = define({
   name: 'permission.template_apply',
   effect: 'write',
   lead: 'draft',
-  description: 'Give a project, an agent (agent_id) or one task (task_id) the rules of a shipped preset: read, ask, auto or full (see permission.templates). The rules an earlier preset gave the same owner are replaced; the rules people added stay. The preset of a task wins over its agent\'s, which wins over the project\'s. An empty template takes an agent or a task back to the preset above it. Changing it needs the right to manage the project. The hard floor applies whatever the preset.',
+  description: 'Give a project, an agent (agent_id, in every project; project_id may be left out) or one task of a project (task_id) the rules of a shipped preset: read, ask, auto or full (see permission.templates). The rules an earlier preset gave the same owner are replaced; the rules people added stay. The preset of a task wins over its agent\'s, which wins over the project\'s. An empty template takes an agent or a task back to the preset above it. Changing it needs the right to manage the project. The hard floor applies whatever the preset.',
   input: presetTarget.extend({ template: z.enum(['', ...PERMISSION_TEMPLATES]) }),
   run: (input, actor) => {
     const owner = ownerOf(input);
-    mayChange({ scope: 'project', scope_id: input.project_id }, actor);
+    mayChange({ scope: owner.scope === 'agent' ? 'workspace' : 'project', scope_id: input.project_id ?? '' }, actor);
     const by = personOf(actor)?.name ?? m().operator;
     if (owner.scope === 'project' && !input.template) throw new CommandError('invalid', m().presetNeeded);
     const rules = owner.scope === 'project' && input.template ? applyTemplate(owner.id, input.template, by) : replaceTemplateRules(owner, input.template || '', input.template ? templateRules(input.template) : [], by);
-    changed(input.project_id);
+    changed(input.project_id ?? '');
     return { template: input.template, rules };
   },
 });
@@ -127,7 +131,7 @@ export const permissionPresets = define({
   input: presetTarget,
   run: (input) => {
     ownerOf(input);
-    return { project: presetAt('project', input.project_id), agent: input.agent_id ? presetAt('agent', input.agent_id) : '', task: input.task_id ? presetAt('task', input.task_id) : '' };
+    return { project: input.project_id ? presetAt('project', input.project_id) : '', agent: input.agent_id ? presetAt('agent', input.agent_id) : '', task: input.task_id ? presetAt('task', input.task_id) : '' };
   },
 });
 

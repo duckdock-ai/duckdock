@@ -139,7 +139,7 @@ that reads a picture with `memory_read` gets the description and the picture its
 on the <Label>Knowledge</Label> screen opens it.
 
 Reading pictures is paid background work, so it is off until you choose a model for it: <Label>Settings</Label> →
-<Label>Service models</Label> → <Label>Pictures</Label> (the role `pictures` of `serviceModel.set`). It runs
+<Label>Model for each kind of work</Label> → <Label>Pictures</Label> (the role `pictures` of `serviceModel.set`). It runs
 through your connections and counts in the spend of the project and of the connection; when the budget of the
 project or the connection is spent, it stops and goes on later. A document with more pictures and scanned pages
 than <Setting>knowledge_pictures_cap</Setting> (20) waits with the estimated price until you press
@@ -171,7 +171,7 @@ conversations on the same subject when they are among the first findings.
 
 Every source is cut into chunks by sections, with the path of headings (`Payments › Refunds`). Search by
 words always works. So that a question finds text written in other words or in another language, the model
-of a connection writes search terms for every chunk once, in English and, when the chunk is in another language, in that language too, so a question in English finds every chunk (<Setting>knowledge_terms_model</Setting>; on a
+of a connection writes search terms for every chunk once, in English and, when the chunk is in another language, in that language too, so a question in English finds every chunk (the role `terms` of `serviceModel.set`; on a
 connection that does not serve that model, its cheapest one).
 
 Search by meaning is optional and runs through a connection with the OpenAI API: Ollama, LM Studio, vLLM or a

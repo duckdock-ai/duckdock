@@ -102,7 +102,7 @@ worker must settle every remark: fix it, disprove it with a line of code or the 
 it as open in the report. There are at most three rounds per step run.
 
 A work step turns this on with its `doubt` setting (<Label>Doubter check</Label> in the step panel). The doubter
-runs on the model of the setting <Setting>doubt_model</Setting>, or the default of its runtime; a different model
+runs on the model of the role `doubt` of `serviceModel.set`, or the model of the lead agent when it is empty; a different model
 than the worker's catches other mistakes.
 
 ## When a task needs you

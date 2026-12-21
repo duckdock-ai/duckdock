@@ -27,16 +27,27 @@ const ACTIVE_MARK = 'data-ask-active';
 
 const firstActiveCard = () => [...document.querySelectorAll(`[${ACTIVE_MARK}]`)].find((card) => card.checkVisibility()) ?? null;
 
-export function usePermissions(projectId: string | null): PermissionList | null {
-  const [list, setList] = useState<PermissionList | null>(null);
+const loading = new Map<string, Promise<PermissionList>>();
+function permissionList(projectId: string | null): Promise<PermissionList> {
+  const key = projectId ?? '';
+  const pending = loading.get(key);
+  if (pending) return pending;
+  const asked = command<PermissionList>('permission.list', projectId ? { project_id: projectId } : {}).finally(() => loading.delete(key));
+  loading.set(key, asked);
+  return asked;
+}
+export interface PermissionsNow { list: PermissionList | null; failed: string }
+export function usePermissionsNow(projectId: string | null): PermissionsNow {
+  const [now, setNow] = useState<PermissionsNow>({ list: null, failed: '' });
   useEffect(() => {
-    const load = () => { command<PermissionList>('permission.list', projectId ? { project_id: projectId } : {}).then(setList).catch(() => setList(null)); };
+    const load = () => { permissionList(projectId).then((list) => setNow({ list, failed: '' }), (e: Error) => setNow((was) => ({ list: was.list, failed: e.message }))); };
     load();
     window.addEventListener(ASKS_CHANGED, load);
     return () => window.removeEventListener(ASKS_CHANGED, load);
   }, [projectId]);
-  return list;
+  return now;
 }
+export const usePermissions = (projectId: string | null): PermissionList | null => usePermissionsNow(projectId).list;
 
 const named = (words: Record<string, string>, key: string, fallback: string) => Object.entries(words).find(([one]) => one === key)?.[1] ?? fallback;
 export const askHeadline = (t: Dict, ask: Pick<AskShown, 'kind'>) => named(t.asks.kinds, ask.kind, t.asks.other);

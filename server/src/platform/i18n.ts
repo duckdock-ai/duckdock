@@ -925,7 +925,7 @@ The version pull request may be merged only when its checks are green on a head 
     someField: 'a field',
     changedSetting: (name) => `Changed ${name}`,
     settings: {
-      setup_later: 'whether the introduction shows', knowledge_terms_model: 'the model for search terms', knowledge_embed_model: 'the model for search by meaning',
+      setup_later: 'whether the introduction shows', knowledge_embed_model: 'the model for search by meaning',
       knowledge_embed_connection: 'where search by meaning runs',
     },
     someSetting: 'a setting',

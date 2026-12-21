@@ -470,8 +470,9 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .rules-groups { display: flex; flex-direction: column; gap: var(--spacing-5); }
 
 .perm-rule-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-2); }
-.perm-template { display: flex; align-items: center; gap: var(--spacing-2); }
-.perm-template > :first-child { flex: 1; min-width: 0; }
+.perm-presets { padding: var(--spacing-3) 0; }
+.perm-preset-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-3); }
+.perm-preset { display: flex; flex-direction: column; gap: var(--spacing-1); }
 .perm-add { display: flex; justify-content: flex-end; padding: var(--spacing-3) 0; }
 .perm-empty { padding: var(--spacing-3) 0; }
 .perm-unasked-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--spacing-4); padding: var(--spacing-3) 0; }
@@ -519,3 +520,5 @@ button.signin-link:hover { color: var(--color-text-primary); }
 .set-choice-mark svg { width: 16px; height: 16px; }
 .set-choice.on .set-home-text > :first-child { font-weight: 600; }
 .set-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-3); }
+.process-status { display: flex; flex-direction: column; gap: var(--spacing-1); padding: var(--spacing-3) 0; }
+.process-status-actions { display: flex; gap: var(--spacing-2); margin-top: var(--spacing-2); }

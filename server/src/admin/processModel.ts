@@ -128,6 +128,7 @@ export const agentShape = z.object({
   subagents: z.number().int().min(0).max(MAX_SUBAGENTS).describe('How many sub-agents one run may start').optional(),
   skills: z.array(z.string()).describe('The skills it always has, by name').optional(),
   max_turns: z.number().int().min(1).describe('How many turns one run may take').optional(),
+  preset: z.enum(PERMISSION_TEMPLATES).describe('Its own permission preset in every project (read, ask, auto or full); left out, it follows each project').optional(),
   look: z.string().describe('How its duck looks').optional(),
   connection: nameRef('The model connection it runs through, by name; null for the first connection of its runtime').nullable().optional(),
   place: nameRef('Where it works, by place name; null for this machine').nullable().optional(),

@@ -7,7 +7,7 @@ import { setupKnowledge } from '../src/admin/setup.js';
 import { knowledgeDocumentsList } from '../src/knowledge/indexCommands.js';
 import { run } from '../src/platform/command.js';
 
-setSetting('knowledge_terms_model', '');
+setSetting('service_terms_model', '');
 
 const FIXTURES = join(import.meta.dir, 'fixtures', 'knowledge');
 const operator = { kind: 'operator' as const };

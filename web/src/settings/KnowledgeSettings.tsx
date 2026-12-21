@@ -16,7 +16,7 @@ export const KNOWLEDGE_PARTS = ['terms', 'meaning'] as const;
 export type KnowledgePart = (typeof KNOWLEDGE_PARTS)[number];
 export const knowledgePartOf = (text: string | null): KnowledgePart | null => KNOWLEDGE_PARTS.find((part) => part === text) ?? null;
 
-const TERMS_KEY = 'knowledge_terms_model';
+const TERMS_KEY = 'service_terms_model';
 const EMBED_CONNECTION = 'knowledge_embed_connection';
 const EMBED_MODEL = 'knowledge_embed_model';
 const TERMS_RUNTIME = 'claude-code';

@@ -196,6 +196,37 @@ pipeline steps that name it). Each row shows its current value, and a row with a
 opens each row it fills in, types the values on that row's page and comes back, and nothing is saved until you
 press **Create agent** or **Save**.
 
+#### How to fill an agent in
+
+An agent is read twice: by the lead agent, which chooses it from *When to call*, and by the agent itself, which works by its rules. Fill in only what one of them needs.
+
+**When to call.** Say what work the agent takes, in one or two sentences with a concrete kind of work. The lead agent routes a task by this text and never by the name, so a vague line sends tasks to the wrong place.
+
+| | Example |
+|---|---|
+| Good | "Changes the web interface: components, styles and their tests. Opens the app in a browser to check it. Not for the server or for database changes." |
+| Bad | "Helps with the code." |
+
+A good line names the work, the place it is done in and, when two agents are close, what is not for this one. When tasks keep going to the wrong agent, the line is usually the cause.
+
+**The model, by the kind of work.** Reading, searching and gathering facts needs a small, fast model. Writing and changing code takes the model you trust with it. A review or a hard judgement (weighing sources, finding what is wrong in a change) takes a stronger one. Leave the model empty to use the main one, and pick a smaller one only when a bad result is cheap to see. A large model on a task a small one does well is the most common waste.
+
+**The permission preset.** An agent follows the project's preset unless you give it its own. Give an agent its own only when its work differs: a reader on **Read only**, a worker that must not ask on **Auto**. Do not use a wide preset to make a question go away; fix the rule that asks instead.
+
+**Working rules, and what belongs in `AGENTS.md`.** The repository's `AGENTS.md` (or `CLAUDE.md`) reaches every agent that works in it. Put there what is true for everyone: how to build and test, the style, the places not to touch. Put in the agent only what differs for this agent: its role, the kind of answer it hands back, the checks it alone makes. A rule written in both places drifts apart, and the agent then follows the older one. Keep the agent's rules short and replace a wrong sentence instead of adding a note after it.
+
+**When a skill is better.** A procedure that several agents use, or that only some tasks need (how to cut a release, how to review a migration), is a skill: it is loaded when the task asks for it and is kept in one place. Put in the agent's rules what every task of this agent needs.
+
+**The task brief.** Whatever agent gets a task, it receives the brief: `objective`, `deliver`, `scope` and `check`. Of the four, **check** is the one that decides whether the work can be accepted: a command to run, a behaviour to see, or the question the answer must settle. A task without a way to check it comes back with an opinion instead of a result. An agent's rules should say where to look for the brief and what to do when `check` is missing: ask, not guess.
+
+**Common mistakes.**
+
+- The same rules in the agent and in `AGENTS.md`.
+- A *When to call* that fits every task ("general work") or names no kind of work.
+- A big model, a wide preset or many turns where a small model, **Read only** and the default turn limit are enough.
+- Two agents whose lines overlap, so the choice between them is a guess.
+- Rules that retell the pipeline: the steps, the review and the merge are the pipeline's, not the agent's.
+
 #### Sub-agents are off
 
 A sub-agent (the `Agent` tool of Claude Code) reads the whole context again, so it multiplies the cost of a
@@ -418,7 +449,7 @@ You can hand the lead agent work to carry on by itself: "finish the epic by 18:0
 
 The lead agent runs on any working connection, like a task agent. Its model, its connection and its runtime
 (`chat_runtime`: Claude Code, Codex or DuckDock's own) are set in
-*Settings › Models*, under *Models by role*. When the connection cannot serve that
+*Settings › Models*, under *Model for each kind of work*. When the connection cannot serve that
 runtime, or its program is not installed, the lead agent moves to DuckDock's own runtime, then to the runtime
 of the connection. So with only an OpenAI key, or your own OpenAI-compatible server, the chat works on
 DuckDock's own runtime. On Codex it answers without streaming and takes your next message as a new turn.

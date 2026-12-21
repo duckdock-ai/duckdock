@@ -77,6 +77,7 @@ function agentWidens(given: ProcessAgent, now: ProcessAgent | undefined): string
     ...(given.internet === OPEN && now.internet !== OPEN ? [t.agentInternet] : []),
     ...(given.browser === true && now.browser === false ? [t.agentBrowser] : []),
     ...(given.subagents !== undefined && now.subagents !== undefined && given.subagents > now.subagents ? [t.agentSubagents] : []),
+    ...(given.preset !== undefined && presetRank(given.preset) > presetRank(now.preset ?? '') ? [t.template(given.preset)] : []),
   ];
 }
 
@@ -88,7 +89,8 @@ function connectionId(ctx: Ctx, name: string | null | undefined): string | null 
   return null;
 }
 
-function agentInput(ctx: Ctx, { connection, place, ...fields }: ProcessAgent) {
+const presetRank = (name: string) => PERMISSION_TEMPLATES.findIndex((one) => one === name);
+function agentInput(ctx: Ctx, { connection, place, preset: _preset, ...fields }: ProcessAgent) {
   return { ...fields, ...(connection !== undefined ? { connection_id: connectionId(ctx, connection) } : {}), ...(place !== undefined ? { place_id: placeId(place) ?? null } : {}) };
 }
 
@@ -100,7 +102,11 @@ function agentSteps(ctx: Ctx): PlanStep[] {
     if (agent.connection && !listConnections().some((one) => one.name === agent.connection)) ctx.unchecked.push(m().processFile.uncheckedConnection(agent.name, agent.connection));
     return [{
       item: item('agent', agent.name, row ? 'change' : 'create', { widens: agentWidens(agent, now), shared: sharedWith(ctx, 'agent', row?.id) }),
-      perform: (actor) => { if (row) call(agentUpdate, { id: row.id, ...agentInput(ctx, agent) }, actor); else call(agentCreate, agentInput(ctx, agent), actor); },
+      perform: (actor) => {
+        if (row) call(agentUpdate, { id: row.id, ...agentInput(ctx, agent) }, actor);
+        const id = row ? row.id : call(agentCreate, agentInput(ctx, agent), actor).id;
+        if (agent.preset !== undefined) call(permissionTemplateApply, { agent_id: id, template: agent.preset }, actor);
+      },
     }];
   });
 }
