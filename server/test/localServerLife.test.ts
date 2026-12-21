@@ -28,6 +28,8 @@ const pidsFolder = join(root, 'pids');
 const startedPids = () => { try { return readdirSync(pidsFolder).map(Number); } catch { return []; } };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
+const BOOT_ROUNDS = 5;
+
 function fakeEngine(mode: 'serve' | 'signal'): Engine {
   const folder = mkdtempSync(join(root, `${mode}-`));
   writeFileSync(join(root, 'engine.ts'), ENGINE_SCRIPT);
@@ -57,3 +59,17 @@ test('a restart after a crash gives up when the engine was stopped and started a
   expect(startedPids().filter(alive)).toEqual([recordedPid()]);
   expect(serverView().status).toBe('running');
 }, STALE_RESTART_MS + QUICK_MS * 2);
+
+test('an engine that dies the moment it is launched fails the start, and stopping after it returns', async () => {
+  const folder = mkdtempSync(join(root, 'instant-'));
+  const binary = join(folder, 'llama-server');
+  writeFileSync(binary, '#!/bin/sh\nkill -9 $$\n');
+  chmodSync(binary, 0o755);
+  const engine: Engine = { tag: 'b1', backend: 'cpu', folder, binary, version: 'b1' };
+  for (let round = 0; round < BOOT_ROUNDS; round += 1) {
+    const view = await startEngineServer(engine);
+    expect(view.status).toBe('failed');
+    expect(view.error).toContain('stopped');
+    await stopEngineServer();
+  }
+}, QUICK_MS);
