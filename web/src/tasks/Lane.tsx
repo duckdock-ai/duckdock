@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { MeContext } from '../settings/People.ee';
 import { useWaitReason } from './waitReason';
 import { PulseNote } from '../platform/PulseNote';
 import { useClock } from '../platform/clock';
@@ -8,8 +9,10 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import { api, elapsed, engineLabel, isStalled, taskRoute, type State, type Task } from '../platform/api';
 import { mainRoute, performerText } from '../flows/Flow';
-import { useDeciderNames } from '../platform/deciderNames';
-import type { DeciderNames } from '../../../server/src/shapes/decider.shared';
+import { deciderWords, useDeciderNames } from '../platform/deciderNames';
+import { DECIDER_SETTING, deciderForViewer, type DeciderNames } from '../../../server/src/shapes/decider.shared';
+import { byHuman } from '../../../server/src/shapes/performers.shared';
+import { stepType } from '../platform/api';
 import { PERCENT } from '../platform/units';
 import { useT, type Dict } from '../platform/i18n';
 import { useWatchText } from './WatchLine';
@@ -18,24 +21,26 @@ import { discussTask } from './taskActions';
 interface Station { id: string; name: string; sub: string }
 const WATCH_STATION = '$watch';
 
-function stationsOf(task: Task, state: State, t: Dict, names: DeciderNames): { stations: Station[]; current: number } {
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+interface Seen { names: DeciderNames; me: string | null }
+function stationsOf(task: Task, state: State, t: Dict, { names, me }: Seen): { stations: Station[]; current: number } {
   const { pipeline, agent } = taskRoute(task, state);
   const project = state.projects.find((p) => p.id === task.project_id);
   const done = { id: 'done', name: t.dispatch.stationDone, sub: t.common.accepted };
   if (pipeline) {
-    const steps = mainRoute(pipeline, project).map((s) => ({ id: s.id, name: s.name, sub: performerText(t, s, state.agents, names) }));
+    const steps = mainRoute(pipeline, project).map((s) => ({ id: s.id, name: s.name, sub: byHuman(stepType(s.kind)) ? deciderForViewer(deciderWords(t), s.settings?.[DECIDER_SETTING], names, me) : performerText(t, s, state.agents, names) }));
     return { stations: [...steps, done], current: Math.max(0, steps.findIndex((s) => s.id === task.stage_id)) };
   }
   const worker = { id: 'agent', name: agent?.name ?? t.dispatch.stationAgent, sub: agent ? engineLabel(state.runtimes, agent.runtime) : t.dispatch.stationNotSelected };
   if (task.watch) return { stations: [worker, { id: WATCH_STATION, name: t.pulls.watching(task.watch.number), sub: t.pulls.watchUntilMerged }, { ...done, sub: t.pulls.states.merged }], current: task.stage_id === WATCH_STATION ? 1 : 0 };
-  return { stations: [worker, { id: 'operator', name: t.common.you, sub: t.dispatch.stationReview }, done], current: 0 };
+  return { stations: [worker, { id: 'operator', name: capital(deciderForViewer(deciderWords(t), undefined, names, me)), sub: t.dispatch.stationReview }, done], current: 0 };
 }
 
 interface Props { task: Task; state: State; isOpen: boolean; onOpen: (id: string) => void; notify: (m: string) => void }
 
 export function Lane({ task, state, isOpen, onOpen, notify }: Props) {
   const t = useT();
-  const { stations, current } = stationsOf(task, state, t, useDeciderNames());
+  const { stations, current } = stationsOf(task, state, t, { names: useDeciderNames(), me: useContext(MeContext) });
   const watchText = useWatchText();
   const working = task.status === 'running';
   const now = useClock(working);
