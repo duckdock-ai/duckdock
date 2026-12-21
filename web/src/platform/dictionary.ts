@@ -939,6 +939,11 @@ export interface Dict {
     hostsHint: string;
     hostsSaved: string;
     hostsNone: string;
+    unsandboxed: string;
+    unsandboxedOn: string;
+    unsandboxedOff: string;
+    unsandboxedAllowed: string;
+    unsandboxedRefused: string;
   };
   startForm: {
     about: string;
@@ -2160,6 +2165,7 @@ export interface Dict {
     openRules: string;
     choices: Record<string, string>;
     pauseChoices: Record<string, string>;
+    unsandboxedChoices: Record<string, string>;
     allowOnce: string;
     deny: string;
     addNote: string;

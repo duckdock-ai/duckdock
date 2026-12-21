@@ -1,4 +1,5 @@
 export const AUTONOMOUS = 'autonomous';
+export const STARTED_ORIGIN = 'start';
 type AutonomySource = 'task' | 'epic';
 interface Governed { autonomy?: string; parent_id?: string | null }
 

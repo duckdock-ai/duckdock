@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "81e4f4dd-7571-4515-8307-e779ae7f7e44",
+  "id": "4093cff1-e2c2-49f3-a590-f4ec8265cf83",
   "prevIds": [
-    "98e11e48-d34b-4e85-b579-7491bbc75e91"
+    "81e4f4dd-7571-4515-8307-e779ae7f7e44"
   ],
   "ddl": [
     {
@@ -4569,6 +4569,16 @@
     {
       "table": "projects",
       "name": "repo_settings",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'off'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "unsandboxed_reads",
       "type": "text",
       "notNull": true,
       "autoincrement": false,

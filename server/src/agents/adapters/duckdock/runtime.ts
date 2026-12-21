@@ -109,6 +109,7 @@ export const duckdock: AgentRuntime = {
   label: 'DuckDock',
   forks: true,
   ownTools: true,
+  guardsEveryCall: true,
   steers: true,
   compacts: true,
   available: async () => true,
