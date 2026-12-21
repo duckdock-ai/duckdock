@@ -11,7 +11,7 @@ import { NavIcon } from '../platform/icons';
 import { useT } from '../platform/i18n';
 import { useChangeTotals } from '../projects/Review';
 import { PullRow } from '../platform/PullRow';
-import { copySourceOf, decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
+import { branchShown, copySourceOf, decisionOutcome, isHeld, mergesNext, middleCut, outlookInDetails } from './decision';
 import { outlookLine, type MergeState } from './MergeNote';
 import { EvidenceLine } from './EvidenceLine';
 import { GateLine } from './GateLine';
@@ -20,12 +20,12 @@ import { gateWordsOf } from './gateWordsOf';
 
 const RETURN_ROWS = 2;
 
-function BranchFrom({ branch, notify }: { branch: string; notify: (m: string) => void }) {
+function BranchFrom({ branch, taskId, notify }: { branch: string; taskId: string; notify: (m: string) => void }) {
   const t = useT();
   const copy = () => void navigator.clipboard.writeText(branch).then(() => notify(t.task.branchCopied));
   return (
     <button type="button" className="decision-branch" title={`${branch} · ${t.task.branchCopy}`} aria-label={`${t.task.branchCopy}: ${branch}`} onClick={copy}>
-      <NavIcon name="branch" /><code>{middleCut(branch)}</code>
+      <NavIcon name="branch" /><code>{middleCut(branchShown(branch, taskId))}</code>
     </button>
   );
 }
@@ -76,7 +76,7 @@ function DecisionText({ task, merge, label, held, hasTotals, onReview, notify }:
         <Text weight="medium">{into ? t.task.readyToApply(into) : `${t.task.decisionYours} · ${decisionOutcome(t.task, task, merge, label)}`}</Text>
         {hasTotals && <Text color="secondary" hasTabularNumbers>{t.code.totals(hasTotals.files, hasTotals.plus, hasTotals.minus)}</Text>}
         {hasTotals && <button type="button" className="link" onClick={onReview}>{t.task.seeChanges}</button>}
-        {hasTotals && task.branch && <BranchFrom branch={task.branch} notify={notify} />}
+        {hasTotals && task.branch && <BranchFrom branch={task.branch} taskId={task.id} notify={notify} />}
       </span>
       {clash && merge && <span className="decision-clash">{outlookLine(t, merge)}</span>}
       <span className="decision-checks">

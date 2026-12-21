@@ -1,6 +1,7 @@
 import { Text } from '@astryxdesign/core/Text';
 import type { EvidenceShown } from '../platform/api';
 import { useT, type Dict } from '../platform/i18n';
+import { troubleFirst } from './evidenceOrder';
 
 const SHORT_HEAD = 7;
 const MARK = { passed: '✓', failed: '✗' } as const;
@@ -24,7 +25,6 @@ function tipOf(t: TaskWords, one: EvidenceShown): string {
   return one.state === 'outdated' ? `${t.evidenceOutdatedTip}. ${said}` : said;
 }
 
-export const troubleFirst = <E extends Pick<EvidenceShown, 'state'>>(evidence: E[]): E[] => [...evidence.filter((one) => one.state !== 'passed'), ...evidence.filter((one) => one.state === 'passed')];
 const sentenceOf = (t: TaskWords, one: EvidenceShown): string => t.evidenceSaid[one.kind]?.[one.state] ?? `${t.evidenceKinds[one.kind] ?? (one.name || one.kind)}: ${valueOf(t, one)}`;
 
 export function EvidenceLine({ evidence, behind = 0 }: { evidence: EvidenceShown[]; behind?: number }) {
