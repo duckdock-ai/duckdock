@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { resolve, sep } from 'node:path';
 import { DUCKDOCK_HOME } from '../platform/home.js';
-import { blockersOf, changeById, deletedOf, emptyTrash, lastRedoable, lastUndoable, fieldText, laterChangeOf, putBefore, recentChanges, rowsOf, shownValue, summaryOf, trashed, type Blocker, type ChangeRow } from '../db.js';
+import { blockersOf, changeById, deletedOf, emptyTrash, lastRedoable, lastUndoable, fieldText, laterChangeOf, putBefore, recentChanges, recordedBookkeeping, rowsOf, shownValue, trashed, whatOf, type Blocker, type ChangeRow } from '../db.js';
 import { announce } from '../platform/bus.js';
 import { CommandError, actorKey, allows, define, isPerson, reverting, type Actor, type Effect } from '../platform/command.js';
 import { m } from '../platform/i18n.js';
@@ -39,14 +39,16 @@ const foldersLeft = (change: ChangeRow): string[] => rowsOf(change).flatMap((row
 
 function revert(change: ChangeRow, actor: Actor, kind: 'undo' | 'redo'): { id: number; summary: string } {
   mayRevert(change, actor);
+  if (recordedBookkeeping(change)) throw new CommandError('conflict', m().changes.recordedBeforeFix);
   const blockers = blockersOf(change);
   if (blockers.length) throw new CommandError('conflict', m().changes.blocked(blockers.slice(0, SHOWN_BLOCKERS).map((b) => blockerText(change, b)).join('; ')));
-  reverting(change.id, kind);
+  reverting(change.id, kind, change.action);
   try { putBefore(change); } catch (e) { throw new CommandError('conflict', m().changes.blocked(m().changes.linked(e instanceof Error ? e.message : String(e)))); }
+  for (const table of new Set(rowsOf(change).map((r) => r.table))) signal('rowsPutBack', { table, rows: rowsOf(change).filter((r) => r.table === table) });
   for (const table of new Set(rowsOf(change).filter((r) => !r.after).map((r) => r.table))) signal('rowsRestored', { table, keys: rowsOf(change).filter((r) => !r.after && r.table === table).map((r) => r.key) });
   announce({ type: 'state' });
   queueChanged();
-  const what = summaryOf(rowsOf(change));
+  const what = whatOf(change);
   if (kind === 'redo') return { id: change.id, summary: m().changes.redone(what) };
   return { id: change.id, summary: [m().changes.undone(what), ...foldersLeft(change).map((folder) => m().changes.folderStays(folder))].join('. ') };
 }
@@ -75,7 +77,7 @@ export const changeRedo = define({
   },
 });
 
-const shownChange = (actor: Actor) => (change: ChangeRow): ChangeShown => ({ id: change.id, created: change.created, command: change.command, kind: change.kind, by: change.by, by_name: change.by_name, summary: summaryOf(rowsOf(change)), undone: change.reverted_by !== null, mine: change.by === actorKey(actor) });
+const shownChange = (actor: Actor) => (change: ChangeRow): ChangeShown => ({ id: change.id, created: change.created, command: change.command, kind: change.kind, by: change.by, by_name: change.by_name, summary: whatOf(change), undone: change.reverted_by !== null, mine: change.by === actorKey(actor) });
 
 export const changeList = define({
   name: 'change.list',

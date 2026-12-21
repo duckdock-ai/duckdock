@@ -325,6 +325,7 @@ export const taskUpdate = define({
     queueChanged();
     return present(getTask(input.id), 'task');
   },
+  action: (input, task) => (input.status ? m().changes.taskMoved[input.status](task.title) : null),
 });
 
 export const taskWaitFor = define({
@@ -450,6 +451,7 @@ export const taskStop = define({
     queueChanged();
     return { stopped: true };
   },
+  action: (input, output) => { const task = getTask(input.id); return output.stopped && task ? m().changes.taskMoved.blocked(task.title) : null; },
 });
 
 const FINISHED: Status = 'done';

@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "4abfd256-e66e-4906-86c4-2e12a2ecf6bd",
+  "id": "1673682f-77bb-49ee-add8-a64b95976514",
   "prevIds": [
-    "4093cff1-e2c2-49f3-a590-f4ec8265cf83"
+    "4abfd256-e66e-4906-86c4-2e12a2ecf6bd"
   ],
   "ddl": [
     {
@@ -9511,6 +9511,16 @@
       "name": "rows",
       "type": "text",
       "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "changes",
+      "name": "action",
+      "type": "text",
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,

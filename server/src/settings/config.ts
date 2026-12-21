@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { announce } from '../platform/bus.js';
 import { queueChanged } from '../platform/lifecycle.js';
 import { CommandError, define, leadDrafted, mayManage, type Actor } from '../platform/command.js';
-import { DEFAULT_LOOPS, getConnection, getSetting, setSetting } from '../db.js';
+import { DEFAULT_LOOPS, getConnection, getSetting, keepsForItself, setBookkeeping, setSetting } from '../db.js';
 import { MAX_LOOPS } from '../shapes/pipeline.shared.js';
 import { present } from '../platform/present.shared.js';
 import { SERVICE_DEFAULT_MODELS, SERVICE_OFF_WHILE_EMPTY, SERVICE_ROLE_IDS, SERVICE_ROLES, serviceKeys, type ServiceRole } from './serviceRoles.shared.js';
@@ -52,7 +52,7 @@ const MAX_HOLD_REPEATS = 20;
 const MAX_MACHINE_OWN_STEPS = 128;
 const MAX_MEMORY_FLOOR_MB = 1_048_576;
 const countUpTo = (max: number) => z.string().trim().regex(/^\d*$/).refine((v) => v === '' || (Number(v) >= 1 && Number(v) <= max), `empty or 1 to ${max}`);
-interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void; drafted?: true; limitsQueue?: true }
+interface Setting { key: string; description: string; value: z.ZodType<string>; fallback: string; read?: () => string; write?: (value: string) => void; drafted?: true; limitsQueue?: true; bookkeeping?: true }
 const SERVICE_MODEL_SET = 'serviceModel.set';
 export const SERVICE_MODELS_MARK = 'service_models';
 const MAIN_NAMES = { lead: 'the lead agent', run: 'the agent of the run' } as const;
@@ -64,7 +64,7 @@ const serviceSettings = (): Setting[] => SERVICE_ROLE_IDS.flatMap((role) => {
   return shape.account ? [model, account] : [model];
 });
 export const SETTINGS: Setting[] = [
-  { key: THEME_SETTING, description: 'The colour scheme of the interface for everyone of this DuckDock: system (follow the computer), dark or light.', value: z.enum(THEMES), fallback: DEFAULT_THEME },
+  { key: THEME_SETTING, bookkeeping: true, description: 'The colour scheme of the interface for everyone of this DuckDock: system (follow the computer), dark or light.', value: z.enum(THEMES), fallback: DEFAULT_THEME },
   { key: HOST, description: 'The name or address of the machine DuckDock runs on, as people reach it: the addresses of the processes it starts for tasks are built from it.', value: z.string().trim().min(1).max(MAX_HOST_CHARS), fallback: 'localhost' },
   { key: OWN_STEPS, limitsQueue: true, description: "How many of DuckDock's own steps (checks, commands, merges) run at once in one project. Agents have their own limit: the project's slots.", value: z.string().regex(/^\d+$/).refine((v) => Number(v) >= 1 && Number(v) <= MAX_OWN_STEPS, `1 to ${MAX_OWN_STEPS}`), fallback: String(DEFAULT_OWN_STEPS) },
   { key: MACHINE_SLOTS, limitsQueue: true, description: "How many agents run at once on this whole machine, across every project, on top of each project's slots. Empty follows the memory of the machine: one agent per gigabyte, at least 2 and at most 8.", value: countUpTo(MAX_MACHINE_SLOTS), fallback: '' },
@@ -81,7 +81,7 @@ export const SETTINGS: Setting[] = [
   { key: PICTURES_CAP, description: `How many pictures and scanned pages of one knowledge document the pictures service model reads without asking, 0 to ${MAX_PICTURES_CAP}. A document with more waits with the estimated price until a person allows it (knowledge.document_read). Pictures already read are never read again.`, value: z.string().regex(/^\d+$/).refine((v) => Number(v) <= MAX_PICTURES_CAP, `0 to ${MAX_PICTURES_CAP}`), fallback: String(DEFAULT_PICTURES_CAP) },
   { key: EMBED_MODEL, description: 'Model that turns knowledge into vectors for search by meaning, as the connection names it (for example bge-m3, which finds a page written in another language than the question). Empty means search by words only. Changed with knowledge.vectors, which checks the model with a real request first.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
   { key: EMBED_CONNECTION, description: 'Connection (id) whose OpenAI-compatible API turns knowledge into vectors. A connection that is not on this machine sends the text of the knowledge to that service. Changed with knowledge.vectors.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
-  { key: SETUP_LATER, description: 'Whether the first-run introduction is finished or put away: off opens it (welcome, how DuckDock works, connecting a model, the first project, the first piece of work) over the interface; on leaves only the setup list in Settings → General.', value: z.enum(['on', 'off']), fallback: 'off' },
+  { key: SETUP_LATER, bookkeeping: true, description: 'Whether the first-run introduction is finished or put away: off opens it (welcome, how DuckDock works, connecting a model, the first project, the first piece of work) over the interface; on leaves only the setup list in Settings → General.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: UPDATE_CHECK, description: 'Whether the desktop app looks for a new version by itself: a short while after it starts, then every hour. on or off; off leaves only Check for updates in Settings and in the menu bar or tray menu.', value: z.enum(['on', 'off']), fallback: 'on' },
   { key: UPDATE_PREVIEW, description: 'Whether the desktop app is offered preview versions: on also offers the canary builds of main, published as pre-releases about once a day and tested less; off (the default) offers only published stable versions.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: MODEL_ROLES.lead.connection, description: 'Account (connection id) the lead agent and the writing help run on; empty picks the first working account in the order they were added, so the one connected first, usually in the first-run introduction, leads.', value: z.string().trim().max(MAX_MODEL_CHARS), fallback: '' },
@@ -91,6 +91,7 @@ export const SETTINGS: Setting[] = [
   { key: REQUEST_CAPTURE, description: 'For debugging the DuckDock runtime: on writes the body of every request it sends to a model over the Anthropic protocol to captures/<session>.jsonl in the DuckDock data folder, one request per line, with anything shaped like a key hidden. The files hold the conversations as sent, so keep them on this machine and delete them when done. Off by default.', value: z.enum(['on', 'off']), fallback: 'off' },
   { key: CHAT_EFFORT, description: 'How hard the lead agent in the project chat thinks and works: low, medium, high, xhigh or max; empty leaves it to the model. Higher is more thorough, slower and uses limits faster.', value: z.enum(['', ...EFFORT_LEVELS]), fallback: '' },
 ];
+for (const setting of SETTINGS) if (setting.bookkeeping) keepsForItself(setting.key);
 const find = (key: string) => { const s = SETTINGS.find((x) => x.key === key); if (!s) throw new CommandError('not_found', m().unknownSetting(key, SETTINGS.map((x) => x.key).join(', '))); return s; };
 const keptOf = (s: Setting): string | null => {
   const stored = s.read ? undefined : getSetting(s.key);
@@ -101,7 +102,7 @@ export const settingValue = (key: string): string => read(find(key));
 export const keptSettings = (): { key: string; kept: string; value: string }[] =>
   SETTINGS.flatMap((s) => { const kept = keptOf(s); return kept === null ? [] : [{ key: s.key, kept, value: s.fallback }]; });
 function write(s: Setting, value: string) {
-  if (s.write) s.write(value); else setSetting(s.key, value);
+  if (s.write) s.write(value); else if (s.bookkeeping) setBookkeeping(s.key, value); else setSetting(s.key, value);
   announce({ type: 'state' });
   if (s.limitsQueue) queueChanged();
 }

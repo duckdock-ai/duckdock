@@ -6,7 +6,9 @@ import { looking } from './chatLooking.js';
 import { CUT_TURN_ACTIONS, resolveCutTurn } from './chatRecovery.js';
 import { askAside, asideIn } from './aside.js';
 import { CommandError, define, forbiddenText, isPerson, LEAD_MODES, personOf, type Actor } from '../platform/command.js';
-import { clearChat, deleteConversation, getProject, moveConversation, openConversation, updateConversation } from '../db.js';
+import { clearChat, deleteConversation, getConversation, getProject, moveConversation, openConversation, updateConversation } from '../db.js';
+import { announce } from '../platform/bus.js';
+import { when } from '../platform/lifecycle.js';
 import { ownConversation, seenConversation } from './conversationAccess.js';
 import { signedBy } from '../people/people.ee.js';
 import type { Lane } from './chatQuestions.js';
@@ -129,6 +131,19 @@ export const conversationUpdate = define({
   },
 });
 
+const CONVERSATIONS_TABLE = 'conversations';
+const inProject = (fields: Record<string, unknown> | null): string[] => (typeof fields?.project_id === 'string' ? [fields.project_id] : []);
+when('rowsPutBack', ({ table, rows }) => {
+  if (table !== CONVERSATIONS_TABLE) return;
+  for (const row of rows) {
+    const person = getConversation(String(row.key.id))?.person_id;
+    for (const projectId of new Set([...inProject(row.before), ...inProject(row.after)])) {
+      announce({ type: 'conversations', project_id: projectId });
+      if (person) announce({ type: 'chat_cleared', project_id: projectId, person });
+    }
+  }
+});
+
 export const conversationMove = define({
   name: 'conversation.move', effect: 'write', description: 'Move a conversation of the person to another project, when it turned out to be about that project: its messages, its waiting messages and its goal go with it, and it becomes the person\'s open conversation there. The lead agent of that project goes on with the earlier messages carried over. When the lead agent is answering in it, the move happens as soon as that answer ends. A thread about a task stays with its task. Answers when the move happened: now or after the current answer.',
   input: z.object({ id: z.string().describe('The conversation to move.'), project_id: z.string().describe('The project to move it to: its id.') }),
@@ -142,6 +157,7 @@ export const conversationMove = define({
     const moved = whenQuiet(conversation.id, () => { if (moveConversation(conversation.id, target.id)) openConversation(target.id, person, conversation.id); });
     return { moved, project_id: target.id };
   },
+  action: (_input, output) => { const target = getProject(output.project_id); return target ? m().changes.movedTo(target.name) : null; },
 });
 
 export const conversationDelete = define({

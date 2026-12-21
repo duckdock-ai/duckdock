@@ -12,6 +12,7 @@ export const changes = sqliteTable('changes', {
     by: text().notNull(),
     by_name: text().notNull(),
     rows: text().notNull(),
+    action: text(),
     trash: integer().notNull().default(0),
     reverts: integer(),
     reverted_by: integer(),
