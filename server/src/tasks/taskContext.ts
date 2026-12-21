@@ -1,4 +1,4 @@
-import { epicTasks, getAgent, getMemory, getProject, getTask, taskDiagrams, taskReport, type Pipeline, type Project, type Stage, type Task } from '../db.js';
+import { epicTasks, getAgent, getMemory, getProject, getTask, listTasks, taskBrief, taskDiagrams, taskReport, type Pipeline, type Project, type Stage, type Task } from '../db.js';
 import { routeIfAny } from '../flows/dispatcher.js';
 import { stageAt } from '../flows/route.js';
 import { limitsLine, taskStatement } from '../flows/stepBrief.js';
@@ -12,6 +12,10 @@ import type { PersonRef } from '../platform/command.js';
 import { byHuman } from '../shapes/performers.shared.js';
 import { stepDeciders } from '../people/deciders.js';
 import { taskApprove } from './reviewCommands.js';
+import { mapSlice } from '../map/mapSlice.js';
+import { isLive, overlapsOf, pathsOf, whereOf } from './overlap.js';
+import { areaOf } from '../models/codeMap.shared.js';
+import { scopePaths } from '../shapes/touched.shared.js';
 
 const named = (stage: Stage) => `"${stage.name}" (${stage.kind})`;
 const decides = (one: { effects: readonly string[] }) => one.effects.includes(taskApprove.effect);
@@ -84,6 +88,23 @@ function stepText(task: Task, project: Project, pipeline: Pipeline | undefined, 
   return [m().contextStep(named(stage)), ...taskStatement(task, { project, pipeline, stage }, now, true), limits];
 }
 
+const mapUnavailable = (): string => '';
+function tasksByArea(task: Task): Map<string, string[]> {
+  const found = new Map<string, string[]>();
+  for (const other of listTasks().filter((one) => one.project_id === task.project_id && one.id !== task.id && isLive(one))) {
+    for (const area of new Set(pathsOf(other).map((path) => areaOf(path).id))) found.set(area, [...(found.get(area) ?? []), `[${other.id}] ${other.title}`]);
+  }
+  return found;
+}
+
+async function mapText(task: Task, project: Project): Promise<string> {
+  const brief = taskBrief(task);
+  const words = [task.title, brief.objective, brief.deliver, brief.scope].filter(Boolean).join(' ');
+  const slice = await mapSlice(project, { words, scope: scopePaths(brief.scope ?? ''), tasksByArea: tasksByArea(task) }).catch(mapUnavailable);
+  const overlaps = overlapsOf(task).map((pair) => `- [${pair.b.id}] ${pair.b.title}: ${whereOf(pair)}`);
+  return [slice, overlaps.length ? m().contextOverlaps(overlaps.join('\n')) : ''].filter(Boolean).join('\n\n');
+}
+
 export async function taskContext(taskId: string, now = Date.now()): Promise<string> {
   const task = getTask(taskId);
   const project = task ? getProject(task.project_id) : undefined;
@@ -98,6 +119,7 @@ export async function taskContext(taskId: string, now = Date.now()): Promise<str
     epicText(task),
     done.length ? m().contextDone(done.join('\n')) : '',
     diagramsText(task, project),
+    await mapText(task, project),
     referencesText(project, pages),
     ...(await taskKnowledge(project.id, task, pages, standardsBrief(project.id).ids)),
   ].filter(Boolean).join('\n\n');

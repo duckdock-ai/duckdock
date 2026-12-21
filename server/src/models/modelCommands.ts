@@ -7,11 +7,9 @@ import { m } from '../platform/i18n.js';
 import { reachableTask } from '../people/taskAccess.js';
 import { changeMap, pathsOf, removesLines } from './changeMap.js';
 import { proofsOf } from './coverage.js';
-import { codeAbout, codeOverview, findingsOf, projectGraph } from './projectGraph.js';
-import { FINDING } from './codeGraph.shared.js';
 import { PLAN_ACTIONS } from '../shapes/plan.shared.js';
 import { codeGraphAt, serverPlaceOf } from './codeGraph.js';
-import { baseTexts, git, taskDiff } from '../platform/git.js';
+import { baseTexts, taskDiff } from '../platform/git.js';
 import { checkModels, type ModelRun } from './check.js';
 import { confirm, driftOf, readModel } from './manifest.js';
 import type { StoredChart } from '../shapes/statechart.shared.js';
@@ -143,29 +141,6 @@ export const taskPlan = define({
     savePlan(task.id, items);
     announce({ type: 'task', task });
     return { planned: items.length };
-  },
-});
-
-const projectCode = async (id: string) => { const root = project(id).repo_path; return projectGraph(await codeGraphAt(root, await git(root, 'status', '--porcelain').catch(() => ''), undefined, null)); };
-
-export const projectCodeWhole = define({
-  name: 'project.code_whole',
-  effect: 'read',
-  lead: 'never',
-  description: "Every declaration of a project's code and every use between them, with the findings. It is large: the interface draws the project map from it. An agent asks project.code_about instead.",
-  input: z.object({ project_id: z.string() }),
-  run: ({ project_id }) => projectCode(project_id),
-});
-
-export const projectCodeAbout = define({
-  name: 'project.code_about',
-  effect: 'read',
-  description: "Ask the graph of a project's code instead of searching text. Without `about`: the areas (folders of source files), the uses between them, and the findings: `loop`, two areas using each other (`ids` from the side with fewer uses, `count` uses); `ring`, three or more areas in a circle (`ids` start at its weakest use); `upside`, a settled area using a far less settled one; `hub`, a declaration many use; `wide`, a function using many; `unused`, a function nothing uses (`tested`: only tests use it); `large`, a long function (`count` lines). Findings between areas list in `via` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in `findings_not_listed`); `findings` set to a kind lists all of it. With `about` set to an area, folder, file or declaration (`path#name`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one epic, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, `needs` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen.",
-  input: z.object({ project_id: z.string(), about: z.string().trim().max(MAX_FOLDER_CHARS).default(''), findings: z.enum(FINDING).optional() }),
-  run: async ({ project_id, about, findings }) => {
-    const graph = await projectCode(project_id);
-    if (findings) return findingsOf(graph, findings);
-    return about ? codeAbout(graph, about) : codeOverview(graph);
   },
 });
 

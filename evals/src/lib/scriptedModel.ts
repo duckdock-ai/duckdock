@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ScriptedCall, ScriptedTurn } from '../battery/types.js';
+import type { ScriptedCall, ScriptedPart, ScriptedTurn } from '../battery/types.js';
 
 export const SCRIPTED_MODEL = 'scripted';
 const WINDOW = 200_000;
@@ -8,8 +8,11 @@ const USAGE = { input: 100, output: 10 };
 const PLAIN_ANSWER = 'OK';
 const LAST_WORD = 'Done.';
 const SSE = { 'content-type': 'text/event-stream' };
+const TASK_ID = /^\{\{task:(.+)\}\}$/;
 
-const asked = z.object({ stream: z.boolean().optional(), tools: z.array(z.unknown()).optional(), messages: z.array(z.object({ role: z.string() })).default([]) });
+const asked = z.object({ stream: z.boolean().optional(), tools: z.array(z.unknown()).optional(), messages: z.array(z.object({ role: z.string(), content: z.unknown() })).default([]) });
+const resultBlock = z.object({ type: z.literal('tool_result'), content: z.union([z.string(), z.array(z.object({ text: z.string().default('') }).loose())]) }).loose();
+const madeTask = z.object({ id: z.string(), title: z.string() }).loose();
 
 export interface ScriptedModel { url: string; requests: number; stop(): void }
 
@@ -17,9 +20,34 @@ const modelInfo = { type: 'model', id: SCRIPTED_MODEL, display_name: SCRIPTED_MO
 
 type Block = { type: 'text'; text: string } | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> };
 
-function blocksOf(turn: ScriptedTurn, at: number): Block[] {
+const parsedOr = (text: string): unknown => { try { return JSON.parse(text); } catch { return null; } };
+const resultTexts = (content: unknown): string[] => (Array.isArray(content) ? content : []).flatMap((block) => {
+  const read = resultBlock.safeParse(block);
+  if (!read.success) return [];
+  return typeof read.data.content === 'string' ? [read.data.content] : read.data.content.map((part) => part.text);
+});
+
+export function tasksSeen(messages: { role: string; content: unknown }[]): Map<string, string> {
+  const seen = new Map<string, string>();
+  for (const one of messages.filter((m) => m.role === 'user')) {
+    for (const text of resultTexts(one.content)) {
+      const made = madeTask.safeParse(parsedOr(text));
+      if (made.success) seen.set(made.data.title, made.data.id);
+    }
+  }
+  return seen;
+}
+
+export function withTaskIds(value: unknown, seen: Map<string, string>): unknown {
+  if (typeof value === 'string') { const title = TASK_ID.exec(value)?.[1]; return title === undefined ? value : seen.get(title) ?? value; }
+  if (Array.isArray(value)) return value.map((one) => withTaskIds(one, seen));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, withTaskIds(one, seen)]));
+  return value;
+}
+
+function blocksOf(turn: ScriptedTurn, at: number, seen: Map<string, string>): Block[] {
   const text: Block[] = turn.text ? [{ type: 'text', text: turn.text }] : [];
-  return [...text, ...(turn.calls ?? []).map((call: ScriptedCall, i): Block => ({ type: 'tool_use', id: `toolu_${at}_${i}`, name: call.name, input: call.input }))];
+  return [...text, ...(turn.calls ?? []).map((call: ScriptedCall, i): Block => ({ type: 'tool_use', id: `toolu_${at}_${i}`, name: call.name, input: z.record(z.string(), z.unknown()).parse(withTaskIds(call.input, seen)) }))];
 }
 
 function message(blocks: Block[], at: number) {
@@ -42,14 +70,25 @@ function frames(blocks: Block[], at: number): string {
   return events.map((e) => `event: ${e.event}\ndata: ${JSON.stringify(e.data)}\n\n`).join('');
 }
 
-function turnFor(script: ScriptedTurn[], body: z.infer<typeof asked>, onTask: boolean): { turn: ScriptedTurn; at: number } {
-  if (!onTask || !body.tools?.length) return { turn: { text: PLAIN_ANSWER }, at: 0 };
-  const at = body.messages.filter((one) => one.role === 'assistant').length;
-  return { turn: script[at] ?? { text: LAST_WORD }, at };
+interface Quoted { quoted: string; turns: ScriptedTurn[]; fromMarker: boolean }
+const NOT_SAID = -1;
+function saidAt(part: Quoted, body: z.infer<typeof asked>): number {
+  if (!part.fromMarker) return NOT_SAID;
+  return body.messages.findLastIndex((one) => one.role !== 'assistant' && JSON.stringify(one).includes(part.quoted));
+}
+function turnFor(part: Quoted | undefined, body: z.infer<typeof asked>): { turn: ScriptedTurn; at: number } {
+  if (!part || !body.tools?.length) return { turn: { text: PLAIN_ANSWER }, at: 0 };
+  const from = saidAt(part, body);
+  const at = body.messages.filter((one, index) => index > from && one.role === 'assistant').length;
+  return { turn: part.turns[at] ?? { text: LAST_WORD }, at };
 }
 
-export function scriptedModel(script: ScriptedTurn[], marker: string): ScriptedModel {
-  const quoted = JSON.stringify(marker).slice(1, -1);
+const quotedOf = (marker: string) => JSON.stringify(marker).slice(1, -1);
+
+export const scriptedModel = (script: ScriptedTurn[], marker: string): ScriptedModel => scriptedParts([{ marker, turns: script }]);
+
+export function scriptedParts(parts: ScriptedPart[]): ScriptedModel {
+  const quoted: Quoted[] = parts.map((part) => ({ quoted: quotedOf(part.marker), turns: part.turns, fromMarker: part.fromMarker === true }));
   const served: ScriptedModel = { url: '', requests: 0, stop: () => undefined };
   const server = Bun.serve({
     port: 0,
@@ -63,8 +102,8 @@ export function scriptedModel(script: ScriptedTurn[], marker: string): ScriptedM
       served.requests += 1;
       const text = await request.text();
       const body = asked.parse(JSON.parse(text));
-      const { turn, at } = turnFor(script, body, text.includes(quoted));
-      const blocks = blocksOf(turn, at);
+      const { turn, at } = turnFor(quoted.find((part) => text.includes(part.quoted)), body);
+      const blocks = blocksOf(turn, at, tasksSeen(body.messages));
       return body.stream ? new Response(frames(blocks, at), { headers: SSE }) : Response.json(message(blocks, at));
     },
   });

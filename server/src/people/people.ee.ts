@@ -133,6 +133,7 @@ export function setWhereabouts(personId: string, where: Whereabouts) {
 const presence = (personId: string): PresenceState => (here.has(personId) ? activity.get(personId) ?? 'active' : 'offline');
 
 const here = new Map<string, number>();
+export const openByPerson = (taskId: string): boolean => [...whereabouts.entries()].some(([personId, where]) => where.task === taskId && here.has(personId));
 const streams = new Map<string, Set<() => void>>();
 export function arrive(personId: string, close: () => void): () => void {
   here.set(personId, (here.get(personId) ?? 0) + 1);

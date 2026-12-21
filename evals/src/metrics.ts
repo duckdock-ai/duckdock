@@ -10,7 +10,7 @@ const RETURNING = ['changes', 'conflict', 'fail', 'failed'];
 const REVIEWING = ['review', 'group'];
 
 const runRow = z.object({ id: z.string(), task_id: z.string(), agent_name: z.string(), runtime: z.string(), kind: z.string(), status: z.string(), started: z.number(), ended: z.number().nullable(), tokens_in: z.number(), tokens_out: z.number(), cache_read: z.number(), cache_write: z.number(), cache_write_hour: z.number(), weighted: z.number() });
-const taskRow = z.object({ id: z.string(), title: z.string(), status: z.string(), pipeline_id: z.string().nullable(), turns: z.number(), branch: z.string().nullable(), worktree: z.string().nullable(), report: z.string(), delivered: z.string() });
+const taskRow = z.object({ id: z.string(), title: z.string(), status: z.string(), pipeline_id: z.string().nullable(), turns: z.number(), branch: z.string().nullable(), worktree: z.string().nullable(), report: z.string(), delivered: z.string(), kind: z.string().default('task'), needs: z.string().default('[]') });
 export const eventRow = z.object({ task_id: z.string(), run_id: z.string().nullable(), ts: z.number(), kind: z.string(), actor: z.string(), text: z.string(), detail: z.string() });
 const stepRow = z.object({ task_id: z.string().nullable(), seq: z.number(), name: z.string(), kind: z.string(), status: z.string(), outcome: z.string().nullable(), output: z.string(), started: z.number(), ended: z.number().nullable() });
 export const chatRow = z.object({ id: z.number(), role: z.string(), text: z.string(), ts: z.number() });
@@ -38,7 +38,7 @@ export function snapshot(home: string, projectId: string): Snapshot {
   const db = new Database(join(home, 'duckdock.db'), { readonly: true });
   try {
     const all = <T>(shape: z.ZodType<T>, sql: string, ...params: string[]) => z.array(shape).parse(db.query(sql).all(...params));
-    const tasks = all(taskRow, 'SELECT id, title, status, pipeline_id, turns, branch, worktree, report, delivered FROM tasks WHERE project_id = ? ORDER BY created', projectId);
+    const tasks = all(taskRow, 'SELECT id, title, status, pipeline_id, turns, branch, worktree, report, delivered, kind, needs FROM tasks WHERE project_id = ? ORDER BY created', projectId);
     return {
       runs: all(runRow, 'SELECT id, task_id, agent_name, runtime, kind, status, started, ended, tokens_in, tokens_out, cache_read, cache_write, cache_write_hour, weighted FROM runs WHERE project_id = ? ORDER BY started', projectId),
       tasks,

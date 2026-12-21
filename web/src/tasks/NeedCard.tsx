@@ -20,6 +20,7 @@ import { SnoozeMenu } from '../platform/snoozes';
 const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange' | 'red' | 'blue' }> = {
   repeated: { again: true, tone: 'red' },
   question: { again: false, tone: 'blue' },
+  conflict: { again: false, tone: 'red' },
   stopped: { again: true, tone: 'red' },
   held: { again: false, tone: 'orange' },
   unfinished: { again: false, tone: 'orange' },
@@ -29,6 +30,18 @@ const WAIT_ACTIONS: Record<WaitKind, { again: boolean; tone: 'purple' | 'orange'
 };
 interface CardProps { task: Task; startsOpen?: boolean; isOpen: boolean; apart?: string | undefined; onOpen?: (id: string) => void; notify: (m: string) => void }
 
+const FILES_SHOWN = 2;
+const TITLE_SHOWN = 36;
+const sendBack = (task: Task, text: string) => {
+  const back = reportOf(task).held?.conflict?.back;
+  return back ? api(`/tasks/${task.id}/run-from`, 'POST', { step: back, note: text }) : tellTask(task, text);
+};
+function conflictGist(task: Task, words: ReturnType<typeof useT>['mine']): string | null {
+  const conflict = reportOf(task).held?.conflict;
+  if (!conflict) return null;
+  const landed = conflict.with.map((title) => `«${title.length > TITLE_SHOWN ? `${title.slice(0, TITLE_SHOWN).trimEnd()}…` : title}»`).join(', ');
+  return words.conflictLine(landed, conflict.files.slice(0, FILES_SHOWN).join(', '), Math.max(0, conflict.files.length - FILES_SHOWN), conflict.tries);
+}
 const gist = (task: Task): string => { const { held, work } = reportOf(task); return (held?.text ?? (task.waiting?.why || work?.summary) ?? '').replace(/\s+/g, ' ').trim(); };
 
 interface Accepting { held: boolean; reasoning: boolean; label: string; busy: boolean; accept: (reason?: string) => void; anyway: () => void }
@@ -66,6 +79,28 @@ function Opener({ task, onOpen }: Pick<CardProps, 'task' | 'onOpen'>) {
   return onOpen ? <button type="button" className="icon-btn tip" aria-label={t.mine.details} onClick={() => onOpen(task.id)}><NavIcon name="openAside" /></button> : null;
 }
 
+const conflicted = (task: Task): boolean => task.waiting?.kind === 'conflict';
+const opensCard = (task: Task): boolean => !!openWaitOf(task) || conflicted(task);
+function CardGist({ task }: { task: Task }) {
+  const t = useT();
+  const line = conflictGist(task, t.mine);
+  return <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={line ? 2 : 1}>{line ?? gist(task)}</Text></span>;
+}
+function ConflictNote({ task }: { task: Task }) {
+  const t = useT();
+  const line = conflictGist(task, t.mine);
+  return line ? <Text>{line}</Text> : null;
+}
+function ConflictOpen({ task, onOpen }: Pick<CardProps, 'task' | 'onOpen'>) {
+  const t = useT();
+  return conflicted(task) && onOpen ? <Button size="sm" label={t.mine.details} onClick={() => onOpen(task.id)} /> : null;
+}
+function ResolveButton({ task, busy, act }: { task: Task; busy: boolean; act: (call: Promise<unknown>) => void }) {
+  const t = useT();
+  if (!conflicted(task) || !task.worktree) return null;
+  return <Button size="sm" variant="secondary" isDisabled={busy} label={t.mine.resolveYourself} tooltip={t.mine.resolveHint} onClick={() => act(api(`/tasks/${task.id}/open-copy`, 'POST'))} />;
+}
+
 function ReplyButton({ text, primary, busy, label, onSend }: { text: string; primary: boolean; busy: boolean; label: string; onSend: () => void }) {
   if (!text.trim()) return null;
   return <Button variant={primary ? 'primary' : 'secondary'} size="sm" isDisabled={busy} label={label} onClick={onSend} />;
@@ -93,7 +128,7 @@ export function NeedCard({ task, startsOpen = false, isOpen, apart, onOpen, noti
     anyway: () => { if (card.current) card.current.open = true; setReasoning(true); },
   };
   const replyLabel = (actions.accept && task.return_label) || words.reply;
-  const open = !!openWaitOf(task);
+  const open = opensCard(task);
   const againButton = actions.again && <Button size="sm" isDisabled={busy} label={kind === 'start' ? t.mine.startNow : kind === 'stopped' ? t.task.continueWork : t.dispatch.runAgain} onClick={again} />;
 
   return (
@@ -110,19 +145,22 @@ export function NeedCard({ task, startsOpen = false, isOpen, apart, onOpen, noti
           <Opener task={task} onOpen={onOpen} />
         </span>
         <ApartLine text={apart} />
-        <span className="ask-card-gist"><Text type="supporting" color="secondary" maxLines={1}>{gist(task)}</Text></span>
+        <CardGist task={task} />
       </summary>
       <div className="ask-card-body">
         {kind === 'repeated' && <RepeatedNote task={task} />}
+        <ConflictNote task={task} />
         <Account task={task} notify={notify} />
         <HostNeed task={task} notify={notify} />
         {actions.accept && <AcceptNotes task={task} merge={merge} />}
         {actions.accept && <HeldNotes task={task} accepting={accepting} onDone={() => setReasoning(false)} />}
         <TextArea label={words.reply} isLabelHidden placeholder={words.placeholder} value={text} onChange={setText} rows={2} />
         <footer className="ask-card-foot">
+          <ConflictOpen task={task} onOpen={onOpen} />
           {actions.accept && <AcceptButton accepting={accepting} primary={!open} />}
-          <ReplyButton text={text} primary={!actions.accept || open} busy={busy} label={replyLabel} onSend={() => act(tellTask(task, text.trim()))} />
+          <ReplyButton text={text} primary={!actions.accept || open} busy={busy} label={replyLabel} onSend={() => act(sendBack(task, text.trim()))} />
           {againButton}
+          <ResolveButton task={task} busy={busy} act={act} />
           <span className="spacer" />
           <SnoozeMenu target={{ kind: 'task', id: task.id, wait: kind }} notify={notify} />
         </footer>

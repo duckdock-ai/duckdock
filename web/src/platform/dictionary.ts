@@ -1345,6 +1345,9 @@ export interface Dict {
     mapNoneText: string;
     mapMissing: (list: string) => string;
     mapReading: string;
+    reachAreas: (list: string) => string;
+    reachArea: (area: string, outside: number, untested: number) => string;
+    reachOverlap: { files: string; symbols: string; dependency: string };
     mapCounts: (areas: number, files: number, units: number) => string;
     openBox: string;
     foldBox: string;
@@ -1360,6 +1363,53 @@ export interface Dict {
     lineOut: string;
     lineInto: string;
     lineThick: string;
+    mapAt: (head: string) => string;
+    mapFresh: string;
+    mapBehind: (n: number) => string;
+    mapBuilding: (percent: number) => string;
+    mapStarting: string;
+    mapPartial: (n: number) => string;
+    mapFailed: (reason: string, head: string) => string;
+    mapRebuild: string;
+    mapFind: string;
+    mapFound: (n: number) => string;
+    mapFoundMore: (n: number) => string;
+    mapNoMatch: string;
+    mapFoundHere: (n: number) => string;
+    mapGroups: string;
+    mapRootGroup: string;
+    chipsLess: string;
+    mapLines: string;
+    cardUsedBy: (n: number) => string;
+    cardUses: (n: number) => string;
+    cardTests: string;
+    cardChanged: (commit: string, subject: string) => string;
+    cardInto: string;
+    cardOutOf: string;
+    cardFiles: (files: number, units: number) => string;
+    cardClose: string;
+    cardReading: string;
+    mapKeysTitle: string;
+    mapKeys: { find: string; clear: string; areas: string; files: string; all: string; changed: string; path: string; impact: string };
+    mapChanged: (n: number) => string;
+    mapChangedTitle: string;
+    mapChangedNone: string;
+    mapChangedFirst: string;
+    mapChangedNote: (commits: number, files: number) => string;
+    mapChangedHere: (n: number) => string;
+    mapImpact: string;
+    mapImpactNote: (name: string, units: number, files: number) => string;
+    mapImpactNone: (name: string) => string;
+    mapImpactHere: (n: number) => string;
+    mapPathFrom: string;
+    mapPathPick: (name: string) => string;
+    mapPathNeedsNode: (name: string) => string;
+    mapPathFound: (from: string, to: string, steps: number) => string;
+    mapPathEitherWay: (from: string, to: string, steps: number) => string;
+    mapPathNone: (from: string, to: string) => string;
+    mapOnPath: (n: number) => string;
+    mapLensClose: string;
+    mapGoTo: string;
     findings: string;
     findNone: string;
     findMore: (n: number) => string;
@@ -2412,6 +2462,9 @@ export interface Dict {
     ready: { badge: string; line: (n: number) => string; acceptAll: string; review: string; skipped: (n: number) => string };
     repeatedLine: (n: number, text: string) => string;
     repeatedHint: string;
+    conflictLine: (landed: string, files: string, more: number, tries: number) => string;
+    resolveYourself: string;
+    resolveHint: string;
     heading: (count: number) => string;
     headingClear: string;
     headingElsewhere: (n: number) => string;
@@ -2434,6 +2487,11 @@ export interface Dict {
     knowledgeHint: string;
     kinds: {
       question: {
+        title: string;
+        reply: string;
+        placeholder: string;
+      };
+      conflict: {
         title: string;
         reply: string;
         placeholder: string;
@@ -2480,6 +2538,7 @@ export interface Dict {
     stationNotSelected: string;
     stationReview: string;
     stationDone: string;
+    waitsOn: { slot: string; machine: string; memory: string; alone: string; needs: (title: string) => string; overlap: (title: string) => string };
     statusReady: (resumes: boolean) => string;
     runAgain: string;
     stop: string;
@@ -4848,6 +4907,8 @@ export interface Dict {
         anyone: string;
         role: (name: string) => string;
         onePerson: string;
+        you: string;
+        team: string;
       };
     };
     modelTool: {

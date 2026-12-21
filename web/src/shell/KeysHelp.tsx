@@ -7,6 +7,7 @@ import { useT, type Dict } from '../platform/i18n';
 import { inComposer, layerOpen, typingIn } from '../platform/keys';
 import { viewLabels } from '../platform/viewLabels';
 import { GO_VIEWS, goKeysOf } from './goKeys';
+import { MAP_SHORTCUTS } from '../review/mapTools';
 
 const HELP_KEY = '?';
 const DIALOG_WIDTH = 640;
@@ -27,6 +28,7 @@ function keyGroups(t: Dict): KeyGroup[] {
     { title: k.asks, rows: [{ keys: ['1'], what: k.pickFirst }, { keys: ['2'], what: k.pickSecond }, { keys: ['3'], what: k.pickThird }, { keys: ['esc'], what: k.deny }] },
     { title: k.goTo, rows: GO_VIEWS.flatMap((view) => { const keys = goKeysOf(view); return keys ? [{ keys: [keys], what: viewLabels(t)[view] }] : []; }) },
     { title: k.tasks, rows: [{ keys: ['alt+up', 'alt+down'], what: k.nextTask }, { keys: ['esc'], what: k.closeTask }] },
+    { title: t.review.map, rows: MAP_SHORTCUTS.map((shortcut) => ({ keys: [shortcut.combo], what: t.review.mapKeys[shortcut.act] })) },
     { title: k.elsewhere, rows: [{ keys: ['mod+k'], what: k.findAnything }, { keys: ['mod+p'], what: k.findFile }, { keys: ['mod+z'], what: k.undo }, { keys: ['shift+mod+z'], what: k.redo }] },
   ];
 }

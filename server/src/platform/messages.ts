@@ -64,6 +64,10 @@ export interface Messages {
   whyStarted: string;
   closedUnmerged: (title: string, branch: string) => string;
   projectMissing: string;
+  mapPlaceMissing: (place: string) => string;
+  mapImpactNoTargets: string;
+  mapNothingSeen: string;
+  mapNotBuilt: string;
   viewMissing: string;
   viewNoProperty: (name: string, known: string) => string;
   viewBadOp: (name: string, op: string, known: string) => string;
@@ -263,6 +267,7 @@ export interface Messages {
   pluginAgentsSpent: (count: number) => string;
   onlyPluginAgents: (names: string[]) => string;
   mailboxLine: (id: string, title: string, kind: string) => string;
+  mailboxOverlap: (one: string, title: string, other: string, otherTitle: string, files: string) => string;
   leadMailbox: (lines: string, more: number) => string;
   archiveOnlyDone: string;
   flowStepUnreached: (step: string) => string;
@@ -520,6 +525,11 @@ export interface Messages {
   pullMergedNote: (step: string, url: string, sha: string) => string;
   refreshReading: (step: string) => string;
   refreshMerged: (base: string, sha: string) => string;
+  overlapWhere: { files: (list: string) => string; symbols: (list: string) => string; dependency: (list: string) => string };
+  overlapPlanned: (title: string, files: string) => string;
+  overlapFound: (title: string, files: string) => string;
+  baseMovedLine: (title: string, files: string) => string;
+  overlapNote: (title: string, files: string) => string;
   refreshGreen: (base: string) => string;
   refreshConflict: (step: string, base: string) => string;
   refreshProtected: (step: string, files: string) => string;
@@ -976,7 +986,7 @@ export interface Messages {
     at: (ms: number) => string;
     took: (hours: number, minutes: number) => string;
   };
-  leadFollowUp: (line: string, plan: string, result: string) => string;
+  leadFollowUp: (line: string, plan: string, result: string, inEpic: boolean) => string;
   returnedForRework: (comment: string) => string;
   pipelineMissing: string;
   agentMissing: string;
@@ -1187,6 +1197,11 @@ export interface Messages {
   contextEpic: (title: string, description: string, tasks: string) => string;
   contextDone: (lines: string) => string;
   contextDiagrams: (lines: string) => string;
+  contextMap: (lines: string) => string;
+  contextMapStamp: (head: string, behind: number, state: string) => string;
+  contextMapArea: (area: string, files: string, tasks: string) => string;
+  contextMapScope: (areas: string, tests: string) => string;
+  contextOverlaps: (lines: string) => string;
   contextReferences: (lines: string) => string;
   openEpics: (epics: string, more: number) => string;
   openEpic: (e: OpenEpicWords) => string;
@@ -1266,6 +1281,12 @@ export interface Messages {
   undone: (base: string) => string;
   mergeConflict: (base: string) => string;
   checkAfterBase: (base: string, command: string) => string;
+  syncUpToDate: (base: string) => string;
+  syncReading: (step: string) => string;
+  syncMerged: (base: string, commits: number) => string;
+  syncConflict: (base: string, files: string) => string;
+  syncConflictInput: (base: string, files: string, landed: string) => string;
+  syncLanded: (title: string, summary: string) => string;
   cloneBadSource: string;
   contextFileBadPath: (path: string) => string;
   contextFilesTooLarge: (mib: number) => string;
@@ -1580,6 +1601,7 @@ export interface Messages {
     repeated: string;
     stopped: string;
     question: string;
+    conflict: string;
     held: string;
     unfinished: string;
     unreported: string;
@@ -1781,6 +1803,7 @@ export interface Messages {
         repeated: string;
         question: string;
         stopped: string;
+        conflict: string;
         held: string;
         unfinished: string;
         unreported: string;

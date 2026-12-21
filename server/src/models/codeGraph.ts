@@ -6,6 +6,7 @@ import { join, relative, sep } from 'node:path';
 import type { Node, SourceFile } from 'typescript/unstable/ast';
 import { isArrowFunction, isCallExpression, isClassDeclaration, isEmptyStatement, isEnumDeclaration, isExportDeclaration, isFunctionDeclaration, isFunctionExpression, isIdentifier, isImportDeclaration, isImportEqualsDeclaration, isInterfaceDeclaration, isMethodDeclaration, isModuleDeclaration, isShorthandPropertyAssignment, isTypeAliasDeclaration, isVariableStatement } from 'typescript/unstable/ast/is';
 import { API, SymbolFlags, type Project, type Symbol as CodeSymbol } from 'typescript/unstable/async';
+import type { FileSystem, FileSystemEntries } from 'typescript/unstable/fs';
 import { git } from '../platform/git.js';
 import { cache } from '../platform/cache.js';
 import { installed, LANGUAGE_SERVERS, readWith } from './lspReader.js';
@@ -21,6 +22,7 @@ interface Found { unit: CodeUnit; node: Node; name: Node | null }
 interface Read { project: Project; file: SourceFile; path: string; found: Found[] }
 
 const keyOf = (path: string, start: number) => `${path.toLowerCase()}:${start}`;
+export const unitKey = (root: string, path: string, start: number) => keyOf(join(root, path), start);
 const kindOf = (made: Node): UnitKind => (isArrowFunction(made) || isFunctionExpression(made) ? UNIT_KIND.function : isCallExpression(made) ? UNIT_KIND.built : UNIT_KIND.value);
 
 function lineReader(text: string): (at: number) => number {
@@ -103,21 +105,18 @@ async function usesOf(read: Read, known: Map<string, string>): Promise<CodeUse[]
   return uses;
 }
 
+const readable = (path: string) => !(path.startsWith('..') || OUTSIDE.test(path) || DECLARATION.test(path));
+
 async function readAll(root: string, projects: readonly Project[]): Promise<Read[]> {
   const reads: Read[] = [];
-  const taken = new Set<string>();
-  for (const project of projects) {
-    for (const name of await project.program.getSourceFileNames()) {
-      const path = relative(root, name).split(sep).join('/');
-      if (path.startsWith('..') || OUTSIDE.test(path) || DECLARATION.test(path) || taken.has(path) || taken.size >= MAX_FILES) continue;
-      const file = await project.program.getSourceFile(name);
-      if (!file) continue;
-      taken.add(path);
-      reads.push({ project, file, path, found: unitsOf(file, path) });
-    }
+  for (const [path, { project, name }] of (await ownersOf(root, projects)).owners) {
+    const file = await project.program.getSourceFile(name);
+    if (file) reads.push({ project, file, path, found: unitsOf(file, path) });
   }
   return reads;
 }
+
+const configsOf = (root: string, paths: readonly string[]) => paths.filter((path) => CONFIG.test(path) && !OUTSIDE.test(path)).map((path) => join(root, path));
 
 const MAX_KEPT = 12;
 const kept = cache<CodeGraph>({ name: 'models.code-graphs', maxEntries: MAX_KEPT });
@@ -146,7 +145,7 @@ export async function codeGraphAt(root: string, changes: string, before: Texts |
 
 interface Part { units: CodeUnit[]; uses: CodeUse[] }
 async function readTypeScript(root: string, listed: string[], before: Texts | undefined): Promise<Part | null> {
-  const configs = listed.filter((path) => CONFIG.test(path) && !OUTSIDE.test(path)).map((path) => join(root, path));
+  const configs = configsOf(root, listed);
   if (!configs.length) return null;
   const api = new API({ cwd: root, ...(before ? { fs: earlier(root, before) } : {}) });
   try {
@@ -182,4 +181,117 @@ export async function codeGraph(root: string, before: Texts | undefined, isolati
     if (part) parts.push(part); else missing.push(`${server.language} (${server.command})`);
   }
   return { units: parts.flatMap((part) => part.units), uses: parts.flatMap((part) => part.uses), analysed: parts.length > 0, missing };
+}
+
+export interface TreeText { paths: readonly string[]; text: (path: string) => string | null }
+export interface FileUnits { path: string; units: CodeUnit[]; starts: [string, number][] }
+export interface TypeScriptSession {
+  listed: string[];
+  capped: boolean;
+  units: (paths: string[]) => Promise<FileUnits[]>;
+  uses: (paths: string[], known: Map<string, string>, each: () => void) => Promise<CodeUse[]>;
+}
+
+const slashed = (name: string) => name.split(sep).join('/');
+function insideOf(root: string): (name: string) => string | null {
+  const bases = [...new Set([root, realpathSync(root)].map(slashed))];
+  return (raw) => {
+    const name = slashed(raw);
+    for (const base of bases) {
+      if (name === base) return '';
+      if (!name.startsWith(`${base}/`)) continue;
+      const path = name.slice(base.length + 1);
+      return OUTSIDE.test(`${path}/`) ? null : path;
+    }
+    return null;
+  };
+}
+
+function foldersOf(paths: readonly string[]): Map<string, FileSystemEntries> {
+  const folders = new Map<string, FileSystemEntries>([['', { files: [], directories: [] }]]);
+  const folder = (path: string): FileSystemEntries => {
+    const found = folders.get(path) ?? { files: [], directories: [] };
+    folders.set(path, found);
+    return found;
+  };
+  for (const path of paths) {
+    const parts = path.split('/');
+    parts.forEach((name, i) => {
+      const parent = parts.slice(0, i).join('/');
+      if (i === parts.length - 1) { folder(parent).files.push(name); return; }
+      const own = parts.slice(0, i + 1).join('/');
+      if (!folders.has(own)) { folder(parent).directories.push(name); folder(own); }
+    });
+  }
+  return folders;
+}
+
+function treeFs(root: string, tree: TreeText): FileSystem {
+  const inside = insideOf(root);
+  const files = new Set(tree.paths);
+  const folders = foldersOf(tree.paths);
+  const answer = <T>(name: string, inTree: (path: string) => T): T | undefined => { const path = inside(name); return path === null ? undefined : inTree(path); };
+  return {
+    readFile: (name) => answer(name, (path) => (files.has(path) ? tree.text(path) : null)),
+    fileExists: (name) => answer(name, (path) => files.has(path)),
+    directoryExists: (name) => answer(name, (path) => folders.has(path)),
+    getAccessibleEntries: (name) => answer(name, (path) => folders.get(path) ?? { files: [], directories: [] }),
+    realpath: (name) => answer(name, () => name),
+  };
+}
+
+interface Owner { project: Project; name: string }
+async function ownersOf(root: string, projects: readonly Project[]): Promise<{ owners: Map<string, Owner>; capped: boolean }> {
+  const owners = new Map<string, Owner>();
+  let capped = false;
+  for (const project of projects) {
+    for (const name of await project.program.getSourceFileNames()) {
+      const path = relative(root, name).split(sep).join('/');
+      if (!readable(path) || owners.has(path)) continue;
+      if (owners.size >= MAX_FILES) capped = true;
+      else owners.set(path, { project, name });
+    }
+  }
+  return { owners, capped };
+}
+
+export async function withTypeScript<T>(root: string, tree: TreeText, work: (session: TypeScriptSession) => Promise<T>): Promise<T | null> {
+  const configs = configsOf(root, tree.paths);
+  if (!configs.length) return null;
+  const api = new API({ cwd: root, fs: treeFs(root, tree) });
+  try {
+    const snapshot = await api.updateSnapshot({ openProjects: configs });
+    const { owners, capped } = await ownersOf(root, snapshot.getProjects());
+    const reads = new Map<string, Read>();
+    const readOf = async (path: string): Promise<Read | null> => {
+      const kept = reads.get(path);
+      const owner = owners.get(path);
+      if (kept || !owner) return kept ?? null;
+      const file = await owner.project.program.getSourceFile(owner.name);
+      if (!file) return null;
+      const read = { project: owner.project, file, path, found: unitsOf(file, path) };
+      reads.set(path, read);
+      return read;
+    };
+    const units = async (paths: string[]): Promise<FileUnits[]> => {
+      const found: FileUnits[] = [];
+      for (const path of paths) {
+        const read = await readOf(path);
+        if (read) found.push({ path, units: read.found.map((f) => f.unit), starts: read.found.map((f) => [f.unit.id, f.node.getStart(read.file)]) });
+      }
+      return found;
+    };
+    const uses = async (paths: string[], known: Map<string, string>, each: () => void): Promise<CodeUse[]> => {
+      const found: CodeUse[] = [];
+      for (const path of paths) {
+        const read = await readOf(path);
+        if (read) found.push(...await usesOf(read, known));
+        each();
+      }
+      return found;
+    };
+    return await work({ listed: [...owners.keys()], capped, units, uses });
+  } finally {
+    await api.close();
+  }
 }

@@ -74,7 +74,7 @@ export async function read<T>(instance: Instance, path: string, shape: z.ZodType
   return shape.parse(await response.json());
 }
 
-const taskShape = z.object({ id: z.string(), project_id: z.string(), title: z.string(), status: z.string(), pipeline_id: z.string().nullable(), stage_id: z.string().nullable(), branch: z.string().nullable(), agent_id: z.string().nullable() });
+const taskShape = z.object({ id: z.string(), project_id: z.string(), title: z.string(), status: z.string(), pipeline_id: z.string().nullable(), stage_id: z.string().nullable(), branch: z.string().nullable(), agent_id: z.string().nullable(), kind: z.string().default('task'), waiting: z.object({ kind: z.string() }).loose().nullable().default(null) });
 const pipelineShape = z.object({ id: z.string(), name: z.string() });
 const connectionShape = z.object({ id: z.string(), runtime: z.string(), ok: z.union([z.number(), z.boolean()]), limited_until: z.number().nullable() });
 const projectShape = z.object({ id: z.string(), base_branch: z.string(), pipeline_id: z.string().nullable() });

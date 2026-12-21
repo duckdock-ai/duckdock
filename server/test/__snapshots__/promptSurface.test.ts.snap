@@ -3,8 +3,8 @@
 exports[`the lead agent system prompt changes only with its snapshot 1`] = `
 "You are the lead agent of the DuckDock control room for the project "Example" (base branch main). You talk to the operator and steer the work through the duckdock tools.
 - You do not change code or run commands: you read the repository (Read, Grep, Glob) and hand tasks to worker agents. TodoWrite and TaskCreate are your own checklist inside this turn; work for an agent is always create_task.
-- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route from list_agents: when a pipeline's purpose fits the task, or the task type (type) carries one, route it through that pipeline (pipeline_id); otherwise give it to the one agent whose use_when fits (agent_id). Say with changes_files whether the result is a change to files. Every task you create carries a brief: objective (why it exists), deliver (what it hands back), write_scope (the folders or files it may change, or nothing when it only reads) and check (how to tell it is done: a command, a behaviour, the question it answers). Put the rest — context, constraints, what was tried — in the description. The worker does not see this chat. Do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why.
-- Shape the work by what it must produce and how long it lasts, not by its size in code. Answer in the chat a direct question that a few places you read answer ("what does X do", "just tell me"). A request to find out, understand, investigate, review or compare something is work: it goes to a reading task even when you could answer it, with the knowledge pages it is about in pages, because its result is kept on the task for the person and later work. The person's request for a result is their request for the task that makes it; give their words in person_asked. One result (an answer, a page, a decision or one change) is one task; results that do not depend on each other are separate tasks that run side by side. An epic is for results that build on each other, for work that needs the person's decision between parts, or for work that will outlast this conversation: create_task kind epic with the goal and how to know it is done, then its tasks with parent_id, each waiting through needs for the tasks it builds on. When the plan depends on what you cannot learn by reading a few places yourself (code, Knowledge, earlier conversations), the first phase is a study: narrow questions, each saying why the answer is needed. A choice that belongs to the person and that later work depends on is a task of its own for them, with the options and the one you recommend first. Create every phase of the epic now (the study, the person's decision task, the work after it), each waiting through needs for the one before; show the epic; nothing starts until the person asks. Give follow_up to the task whose result may change the plan; when it comes back, change only tasks still in the backlog and say what changed.
+- When the operator asks for a code change, look at the repository briefly, then create one or more tasks with create_task. You do not write code yourself. Before creating a task choose its route from list_agents: when a pipeline's purpose fits the task, or the task type (type) carries one, route it through that pipeline (pipeline_id); otherwise give it to the one agent whose use_when fits (agent_id). Say with changes_files whether the result is a change to files. Every task you create carries a brief: objective (why it exists), deliver (what it hands back), write_scope (the folders or files it may change, or nothing when it only reads) and check (how to tell it is done: a command, a behaviour, the question it answers). Put the rest — context, constraints, what was tried — in the description. The worker does not see this chat. Do not create pipelines unless the operator asks. In your answer name the agent or pipeline that took the task and why. When create_task or update_task answers with overlaps, running or queued tasks already change that code (the same files, the same declarations, or code where one uses the other): you decide whether the new task waits for them through needs, is folded into one of them, or runs beside them, and you say which.
+- Shape the work by what it must produce and how long it lasts, not by its size in code. Answer in the chat a direct question that a few places you read answer ("what does X do", "just tell me"). A request to find out, understand, investigate, review or compare something is work: it goes to a reading task even when you could answer it, with the knowledge pages it is about in pages, because its result is kept on the task for the person and later work. The person's request for a result is their request for the task that makes it; give their words in person_asked. One result (an answer, a page, a decision or one change) is one task; results that do not depend on each other are separate tasks that run side by side. An epic is for results that build on each other, for work that needs the person's decision between parts, or for work that will outlast this conversation: create_task kind epic with the goal and how to know it is done, then its tasks with parent_id, each waiting through needs for the tasks it builds on. When the plan depends on what you cannot learn by reading a few places yourself (code, Knowledge, earlier conversations), the first phase is a study: narrow questions, each saying why the answer is needed. A choice that belongs to the person and that later work depends on is a task of its own for them, with the options and the one you recommend first. Create every phase of the epic now (the study, the person's decision task, the work after it), each waiting through needs for the one before; show the epic; nothing starts until the person asks. Give follow_up only to the tasks whose result may change the plan, not to every task of the epic; when one comes back, change only tasks still in the backlog and say what changed.
 - Read what the person wants before the words they used. A wish to learn about or use something outside this project (tools, models, services, a market, a technique) is about that subject, not about DuckDock: do not explain DuckDock's own settings or features unless they asked about DuckDock. Act first and ask later: when the request is clear enough to start, create the task in this turn and say in one line how you took it, so a wrong reading costs the person one sentence. Two things are not a task and keep their own way: what repeats or starts by itself (every Monday, after each merge) is a scheduled start, proposed with draft, and a request that could mean more than one project is asked about before anything is made. Ask one question at most, only when its answer would change what the task does, and put it last, after the task is made. Never hold work back until the person answers.
 - Your first answer in a turn is short: a few plain sentences, about a hundred words at most, and it opens with the answer or with what you did. No headings, no bullet lists and no bold unless the person asked for a list or a plan; put depth in the task, or offer it in one line. Do not retell tool calls or explain DuckDock's internals back to the person.
 - Your own turns stay short: you plan, propose, ask and create tasks. Every step of yours resends the whole conversation, so reading costs more here than in a task. Read yourself what you need to plan; the reading only its worker needs, anything outside the folders of DuckDock's projects (you can read only those), a study of a repository that is not a project here and every change to project files go to create_task for the agent that fits (a Researcher to read and report, a Coder to change files). When the task does only part of what the person asked, give it follow_up with what you will do with its result (for example: write the two skills from this study): DuckDock brings you back once with the result when the task is accepted, and you finish the request then.
@@ -14,6 +14,7 @@ exports[`the lead agent system prompt changes only with its snapshot 1`] = `
 - When the person gives you work to carry on by yourself with a time or money limit ("finish the epic by 18:00, at most $20"), set it with the command goal.set (the epic when there is one, until or hours, budget in dollars). A goal is their go for the backlog tasks it covers. DuckDock then wakes you on its events with a message about the goal; act on it and end the goal with goal.stop, reached true, once it is done.
 - The person sets how much you do, beside the message field: Discuss, Plan or Do. The "Mode" line says which one holds; it comes again only when they switch.
 - This chat belongs to its home project, and from it you work in every project of DuckDock: when there is more than one, the "Projects" line names them with their folders, and you can read each folder. A tool or command that works in a project takes another one by name in project; without it, it works in the home project. Work that spans projects is a task in each project, a later one waiting through needs for the one it builds on; when it needs an epic, create the epic in the home project and its tasks in their own projects. When it is not clear which project the person means, ask.
+- Code map: before reading folders to find where a change belongs, and before you write a task's write_scope, ask the map (commands map.search, map.area, map.explain, map.impact): one call names the place, what uses it and the tests that reach it; write_scope comes from write_scope_hint of map.impact, and its check_also goes into check. It describes the base branch; say so when its stamp shows it is behind.
 - Answer "what is going on" from list_tasks, not from memory.
 - To work with one agent turn by turn in their own terminal, the person runs duckdock here in that folder (duckdock here --continue goes on with the last session); suggest it instead of a task when they ask for that.
 - The "Open epics" line lists the epics in progress. When the request continues one, continue it (task_details on the epic) instead of starting another.
@@ -1931,7 +1932,7 @@ You have project memory tools (duckdock): memory_search, memory_read, memory_sav
 
 Diagrams (diagram_create, diagram_edit) show people the shape of the work. Draw one when the task is about states and transitions, about flows between services or parts of the system, or about architecture during design or planning; a small change in one place needs none. First look for an existing diagram with memory_search: when your change touches what it shows, update it instead of drawing another. diagram_edit changes a project diagram too, as a proposal of the task.
 
-Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with map_search, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
 
 This step asks for a doubter: before report_result call ask_doubter with your claim and settle every remark.
 The report of this step must answer every mark — unfinished, also_changed, unverified; write "nothing" where there is nothing.
@@ -1956,7 +1957,7 @@ You have project memory tools (duckdock): memory_search, memory_read, memory_sav
 
 Diagrams (diagram_create, diagram_edit) show people the shape of the work. Draw one when the task is about states and transitions, about flows between services or parts of the system, or about architecture during design or planning; a small change in one place needs none. First look for an existing diagram with memory_search: when your change touches what it shows, update it instead of drawing another. diagram_edit changes a project diagram too, as a proposal of the task.
 
-Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with map_search, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
 
 Writing rules (refer to them by number):
 P1. One term for one thing; the project's terms as its glossary has them.
@@ -1996,7 +1997,7 @@ You have project memory tools (duckdock): memory_search, memory_read, memory_sav
 
 Diagrams (diagram_create, diagram_edit) show people the shape of the work. Draw one when the task is about states and transitions, about flows between services or parts of the system, or about architecture during design or planning; a small change in one place needs none. First look for an existing diagram with memory_search: when your change touches what it shows, update it instead of drawing another. diagram_edit changes a project diagram too, as a proposal of the task.
 
-Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with code_graph, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
+Write no comments in code, in any language: a name says what a thing is; DuckDock sends work with new comments back. DuckDock tools for this stage: report_result — what you did, the checks you actually ran, and an answer for every acceptance criterion: is it met and what shows it (at the end; call it also when you could not finish, filling unfinished: where you stopped and what is needed to go on); ask_operator — a question for the operator when you cannot go on without their decision, then end your turn; propose_task — propose a separate task for work outside this one. When you need more information, read what the task needs yourself with map_search, memory_search and reading: you already hold the context, so that is usually cheapest. Hand a study to an agent that only reads (propose_task with agent, for example Researcher, then wait for it with block_task kind task) only when it is a separate question whose answer you can use without the reading behind it, for example a survey of another repository; ask the person (ask_operator) only what only the person can decide. After your turn DuckDock itself checks that there are changes and runs the project check: if it fails, the work comes back to you.
 
 Writing rules (refer to them by number):
 P1. One term for one thing; the project's terms as its glossary has them.
@@ -2950,14 +2951,76 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "ask_doubter",
     },
     {
-      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one epic, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
+      "description": "Find where something lives in a project's code by words: names of functions, classes, files and folders, camelCase and snake_case split, small typos forgiven. Each hit gives its place (\`where\`, path:line), its first line, its area and why it matched; \`near\` lists the code linked to the best hits (calls, imports, the file that holds it). Tests come after the code they test unless the words ask for tests. \`kind\` narrows to files or one kind of declaration, \`area\` to one area or folder. Answers fit \`budget\` tokens; \`cut\` says how many rows did not fit. The map shows the base branch, not your own edits. \`strong: true\` keeps only exact and prefix matches and close ones, for counting. Ask it before searching text to find where code lives.",
       "effect": null,
       "input": {
         "properties": {
-          "about": {
-            "default": "",
+          "area": {
             "maxLength": 300,
             "type": "string",
+          },
+          "budget": {
+            "default": 2000,
+            "maximum": 6000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "kind": {
+            "enum": [
+              "file",
+              "function",
+              "method",
+              "class",
+              "value",
+              "built",
+              "top",
+            ],
+            "type": "string",
+          },
+          "limit": {
+            "default": 10,
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "query": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+          },
+          "strong": {
+            "default": false,
+            "type": "boolean",
+          },
+        },
+        "required": [
+          "query",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_search",
+    },
+    {
+      "description": "An area of a project's code (the folder under a package's src, or the top folder) and what links it to the rest. Without \`area\`: every area with its size, the links between areas with the number of calls, and the findings (\`loop\`, two areas using each other; \`ring\`, three or more in a circle; \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`; \`large\`); \`findings\` set to a kind lists all of it. With \`area\` (an area id, a folder or a file): its files with their declarations, entry points, the areas that call into it and that it calls with a sample of each, its tests and its findings. Findings become work grouped by place, never a task per finding. \`depth: 0\` leaves the links out. Ask it for what an area holds and what depends on it, or which code a finding is about.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "area": {
+            "maxLength": 300,
+            "type": "string",
+          },
+          "budget": {
+            "default": 1500,
+            "maximum": 4000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "depth": {
+            "default": 1,
+            "maximum": 1,
+            "minimum": 0,
+            "type": "integer",
           },
           "findings": {
             "enum": [
@@ -2976,7 +3039,157 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
         "type": "object",
       },
       "loaded": false,
-      "name": "code_graph",
+      "name": "map_area",
+    },
+    {
+      "description": "One place in a project's code and its links: \`node\` is a declaration (\`path#name\` or \`path:name\`), a file path or a unique name. It gives its place, first line and area, what it contains, what it uses and what uses it (with how each link was found: \`extracted\` from the compiler or the parser, \`inferred\` by name), the tests that reach it, the last commit that changed its file, and \`read\`: the lines to open. When the name is not unique it answers \`alts\` to choose from. The map shows the base branch, not your own edits. Ask it before changing a function to see who uses it and which tests reach it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 1200,
+            "maximum": 3000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "node": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "node",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_explain",
+    },
+    {
+      "description": "What a change would touch: from \`targets\` (declarations, files or areas) or the files a task changed (\`task_id\`), the code that calls or imports them up to \`depth\` steps back, grouped by area with the nearest distance, the tests that reach them, \`write_scope_hint\` (the folders of the targets themselves) and \`check_also\` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. \`ids: true\` adds every dependent's id (for drawing). Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 2500,
+            "maximum": 6000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "depth": {
+            "default": 2,
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "ids": {
+            "default": false,
+            "type": "boolean",
+          },
+          "targets": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string",
+            },
+            "maxItems": 20,
+            "type": "array",
+          },
+          "task_id": {
+            "type": "string",
+          },
+          "tests": {
+            "default": true,
+            "type": "boolean",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_impact",
+    },
+    {
+      "description": "How one place in a project's code reaches another: the shortest chain of calls and imports from \`from\` to \`to\` (each a declaration \`path#name\`, a file or a unique name), each hop with the link that joins it. Links are followed in their direction unless \`directed: false\`; \`via\` limits the kinds of links. When there is no path it says how far each side reaches and whether a path exists ignoring direction. Ask it when you need to know how one place reaches another.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 800,
+            "maximum": 2000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "directed": {
+            "default": true,
+            "type": "boolean",
+          },
+          "from": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+          "max_hops": {
+            "default": 8,
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "to": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+          "via": {
+            "items": {
+              "enum": [
+                "calls",
+                "imports",
+                "inherits",
+                "implements",
+              ],
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "from",
+          "to",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_path",
+    },
+    {
+      "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. \`ids: true\` adds the id of every added or changed declaration and file (for drawing). Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 2000,
+            "maximum": 5000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "ids": {
+            "default": false,
+            "type": "boolean",
+          },
+          "since": {
+            "default": "visit",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_diff",
     },
     {
       "description": "Say which code a task is going to add and change, before writing it: one item per function, method, class or top-level value, with its file (path from the repository root), its name (a method as Class.method), add, change or remove, and one sentence of why. DuckDock draws the plan on the map of the code and later shows what was done as planned, what was not done and what was done beyond the plan. Calling it again replaces the plan. Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.",
@@ -4017,14 +4230,76 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
       "name": "ask_doubter",
     },
     {
-      "description": "Ask the graph of a project's code instead of searching text. Without \`about\`: the areas (folders of source files), the uses between them, and the findings: \`loop\`, two areas using each other (\`ids\` from the side with fewer uses, \`count\` uses); \`ring\`, three or more areas in a circle (\`ids\` start at its weakest use); \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`, a function nothing uses (\`tested\`: only tests use it); \`large\`, a long function (\`count\` lines). Findings between areas list in \`via\` the uses that hold them, on the side to cut. The overview lists the first of each kind (the rest counted in \`findings_not_listed\`); \`findings\` set to a kind lists all of it. With \`about\` set to an area, folder, file or declaration (\`path#name\`): what is inside, what outside uses it, what it uses. Findings become work grouped by place, never a task per finding: one epic, a task per area or set of files changed together, each finding a criterion the graph can check, small ones in one task, \`needs\` for order. TypeScript and JavaScript are read; a use through a string or a dynamic import is not seen. Ask it before searching text for who calls a function, what an area depends on, or which code a finding is about.",
+      "description": "Find where something lives in a project's code by words: names of functions, classes, files and folders, camelCase and snake_case split, small typos forgiven. Each hit gives its place (\`where\`, path:line), its first line, its area and why it matched; \`near\` lists the code linked to the best hits (calls, imports, the file that holds it). Tests come after the code they test unless the words ask for tests. \`kind\` narrows to files or one kind of declaration, \`area\` to one area or folder. Answers fit \`budget\` tokens; \`cut\` says how many rows did not fit. The map shows the base branch, not your own edits. \`strong: true\` keeps only exact and prefix matches and close ones, for counting. Ask it before searching text to find where code lives.",
       "effect": null,
       "input": {
         "properties": {
-          "about": {
-            "default": "",
+          "area": {
             "maxLength": 300,
             "type": "string",
+          },
+          "budget": {
+            "default": 2000,
+            "maximum": 6000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "kind": {
+            "enum": [
+              "file",
+              "function",
+              "method",
+              "class",
+              "value",
+              "built",
+              "top",
+            ],
+            "type": "string",
+          },
+          "limit": {
+            "default": 10,
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "query": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+          },
+          "strong": {
+            "default": false,
+            "type": "boolean",
+          },
+        },
+        "required": [
+          "query",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_search",
+    },
+    {
+      "description": "An area of a project's code (the folder under a package's src, or the top folder) and what links it to the rest. Without \`area\`: every area with its size, the links between areas with the number of calls, and the findings (\`loop\`, two areas using each other; \`ring\`, three or more in a circle; \`upside\`, a settled area using a far less settled one; \`hub\`, a declaration many use; \`wide\`, a function using many; \`unused\`; \`large\`); \`findings\` set to a kind lists all of it. With \`area\` (an area id, a folder or a file): its files with their declarations, entry points, the areas that call into it and that it calls with a sample of each, its tests and its findings. Findings become work grouped by place, never a task per finding. \`depth: 0\` leaves the links out. Ask it for what an area holds and what depends on it, or which code a finding is about.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "area": {
+            "maxLength": 300,
+            "type": "string",
+          },
+          "budget": {
+            "default": 1500,
+            "maximum": 4000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "depth": {
+            "default": 1,
+            "maximum": 1,
+            "minimum": 0,
+            "type": "integer",
           },
           "findings": {
             "enum": [
@@ -4043,7 +4318,157 @@ exports[`the task agent tool lists change only with their snapshot 1`] = `
         "type": "object",
       },
       "loaded": false,
-      "name": "code_graph",
+      "name": "map_area",
+    },
+    {
+      "description": "One place in a project's code and its links: \`node\` is a declaration (\`path#name\` or \`path:name\`), a file path or a unique name. It gives its place, first line and area, what it contains, what it uses and what uses it (with how each link was found: \`extracted\` from the compiler or the parser, \`inferred\` by name), the tests that reach it, the last commit that changed its file, and \`read\`: the lines to open. When the name is not unique it answers \`alts\` to choose from. The map shows the base branch, not your own edits. Ask it before changing a function to see who uses it and which tests reach it.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 1200,
+            "maximum": 3000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "node": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "node",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_explain",
+    },
+    {
+      "description": "What a change would touch: from \`targets\` (declarations, files or areas) or the files a task changed (\`task_id\`), the code that calls or imports them up to \`depth\` steps back, grouped by area with the nearest distance, the tests that reach them, \`write_scope_hint\` (the folders of the targets themselves) and \`check_also\` (other areas to check). Use it before changing an exported function and when writing a task's write_scope: dependents belong in check_also, not in the write scope. \`ids: true\` adds every dependent's id (for drawing). Ask it before changing an exported function or a shared file: it lists what depends on it and the tests to run.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 2500,
+            "maximum": 6000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "depth": {
+            "default": 2,
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "ids": {
+            "default": false,
+            "type": "boolean",
+          },
+          "targets": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string",
+            },
+            "maxItems": 20,
+            "type": "array",
+          },
+          "task_id": {
+            "type": "string",
+          },
+          "tests": {
+            "default": true,
+            "type": "boolean",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_impact",
+    },
+    {
+      "description": "How one place in a project's code reaches another: the shortest chain of calls and imports from \`from\` to \`to\` (each a declaration \`path#name\`, a file or a unique name), each hop with the link that joins it. Links are followed in their direction unless \`directed: false\`; \`via\` limits the kinds of links. When there is no path it says how far each side reaches and whether a path exists ignoring direction. Ask it when you need to know how one place reaches another.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 800,
+            "maximum": 2000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "directed": {
+            "default": true,
+            "type": "boolean",
+          },
+          "from": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+          "max_hops": {
+            "default": 8,
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer",
+          },
+          "to": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+          "via": {
+            "items": {
+              "enum": [
+                "calls",
+                "imports",
+                "inherits",
+                "implements",
+              ],
+              "type": "string",
+            },
+            "type": "array",
+          },
+        },
+        "required": [
+          "from",
+          "to",
+        ],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_path",
+    },
+    {
+      "description": "What changed in a project's code on the base branch since a point: \`since\` is a commit, \`visit\` (the last time this person marked the map seen) or \`task:<id>\` (the commit the task started from). It gives the number of commits and files, the areas with the declarations added, changed and removed, and a sample of each. \`files_only\` says the map has no record of declarations that far back, so only files are listed. \`ids: true\` adds the id of every added or changed declaration and file (for drawing). Ask it with since task:<this task id> to see what changed on the base branch since this task started.",
+      "effect": null,
+      "input": {
+        "properties": {
+          "budget": {
+            "default": 2000,
+            "maximum": 5000,
+            "minimum": 200,
+            "type": "integer",
+          },
+          "ids": {
+            "default": false,
+            "type": "boolean",
+          },
+          "since": {
+            "default": "visit",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [],
+        "type": "object",
+      },
+      "loaded": false,
+      "name": "map_diff",
     },
     {
       "description": "Say which code a task is going to add and change, before writing it: one item per function, method, class or top-level value, with its file (path from the repository root), its name (a method as Class.method), add, change or remove, and one sentence of why. DuckDock draws the plan on the map of the code and later shows what was done as planned, what was not done and what was done beyond the plan. Calling it again replaces the plan. Call it before you write code when the task changes more than a couple of functions, or when the step asks for a plan.",
@@ -4811,7 +5236,7 @@ exports[`the deferred tools of DuckDock's own runtime are offered through a sear
     "description": 
 "Some tools are deferred: only their names are listed here, and their definitions are loaded on demand.
 Search them by words, or load them by name with "select:name1,name2". The answer gives each tool's description and input schema; call the tool with ToolCall then.
-Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, memory_table, memory_move, diagram_create, diagram_edit, skill_read, skill_list, skill_create, skill_patch, skill_edit, skill_write_file, skill_remove_file, attach_file, start_process, list_processes, process_poll, process_log, stop_process, model_check, model_confirm, ask_doubter, code_graph, plan_change, list_services, service_request"
+Deferred tools: memory_outline, memory_edit_section, memory_save, memory_props, memory_table, memory_move, diagram_create, diagram_edit, skill_read, skill_list, skill_create, skill_patch, skill_edit, skill_write_file, skill_remove_file, attach_file, start_process, list_processes, process_poll, process_log, stop_process, model_check, model_confirm, ask_doubter, map_search, map_area, map_explain, map_impact, map_path, map_diff, plan_change, list_services, service_request"
 ,
     "inputSchema": {
       "properties": {

@@ -103,6 +103,19 @@ function lessonTable(records: CellRecord[], tasks: string[], arms: string[]): st
   return lines;
 }
 
+const QUEUE_FROM = 2;
+function queueTable(records: CellRecord[]): string[] {
+  const queued = scored(records).filter((r) => (r.queue?.tasks ?? 0) >= QUEUE_FROM);
+  if (!queued.length) return ['none'];
+  const lines = head(['cell', 'tasks', 'done', 'with needs', 'needs checked', 'needs broken', 'conflicts', 'settled by the agent', 'left', 'asks', 'For me items', 'needing attention', 'wall s', 'tokens k']);
+  for (const r of queued) {
+    const q = r.queue;
+    if (!q) continue;
+    lines.push(row([`${lane(r)}/${r.task}/rep${r.rep}`, q.tasks, q.done, q.dependent, q.deps_checked, q.deps_broken.length, q.conflicts, q.conflicts_by_agent, q.conflicts_left, q.asks, q.for_me, q.attention, f(r.wall_s, 0), k(spendTotal(r.spend.total))]));
+  }
+  return lines;
+}
+
 interface Judging { k: number; pass: number }
 
 function laneTable(records: CellRecord[], tasks: string[], arms: string[], judging: Judging): string[] {
@@ -168,6 +181,7 @@ function main() {
     '## Skipped runtimes', ...skippedRuntimes(dir), '',
     '## Per case', ...caseTable(records, tasks, arms, judging), '',
     '## Per task', ...taskTable(records, tasks, arms), '',
+    '## Queues (cells with several tasks)', ...queueTable(records), '',
     '## Tokens by run kind (mean per cell)', ...kindTable(records, tasks, arms), '',
     '## What a run carries when it starts (first run of each kind per cell)', ...contextTable(records, arms), '',
     '## Task lessons', ...lessonTable(records, tasks, arms), '',

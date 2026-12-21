@@ -1,5 +1,6 @@
 import { HOLDS_FORGOTTEN } from '../flows/holdRepeats.js';
 import { reach } from './reach.js';
+import { notePlannedOverlaps } from './overlap.js';
 import { byHuman } from '../shapes/performers.shared.js';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
@@ -27,7 +28,7 @@ import { noteTaskDecided } from '../people/attention.js';
 import { DAY_MS } from '../platform/units.js';
 import { present } from '../platform/present.shared.js';
 import { MOVER, leadMoves, personMoves } from '../shapes/taskMoves.shared.js';
-import { skipsDelivery } from '../flows/dispatcher.js';
+import { routeIfAny, skipsDelivery } from '../flows/dispatcher.js';
 import { pipelineEnds, routeChangesFiles } from '../flows/ends.js';
 import { worksAStep } from '../flows/stepPerformer.js';
 import { STEP } from '../shapes/steps.shared.js';
@@ -147,6 +148,7 @@ function fillNew(task: Task, input: CreateInput, free: boolean) {
   if (input.criteria.length) setTask(task.id, { criteria: JSON.stringify(input.criteria) }, false);
   if (input.brief) setTask(task.id, { brief: briefOf(task, input.brief) }, false);
   if (free && input.place_id !== undefined) setTask(task.id, placeChoice(input.place_id), false);
+  if (input.kind !== 'epic') notePlannedOverlaps(getTask(task.id) ?? task);
 }
 
 const AGENTS_START = 'on';
@@ -322,6 +324,8 @@ export const taskUpdate = define({
   }),
   run: (input, actor): Task => {
     changeTask(input, actor);
+    const changed = getTask(input.id);
+    if (changed && input.brief?.scope !== undefined) notePlannedOverlaps(changed);
     queueChanged();
     return present(getTask(input.id), 'task');
   },
@@ -414,19 +418,21 @@ export const taskComment = define({
 
 export const taskRunFrom = define({
   name: 'task.runFrom',
+  rules: 'free',
   effect: 'write',
-  description: "Run a task again from one step of its flow (by step id or name): the step is repeated with what it was last given, and the task goes on from there. Refused while the task is running, and for a person's step.",
-  input: z.object({ id: z.string(), step: z.string().min(1) }),
+  description: "Run a task again from one step of its flow (by step id or name): the step is repeated with what it was last given, and the task goes on from there; note adds a person's words for it. Refused while the task is running, and for a person's step.",
+  input: z.object({ id: z.string(), step: z.string().min(1), note: z.string().trim().max(MAX_COMMENT_CHARS).optional() }),
   run: (input, actor): Task => {
     const task = ownRoute(input.id, actor);
     if (task.status === 'running') throw new CommandError('conflict', m().runFromWhileRunning);
-    const stage = flowOf({ pipeline_id: task.pipeline_id, run_id: null })?.stages.find((s) => s.id === input.step || s.name === input.step);
+    const stages = task.pipeline_id ? flowOf({ pipeline_id: task.pipeline_id, run_id: null })?.stages : routeIfAny(task)?.stages;
+    const stage = stages?.find((s) => s.id === input.step || s.name === input.step);
     if (!stage) throw new CommandError('not_found', m().runFromNoStep(input.step));
     if (byHuman(stepType(stage.kind))) throw new CommandError('invalid', m().runFromPerson(stage.name));
     const last = taskRuns(task.id).flatMap((r) => r.steps.toReversed()).find((s) => s.node_id === stage.id);
     runEnds(task.id, 'stopped');
     addEvent(task.id, 'system', signed(actor), m().runFromSaid(stage.name));
-    movedBy(task.id, moveOf(actor, ''), () => setTask(task.id, { stage_id: stage.id, loops: 0, wake: null, status: 'ready', activity: '', ...(stage.id === task.stage_id ? {} : HOLDS_FORGOTTEN), pending_input: task.pending_input || last?.input || '' }));
+    movedBy(task.id, moveOf(actor, ''), () => setTask(task.id, { stage_id: stage.id, loops: 0, wake: null, status: 'ready', activity: '', ...(stage.id === task.stage_id ? {} : HOLDS_FORGOTTEN), pending_input: [task.pending_input || last?.input || '', input.note ? m().operatorRework(input.note) : ''].filter(Boolean).join('\n\n') }));
     queueChanged();
     return present(getTask(task.id), 'task');
   },

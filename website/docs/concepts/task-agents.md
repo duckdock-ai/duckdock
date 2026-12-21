@@ -68,7 +68,7 @@ The agent decides what the task, the code and the knowledge can settle, and asks
 person can decide: a preference, a choice between designs, a change to something that was agreed.
 
 - Before it asks, it reads: the task and its comments, the decisions in knowledge (`memory_search`), the code
-  (`code_graph` and the files).
+  (`map_search`, `map_explain` and the files).
 - A question goes through `ask_operator`, with the options it sees and the one it recommends. Then it ends
   its turn: the task waits, and the answer comes as the next message in the same session.
 - Several people with different roles can work through the same pipelines. A question is written to the

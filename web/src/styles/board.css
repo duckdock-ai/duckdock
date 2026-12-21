@@ -23,6 +23,7 @@
 .card.form { cursor: default; gap: var(--spacing-3); }
 .card-meta { display: flex; gap: var(--spacing-2); align-items: center; flex-wrap: wrap; min-width: 0; }
 .activity { display: flex; gap: var(--spacing-2); align-items: center; min-width: 0; color: var(--color-text-warning); }
+.card-wait { min-width: 0; }
 .activity code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .card-title { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
