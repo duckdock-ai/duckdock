@@ -366,6 +366,10 @@ Tool answers are short plain text that tells the agent what to do next (`'Record
 
    CI runs the same steps as parallel jobs in `.github/workflows/check.yml`; the one required check is
    **All checks pass**.
+   `.github/workflows/smoke.yml` runs `scripts/server-smoke.ts` on Windows for every pull request. It starts a
+   server on a fresh data folder, checks the first-run status, creates a project and runs a task on DuckDock's
+   runtime against a scripted model. Then it runs a task that only reads, which asks once to run without a
+   system sandbox, and stops the server. Windows has no system sandbox, so this is the one place that path runs.
 2. Every new user-visible string is in the English dictionary, on the side that shows it.
 3. Every change to data goes through a command, or the summary says why it could not.
 4. Nothing outside the task changed: no drive-by refactoring, no renamed public names, no reformatting.

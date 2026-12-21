@@ -1,0 +1,38 @@
+name: smoke
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  windows:
+    name: Server smoke (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Bun and the dependencies
+        uses: ./.github/actions/setup
+      - name: Git identity for the smoke repository
+        run: |
+          git config --global user.name "DuckDock CI"
+          git config --global user.email "ci@duckdock.invalid"
+          git config --global init.defaultBranch main
+      - name: Start the server, first run, a project, a task on DuckDock's runtime against a scripted model, a reading task allowed once without a sandbox, stop
+        run: bun scripts/server-smoke.ts
