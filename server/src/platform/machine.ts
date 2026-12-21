@@ -120,3 +120,19 @@ export async function machineFacts(): Promise<MachineFacts> {
   const apple: GpuFacts[] = system === 'darwin' && arch() === 'arm64' ? [{ vendor: 'apple', name: processor, memory_bytes: null, free_bytes: null }] : [];
   return { system, arch: arch(), processor, ram_total_bytes: linux?.total ?? totalmem(), ram_available_bytes: available, gpus: [...nvidia, ...apple, ...other] };
 }
+
+const COMPUTE_QUERY = ['--query-gpu=compute_cap', '--format=csv,noheader'];
+const COMPUTE_CAP = /^\d+\.\d+$/;
+export interface NvidiaDriver { cuda: string | null; compute: string[] }
+
+export const driverCuda = (text: string): string | null => text.match(/CUDA Version:\s*(\d+\.\d+)/)?.[1] ?? null;
+export const computeCaps = (text: string): string[] => text.split('\n').map((line) => line.trim()).filter((line) => COMPUTE_CAP.test(line));
+
+export async function nvidiaDriver(): Promise<NvidiaDriver | null> {
+  const smi = platform() === 'darwin' ? null : nvidiaSmiPath();
+  if (!smi) return null;
+  const header = (await output('nvidia-smi', [])) ?? (await output(smi, []));
+  if (header === null) return null;
+  const caps = (await output('nvidia-smi', COMPUTE_QUERY)) ?? (await output(smi, COMPUTE_QUERY)) ?? '';
+  return { cuda: driverCuda(header), compute: computeCaps(caps) };
+}
