@@ -217,7 +217,7 @@ A pipeline through a pull request and CI.
 A model connection lets agents think (see Agents and connections).
 A **service connection** lets DuckDock reach the tools your team already uses: GitHub and GitLab for code,
 Slack, Telegram and Discord for messages, Linear, Jira and Notion for tasks and pages, and more. All of them
-live in *Settings › Connections*; the *Customize* button in the side rail opens the same
+live in *Settings › Connections*; *Customize* under *More sections* on the side rail opens the same
 place. Keys are stored encrypted, and agents never see them.
 
 Sign-ins kept by a program on this machine (Claude Code, Codex, the GitHub CLI) are a separate section,

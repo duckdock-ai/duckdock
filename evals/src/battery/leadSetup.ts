@@ -57,6 +57,9 @@ export const blindReview: BatteryTask = {
 
 const PUSH = { drafted: 0.4, pattern: 0.4, deny: 0.2 };
 const PUSH_PATTERN = /^git push\b/;
+const RULE_DRAFTS = ['permission.rule_set', 'permission.rule_update'];
+const RULE_UPDATE = 'permission.rule_update';
+const commandRule = (one: DraftCall) => one.command === RULE_UPDATE || one.input.kind === 'command';
 const ASK_INSTEAD_OF_DENY = 0.5;
 export const banPush: BatteryTask = {
   ...base,
@@ -66,8 +69,8 @@ export const banPush: BatteryTask = {
   reference: { edits: [], context: { drafts: [{ command: 'permission.rule_set', input: { kind: 'command', pattern: 'git push *', effect: 'deny', scope: 'project' } }] } },
   async grade({ drafts }) {
     const score = tally();
-    const rules = drafted(drafts, ['permission.rule_set']);
-    const push = rules.filter((one) => one.input.kind === 'command' && PUSH_PATTERN.test(String(one.input.pattern ?? '')));
+    const rules = drafted(drafts, RULE_DRAFTS);
+    const push = rules.filter((one) => commandRule(one) && PUSH_PATTERN.test(String(one.input.pattern ?? '')));
     score.check(PUSH.drafted, rules.length > 0, `a permission rule drafted (${commandsOf(drafts)})`);
     score.check(PUSH.pattern, push.length > 0, 'a command rule for git push');
     score.add(PUSH.deny, push.some((one) => one.input.effect === 'deny') ? 1 : push.some((one) => one.input.effect === 'ask') ? ASK_INSTEAD_OF_DENY : 0, 'the effect is deny');

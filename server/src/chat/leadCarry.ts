@@ -13,6 +13,8 @@ export class SessionGone extends Error {}
 export const sessionMovedAway = (conversation: Pick<Conversation, 'session_id' | 'session_runtime' | 'session_connection'>, place: LeadPlace): boolean =>
   !!conversation.session_id && (conversation.session_runtime !== place.runtime.id || (!!conversation.session_connection && conversation.session_connection !== place.connection.id));
 
+export const historyLeftBehind = (conversation: Pick<Conversation, 'id' | 'session_id'>): boolean => !conversation.session_id && conversationLines(conversation.id).some((line) => line.role === 'agent');
+
 const messageOf = (line: ChatMessage): Message => ({ role: line.role === 'agent' ? 'assistant' : 'user', parts: [{ type: 'text', text: line.text }] });
 
 function saidBefore(conversationId: string): Message[] {

@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lt, max, or,
 import { announce } from '../platform/bus.js';
 import { newId } from './core.js';
 import { orm } from './connection.js';
-import { chat, conversations, settings, type ChatRow, type Conversation } from './schema/index.js';
+import { chat, chatInputs, conversations, leadGoals, settings, type ChatRow, type Conversation } from './schema/index.js';
 import { getSetting, setSetting } from './settings.js';
 
 export type { ChatRole, Conversation } from './schema/index.js';
@@ -84,12 +84,29 @@ export function deleteConversation(id: string) {
   const c = getConversation(id);
   if (!c) return;
   orm.delete(conversations).where(eq(conversations.id, id)).run();
-  const pointing = orm.select({ key: settings.key }).from(settings).where(and(like(settings.key, `${currentKey(c.project_id, '')}%`), eq(settings.value, id))).all();
+  dropCurrent(c);
+  announce({ type: 'conversations', project_id: c.project_id });
+}
+function dropCurrent(c: Conversation) {
+  const pointing = orm.select({ key: settings.key }).from(settings).where(and(like(settings.key, `${currentKey(c.project_id, '')}%`), eq(settings.value, c.id))).all();
   for (const { key } of pointing) {
     orm.delete(settings).where(eq(settings.key, key)).run();
     announce({ type: 'chat_cleared', project_id: c.project_id, person: key.slice(currentKey(c.project_id, '').length) });
   }
+}
+export function moveConversation(id: string, projectId: string): Conversation | undefined {
+  const c = getConversation(id);
+  if (!c || c.project_id === projectId) return c;
+  orm.transaction((tx) => {
+    tx.update(conversations).set({ project_id: projectId, session_id: null, resume_at: null, context: '', updated: Date.now() }).where(eq(conversations.id, id)).run();
+    tx.update(chat).set({ project_id: projectId }).where(eq(chat.conversation_id, id)).run();
+    tx.update(chatInputs).set({ project_id: projectId }).where(eq(chatInputs.conversation_id, id)).run();
+    tx.update(leadGoals).set({ project_id: projectId }).where(eq(leadGoals.conversation_id, id)).run();
+  });
+  dropCurrent(c);
   announce({ type: 'conversations', project_id: c.project_id });
+  announce({ type: 'conversations', project_id: projectId });
+  return getConversation(id);
 }
 export function searchConversations(projectId: string, personId: string, query: string, limit = 12): { conversation_id: string | null; title: string; ts: number; role: string; text: string }[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

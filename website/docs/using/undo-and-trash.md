@@ -21,6 +21,11 @@ a moved task, a deleted task. DuckDock writes down what each change did to the f
 
 Undo is per person: the keys take back your own changes, not someone else's.
 
+One action is one change. Creating a project also adds its board views and its permission rules, yet the notice
+reads `Created project "Shop"`, and undo takes all of it back. What DuckDock made outside its data stays: undoing
+the creation of a project whose folder DuckDock made (a clone, or the folder it keeps for a project without one)
+says that the folder stays on disk and where it is.
+
 ### When undo is refused
 
 Undo never overwrites someone else's work. When a field your change touched was changed again since,

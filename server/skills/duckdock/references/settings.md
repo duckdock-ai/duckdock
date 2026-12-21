@@ -327,7 +327,7 @@ Deleting a project does not touch your disk. What DuckDock kept on its side is l
 
 ### The state of a project
 
-*State* on the rail answers "where are we" without asking anyone:
+*State* under *More sections* on the rail (<kbd>G</kbd> then <kbd>S</kbd>) answers "where are we" without asking anyone:
 
 - four counts at the top: running, waiting for a person, stuck, and done of total; each opens its place;
 - *Where the work is*: every epic with done of total and its tasks, the ones someone has to act on
