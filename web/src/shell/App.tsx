@@ -402,7 +402,7 @@ export function App() {
         {modal === 'project' && <ProjectDialog connections={state.service_connections} hosts={hostsView(state.service_connections, notify)} notify={notify} onClose={() => setModal(null)} onCreated={() => undefined} onDone={(id) => { void openMade(id).then(() => { if (layout === 'panel') setLayout('split'); }); }} />}
         <AgentPointer />
         <KeysHelp />
-        <Palette state={state} project={project} onPlace={withPanel} />
+        <Palette state={state} project={project} onPlace={withPanel} notify={notify} />
         <HeldAction tasks={state.tasks} notify={notify} />
         <PluginSlot name="overlay" />
         <UpdateNotice preferences={state.desktop_updates} />

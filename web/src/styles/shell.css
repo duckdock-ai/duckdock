@@ -253,6 +253,7 @@
 .across-acts > button:hover { background: var(--color-background-muted); }
 .chat-head > .across-line { margin-inline-start: auto; }
 @container (max-width: 520px) { .panel-bar .across-part:not(:first-child) { display: none; } }
+dialog.palette-dialog { margin-block: 12vh auto; }
 .palette-row { display: flex; align-items: center; gap: var(--spacing-2); width: 100%; min-width: 0; }
 .palette-row > .astryx-text { flex: 1 1 auto; min-width: 0; }
 .palette-icon { display: inline-flex; flex: none; color: var(--color-text-secondary); }

@@ -1759,7 +1759,6 @@ export interface Dict {
     slashNothingToCopy: string;
     paletteLabel: string;
     paletteSkill: string;
-    paletteRun: (name: string) => string;
     slashAria: string;
     effort: string;
     effortHint: string;
@@ -2116,7 +2115,7 @@ export interface Dict {
   palette: {
     label: string;
     placeholder: string;
-    groups: { recent: string; tasks: string; pages: string; screens: string; settings: string; pipelines: string; agents: string; chat: string; commands: string };
+    groups: { recent: string; tasks: string; conversations: string; pages: string; screens: string; settings: string; pipelines: string; agents: string; chat: string; skills: string };
     open: string;
     run: string;
     write: string;

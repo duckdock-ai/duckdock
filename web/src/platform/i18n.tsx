@@ -1019,7 +1019,7 @@ const en: Dict = {
     actionFor: (name) => `for ${name}`,
     inProject: (name) => `In the project ${name}`,
     trying: (name) => `Trying "${name}": on for your messages only`, stopTrying: 'End the trial',
-    slashNew: 'New conversation', slashCompact: 'Compact the conversation: the agent sums it up and goes on from the summary', slashEffort: 'Answer effort: pick a level', slashKeys: '↑↓ choose · Enter or Tab runs · Esc closes · ⌘K or Ctrl+K for all commands', slashNoAsk: 'The agents are not asking anything now', slashNothingToCopy: 'Nothing to copy yet', paletteLabel: 'Commands', paletteSkill: 'Skill', paletteRun: (name) => `Run the command ${name}: `, slashAria: 'Commands',
+    slashNew: 'New conversation', slashCompact: 'Compact the conversation: the agent sums it up and goes on from the summary', slashEffort: 'Answer effort: pick a level', slashKeys: '↑↓ choose · Enter or Tab runs · Esc closes · ⌘K or Ctrl+K for all commands', slashNoAsk: 'The agents are not asking anything now', slashNothingToCopy: 'Nothing to copy yet', paletteLabel: 'Commands', paletteSkill: 'Skill', slashAria: 'Commands',
     effort: 'Effort', effortHint: 'Higher effort means more thorough answers, but takes longer and uses your limits faster.', effortAuto: 'Auto', effortAutoHint: 'The model decides', effortMaxHint: '3.5× or more usage', moreModels: 'More models', modelDefaultHint: 'The default model of the connection',
     efforts: { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra', max: 'Max' },
     tab: 'Chat', hide: 'Hide the chat',
@@ -1197,8 +1197,8 @@ const en: Dict = {
     rejected: (title) => `Rejected: ${title}`,
   },
   palette: {
-    label: 'Find anything', placeholder: 'Find a task, page, screen, setting or command',
-    groups: { recent: 'Recent', tasks: 'Tasks', pages: 'Knowledge pages', screens: 'Screens', settings: 'Settings', pipelines: 'Pipelines', agents: 'Agents', chat: 'Chat commands', commands: 'Commands' },
+    label: 'Find anything', placeholder: 'Find a task, conversation, page, screen or setting; / for skills',
+    groups: { recent: 'Recent', tasks: 'Tasks', conversations: 'Conversations', pages: 'Knowledge pages', screens: 'Screens', settings: 'Settings', pipelines: 'Pipelines', agents: 'Agents', chat: 'Chat commands', skills: 'Skills and agent commands' },
     open: 'Open', run: 'Run', write: 'Write in the chat', archived: 'Archived', screenAbout: 'Screen of this project',
   },
   keysHelp: {
