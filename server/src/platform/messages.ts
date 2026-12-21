@@ -1328,6 +1328,7 @@ export interface Messages {
   localJobNotFound: string;
   localJobNotPaused: string;
   localModelBusy: string;
+  localJobBusy: (kind: string, target: string) => string;
   localNoEngineChoice: string;
   localNoEngine: string;
   localNoRecommendation: string;
