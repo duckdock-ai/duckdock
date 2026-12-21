@@ -9,7 +9,7 @@ type Node = JsonNode;
 export interface Found { dialect: Dialect; manifest: Node | null }
 export interface Named { name: string; description: string }
 export interface McpServer { name: string; kind: 'stdio' | 'http' | 'sse' | 'ws'; target: string }
-export interface HookLine { event: string; matcher: string; command: string }
+export interface HookLine { event: string; matcher: string; command: string; runs: boolean; timeout: number; async: boolean }
 export interface Contents {
   name: string; version: string; description: string;
   skills: Named[]; commands: Named[]; agents: Named[]; hooks: HookLine[]; mcp: McpServer[];
@@ -110,17 +110,22 @@ function commandFiles(dir: string, extensions: string[], prefix = ''): { path: s
   });
 }
 
+export function commandFilesOf(folder: string, dialect: Dialect, manifest: Node | null): { path: string; name: string }[] {
+  const given = manifest?.commands;
+  if (isNode(given)) return [];
+  const listed = listedPaths(folder, given);
+  return listed.length ? listed.flatMap((full) => (isDir(full) ? commandFiles(full, COMMAND_EXTENSIONS[dialect]) : [{ path: full, name: basename(full, extname(full)) }])) : commandFiles(join(folder, 'commands'), COMMAND_EXTENSIONS[dialect]);
+}
+
 function commandsOf(folder: string, dialect: Dialect, manifest: Node | null): Named[] {
   const given = manifest?.commands;
   if (isNode(given)) return Object.entries(given).map(([name, spec]) => ({ name, description: isNode(spec) ? text(spec.description) : '' }));
-  const listed = listedPaths(folder, given);
-  const files = listed.length ? listed.flatMap((full) => (isDir(full) ? commandFiles(full, COMMAND_EXTENSIONS[dialect]) : [{ path: full, name: basename(full, extname(full)) }])) : commandFiles(join(folder, 'commands'), COMMAND_EXTENSIONS[dialect]);
-  return files.map((file) => describedFile(file.path, file.name));
+  return commandFilesOf(folder, dialect, manifest).map((file) => describedFile(file.path, file.name));
 }
 
 const AGENT_EXTENSIONS = new Set(['.md', '.mdc', '.markdown']);
 const agentFilesIn = (dir: string): string[] => (isDir(dir) ? readdirSync(dir).map((entry) => join(dir, entry)).flatMap((path) => (isFile(path) && AGENT_EXTENSIONS.has(extname(path)) ? [path] : isFile(join(path, FOLDER_AGENT)) ? [join(path, FOLDER_AGENT)] : [])) : []);
-const agentName = (path: string): string => (basename(path) === FOLDER_AGENT ? basename(dirname(path)) : basename(path, extname(path)).replace(AGENT_SUFFIX, ''));
+export const agentName = (path: string): string => (basename(path) === FOLDER_AGENT ? basename(dirname(path)) : basename(path, extname(path)).replace(AGENT_SUFFIX, ''));
 
 export function agentFiles(folder: string, manifest: Node | null): string[] {
   const listed = listedPaths(folder, manifest?.agents);
@@ -137,7 +142,10 @@ export function hookFileOf(folder: string, dialect: Dialect, manifest: Node | nu
   return own && isFile(join(folder, own)) ? join(folder, own) : join(folder, 'hooks', 'hooks.json');
 }
 
-function hooksOf(folder: string, dialect: Dialect, manifest: Node | null): { lines: HookLine[]; cursor: boolean } {
+const COMMAND_HOOK = 'command';
+const secondsOf = (value: unknown): number => (typeof value === 'number' && value > 0 ? value : 0);
+
+export function hooksOf(folder: string, dialect: Dialect, manifest: Node | null): { lines: HookLine[]; cursor: boolean } {
   const given = manifest?.hooks;
   const file = hookFileOf(folder, dialect, manifest);
   const read = isNode(given) ? { hooks: given } : file ? readJsonFile(file) : null;
@@ -146,8 +154,8 @@ function hooksOf(folder: string, dialect: Dialect, manifest: Node | null): { lin
   const lines = Object.entries(events).flatMap(([event, groups]) => (Array.isArray(groups) ? groups : []).flatMap((group: unknown) => {
     if (!isNode(group)) return [];
     const matcher = text(group.matcher);
-    if (typeof group.command === 'string') return [{ event, matcher, command: group.command }];
-    return (Array.isArray(group.hooks) ? group.hooks : []).filter(isNode).map((hook) => ({ event, matcher, command: text(hook.command) || text(hook.url) || text(hook.type) }));
+    if (typeof group.command === 'string') return [{ event, matcher, command: group.command, runs: false, timeout: 0, async: false }];
+    return (Array.isArray(group.hooks) ? group.hooks : []).filter(isNode).map((hook) => ({ event, matcher, command: text(hook.command) || text(hook.url) || text(hook.type), runs: (text(hook.type) || COMMAND_HOOK) === COMMAND_HOOK && !!text(hook.command), timeout: secondsOf(hook.timeout), async: hook.async === true }));
   }));
   return { lines, cursor };
 }

@@ -2,11 +2,12 @@ import { afterAll, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { asClaude, contentsOf, findManifest, settingsSchemaOf } from '../src/plugins/standard/formats.js';
+import { asClaude, contentsOf, findManifest, settingsSchemaOf, type HookLine } from '../src/plugins/standard/formats.js';
 import { fieldsOf } from '../src/platform/fields.shared.js';
 import { describedOf } from '../src/plugins/described.js';
 
 const made: string[] = [];
+const shownHook = ({ event, matcher, command }: HookLine) => ({ event, matcher, command });
 afterAll(() => { for (const one of made) rmSync(one, { recursive: true, force: true }); });
 function folder(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'duckdock-plugin-'));
@@ -31,7 +32,7 @@ test('a Claude Code plugin is read with its skills, commands, agents, hooks and 
   expect(contents.skills).toEqual([{ name: 'tidy', description: 'Tidy imports' }]);
   expect(contents.commands).toEqual([{ name: 'frontend:component', description: 'Make a component' }]);
   expect(contents.agents).toEqual([{ name: 'critic', description: 'Finds faults' }]);
-  expect(contents.hooks).toEqual([{ event: 'PreToolUse', matcher: 'Bash', command: '${CLAUDE_PLUGIN_ROOT}/check.sh' }]);
+  expect(contents.hooks.map(shownHook)).toEqual([{ event: 'PreToolUse', matcher: 'Bash', command: '${CLAUDE_PLUGIN_ROOT}/check.sh' }]);
   expect(contents.mcp).toEqual([{ name: 'github', kind: 'http', target: 'https://api.example.com/mcp' }]);
 });
 
@@ -103,7 +104,7 @@ test('a hook keeps the matcher it runs for', () => {
     '.claude-plugin/plugin.json': JSON.stringify({ name: 'watch' }),
     'hooks/hooks.json': JSON.stringify({ hooks: { PostToolUse: [{ matcher: '^(Bash|exec)$', hooks: [{ type: 'command', command: 'node after.mjs' }] }], SessionStart: [{ hooks: [{ type: 'command', command: 'node start.mjs' }] }] } }),
   });
-  expect(contentsOf(root, findManifest(root), 'watch').hooks).toEqual([
+  expect(contentsOf(root, findManifest(root), 'watch').hooks.map(shownHook)).toEqual([
     { event: 'PostToolUse', matcher: '^(Bash|exec)$', command: 'node after.mjs' },
     { event: 'SessionStart', matcher: '', command: 'node start.mjs' },
   ]);
@@ -149,7 +150,7 @@ test('an Antigravity plugin is read from its own folder, with folder agents, roo
   expect(found.dialect).toBe('antigravity');
   const contents = contentsOf(root, found, 'folder');
   expect([contents.name, contents.skills.map((one) => one.name), contents.agents.map((one) => one.name).sort()]).toEqual(['grav', ['fly'], ['navigator', 'pilot']]);
-  expect(contents.hooks).toEqual([{ event: 'SessionStart', matcher: '', command: 'echo hi' }]);
+  expect(contents.hooks.map(shownHook)).toEqual([{ event: 'SessionStart', matcher: '', command: 'echo hi' }]);
   expect(contents.mcp).toEqual([{ name: 'maps', kind: 'stdio', target: 'maps-mcp' }]);
   asClaude(root, found, contents);
   const claude = JSON.parse(readFileSync(join(root, '.claude-plugin/plugin.json'), 'utf8'));

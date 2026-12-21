@@ -313,9 +313,9 @@ export const standardRemove = define({
 const enabledFor = (projectId: string, trying: string[] = []): Installed[] => installedPlugins().filter((one) => (trying.includes(one.id) || (one.enabled && (one.projects === ALL || one.projects.includes(projectId)))) && existsSync(one.path));
 export const enabledPluginPaths = (projectId: string, trying: string[] = []): string[] => enabledFor(projectId, trying).map((one) => one.path);
 const LOCAL_PLUGIN = 'inline';
-export function pluginRunParts(projectId: string): RunParts {
-  const parts = enabledFor(projectId).map((one) => runPartsOf(one.path, join(HOME(), 'data', safe(one.id)), { ...one.settings, ...secretsOf(one.secrets) }));
-  return { skills: parts.flatMap((part) => part.skills), mcp: Object.assign({}, ...parts.map((part) => part.mcp)) };
+export function pluginRunParts(projectId: string, trying: string[] = []): RunParts {
+  const parts = enabledFor(projectId, trying).map((one) => runPartsOf(one.path, join(HOME(), 'data', safe(one.id)), { ...one.settings, ...secretsOf(one.secrets) }));
+  return { skills: parts.flatMap((part) => part.skills), commands: parts.flatMap((part) => part.commands), agents: parts.flatMap((part) => part.agents), hooks: parts.flatMap((part) => part.hooks), mcp: Object.assign({}, ...parts.map((part) => part.mcp)) };
 }
 
 export function pluginConfigsFor(projectId: string, trying: string[] = []): Record<string, { options: Record<string, unknown> }> {

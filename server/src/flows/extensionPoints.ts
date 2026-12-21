@@ -3,6 +3,7 @@ import type { ToolContext } from '../knowledge/memory.js';
 import type { McpTool } from './bridge.js';
 import type { Task } from '../db.js';
 import { m } from '../platform/i18n.js';
+import { NO_PLUGIN_PARTS, type PluginParts } from '../agents/adapters/pluginParts.js';
 
 export interface ToolCall { tool: string; input: Record<string, unknown>; agent: string; who: 'task' | 'lead'; project_id: string; task_id: string | null }
 export type ToolVerdict = { allow: true } | { allow: false; reason: string };
@@ -45,11 +46,14 @@ async function checked(guard: (call: ToolCall) => Promise<ToolVerdict>, call: To
 }
 export const extensionFlowProblems = (draft: FlowDraft): string[] => flowChecks.flatMap((check) => check(draft));
 export const extensionRunTools = (ctx: ToolContext): McpTool<ToolContext>[] => runToolSources.flatMap((source) => source(ctx));
+const joinedParts = (a: PluginParts = NO_PLUGIN_PARTS, b: PluginParts = NO_PLUGIN_PARTS): PluginParts => ({
+  skills: [...a.skills, ...b.skills], commands: [...a.commands, ...b.commands], agents: [...a.agents, ...b.agents], hooks: [...a.hooks, ...b.hooks], mcp: { ...a.mcp, ...b.mcp },
+});
 export const extensionRunParts = (projectId: string): RunParts => runPartSources.reduce<RunParts>((all, source) => {
   const parts = source(projectId);
   return {
     plugins: [...(all.plugins ?? []), ...(parts.plugins ?? [])],
     pluginConfigs: { ...all.pluginConfigs, ...parts.pluginConfigs },
-    pluginParts: { skills: [...(all.pluginParts?.skills ?? []), ...(parts.pluginParts?.skills ?? [])], mcp: { ...all.pluginParts?.mcp, ...parts.pluginParts?.mcp } },
+    pluginParts: joinedParts(all.pluginParts, parts.pluginParts),
   };
 }, {});
