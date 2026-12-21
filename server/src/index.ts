@@ -13,7 +13,7 @@ import { flowChartDraw } from './flows/chartCommands.js';
 import { projectAnalyse } from './tasks/analysis.js';
 import { modelCharts, modelCheck, modelInstall, modelReview, modelToolState, taskChangeMap, taskPlan } from './models/modelCommands.js';
 import { taskCodeReach } from './tasks/overlapCommands.js';
-import { mapArea, mapBuild, mapDiff, mapExplain, mapImpact, mapPath, mapSearch, mapSeen, mapStatus, projectCodeWhole } from './map/mapCommands.js';
+import { mapArea, mapBuild, mapDiagram, mapDiff, mapExplain, mapFlows, mapImpact, mapPath, mapSearch, mapSeen, mapStatus, projectCodeWhole } from './map/mapCommands.js';
 import { startMapUpdates } from './map/mapQueue.js';
 import { diagramCreate, diagramsOfTask } from './knowledge/diagramCommands.js';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -214,6 +214,8 @@ app.post('/api/projects/:id/map/build', (c) => command(c, mapBuild, { project_id
 app.get('/api/projects/:id/map/search', (c) => command(c, mapSearch, { project_id: c.req.param('id'), query: c.req.query('q') ?? '', limit: MAP_SEARCH_SHOWN, budget: MAP_SEARCH_BUDGET, strong: true }));
 app.get('/api/projects/:id/map/explain', (c) => command(c, mapExplain, { project_id: c.req.param('id'), node: c.req.query('node') ?? '' }));
 app.get('/api/projects/:id/map/area', (c) => command(c, mapArea, { project_id: c.req.param('id'), area: c.req.query('area') ?? '' }));
+app.get('/api/projects/:id/map/flows', (c) => command(c, mapFlows, { project_id: c.req.param('id') }));
+app.post('/api/projects/:id/map/diagram', async (c) => command(c, mapDiagram, { ...(await body(c)), project_id: c.req.param('id') }));
 app.get('/api/projects/:id/map/diff', (c) => command(c, mapDiff, { project_id: c.req.param('id'), ids: true }));
 app.post('/api/projects/:id/map/seen', (c) => command(c, mapSeen, { project_id: c.req.param('id') }));
 app.get('/api/projects/:id/map/path', (c) => command(c, mapPath, { project_id: c.req.param('id'), from: c.req.query('from') ?? '', to: c.req.query('to') ?? '', directed: c.req.query('directed') !== String(false) }));

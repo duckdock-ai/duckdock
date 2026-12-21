@@ -67,6 +67,11 @@ export interface Messages {
   mapPlaceMissing: (place: string) => string;
   mapImpactNoTargets: string;
   mapNothingSeen: string;
+  mapDiagramNote: (head: string) => string;
+  mapDiagramUses: (n: number) => string;
+  mapDiagramOutside: string;
+  mapDiagramTitle: (kind: 'areas' | 'groups' | 'area' | 'flow', name: string) => string;
+  mapDiagramMissing: (target: string) => string;
   mapNotBuilt: string;
   viewMissing: string;
   viewNoProperty: (name: string, known: string) => string;
