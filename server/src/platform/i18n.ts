@@ -1304,6 +1304,8 @@ The version pull request may be merged only when its checks are green on a head 
   toolServerNeedsAuth: 'The service requires sign-in. Add a token to the headers or variables.',
   toolServerFields: 'A name and an address or command are required',
   connectionNotFound: 'Connection not found',
+  connectionNoProperties: 'This connection runs through its own program, which decides what its models can do',
+  connectionNoModel: (model) => `The connection has no model ${model}`,
   localNoSpace: (needed, free) => `Not enough disk space: the download needs ${needed} free, and the disk that holds DuckDock's data has ${free}.`,
   localDamaged: 'The file arrived damaged or changed on the server, so it was deleted. Download it again.',
   localNetwork: (host, tries) => `Could not reach ${host} after ${tries} tries. Check the connection and resume: the part already downloaded is kept.`,

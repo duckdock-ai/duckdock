@@ -1,6 +1,6 @@
 import type { ModelPort, TurnEvent, TurnRequest } from './adapters/duckdock/transcript.js';
 import type { ModelShape } from './modelEffort.js';
-import { forgetProfile, grownWindow, limitsOf, modelProfile, type ModelPlace } from './modelLimits.js';
+import { forgetProfile, grownWindow, limitsOf, modelProfile, modelProperties, type ModelPlace } from './modelLimits.js';
 import { steadyTurn, type Quiet } from './modelRetry.js';
 
 export type ShapedTurn = (request: TurnRequest, output: number, quiet: Quiet, shape: ModelShape) => AsyncGenerator<TurnEvent>;
@@ -17,5 +17,6 @@ export function modelPort(place: ModelPlace, turn: ShapedTurn): ModelPort {
       forgetProfile(place, model);
       return limitsOf(await modelProfile(place, model));
     },
+    properties: (model) => modelProperties(place, model),
   };
 }

@@ -9,7 +9,7 @@ import { CommandError, define, mayManage, run, type Actor } from '../platform/co
 import { m } from '../platform/i18n.js';
 import { machineFacts, nvidiaDriver } from '../platform/machine.js';
 import { whenServerStops } from '../platform/serverStop.js';
-import { LOCAL_ENGINE, settingValue } from '../settings/config.js';
+import { LOCAL_ENGINE, MODEL_ROLES, settingValue } from '../settings/config.js';
 import { registerWindowGrower } from '../agents/modelLimits.js';
 import { LOCAL_CATALOG } from './catalog.js';
 import { growLocal } from './growth.js';
@@ -17,10 +17,11 @@ import { download } from './download.js';
 import { chooseBackends, ENGINE_LOCK, installedEngine, installEngine, type Engine } from './engine.js';
 import { listJobs, registerRunner, startJob, type JobControl } from './jobs.js';
 import { localCatalog } from './localCommands.js';
+import type { LocalServer } from './local.shared.js';
 import { modelSources } from './models.js';
 import { ladder } from './fit.js';
 import { partialsDir, runtimesDir } from './localHome.js';
-import { planModels, readDecisions, setWindowOverride, writePresets } from './presets.js';
+import { planModels, readDecisions, setWindowOverride, windowOverrides, writePresets } from './presets.js';
 import { routerJson, serverKey, serverLoads, serverView, startEngineServer, stopEngineServer, touch, unloadModel } from './server.js';
 
 const CONNECTION_NAME = 'This computer';
@@ -104,12 +105,15 @@ export const localServer = define({
   effect: 'read',
   description: 'The local engine now: off, starting, running or failed (with the reason), its address, the pinned engine release and build it runs, each downloaded model with the context window it starts with, whether part of it runs from RAM, whether it is loaded in memory right now, and for a model loading into memory the stage and percent.',
   input: z.object({}),
-  run: async () => {
+  run: async (): Promise<LocalServer> => {
     const view = serverView();
     const listed = routerModels.safeParse(await routerJson('/models'));
     const loaded = new Map(listed.success ? listed.data.data.map((one) => [one.id, one.status?.value ?? 'unknown']) : []);
-    const models = (await readDecisions()).map((one) => ({ ...one, state: loaded.get(one.id) ?? 'unloaded' }));
-    return { ...view, release: ENGINE_LOCK.tag, connection_id: (await savedConnection()) || null, models, loading: serverLoads() };
+    const chosen = await windowOverrides();
+    const models = (await readDecisions()).map((one) => ({ ...one, state: loaded.get(one.id) ?? 'unloaded', steps: ladder(one.native), chosen: chosen[one.id] ?? null }));
+    const connection_id = (await savedConnection()) || null;
+    const chat_model = connection_id && settingValue(MODEL_ROLES.lead.connection) === connection_id ? settingValue(MODEL_ROLES.lead.model) || null : null;
+    return { ...view, release: ENGINE_LOCK.tag, connection_id, chat_model, models, loading: serverLoads() };
   },
 });
 

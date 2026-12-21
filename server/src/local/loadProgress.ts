@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { readJson } from '../platform/stored.js';
+import type { LocalLoading } from './local.shared.js';
 
 export const TEXT_STAGE_SHARE = 0.85;
 export const STALE_LOAD_MS = 120_000;
@@ -9,7 +10,7 @@ const LOAD_EVENTS = new Set(['status_change', 'model_status']);
 
 const eventShape = z.object({ model: z.string(), event: z.string(), data: z.object({ status: z.string().optional(), progress: z.object({ stages: z.array(z.string()).optional(), current: z.string().optional(), value: z.number().optional() }).optional() }).optional() });
 
-export interface Loading { stage: string; percent: number | null; at: number }
+export type Loading = LocalLoading;
 
 export function compositePercent(stages: string[], current: string, value: number): number {
   const clamp = (x: number) => Math.max(0, Math.min(PERCENT, Math.round(x * PERCENT)));
@@ -24,18 +25,26 @@ export function compositePercent(stages: string[], current: string, value: numbe
   return clamp(value);
 }
 
-export function applyEvent(snapshot: Map<string, Loading>, line: string, now: number): void {
-  if (!line.startsWith('data:')) return;
+type LoadEvent = z.infer<typeof eventShape>;
+
+function loadingEvent(snapshot: Map<string, Loading>, event: LoadEvent, now: number): boolean {
+  const progress = event.data?.progress;
+  const known = progress?.current && progress.value !== undefined ? compositePercent(progress.stages ?? [], progress.current, progress.value) : null;
+  const before = snapshot.get(event.model);
+  const next = { stage: progress?.current ?? '', percent: known ?? before?.percent ?? null, at: now };
+  snapshot.set(event.model, next);
+  return before?.percent !== next.percent || before.stage !== next.stage;
+}
+
+export function applyEvent(snapshot: Map<string, Loading>, line: string, now: number): boolean {
+  if (!line.startsWith('data:')) return false;
   const event = readJson(line.slice('data:'.length).trim(), eventShape);
-  if (!event) return;
-  const status = event.data?.status ?? '';
-  if (LOAD_EVENTS.has(event.event) && status === 'loading') {
-    const progress = event.data?.progress;
-    const known = progress?.current && progress.value !== undefined ? compositePercent(progress.stages ?? [], progress.current, progress.value) : null;
-    snapshot.set(event.model, { stage: progress?.current ?? '', percent: known ?? snapshot.get(event.model)?.percent ?? null, at: now });
-    return;
-  }
-  if (LOAD_EVENTS.has(event.event) || event.event === 'model_remove') snapshot.delete(event.model);
+  if (!event) return false;
+  const statusEvent = LOAD_EVENTS.has(event.event);
+  if (statusEvent && event.data?.status === 'loading') return loadingEvent(snapshot, event, now);
+  if (!statusEvent && event.event !== 'model_remove') return false;
+  snapshot.delete(event.model);
+  return true;
 }
 
 export function freshLoads(snapshot: Map<string, Loading>, now: number): Record<string, Loading> {
@@ -43,7 +52,9 @@ export function freshLoads(snapshot: Map<string, Loading>, now: number): Record<
   return Object.fromEntries(snapshot);
 }
 
-export async function watchLoads(url: string, key: string, snapshot: Map<string, Loading>, signal: AbortSignal): Promise<void> {
+export interface LoadWatch { snapshot: Map<string, Loading>; changed: () => void }
+
+export async function watchLoads(url: string, key: string, { snapshot, changed }: LoadWatch, signal: AbortSignal): Promise<void> {
   const answer = await fetch(url, { headers: { authorization: `Bearer ${key}`, accept: 'text/event-stream' }, signal });
   const reader = answer.body?.getReader();
   if (!answer.ok || !reader) return;
@@ -55,7 +66,7 @@ export async function watchLoads(url: string, key: string, snapshot: Map<string,
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split('\n');
     buffer = lines.pop() ?? '';
-    for (const line of lines) applyEvent(snapshot, line.trim(), Date.now());
+    for (const line of lines) if (applyEvent(snapshot, line.trim(), Date.now())) changed();
   }
   snapshot.clear();
 }

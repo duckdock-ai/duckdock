@@ -1,3 +1,4 @@
+import type { ModelProperties } from '../../modelProperties.shared.js';
 import type { Effort } from '../../../platform/effort.shared.js';
 
 export interface Picture { type: string; data: string }
@@ -54,6 +55,7 @@ export interface ModelPort {
   limits(model: string): Promise<ModelLimits>;
   turn(request: TurnRequest, output: number): AsyncIterable<TurnEvent>;
   grow?(model: string): Promise<ModelLimits | null>;
+  properties?(model: string): Promise<ModelProperties>;
 }
 
 export const textOf = (message: Message): string => message.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n').trim();
