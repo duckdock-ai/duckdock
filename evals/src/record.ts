@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { queueShape } from './lib/queue.js';
 
 export const spendShape = z.object({ runs: z.number(), fresh_in: z.number(), cache_read: z.number(), cache_write: z.number(), cache_write_hour: z.number(), out: z.number(), weighted: z.number(), run_s: z.number() });
 export type Spend = z.infer<typeof spendShape>;
@@ -54,6 +55,7 @@ export const recordShape = z.object({
   contexts: z.record(z.string(), contextShape).default({}),
   lessons: lessonsShape.default(noLessons),
   drafts: z.array(draftCallShape).default([]),
+  queue: queueShape.nullable().default(null),
 });
 export type CellRecord = z.infer<typeof recordShape>;
 

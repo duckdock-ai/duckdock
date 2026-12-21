@@ -58,6 +58,21 @@ published repository leaves `evals/results/` out.
   then the model is asked six questions with the compacted context and, as the baseline, with the whole
   history; the answers are graded by the fact's exact sign. `bun run eval:recall -- --model=qwen3:1.7b
   --trials=3` runs it for free on a local Ollama model (`--base-url` for another OpenAI-compatible server).
+- `src/queue/` — the `queue` suite (`--suite=evals/src/queue/index.ts`): one request in chat that the lead agent
+  should split into twenty tasks on a small repository written out in full: fourteen independent functions (eight of
+  them share two files), and two chains that wait for each other (`slugify` → `urlFor` → `feedLink`,
+  `config` → `address` and `baseUrl`), where a dependent task started too early fails its own test. The
+  project's pipeline is a small change (work, check, a person, merge) and the conversation runs in Do. Every cell
+  records the queue (`queue` in the record, a table in the readout, `src/lib/queue.ts`): tasks made and done, the
+  dependencies checked and every task that started before a task it needs was done (from the runs and the steps),
+  merge conflicts and how many the agent settled, the person's questions, the For me items by kind and those that
+  need more than accepting, besides the wall time and tokens every record has. It passes when at least fifteen
+  tasks are made, the chains wait, all twenty functions work on the base branch, no dependency is broken, no
+  conflict is left to the person and the person is asked beyond accepting at most twice. With `--scripted` the
+  scripted model plays both the lead agent (its `create_task` calls name earlier tasks by title as `{{task:…}}`,
+  replaced by their ids from the tool results) and every worker; the grader and the measures are checked in
+  `server/test/evalQueue.test.ts`. On a real model it is paid and runs only with the owner's consent:
+  `bun evals/src/worker.ts --arm=a --checkout=<dir> --runtime=claude-code --model=haiku --suite=evals/src/queue/index.ts --task=queue-twenty-tasks --rep=1 --out=<file.json>`.
 - `src/mechanics/` — a keyless example suite: a small repository written out in full, played by a
   scripted model (`src/lib/scriptedModel.ts`, the Anthropic messages API on a local port) that reads,
   edits and runs the tests through DuckDock's own runtime. It says nothing about quality; it shows the
