@@ -18,6 +18,7 @@ import { editSection, foundByMeaning, outline, readEntry, readSection } from '..
 import { placeMemory } from '../db.js';
 import { overRate, RPC_UNAUTHORIZED, serveMcp, type McpTool } from '../flows/bridge.js';
 import { HTTP } from '../platform/http.js';
+import { mapTools } from './operatorMap.js';
 
 const DIFF_LIMIT = 20000;
 const EVENTS_DEFAULT = 15;
@@ -104,6 +105,7 @@ export const operatorTools: McpTool<Outside>[] = [
     run: ({ id, parent }) => { const e = getMemory(str(id)); if (!e) return m().memoryNotFound; placeMemory(e.id, { parent_id: str(parent) || null }); return `moved ${e.id}`; } },
   { name: 'memory_edit_section', effect: 'write', description: 'Rewrite one section of a memory entry and leave the rest untouched. `section` is an id from memory_read with outline: true; to add a section omit it and pass `heading`.', inputSchema: obj({ id: S, section: S, heading: S, body: S }, ['id', 'body']),
     run: ({ id, section, heading, body }, author) => { const e = getMemory(str(id)); if (!e) return m().memoryNotFound; return editSection({ projectId: e.project_id, taskId: null, author: author.name, origin: 'agent' }, e.id, str(section) || undefined, str(heading) || undefined, { body: String(body ?? '') }); } },
+  ...mapTools(project),
 ];
 
 const KEY_HASH = 'operator_key_hash';
