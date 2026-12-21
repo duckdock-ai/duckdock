@@ -60,7 +60,7 @@ const leadCase = (one: LeadCase): BatteryTask => ({
   knowledge: [], pipelines: [], routeOnly: !one.draftOnly, ...(one.draftOnly ? { draftOnly: true } : { leadOnly: true }), timeoutMs: TIMEOUT_MINUTES * MINUTE_MS,
   ...(one.setUp ? { setUp: one.setUp } : {}),
   script: [readTurn(one.needed), ...one.act, lastWord],
-  reference: { edits: [], context: { drafts: one.drafts ?? [], made: { tasks: [], calls: one.lines ?? [], held: [{ id: 't-seeded', title: SEEDED_TASK, kind: 'task' }], schedules: [] }, calls: [{ who: 'lead', tool: 'skill_read', input: { name: one.needed.skill, file: `references/${one.needed.file}` } }] } },
+  reference: { edits: [], context: { drafts: one.drafts ?? [], made: { tasks: [], calls: one.lines ?? [], held: [{ id: 't-seeded', title: SEEDED_TASK, kind: 'task' }], schedules: [], proposed: [] }, calls: [{ who: 'lead', tool: 'skill_read', input: { name: one.needed.skill, file: `references/${one.needed.file}` } }] } },
   async grade(context) {
     const score = tally();
     scoreRead(score, context, one.needed);

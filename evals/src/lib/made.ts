@@ -17,6 +17,10 @@ const chatRow = z.object({ text: z.string() });
 const ids = z.array(z.string());
 const triggerRow = z.object({ pipeline_id: z.string().nullable(), agent_id: z.string().nullable().optional() });
 const projectRow = z.object({ pipeline_id: z.string().nullable() });
+const projectName = z.object({ id: z.string(), name: z.string() });
+const PROPOSED_COMMAND = 'task.create';
+const proposedInput = z.object({ project_id: z.string().optional(), title: z.string().default(''), description: z.string().default(''), kind: z.string().default('task'), parent_id: z.string().nullable().optional(), needs: z.array(z.string()).default([]), agent_id: z.string().nullable().optional(), pipeline: z.string().nullable().optional(), follow_up: z.string().optional(), pages: z.array(z.string()).default([]), changes_files: z.boolean().optional() });
+const proposalText = z.object({ items: z.array(z.object({ command: z.string(), input: z.unknown() })) });
 
 type Agent = z.infer<typeof agentRow>;
 type Pipeline = z.infer<typeof pipelineRow>;
@@ -34,6 +38,29 @@ function routeOf(task: { pipeline_id: string | null; agent_id?: string | null | 
   const agent = agents.find((a) => a.id === task.agent_id);
   const writes = agent ? agent.read_only !== 1 : false;
   return { writes, delivers: writes, route: agent?.name ?? '' };
+}
+
+function jsonOf(text: string): unknown {
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+function proposedRoute(input: z.infer<typeof proposedInput>, agents: Agent[], pipelines: Pipeline[]) {
+  const pipeline = pipelines.find((p) => p.id === input.pipeline || p.name === input.pipeline);
+  if (pipeline || input.agent_id) return routeOf({ pipeline_id: pipeline?.id ?? null, agent_id: input.agent_id ?? null }, agents, pipelines);
+  return { writes: input.changes_files === true, delivers: input.changes_files === true, route: '' };
+}
+
+function proposedTasks(texts: string[], home: string, projects: z.infer<typeof projectName>[], agents: Agent[], pipelines: Pipeline[]): MadeTask[] {
+  const items = texts.flatMap((text) => { const read = proposalText.safeParse(jsonOf(text)); return read.success ? read.data.items : []; });
+  return items.filter((item) => item.command === PROPOSED_COMMAND).flatMap((item, at) => {
+    const read = proposedInput.safeParse(item.input);
+    if (!read.success) return [];
+    const input = read.data;
+    return [{
+      id: `proposed-${at}`, project: projects.find((p) => p.id === input.project_id)?.name ?? home, title: input.title, description: input.description, kind: input.kind, parent: input.parent_id ?? null, needs: input.needs,
+      ...proposedRoute(input, agents, pipelines), started: false, followUp: (input.follow_up ?? '').trim() !== '', pages: input.pages.length, changesFiles: input.changes_files ?? null,
+    }];
+  });
 }
 
 function changesFilesOf(details: string[]): boolean | null {
@@ -61,8 +88,11 @@ export function madeIn(home: string, projectId: string, since: number, seen: { s
       changesFiles: changesFilesOf(events.filter((e) => e.task_id === t.id).map((e) => e.detail)),
     }));
     const calls = all(chatRow, "SELECT text FROM chat WHERE project_id = ? AND role = 'tool' AND ts >= ? ORDER BY id", projectId, since).map((row) => row.text);
+    const projects = all(projectName, 'SELECT id, name FROM projects');
+    const proposals = all(chatRow, "SELECT text FROM chat WHERE project_id = ? AND role = 'proposal' AND ts >= ? ORDER BY id", projectId, since).map((row) => row.text);
     const fallback = all(projectRow, 'SELECT pipeline_id FROM projects WHERE id = ?', projectId)[0]?.pipeline_id ?? null;
     const schedules = all(triggerRow, 'SELECT * FROM triggers WHERE project_id = ?', projectId).map((t) => routeOf(t.pipeline_id || t.agent_id ? t : { pipeline_id: fallback }, agents, pipelines));
-    return { schedules, tasks: made, calls, held: tasks.filter((t) => seen.before.has(t.id)).map((t) => ({ id: t.id, title: t.title, kind: t.kind })) };
+    const home = projects.find((p) => p.id === projectId)?.name ?? '';
+    return { schedules, tasks: made, proposed: proposedTasks(proposals, home, projects, agents, pipelines), calls, held: tasks.filter((t) => seen.before.has(t.id)).map((t) => ({ id: t.id, title: t.title, kind: t.kind })) };
   } finally { db.close(); }
 }
