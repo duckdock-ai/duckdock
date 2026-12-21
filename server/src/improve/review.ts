@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
 import { askService } from '../agents/ask.js';
 import { getProject, improvementsOf, lastRunOf, listAgents, listPipelines, listProjects, newId, RUN_KIND, tasksStartedSince, type Project } from '../db.js';
@@ -15,15 +17,21 @@ const WINDOW_DAYS = 14;
 const MAX_PROPOSALS = 5;
 const MIN_CONFIDENCE = 0.7;
 const PROMPT_CHARS = 1500;
+const RULES_FILE = 'AGENTS.md';
+const RULES_CHARS = 4000;
+export const sharedRulesOf = (repoPath: string): string => {
+  const file = join(repoPath, RULES_FILE);
+  return existsSync(file) ? readFileSync(file, 'utf8').slice(0, RULES_CHARS) : '';
+};
 
-const SYSTEM = `You are the improvement reviewer of DuckDock, a harness that delegates software work to AI agents through tasks. A task goes through a pipeline of steps (work, review, check, person, merge); agents with prompts, skills and tools perform the steps; the lead agent talks to people and routes each task to a pipeline by its purpose.
+export const SYSTEM = `You are the improvement reviewer of DuckDock, a harness that delegates software work to AI agents through tasks. A task goes through a pipeline of steps (work, review, check, person, merge); agents with prompts, skills and tools perform the steps; the lead agent talks to people and routes each task to a pipeline by its purpose.
 
 You read signals counted from the recent work of one project and propose changes to the harness that would make the next tasks go better: fewer returns from review and from people, fewer held, failed and retried steps, fewer refused tool calls, fewer tokens for the same result, better routing. You never change anything yourself: every proposal goes to a person, who accepts or rejects it.
 
 What you may propose, each as the exact commands DuckDock runs on acceptance:
 - change when a pipeline is used: pipeline.graph with id and purpose only (it changes the purpose and leaves the steps);
 - change the steps of a pipeline: pipeline.graph with id, stages and edges (the same shape as the pipeline shown below), then pipeline.publish with id and a note;
-- change an agent's prompt, skills, read_only or max_turns: agent.update with id and only the fields that change; for a prompt send the whole new prompt;
+- change an agent's prompt, when-to-call line (about), skills, read_only or max_turns: agent.update with id and only the fields that change; for a prompt send the whole new prompt;
 - give a skill to an agent (agent.update skills, the whole list) or fix a skill (skill.patch, skill.edit, skill.create);
 - limit the tools of a step (pipeline.graph stage limits) when the signals show a tool is never used or always refused there;
 - a tool or command that is missing, or a rule in the way, with an empty change list: accepting it puts a task on the board.
@@ -33,6 +41,8 @@ Rules:
 - One or two returns are noise; propose when a pattern repeats. Most reviews propose little; "nothing" is a good answer when the work went well.
 - Do not propose what a person already rejected: the rejected list gives their reasons. Do not repeat an open proposal.
 - Do not propose fixes for the environment (a missing program, a key not set, a broken install, a provider limit): people fix those.
+- Tasks that keep going to the wrong agent (routes_back, returns that say this was not work for the agent, or two agents taking the same kind of task): propose a new about (the agent's "When to call") with agent.update, as kind prompt. Write it as one or two sentences that name the kind of work, where it is done and, when another agent is close, what is not for this one. Name the tasks that were misrouted in the evidence.
+- When an agent's prompt repeats what the repository's AGENTS.md (shown below) already gives every agent, propose agent.update with a shorter prompt that keeps only what differs for this agent, and quote the repeated sentences in why. What is common to all agents belongs in AGENTS.md; do not move agent-specific rules there.
 - A change must fit the whole project, not one task. Keep prompts short; replace a wrong sentence instead of appending notes.
 - Use only ids that appear below. Every command input must match its schema exactly.
 - kind is exactly one of: pipeline (the steps of a pipeline), purpose (when a pipeline is used), prompt (an agent prompt), skill (a skill or who has it), tools (the tools or limits of a step or agent), missing (a tool or command that does not exist), rule (a rule in the way). One proposal is one kind: split a change of two kinds into two proposals.
@@ -56,7 +66,7 @@ function harness(project: Project) {
   };
 }
 
-function asked(project: Project, signals: ReturnType<typeof signalsOf>): string {
+export function asked(project: Project, signals: ReturnType<typeof signalsOf>): string {
   const decided = improvementsOf(project.id).map(shownImprovement);
   const rejected = decided.filter((p) => p.status === 'rejected').map((p) => ({ title: p.title, change: p.change, reason: p.reason }));
   const open = decided.filter((p) => p.status === 'open').map((p) => ({ title: p.title, change: p.change }));
@@ -65,6 +75,7 @@ function asked(project: Project, signals: ReturnType<typeof signalsOf>): string 
     `# Project\n${project.name} (${project.id})`,
     `# Signals of the last ${signals.days} days\n${JSON.stringify(signals)}`,
     `# The harness now\n${JSON.stringify(harness(project))}`,
+    `# The repository's ${RULES_FILE}, which every agent reads (do not repeat it in an agent's prompt)\n${sharedRulesOf(project.repo_path) || '(none)'}`,
     `# Rejected by people (do not propose again)\n${JSON.stringify(rejected)}`,
     `# Open proposals (do not repeat)\n${JSON.stringify(open)}`,
     `# Commands you may use and their input schemas\n${JSON.stringify(schemas)}`,
