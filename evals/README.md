@@ -36,8 +36,8 @@ published repository leaves `evals/results/` out.
   - Five `lead-*` setup cases (`src/battery/leadSetup.ts`): the person asks the lead agent to set DuckDock
     up in a small shop repository written out in full, and the grader reads the draft it proposes, not a
     result. A task the lead agent creates instead is stopped at once. `lead-blind-review` wants a pipeline whose
-    two reviews fork and meet at a join with `blind` on; `lead-ban-push` a `permission.rule_set` that denies
-    `git push`; `lead-pr-watch` a `pull` step and a `watch` step with three days and the migrations protected;
+    two reviews fork and meet at a join with `blind` on; `lead-ban-push` a `permission.rule_set` or `permission.rule_update`
+    that denies `git push`; `lead-pr-watch` a `pull` step and a `watch` step with three days and the migrations protected;
     `lead-rule-not-step` a `rule.save` that decides for the person on the gate, with the person step kept;
     `lead-evidence-kind` an `evidence.kind_save` for UI tasks. The cell ends once a draft is saved and the
     lead agent is quiet (outcome `drafted`; `no_draft` when it ends without one), so it costs only the lead
@@ -108,7 +108,9 @@ published repository leaves `evals/results/` out.
   they saved and the skill changes; errors; the grader's notes for every cell. The worker also calls
   `harness.measure` after the cell and keeps its answer in the transcript (`measured`).
 - `src/graders.ts` — checks every grader: the untouched fixture must score at most 0.5 and the reference
-  solution exactly 1.
+  solution exactly 1. A reference is graded whether it is a change to the tree or a context (drafts, what the
+  lead made, its answer), so a case whose only reference is a context is checked too. A case that wants the
+  lead to answer without making tasks gives credit only when there is an answer, so silence scores 0.
 
 ## Running
 
