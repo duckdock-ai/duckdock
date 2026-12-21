@@ -31,6 +31,7 @@ import { skipsDelivery } from '../flows/dispatcher.js';
 import { pipelineEnds, routeChangesFiles } from '../flows/ends.js';
 import { worksAStep } from '../flows/stepPerformer.js';
 import { STEP } from '../shapes/steps.shared.js';
+import { STARTED_ORIGIN } from '../shapes/autonomy.shared.js';
 
 const MAX_CRITERIA = 30;
 const CRITERION_LENGTH = 500;
@@ -98,6 +99,7 @@ function routeFor(project: Project, input: CreateInput, free: boolean): Chosen {
   if (asked || agent) return fitting({ pipeline: asked, agent, typed }, input.changes_files);
   return fitting({ ...fallbackFor(project, pipelines.find((p) => p.id === typed), input.changes_files), typed }, input.changes_files);
 }
+const originOf = (actor: Actor): string => (actor.kind === 'external' && actor.unattended ? STARTED_ORIGIN : actor.kind);
 export function authorFor(actor: Actor): string | undefined {
   if (actor.kind !== 'agent') return signedBy(personOf(actor));
   return actor.taskId ? getTask(actor.taskId)?.author : signedBy();
@@ -195,7 +197,7 @@ export const taskCreate = define({
     const epic = input.kind === 'epic';
     if (epic && (input.parent_id || input.start)) throw new CommandError('invalid', m().epicHoldsOnly);
     const task = createTask({
-      project_id: project.id, title: input.title, description: input.description, kind: input.kind, author: authorFor(actor) ?? '', origin: actor.kind,
+      project_id: project.id, title: input.title, description: input.description, kind: input.kind, author: authorFor(actor) ?? '', origin: originOf(actor),
       parent_id: input.parent_id ? epicFor(input.parent_id) : null,
       pipeline_id: epic ? null : pipeline?.id ?? null, agent_id: epic ? null : agent?.id ?? (pipeline ? null : listAgents()[0]?.id ?? null),
     });

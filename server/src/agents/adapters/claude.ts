@@ -332,6 +332,7 @@ export const claudeCode: AgentRuntime = {
   id: 'claude-code',
   label: 'Claude Code',
   forks: true,
+  guardsEveryCall: true,
   compacts: true,
   available: async () => true,
   meets: () => true,

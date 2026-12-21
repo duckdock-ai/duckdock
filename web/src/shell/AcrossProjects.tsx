@@ -58,7 +58,7 @@ export function AcrossProjects({ state, me, onOpen }: Props) {
   return (
     <Popover content={list} isOpen={open} onOpenChange={setOpen} placement="below" alignment="end">
       <button type="button" className="across-line" aria-label={words.aria(shown.map((kind) => words[kind](total[kind])).join(', '))}>
-        {shown.map((kind) => <span key={kind} className={`across-part ${kind}`}><span className="across-dot" aria-hidden="true" /><span className="across-word">{words[kind](total[kind])}</span><span className="across-num" aria-hidden="true">{total[kind]}</span></span>)}
+        {shown.map((kind) => <span key={kind} className={`across-part ${kind}`}><span className="across-dot" aria-hidden="true" /><span className="across-word">{words[kind](total[kind])}</span><span className="across-short" aria-hidden="true">{words.short[kind](total[kind])}</span></span>)}
         <NavIcon name="down" />
       </button>
     </Popover>

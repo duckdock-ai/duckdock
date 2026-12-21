@@ -128,6 +128,36 @@ the write tools are refused, and writing from the shell is closed by the sandbox
 Any run that may only read, and a step with the limit *no network*, runs isolated even where the project's
 isolation is off: otherwise nothing would enforce it. A run that may only read cannot start processes either.
 
+### On a machine without a system sandbox
+
+Windows has neither `sandbox-exec` nor bubblewrap, and the Docker place doesn't take a Claude subscription
+sign-in. So a step that only reads, such as a Researcher or a Reviewer, would never start there. Instead,
+the first time such a step needs it, DuckDock asks you once:
+
+> On this machine the agent can't be put in a system sandbox; DuckDock will block writes itself.
+
+*Allow for this project* turns on *Read without a system sandbox* for the project
+(the setting `unsandboxed_reads`, in *Project settings › Access and environments*, shown only on
+a machine without a system sandbox). *Stop the task* stops it. Only a person can change it.
+
+With it on, a step that only reads runs, and DuckDock checks each call itself:
+
+- **Writing.** Every tool that changes a file is refused.
+- **The shell** runs on its own only read-only commands inside the project: `ls`, `cat`, `rg`, `grep`,
+  `find` without `-delete` or `-exec`, `git log`, `git diff`, `git show` and the like, joined only by pipes,
+  without redirections, substitutions or flags that write files or start programs. Any other command, a
+  command it can't read, and a path outside the project are asked first, the way a host is.
+- **The network.** The browser, web fetches and searches reach the project's hosts. A new address or a search
+  is asked first, and you can allow it for the task, the project or always for you.
+- **Nobody to ask.** A scheduled task or an autonomous one gets a refusal with the reason in its feed instead
+  of a question. Allow the setting once by hand before a schedule needs it.
+- **Codex** can't have each of its commands checked by DuckDock, so such a step is refused on it. Use the
+  DuckDock runtime or Claude Code.
+- A step limited to this machine and every step that writes still need a system sandbox.
+
+macOS and Linux keep the full sandbox: there the setting changes nothing. Running the shell inside WSL2 or
+Windows Sandbox would give Windows a real sandbox later.
+
 
 ## Processes and checks
 
