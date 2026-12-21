@@ -111,7 +111,7 @@ const strings = (value: unknown): string[] => [...new Set((Array.isArray(value) 
 const reportResult: DockTool = {
   name: 'report_result',
   roles: ['work'],
-  description: 'Hand in finished work, once; list only checks your own tool calls ran. See duckdock-worker handing-in-work.md.',
+  description: 'Hand in finished work, once; list only checks your own tool calls ran. First skill_read name duckdock-worker, file references/handing-in-work.md.',
   inputSchema: {
     type: 'object',
     properties: {

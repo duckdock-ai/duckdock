@@ -132,6 +132,7 @@ const en: Dict = {
     undo: 'Undo',
     sendNow: 'Now',
     accepting: (title) => `Accepting "${title}"`,
+    acceptingMany: (n) => `Accepting ${counted('en', n, { one: 'task', other: 'tasks' })}`,
     httpError: (status) => `Error ${status}`,
     requestTooLarge: (mib) => `The request is larger than ${mib} MiB, so the server did not take it.`,
   },
@@ -1393,6 +1394,13 @@ const en: Dict = {
     rowAria: (repo, number, title) => `Pull request ${repo}#${number}: ${title}`,
   },
   mine: {
+    ready: {
+      badge: 'Ready',
+      line: (n) => `${n} tasks are ready, all green, none touch risky paths`,
+      acceptAll: 'Accept all',
+      review: 'Review one by one',
+      skipped: (n) => `${counted('en', n, { one: 'task', other: 'tasks' })} changed since and still ${n === 1 ? 'waits' : 'wait'} for you`,
+    },
     conflictLine: (landed: string, files: string, more: number, tries: number) => `Conflicts with ${landed || 'what landed'} in ${files}${more ? ` and ${more} more` : ''}.${tries ? ` The agent tried ${counted('en', tries, { one: 'time', other: 'times' })}.` : ''}`,
     resolveYourself: 'Resolve myself', resolveHint: 'Opens the task\'s working copy on this computer: merge the base in, resolve, commit, then run the task again.',
     repeatedLine: (n: number, text: string) => `${counted('en', n, { one: 'time', other: 'times' })} in a row: ${text}`,

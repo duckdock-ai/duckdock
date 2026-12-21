@@ -9,7 +9,7 @@ interface DraftedStep { name: string; type: string; settings: Record<string, str
 
 const drafted = (drafts: DraftCall[], names: string[]) => drafts.filter((one) => names.includes(one.command));
 const textOf = (value: unknown) => JSON.stringify(value ?? '').toLowerCase();
-const recordOf = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {});
+export const recordOf = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {});
 const settingsOf = (value: unknown): Record<string, string> => Object.fromEntries(Object.entries(recordOf(value)).map(([key, v]) => [key, String(v)]));
 function stepsOf(call: DraftCall): DraftedStep[] {
   const steps = call.input.steps;

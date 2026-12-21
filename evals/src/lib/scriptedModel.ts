@@ -8,11 +8,12 @@ const USAGE = { input: 100, output: 10 };
 const PLAIN_ANSWER = 'OK';
 const LAST_WORD = 'Done.';
 const SSE = { 'content-type': 'text/event-stream' };
-const TASK_ID = /^\{\{task:(.+)\}\}$/;
+const NAMED_ID = /^\{\{(?:task|id):(.+)\}\}$/;
 
 const asked = z.object({ stream: z.boolean().optional(), tools: z.array(z.unknown()).optional(), messages: z.array(z.object({ role: z.string(), content: z.unknown() })).default([]) });
 const resultBlock = z.object({ type: z.literal('tool_result'), content: z.union([z.string(), z.array(z.object({ text: z.string().default('') }).loose())]) }).loose();
-const madeTask = z.object({ id: z.string(), title: z.string() }).loose();
+const named = z.union([z.object({ id: z.string(), title: z.string() }).loose().transform((one) => ({ id: one.id, name: one.title })), z.object({ id: z.string(), name: z.string() }).loose()]);
+const namedList = z.union([named.transform((one) => [one]), z.array(z.unknown()).transform((all) => all.flatMap((one) => { const read = named.safeParse(one); return read.success ? [read.data] : []; }))]);
 
 export interface ScriptedModel { url: string; requests: number; stop(): void }
 
@@ -31,15 +32,15 @@ export function tasksSeen(messages: { role: string; content: unknown }[]): Map<s
   const seen = new Map<string, string>();
   for (const one of messages.filter((m) => m.role === 'user')) {
     for (const text of resultTexts(one.content)) {
-      const made = madeTask.safeParse(parsedOr(text));
-      if (made.success) seen.set(made.data.title, made.data.id);
+      const made = namedList.safeParse(parsedOr(text));
+      for (const one of made.success ? made.data : []) seen.set(one.name, one.id);
     }
   }
   return seen;
 }
 
 export function withTaskIds(value: unknown, seen: Map<string, string>): unknown {
-  if (typeof value === 'string') { const title = TASK_ID.exec(value)?.[1]; return title === undefined ? value : seen.get(title) ?? value; }
+  if (typeof value === 'string') { const title = NAMED_ID.exec(value)?.[1]; return title === undefined ? value : seen.get(title) ?? value; }
   if (Array.isArray(value)) return value.map((one) => withTaskIds(one, seen));
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, withTaskIds(one, seen)]));
   return value;

@@ -37,6 +37,7 @@ export interface Dict {
     undo: string;
     sendNow: string;
     accepting: (title: string) => string;
+    acceptingMany: (n: number) => string;
     httpError: (status: number) => string;
     requestTooLarge: (mib: number) => string;
   };
@@ -2484,6 +2485,7 @@ export interface Dict {
     rowAria: (repo: string, number: number, title: string) => string;
   };
   mine: {
+    ready: { badge: string; line: (n: number) => string; acceptAll: string; review: string; skipped: (n: number) => string };
     repeatedLine: (n: number, text: string) => string;
     repeatedHint: string;
     conflictLine: (landed: string, files: string, more: number, tries: number) => string;
