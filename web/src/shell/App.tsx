@@ -7,10 +7,9 @@ import '../flows/Rules';
 import { showTheme } from '../platform/theme';
 import { PluginPage } from '../plugins/PluginPage';
 import { PluginSlot } from '../platform/slots';
-import { isPluginView, overriding, partOf, partView, pluginView, railItems, tabOf, viewTitle } from '../platform/pluginViews';
+import { isPluginView, overriding, partOf, partView, tabOf, viewTitle } from '../platform/pluginViews';
 import type { PageProps } from '../plugins/registry';
 import { PluginActionsProvider } from '../tasks/taskActions';
-import { tabTag, type NavItem } from '../../../server/src/plugins/ui.shared';
 import { exposePluginSdk } from '../plugins/sdk';
 import '../plugins/parts';
 import { usePluginUi } from '../plugins/usePluginUi';
@@ -18,8 +17,6 @@ import { BootScreen } from './BootScreen';
 import { ServerUnreachable } from '../settings/ServerUnreachable';
 import { ScreenGuard } from './ScreenGuard';
 import { HeldAction } from '../platform/held';
-import { ThemeButton } from './ThemeButton';
-import { UpdateEntry } from './UpdateEntry';
 import { CHARTS_CHANGED } from '../review/charts';
 import { ReviewPage } from '../review/ReviewPage';
 import { EvalsPage } from '../evals/EvalsPage';
@@ -28,12 +25,9 @@ import { StatePage } from './StatePage';
 import { PULLS_CHANGED, PullRequests } from '../projects/PullRequests';
 import { GettingStarted } from './GettingStarted';
 import { FirstRun } from './FirstRun';
-import { INTRO_AGAIN, useSetupOpen } from '../platform/SetupChecklist';
+import { INTRO_AGAIN } from '../platform/SetupChecklist';
 import type { Leave } from './FirstRun';
-import { Fragment, useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
-import { Kbd } from '@astryxdesign/core/Kbd';
-import { goKeysOf, goSaid, useGoKeys } from './goKeys';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { AgentPointer, pointAt, POINTED } from '../platform/AgentPointer';
 import type { PointKind, Pointed } from '../../../server/src/platform/pointer.shared';
@@ -43,7 +37,6 @@ import { EnvironmentMarks } from '../projects/Environments';
 import { FlowList } from '../flows/FlowList';
 import { Agents } from '../agents/Agents';
 import { flowEdited } from '../flows/agentEdits';
-import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { api, ASKS_CHANGED, emitChat, emitTaskEvent, setProducts, setServices, setStepTypes, type Notice, type Pipeline, type PluginShown, type Project, type State, type StreamedEntities, type Task, type TaskAction } from '../platform/api';
 import { Board } from '../tasks/Board';
 import { newRequestId } from '../platform/requestId';
@@ -56,12 +49,12 @@ import { LiveFeed } from './Live';
 import { Mine } from './Mine';
 import { RailWaits } from './WaitingForYou';
 import { AcrossProjects } from './AcrossProjects';
-import { isIconName, NavIcon, type IconName } from '../platform/icons';
+import { isIconName, type IconName } from '../platform/icons';
 import { Text } from '@astryxdesign/core/Text';
 import { KeysHelp } from './KeysHelp';
 import { Palette } from './Palette';
 import { useUndoKeys, type ToastAction } from './Undo';
-import { NoticeBell, unreadOf, useNotices, useTabSignal } from './Notices';
+import { unreadOf, useNotices, useTabSignal } from './Notices';
 import { UpdateNotice } from './UpdateNotice';
 import { emitPeople, Entrance, MeContext, Presence, useOwnPresence, useOwnWhereabouts, useSession, useWaitingPeople, type Session } from '../settings/People.ee';
 import { ProjectsProvider } from '../platform/projectBadge';
@@ -71,8 +64,8 @@ import { besidePlace, showTask, useRoute, SETTINGS_HOME, type Modal, type Place,
 import { isAcrossView, setAcross } from '../platform/across';
 import { settingPart } from '../settings/settingsPlaces';
 import { PANEL_VIEWS } from '../../../server/src/platform/screens.shared';
-import { PanelBar, ProjectSwitch, useFollow, useLayout, useTabs, type Layout } from './Shell';
-import { sectionView, type PanelView } from '../../../server/src/platform/screens.shared';
+import { PanelBar, useFollow, useLayout, useTabs, type Layout } from './Shell';
+import { sectionView } from '../../../server/src/platform/screens.shared';
 import { deliver, received, type Shown, type StreamHandlers } from '../../../server/src/platform/stream.shared';
 import { screenHeld } from '../platform/unsaved';
 import { personBusy, personTouched } from '../platform/attention';
@@ -300,6 +293,35 @@ function gateScreen({ session, unreachable, loaded, retry, onIn }: Gate): ReactN
   return loaded && session ? null : <BootScreen />;
 }
 
+interface NavigationActs {
+  go: Go; setLayout: (next: Layout) => void; setView: (view: View) => void; openSettings: (section: Place) => void; selectProject: (id: string) => void;
+  openNotice: (notice: Notice) => void; openConversation: (project: string, conversation: string | null) => void; onExpand: (open: boolean) => void; addProject: () => void; toBoard: (project: string) => void;
+}
+interface NavigationProps {
+  state: State; project: Project | undefined; tasks: Task[]; view: View; me: string | null; session: Session; layout: Layout | null; notices: Notice[]; waitingPeople: number;
+  expanded: boolean; chatOn: { project: string; conversation: string | null }; notify: Notify; act: NavigationActs;
+}
+function Navigation({ state, project, tasks, view, me, session, layout, notices, waitingPeople, expanded, chatOn, notify, act }: NavigationProps) {
+  const onView = (id: View) => (id === 'customize' ? act.openSettings('services') : act.setView(id));
+  const waits = railWaits(project, tasks, me, notify);
+  const activity = project ? <WhereAgentsRun state={state} activity={<Activity className="sidebar-row activity-row" placement="end" project={project} state={state} tasks={tasks} onOpen={(id) => act.go({ view: 'board', task: id })} onCommands={() => act.openSettings('project')} notify={notify} />} /> : null;
+  const sidebar = (bottom: ReactNode) => project && (
+    <Sidebar
+      state={state} project={project} view={view} me={me} chatOn={chatOn} waits={waits} bottom={bottom} notify={notify}
+      onView={onView} onBoard={act.toBoard} onAddProject={act.addProject} onNewTask={() => { askNewTask(''); act.setView('board'); }} onConversation={act.openConversation} onCollapse={() => act.onExpand(false)}
+    />
+  );
+  return (
+    <Rail
+      state={state} project={project} view={view} counts={{ live: tasks.filter((x) => x.status === 'running').length }} layout={layout} onLayout={act.setLayout}
+      notices={notices} waitingPeople={waitingPeople} onNotice={act.openNotice} onProject={act.selectProject} onAddProject={act.addProject} onSettings={act.openSettings}
+      onView={onView} waits={waits} activity={activity} person={session.person?.name ?? ''} expanded={expanded} onExpand={act.onExpand} sidebar={sidebar}
+    />
+  );
+}
+
+const unlessSidebar = (sidebarOpen: boolean, node: ReactNode): ReactNode => (sidebarOpen ? null : node);
+
 interface ChatAt { project: string; conversation: string | null }
 function useChatPlace(project: Project | undefined, state: State | null, layout: Layout, setLayout: (next: Layout) => void, notify: Notify) {
   const [at, setAt] = useState<ChatAt | null>(null);
@@ -309,7 +331,8 @@ function useChatPlace(project: Project | undefined, state: State | null, layout:
     if (!conversation) { shown(); return; }
     api(`/projects/${projectId}/conversations/${conversation}/open`, 'POST').then(shown).catch((e: Error) => notify(e.message));
   };
-  return { chatProject, chatOn: { project: chatProject?.id ?? '', conversation: at?.conversation ?? null }, openConversation: open, resetChat: () => setAt(null) };
+  const chatTasks = chatProject && state ? state.tasks.filter((x) => x.project_id === chatProject.id && !x.archived) : [];
+  return { chatProject, chatTasks, chatOn: { project: chatProject?.id ?? '', conversation: at?.conversation ?? null }, openConversation: open, resetChat: () => setAt(null) };
 }
 
 export function App() {
@@ -334,29 +357,20 @@ export function App() {
   usePlugins(state?.plugins ?? NO_PLUGINS, notify);
   const intro = useIntro(state, project, go, setLayout);
   const [sidebarOpen, setSidebarOpen] = useSidebar();
-  const { chatProject, chatOn, openConversation, resetChat } = useChatPlace(project, state, layout, setLayout, notify);
+  const { chatProject, chatTasks, chatOn, openConversation, resetChat } = useChatPlace(project, state, layout, setLayout, notify);
   const [follow, setFollow] = useAgentShows(me, (shown) => { withPanel(); go(shownPlace(shown, project?.id)); }, notify, withPanel);
 
   const gate = gateScreen({ session, unreachable, loaded: state !== null, retry: reloadSession, onIn: () => { void reloadSession(); void load(); } });
   if (gate || !state || !session) return <I18nProvider>{gate}</I18nProvider>;
 
   const selectProject = (id: string) => { localStorage.setItem('duckdock.project', id); resetChat(); go({ project: id, task: null, modal: null }); };
-  const chatTasks = chatProject ? state.tasks.filter((x) => x.project_id === chatProject.id && !x.archived) : tasks;
-  const activity = project ? <WhereAgentsRun state={state} activity={<Activity className="sidebar-row activity-row" placement="end" project={project} state={state} tasks={tasks} onOpen={(id) => go({ view: 'board', task: id })} onCommands={() => openSettings('project')} notify={notify} />} /> : null;
-  const sidebar = (bottom: ReactNode) => project && (
-    <Sidebar
-      state={state} project={project} view={view} me={me} chatOn={chatOn} waits={railWaits(project, tasks, me, notify)} bottom={bottom} notify={notify}
-      onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))} onBoard={(id) => { localStorage.setItem('duckdock.project', id); resetChat(); withPanel(); go({ project: id, view: 'board', task: null, modal: null }); }} onAddProject={() => setModal('project')}
-      onNewTask={() => { askNewTask(''); setView('board'); }} onConversation={openConversation} onCollapse={() => setSidebarOpen(false)}
-    />
-  );
   const openMade = (id: string) => load().then(() => selectProject(id));
   const side = project ? layout : null;
   const chatOnly = side === 'chat';
   const placed = placeNotes(notes, chatOnly, intro.open);
   const shutTab = (closed: View) => { const left = closeTab(closed); const next = left.at(-1); if (closed === view && next) go({ view: next, task: null }); };
   const introView = <FirstRun state={state} project={project} onCreated={(id) => void openMade(id)} onLeave={intro.leave} notify={notify} />;
-  const across = <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} notify={notify} />;
+  const acrossShown = unlessSidebar(sidebarOpen, <AcrossProjects state={state} me={me} onOpen={(id, next) => { localStorage.setItem('duckdock.project', id); withPanel(); go({ project: id, view: next, task: null, modal: null }); }} notify={notify} />);
 
   return (
     <I18nProvider>
@@ -369,16 +383,14 @@ export function App() {
         {!online && <div className="offline" role="alert">{t.app.offline(<code>duckdock server start</code>)}</div>}
 
         <div className="frame">
-        {!intro.open && <Rail
-          state={state} project={project} view={view} counts={{ live: tasks.filter((x) => x.status === 'running').length }} layout={side} onLayout={setLayout}
-          notices={notices} waitingPeople={waitingPeople} onNotice={openNotice} onProject={selectProject} onAddProject={() => setModal('project')} onSettings={openSettings}
-          onView={(id: View) => (id === 'customize' ? openSettings('services') : setView(id))}
-          waits={railWaits(project, tasks, me, notify)} activity={activity} person={session.person?.name ?? ''} expanded={sidebarOpen} onExpand={setSidebarOpen} sidebar={sidebar}
+        {!intro.open && <Navigation
+          state={state} project={project} tasks={tasks} view={view} me={me} session={session} layout={side} notices={notices} waitingPeople={waitingPeople} expanded={sidebarOpen} chatOn={chatOn} notify={notify}
+          act={{ go, setLayout, setView, openSettings, selectProject, openNotice, openConversation, onExpand: setSidebarOpen, addProject: () => setModal('project'), toBoard: (id) => { localStorage.setItem('duckdock.project', id); resetChat(); withPanel(); go({ project: id, view: 'board', task: null, modal: null }); } }}
         />}
         {intro.stage(<div className={`shell${chatOnly ? ' only-chat' : ''}`}>
-        {chatProject && side && side !== 'panel' && <ChatColumn canStart={!sidebarOpen} me={me} project={chatProject} state={state} tasks={chatTasks} onSettings={openSettings} notify={notify} across={chatOnly && !sidebarOpen ? across : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={chatTasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={chatProject} state={state} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
+        {chatProject && side && side !== 'panel' && <ChatColumn canStart={!sidebarOpen} me={me} project={chatProject} state={state} tasks={chatTasks} onSettings={openSettings} notify={notify} across={chatOnly ? acrossShown : undefined} footer={(controls) => <><WorkingDucks state={state} tasks={chatTasks} onOpen={(id) => go({ view: 'board', task: id })} /><StatusLine project={chatProject} state={state} notify={notify}>{controls}</StatusLine></>} onPanel={chatOnly ? () => setLayout('split') : undefined} onHide={chatOnly ? undefined : () => setLayout('panel')} />}
         {!chatOnly && (
-          <Panel across={sidebarOpen ? null : across} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
+          <Panel across={acrossShown} notes={placed.panel} state={state} project={project} layout={side} onLayout={setLayout} tabs={tabs} view={view} onPick={setView} onClose={shutTab} follow={follow} onFollow={setFollow} notify={notify}>
             <ScreenGuard key={`${route.view}:${route.section ?? ''}`} words={t.app.fallen}>
               <Screen state={state} project={project} tasks={tasks} route={route} go={go} session={session} notify={notify} onSession={() => { void reloadSession(); void load(); }} onView={setView} onAsk={() => setLayout('split')} onAddProject={() => setModal('project')} intro={introView} onIntro={intro.again} />
             </ScreenGuard>
