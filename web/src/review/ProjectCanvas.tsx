@@ -397,7 +397,6 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView, tou
   const drawn = useMemo(() => drawingWith({ nodes, built, picked: view.picked, keep, found, anchors, here: hereOf(lensOn ? kindOf(lens.lens) : null, t), pairs: pathPairs(lens.lens, index, view.opened) }), [nodes, built, view.picked, found, keep, t, lensOn, lens.lens, anchors, index, view.opened]);
   const fitIds = useMemo(() => fitOrder(found, anchors, lensOn, view.aim), [found, anchors, view.aim, lensOn]);
   const items = useMemo(() => lensItems(lens.lens, index, words, hereOf(kindOf(lens.lens), t)), [lens.lens, index, words, t]);
-  const bounds = useMemo(() => (built ? boundsOf(built.laid, null) : null), [built]);
   const card = usePickedCard(projectId, pickedOf(view.picked));
   const within = useRef<HTMLDivElement>(null);
   const pick = (id: string | null) => { if (id && lens.lens?.kind === LENS.pick) lens.pathTo(id); else onView({ ...view, picked: id, aim: null }); };
@@ -427,7 +426,7 @@ export function ProjectCanvas({ projectId, projectName, graph, view, onView, tou
           </>
         )}
       >
-        {bounds && <Opening bounds={bounds} smallest={WHOLE_FROM} />}
+        {built && <Opening laid={built.laid} ids={null} whole={WHOLE_FROM} />}
         {built && <Aim laid={built.laid} id={tour?.areas[0] && !view.opened.has(tour.areas[0]) ? AREA + tour.areas[0] : view.aim} underNote={!!lens.lens && !view.picked} />}
         <RingScale within={within} />
         {built && <FitTo ids={fitIds} laid={built.laid} />}
