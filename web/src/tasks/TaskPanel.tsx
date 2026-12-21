@@ -64,6 +64,7 @@ import { PickField, type Choice } from '../platform/PickList';
 import { MiniRoute } from '../flows/MiniRoute';
 import { Blob, lookOf } from '../agents/Blob';
 import { showTask } from '../platform/route';
+import { useWaitReason } from './waitReason';
 import { KnowledgeEditor } from '../knowledge/KnowledgeEditor';
 import { Resizer } from '../platform/Resizer';
 import { copySourceOf, reasonOf } from './decision';
@@ -331,13 +332,14 @@ function TaskDescription({ task, editable, typed, notify }: Pick<Props, 'task' |
 function StartBar({ task, busy, act }: Pick<Props, 'task'> & { busy: boolean; act: Act }) {
   const t = useT();
   const queued = task.status === 'ready';
-  const waits = queued && !!task.activity;
+  const reason = useWaitReason(task);
+  const waits = queued && !!(reason ?? task.activity);
   const move = (status: 'ready' | 'backlog') => act(api(`/tasks/${task.id}`, 'PATCH', { status }));
   return (
     <div className="review-bar start-bar">
       <div className="review-bar-text">
         <Text weight="medium">{waits ? t.task.waitsPrompt : queued ? t.task.queuedPrompt : t.task.startPrompt}</Text>
-        <Text type="supporting" color="secondary">{waits ? task.activity : queued ? t.task.queuedHow : t.task.startHow}</Text>
+        <Text type="supporting" color="secondary">{waits ? reason ?? task.activity : queued ? t.task.queuedHow : t.task.startHow}</Text>
       </div>
       {queued
         ? <Button size="sm" label={t.task.quickUnqueue} isDisabled={busy} onClick={() => move('backlog')} />

@@ -672,6 +672,10 @@ In a long queue the order matters more than any reconciliation: with the project
 (the default), the dispatcher's order is priority, then whether the task meets a running one, then age, so tasks on
 the same files go one after another while the others fill the free slots. It only reorders: a higher priority is never
 held back, and when only overlapping tasks wait they start.
+A queued task says what it waits for, and only the dispatcher says it: each pass writes its own reason into
+`tasks.waits_on` (`shapes/queueWait.shared.ts`, kinds `slot`, `machine`, `memory`, `alone`, `needs`, `overlap`, with the
+task it waits on), and the card, the panel and the lead's task list read that one value while the task is queued. This
+replaces a fixed "waiting for a free slot" that was right only some of the time.
 
 ## People
 

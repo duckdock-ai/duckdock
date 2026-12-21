@@ -136,6 +136,7 @@ export interface Task { autonomy?: '' | 'supervised' | 'autonomous'; autonomy_by
   steered?: boolean;
   id: string; project_id: string; title: string; description: string; status: Status;
   needs?: string;
+  waits_on?: string;
   kind?: 'task' | 'epic';
   parent_id?: string | null;
   epic_state?: Status | null;

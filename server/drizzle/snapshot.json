@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "cc7b4d33-7b58-4e71-b68a-e7c0019373a1",
+  "id": "d57563d6-ca2f-4f46-b14b-a78116a5397f",
   "prevIds": [
     "4a36a284-d014-4b73-ba59-66635468ca07"
   ],
@@ -6203,6 +6203,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'{}'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tasks",
+      "name": "waits_on",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "''",
       "generated": null,
       "entityType": "columns"
     },
