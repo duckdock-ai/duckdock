@@ -156,6 +156,8 @@ function keepBrief(run: AgentRun, sessionId: string | null, agentName: string, s
   addEvent(run.task.id, BRIEF_EVENT, agentName, sent.message, { runId: run.state.runId, detail: briefDetail({ step, context: sent.context }) });
 }
 
+const searchesIn = (run: AgentRun, runtime: AgentRuntime, connectionId: string, model: string): boolean => runtime.searches?.(connectionId, model, runIsolated(run)) === true;
+
 export async function startAgent(run: AgentRun): Promise<Started> {
   const { task, at: { project, stage }, state: { runId } } = run;
   const inPipeline = !!task.pipeline_id;
@@ -192,7 +194,7 @@ export async function startAgent(run: AgentRun): Promise<Started> {
   const standards = standardsBrief(project.id);
   if (!sessionId) await refreshDocuments(project.id);
   const known = sessionId ? [] : await taskKnowledge(project.id, fresh, pages, standards.ids);
-  const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
+  const runContext = [...projectGuides(worktree, agent.name), environmentBrief(project.id), reachBrief(run, port, searchesIn(run, runtime, connection.id, model)), subagentBrief(run), skillsPrompt(listed), linkedPrompt(linked)];
   const projectText = [rulePages(agent.prompt, project.id), standards.text];
   const brief = [...known, ...runContext].filter(Boolean).join('\n\n');
   const images = sessionId ? [] : picturesIn(fresh.description);

@@ -205,6 +205,7 @@ export const codex: AgentRuntime = {
   label: 'Codex CLI',
   available: () => programRuns('codex'),
   meets: codexMeets,
+  searches: (_connectionId, _model, isolated) => !isolated,
   sessionFiles: (_cwd, env) => [codexHome(env)],
 
   async *start(spec: RunSpec): AsyncGenerator<AgentEvent> {

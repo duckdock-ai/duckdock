@@ -2,7 +2,8 @@ import { EFFORT_LEVELS } from '../platform/effort.shared.js';
 import { INTERNET } from './internet.shared.js';
 import { z } from 'zod';
 import { CommandError, define, mayManage, type Actor } from '../platform/command.js';
-import { createAgent, deleteAgent, getAgent, placeChoice, runningWork, updateAgent, type Agent } from '../db.js';
+import { createAgent, deleteAgent, getAgent, agentNameTaken, getConnection, placeChoice, runningWork, updateAgent, type Agent } from '../db.js';
+import { runtimes } from './adapters/index.js';
 import { newerPrompt, takeDefaultPrompt } from './seededPrompts.js';
 import { m } from '../platform/i18n.js';
 import { skillNames } from '../db/skillNames.js';
@@ -32,9 +33,16 @@ const agentFields = {
   skills: z.union([z.string(), z.array(z.string())]).optional(),
   connection_id: z.string().nullish(),
   place_id: z.string().nullish().describe('Where this agent works: a place id from place.list, such as a Docker container; null or local for this machine. A step or a task may choose another place; a project\'s place applies when none is chosen.'),
-  max_turns: z.number().nullish(),
+  max_turns: z.number().int().min(1).nullish(),
 };
 const givenFields = z.object(agentFields);
+
+function checked(given: z.infer<typeof givenFields>, name: string | undefined, id: string | null): void {
+  if (name !== undefined && !name) throw new CommandError('invalid', m().agentNameRequired);
+  if (name && agentNameTaken(name, id)) throw new CommandError('conflict', m().agentNameTaken(name));
+  if (given.runtime && !(given.runtime in runtimes)) throw new CommandError('invalid', m().agentRuntimeUnknown(given.runtime, Object.keys(runtimes)));
+  if (given.connection_id && !getConnection(given.connection_id)) throw new CommandError('not_found', m().agentConnectionUnknown(given.connection_id));
+}
 
 function columns(given: z.infer<typeof givenFields>): Partial<Omit<Agent, 'id' | 'created' | 'name'>> {
   const out: Partial<Omit<Agent, 'id' | 'created' | 'name'>> = {};
@@ -57,10 +65,10 @@ export const agentCreate = define({
   lead: 'draft',
   form: () => ({ place: { view: 'agents', item: NEW_ITEM } }),
   description: 'Create a worker agent: its name, about (one or two sentences on when to give it work: the lead agent picks an agent by this), read_only (true: it may read and run but never change the project files), role (a free label), runtime (empty, the default, follows its connection: the engine that fits it, as agent.engine says), model, the prompt it works by, whether it gets a browser, internet (off: only this machine; open by default), how many sub-agents one run may start (subagents, 0 by default), the skills it always has, the connection it runs through (none: the first working connection in the order they were added) and how many turns one run may take.',
-  input: z.object({ name: z.string().default(''), ...agentFields }),
+  input: z.object({ name: z.string().trim().default(''), ...agentFields }),
   run: ({ name, ...given }, actor) => {
     manage(actor);
-    if (!name) throw new CommandError('invalid', m().agentNameRequired);
+    checked(given, name, null);
     return createAgent({ runtime: '', ...columns(given), name });
   },
   touches: (_, made) => [{ kind: 'agent', id: made.id, act: 'creates' }],
@@ -73,10 +81,10 @@ export const agentUpdate = define({
   lead: 'draft',
   form: ({ id }) => ({ place: { view: 'agents', item: id } }),
   description: 'Change a worker agent by id. Only the given fields change: name, about (when to give it work), read_only (may not change project files), role, runtime, model, prompt, browser, internet (off: only this machine), subagents, skills, connection_id (null for the first working connection in the order they were added), max_turns. An empty runtime follows the connection.',
-  input: z.object({ id: z.string(), name: z.string().optional(), ...agentFields }),
+  input: z.object({ id: z.string(), name: z.string().trim().optional(), ...agentFields }),
   run: ({ id, name, ...given }, actor) => {
     manage(actor);
-    if (name === '') throw new CommandError('invalid', m().agentNameRequired);
+    checked(given, name, id);
     updateAgent(id, { ...columns(given), ...(name === undefined ? {} : { name }) });
     return { ok: true };
   },

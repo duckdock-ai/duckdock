@@ -113,6 +113,7 @@ export const duckdock: AgentRuntime = {
   compacts: true,
   available: async () => true,
   meets: (need) => (SANDBOXED_NEEDS.has(need) ? sandboxReady() : true),
+  searches: (connectionId, model) => searchOf(connectionId, model) !== null,
   refusal: async (connectionId, model) => {
     const limits = await portOf(connectionId)?.limits(model).catch(noLimits);
     return limits ? windowRefusal(limits.window) : null;

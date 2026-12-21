@@ -87,9 +87,9 @@ export function effortOfRun(agent: Pick<Agent, 'effort'>): Pick<RunSpec, 'effort
   return effort ? { effort } : {};
 }
 export const tempBrief = (boxed: boolean): string => (boxed ? m().tempBrief : '');
-export function reachBrief(run: AgentRun, port: number): string {
+export function reachBrief(run: AgentRun, port: number, searches: boolean): string {
   const reach = hostsFor(run);
-  return [tempBrief(runIsolated(run)), reach ? m().internetBrief(reach) : '', asksForHosts(run) ? m().askForHostsBrief : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
+  return [tempBrief(runIsolated(run)), reach ? m().internetBrief(reach) : '', asksForHosts(run) ? m().askForHostsBrief(searches) : '', port ? m().browserBrief(port) : ''].filter(Boolean).join('\n\n');
 }
 export const browses = (agent: Pick<Agent, 'browser'>, stage: Stage) => !!agent.browser && stage.limits?.browser !== 'off';
 export function toolsFor(stage: Stage): ReturnType<typeof sharedTools> {

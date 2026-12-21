@@ -677,7 +677,7 @@ export interface Messages {
   workTools: string;
   operatorSaid: string;
   tempBrief: string;
-  askForHostsBrief: string;
+  askForHostsBrief: (searches: boolean) => string;
   searchAsked: (query: string) => string;
   hostAsked: (host: string) => string;
   hostRefused: (host: string) => string;
@@ -1026,6 +1026,9 @@ export interface Messages {
   needsDirectApi: string;
   turnsOut: (max: number) => string;
   agentNameRequired: string;
+  agentNameTaken: (name: string) => string;
+  agentRuntimeUnknown: (runtime: string, known: string[]) => string;
+  agentConnectionUnknown: (id: string) => string;
   agentHasNoDefault: string;
   pipelineNameRequired: string;
   taskNeedsProjectAndTitle: string;
