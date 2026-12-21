@@ -10,7 +10,6 @@ const START_POLL_MS = 500;
 const STOP_GRACE_MS = 5_000;
 const LOG_TAIL_CHARS = 2_000;
 const LOCAL_HEADER = 'x-duckdock-local';
-const LANGUAGE = 'en';
 
 export interface Instance { url: string; home: string; checkout: string; logFile: string; stop: () => Promise<void> }
 
@@ -49,7 +48,6 @@ export async function startInstance(checkout: string, home: string): Promise<Ins
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new InfraError(`server exited ${child.exitCode}: ${readFileSync(logFile, 'utf8').slice(-LOG_TAIL_CHARS)}`);
     if (await fetch(`${url}/api/session`).then((r) => r.ok, () => false)) {
-      await command(instance, 'settings.set', { language: LANGUAGE }, z.unknown());
       return instance;
     }
     await Bun.sleep(START_POLL_MS);
