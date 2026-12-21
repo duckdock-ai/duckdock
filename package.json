@@ -28,6 +28,7 @@
     "spec": "bun scripts/process-spec.ts",
     "prove:quick": "bun scripts/prove.mjs 2",
     "eval:search": "bun scripts/search-eval.mjs",
+    "eval:map": "bun scripts/map-eval.mjs",
     "eval:battery": "bun evals/src/orchestrator.ts",
     "eval:report": "bun evals/src/report.ts",
     "eval:graders": "bun evals/src/graders.ts",

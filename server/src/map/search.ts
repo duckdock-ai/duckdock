@@ -1,12 +1,12 @@
 import MiniSearch from 'minisearch';
 import { CJK, normalizeIdentifier, tokenize, tokenizeQuery } from './searchTokenizer.js';
 
-export interface SearchDoc { id: string; kind: string; name: string; filePath: string; summary: string; head: string }
+export interface SearchDoc { id: string; kind: string; name: string; filePath: string; summary: string; head: string; words: string }
 export interface SearchResult { nodeId: string; score: number; rawScore: number; matchedFields: string[]; tier: number }
 export interface SearchOptions { kinds?: string[]; limit?: number }
 export interface SearchEngine { search: (query: string, options?: SearchOptions) => SearchResult[] }
 
-const BOOST = { name: 4, filePath: 3, id: 3, summary: 1.5, head: 1 };
+const BOOST = { name: 4, filePath: 3, id: 3, summary: 1.5, head: 1, words: 0.5 };
 const FIELDS = Object.keys(BOOST);
 const BM25 = { k: 1.2, b: 0.7, d: 0.5 };
 const DEFAULT_LIMIT = 50;
@@ -19,7 +19,7 @@ const OTHER_BASE = 0.2;
 const OTHER_SPAN = 0.8;
 const TIER = { exact: 2, prefix: 1, other: 0 } as const;
 
-const fieldOf = (doc: SearchDoc, field: string): string => (field === 'name' ? doc.name : field === 'filePath' ? doc.filePath : field === 'id' ? doc.id : field === 'summary' ? doc.summary : field === 'head' ? doc.head : '');
+const fieldOf = (doc: SearchDoc, field: string): string => (field === 'name' ? doc.name : field === 'filePath' ? doc.filePath : field === 'id' ? doc.id : field === 'summary' ? doc.summary : field === 'head' ? doc.head : field === 'words' ? doc.words : '');
 
 function tierOf(doc: SearchDoc, exactQuery: string): number {
   const path = normalizeIdentifier(doc.filePath);

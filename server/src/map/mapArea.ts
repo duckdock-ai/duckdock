@@ -1,10 +1,10 @@
 import type { MapNodeRow } from '../db.js';
 import { areaOf } from '../models/codeMap.shared.js';
-import { codeOverview, TEST_FILE } from '../models/projectGraph.js';
+import { codeOverview } from '../models/projectGraph.js';
 import type { ProjectGraph } from '../models/codeGraph.shared.js';
 import type { MapIndex } from './mapIndex.js';
 import { estimateTokens, fitList } from './budget.js';
-import { headOf, whereOf } from './mapSearch.js';
+import { headOf, TEST_PLACE, whereOf } from './mapSearch.js';
 import { MAP_NODE } from './mapShapes.shared.js';
 
 const MAX_FILES = 15;
@@ -63,7 +63,7 @@ export function areaCard(index: MapIndex, graph: ProjectGraph, at: { area: strin
   const own = new Set(symbols.map((node) => node.id));
   const incoming = at.depth > 0 ? crossings(index, own, false) : [];
   const outgoing = at.depth > 0 ? crossings(index, own, true) : [];
-  const tests = [...new Set(index.incidentEdges(own).filter((edge) => own.has(edge.to_id)).map((edge) => index.nodes.get(edge.from_id)?.file ?? '').filter((file) => TEST_FILE.test(file)))].slice(0, MAX_TESTS);
+  const tests = [...new Set(index.incidentEdges(own).filter((edge) => own.has(edge.to_id)).map((edge) => index.nodes.get(edge.from_id)?.file ?? '').filter((file) => TEST_PLACE.test(file)))].slice(0, MAX_TESTS);
   const findings = graph.findings.filter((finding) => finding.ids.some((id) => id === at.area || own.has(id)));
   const fixed = { id: at.area, files_total: files.length, units: symbols.length, entries, tests };
   const room = Math.max(at.budget - estimateTokens(JSON.stringify(fixed)), 0) / SHARES;
