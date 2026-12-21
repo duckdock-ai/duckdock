@@ -687,7 +687,7 @@ serves. The first model in the list is the default.
 | ChatGPT · OpenAI | Codex | The Codex sign-in on this machine, or an API key. |
 | OpenRouter | Claude Code | Address and key (Anthropic-compatible API). |
 | DeepSeek, Z.ai · GLM, Moonshot · Kimi | Claude Code | Address and key (Anthropic-compatible API). |
-| *Own address* | Found from the address | Any server: DuckDock asks it what it is (Ollama, LM Studio, llama.cpp, an OpenAI- or Anthropic-compatible API) and picks the runtime. |
+| *Your own server* | Claude Code | Any server with an Anthropic-compatible API. |
 | OpenAI API · compatible | DuckDock | Any server with an OpenAI-compatible API. |
 | Ollama, LM Studio | DuckDock | The server on this machine, through its OpenAI-compatible API (`/v1`). |
 | vLLM | DuckDock | Address of your vLLM server, `http://localhost:8000/v1` by default. |
@@ -738,8 +738,8 @@ starts with; the window also grows by itself while it still fits in memory.
 
 Run the model with [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai),
 [vLLM](https://docs.vllm.ai) or llama.cpp. Ollama and LM Studio are found on their usual ports on this machine
-and offered under *On this computer*. For any other server use *Own address*:
-*Find models* asks the server what it is and which models it serves.
+and offered under *On this computer*. For any other address, DuckDock asks the server what it is
+(Ollama, LM Studio, llama.cpp, an OpenAI- or Anthropic-compatible API) and which models it serves.
 
 #### Model properties
 
