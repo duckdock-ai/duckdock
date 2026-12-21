@@ -33,6 +33,7 @@ async function machineAtRest() {
 beforeEach(machineAtRest);
 afterEach(async () => {
   for (const key of ['machine_slots', 'machine_own_steps', 'memory_floor_mb']) setSetting(key, '');
+  setSetting('machine_checks', '1');
   free = PLENTY;
   failing = false;
   await sampleMemory();
@@ -163,4 +164,32 @@ test('raising the machine limit starts a task that waits for a machine slot at o
   await run(configSet, { key: 'machine_slots', value: '2' }, { kind: 'operator' });
   expect(running(tasks).length).toBe(2);
   parkAll(tasks);
+});
+
+function checkingTask(projectId: string, title: string, kind: string = STEP.check): Task {
+  const check: Stage = { id: 'check', name: 'Check', agent_id: '', kind, ...(kind === STEP.command ? { settings: { command: 'true' } } : {}) };
+  const flow = createPipeline({ name: `Only a ${kind}`, stages: [check], edges: [{ from: START, to: check.id, on: PASS }, { from: check.id, to: END, on: PASS }] });
+  const task = createTask({ project_id: projectId, title, pipeline_id: flow.id });
+  return setTask(task.id, { status: 'ready' }) ?? task;
+}
+
+test('one check step runs at a time on the whole machine by default, across projects and kinds', () => {
+  const tasks = [1, 2].flatMap((n) => { const p = projectWith(`Checks ${n}`, 3); return [checkingTask(p.id, `check ${n}`), checkingTask(p.id, `command ${n}`, STEP.command)]; });
+  tick();
+  expect(running(tasks).length).toBe(1);
+  const waiting = tasks.filter((t) => statusOf(t) === 'ready');
+  expect(waiting.every((t) => getTask(t.id)?.activity === m().waitsForMachine)).toBe(true);
+  expect(feedOf(waiting[0] ?? tasks[0] as Task)).toContain(m().waitsForChecksLine(1));
+  parkAll(tasks);
+});
+
+test('the machine check limit is a setting and a check does not hold back an agent', async () => {
+  await run(configSet, { key: 'machine_checks', value: '2' }, { kind: 'operator' });
+  const p = projectWith('Two checks', 3);
+  const checks = [checkingTask(p.id, 'first'), checkingTask(p.id, 'second'), checkingTask(p.id, 'third')];
+  const work = queue(p.id, 'agent work');
+  tick();
+  expect(running(checks).length).toBe(2);
+  expect(statusOf(work)).toBe('running');
+  parkAll([...checks, work]);
 });

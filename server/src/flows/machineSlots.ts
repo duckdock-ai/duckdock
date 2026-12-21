@@ -17,7 +17,8 @@ const FLOOR_SHARE_OF_TOTAL = 0.1;
 const UNKNOWN_MEMORY_PLACES = 1;
 
 export type MachineWork = 'agent' | 'dock';
-export type MachineWait = 'slots' | 'memory' | 'unknown';
+export interface MachineTaken { agent: number; dock: number; checks: number }
+export type MachineWait = 'slots' | 'checks' | 'memory' | 'unknown';
 interface Sample { free: number; at: number }
 
 let probe: () => Promise<number> = availableMemory;
@@ -49,34 +50,36 @@ function freeMemory(): number | null {
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
 export const slotsByMemory = (total: number): number => clamp(Math.floor(total / AGENT_MEMORY_BYTES), MACHINE_SLOTS_MIN, MACHINE_SLOTS_MAX);
 
-export interface Machine { slots: Record<MachineWork, number>; free: number | null; floor: number }
+export interface Machine { slots: Record<MachineWork, number>; checks: number; free: number | null; floor: number }
 export function machineNow(): Machine {
   const chosen = machineSettings();
   const total = totalmem();
   const agents = chosen.slots ?? slotsByMemory(total);
   const floor = chosen.floorMb === null ? Math.max(MEMORY_FLOOR_MIN_MB * MIB, total * FLOOR_SHARE_OF_TOTAL) : chosen.floorMb * MIB;
-  return { slots: { agent: agents, dock: chosen.ownSteps ?? agents * OWN_STEPS_PER_AGENT }, free: freeMemory(), floor };
+  return { slots: { agent: agents, dock: chosen.ownSteps ?? agents * OWN_STEPS_PER_AGENT }, checks: chosen.checks, free: freeMemory(), floor };
 }
 
-export function machineWait(machine: Machine, taken: Record<MachineWork, number>, work: MachineWork): MachineWait | null {
+export interface MachineAsk { work: MachineWork; checks: boolean }
+export function machineWait(machine: Machine, taken: MachineTaken, ask: MachineAsk): MachineWait | null {
   if (machine.free === null) return taken.agent + taken.dock + 1 > UNKNOWN_MEMORY_PLACES ? 'unknown' : null;
-  if (taken[work] + 1 > machine.slots[work]) return 'slots';
+  if (taken[ask.work] + 1 > machine.slots[ask.work]) return 'slots';
+  if (ask.checks && taken.checks + 1 > machine.checks) return 'checks';
   return machine.free < machine.floor ? 'memory' : null;
 }
 
-let load: { taken: Record<MachineWork, number>; waitingForMemory: number } = { taken: { agent: 0, dock: 0 }, waitingForMemory: 0 };
-export function noteMachineLoad(taken: Record<MachineWork, number>, waitingForMemory: number): void {
+let load: { taken: MachineTaken; waitingForMemory: number } = { taken: { agent: 0, dock: 0, checks: 0 }, waitingForMemory: 0 };
+export function noteMachineLoad(taken: MachineTaken, waitingForMemory: number): void {
   load = { taken: { ...taken }, waitingForMemory };
 }
 
 export const machineStatus = define({
   name: 'machine.status', effect: 'read',
-  description: 'The load of the machine DuckDock runs on: load average, processors, total and free memory in bytes, how many agents may run at once on the machine and how many run now, the free memory below which nothing new starts, and how many tasks wait for memory.',
+  description: 'The load of the machine DuckDock runs on: load average, processors, total and free memory in bytes, how many agents may run at once on the machine and how many run now, how many check steps (the tests and builds DuckDock runs as its own steps) may run at once on the machine and how many run now, the free memory below which nothing new starts, and how many tasks wait for memory.',
   input: z.object({}),
   run: async () => {
     await sampleMemory();
     const machine = machineNow();
     const { taken, waitingForMemory } = load;
-    return { load: loadavg()[0] ?? 0, cpus: cpus().length, mem_total: totalmem(), mem_free: machine.free ?? 0, machine_slots: machine.slots.agent, machine_taken: taken.agent, memory_floor: machine.floor, waiting_for_memory: waitingForMemory };
+    return { load: loadavg()[0] ?? 0, cpus: cpus().length, mem_total: totalmem(), mem_free: machine.free ?? 0, machine_slots: machine.slots.agent, machine_taken: taken.agent, machine_checks: machine.checks, checks_taken: taken.checks, memory_floor: machine.floor, waiting_for_memory: waitingForMemory };
   },
 });

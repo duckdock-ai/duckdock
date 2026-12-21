@@ -463,7 +463,8 @@ run (`NODE_ENV=test`) `server/src/platform/home.ts` refuses the default `~/.duck
 - **No sleeps to wait for a state and no retries in a test.** Wait for the event, or poll the state
   with a named timeout (`server/test/instance.ts`); a sleep is only for letting a time pass that the
   test is about, such as a cache's time to live, and its constant says so. A test that passes only sometimes is a bug in the test or the code: find which. `bun run test` and CI run
-  `scripts/test-ci.ts`: every test file in its own process, several at a time, so a file starts with only
+  `scripts/test-ci.ts`: every test file in its own process, several at a time (locally a quarter of the cores, at least
+  one; in CI every core; `DUCKDOCK_TEST_WORKERS` sets the number, and the eval cells set it to 1), so a file starts with only
   what the preload made (`server/test/fileStartsClean.test.ts`) and never sees the data, modules or
   registries another file left. The files that failed run once more only to say which failures are flaky;
   the job fails either way.

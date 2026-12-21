@@ -152,6 +152,7 @@ failed with the reason.
 | `readOnly` | The step does not change files. |
 | `timed` | The step's policy can set a time limit per try. |
 | `proves` | The step counts as proof of the work, as a check does. |
+| `runsChecks` | The step runs the project's tests or builds, so it counts against `machine_checks`, the check steps that run at once on the machine. |
 | `needsProof` | The step cannot be reached from code changes without a proving step in between. |
 | `together` | The step can stand inside a group. |
 | `records` | The kinds of evidence the step records, such as `review`. An agent step that records `review` has its verdict and findings kept as review evidence, and `{{task.has.review}}` is yes for a route with it. |

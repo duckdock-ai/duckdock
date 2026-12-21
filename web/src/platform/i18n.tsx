@@ -1679,6 +1679,8 @@ const en: Dict = {
     byMemory: (n) => `By memory: ${n}`,
     ownSteps: 'Own steps at once on this machine',
     ownStepsDefault: 'Empty is twice the agents',
+    checks: 'Checks at once on this machine',
+    checksHint: 'The project check, command, sync and merge steps that run tests and builds. One by default, so tests don’t take every core while you work.',
     floor: 'Don’t start when free memory is below',
     floorDefault: (gb) => `By memory: ${gb} GB`,
     gb: 'GB',
