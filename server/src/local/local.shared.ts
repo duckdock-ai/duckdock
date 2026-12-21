@@ -34,6 +34,32 @@ export interface LocalModelRow {
   start_window: number;
   need_bytes: number;
   recommended: PickReason | null;
+  downloaded: boolean;
 }
 
 export interface LocalCatalog { machine: LocalMachine; models: LocalModelRow[]; recommended: string | null }
+
+export const BACKENDS = ['metal', 'cuda', 'cuda12', 'vulkan', 'hip', 'cpu'] as const;
+export type Backend = (typeof BACKENDS)[number];
+
+export const JOB_KINDS = ['engine', 'model'] as const;
+export type JobKind = (typeof JOB_KINDS)[number];
+export const JOB_STATUSES = ['running', 'paused', 'done', 'failed'] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+export const JOB_PHASES = ['waiting', 'downloading', 'verifying', 'unpacking', 'checking', 'done'] as const;
+export type JobPhase = (typeof JOB_PHASES)[number];
+
+export interface LocalJob {
+  id: string;
+  kind: JobKind;
+  target: string;
+  status: JobStatus;
+  phase: JobPhase;
+  done_bytes: number;
+  total_bytes: number;
+  bytes_per_second: number | null;
+  seconds_left: number | null;
+  error: string;
+  started_at: number;
+  updated_at: number;
+}
