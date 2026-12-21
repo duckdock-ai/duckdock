@@ -211,7 +211,7 @@
 .map-chip { padding: 2px 10px; border: var(--border-width) solid var(--color-border); border-radius: 999px; background: var(--color-background-card); color: var(--color-text-secondary); font-size: 12px; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-chip.on { border-color: var(--color-border-emphasized); color: var(--color-text-primary); font-weight: 600; }
 .cc-found { color: var(--color-text-blue); font-weight: 600; }
-.change-canvas .react-flow__node.found .cc-unit { box-shadow: 0 0 0 2px var(--color-border-blue); }
+.change-canvas .react-flow__node.found .cc-unit { box-shadow: 0 0 0 calc(2px * max(1, var(--map-unzoom, 1))) var(--color-border-blue); }
 .map-card { width: 300px; max-height: min(420px, calc(100% - 24px)); overflow-y: auto; display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3); padding-inline-end: var(--spacing-6); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-popover); box-shadow: var(--shadow-med); overflow-wrap: anywhere; }
 .map-card section { display: flex; flex-direction: column; gap: var(--spacing-1); }
 .map-card ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
@@ -235,3 +235,9 @@
 .cc-bar .map-detail, .cc-bar .map-keys { flex: none; }
 .map-card.below { width: min(420px, calc(100% - 96px)); max-height: 44%; }
 .react-flow:has(.map-card.below) .react-flow__minimap { display: none; }
+.map-legend { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
+.map-toggle { flex: none; padding: 2px 10px; border: var(--border-width) solid var(--color-border); border-radius: 999px; font-size: 12px; background: var(--color-background-card); color: var(--color-text-secondary); white-space: nowrap; cursor: pointer; }
+.map-toggle[aria-pressed="true"] { border-color: var(--color-border-blue); color: var(--color-text-primary); font-weight: 600; }
+.map-toggle:disabled { cursor: default; opacity: 0.55; }
+.map-card-acts { display: flex; flex-wrap: wrap; gap: var(--spacing-2); padding-block-start: var(--spacing-1); }
+.map-lens { inset-block-end: auto; display: block; height: auto; max-width: min(560px, calc(100% - 120px)); padding: var(--spacing-2) var(--spacing-3); padding-inline-end: var(--spacing-6); border: var(--border-width) solid var(--color-border-blue); border-radius: var(--radius-container); background: var(--color-background-popover); box-shadow: var(--shadow-med); overflow-wrap: anywhere; }
