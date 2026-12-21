@@ -94,7 +94,7 @@ button.link:hover { text-decoration: underline; }
 .chat-context .ref-chip.screen { background: var(--color-background-surface); }
 .mention-list { position: relative; z-index: 3; }
 .ref-chip { display: inline-flex; align-items: center; max-width: 100%; min-height: 26px; padding-inline-start: var(--spacing-2); border: var(--border-width) solid var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-card); font-size: 12.5px; }
-.ref-chip.screen { padding-inline-start: 0; border-style: dashed; border-color: var(--color-border); background: none; color: var(--color-text-secondary); }
+.ref-chip.screen { padding-inline-start: 0; border-style: dashed; border-color: var(--color-border); background: var(--color-background-surface); color: var(--color-text-secondary); }
 .ref-chip button { display: inline-flex; align-items: center; gap: var(--spacing-2); min-width: 0; height: 24px; padding: 0 var(--spacing-1); border: 0; border-radius: var(--radius-inner); background: none; color: var(--color-text-secondary); font: inherit; cursor: pointer; }
 .ref-chip button:hover { color: var(--color-text-primary); background: var(--color-background-muted); }
 .ref-chip button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
