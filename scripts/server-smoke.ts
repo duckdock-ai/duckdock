@@ -27,7 +27,7 @@ const noSandbox = process.platform === 'win32';
 const home = mkdtempSync(join(tmpdir(), 'duckdock-smoke-home-'));
 const repo = mkdtempSync(join(tmpdir(), 'duckdock-smoke-repo-'));
 const port = String(await freePort());
-const env = { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: port, DUCKDOCK_WEB_PORT: String(await freePort()), NO_COLOR: '1' };
+const env = { ...process.env, DUCKDOCK_HOME: home, DUCKDOCK_PORT: port, DUCKDOCK_WEB_PORT: String(await freePort()), DUCKDOCK_NO_DIALOGS: '1', NO_COLOR: '1' };
 
 function step(title: string): void { console.log(`\nsmoke: ${title}`); }
 function fail(message: string): never { throw new Error(message); }

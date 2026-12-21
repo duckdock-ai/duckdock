@@ -1243,6 +1243,7 @@ export interface Messages {
   endpointAddressRequired: string;
   endpointModelRequired: string;
   noFolderChooser: string;
+  noDialogsHere: string;
   noFolderOpener: string;
   noWorkingCopy: string;
   chooseProjectFolder: string;

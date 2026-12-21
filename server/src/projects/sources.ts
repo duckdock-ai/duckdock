@@ -17,12 +17,20 @@ const CLONE_TIMEOUT_MS = 600_000;
 const PICK_TIMEOUT_MS = 600_000;
 const PICK_CANCELLED = '(-128)';
 const PLACES = ['Desktop', 'Documents', 'Downloads', 'Projects', 'projects', 'localprojects', 'code', 'src', 'dev'];
-export const picksNatively = () => process.platform === 'darwin';
+const TEST_RUN = 'test';
+const NO_DIALOGS = 'DUCKDOCK_NO_DIALOGS';
+const PICK_ANSWER = 'DUCKDOCK_PICK_ANSWER';
+const HEADLESS_MARKS = ['CI', 'SSH_CONNECTION', 'SSH_TTY'];
+export const dialogsBarred = () => process.env.NODE_ENV === TEST_RUN || Boolean(process.env[NO_DIALOGS]) || HEADLESS_MARKS.some((mark) => Boolean(process.env[mark]));
+const stubbedPick = () => (dialogsBarred() ? process.env[PICK_ANSWER] : undefined);
+export const picksNatively = () => stubbedPick() !== undefined || (process.platform === 'darwin' && !dialogsBarred());
 
 const run = (cmd: string, args: string[], timeout = 20000, extra: Record<string, string> = {}) => new Promise<string>((ok, bad) =>
   execFile(cmd, args, { timeout, maxBuffer: MAX_OUTPUT_BYTES, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...extra } }, (err, stdout, stderr) => (err ? bad(new Error(stderr.trim().split('\n').at(-1) || err.message)) : ok(stdout))));
 
 export async function pickFolder(from: string | undefined, prompt: string): Promise<{ path: string | null }> {
+  const stubbed = stubbedPick();
+  if (stubbed !== undefined) return { path: stubbed ? resolve(stubbed) : null };
   const start = from && existsSync(from) ? from : homedir();
   const script = ['tell me to activate', `POSIX path of (choose folder with prompt ${JSON.stringify(prompt)} default location POSIX file ${JSON.stringify(start)})`];
   try {
