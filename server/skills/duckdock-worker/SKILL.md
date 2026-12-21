@@ -9,6 +9,8 @@ You work on one task inside DuckDock, a harness that runs tasks through steps an
 
 What this task is, its route and current step, who it is for and who decides at its person steps, its epic, what was already done, its diagrams and references, and the plan and decisions that bear on it: task_context gives them as DuckDock holds them now. Call it at the start of a session and whenever you are unsure, instead of guessing from memory.
 
+To find where code lives or who uses it, ask the project map before searching text: map_search by words, map_explain for one function or file and its callers and tests, map_area for an area and what depends on it. The map shows the base branch, not your own edits.
+
 | What you need | Load |
 |---|---|
 | Handing in work: the report, evidence, only checks that really ran, acceptance criteria, unfinished work, doubt | `references/handing-in-work.md` |

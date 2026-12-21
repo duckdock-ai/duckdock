@@ -64,6 +64,7 @@ export interface Messages {
   whyStarted: string;
   closedUnmerged: (title: string, branch: string) => string;
   projectMissing: string;
+  mapPlaceMissing: (place: string) => string;
   viewMissing: string;
   viewNoProperty: (name: string, known: string) => string;
   viewBadOp: (name: string, op: string, known: string) => string;
