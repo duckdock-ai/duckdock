@@ -5,11 +5,13 @@ import { newId } from './core.js';
 import { orm } from './connection.js';
 import { events, runs, tasks, type Status, type Task, type TaskKind } from './schema/index.js';
 import { taskNeeds, taskReport, waitEnds, type TaskReport } from '../shapes/pipeline.shared.js';
+import { taskTouched, type Touched } from '../shapes/touched.shared.js';
 import { MOVER, STATUS_EVENT } from '../shapes/taskMoves.shared.js';
 import { epicState, shownState } from '../shapes/taskStates.shared.js';
 import { m } from '../platform/i18n.js';
 import { redacted } from '../platform/redact.js';
 
+export { taskTouched, type Touched } from '../shapes/touched.shared.js';
 export { BRIEF_FIELDS, taskBrief, taskCriteria, taskNeeds, taskReport, type BriefField, type Criterion, type TaskBrief, type TaskReport } from '../shapes/pipeline.shared.js';
 
 type TaskChange = Partial<Omit<Task, 'id'>>;
@@ -50,6 +52,13 @@ function noteMove(task: Task, from: Status, given?: Mover) {
 export const listTasks = (): Task[] => orm.select().from(tasks).orderBy(asc(tasks.updated)).all();
 export const projectTasks = (projectId: string): Task[] => orm.select().from(tasks).where(eq(tasks.project_id, projectId)).orderBy(asc(tasks.updated)).all();
 export const getTask = (id: string): Task | undefined => orm.select().from(tasks).where(eq(tasks.id, id)).get();
+export function noteTouched(taskId: string, change: Partial<Touched>): Touched | null {
+  const task = getTask(taskId);
+  if (!task) return null;
+  const next = { ...taskTouched(task), ...change };
+  setTask(taskId, { touched: JSON.stringify(next) }, false);
+  return next;
+}
 export function noteReport(taskId: string, part: TaskReport) {
   const task = getTask(taskId);
   if (task) setTask(taskId, { report: JSON.stringify({ ...taskReport(task), ...part }) }, false);
