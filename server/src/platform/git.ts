@@ -63,6 +63,13 @@ export async function ensureWorktree(project: GitProject, task: GitTask): Promis
 }
 
 export const forkPointOf = async (project: Pick<GitProject, 'base_branch'>, worktree: string): Promise<string> => (await git(worktree, 'merge-base', project.base_branch, 'HEAD')).trim();
+const listed = (out: string): string[] => out.split('\n').map((line) => line.trim()).filter(Boolean);
+export async function changedPaths(project: Pick<GitProject, 'base_branch'>, worktree: string): Promise<string[]> {
+  const fork = await forkPointOf(project, worktree);
+  const tracked = listed(await git(worktree, 'diff', '--name-only', fork));
+  const untracked = listed(await git(worktree, 'ls-files', '--others', '--exclude-standard'));
+  return [...new Set([...tracked, ...untracked])].sort();
+}
 
 export async function throwawayCopy(project: GitProject, branch: string | null, name: string): Promise<string> {
   const dir = join(TRIALS_HOME, project.id);
